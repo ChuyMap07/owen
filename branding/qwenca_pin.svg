@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <!-- pin de ubicación cuya punta es una gota -->
+  <path d="M32 3 C19 3 9 13 9 26 C9 41 32 61 32 61 C32 61 55 41 55 26 C55 13 45 3 32 3 Z" fill="url(#p)"/>
+  <!-- curvas de nivel dentro del pin -->
+  <path d="M15.5 22 C21 18 27 25 33 22 C38 19.5 43 22 48.5 20" fill="none" stroke="#ccfbf1" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+  <path d="M14.5 30 C21 26 27 33 33 30 C39 27 44 30 49.5 28" fill="none" stroke="#ccfbf1" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+  <path d="M18 38 C23 35 28 41 33 38 C38 35.5 42 38 46 36.5" fill="none" stroke="#ccfbf1" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+  <!-- chispa de IA -->
+  <path d="M32 9 L34.2 15.8 L41 18 L34.2 20.2 L32 27 L29.8 20.2 L23 18 L29.8 15.8 Z" fill="#fef9c3"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0ea5e9"/><stop offset="1" stop-color="#065f46"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#b)"/>
+  <!-- montañas / laderas de la cuenca -->
+  <path d="M2 44 L18 26 L27 35 L38 20 L62 44 L62 47 C62 55 55 62 47 62 L17 62 C9 62 2 55 2 47 Z" fill="#064e3b" opacity="0.55"/>
+  <path d="M18 26 L22 30.5 L18.5 30 L15 31 Z M38 20 L43 25.2 L38.5 24.2 L34 26 Z" fill="#ecfdf5"/>
+  <!-- río que baja de las montañas y forma una Q en la desembocadura -->
+  <path d="M38 22 C35 30 41 34 34 40 C29 44 22 43 21 49 C20.5 54 26 57 32 57 C39 57 44 53 44 48 C44 44 41 42 37 43" fill="none" stroke="#e0f2fe" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 52 L47 60" stroke="#e0f2fe" stroke-width="3.2" stroke-linecap="round"/>
+</svg>
