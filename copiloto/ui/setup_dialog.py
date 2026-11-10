@@ -1,11 +1,12 @@
-"""Asistente de primer uso y configuración del modelo local."""
+"""Ventana de primer uso y configuración: instala todo con un clic, sin claves ni programas aparte."""
 
-import os
-import shutil
+import html
 
-from qgis.PyQt.QtCore import QUrl
-from qgis.PyQt.QtGui import QDesktopServices
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFormLayout,
@@ -18,104 +19,112 @@ from qgis.PyQt.QtWidgets import (
     QPushButton,
     QRadioButton,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..core import settings
-from ..providers.ollama import DEFAULT_PROFILE, DOWNLOAD_PAGE, PROFILES, OllamaProvider
-from .workers import PullWorker
-
-_CUSTOM = "personalizado"
+from ..installer.system import free_disk_gb, recommend_model, total_ram_gb
+from .workers import InstallWorker
 
 
-def _free_gb(path):
-    try:
-        return shutil.disk_usage(path).free / 1e9
-    except OSError:
-        return None
+def _yes():
+    value = getattr(QMessageBox, "Yes", None)
+    return value if value is not None else QMessageBox.StandardButton.Yes
 
 
 class SetupDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Copiloto — modelo local")
-        self.setMinimumWidth(520)
-        self._pull = None
+        self.setWindowTitle("Copiloto — modelo y configuración")
+        self.setMinimumWidth(560)
+        self.installer = settings.installer()
+        self.ram = total_ram_gb()
+        self._worker = None
         self._build_ui()
         self._load()
-        self.check_status()
 
+    # ------------------------------------------------------------------ UI
     def _build_ui(self):
         lay = QVBoxLayout(self)
-        intro = QLabel("Copiloto usa un modelo de lenguaje que se ejecuta en tu computadora con "
-                       "<b>Ollama</b>. No necesita claves de API ni créditos; sólo la primera "
-                       "descarga requiere Internet. Tus datos no salen del equipo.")
+        intro = QLabel("Copiloto funciona <b>en tu computadora</b>: sin claves de API, sin cuentas y sin "
+                       "programas aparte. Sólo la primera instalación descarga el motor y el modelo; "
+                       "después funciona sin Internet y tus datos no salen del equipo.")
         intro.setWordWrap(True)
         lay.addWidget(intro)
+        free = free_disk_gb(settings.data_dir())
+        self.lbl_pc = QLabel("Tu equipo: %s de RAM · %s libres en disco" % (
+            "%.0f GB" % self.ram if self.ram else "RAM desconocida",
+            "%.1f GB" % free if free is not None else "?"))
+        lay.addWidget(self.lbl_pc)
 
-        # 1. Motor
-        box1 = QGroupBox("1. Motor local (Ollama)")
-        f1 = QVBoxLayout(box1)
-        self.lbl_runtime = QLabel()
-        self.lbl_runtime.setWordWrap(True)
-        f1.addWidget(self.lbl_runtime)
-        row = QHBoxLayout()
-        b_get = QPushButton("Descargar Ollama…")
-        b_get.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOWNLOAD_PAGE)))
-        b_chk = QPushButton("Comprobar de nuevo")
-        b_chk.clicked.connect(self.check_status)
-        row.addWidget(b_get)
-        row.addWidget(b_chk)
-        row.addStretch(1)
-        f1.addLayout(row)
-        form_url = QFormLayout()
-        self.ed_url = QLineEdit()
-        form_url.addRow("Dirección:", self.ed_url)
-        f1.addLayout(form_url)
-        lay.addWidget(box1)
-
-        # 2. Modelo
-        box2 = QGroupBox("2. Modelo")
-        f2 = QFormLayout(box2)
-        self.cb_profile = QComboBox()
-        for key in PROFILES:
-            self.cb_profile.addItem(key.capitalize(), key)
-        self.cb_profile.addItem("Personalizado", _CUSTOM)
-        self.cb_profile.currentIndexChanged.connect(self._profile_changed)
-        f2.addRow("Perfil:", self.cb_profile)
-        self.ed_model = QLineEdit()
-        f2.addRow("Modelo:", self.ed_model)
-        self.lbl_profile = QLabel()
-        self.lbl_profile.setWordWrap(True)
-        f2.addRow(self.lbl_profile)
-        self.lbl_model = QLabel()
-        self.lbl_model.setWordWrap(True)
-        f2.addRow(self.lbl_model)
+        self.mode_group = QButtonGroup(self)
+        # --- local integrado
+        box = QGroupBox()
+        bl = QVBoxLayout(box)
+        self.rb_local = QRadioButton("Asistente local integrado (recomendado)")
+        bl.addWidget(self.rb_local)
+        self.local_panel = QWidget()
+        fl = QFormLayout(self.local_panel)
+        self.cb_model = QComboBox()
+        self.cb_model.currentIndexChanged.connect(self._refresh_local)
+        fl.addRow("Modelo:", self.cb_model)
+        self.lbl_desc = QLabel()
+        self.lbl_desc.setWordWrap(True)
+        fl.addRow(self.lbl_desc)
+        self.lbl_state = QLabel()
+        self.lbl_state.setWordWrap(True)
+        fl.addRow(self.lbl_state)
         self.progress = QProgressBar()
         self.progress.hide()
-        f2.addRow(self.progress)
-        row2 = QHBoxLayout()
-        self.b_pull = QPushButton("Descargar modelo")
-        self.b_pull.clicked.connect(self.pull_model)
-        self.b_cancel = QPushButton("Cancelar descarga")
-        self.b_cancel.clicked.connect(self.cancel_pull)
+        fl.addRow(self.progress)
+        row = QHBoxLayout()
+        self.b_install = QPushButton("Instalar")
+        self.b_install.clicked.connect(self.install)
+        self.b_cancel = QPushButton("Cancelar")
+        self.b_cancel.clicked.connect(self.cancel_install)
         self.b_cancel.hide()
-        self.b_del = QPushButton("Eliminar modelo")
-        self.b_del.clicked.connect(self.delete_model)
-        row2.addWidget(self.b_pull)
-        row2.addWidget(self.b_cancel)
-        row2.addWidget(self.b_del)
-        row2.addStretch(1)
-        f2.addRow(row2)
-        lay.addWidget(box2)
+        self.b_delete = QPushButton("Eliminar modelo")
+        self.b_delete.clicked.connect(self.delete_model)
+        self.b_catalog = QPushButton("Buscar modelos nuevos")
+        self.b_catalog.setToolTip("Descarga la lista actualizada de modelos (no instala nada).")
+        self.b_catalog.clicked.connect(self.update_catalog)
+        for b in (self.b_install, self.b_cancel, self.b_delete):
+            row.addWidget(b)
+        row.addStretch(1)
+        row.addWidget(self.b_catalog)
+        fl.addRow(row)
+        bl.addWidget(self.local_panel)
+        lay.addWidget(box)
 
-        # 3. Modo
-        box3 = QGroupBox("3. Modo")
-        f3 = QVBoxLayout(box3)
-        self.rb_ollama = QRadioButton("Modelo local (recomendado)")
-        self.rb_mock = QRadioButton("Simulado: sin modelo, sólo órdenes básicas (para probar)")
-        f3.addWidget(self.rb_ollama)
-        f3.addWidget(self.rb_mock)
-        lay.addWidget(box3)
+        # --- sólo reglas
+        self.rb_rules = QRadioButton("Sólo reglas (0 MB): órdenes comunes como «pinta México de verde», "
+                                     "«oculta la capa ríos», «buffer de 500 m a escuelas»")
+        lay.addWidget(self.rb_rules)
+
+        # --- ollama (avanzado)
+        self.rb_ollama = QRadioButton("Avanzado: usar un Ollama que ya tengas instalado")
+        lay.addWidget(self.rb_ollama)
+        self.ollama_panel = QWidget()
+        fo = QFormLayout(self.ollama_panel)
+        self.ed_url = QLineEdit()
+        self.ed_omodel = QLineEdit()
+        fo.addRow("Dirección:", self.ed_url)
+        fo.addRow("Modelo:", self.ed_omodel)
+        lay.addWidget(self.ollama_panel)
+
+        for rb in (self.rb_local, self.rb_rules, self.rb_ollama):
+            self.mode_group.addButton(rb)
+            rb.toggled.connect(self._mode_changed)
+
+        # --- aprendizaje
+        learn = QGroupBox("Aprendizaje")
+        ll = QHBoxLayout(learn)
+        self.chk_learn = QCheckBox("Recordar las peticiones que funcionaron para mejorar (sólo en este equipo)")
+        ll.addWidget(self.chk_learn, 1)
+        self.b_forget = QPushButton()
+        self.b_forget.clicked.connect(self.clear_memory)
+        ll.addWidget(self.b_forget)
+        lay.addWidget(learn)
 
         btns = QHBoxLayout()
         btns.addStretch(1)
@@ -128,130 +137,161 @@ class SetupDialog(QDialog):
         btns.addWidget(b_close)
         lay.addLayout(btns)
 
-    # ------------------------------------------------------------ estado
+    def _fill_models(self, selected):
+        self.cb_model.blockSignals(True)
+        self.cb_model.clear()
+        rec = recommend_model(self.installer.models(), self.ram)
+        for m in self.installer.models():
+            label = "%s · %.1f GB" % (m["name"], m["size_gb"])
+            if m["id"] == rec:
+                label += "  ✓ recomendado para tu equipo"
+            self.cb_model.addItem(label, m["id"])
+        idx = self.cb_model.findData(selected)
+        self.cb_model.setCurrentIndex(max(idx, 0))
+        self.cb_model.blockSignals(False)
+
     def _load(self):
+        self._fill_models(settings.model_id(self.installer))
+        mode = settings.mode()
+        {settings.MODE_RULES: self.rb_rules, settings.MODE_OLLAMA: self.rb_ollama}.get(
+            mode, self.rb_local).setChecked(True)
         self.ed_url.setText(settings.ollama_url())
-        profile = settings.get("profile", DEFAULT_PROFILE) or DEFAULT_PROFILE
-        idx = self.cb_profile.findData(profile)
-        self.cb_profile.setCurrentIndex(max(idx, 0))
-        self.ed_model.setText(settings.model_name())
-        self._profile_changed()
-        (self.rb_mock if settings.provider_name() == "mock" else self.rb_ollama).setChecked(True)
+        self.ed_omodel.setText(settings.ollama_model())
+        self.chk_learn.setChecked(settings.learning_enabled())
+        self._refresh_memory()
+        self._mode_changed()
+        self._refresh_local()
 
-    def _provider(self):
-        return OllamaProvider(self.ed_model.text().strip(), self.ed_url.text().strip())
+    def _mode_changed(self, *_):
+        self.local_panel.setEnabled(self.rb_local.isChecked())
+        self.ollama_panel.setVisible(self.rb_ollama.isChecked())
 
-    def _profile_changed(self):
-        key = self.cb_profile.currentData()
-        custom = key == _CUSTOM
-        self.ed_model.setReadOnly(not custom)
-        free = _free_gb(os.path.expanduser("~"))
-        free_txt = "Espacio libre: %.1f GB." % free if free is not None else ""
-        if custom:
-            self.lbl_profile.setText("Escribe el nombre de cualquier modelo de ollama.com/library. " + free_txt)
+    def _refresh_memory(self):
+        self.b_forget.setText("Olvidar (%d ejemplos)" % len(settings.memory()))
+
+    def _refresh_local(self, *_):
+        model_id = self.cb_model.currentData()
+        if not model_id:
             return
-        p = PROFILES[key]
-        self.ed_model.setText(p["model"])
+        m = self.installer.model(model_id)
         warn = ""
-        if free is not None and free < p["size_gb"] * 1.2:
-            warn = " <b style='color:#c62828'>Espacio insuficiente.</b>"
-        self.lbl_profile.setText("%s Descarga ≈ %.1f GB; recomendado ≥ %d GB de RAM. %s%s"
-                                 % (p["desc"], p["size_gb"], p["ram_gb"], free_txt, warn))
+        if self.ram and m.get("ram_gb", 0) > self.ram + 0.5:
+            warn = " <b style='color:#c62828'>Tu equipo tiene menos RAM de la recomendada.</b>"
+        self.lbl_desc.setText("%s Recomendado: %d GB de RAM. Licencia %s.%s"
+                              % (html.escape(m["desc"]), m["ram_gb"], m.get("license", "?"), warn))
+        rt = self.installer.runtime_installed()
+        mi = self.installer.model_installed(model_id)
+        if rt and mi:
+            self.lbl_state.setText("<span style='color:#2e7d32'>● Instalado. Funciona sin Internet.</span>")
+        else:
+            missing = []
+            if not rt:
+                missing.append("motor llama.cpp (≈ 30 MB)")
+            if not mi:
+                missing.append("modelo (%.1f GB)" % m["size_gb"])
+            self.lbl_state.setText("○ Falta descargar: %s. Se hace una sola vez." % ", ".join(missing))
+        busy = self._worker is not None
+        self.b_install.setEnabled(not (rt and mi) and not busy)
+        self.b_install.setText("Instalado" if rt and mi else "Instalar")
+        self.b_delete.setEnabled(mi and not busy)
 
-    def check_status(self):
-        prov = self._provider()
-        if not prov.is_running():
-            self.lbl_runtime.setText("<span style='color:#c62828'>○ Ollama no responde en %s.</span> "
-                                     "Instálalo desde ollama.com (gratis), ábrelo y pulsa «Comprobar de nuevo»."
-                                     % html_escape(prov.base_url))
-            self.lbl_model.setText("")
-            self.b_pull.setEnabled(False)
-            self.b_del.setEnabled(False)
-            return False
-        self.lbl_runtime.setText("<span style='color:#2e7d32'>● Ollama %s en ejecución.</span>"
-                                 % html_escape(prov.version()))
-        try:
-            installed = prov.has_model()
-        except Exception as exc:  # noqa: BLE001
-            self.lbl_model.setText(str(exc))
-            return False
-        self.lbl_model.setText(("<span style='color:#2e7d32'>● Modelo instalado. Funciona sin Internet.</span>"
-                                if installed else "○ Modelo no descargado todavía."))
-        self.b_pull.setEnabled(self._pull is None)
-        self.b_pull.setText("Actualizar modelo" if installed else "Descargar modelo")
-        self.b_del.setEnabled(installed)
-        return installed
-
-    # --------------------------------------------------------- descarga
-    def pull_model(self):
-        model = self.ed_model.text().strip()
-        if not model:
+    # ------------------------------------------------------------ acciones
+    def install(self):
+        model_id = self.cb_model.currentData()
+        m = self.installer.model(model_id)
+        free = free_disk_gb(settings.data_dir())
+        if free is not None and free < m["size_gb"] * 1.2 + 0.2:
+            QMessageBox.warning(self, "Copiloto", "No hay espacio suficiente: se necesitan unos %.1f GB y hay %.1f GB."
+                                % (m["size_gb"] * 1.2 + 0.2, free))
             return
         self.progress.setRange(0, 0)
         self.progress.show()
-        self.b_pull.setEnabled(False)
         self.b_cancel.show()
-        self._pull = PullWorker(self._provider(), model, self)
-        self._pull.progress.connect(self._on_progress)
-        self._pull.finished_ok.connect(self._on_pull_ok)
-        self._pull.failed.connect(self._on_pull_failed)
-        self._pull.start()
+        self._worker = InstallWorker(self.installer, model_id, self)
+        self._worker.progress.connect(self._on_progress)
+        self._worker.finished_ok.connect(self._on_installed)
+        self._worker.failed.connect(self._on_failed)
+        self._refresh_local()
+        self._worker.start()
 
-    def cancel_pull(self):
-        if self._pull:
-            self._pull.cancel()
+    def cancel_install(self):
+        if self._worker:
+            self._worker.cancel()
 
-    def _on_progress(self, completed, total, status):
+    def _on_progress(self, label, done, total):
         if total > 0:
             self.progress.setRange(0, 1000)
-            self.progress.setValue(int(1000 * completed / total))
-            self.progress.setFormat("%s — %.2f / %.2f GB" % (status, completed / 1e9, total / 1e9))
+            self.progress.setValue(int(1000 * done / total))
+            self.progress.setFormat("%s — %.0f / %.0f MB" % (label, done / 1e6, total / 1e6))
         else:
             self.progress.setRange(0, 0)
-            self.progress.setFormat(status)
+            self.progress.setFormat(label)
+        self.progress.setToolTip(label)
 
-    def _pull_done(self):
-        self._pull = None
-        self.b_cancel.hide()
+    def _finish(self):
+        self._worker = None
         self.progress.hide()
+        self.b_cancel.hide()
+        self._refresh_local()
 
-    def _on_pull_ok(self):
-        self._pull_done()
-        self.check_status()
-        QMessageBox.information(self, "Copiloto", "Modelo descargado. Ya puedes usar Copiloto sin Internet.")
+    def _on_installed(self):
+        self._finish()
+        QMessageBox.information(self, "Copiloto", "¡Listo! Copiloto ya funciona sin Internet.")
 
-    def _on_pull_failed(self, error):
-        self._pull_done()
-        self.check_status()
+    def _on_failed(self, error):
+        self._finish()
         QMessageBox.warning(self, "Copiloto", error)
 
     def delete_model(self):
-        model = self.ed_model.text().strip()
-        if QMessageBox.question(self, "Copiloto", "¿Eliminar el modelo '%s' del disco?" % model) \
-                != QMessageBox.StandardButton.Yes:
+        model_id = self.cb_model.currentData()
+        if QMessageBox.question(self, "Copiloto", "¿Eliminar el modelo del disco? Podrás descargarlo de nuevo.") != _yes():
             return
+        from ..providers.llamacpp import SERVER
+        SERVER.stop()
         try:
-            self._provider().delete(model)
-        except Exception as exc:  # noqa: BLE001
+            self.installer.delete_model(model_id)
+        except OSError as exc:
             QMessageBox.warning(self, "Copiloto", str(exc))
-        self.check_status()
+        self._refresh_local()
 
-    # ------------------------------------------------------------ guardar
+    def update_catalog(self):
+        wait = getattr(Qt, "WaitCursor", None)
+        QApplication.setOverrideCursor(wait if wait is not None else Qt.CursorShape.WaitCursor)
+        try:
+            newer = self.installer.update_catalog()
+        except Exception as exc:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Copiloto", str(exc))
+            return
+        QApplication.restoreOverrideCursor()
+        if newer:
+            self._fill_models(self.cb_model.currentData())
+            self._refresh_local()
+            QMessageBox.information(self, "Copiloto", "Hay modelos nuevos en la lista.")
+        else:
+            QMessageBox.information(self, "Copiloto", "Ya tienes la lista de modelos más reciente.")
+
+    def clear_memory(self):
+        settings.memory().clear()
+        self._refresh_memory()
+
     def save(self):
+        mode = (settings.MODE_RULES if self.rb_rules.isChecked() else
+                settings.MODE_OLLAMA if self.rb_ollama.isChecked() else settings.MODE_LOCAL)
+        settings.set_("mode", mode)
+        settings.set_("model_id", self.cb_model.currentData())
         settings.set_("ollama_url", self.ed_url.text().strip())
-        settings.set_("profile", self.cb_profile.currentData())
-        settings.set_("model", self.ed_model.text().strip())
-        settings.set_("provider", "mock" if self.rb_mock.isChecked() else "ollama")
+        settings.set_("ollama_model", self.ed_omodel.text().strip())
+        settings.set_("learning", "true" if self.chk_learn.isChecked() else "false")
         settings.set_("first_run_done", "true")
+        if mode == settings.MODE_LOCAL and not (self.installer.runtime_installed()
+                                                and self.installer.model_installed(self.cb_model.currentData())):
+            QMessageBox.information(self, "Copiloto", "Mientras no instales el modelo, Copiloto funcionará "
+                                                      "sólo con reglas (órdenes comunes).")
         self.accept()
 
     def reject(self):
-        if self._pull:
-            self._pull.cancel()
-            self._pull.wait(3000)
+        if self._worker:
+            self._worker.cancel()
+            self._worker.wait(5000)
         super().reject()
-
-
-def html_escape(text):
-    import html
-    return html.escape(str(text))

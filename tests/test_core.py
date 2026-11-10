@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from copiloto.core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent  # noqa: E402
 from copiloto.core.schema import ParseError, parse_response  # noqa: E402
 from copiloto.core.text import normalize, parse_color, rank_candidates, similarity  # noqa: E402
-from copiloto.providers.mock import MockProvider  # noqa: E402
+from copiloto.providers.hybrid import HybridProvider  # noqa: E402
+from copiloto.providers.rules import RulesProvider, parse_intent  # noqa: E402
 from copiloto.tools.registry import RISK_EDIT, RISK_VIEW, Param, ToolError, ToolRegistry  # noqa: E402
 
 
@@ -130,11 +131,11 @@ def run_turn(agent, provider, reg, text, confirm=True):
     raise AssertionError("el turno no terminó")
 
 
-class EndToEndMockTests(unittest.TestCase):
+class EndToEndRulesTests(unittest.TestCase):
     def setUp(self):
         self.reg, self.log = _fake_tools()
         self.agent = Agent(self.reg.names(), self.reg.risk_of, self.reg.describe_all())
-        self.provider = MockProvider()
+        self.provider = HybridProvider(RulesProvider(), None)
 
     def test_paint_mexico_green(self):
         d = run_turn(self.agent, self.provider, self.reg, "Pinta México de verde")

@@ -1,0 +1,137 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from copiloto.core.schema import RESPONSE_SCHEMA, parse_response  # noqa: E402
+from copiloto.installer import manager  # noqa: E402
+from copiloto.installer.manager import InstallError, Installer, download  # noqa: E402
+from copiloto.installer.system import recommend_model  # noqa: E402
+from copiloto.providers.llamacpp import SERVER, LlamaCppProvider  # noqa: E402
+
+CATALOG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "copiloto", "resources", "catalog.json")
+
+FAKE_SERVER = r'''#!/usr/bin/env python3
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+port = int(sys.argv[sys.argv.index("--port") + 1])
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers()
+        self.wfile.write(body)
+    def do_GET(self): self._send({"status": "ok"})
+    def do_POST(self):
+        req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert req["response_format"]["type"] == "json_schema"
+        assert req["chat_template_kwargs"] == {"enable_thinking": False}
+        content = '<think>x</think>{"action":"answer","message":"modelo local ok"}'
+        self._send({"choices": [{"message": {"content": content}}]})
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+'''
+
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.inst = Installer(self.tmp.name, CATALOG, os.path.join(self.tmp.name, "bundled"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_catalog(self):
+        ids = [m["id"] for m in self.inst.models()]
+        self.assertIn(self.inst.default_model_id(), ids)
+        for m in self.inst.models():
+            for key in ("repo", "file", "size_gb", "ram_gb", "license"):
+                self.assertIn(key, m)
+
+    def test_recommend_for_8gb(self):
+        self.assertEqual(recommend_model(self.inst.models(), 8), "qwen3-1.7b")
+        self.assertEqual(recommend_model(self.inst.models(), 4), "qwen3-0.6b")
+        self.assertEqual(recommend_model(self.inst.models(), 32), "qwen3-4b-2507")
+
+    def test_pick_asset(self):
+        tag = self.inst.catalog()["runtime"]["tag"]
+        assets = [{"name": "llama-%s-bin-win-cuda-12.4-x64.zip" % tag},
+                  {"name": "llama-%s-bin-win-cpu-x64.zip" % tag},
+                  {"name": "llama-%s-bin-ubuntu-x64.tar.gz" % tag},
+                  {"name": "llama-%s-bin-macos-arm64.tar.gz" % tag}]
+        self.assertIn("win-cpu-x64", self.inst.pick_asset(assets, "windows-x64")["name"])
+        self.assertIn("ubuntu-x64", self.inst.pick_asset(assets, "linux-x64")["name"])
+        self.assertIn("macos-arm64", self.inst.pick_asset(assets, "macos-arm64")["name"])
+        with self.assertRaises(InstallError):
+            self.inst.pick_asset(assets, "macos-x64")
+
+    def test_user_catalog_newer_wins(self):
+        newer = dict(self.inst.catalog(), catalog_version=99,
+                     models=[{"id": "nuevo", "name": "Nuevo", "repo": "r", "file": "f.gguf",
+                              "size_gb": 1, "ram_gb": 4, "license": "x", "desc": ""}])
+        with open(self.inst.user_catalog, "w") as fh:
+            json.dump(newer, fh)
+        self.assertEqual(Installer(self.tmp.name, CATALOG).models()[0]["id"], "nuevo")
+
+    def test_download_verify_and_extract(self):
+        src = os.path.join(self.tmp.name, "src.zip")
+        with zipfile.ZipFile(src, "w") as zf:
+            zf.writestr("build/bin/llama-server", "#!/bin/sh\n")
+            zf.writestr("build/bin/libggml.so", "x")
+        sha = manager.sha256_file(src)
+        url = "file://" + src
+        dest = os.path.join(self.tmp.name, "dl", "a.zip")
+        with self.assertRaises(InstallError):
+            download(url, dest, sha256="0" * 64)
+        self.assertFalse(os.path.exists(dest))
+        seen = []
+        download(url, dest, progress=lambda *a: seen.append(a), sha256=sha, label="motor")
+        self.assertTrue(os.path.exists(dest) and seen)
+        server = manager._extract(dest, os.path.join(self.tmp.name, "rt"))
+        self.assertTrue(os.access(server, os.X_OK))
+
+    def test_cancel(self):
+        src = os.path.join(self.tmp.name, "big.bin")
+        with open(src, "wb") as fh:
+            fh.write(os.urandom(manager.CHUNK * 3))
+        with self.assertRaises(manager.Cancelled):
+            download("file://" + src, os.path.join(self.tmp.name, "o.bin"), should_cancel=lambda: True)
+
+    def test_bundled_offline(self):
+        model = self.inst.model(self.inst.default_model_id())
+        os.makedirs(os.path.join(self.tmp.name, "bundled", "models"))
+        open(os.path.join(self.tmp.name, "bundled", "models", model["file"]), "w").close()
+        self.assertTrue(self.inst.model_installed(model["id"]))
+
+
+@unittest.skipIf(os.name == "nt", "servidor falso con shebang sólo en POSIX")
+class LocalProviderTests(unittest.TestCase):
+    def test_fake_llama_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inst = Installer(tmp, CATALOG)
+            rt = os.path.join(tmp, "runtime", inst.catalog()["runtime"]["tag"])
+            os.makedirs(rt)
+            server = os.path.join(rt, "llama-server")
+            with open(server, "w") as fh:
+                fh.write(FAKE_SERVER.replace("/usr/bin/env python3", sys.executable))
+            os.chmod(server, 0o755)
+            mid = inst.default_model_id()
+            os.makedirs(os.path.join(tmp, "models"))
+            open(inst.model_path(mid), "w").close()
+            prov = LlamaCppProvider(inst, mid, os.path.join(tmp, "logs"))
+            self.assertTrue(prov.status()[0])
+            try:
+                out = prov.chat([{"role": "user", "content": "hola"}], RESPONSE_SCHEMA)
+                self.assertEqual(parse_response(out).message, "modelo local ok")
+                self.assertTrue(SERVER.running())
+            finally:
+                prov.shutdown()
+            self.assertFalse(SERVER.running())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -47,6 +47,8 @@ class ChatDock(QDockWidget):
         reg = tools.registry
         self.agent = Agent(reg.names(), reg.risk_of, reg.describe_all())
         self.provider = settings.make_provider()
+        self.memory = settings.memory()
+        self._turn_steps = []
         self._generation = 0
         self._worker = None
         self._pending = None
@@ -102,8 +104,8 @@ class ChatDock(QDockWidget):
 
         self.setWidget(body)
         self._append_html("<i>Hola, soy Copiloto. Pídeme cosas como «pinta México de verde», "
-                          "«¿qué capas hay?» o «acércate a Jalisco». Los cambios se muestran antes "
-                          "de aplicarse y puedes pedir «deshaz».</i>")
+                          "«¿qué capas hay?», «oculta la capa ríos» o «buffer de 500 m a escuelas». "
+                          "Los cambios se muestran antes de aplicarse y puedes pedir «deshaz».</i>")
 
     def _append_html(self, fragment):
         self.view.append(fragment)
@@ -136,6 +138,10 @@ class ChatDock(QDockWidget):
         self.status.setStyleSheet("color: %s" % ("#2e7d32" if ok else "#c62828"))
 
     def reload_provider(self):
+        try:
+            self.provider.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
         self.provider = settings.make_provider()
         self.refresh_status()
 
@@ -145,6 +151,7 @@ class ChatDock(QDockWidget):
         self._pending = None
         self.confirm.hide()
         self.agent.reset()
+        self._turn_steps = []
         self.view.clear()
         self._set_busy(False)
         self._note("Nueva conversación.")
@@ -169,6 +176,7 @@ class ChatDock(QDockWidget):
             self._note("No puedo responder: %s Pulsa «Modelo…» para configurarlo." % msg, "#c62828")
             return
         self.agent.start_turn(text)
+        self._turn_steps = []
         self._ask_model()
 
     # --------------------------------------------------------- ciclo modelo
@@ -177,14 +185,20 @@ class ChatDock(QDockWidget):
             context = self.tools.project_context()
         except Exception as exc:  # noqa: BLE001
             context = "(no se pudo leer el proyecto: %s)" % exc
-        messages = self.agent.build_request(context)
+        examples = ""
+        if settings.learning_enabled():
+            from ..core.memory import format_examples
+            examples = format_examples(self.memory.similar(self.agent.current_request()))
+        messages = self.agent.build_request(context, examples)
         self._generation += 1
         worker = ModelWorker(self._generation, self.provider, messages, RESPONSE_SCHEMA, self)
         worker.done.connect(self._on_model_output)
         worker.failed.connect(self._on_model_failed)
         worker.finished.connect(worker.deleteLater)
         self._worker = worker
-        self._set_busy(True)
+        from ..providers.llamacpp import SERVER, LlamaCppProvider
+        cold = isinstance(getattr(self.provider, "model", None), LlamaCppProvider) and not SERVER.running()
+        self._set_busy(True, "Pensando… (la primera vez se carga el modelo; puede tardar)" if cold else "Pensando…")
         worker.start()
 
     def _on_model_failed(self, generation, error):
@@ -207,6 +221,8 @@ class ChatDock(QDockWidget):
         elif decision.kind in (ASK, ANSWER):
             self._set_busy(False)
             self._say("Copiloto", decision.message, "#2e7d32")
+            if decision.kind == ANSWER:
+                self._remember_turn()
         elif decision.kind == ERROR:
             self._set_busy(False)
             self._note(decision.message, "#c62828")
@@ -236,7 +252,20 @@ class ChatDock(QDockWidget):
         if steps:
             self._run_steps(steps)
 
+    def _remember_turn(self):
+        """Guarda la petición si se ejecutó al menos una acción y nada falló."""
+        steps, self._turn_steps = self._turn_steps, []
+        if not settings.learning_enabled() or not steps or any(s.get("failed") for s in steps):
+            return
+        if all(self.tools.registry.risk_of(s["tool"]) == "read" for s in steps):
+            return
+        try:
+            self.memory.add(self.agent.current_request(), steps)
+        except OSError as exc:
+            _log("No se pudo guardar la memoria: %s" % exc, Qgis.Warning)
+
     def _reject_plan(self):
+        self._turn_steps = []
         self._pending = None
         self.confirm.hide()
         self.agent.record_cancelled()
@@ -249,13 +278,16 @@ class ChatDock(QDockWidget):
             try:
                 result = self.tools.registry.execute(step.tool, step.args)
                 results.append({"tool": step.tool, "ok": True, "result": result})
+                self._turn_steps.append(step.to_dict())
                 msg = result.get("message") if isinstance(result, dict) else None
                 self._note("✓ %s%s" % (step.tool, ": " + msg if msg else ""), "#2e7d32")
             except ToolError as exc:
+                self._turn_steps.append({"tool": step.tool, "failed": True})
                 results.append({"tool": step.tool, "ok": False, "error": str(exc)})
                 self._note("✗ %s: %s" % (step.tool, exc), "#c62828")
                 break
             except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
+                self._turn_steps.append({"tool": step.tool, "failed": True})
                 _log("Fallo en %s: %r" % (step.tool, exc), Qgis.Critical)
                 results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
                 self._note("✗ %s: error interno (%s)" % (step.tool, exc), "#c62828")

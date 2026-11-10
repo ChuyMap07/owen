@@ -84,11 +84,9 @@ class Tool:
     def describe(self):
         parts = []
         for p in self.params:
-            flag = "" if p.required else " (opcional)"
-            enum = " valores: %s" % "|".join(map(str, p.enum)) if p.enum else ""
-            parts.append("    - %s: %s%s — %s%s" % (p.name, p.type, flag, p.description, enum))
-        params = "\n".join(parts) if parts else "    (sin parámetros)"
-        return "- %s [riesgo: %s]: %s\n%s" % (self.name, self.risk, self.description, params)
+            enum = "=" + "|".join(map(str, p.enum)) if p.enum else ""
+            parts.append("%s%s:%s%s" % (p.name, "" if p.required else "?", p.type, enum))
+        return "- %s(%s) [%s]: %s" % (self.name, ", ".join(parts), self.risk, self.description)
 
 
 class ToolRegistry:

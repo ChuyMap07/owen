@@ -1,86 +1,87 @@
-# Copiloto — asistente de IA local y gratuito para QGIS
+# Copiloto: asistente de IA local y gratuito para QGIS
 
-Copiloto es un complemento de QGIS que añade un **panel de chat**. En él puedes pedir tareas GIS en
-lenguaje natural («pinta México de verde», «acércate a Jalisco», «¿qué capas hay?») y el asistente las
-ejecuta con **herramientas controladas de PyQGIS**.
+Copiloto añade una **pestaña lateral «Copiloto»** en el borde derecho de QGIS. Al pulsarla se abre o se cierra un
+chat donde puedes pedir tareas en español: «pinta México de verde», «buffer de 500 m a escuelas»,
+«oculta la capa ríos», «¿cuántas entidades tiene municipios?». El asistente las ejecuta con
+**herramientas controladas de PyQGIS**.
 
-- **Gratis y local:** usa un modelo de lenguaje que corre en tu computadora mediante [Ollama](https://ollama.com).
-  No necesita claves de API ni créditos. Sólo la primera descarga requiere Internet.
-- **Privado:** los datos del proyecto no salen del equipo.
-- **Tú decides:** las acciones que modifican el proyecto se muestran como un plan y se ejecutan sólo si las confirmas.
-  También puedes deshacerlas pidiendo «deshaz».
+- **Todo se instala desde el complemento.** No hace falta Ollama, ni claves de API, ni cuentas, ni otros programas.
+  La primera vez descarga el motor (llama.cpp, unos 30 MB) y un modelo pequeño. Después funciona **sin Internet**.
+- **Ligero.** Las órdenes comunes las resuelve un motor de reglas que no ocupa espacio. Para el resto basta un
+  modelo de ~1.1 GB, que es el recomendado para equipos con 8 GB de RAM.
+- **Privado.** Tus datos no salen del equipo.
+- **Tú decides.** Los cambios se muestran como un plan, se ejecutan solo si los confirmas y se pueden deshacer
+  pidiendo «deshaz».
+- **Aprende con el uso.** Recuerda localmente las peticiones que funcionaron y las usa como ejemplos.
+  Además, se pueden añadir modelos más capaces sin reinstalar el complemento (ver [docs/MODELO.md](docs/MODELO.md)).
 
-> Estado: **prototipo 0.1 (experimental)**. Consulta [docs/PLAN.md](docs/PLAN.md) para ver la hoja de ruta.
+> Estado: **v0.2, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
 
 ## Instalación
 
-1. Genera el ZIP con `python scripts/package.py`. El archivo se crea en `dist/copiloto-0.1.0.zip`.
-2. En QGIS, ve a *Complementos → Administrar e instalar complementos → Instalar a partir de ZIP* y elige ese archivo.
-3. Instala Ollama (gratis) desde <https://ollama.com/download> y ábrelo.
-4. Pulsa el icono de Copiloto. La primera vez se abre la ventana **Modelo local**:
-   - Elige un perfil: **Ligero** (`qwen3:4b`, unos 2.6 GB) o **Equilibrado** (`qwen3:8b`, unos 5.2 GB).
-   - Pulsa **Descargar modelo**. Verás el progreso, y si la descarga se corta se reanuda.
-   - Pulsa **Guardar**.
+1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.2.0.zip`.
+2. En QGIS: *Complementos → Administrar e instalar complementos → Instalar a partir de ZIP*.
+3. Pulsa la pestaña **Copiloto** a la derecha. La primera vez se abre la configuración:
+   elige el modelo (se marca el recomendado según tu RAM), pulsa **Instalar** y espera a que termine la descarga.
+   La descarga se puede cancelar y reanudar.
+4. Mientras tanto, o si prefieres no descargar nada, el **modo reglas** ya funciona.
 
-¿Quieres probarlo sin descargar nada? Elige el modo **Simulado**. Solo entiende órdenes básicas, pero
-recorre el ciclo completo: buscar, mostrar el plan, confirmar, ejecutar y deshacer.
+### Modelos disponibles
 
-## Qué sabe hacer (v0.1)
+| Modelo | Descarga | RAM recomendada | Para qué |
+|---|---|---|---|
+| Mínimo: Qwen3 0.6B | 0.64 GB | 4 GB | Órdenes simples |
+| **Ligero: Qwen3 1.7B** | **1.1 GB** | **6–8 GB** | **Recomendado con 8 GB** |
+| Equilibrado: Qwen3 4B Instruct | 2.5 GB | 12 GB | Tareas de varios pasos |
+
+### Instalación sin Internet
+
+Copia el motor en `copiloto/bundled/runtime/` (la carpeta descomprimida de llama.cpp) y el `.gguf` en
+`copiloto/bundled/models/`. Después ejecuta `python scripts/package.py --offline`. El ZIP resultante no descarga nada.
+
+## Qué sabe hacer
 
 | Herramienta | Qué hace | ¿Pide confirmación? |
 |---|---|---|
-| `list_layers`, `inspect_layer` | Muestra capas, campos, tipos, SRC, extensión y conteos | No (solo lectura) |
-| `find_features` | Busca un texto en los campos de texto de todas las capas, sin importar acentos ni mayúsculas y tolerando errores leves (México/Mexico/Méjico) | No |
-| `sample_distinct_values` | Muestra los valores distintos de un campo, con un límite | No |
+| `list_layers`, `inspect_layer`, `sample_distinct_values` | Capas, campos, SRC, conteos y valores | No |
+| `find_features` | Busca un texto en todas las capas sin importar acentos ni mayúsculas, con tolerancia a errores | No |
 | `zoom_to_features`, `select_features`, `set_layer_visibility` | Cambia la vista o la selección | No |
-| `color_features` | Pinta las entidades que cumplen un filtro y conserva el estilo del resto | **Sí** |
-| `set_layer_color` | Cambia el color de toda una capa | **Sí** |
-| `set_layer_filter`, `clear_layer_filter` | Aplica o quita un filtro de capa sin borrar datos | **Sí** |
-| `run_processing` | Ejecuta algoritmos permitidos (buffer, centroides, disolver, reproyectar, reparar, recortar, intersección, extraer por expresión). El resultado es siempre una capa temporal nueva | **Sí** |
-| `undo_last_change` | Deshace el último cambio de estilo o filtro, o la última capa creada | **Sí** |
+| `color_features`, `set_layer_color` | Pinta entidades o capas completas y conserva el resto del estilo | **Sí** |
+| `set_layer_filter`, `clear_layer_filter` | Filtra la capa sin borrar datos | **Sí** |
+| `run_processing` | Buffer, centroides, disolver, reproyectar, reparar, recortar, intersección y extraer. El resultado es siempre una capa temporal nueva | **Sí** |
+| `undo_last_change` | Deshace el último cambio del asistente | **Sí** |
 
-El modelo **no puede ejecutar código Python arbitrario**: solo puede llamar a estas herramientas. Antes de
-ejecutar cualquiera, se comprueban sus parámetros, las capas, los campos y las expresiones.
+El modelo **no puede ejecutar código Python arbitrario**: solo puede llamar a estas herramientas, y cada llamada se valida antes de ejecutarse.
 
 ## Cómo funciona
 
 ```
-Usuario ─► ChatDock ─► Agent (protocolo JSON) ─► Proveedor (Ollama / Simulado) [en un hilo aparte]
-                ▲                 │
-                │      lectura/vista: se ejecuta sola · edición: plan + confirmación
-                └── resultados ◄── ToolRegistry (valida) ─► QgisTools (PyQGIS, hilo principal)
+Pestaña «Copiloto» ─► ChatDock ─► Agent (protocolo JSON) ─► HybridProvider [hilo aparte]
+                                                    ├─ RulesProvider (0 MB, primero)
+                                                    └─ LlamaCppProvider ─► llama-server local (127.0.0.1)
+       resultados ◄─ ToolRegistry (valida) ─► QgisTools (PyQGIS, hilo principal)
 ```
-
-El modelo siempre responde con un único objeto JSON (`copiloto/core/schema.py`):
-
-```json
-{"action": "tools", "message": "Busco México", "steps": [{"tool": "find_features", "args": {"text": "México"}}]}
-{"action": "ask",    "message": "Hay «Mexico» en paises.NAME y «New Mexico» en estados.NAME, ¿cuál?"}
-{"action": "answer", "message": "Pinté 1 entidad de 'paises' de verde."}
-```
-
-Con Ollama se usa *structured output* (`format` con esquema JSON), así que incluso los modelos pequeños
-devuelven siempre JSON válido. Si una respuesta llega mal formada, se reintenta.
 
 | Carpeta | Contenido |
 |---|---|
-| `copiloto/core/` | Agente, protocolo, prompts y utilidades de texto. Lógica pura que se prueba sin QGIS |
-| `copiloto/providers/` | `ollama.py` (HTTP con la biblioteca estándar, sin dependencias extra) y `mock.py` |
-| `copiloto/tools/` | `registry.py` (esquemas y validación) y `qgis_tools.py` (implementaciones en PyQGIS) |
-| `copiloto/ui/` | Panel de chat, ventana de primer uso e hilos de trabajo |
+| `copiloto/core/` | Agente, protocolo, prompts, texto y memoria (código puro, se prueba sin QGIS) |
+| `copiloto/providers/` | `rules.py`, `hybrid.py`, `llamacpp.py` (motor integrado) y `ollama.py` (opción avanzada) |
+| `copiloto/installer/` | Descargas reanudables con verificación SHA-256, catálogo y datos del equipo |
+| `copiloto/tools/` | Registro de herramientas y sus implementaciones en PyQGIS |
+| `copiloto/ui/` | Pestaña lateral, chat, configuración e hilos de trabajo |
+
+Los datos se guardan en la carpeta del perfil de QGIS, en `copiloto/`: `runtime/`, `models/`, `memoria.jsonl` y `logs/`.
 
 ## Desarrollo
 
 ```bash
-python -m unittest discover -s tests -v   # pruebas del núcleo; no requieren QGIS
-python scripts/package.py                 # genera el ZIP instalable
+python -m unittest discover -s tests -v   # 34 pruebas; no requieren QGIS
+python scripts/package.py
 ```
 
-Para desarrollar dentro de QGIS, enlaza la carpeta `copiloto/` en el directorio de complementos de tu perfil
-(por ejemplo, `%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins\copiloto` en Windows) y usa *Plugin Reloader*.
-
-Los registros aparecen en *Ver → Paneles → Registro de mensajes*, en la pestaña **Copiloto**.
+Los registros aparecen en *Ver → Paneles → Registro de mensajes*, pestaña **Copiloto**. El registro del motor
+está en `<perfil>/copiloto/logs/llama-server.log`.
 
 ## Licencia
 
-Pendiente de decidir. Se sugiere GPL-2.0-or-later, como la mayoría de los complementos de QGIS.
+Pendiente de decidir; se sugiere GPL-2.0-or-later. Licencias de terceros: llama.cpp (MIT) y modelos Qwen3 (Apache-2.0).
