@@ -149,8 +149,8 @@ class AgentExamplesTests(unittest.TestCase):
         a = Agent([], lambda n: "read", "")
         a.start_turn("hola")
         sys_msg = a.build_request("ctx", "Petición: x")[0]["content"]
-        self.assertIn("EJEMPLOS", sys_msg)
-        self.assertNotIn("EJEMPLOS", a.build_request("ctx")[0]["content"])
+        self.assertIn("PETICIONES PARECIDAS", sys_msg)
+        self.assertNotIn("PETICIONES PARECIDAS", a.build_request("ctx")[0]["content"])
         self.assertEqual(a.current_request(), "hola")
 
 

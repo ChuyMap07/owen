@@ -15,11 +15,11 @@ chat donde puedes pedir tareas en español: «pinta México de verde», «buffer
 - **Aprende con el uso.** Recuerda localmente las peticiones que funcionaron y las usa como ejemplos.
   Además, se pueden añadir modelos más capaces sin reinstalar el complemento (ver [docs/MODELO.md](docs/MODELO.md)).
 
-> Estado: **v0.2, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
+> Estado: **v0.3, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
 
 ## Instalación
 
-1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.2.0.zip`.
+1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.3.0.zip`.
 2. En QGIS: *Complementos → Administrar e instalar complementos → Instalar a partir de ZIP*.
 3. Pulsa la pestaña **Copiloto** a la derecha. La primera vez se abre la configuración:
    elige el modelo (se marca el recomendado según tu RAM), pulsa **Instalar** y espera a que termine la descarga.
@@ -49,6 +49,8 @@ Copia el motor en `copiloto/bundled/runtime/` (la carpeta descomprimida de llama
 | `color_features`, `set_layer_color` | Pinta entidades o capas completas y conserva el resto del estilo | **Sí** |
 | `set_layer_filter`, `clear_layer_filter` | Filtra la capa sin borrar datos | **Sí** |
 | `run_processing` | Buffer, centroides, disolver, reproyectar, reparar, recortar, intersección y extraer. El resultado es siempre una capa temporal nueva | **Sí** |
+| `extract_to_new_layer` | Crea una capa nueva con las entidades elegidas (por ejemplo, solo Tamaulipas) | **Sí** |
+| `list_layouts`, `set_layout_page_size`, `add_layout_guides`, `create_layout`, `open_layout` | Layouts: tamaño de hoja (carta, oficio, A4…), guías a X mm de los bordes, crear y abrir | **Sí** (abrir: no) |
 | `undo_last_change` | Deshace el último cambio del asistente | **Sí** |
 
 El modelo **no puede ejecutar código Python arbitrario**: solo puede llamar a estas herramientas, y cada llamada se valida antes de ejecutarse.
@@ -75,7 +77,7 @@ Los datos se guardan en la carpeta del perfil de QGIS, en `copiloto/`: `runtime/
 ## Desarrollo
 
 ```bash
-python -m unittest discover -s tests -v   # 34 pruebas; no requieren QGIS
+python -m unittest discover -s tests -v   # 40 pruebas; no requieren QGIS
 python scripts/package.py
 ```
 

@@ -4,8 +4,7 @@ import html
 import json
 
 from qgis.core import Qgis, QgsMessageLog
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QKeySequence
+from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFrame,
@@ -17,11 +16,6 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-try:  # Qt5
-    from qgis.PyQt.QtWidgets import QShortcut
-except ImportError:  # Qt6
-    from qgis.PyQt.QtGui import QShortcut
 
 from ..core import settings
 from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent
@@ -35,6 +29,29 @@ _RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica"}
 
 def _log(msg, level=None):
     QgsMessageLog.logMessage(msg, LOG_TAG, level if level is not None else Qgis.Info)
+
+
+def _key(name):
+    value = getattr(Qt, name, None)
+    return value if value is not None else getattr(Qt.Key, name)
+
+
+def _shift():
+    value = getattr(Qt, "ShiftModifier", None)
+    return value if value is not None else Qt.KeyboardModifier.ShiftModifier
+
+
+class ChatInput(QPlainTextEdit):
+    """Caja de texto: Enter envía, Shift+Enter hace salto de línea."""
+
+    submitted = pyqtSignal()
+
+    def keyPressEvent(self, event):
+        if event.key() in (_key("Key_Return"), _key("Key_Enter")) and not (event.modifiers() & _shift()):
+            event.accept()
+            self.submitted.emit()
+            return
+        super().keyPressEvent(event)
 
 
 class ChatDock(QDockWidget):
@@ -92,19 +109,20 @@ class ChatDock(QDockWidget):
         lay.addWidget(self.confirm)
 
         bottom = QHBoxLayout()
-        self.input = QPlainTextEdit()
-        self.input.setPlaceholderText("Ej.: pinta México de verde  (Ctrl+Enter para enviar)")
+        self.input = ChatInput()
+        self.input.setPlaceholderText("Escribe y pulsa Enter (Shift+Enter: nueva línea)")
+        self.input.submitted.connect(self._on_send_clicked)
         self.input.setMaximumHeight(70)
         bottom.addWidget(self.input, 1)
         self.btn_send = QPushButton("Enviar")
         self.btn_send.clicked.connect(self._on_send_clicked)
         bottom.addWidget(self.btn_send)
         lay.addLayout(bottom)
-        QShortcut(QKeySequence("Ctrl+Return"), self.input, activated=self._on_send_clicked)
 
         self.setWidget(body)
         self._append_html("<i>Hola, soy Copiloto. Pídeme cosas como «pinta México de verde», "
-                          "«¿qué capas hay?», «oculta la capa ríos» o «buffer de 500 m a escuelas». "
+                          "«¿qué capas hay?», «crea una capa con Tamaulipas», «mi layout tamaño carta con "
+                          "guías de 2 y 6 mm» o «buffer de 500 m a escuelas». "
                           "Los cambios se muestran antes de aplicarse y puedes pedir «deshaz».</i>")
 
     def _append_html(self, fragment):

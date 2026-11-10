@@ -63,6 +63,8 @@ class QgisTools:
         self._undo = []  # [(descripción, función de restauración)]
         self.registry = ToolRegistry()
         self._register()
+        from . import layout_tools
+        layout_tools.register(self)
 
     # ---------------------------------------------------------------- helpers
     @property
@@ -173,6 +175,12 @@ class QgisTools:
             lines.append(desc)
         if len(layers) > max_layers:
             lines.append("... y %d capas más (usa list_layers)." % (len(layers) - max_layers))
+        try:
+            from .layout_tools import layouts_context
+            layouts = layouts_context()
+            lines.append("Layouts:\n" + layouts if layouts else "Layouts: ninguno")
+        except Exception:  # noqa: BLE001
+            pass
         return "\n".join(lines)
 
     # ---------------------------------------------------------- herramientas
@@ -338,7 +346,8 @@ class QgisTools:
             return {"message": "Pinté %d entidad(es) de '%s' con %s." % (count, lyr.name(), hexcolor),
                     "features": count, "expression": expr, "color": hexcolor}
 
-        @reg.tool("set_layer_color", "Cambia el color de toda la capa (símbolo único). Reversible.",
+        @reg.tool("set_layer_color", "Pinta TODA la capa de un color (todas sus entidades). Úsala sólo si piden la capa completa; "
+                  "para un lugar/entidad usa color_features.",
                   [Param("layer", "string", "nombre o id de la capa vectorial"),
                    Param("color", "string", "nombre de color o hex"),
                    Param("opacity", "number", "0 a 1", required=False, default=1.0)], risk=RISK_EDIT)
@@ -439,6 +448,29 @@ class QgisTools:
             if _is_vector(out):
                 info["features"] = out.featureCount()
             return info
+
+        @reg.tool("extract_to_new_layer",
+                  "Crea una capa NUEVA (temporal) sólo con las entidades que cumplen el filtro. "
+                  "La capa original no cambia.",
+                  target + [Param("output_name", "string", "nombre de la capa nueva", required=False)],
+                  risk=RISK_EDIT)
+        def extract_to_new_layer(layer, field=None, values=None, expression=None, output_name=None):
+            lyr = self.resolve_layer(layer, vector=True)
+            expr = self.build_expression(lyr, field, values, expression)
+            out = lyr.materialize(QgsFeatureRequest().setFilterExpression(expr))
+            if out is None or not out.featureCount():
+                raise ToolError("Ninguna entidad de '%s' cumple %s; no creé la capa." % (lyr.name(), expr))
+            out.setName(output_name or "%s (%s)" % (", ".join(map(str, values)) if values else "extracto",
+                                                    lyr.name()))
+            try:
+                out.setRenderer(lyr.renderer().clone())
+            except Exception:  # noqa: BLE001
+                pass
+            self.project.addMapLayer(out)
+            lid = out.id()
+            self._push_undo("capa '%s'" % out.name(), lambda: self.project.removeMapLayer(lid))
+            return {"message": "Creé la capa temporal '%s' con %d entidad(es); '%s' se mantiene igual."
+                               % (out.name(), out.featureCount(), lyr.name()), "layer_id": lid}
 
         @reg.tool("undo_last_change", "Deshace el último cambio de estilo, filtro o capa creada por el asistente.",
                   risk=RISK_EDIT)

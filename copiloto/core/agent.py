@@ -11,6 +11,7 @@ El controlador de la interfaz usa este objeto así:
 
 import json
 
+from .guards import check_steps
 from .prompts import build_system_prompt
 from .schema import ParseError, parse_response
 
@@ -59,7 +60,7 @@ class Agent:
         """Texto de la última petición escrita por el usuario."""
         for m in reversed(self.messages):
             if m["role"] == "user" and not m["content"].startswith(
-                    ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ")):
+                    ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "PLAN RECHAZADO")):
                 return m["content"]
         return ""
 
@@ -94,6 +95,14 @@ class Agent:
         if resp.action == "answer":
             return Decision(ANSWER, resp.message)
 
+        problem = check_steps(self.current_request(), resp.steps)
+        if problem:
+            self._retries += 1
+            if self._retries > self.max_retries:
+                return Decision(ERROR, "No pude armar un plan correcto para esta petición. "
+                                       "Intenta decirla de otra forma o en pasos más cortos.")
+            self.messages.append({"role": "user", "content": "PLAN RECHAZADO: %s" % problem})
+            return Decision(RETRY, problem)
         self._iterations += 1
         if self._iterations > self.max_iterations:
             return Decision(ERROR, "Se alcanzó el máximo de %d pasos en este turno sin terminar. "

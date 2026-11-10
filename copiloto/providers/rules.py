@@ -2,30 +2,42 @@
 
 Habla el mismo protocolo JSON que el modelo, así que el resto del sistema no distingue
 quién respondió. El proveedor híbrido lo usa primero y sólo recurre al modelo cuando
-la petición no encaja en ninguna regla.
+la petición no encaja en ninguna regla (o es compuesta/compleja).
 """
 
 import json
 import re
 
-from ..core.text import normalize, parse_color
+from ..core.paper import ALIASES, PAPER_SIZES, parse_orientation, parse_paper
+from ..core.text import COLORS, normalize, parse_color
 from .base import ModelProvider
 
 _ART = r"(?:a\s+|al\s+|el\s+|la\s+|los\s+|las\s+)?"
 _END = r"\s*[.!?]*$"
+_COLOR = r"(?P<color>#[0-9a-f]{3,8}|%s)" % "|".join(
+    re.escape(c) for c in sorted(COLORS, key=len, reverse=True))
+_VERBS = (r"selecciona|pinta|colorea|filtra|crea|creame|haz|hazme|extrae|acercate|zoom|muestra|oculta|"
+          r"busca|genera|exporta|saca|calcula|cambia|pon|ponle|agrega|anade")
 
 # (intención, expresión regular). El orden importa: lo más específico primero.
 _PATTERNS = [
-    ("undo", re.compile(r"\b(deshaz|deshacer|revierte|revertir|regresa|vuelve atras)\b")),
+    ("undo", re.compile(r"^(?:por favor\s+)?(deshaz|deshacer|revierte|revertir|regresa|vuelve atras)\b")),
     ("buffer", re.compile(r"\b(?:buffer|area de influencia|zona de influencia|radio)\s+(?:de\s+)?"
                           r"(?P<dist>\d+(?:[.,]\d+)?)\s*(?P<unit>km|kilometros?|m|metros?)\s+"
                           r"(?:a|alrededor de|para|de|en|sobre)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
     ("clear_filter", re.compile(r"\b(?:quita|elimina|borra|limpia)\s+(?:el\s+)?filtro\s+(?:de\s+)?" + _ART
                                 + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
-    ("layer_color", re.compile(r"\b(?:pinta|colorea|cambia el color de)\s+(?:toda\s+)?la capa\s+(?P<layer>.+?)\s+"
-                               r"(?:de|en|a)\s+(?:color\s+)?(?P<color>#?[\w ]+?)" + _END)),
-    ("paint", re.compile(r"\b(?:pinta|pintar|colorea|colorear|resalta|resaltar|marca|marcar)\s+" + _ART +
-                         r"(?P<what>.+?)\s+(?:de|en)\s+(?:color\s+)?(?P<color>#?[\w ]+?)" + _END)),
+    ("layer_color", re.compile(r"\b(?:pinta|colorea|cambia el color de)\s+(?:toda\s+)?la capa\s+(?P<layer>.+?)"
+                               r"(?:\s+(?:de|en|a))?\s+(?:color\s+)?" + _COLOR + _END)),
+    ("extract", re.compile(r"\bselecciona(?:r)?\s+" + _ART + r"(?P<what>.+?)\s+y\s+(?:luego\s+|despues\s+)?"
+                           r"(?:crea|creame|haz|hazme|genera|generame|exporta|extrae|saca|sacame)\b.*\bcapa\b")),
+    ("extract", re.compile(r"\b(?:crea|creame|haz|hazme|genera|generame|exporta|extrae|saca|sacame)\s+"
+                           r"(?:una\s+)?(?:nueva\s+)?capa\s+(?:nueva\s+)?(?:solo\s+|solamente\s+|unicamente\s+)?"
+                           r"(?:con|de|para)\s+" + _ART + r"(?P<what>.+?)" + _END)),
+    ("extract", re.compile(r"\b(?:extrae|separa|saca)\s+" + _ART + r"(?P<what>.+?)\s+(?:a|en|como)\s+"
+                           r"(?:una\s+)?(?:nueva\s+)?capa" + _END)),
+    ("paint", re.compile(r"\b(?:pinta|pintar|colorea|colorear|resalta|resaltar|marca|marcar)(?:me)?\s+" + _ART +
+                         r"(?P<what>.+?)(?:\s+(?:de|en|con))?\s+(?:(?:el\s+)?color\s+)?" + _COLOR + _END)),
     ("hide", re.compile(r"\b(?:oculta|ocultar|esconde|apaga|desactiva)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
     ("show_layer", re.compile(r"\b(?:muestra|mostrar|enciende|prende|activa)\s+la capa\s+(?P<layer>.+?)" + _END)),
     ("filter", re.compile(r"\b(?:filtra|filtrar|deja solo|muestra solo|muestrame solo)\s+" + _ART
@@ -40,17 +52,81 @@ _PATTERNS = [
                         r"(?:\s+(?:a|en|al|el mapa en))?\s+" + _ART + r"(?P<what>.+?)" + _END)),
 ]
 
+_WHAT_INTENTS = ("paint", "filter", "select", "zoom", "extract")
+_LAYER_PREFIX = re.compile(r"^(?:de|en|para|desde)\s+(?:mi|la|mis|las|esta)?\s*capa\s+(?:de\s+)?(?P<layer>.+?)"
+                           r"\s*(?:,\s*|\s+(?=(?:%s)\b))" % _VERBS)
+_LAYER_SUFFIX = re.compile(r"^(?P<what>.+?)\s+(?:en|de|del|desde)\s+(?:mi|la|esta)\s+capa\s+(?:de\s+)?(?P<layer>.+)$")
+_TAIL = re.compile(r"[,;]?\s*(?:y\s+)?(?:manten|mantener|conserva|conservar|deja|dejando)\b.*$")
+_COMPLEX = re.compile(r",|;|\b(?:y|luego|despues|ademas|tambien|pero)\s+(?:%s)\b|\b(?:donde|cuyo|cuya|mayor|menor|"
+                      r"mas de|menos de|entre|que tengan|que tenga)\b" % _VERBS)
+
+_LAYOUT_WORDS = re.compile(r"\b(?:layout|layouts|diseno|composicion|composiciones|hoja|pagina|lamina|plancha|"
+                           r"guias?|lineas? guias?)\b")
+_PAPER = re.compile(r"\b(?P<paper>%s)\b" % "|".join(
+    re.escape(k) for k in sorted(set(ALIASES) | set(PAPER_SIZES), key=len, reverse=True)))
+_GUIDES = re.compile(r"\bguias?\b(?P<seg>.*?)(?:mm|milimetros?)\b")
+_EDGE_WORDS = {"top": ("arriba", "superior"), "bottom": ("abajo", "inferior"),
+               "left": ("izquierd",), "right": ("derech",)}
+
+
+def _layout_intent(n):
+    if not _LAYOUT_WORDS.search(n):
+        return None
+    groups = {}
+    paper = _PAPER.search(n)
+    if paper and parse_paper(paper.group("paper")):
+        groups["size"] = paper.group("paper")
+    orient = parse_orientation(n)
+    if orient:
+        groups["orientation"] = orient
+    g = _GUIDES.search(n)
+    if g:
+        nums = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", g.group("seg"))]
+        if nums:
+            groups["offsets"] = nums
+            if not re.search(r"\b(?:todas?|todos|cada)\b", n):
+                edges = [e for e, words in _EDGE_WORDS.items() if any(w in n for w in words)]
+                if edges:
+                    groups["edges"] = edges
+    if re.search(r"\b(?:crea|creame|nuevo|nueva|haz|hazme|genera)\b.*\b(?:layout|diseno|composicion)\b", n):
+        groups["create"] = True
+    elif re.search(r"\b(?:abre|abreme|abrir|muestrame|ensename)\b.*\b(?:layout|diseno|composicion)\b", n):
+        groups["open"] = True
+    if not ({"size", "offsets", "create", "open"} & set(groups)):
+        return None
+    return groups
+
 
 def parse_intent(text):
     """Devuelve (intención, grupos) o (None, None) si ninguna regla aplica."""
     n = normalize(text)
+    layout = _layout_intent(n)
+    if layout is not None:
+        return "layout", layout
+    layer_hint = None
+    m = _LAYER_PREFIX.search(n)
+    if m:
+        layer_hint = m.group("layer").strip()
+        n = n[m.end():].strip()
+    n = _TAIL.sub("", n).strip()
     for intent, rx in _PATTERNS:
         m = rx.search(n)
         if not m:
             continue
         groups = {k: (v or "").strip() for k, v in m.groupdict().items()}
-        if intent in ("paint", "layer_color") and not parse_color(groups.get("color")):
+        if "color" in groups and not parse_color(groups["color"]):
             continue
+        if intent in _WHAT_INTENTS:
+            what = groups["what"]
+            sm = _LAYER_SUFFIX.search(what)
+            if sm:
+                what, layer_hint = sm.group("what").strip(), layer_hint or sm.group("layer").strip()
+            # Peticiones compuestas o con condiciones: mejor que las resuelva el modelo.
+            if not what or _COMPLEX.search(what) or len(what.split()) > 6:
+                return None, None
+            groups["what"] = what
+            if layer_hint:
+                groups["layer"] = layer_hint
         return intent, groups
     return None, None
 
@@ -64,7 +140,7 @@ def _dump(action, message, steps=None):
 
 def _is_plain_user(msg):
     return msg["role"] == "user" and not msg["content"].startswith(
-        ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ"))
+        ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "PLAN RECHAZADO"))
 
 
 def turn_request(messages):
@@ -96,9 +172,9 @@ class RulesProvider(ModelProvider):
         intent, g = parse_intent(text)
         if intent is None:
             return _dump("answer", "No entendí la petición con las reglas básicas. Prueba órdenes como "
-                                   "«pinta México de verde», «acércate a Jalisco», «oculta la capa ríos», "
-                                   "«buffer de 500 m a escuelas» o «qué capas hay». Para peticiones libres, "
-                                   "instala un modelo local en «Modelo…».")
+                                   "«pinta México de verde», «crea una capa con Tamaulipas», «oculta la capa ríos», "
+                                   "«buffer de 500 m a escuelas», «layout tamaño carta con guías de 2 y 6 mm» "
+                                   "o «qué capas hay». Para peticiones libres, instala un modelo local en «Modelo…».")
         if intent == "undo":
             return _dump("tools", "Deshago el último cambio.", [{"tool": "undo_last_change", "args": {}}])
         if intent == "list_layers":
@@ -114,12 +190,45 @@ class RulesProvider(ModelProvider):
                                                        "args": {"layer": g["layer"], "visible": True}}])
         if intent == "clear_filter":
             return _dump("tools", "Quito el filtro.", [{"tool": "clear_layer_filter", "args": {"layer": g["layer"]}}])
+        if intent == "layout":
+            return self._layout_steps(g)
         if intent == "layer_color":
             return _dump("tools", "Cambio el color de la capa '%s'." % g["layer"],
                          [{"tool": "set_layer_color", "args": {"layer": g["layer"], "color": g["color"]}}])
-        # paint / filter / select / zoom: primero localizar la entidad
-        return _dump("tools", "Busco «%s» en las capas." % g["what"],
-                     [{"tool": "find_features", "args": {"text": g["what"]}}])
+        # paint / filter / select / zoom / extract: primero localizar la entidad
+        args = {"text": g["what"]}
+        if g.get("layer"):
+            args["layer"] = g["layer"]
+        where = " en la capa «%s»" % g["layer"] if g.get("layer") else " en las capas"
+        return _dump("tools", "Busco «%s»%s." % (g["what"], where), [{"tool": "find_features", "args": args}])
+
+    def _layout_steps(self, g):
+        if g.get("create"):
+            args = {"name": "Mapa", "size": g.get("size") or "carta"}
+            if g.get("orientation"):
+                args["orientation"] = g["orientation"]
+            steps = [{"tool": "create_layout", "args": args}]
+            msg = "Crearé un layout tamaño %s con el mapa actual." % args["size"]
+        elif g.get("open") and not (g.get("size") or g.get("offsets")):
+            return _dump("tools", "Abro el layout.", [{"tool": "open_layout", "args": {}}])
+        else:
+            steps, parts = [], []
+            if g.get("size"):
+                args = {"size": g["size"]}
+                if g.get("orientation"):
+                    args["orientation"] = g["orientation"]
+                steps.append({"tool": "set_layout_page_size", "args": args})
+                parts.append("hoja tamaño %s" % g["size"])
+            msg = "En el layout: " + ", ".join(parts) if parts else "En el layout:"
+        if g.get("offsets"):
+            args = {"offsets_mm": g["offsets"]}
+            if g.get("edges"):
+                args["edges"] = g["edges"]
+            steps.append({"tool": "add_layout_guides", "args": args})
+            msg += "%s guías a %s mm de %s." % (
+                " y" if steps[:-1] else "", " y ".join("%g" % o for o in g["offsets"]),
+                "los bordes indicados" if g.get("edges") else "todos los bordes")
+        return _dump("tools", msg, steps)
 
     # ------------------------------------------------------------ siguientes
     def _after_results(self, request, last):
@@ -173,7 +282,8 @@ class RulesProvider(ModelProvider):
     def _after_find(self, intent, g, data):
         matches = data.get("matches", [])
         if not matches:
-            return _dump("answer", "No encontré «%s» en las capas vectoriales del proyecto." % g.get("what", ""))
+            return _dump("answer", "No encontré «%s»%s. Revisa cómo está escrito o dime en qué capa y campo está."
+                         % (g.get("what", ""), " en la capa «%s»" % g["layer"] if g.get("layer") else ""))
         best = matches[0]
         # Rival = coincidencia casi igual de buena en otra capa o con otro valor.
         rivals = [m for m in matches[1:] if m["score"] >= best["score"] - 0.05
@@ -187,6 +297,11 @@ class RulesProvider(ModelProvider):
             return _dump("tools", "Pintaré %s de %s." % (where, g["color"]),
                          [{"tool": "color_features", "args": dict(target, color=g["color"])},
                           {"tool": "zoom_to_features", "args": dict(target)}])
+        if intent == "extract":
+            return _dump("tools", "Seleccionaré %s y crearé una capa nueva sólo con eso (las demás capas no cambian)."
+                         % where,
+                         [{"tool": "select_features", "args": dict(target)},
+                          {"tool": "extract_to_new_layer", "args": dict(target, output_name=best["value"])}])
         if intent == "filter":
             return _dump("tools", "Filtraré la capa para mostrar sólo %s." % where,
                          [{"tool": "set_layer_filter", "args": dict(target)}])
