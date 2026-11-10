@@ -35,7 +35,7 @@ tool_specs.json               │
 
 ## Pasos (unas 2 horas, casi todo es esperar)
 
-1. Abre `training/train_colab.ipynb` en [Google Colab](https://colab.research.google.com).
+1. Abre `training/train_colab.ipynb` en [Google Colab](https://colab.research.google.com). Como el repositorio es privado, el cuaderno pide subir `copiloto-entrenamiento.zip` (carpetas `copiloto/` y `training/` comprimidas).
    Puedes subirlo con *Archivo → Subir cuaderno* o abrirlo desde GitHub.
 2. Cambia el entorno a **GPU T4**: *Entorno de ejecución → Cambiar tipo de entorno*.
 3. Ejecuta las celdas en orden. Si Colab se desconecta, vuelve a ejecutarlas: el entrenamiento continúa desde
