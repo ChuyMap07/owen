@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- planeta-O -->
+  <circle cx="32" cy="33" r="27" fill="#38bdf8"/>
+  <!-- continentes -->
+  <path d="M10 25 C14 18 22 16 26 19 C29 21 26 25 22 26 C18 27 18 31 14 32 C11 32 9 29 10 25 Z" fill="#22c55e"/>
+  <path d="M40 11 C46 12 52 16 55 22 C52 23 48 21 45 23 C42 25 38 21 37 17 C36.5 14 37.5 11.5 40 11 Z" fill="#22c55e"/>
+  <path d="M38 47 C42 44 48 45 50 48 C47 53 41 57 35 58 C34 54 35 50 38 47 Z" fill="#22c55e"/>
+  <!-- cara -->
+  <ellipse cx="23" cy="35" rx="5.2" ry="6" fill="#fff"/><ellipse cx="41" cy="35" rx="5.2" ry="6" fill="#fff"/>
+  <circle cx="24" cy="36" r="3" fill="#0f172a"/><circle cx="42" cy="36" r="3" fill="#0f172a"/>
+  <circle cx="25.1" cy="34.7" r="1" fill="#fff"/><circle cx="43.1" cy="34.7" r="1" fill="#fff"/>
+  <circle cx="17" cy="43" r="2.4" fill="#f472b6" opacity="0.6"/><circle cx="47" cy="43" r="2.4" fill="#f472b6" opacity="0.6"/>
+  <path d="M28 44 C30 47 34 47 36 44" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+  <!-- chispa IA -->
+  <path d="M55 4 L56.6 8.4 L61 10 L56.6 11.6 L55 16 L53.4 11.6 L49 10 L53.4 8.4 Z" fill="#facc15"/>
+</svg>
