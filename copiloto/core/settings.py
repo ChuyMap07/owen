@@ -66,6 +66,10 @@ def learning_enabled():
     return str(get("learning", "true")).lower() == "true"
 
 
+def code_enabled():
+    return str(get("allow_code", "false")).lower() == "true"
+
+
 def first_run_done():
     return str(get("first_run_done", "false")).lower() == "true"
 

@@ -71,3 +71,36 @@ def guide_positions(width, height, offsets, edges=EDGES):
             seen.add(item)
             unique.append(item)
     return unique
+
+
+ANCHORS = {
+    "arriba-izquierda": (0, 0), "arriba-centro": (0.5, 0), "arriba-derecha": (1, 0),
+    "centro-izquierda": (0, 0.5), "centro": (0.5, 0.5), "centro-derecha": (1, 0.5),
+    "abajo-izquierda": (0, 1), "abajo-centro": (0.5, 1), "abajo-derecha": (1, 1),
+}
+_ANCHOR_WORDS = {
+    "arriba": ("arriba", "superior", "top"), "abajo": ("abajo", "inferior", "bottom"),
+    "izquierda": ("izquierd", "left"), "derecha": ("derech", "right"),
+}
+
+
+def parse_anchor(text):
+    """'esquina inferior derecha' -> 'abajo-derecha'; None si no se reconoce."""
+    n = normalize(text or "").replace("_", " ").replace("-", " ")
+    if not n:
+        return None
+    vert = next((k for k in ("arriba", "abajo") if any(w in n for w in _ANCHOR_WORDS[k])), "centro")
+    horiz = next((k for k in ("izquierda", "derecha") if any(w in n for w in _ANCHOR_WORDS[k])), "centro")
+    if vert == "centro" and horiz == "centro":
+        return "centro" if "centr" in n or "medio" in n else None
+    if horiz == "centro":
+        return "%s-centro" % vert
+    return "%s-%s" % (vert, horiz)
+
+
+def anchor_position(page_w, page_h, item_w, item_h, anchor, margin=10.0):
+    """Esquina superior izquierda (x, y) en mm para colocar un elemento según el ancla."""
+    fx, fy = ANCHORS.get(anchor or "centro", (0.5, 0.5))
+    x = margin + fx * (page_w - 2 * margin - item_w)
+    y = margin + fy * (page_h - 2 * margin - item_h)
+    return round(max(0.0, x), 2), round(max(0.0, y), 2)

@@ -24,7 +24,7 @@ from ..tools.registry import ToolError
 from .workers import ModelWorker
 
 LOG_TAG = "Copiloto"
-_RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica"}
+_RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica", "code": "CÓDIGO"}
 
 
 def _log(msg, level=None):
@@ -62,7 +62,9 @@ class ChatDock(QDockWidget):
         self.tools = tools
         self.open_settings = open_settings
         reg = tools.registry
-        self.agent = Agent(reg.names(), reg.risk_of, reg.describe_all())
+        from ..core.router import tools_text
+        self.agent = Agent(reg.names(), reg.risk_of,
+                           lambda request: tools_text(reg, request, settings.code_enabled()))
         self.provider = settings.make_provider()
         self.memory = settings.memory()
         self._turn_steps = []
@@ -259,8 +261,18 @@ class ChatDock(QDockWidget):
 
     def _show_plan(self, decision):
         self._pending = decision.steps
-        lines = [decision.message or "Plan propuesto:"] + [self._describe_step(s) for s in decision.steps]
-        self._say("Copiloto", "\n".join(lines), "#2e7d32")
+        parts = ['<p><b style="color:#2e7d32">Copiloto:</b> %s</p>' % html.escape(
+            decision.message or "Plan propuesto:")]
+        for s in decision.steps:
+            if s.tool == "run_pyqgis":
+                parts.append('<p style="margin-left:12px"><b style="color:#c62828">⚠ Código PyQGIS</b> — %s<br>'
+                             'Revísalo antes de ejecutarlo; no se puede deshacer automáticamente.</p>'
+                             '<pre style="background:#f4f4f4; color:#222; margin-left:12px">%s</pre>'
+                             % (html.escape(str(s.args.get("explanation", ""))),
+                                html.escape(str(s.args.get("code", "")))))
+            else:
+                parts.append('<p style="margin-left:12px">%s</p>' % html.escape(self._describe_step(s)))
+        self._append_html("".join(parts))
         self.confirm.show()
         self.status.setText("Esperando confirmación…")
 

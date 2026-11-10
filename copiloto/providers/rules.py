@@ -25,6 +25,20 @@ _PATTERNS = [
     ("buffer", re.compile(r"\b(?:buffer|area de influencia|zona de influencia|radio)\s+(?:de\s+)?"
                           r"(?P<dist>\d+(?:[.,]\d+)?)\s*(?P<unit>km|kilometros?|m|metros?)\s+"
                           r"(?:a|alrededor de|para|de|en|sobre)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
+    ("remove_labels", re.compile(r"\b(?:quita|elimina|borra|desactiva|apaga)\s+(?:las\s+)?etiquetas\s+(?:de\s+)?"
+                                 + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
+    ("labels", re.compile(r"\b(?:etiqueta|rotula)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)\s+(?:con|por|usando)\s+"
+                          r"(?:el\s+)?(?:campo\s+|columna\s+)?(?P<field>[\w]+)" + _END)),
+    ("labels", re.compile(r"\b(?:pon|ponle|agrega|anade|activa)\s+(?:las\s+)?etiquetas\s+(?:de|con)\s+(?:el\s+)?"
+                          r"(?:campo\s+|columna\s+)?(?P<field>[\w]+)\s+(?:a|en)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
+    ("graduated", re.compile(r"\b(?:graduad[ao]|coropletas?|gradua)\b.*?\b(?:de|a|en|para)\s+" + _ART
+                             + r"(?:capa\s+)?(?P<layer>[\w ]+?)\s+(?:por|con|usando|segun)\s+(?:el\s+)?(?:campo\s+)?"
+                             r"(?P<field>\w+)(?:\s+(?:en|con)\s+(?P<classes>\d+)\s+clases)?" + _END)),
+    ("categorized", re.compile(r"\b(?:categoriza|colorea|pinta|clasifica|simbologia categorizada de|estilo categorizado de)"
+                               r"\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)\s+(?:por|segun)\s+(?:el\s+|la\s+)?"
+                               r"(?:campo\s+|columna\s+|tipo de\s+)?(?P<field>\w+)" + _END)),
+    ("remove_layer", re.compile(r"\b(?:elimina|quita|borra|remueve)\s+(?:la\s+)?capa\s+(?P<layer>.+?)" + _END)),
+    ("zoom_layer", re.compile(r"\b(?:zoom|acercate|acerca|ve|centra|muestrame|enfoca)\b.*?\bla capa\s+(?P<layer>.+?)" + _END)),
     ("clear_filter", re.compile(r"\b(?:quita|elimina|borra|limpia)\s+(?:el\s+)?filtro\s+(?:de\s+)?" + _ART
                                 + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
     ("layer_color", re.compile(r"\b(?:pinta|colorea|cambia el color de)\s+(?:toda\s+)?la capa\s+(?P<layer>.+?)"
@@ -60,7 +74,7 @@ _TAIL = re.compile(r"[,;]?\s*(?:y\s+)?(?:manten|mantener|conserva|conservar|deja
 _COMPLEX = re.compile(r",|;|\b(?:y|luego|despues|ademas|tambien|pero)\s+(?:%s)\b|\b(?:donde|cuyo|cuya|mayor|menor|"
                       r"mas de|menos de|entre|que tengan|que tenga)\b" % _VERBS)
 
-_LAYOUT_WORDS = re.compile(r"\b(?:layout|layouts|diseno|composicion|composiciones|hoja|pagina|lamina|plancha|"
+_LAYOUT_WORDS = re.compile(r"\b(?:layout|layouts|diseno|composicion|composiciones|lienzo|hoja|pagina|lamina|plancha|"
                            r"guias?|lineas? guias?)\b")
 _PAPER = re.compile(r"\b(?P<paper>%s)\b" % "|".join(
     re.escape(k) for k in sorted(set(ALIASES) | set(PAPER_SIZES), key=len, reverse=True)))
@@ -88,7 +102,7 @@ def _layout_intent(n):
                 edges = [e for e, words in _EDGE_WORDS.items() if any(w in n for w in words)]
                 if edges:
                     groups["edges"] = edges
-    if re.search(r"\b(?:crea|creame|nuevo|nueva|haz|hazme|genera)\b.*\b(?:layout|diseno|composicion)\b", n):
+    if re.search(r"\b(?:crea|creame|nuevo|nueva|haz|hazme|genera)\b.*\b(?:layout|diseno|composicion|lienzo)\b", n):
         groups["create"] = True
     elif re.search(r"\b(?:abre|abreme|abrir|muestrame|ensename)\b.*\b(?:layout|diseno|composicion)\b", n):
         groups["open"] = True
@@ -97,9 +111,71 @@ def _layout_intent(n):
     return groups
 
 
+_RENAME = re.compile(r"\b(?:renombra(?:r|me)?|cambia(?:r|le)?\s+(?:el\s+)?nombre\s+(?:a|de|del|al)|"
+                     r"ponle\s+(?:de|por)\s+nombre\s+(?:a|al))\s+(?:el\s+|la\s+|mi\s+|al\s+)?"
+                     r"(?P<kind>layout|diseno|composicion|lienzo|capa|proyecto)\b")
+_NEW_NAME = re.compile(r"(?:\s(?:a|por|como|que se llame|llamado)\s+)[\"'«“]?(?P<new>[^\"'»”]+?)[\"'»”]?\s*[.!?]*$",
+                       re.IGNORECASE)
+_QUOTED = re.compile(r"[\"'«“](?P<q>[^\"'»”]+)[\"'»”]")
+
+
+def _rename_intent(text, n):
+    m = _RENAME.search(n)
+    if not m:
+        return None
+    quoted = _QUOTED.findall(text)
+    kind = "layer" if m.group("kind") == "capa" else "project" if m.group("kind") == "proyecto" else "layout"
+    if len(quoted) >= 2:
+        return {"kind": kind, "old": quoted[0], "new": quoted[-1]}
+    nm = _NEW_NAME.search(text)
+    if not nm:
+        return None
+    new = nm.group("new").strip()
+    # Nombre anterior: lo que hay entre el tipo y " a <nuevo>" (en el texto normalizado).
+    rest = n[m.end():]
+    old = re.sub(r"\s(?:a|por|como|que se llame|llamado)\s+.*$", "", " " + rest).strip()
+    old = re.sub(r"^(?:de\s+|llamad[oa]\s+)", "", old).strip()
+    return {"kind": kind, "old": old or None, "new": new}
+
+
+_EXPORT = re.compile(r"\b(?:exporta(?:r|me|lo)?|guarda(?:r|me|lo)?|imprime|imprimir|saca(?:me)?)\b.*?"
+                     r"\b(?P<fmt>pdf|png|jpg|jpeg|svg|imagen)\b")
+_ADD_VERB = re.compile(r"\b(?:agrega(?:le)?|anade(?:le)?|pon(?:le)?|inserta(?:le)?|mete(?:le)?|incluye|coloca)\b")
+_ELEMENTS = {"legend": r"\bleyenda\b", "scalebar": r"\b(?:escala|barra de escala)\b",
+             "north": r"\b(?:norte|flecha de norte|rosa de los vientos)\b", "title": r"\btitulo\b",
+             "map": r"\b(?:un|el)\s+mapa\b"}
+_TITLE_TEXT = re.compile(r"t[ií]tulo\s+(?:que\s+diga\s+|con\s+el\s+texto\s+|de\s+)?[\"'«“]?(?P<t>[^\"'»”,]+?)"
+                         r"[\"'»”]?\s*(?:,|\s+y\s+(?:una?\s+)?(?:leyenda|escala|norte|barra)|[.!?]*$)", re.IGNORECASE)
+
+
+def _elements_intent(text, n):
+    if not _ADD_VERB.search(n):
+        return None
+    found = [k for k, rx in _ELEMENTS.items() if re.search(rx, n)]
+    if not found or (found == ["map"] and not _LAYOUT_WORDS.search(n)):
+        return None
+    if found == ["title"] and "proyecto" in n:
+        return None
+    groups = {"elements": found}
+    if "title" in found:
+        t = _TITLE_TEXT.search(text)
+        groups["title_text"] = t.group("t").strip() if t else None
+    return groups
+
+
 def parse_intent(text):
     """Devuelve (intención, grupos) o (None, None) si ninguna regla aplica."""
     n = normalize(text)
+    rename = _rename_intent(text, n)
+    if rename:
+        return "rename", rename
+    m = _EXPORT.search(n)
+    if m and not re.search(r"\bcapa\b", n):
+        fmt = "png" if m.group("fmt") == "imagen" else m.group("fmt")
+        return "export", {"format": fmt}
+    elements = _elements_intent(text, n)
+    if elements:
+        return "layout_elements", elements
     layout = _layout_intent(n)
     if layout is not None:
         return "layout", layout
@@ -192,6 +268,59 @@ class RulesProvider(ModelProvider):
             return _dump("tools", "Quito el filtro.", [{"tool": "clear_layer_filter", "args": {"layer": g["layer"]}}])
         if intent == "layout":
             return self._layout_steps(g)
+        if intent == "rename":
+            if g["kind"] == "layer":
+                if not g.get("old"):
+                    return _dump("ask", "¿Qué capa quieres renombrar a «%s»?" % g["new"])
+                return _dump("tools", "Renombro la capa a «%s»." % g["new"],
+                             [{"tool": "rename_layer", "args": {"layer": g["old"], "new_name": g["new"]}}])
+            if g["kind"] == "project":
+                return _dump("tools", "Cambio el título del proyecto.",
+                             [{"tool": "set_project_title", "args": {"title": g["new"]}}])
+            args = {"new_name": g["new"]}
+            if g.get("old"):
+                args["layout"] = g["old"]
+            return _dump("tools", "Renombro el layout a «%s»." % g["new"], [{"tool": "rename_layout", "args": args}])
+        if intent == "export":
+            return _dump("tools", "Exporto el layout a %s." % g["format"].upper(),
+                         [{"tool": "export_layout", "args": {"format": g["format"]}}])
+        if intent == "layout_elements":
+            steps, names = [], []
+            tool_for = {"map": ("add_layout_map", "mapa"), "title": ("add_layout_label", "título"),
+                        "legend": ("add_layout_legend", "leyenda"), "scalebar": ("add_layout_scalebar", "escala"),
+                        "north": ("add_layout_north_arrow", "norte")}
+            for el in ("map", "title", "legend", "scalebar", "north"):
+                if el not in g["elements"]:
+                    continue
+                if el == "title":
+                    if not g.get("title_text"):
+                        return _dump("ask", "¿Qué texto quieres en el título?")
+                    steps.append({"tool": "add_layout_label", "args": {"text": g["title_text"], "item_id": "Título"}})
+                else:
+                    steps.append({"tool": tool_for[el][0], "args": {}})
+                names.append(tool_for[el][1])
+            return _dump("tools", "Agrego al layout: %s." % ", ".join(names), steps)
+        if intent == "labels":
+            return _dump("tools", "Etiqueto '%s' con %s." % (g["layer"], g["field"]),
+                         [{"tool": "set_labels", "args": {"layer": g["layer"], "field": g["field"]}}])
+        if intent == "remove_labels":
+            return _dump("tools", "Quito las etiquetas.", [{"tool": "set_labels",
+                                                            "args": {"layer": g["layer"], "enabled": False}}])
+        if intent == "categorized":
+            return _dump("tools", "Simbología categorizada de '%s' por %s." % (g["layer"], g["field"]),
+                         [{"tool": "set_categorized_style", "args": {"layer": g["layer"], "field": g["field"]}}])
+        if intent == "graduated":
+            args = {"layer": g["layer"], "field": g["field"]}
+            if g.get("classes"):
+                args["classes"] = int(g["classes"])
+            return _dump("tools", "Simbología graduada de '%s' por %s." % (g["layer"], g["field"]),
+                         [{"tool": "set_graduated_style", "args": args}])
+        if intent == "remove_layer":
+            return _dump("tools", "Quito la capa '%s' del proyecto (los datos no se borran)." % g["layer"],
+                         [{"tool": "remove_layer", "args": {"layer": g["layer"]}}])
+        if intent == "zoom_layer":
+            return _dump("tools", "Me acerco a la capa '%s'." % g["layer"],
+                         [{"tool": "zoom_to_layer", "args": {"layer": g["layer"]}}])
         if intent == "layer_color":
             return _dump("tools", "Cambio el color de la capa '%s'." % g["layer"],
                          [{"tool": "set_layer_color", "args": {"layer": g["layer"], "color": g["color"]}}])

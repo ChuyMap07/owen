@@ -15,11 +15,11 @@ chat donde puedes pedir tareas en español: «pinta México de verde», «buffer
 - **Aprende con el uso.** Recuerda localmente las peticiones que funcionaron y las usa como ejemplos.
   Además, se pueden añadir modelos más capaces sin reinstalar el complemento (ver [docs/MODELO.md](docs/MODELO.md)).
 
-> Estado: **v0.3, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
+> Estado: **v0.4, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
 
 ## Instalación
 
-1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.3.0.zip`.
+1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.4.0.zip`.
 2. En QGIS: *Complementos → Administrar e instalar complementos → Instalar a partir de ZIP*.
 3. Pulsa la pestaña **Copiloto** a la derecha. La primera vez se abre la configuración:
    elige el modelo (se marca el recomendado según tu RAM), pulsa **Instalar** y espera a que termine la descarga.
@@ -41,19 +41,22 @@ Copia el motor en `copiloto/bundled/runtime/` (la carpeta descomprimida de llama
 
 ## Qué sabe hacer
 
-| Herramienta | Qué hace | ¿Pide confirmación? |
-|---|---|---|
-| `list_layers`, `inspect_layer`, `sample_distinct_values` | Capas, campos, SRC, conteos y valores | No |
-| `find_features` | Busca un texto en todas las capas sin importar acentos ni mayúsculas, con tolerancia a errores | No |
-| `zoom_to_features`, `select_features`, `set_layer_visibility` | Cambia la vista o la selección | No |
-| `color_features`, `set_layer_color` | Pinta entidades o capas completas y conserva el resto del estilo | **Sí** |
-| `set_layer_filter`, `clear_layer_filter` | Filtra la capa sin borrar datos | **Sí** |
-| `run_processing` | Buffer, centroides, disolver, reproyectar, reparar, recortar, intersección y extraer. El resultado es siempre una capa temporal nueva | **Sí** |
-| `extract_to_new_layer` | Crea una capa nueva con las entidades elegidas (por ejemplo, solo Tamaulipas) | **Sí** |
-| `list_layouts`, `set_layout_page_size`, `add_layout_guides`, `create_layout`, `open_layout` | Layouts: tamaño de hoja (carta, oficio, A4…), guías a X mm de los bordes, crear y abrir | **Sí** (abrir: no) |
-| `undo_last_change` | Deshace el último cambio del asistente | **Sí** |
+Tiene más de 60 herramientas tipadas. En cada petición, el modelo recibe en detalle solo las relevantes
+(`core/router.py`) y el resto solo por nombre, que puede consultar con `describe_tools`. Así funciona como un MCP,
+pero con un modelo pequeño.
 
-El modelo **no puede ejecutar código Python arbitrario**: solo puede llamar a estas herramientas, y cada llamada se valida antes de ejecutarse.
+| Área | Herramientas | Ejemplos |
+|---|---|---|
+| Consulta | `list_layers`, `inspect_layer`, `find_features` (tolera acentos y errores), `sample_distinct_values`, `field_statistics` | «¿qué capas hay?», «¿cuál es la población máxima?» |
+| Vista | `zoom_to_features`, `zoom_to_layer`, `select_features`, `set_layer_visibility` | «acércate a Jalisco», «oculta la capa ríos» |
+| Estilo | `color_features`, `set_layer_style`, `set_categorized_style`, `set_graduated_style`, `set_labels`, `set_layer_opacity`, `set_raster_style` | «pinta CDMX de azul», «colorea los estados por región», «graduada de municipios por POBTOT en 5 clases», «etiqueta estados con NOMGEO» |
+| Capas | `rename_layer`, `remove_layer`, `extract_to_new_layer`, filtros, `add_layer_from_file`, `add_basemap`, `set_project_crs` | «renombra la capa X a Y», «crea una capa con Tamaulipas» |
+| Layouts | `create_layout`, `rename_layout`, `duplicate_layout`, `delete_layout`, `set_layout_page_size`, `add_layout_guides`, `add_layout_map`, `set_layout_map`, `add_layout_label`, `add_layout_legend`, `add_layout_scalebar`, `add_layout_north_arrow`, `add_layout_picture`, `add_map_grid`, `move_layout_item`, `export_layout`… | «cambia el nombre del layout a "Mapa 2024"», «ponle título, leyenda, escala y norte», «exporta a PDF» |
+| Processing | `search_algorithms`, `describe_algorithm`, `run_processing`: **todos** los algoritmos de QGIS (vector, ráster, GDAL…). Las salidas son siempre capas nuevas | «buffer de 500 m a escuelas», «calcula la pendiente del DEM» |
+| Código (opcional) | `run_pyqgis`: desactivado por defecto. Siempre muestra el código y pide confirmación | Lo que no cubra ninguna herramienta |
+
+Todo lo que modifica el proyecto se confirma antes de ejecutarse, y casi todo se puede revertir pidiendo «deshaz».
+Processing nunca sobrescribe datos y bloquea los algoritmos que modifican fuentes en su lugar o usan la red.
 
 ## Cómo funciona
 
@@ -77,7 +80,9 @@ Los datos se guardan en la carpeta del perfil de QGIS, en `copiloto/`: `runtime/
 ## Desarrollo
 
 ```bash
-python -m unittest discover -s tests -v   # 40 pruebas; no requieren QGIS
+python -m unittest discover -s tests -v   # pruebas del núcleo (no requieren QGIS)
+# Con QGIS instalado (Linux): prueba cada herramienta y la interfaz contra QGIS real
+QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests/integration -v
 python scripts/package.py
 ```
 

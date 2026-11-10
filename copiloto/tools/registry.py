@@ -119,6 +119,9 @@ class ToolRegistry:
     def describe_all(self):
         return "\n".join(t.describe() for t in self._tools.values())
 
+    def describe_some(self, names):
+        return "\n".join(self._tools[n].describe() for n in names if n in self._tools)
+
     def execute(self, name, args):
         tool = self.get(name)
         clean = tool.validate(args)

@@ -32,7 +32,7 @@ class Decision:
 
 class Agent:
     def __init__(self, tool_names, risk_of, tools_description, auto_risks=("read", "view"),
-                 max_iterations=8, max_retries=2, history_limit=20, result_chars=6000):
+                 max_iterations=12, max_retries=2, history_limit=24, result_chars=6000):
         self.tool_names = set(tool_names)
         self.risk_of = risk_of
         self.tools_description = tools_description
@@ -65,7 +65,10 @@ class Agent:
         return ""
 
     def build_request(self, context_text, examples_text=""):
-        system = build_system_prompt(self.tools_description, context_text, examples_text)
+        tools = self.tools_description
+        if callable(tools):
+            tools = tools(self.current_request())
+        system = build_system_prompt(tools, context_text, examples_text)
         history = self.messages[-self.history_limit:]
         # No empezar el historial recortado con una respuesta del asistente.
         while history and history[0]["role"] != "user":

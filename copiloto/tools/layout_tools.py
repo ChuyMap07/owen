@@ -1,8 +1,17 @@
 """Herramientas de diseño de impresión (layouts): tamaño de hoja, guías, crear y abrir."""
 
+import os
+import re
+
 from qgis.core import (
+    QgsLayoutExporter,
     QgsLayoutGuide,
+    QgsLayoutItemLabel,
+    QgsLayoutItemLegend,
     QgsLayoutItemMap,
+    QgsLayoutItemMapGrid,
+    QgsLayoutItemPicture,
+    QgsLayoutItemScaleBar,
     QgsLayoutMeasurement,
     QgsLayoutPoint,
     QgsLayoutSize,
@@ -11,7 +20,17 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import Qt
 
-from ..core.paper import EDGES, PAPER_SIZES, guide_positions, oriented, parse_orientation, parse_paper
+from ..core.paper import (
+    ANCHORS,
+    EDGES,
+    PAPER_SIZES,
+    anchor_position,
+    guide_positions,
+    oriented,
+    parse_anchor,
+    parse_orientation,
+    parse_paper,
+)
 from ..core.text import normalize, rank_candidates
 from .registry import RISK_EDIT, RISK_READ, RISK_VIEW, Param, ToolError
 
@@ -56,6 +75,75 @@ def resolve_layout(name=None):
     if len(layouts) == 1 and normalize(name) in ("layout", "mi layout", "diseno", "composicion", "hoja", "mapa"):
         return layouts[0]
     raise ToolError("No encontré el layout '%s'. Layouts: %s" % (name, ", ".join(l.name() for l in layouts)))
+
+
+_KIND_WORDS = {
+    "map": ("mapa", "map", "marco"), "legend": ("leyenda", "legend"),
+    "scalebar": ("escala", "scale"), "north": ("norte", "flecha", "north", "rosa"),
+    "label": ("titulo", "texto", "etiqueta", "label", "title", "subtitulo", "fuente", "autor"),
+    "picture": ("imagen", "logo", "picture", "foto"),
+}
+
+
+def _item_kind(item):
+    if isinstance(item, QgsLayoutItemMap):
+        return "map"
+    if isinstance(item, QgsLayoutItemLegend):
+        return "legend"
+    if isinstance(item, QgsLayoutItemScaleBar):
+        return "scalebar"
+    if isinstance(item, QgsLayoutItemLabel):
+        return "label"
+    if isinstance(item, QgsLayoutItemPicture):
+        return "north" if "norte" in normalize(item.id()) or "north" in item.picturePath().lower() else "picture"
+    return "other"
+
+
+def _items(lay):
+    from qgis.core import QgsLayoutItem, QgsLayoutItemPage
+    return [i for i in lay.items() if isinstance(i, QgsLayoutItem) and not isinstance(i, QgsLayoutItemPage)]
+
+
+def resolve_item(lay, ref=None, kind=None):
+    items = _items(lay)
+    if ref:
+        for i in items:
+            if i.id() and normalize(i.id()) == normalize(ref):
+                return i
+        n = normalize(ref)
+        for k, words in _KIND_WORDS.items():
+            if any(w in n for w in words):
+                kind = k
+                break
+        else:
+            ranked = rank_candidates(ref, [i.id() for i in items if i.id()], threshold=0.6, limit=1)
+            if ranked:
+                return next(i for i in items if i.id() == ranked[0][0])
+    if kind:
+        matches = [i for i in items if _item_kind(i) == kind]
+        if matches:
+            return matches[0]
+    raise ToolError("No encontré el elemento '%s' en '%s'. Elementos: %s"
+                    % (ref or kind, lay.name(), ", ".join("%s (%s)" % (i.id() or "?", _item_kind(i)) for i in items)
+                       or "ninguno"))
+
+
+def _place(lay, item, w, h, anchor=None, x_mm=None, y_mm=None, default_anchor="centro"):
+    pw, ph = _page_size_mm(lay.pageCollection().pages()[0])
+    if x_mm is None or y_mm is None:
+        x_mm, y_mm = anchor_position(pw, ph, w, h, parse_anchor(anchor) or default_anchor)
+    item.attemptMove(QgsLayoutPoint(float(x_mm), float(y_mm), _mm()))
+    item.attemptResize(QgsLayoutSize(float(w), float(h), _mm()))
+
+
+def _add_item(qtools, lay, item, desc):
+    lay.addLayoutItem(item)
+    lay.refresh()
+    qtools._push_undo("%s en '%s'" % (desc, lay.name()), lambda: lay.removeLayoutItem(item))
+
+
+def _map_of(lay, ref=None):
+    return resolve_item(lay, ref, "map") if ref else resolve_item(lay, None, "map")
 
 
 def _page_size_mm(page):
@@ -201,5 +289,317 @@ def register(qtools):
         lay = resolve_layout(layout)
         qtools.iface.openLayoutDesigner(lay)
         return {"message": "Abrí el layout '%s'." % lay.name()}
+
+    pos_params = [Param("position", "string", "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+                        required=False),
+                  Param("x_mm", "number", "x desde la izquierda", required=False),
+                  Param("y_mm", "number", "y desde arriba", required=False)]
+    lay_param = Param("layout", "string", "nombre del layout (opcional si sólo hay uno)", required=False)
+
+    @reg.tool("rename_layout", "Cambia el nombre de un layout.",
+              [Param("new_name", "string", "nuevo nombre"), lay_param], risk=RISK_EDIT)
+    def rename_layout(new_name, layout=None):
+        lay = resolve_layout(layout)
+        if new_name in layout_names():
+            raise ToolError("Ya existe un layout llamado '%s'." % new_name)
+        old = lay.name()
+        lay.setName(new_name)
+        qtools._push_undo("nombre del layout '%s'" % new_name, lambda: lay.setName(old))
+        return {"message": "Layout '%s' renombrado a '%s'." % (old, new_name)}
+
+    @reg.tool("duplicate_layout", "Duplica un layout con otro nombre.",
+              [Param("new_name", "string", "nombre de la copia"), lay_param], risk=RISK_EDIT)
+    def duplicate_layout(new_name, layout=None):
+        lay = resolve_layout(layout)
+        if new_name in layout_names():
+            raise ToolError("Ya existe un layout llamado '%s'." % new_name)
+        copy = _manager().duplicateLayout(lay, new_name)
+        if copy is None:
+            raise ToolError("No se pudo duplicar el layout.")
+        qtools._push_undo("layout '%s'" % new_name, lambda: _manager().removeLayout(copy))
+        return {"message": "Dupliqué '%s' como '%s'." % (lay.name(), new_name)}
+
+    @reg.tool("delete_layout", "Elimina un layout del proyecto (se puede deshacer).", [lay_param], risk=RISK_EDIT)
+    def delete_layout(layout=None):
+        lay = resolve_layout(layout)
+        backup = lay.clone()
+        name = lay.name()
+        _manager().removeLayout(lay)
+
+        def undo():
+            backup.setName(name)
+            _manager().addLayout(backup)
+
+        qtools._push_undo("layout eliminado '%s'" % name, undo)
+        return {"message": "Eliminé el layout '%s'." % name}
+
+    @reg.tool("list_layout_items", "Lista los elementos de un layout (mapas, leyenda, escala, textos…) con posición.",
+              [lay_param])
+    def list_layout_items(layout=None):
+        lay = resolve_layout(layout)
+        out = []
+        for i in _items(lay):
+            p, z = i.positionWithUnits(), i.sizeWithUnits()
+            entry = {"id": i.id(), "kind": _item_kind(i), "x_mm": round(p.x(), 1), "y_mm": round(p.y(), 1),
+                     "w_mm": round(z.width(), 1), "h_mm": round(z.height(), 1)}
+            if isinstance(i, QgsLayoutItemLabel):
+                entry["text"] = i.text()[:80]
+            if isinstance(i, QgsLayoutItemMap):
+                entry["scale"] = round(i.scale())
+            out.append(entry)
+        return {"layout": lay.name(), "items": out}
+
+    @reg.tool("add_layout_map", "Añade un mapa al layout con el extent actual del lienzo o de una capa.",
+              [lay_param, Param("extent_layer", "string", "ajustar a esta capa", required=False),
+               Param("width_mm", "number", "ancho (por defecto la página menos márgenes)", required=False),
+               Param("height_mm", "number", "alto", required=False),
+               Param("margin_mm", "number", "margen", required=False, default=10)] + pos_params, risk=RISK_EDIT)
+    def add_layout_map(layout=None, extent_layer=None, width_mm=None, height_mm=None, margin_mm=10,
+                       position=None, x_mm=None, y_mm=None):
+        lay = resolve_layout(layout)
+        pw, ph = _page_size_mm(lay.pageCollection().pages()[0])
+        m = float(margin_mm or 0)
+        w, h = float(width_mm or pw - 2 * m), float(height_mm or ph - 2 * m)
+        item = QgsLayoutItemMap(lay)
+        _place(lay, item, w, h, position, x_mm, y_mm, "centro")
+        if extent_layer:
+            lyr = qtools.resolve_layer(extent_layer)
+            from qgis.core import QgsCoordinateTransform
+            xf = QgsCoordinateTransform(lyr.crs(), QgsProject.instance().crs(), QgsProject.instance())
+            item.zoomToExtent(xf.transformBoundingBox(lyr.extent()))
+        else:
+            item.zoomToExtent(qtools.iface.mapCanvas().extent())
+        _add_item(qtools, lay, item, "mapa")
+        return {"message": "Añadí un mapa (%.0f x %.0f mm) a '%s'." % (w, h, lay.name()), "item": item.id()}
+
+    @reg.tool("set_layout_map", "Ajusta un mapa del layout: escala, extent de una capa o del lienzo actual.",
+              [lay_param, Param("item", "string", "id del mapa (por defecto el primero)", required=False),
+               Param("scale", "number", "escala, p. ej. 50000 para 1:50,000", required=False),
+               Param("extent_layer", "string", "ajustar a esta capa", required=False),
+               Param("from_canvas", "boolean", "usar el extent del lienzo", required=False, default=False)],
+              risk=RISK_EDIT)
+    def set_layout_map(layout=None, item=None, scale=None, extent_layer=None, from_canvas=False):
+        lay = resolve_layout(layout)
+        mp = _map_of(lay, item)
+        prev = mp.extent()
+        if extent_layer:
+            lyr = qtools.resolve_layer(extent_layer)
+            from qgis.core import QgsCoordinateTransform
+            xf = QgsCoordinateTransform(lyr.crs(), mp.crs(), QgsProject.instance())
+            mp.zoomToExtent(xf.transformBoundingBox(lyr.extent()))
+        elif from_canvas:
+            mp.zoomToExtent(qtools.iface.mapCanvas().extent())
+        if scale:
+            mp.setScale(float(scale))
+        mp.refresh()
+        qtools._push_undo("mapa de '%s'" % lay.name(), lambda: (mp.zoomToExtent(prev), mp.refresh()))
+        return {"message": "Mapa ajustado (escala 1:%s)." % "{:,}".format(round(mp.scale()))}
+
+    @reg.tool("add_layout_label", "Añade un texto o título al layout.",
+              [Param("text", "string", "texto"), lay_param,
+               Param("font_size", "number", "tamaño en puntos", required=False, default=16),
+               Param("bold", "boolean", "negrita", required=False, default=True),
+               Param("item_id", "string", "nombre del elemento (p. ej. 'Título')", required=False)] + pos_params,
+              risk=RISK_EDIT)
+    def add_layout_label(text, layout=None, font_size=16, bold=True, item_id=None, position=None, x_mm=None, y_mm=None):
+        from qgis.core import QgsTextFormat
+        from qgis.PyQt.QtGui import QFont
+        lay = resolve_layout(layout)
+        label = QgsLayoutItemLabel(lay)
+        label.setText(text)
+        font = QFont()
+        font.setBold(bool(bold))
+        font.setPointSizeF(float(font_size or 16))
+        try:
+            fmt = QgsTextFormat.fromQFont(font)
+            fmt.setSize(float(font_size or 16))
+            label.setTextFormat(fmt)
+        except AttributeError:
+            label.setFont(font)
+        center = getattr(Qt, "AlignHCenter", None)
+        label.setHAlign(center if center is not None else Qt.AlignmentFlag.AlignHCenter)
+        label.adjustSizeToText()
+        size = label.sizeWithUnits()
+        w = max(size.width(), len(text) * float(font_size or 16) * 0.22)
+        _place(lay, label, w, max(size.height(), float(font_size or 16) * 0.5), position, x_mm, y_mm, "arriba-centro")
+        if item_id:
+            label.setId(item_id)
+        _add_item(qtools, lay, label, "texto")
+        return {"message": "Añadí el texto «%s» a '%s'." % (text[:40], lay.name())}
+
+    @reg.tool("set_layout_label_text", "Cambia el texto de un título/etiqueta existente del layout.",
+              [Param("text", "string", "nuevo texto"), lay_param,
+               Param("item", "string", "id del texto (por defecto el primero)", required=False)], risk=RISK_EDIT)
+    def set_layout_label_text(text, layout=None, item=None):
+        lay = resolve_layout(layout)
+        lbl = resolve_item(lay, item, "label") if item else resolve_item(lay, None, "label")
+        prev = lbl.text()
+        lbl.setText(text)
+        lbl.refresh()
+        qtools._push_undo("texto del layout", lambda: (lbl.setText(prev), lbl.refresh()))
+        return {"message": "Texto cambiado a «%s»." % text[:40]}
+
+    @reg.tool("add_layout_legend", "Añade una leyenda enlazada al mapa del layout.",
+              [lay_param, Param("title", "string", "título de la leyenda", required=False, default="Simbología"),
+               Param("layers", "array", "sólo estas capas (por defecto todas las visibles)", required=False)] + pos_params,
+              risk=RISK_EDIT)
+    def add_layout_legend(layout=None, title="Simbología", layers=None, position=None, x_mm=None, y_mm=None):
+        lay = resolve_layout(layout)
+        legend = QgsLayoutItemLegend(lay)
+        legend.setTitle(title or "")
+        try:
+            legend.setLinkedMap(_map_of(lay))
+        except ToolError:
+            pass
+        if layers:
+            legend.setAutoUpdateModel(False)
+            root = legend.model().rootGroup()
+            root.removeAllChildren()
+            for ref in layers:
+                root.addLayer(qtools.resolve_layer(ref))
+        lay.addLayoutItem(legend)
+        legend.adjustBoxSize()
+        size = legend.sizeWithUnits()
+        _place(lay, legend, size.width(), size.height(), position, x_mm, y_mm, "abajo-izquierda")
+        lay.refresh()
+        qtools._push_undo("leyenda en '%s'" % lay.name(), lambda: lay.removeLayoutItem(legend))
+        return {"message": "Añadí una leyenda a '%s'." % lay.name()}
+
+    @reg.tool("add_layout_scalebar", "Añade una barra de escala gráfica enlazada al mapa.",
+              [lay_param, Param("units", "string", "km o m", required=False, default="km"),
+               Param("style", "string", "Single Box, Double Box, Line Ticks Middle, Numeric", required=False,
+                     default="Single Box")] + pos_params, risk=RISK_EDIT)
+    def add_layout_scalebar(layout=None, units="km", style="Single Box", position=None, x_mm=None, y_mm=None):
+        lay = resolve_layout(layout)
+        bar = QgsLayoutItemScaleBar(lay)
+        bar.setStyle(style or "Single Box")
+        bar.setLinkedMap(_map_of(lay))
+        km = normalize(units or "km").startswith("k")
+        try:
+            from qgis.core import Qgis
+            bar.setUnits(Qgis.DistanceUnit.Kilometers if km else Qgis.DistanceUnit.Meters)
+        except (ImportError, AttributeError):
+            from qgis.core import QgsUnitTypes
+            bar.setUnits(QgsUnitTypes.DistanceKilometers if km else QgsUnitTypes.DistanceMeters)
+        bar.setUnitLabel("km" if km else "m")
+        bar.applyDefaultSize()
+        lay.addLayoutItem(bar)
+        size = bar.sizeWithUnits()
+        _place(lay, bar, size.width(), size.height(), position, x_mm, y_mm, "abajo-derecha")
+        lay.refresh()
+        qtools._push_undo("escala en '%s'" % lay.name(), lambda: lay.removeLayoutItem(bar))
+        return {"message": "Añadí una barra de escala (%s) a '%s'." % ("km" if km else "m", lay.name())}
+
+    @reg.tool("add_layout_north_arrow", "Añade una flecha de norte al layout.",
+              [lay_param, Param("size_mm", "number", "tamaño", required=False, default=15)] + pos_params,
+              risk=RISK_EDIT)
+    def add_layout_north_arrow(layout=None, size_mm=15, position=None, x_mm=None, y_mm=None):
+        lay = resolve_layout(layout)
+        pic = QgsLayoutItemPicture(lay)
+        pic.setPicturePath(":/images/north_arrows/layout_default_north_arrow.svg")
+        try:
+            pic.setLinkedMap(_map_of(lay))
+        except ToolError:
+            pass
+        pic.setId("Norte")
+        s = float(size_mm or 15)
+        _place(lay, pic, s, s, position, x_mm, y_mm, "arriba-derecha")
+        _add_item(qtools, lay, pic, "norte")
+        return {"message": "Añadí la flecha de norte a '%s'." % lay.name()}
+
+    @reg.tool("add_layout_picture", "Añade una imagen o logo (png, jpg, svg) al layout.",
+              [Param("path", "string", "ruta de la imagen"), lay_param,
+               Param("width_mm", "number", "ancho", required=False, default=30),
+               Param("height_mm", "number", "alto", required=False, default=20)] + pos_params, risk=RISK_EDIT)
+    def add_layout_picture(path, layout=None, width_mm=30, height_mm=20, position=None, x_mm=None, y_mm=None):
+        lay = resolve_layout(layout)
+        path = os.path.expanduser(path)
+        if not os.path.exists(path):
+            raise ToolError("No existe la imagen '%s'." % path)
+        pic = QgsLayoutItemPicture(lay)
+        pic.setPicturePath(path)
+        _place(lay, pic, width_mm or 30, height_mm or 20, position, x_mm, y_mm, "abajo-centro")
+        _add_item(qtools, lay, pic, "imagen")
+        return {"message": "Añadí la imagen a '%s'." % lay.name()}
+
+    @reg.tool("add_map_grid", "Añade una cuadrícula de coordenadas al mapa del layout.",
+              [lay_param, Param("interval", "number", "intervalo en unidades del mapa (grados o metros)"),
+               Param("item", "string", "id del mapa", required=False),
+               Param("annotations", "boolean", "mostrar coordenadas", required=False, default=True)], risk=RISK_EDIT)
+    def add_map_grid(interval, layout=None, item=None, annotations=True):
+        lay = resolve_layout(layout)
+        mp = _map_of(lay, item)
+        grid = QgsLayoutItemMapGrid("Cuadrícula", mp)
+        grid.setIntervalX(float(interval))
+        grid.setIntervalY(float(interval))
+        grid.setAnnotationEnabled(bool(annotations))
+        mp.grids().addGrid(grid)
+        mp.refresh()
+        qtools._push_undo("cuadrícula", lambda: (mp.grids().removeGrid(grid.id()), mp.refresh()))
+        return {"message": "Cuadrícula cada %g añadida al mapa." % float(interval)}
+
+    @reg.tool("move_layout_item", "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…).",
+              [Param("item", "string", "id o tipo: mapa, leyenda, escala, norte, título"), lay_param,
+               Param("width_mm", "number", "nuevo ancho", required=False),
+               Param("height_mm", "number", "nuevo alto", required=False)] + pos_params, risk=RISK_EDIT)
+    def move_layout_item(item, layout=None, width_mm=None, height_mm=None, position=None, x_mm=None, y_mm=None):
+        lay = resolve_layout(layout)
+        it = resolve_item(lay, item)
+        prev_pos, prev_size = it.positionWithUnits(), it.sizeWithUnits()
+        w = float(width_mm or prev_size.width())
+        h = float(height_mm or prev_size.height())
+        if position or (x_mm is not None and y_mm is not None):
+            _place(lay, it, w, h, position, x_mm, y_mm)
+        else:
+            it.attemptResize(QgsLayoutSize(w, h, _mm()))
+        lay.refresh()
+        qtools._push_undo("posición de '%s'" % (it.id() or item),
+                          lambda: (it.attemptMove(prev_pos), it.attemptResize(prev_size)))
+        return {"message": "Moví/ajusté '%s'." % (it.id() or _item_kind(it))}
+
+    @reg.tool("remove_layout_item", "Quita un elemento del layout.",
+              [Param("item", "string", "id o tipo"), lay_param], risk=RISK_EDIT)
+    def remove_layout_item(item, layout=None):
+        lay = resolve_layout(layout)
+        it = resolve_item(lay, item)
+        name = it.id() or _item_kind(it)
+        lay.removeLayoutItem(it)
+        return {"message": "Quité '%s' del layout (esto no se puede deshacer desde el chat; usa Ctrl+Z en el "
+                           "diseñador)." % name}
+
+    @reg.tool("export_layout", "Exporta un layout a PDF, PNG, JPG o SVG.",
+              [lay_param, Param("format", "string", "pdf | png | jpg | svg", required=False, default="pdf"),
+               Param("path", "string", "ruta de salida (por defecto carpeta del proyecto o Documentos)",
+                     required=False),
+               Param("dpi", "integer", "resolución", required=False, default=300),
+               Param("overwrite", "boolean", "sobrescribir si existe", required=False, default=False)], risk=RISK_EDIT)
+    def export_layout(layout=None, format="pdf", path=None, dpi=300, overwrite=False):
+        lay = resolve_layout(layout)
+        fmt = normalize(format or "pdf").lstrip(".")
+        if fmt not in ("pdf", "png", "jpg", "jpeg", "svg"):
+            raise ToolError("Formato no soportado: %s" % format)
+        if not path:
+            folder = QgsProject.instance().homePath() or os.path.join(os.path.expanduser("~"), "Documents")
+            if not os.path.isdir(folder):
+                folder = os.path.expanduser("~")
+            safe = re.sub(r"[^\w\- ]+", "_", lay.name()).strip() or "layout"
+            path = os.path.join(folder, "%s.%s" % (safe, fmt))
+        path = os.path.expanduser(path)
+        if os.path.exists(path) and not overwrite:
+            raise ToolError("Ya existe '%s'. Pide sobrescribirlo o indica otro nombre." % path)
+        exporter = QgsLayoutExporter(lay)
+        if fmt == "pdf":
+            settings = QgsLayoutExporter.PdfExportSettings()
+            settings.dpi = float(dpi or 300)
+            result = exporter.exportToPdf(path, settings)
+        elif fmt == "svg":
+            result = exporter.exportToSvg(path, QgsLayoutExporter.SvgExportSettings())
+        else:
+            settings = QgsLayoutExporter.ImageExportSettings()
+            settings.dpi = float(dpi or 300)
+            result = exporter.exportToImage(path, settings)
+        if result != QgsLayoutExporter.Success:
+            raise ToolError("La exportación falló (código %s)." % result)
+        return {"message": "Exporté '%s' a %s" % (lay.name(), path), "path": path}
 
     return reg

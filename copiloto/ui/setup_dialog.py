@@ -117,13 +117,18 @@ class SetupDialog(QDialog):
             rb.toggled.connect(self._mode_changed)
 
         # --- aprendizaje
-        learn = QGroupBox("Aprendizaje")
-        ll = QHBoxLayout(learn)
+        learn = QGroupBox("Opciones")
+        lv = QVBoxLayout(learn)
+        ll = QHBoxLayout()
         self.chk_learn = QCheckBox("Recordar las peticiones que funcionaron para mejorar (sólo en este equipo)")
         ll.addWidget(self.chk_learn, 1)
         self.b_forget = QPushButton()
         self.b_forget.clicked.connect(self.clear_memory)
         ll.addWidget(self.b_forget)
+        lv.addLayout(ll)
+        self.chk_code = QCheckBox("Modo avanzado: permitir que el modelo escriba código PyQGIS para tareas sin "
+                                  "herramienta (siempre te muestra el código y pide confirmación)")
+        lv.addWidget(self.chk_code)
         lay.addWidget(learn)
 
         btns = QHBoxLayout()
@@ -158,6 +163,7 @@ class SetupDialog(QDialog):
         self.ed_url.setText(settings.ollama_url())
         self.ed_omodel.setText(settings.ollama_model())
         self.chk_learn.setChecked(settings.learning_enabled())
+        self.chk_code.setChecked(settings.code_enabled())
         self._refresh_memory()
         self._mode_changed()
         self._refresh_local()
@@ -283,6 +289,7 @@ class SetupDialog(QDialog):
         settings.set_("ollama_url", self.ed_url.text().strip())
         settings.set_("ollama_model", self.ed_omodel.text().strip())
         settings.set_("learning", "true" if self.chk_learn.isChecked() else "false")
+        settings.set_("allow_code", "true" if self.chk_code.isChecked() else "false")
         settings.set_("first_run_done", "true")
         if mode == settings.MODE_LOCAL and not (self.installer.runtime_installed()
                                                 and self.installer.model_installed(self.cb_model.currentData())):

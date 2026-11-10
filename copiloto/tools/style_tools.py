@@ -1,0 +1,275 @@
+"""Simbología y etiquetas: símbolo único, categorizado, graduado, etiquetas, opacidad y ráster."""
+
+from qgis.core import (
+    QgsCategorizedSymbolRenderer,
+    QgsGraduatedSymbolRenderer,
+    QgsPalLayerSettings,
+    QgsRasterLayer,
+    QgsSingleSymbolRenderer,
+    QgsStyle,
+    QgsSymbol,
+    QgsTextBufferSettings,
+    QgsTextFormat,
+    QgsVectorLayerSimpleLabeling,
+)
+from qgis.PyQt.QtGui import QColor, QFont
+
+from ..core.text import normalize, parse_color, rank_candidates
+from .registry import RISK_EDIT, RISK_READ, Param, ToolError
+
+DEFAULT_RAMP = "Spectral"
+_METHODS = ("cuantiles", "jenks", "intervalos iguales", "bonitos", "desviacion estandar")
+
+
+def _ramp(name):
+    style = QgsStyle.defaultStyle()
+    names = style.colorRampNames()
+    if not name:
+        name = DEFAULT_RAMP
+    for n in names:
+        if normalize(n) == normalize(name):
+            return style.colorRamp(n), n
+    ranked = rank_candidates(name, names, threshold=0.6, limit=1)
+    if ranked:
+        return style.colorRamp(ranked[0][0]), ranked[0][0]
+    raise ToolError("No existe la rampa '%s'. Algunas: %s" % (name, ", ".join(names[:25])))
+
+
+def _color(value, what="color"):
+    c = parse_color(value)
+    if not c:
+        raise ToolError("No reconozco el %s '%s'. Usa un nombre (rojo, verde…) o #rrggbb." % (what, value))
+    return QColor(c)
+
+
+def _classification(method):
+    from qgis.core import (
+        QgsClassificationEqualInterval,
+        QgsClassificationJenks,
+        QgsClassificationPrettyBreaks,
+        QgsClassificationQuantile,
+        QgsClassificationStandardDeviation,
+    )
+    m = normalize(method or "cuantiles")
+    if "jenks" in m or "natural" in m:
+        return QgsClassificationJenks()
+    if "igual" in m or "equal" in m:
+        return QgsClassificationEqualInterval()
+    if "bonit" in m or "pretty" in m or "redond" in m:
+        return QgsClassificationPrettyBreaks()
+    if "desv" in m or "std" in m:
+        return QgsClassificationStandardDeviation()
+    return QgsClassificationQuantile()
+
+
+def _apply_symbol_props(symbol, geometry_type, fill=None, stroke=None, stroke_width=None, size=None):
+    if fill:
+        symbol.setColor(_color(fill))
+    for i in range(symbol.symbolLayerCount()):
+        sl = symbol.symbolLayer(i)
+        if stroke and hasattr(sl, "setStrokeColor"):
+            sl.setStrokeColor(_color(stroke, "color de borde"))
+        if stroke_width is not None:
+            if hasattr(sl, "setStrokeWidth"):
+                sl.setStrokeWidth(float(stroke_width))
+            elif hasattr(sl, "setWidth"):
+                sl.setWidth(float(stroke_width))
+    if size is not None:
+        if hasattr(symbol, "setSize"):
+            symbol.setSize(float(size))
+        elif hasattr(symbol, "setWidth"):
+            symbol.setWidth(float(size))
+
+
+def register(qtools):
+    reg = qtools.registry
+
+    def remember(lyr):
+        prev = lyr.renderer().clone() if lyr.renderer() else None
+        qtools._push_undo("estilo de '%s'" % lyr.name(),
+                          lambda: (lyr.setRenderer(prev.clone()) if prev else None, qtools._refresh(lyr)))
+
+    @reg.tool("set_layer_style",
+              "Estilo de símbolo único para TODA la capa: relleno, borde, grosor del borde (mm), tamaño de punto/"
+              "ancho de línea (mm) y opacidad. Sólo cambia lo que indiques.",
+              [Param("layer", "string", "capa vectorial"),
+               Param("fill_color", "string", "color de relleno", required=False),
+               Param("stroke_color", "string", "color de borde/contorno", required=False),
+               Param("stroke_width", "number", "grosor del borde en mm", required=False),
+               Param("size", "number", "tamaño de punto o ancho de línea en mm", required=False),
+               Param("opacity", "number", "0 a 1", required=False)], risk=RISK_EDIT)
+    def set_layer_style(layer, fill_color=None, stroke_color=None, stroke_width=None, size=None, opacity=None):
+        lyr = qtools.resolve_layer(layer, vector=True)
+        remember(lyr)
+        renderer = lyr.renderer()
+        if isinstance(renderer, QgsSingleSymbolRenderer):
+            symbol = renderer.symbol().clone()
+        else:
+            symbol = QgsSymbol.defaultSymbol(lyr.geometryType())
+        _apply_symbol_props(symbol, lyr.geometryType(), fill_color, stroke_color, stroke_width, size)
+        lyr.setRenderer(QgsSingleSymbolRenderer(symbol))
+        if opacity is not None:
+            lyr.setOpacity(max(0.0, min(1.0, float(opacity))))
+        qtools._refresh(lyr)
+        return {"message": "Estilo actualizado en '%s'." % lyr.name()}
+
+    @reg.tool("set_categorized_style",
+              "Simbología categorizada: un color por cada valor distinto de un campo (p. ej. por estado o tipo).",
+              [Param("layer", "string", "capa vectorial"),
+               Param("field", "string", "campo"),
+               Param("ramp", "string", "rampa de color (Spectral, Viridis, Set1, Pastel1, Random…)", required=False),
+               Param("stroke_color", "string", "color de borde", required=False)], risk=RISK_EDIT)
+    def set_categorized_style(layer, field, ramp=None, stroke_color=None):
+        lyr = qtools.resolve_layer(layer, vector=True)
+        field = qtools._field(lyr, field)
+        idx = lyr.fields().indexOf(field)
+        values = sorted(lyr.uniqueValues(idx), key=lambda v: str(v))
+        if not values:
+            raise ToolError("El campo '%s' no tiene valores en '%s'." % (field, lyr.name()))
+        if len(values) > 300:
+            raise ToolError("El campo tiene %d valores distintos; demasiados para categorizar. "
+                            "Usa set_graduated_style si es numérico." % len(values))
+        base = QgsSymbol.defaultSymbol(lyr.geometryType())
+        if stroke_color:
+            _apply_symbol_props(base, lyr.geometryType(), stroke=stroke_color)
+        cats = QgsCategorizedSymbolRenderer.createCategories(values, base, lyr, field)
+        renderer = QgsCategorizedSymbolRenderer(field, cats)
+        color_ramp, ramp_name = _ramp(ramp)
+        renderer.updateColorRamp(color_ramp)
+        remember(lyr)
+        lyr.setRenderer(renderer)
+        qtools._refresh(lyr)
+        return {"message": "Categoricé '%s' por %s: %d categorías (rampa %s)." % (lyr.name(), field, len(values), ramp_name)}
+
+    @reg.tool("set_graduated_style",
+              "Simbología graduada para un campo numérico (coropletas): clases y método de clasificación.",
+              [Param("layer", "string", "capa vectorial"),
+               Param("field", "string", "campo numérico o expresión"),
+               Param("classes", "integer", "número de clases", required=False, default=5),
+               Param("method", "string", "cuantiles | jenks | intervalos iguales | bonitos | desviacion estandar",
+                     required=False, default="cuantiles"),
+               Param("ramp", "string", "rampa de color (Viridis, Reds, Blues, YlOrRd, RdYlGn…)", required=False)],
+              risk=RISK_EDIT)
+    def set_graduated_style(layer, field, classes=5, method="cuantiles", ramp=None):
+        lyr = qtools.resolve_layer(layer, vector=True)
+        if normalize(field) in [normalize(n) for n in lyr.fields().names()]:
+            field = qtools._field(lyr, field)
+            if not lyr.fields().field(field).isNumeric():
+                raise ToolError("El campo '%s' no es numérico; usa set_categorized_style." % field)
+        renderer = QgsGraduatedSymbolRenderer(field)
+        renderer.setSourceSymbol(QgsSymbol.defaultSymbol(lyr.geometryType()))
+        color_ramp, ramp_name = _ramp(ramp or "Viridis")
+        renderer.setSourceColorRamp(color_ramp)
+        renderer.setClassificationMethod(_classification(method))
+        renderer.updateClasses(lyr, max(2, min(int(classes or 5), 12)))
+        if not renderer.ranges():
+            raise ToolError("No se pudieron calcular clases para '%s'." % field)
+        remember(lyr)
+        lyr.setRenderer(renderer)
+        qtools._refresh(lyr)
+        return {"message": "Graduado '%s' por %s: %d clases (%s, rampa %s)."
+                           % (lyr.name(), field, len(renderer.ranges()), method, ramp_name)}
+
+    @reg.tool("set_labels",
+              "Activa o desactiva etiquetas de una capa con un campo o expresión.",
+              [Param("layer", "string", "capa vectorial"),
+               Param("field", "string", "campo o expresión a mostrar", required=False),
+               Param("enabled", "boolean", "false para quitar etiquetas", required=False, default=True),
+               Param("size", "number", "tamaño de letra en puntos", required=False, default=9),
+               Param("color", "string", "color del texto", required=False, default="negro"),
+               Param("buffer", "boolean", "halo blanco alrededor del texto", required=False, default=True),
+               Param("bold", "boolean", "negrita", required=False, default=False)], risk=RISK_EDIT)
+    def set_labels(layer, field=None, enabled=True, size=9, color="negro", buffer=True, bold=False):
+        lyr = qtools.resolve_layer(layer, vector=True)
+        prev_labeling = lyr.labeling().clone() if lyr.labeling() else None
+        prev_enabled = lyr.labelsEnabled()
+
+        def undo():
+            lyr.setLabeling(prev_labeling.clone() if prev_labeling else None)
+            lyr.setLabelsEnabled(prev_enabled)
+            lyr.triggerRepaint()
+
+        if not enabled:
+            lyr.setLabelsEnabled(False)
+            lyr.triggerRepaint()
+            qtools._push_undo("etiquetas de '%s'" % lyr.name(), undo)
+            return {"message": "Etiquetas desactivadas en '%s'." % lyr.name()}
+        if not field:
+            raise ToolError("Indica el campo a etiquetar. Campos: %s" % ", ".join(lyr.fields().names()[:30]))
+        settings = QgsPalLayerSettings()
+        names = lyr.fields().names()
+        if normalize(field) in [normalize(n) for n in names]:
+            settings.fieldName = qtools._field(lyr, field)
+            settings.isExpression = False
+        else:
+            settings.fieldName = field
+            settings.isExpression = True
+        fmt = QgsTextFormat()
+        font = QFont()
+        font.setBold(bool(bold))
+        fmt.setFont(font)
+        fmt.setSize(float(size or 9))
+        fmt.setColor(_color(color or "negro"))
+        if buffer:
+            buf = QgsTextBufferSettings()
+            buf.setEnabled(True)
+            buf.setSize(0.8)
+            buf.setColor(QColor("white"))
+            fmt.setBuffer(buf)
+        settings.setFormat(fmt)
+        lyr.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+        lyr.setLabelsEnabled(True)
+        lyr.triggerRepaint()
+        qtools._push_undo("etiquetas de '%s'" % lyr.name(), undo)
+        return {"message": "Etiquetas de '%s' con %s." % (lyr.name(), settings.fieldName)}
+
+    @reg.tool("set_layer_opacity", "Cambia la opacidad (transparencia) de cualquier capa, vectorial o ráster.",
+              [Param("layer", "string", "capa"), Param("opacity", "number", "0 transparente a 1 opaca")],
+              risk=RISK_EDIT)
+    def set_layer_opacity(layer, opacity):
+        lyr = qtools.resolve_layer(layer)
+        prev = lyr.opacity() if hasattr(lyr, "opacity") else None
+        value = max(0.0, min(1.0, float(opacity if opacity <= 1 else opacity / 100.0)))
+        if isinstance(lyr, QgsRasterLayer):
+            prev = lyr.renderer().opacity()
+            lyr.renderer().setOpacity(value)
+            qtools._push_undo("opacidad de '%s'" % lyr.name(),
+                              lambda: (lyr.renderer().setOpacity(prev), lyr.triggerRepaint()))
+        else:
+            lyr.setOpacity(value)
+            qtools._push_undo("opacidad de '%s'" % lyr.name(),
+                              lambda: (lyr.setOpacity(prev), lyr.triggerRepaint()))
+        lyr.triggerRepaint()
+        return {"message": "Opacidad de '%s': %d%%." % (lyr.name(), round(value * 100))}
+
+    @reg.tool("set_raster_style",
+              "Estilo de un ráster de una banda (DEM, NDVI…) con una rampa de color, o en escala de grises.",
+              [Param("layer", "string", "capa ráster"),
+               Param("ramp", "string", "rampa (Spectral, Viridis, RdYlGn, Greys…)", required=False),
+               Param("band", "integer", "banda", required=False, default=1),
+               Param("classes", "integer", "clases de color", required=False, default=8)], risk=RISK_EDIT)
+    def set_raster_style(layer, ramp=None, band=1, classes=8):
+        from qgis.core import QgsColorRampShader, QgsRasterBandStats, QgsRasterShader, QgsSingleBandPseudoColorRenderer
+        lyr = qtools.resolve_layer(layer)
+        if not isinstance(lyr, QgsRasterLayer):
+            raise ToolError("'%s' no es un ráster." % lyr.name())
+        band = int(band or 1)
+        stats = lyr.dataProvider().bandStatistics(band, QgsRasterBandStats.All)
+        color_ramp, ramp_name = _ramp(ramp or "Spectral")
+        shader_fn = QgsColorRampShader(stats.minimumValue, stats.maximumValue, color_ramp)
+        shader_fn.classifyColorRamp(max(2, min(int(classes or 8), 20)), band, lyr.extent(), lyr.dataProvider())
+        shader = QgsRasterShader()
+        shader.setRasterShaderFunction(shader_fn)
+        prev = lyr.renderer().clone()
+        lyr.setRenderer(QgsSingleBandPseudoColorRenderer(lyr.dataProvider(), band, shader))
+        lyr.triggerRepaint()
+        qtools._push_undo("estilo de '%s'" % lyr.name(), lambda: (lyr.setRenderer(prev.clone()), lyr.triggerRepaint()))
+        qtools._refresh(lyr)
+        return {"message": "Ráster '%s' con rampa %s (%.2f a %.2f)." % (lyr.name(), ramp_name,
+                                                                       stats.minimumValue, stats.maximumValue)}
+
+    @reg.tool("list_color_ramps", "Lista las rampas de color disponibles.")
+    def list_color_ramps():
+        return {"ramps": QgsStyle.defaultStyle().colorRampNames()[:80]}
+
+    return reg

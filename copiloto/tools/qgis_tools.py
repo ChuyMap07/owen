@@ -17,18 +17,6 @@ from .registry import RISK_EDIT, RISK_READ, RISK_VIEW, Param, ToolError, ToolReg
 MAX_SCAN_FEATURES = 100000   # por capa, para búsquedas de valores
 MAX_DISTINCT = 50
 
-# Algoritmos de Processing permitidos en el MVP y el parámetro de capa de entrada.
-ALLOWED_ALGORITHMS = {
-    "native:buffer": "Buffer (DISTANCE en unidades del SRC de la capa)",
-    "native:centroids": "Centroides",
-    "native:dissolve": "Disolver (FIELD opcional: lista de campos)",
-    "native:reprojectlayer": "Reproyectar (TARGET_CRS, p. ej. 'EPSG:32614')",
-    "native:fixgeometries": "Reparar geometrías",
-    "native:clip": "Recortar (OVERLAY: capa de recorte)",
-    "native:intersection": "Intersección (OVERLAY: segunda capa)",
-    "native:extractbyexpression": "Extraer por expresión (EXPRESSION)",
-}
-_LAYER_PARAMS = ("INPUT", "OVERLAY")
 
 
 def _flag(name):
@@ -63,8 +51,21 @@ class QgisTools:
         self._undo = []  # [(descripción, función de restauración)]
         self.registry = ToolRegistry()
         self._register()
-        from . import layout_tools
-        layout_tools.register(self)
+        from . import code_tool, layer_tools, layout_tools, processing_tools, style_tools
+        for module in (layout_tools, style_tools, layer_tools, processing_tools, code_tool):
+            module.register(self)
+
+        @self.registry.tool("describe_tools",
+                            "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
+                            [Param("names", "array", "nombres de herramientas")])
+        def describe_tools(names):
+            out = {}
+            for n in names:
+                try:
+                    out[n] = self.registry.get(n).describe()
+                except ToolError as exc:
+                    out[n] = str(exc)
+            return out
 
     # ---------------------------------------------------------------- helpers
     @property
@@ -400,54 +401,6 @@ class QgisTools:
                 raise ToolError("La capa '%s' no está en el árbol de capas." % lyr.name())
             node.setItemVisibilityChecked(bool(visible))
             return {"message": "Capa '%s' %s." % (lyr.name(), "visible" if visible else "oculta")}
-
-        @reg.tool("run_processing",
-                  "Ejecuta un algoritmo de Processing permitido; el resultado es una capa temporal NUEVA "
-                  "(no modifica la original). Permitidos: " +
-                  "; ".join("%s = %s" % kv for kv in ALLOWED_ALGORITHMS.items()),
-                  [Param("algorithm", "string", "id del algoritmo", enum=list(ALLOWED_ALGORITHMS)),
-                   Param("parameters", "object", "parámetros; INPUT/OVERLAY con nombre de capa"),
-                   Param("output_name", "string", "nombre de la capa de salida", required=False)],
-                  risk=RISK_EDIT)
-        def run_processing(algorithm, parameters, output_name=None):
-            import processing
-            from qgis.core import QgsApplication, QgsProcessingContext, QgsProcessingFeedback
-            alg = QgsApplication.processingRegistry().algorithmById(algorithm)
-            if alg is None:
-                raise ToolError("El algoritmo '%s' no está disponible en este QGIS." % algorithm)
-            params = dict(parameters)
-            valid = {p.name() for p in alg.parameterDefinitions()}
-            unknown = [k for k in params if k not in valid]
-            if unknown:
-                raise ToolError("Parámetros no válidos para %s: %s. Válidos: %s"
-                                % (algorithm, ", ".join(unknown), ", ".join(sorted(valid))))
-            for key in _LAYER_PARAMS:
-                if key in params and isinstance(params[key], str):
-                    params[key] = self.resolve_layer(params[key])
-            params["OUTPUT"] = "TEMPORARY_OUTPUT"
-            feedback = QgsProcessingFeedback()
-            context = QgsProcessingContext()
-            context.setProject(self.project)
-            ok, msg = alg.checkParameterValues(params, context)
-            if not ok:
-                raise ToolError("Parámetros inválidos: %s" % msg)
-            try:
-                res = processing.run(algorithm, params, context=context, feedback=feedback)
-            except Exception as exc:  # QgsProcessingException y otros
-                raise ToolError("Processing falló: %s" % exc)
-            out = res.get("OUTPUT")
-            if isinstance(out, str):
-                out = context.getMapLayer(out) or QgsVectorLayer(out, output_name or algorithm, "ogr")
-            if out is None or not out.isValid():
-                raise ToolError("El algoritmo no produjo una capa válida.")
-            out.setName(output_name or "%s (%s)" % (alg.displayName(), getattr(params.get("INPUT"), "name", lambda: "")()))
-            self.project.addMapLayer(out)
-            lid = out.id()
-            self._push_undo("capa '%s'" % out.name(), lambda: self.project.removeMapLayer(lid))
-            info = {"message": "Creada la capa temporal '%s'." % out.name(), "layer_id": lid}
-            if _is_vector(out):
-                info["features"] = out.featureCount()
-            return info
 
         @reg.tool("extract_to_new_layer",
                   "Crea una capa NUEVA (temporal) sólo con las entidades que cumplen el filtro. "
