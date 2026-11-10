@@ -224,6 +224,18 @@ class QgisToolsTest(unittest.TestCase):
         self.assertEqual(self.iface.opened, ["Hoja"])
         self.assertEqual(len([i for i in self.run_tool("list_layout_items")["items"] if i["kind"] == "map"]), 1)
 
+    def test_training_specs_up_to_date(self):
+        import json
+        spec_path = os.path.join(ROOT, "training", "tool_specs.json")
+        with open(spec_path, encoding="utf-8") as fh:
+            saved = {t["name"]: t for t in json.load(fh)}
+        for name in self.reg.names():
+            tool = self.reg.get(name)
+            self.assertIn(name, saved, "Ejecuta training/export_tool_specs.py")
+            self.assertEqual(saved[name]["description"], tool.description,
+                             "%s cambió: ejecuta training/export_tool_specs.py" % name)
+            self.assertEqual([p["name"] for p in saved[name]["params"]], [p.name for p in tool.params])
+
     def test_code_tool_disabled_by_default(self):
         from copiloto.tools.registry import ToolError
         with self.assertRaises(ToolError):

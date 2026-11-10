@@ -53,9 +53,12 @@ class CatalogTests(unittest.TestCase):
                 self.assertIn(key, m)
 
     def test_recommend_for_8gb(self):
-        self.assertEqual(recommend_model(self.inst.models(), 8), "qwen3-1.7b")
-        self.assertEqual(recommend_model(self.inst.models(), 4), "qwen3-0.6b")
+        default = self.inst.default_model_id()
+        self.assertEqual(recommend_model(self.inst.models(), 8, default), "qwen3-1.7b")
+        self.assertEqual(recommend_model(self.inst.models(), 4, default), "qwen3-0.6b")
+        self.assertEqual(recommend_model(self.inst.models(), 32, default), "qwen3-1.7b")
         self.assertEqual(recommend_model(self.inst.models(), 32), "qwen3-4b-2507")
+        self.assertEqual(recommend_model(self.inst.models(), 2, default), "qwen3-0.6b")
 
     def test_pick_asset(self):
         tag = self.inst.catalog()["runtime"]["tag"]
@@ -100,6 +103,25 @@ class CatalogTests(unittest.TestCase):
             fh.write(os.urandom(manager.CHUNK * 3))
         with self.assertRaises(manager.Cancelled):
             download("file://" + src, os.path.join(self.tmp.name, "o.bin"), should_cancel=lambda: True)
+
+    def test_model_from_url_requires_sha(self):
+        src = os.path.join(self.tmp.name, "m.gguf")
+        with open(src, "wb") as fh:
+            fh.write(b"GGUF" + os.urandom(1000))
+        entry = {"id": "propio", "name": "Propio", "url": "file://" + src, "file": "m.gguf", "size_gb": 0.1,
+                 "ram_gb": 4, "license": "x", "desc": ""}
+        cat = dict(self.inst.catalog(), catalog_version=50, models=[dict(entry)])
+        with open(self.inst.user_catalog, "w") as fh:
+            json.dump(cat, fh)
+        inst = Installer(self.tmp.name, CATALOG)
+        with self.assertRaises(InstallError):
+            inst.install_model("propio")
+        cat["models"][0]["sha256"] = manager.sha256_file(src)
+        with open(self.inst.user_catalog, "w") as fh:
+            json.dump(cat, fh)
+        inst = Installer(self.tmp.name, CATALOG)
+        inst.install_model("propio")
+        self.assertTrue(inst.model_installed("propio"))
 
     def test_bundled_offline(self):
         model = self.inst.model(self.inst.default_model_id())

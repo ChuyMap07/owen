@@ -256,6 +256,11 @@ class Installer:
     def install_model(self, model_id, progress=None, should_cancel=None):
         entry = self.model(model_id)
         dest = os.path.join(self.data_dir, "models", entry["file"])
+        if entry.get("url"):
+            # Modelos publicados fuera de Hugging Face (p. ej. GitHub Releases): el hash es obligatorio.
+            if not entry.get("sha256"):
+                raise InstallError("El catálogo no trae el SHA-256 de %s; no lo descargo sin verificar." % entry["name"])
+            return download(entry["url"], dest, progress, should_cancel, entry["sha256"], entry["name"])
         sha = self._expected_sha(entry)
         url = HF_FILE.format(repo=entry["repo"], file=entry["file"])
         return download(url, dest, progress, should_cancel, sha, entry["name"])

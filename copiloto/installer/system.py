@@ -54,11 +54,15 @@ def cpu_threads():
     return max(1, min(8, n - 1 if n <= 4 else n // 2))
 
 
-def recommend_model(models, ram_gb):
-    """El modelo más capaz cuyo requisito de RAM cabe en el equipo."""
+def recommend_model(models, ram_gb, default=None):
+    """El modelo por defecto del catálogo si cabe en la RAM; si no, el más capaz que quepa."""
     if not models:
         return None
-    if ram_gb is None:
-        return models[0]["id"]
-    fitting = [m for m in models if m.get("ram_gb", 0) <= ram_gb + 0.5]
-    return (fitting[-1] if fitting else models[0])["id"]
+    fits = lambda m: ram_gb is None or m.get("ram_gb", 0) <= ram_gb + 0.5  # noqa: E731
+    by_id = {m["id"]: m for m in models}
+    if default in by_id and fits(by_id[default]):
+        return default
+    fitting = [m for m in models if fits(m)]
+    if not fitting:
+        return min(models, key=lambda m: m.get("ram_gb", 0))["id"]
+    return max(fitting, key=lambda m: m.get("ram_gb", 0))["id"]

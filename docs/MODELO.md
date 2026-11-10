@@ -37,7 +37,7 @@ que el modelo hace falta y se cierra al salir de QGIS.
    del catálogo). El motor se comprueba con el *digest* de la versión fijada de llama.cpp.
 3. **Cambiar de modelo** es elegir otro en el desplegable. Los anteriores se pueden borrar para liberar espacio.
 
-## Modelo propio especializado en QGIS (próximas versiones)
+## Modelo propio especializado en QGIS (en curso: ver `training/`)
 
 La forma más eficaz de que un modelo pequeño rinda como uno grande en este dominio es **afinarlo** (*fine-tuning*
 con LoRA) con ejemplos de este protocolo. El plan:
@@ -56,6 +56,10 @@ con LoRA) con ejemplos de este protocolo. El plan:
    modelo recomendado.
 
 Resultado esperado: un modelo de ~1 GB que entiende QGIS mejor que uno genérico de 4 GB.
+
+**Estado (v0.5):** el generador de datos, el entrenamiento en Colab, la evaluación y la publicación por catálogo
+(incluidas URL de GitHub Releases con SHA-256 obligatorio) están listos y probados. Falta ejecutar el
+entrenamiento con GPU; la guía está en [training/README.md](../training/README.md).
 
 ## Otras mejoras previstas
 

@@ -1,0 +1,72 @@
+# Entrenar el modelo propio de Copiloto para QGIS
+
+Aquí está todo lo necesario para crear **copiloto-qgis-1.7b**: Qwen3 1.7B afinado (*fine-tuning* con LoRA)
+para que use mejor las herramientas del complemento. Se entrena **gratis en Google Colab** y el resultado es un
+archivo GGUF de ~1.1 GB que el complemento descarga como cualquier otro modelo.
+
+## Cómo funciona
+
+```
+generate_dataset.py ──► data/train.jsonl, val.jsonl, test.jsonl  (≈3,600 ejemplos, mismo formato que el complemento)
+        │                     │
+scenarios.py             train.py (Colab, GPU T4) ──► LoRA ──► GGUF Q4_K_M + SHA-256
+tool_specs.json               │
+                         evaluate.py / scoring.py ──► comparación base vs. entrenado
+```
+
+- **`tool_specs.json`** contiene las 54 herramientas reales, exportadas desde QGIS con `export_tool_specs.py`.
+  Una prueba de integración avisa si las herramientas cambian y el archivo queda desactualizado.
+- **`scenarios.py`** crea proyectos ficticios realistas: estados y municipios de México, países, ríos, carreteras,
+  escuelas, hospitales, índice de cartas y DEM. Cada proyecto tiene nombres de capas y campos variados
+  (NOMGEO/NOM_ENT/NOMBRE…), SRC geográficos o proyectados, y layouts.
+- **`generate_dataset.py`** contiene 25 tipos de tarea con conversaciones de varios pasos:
+  - pintar, seleccionar, filtrar y extraer entidades;
+  - condiciones («con más de 100 mil habitantes»);
+  - simbologías categorizada y graduada, etiquetas, opacidad;
+  - layouts completos;
+  - Processing (buscar → describir → ejecutar);
+  - buffer con reproyección cuando la capa está en grados;
+  - estadísticas, preguntas sobre el proyecto, ambigüedades («¿cuál México?»), errores de herramientas y charla.
+
+  Las frases varían: sin acentos, minúsculas, cortesía, errores de dedo. El prompt de sistema se construye con el
+  **mismo código** que en ejecución (enrutador, reglas y contexto), así que el modelo aprende exactamente lo que verá.
+- **`train.py`** entrena solo sobre la respuesta del asistente y evalúa el modelo antes y después con
+  la misma métrica. Al final exporta a GGUF y calcula el SHA-256.
+
+## Pasos (unas 2 horas, casi todo es esperar)
+
+1. Abre `training/train_colab.ipynb` en [Google Colab](https://colab.research.google.com).
+   Puedes subirlo con *Archivo → Subir cuaderno* o abrirlo desde GitHub.
+2. Cambia el entorno a **GPU T4**: *Entorno de ejecución → Cambiar tipo de entorno*.
+3. Ejecuta las celdas en orden. Si Colab se desconecta, vuelve a ejecutarlas: el entrenamiento continúa desde
+   el último punto guardado en tu Google Drive.
+4. Al terminar verás la comparación, por ejemplo «Argumentos correctos: base X% → entrenado Y%», y el archivo
+   `copiloto-qgis-1.7b-Q4_K_M.gguf` en tu Drive.
+5. Publica el GGUF en un **Release** de tu repositorio de GitHub y añádelo al catálogo:
+   ```bash
+   python training/make_catalog_entry.py copiloto-qgis-1.7b-Q4_K_M.gguf \
+       --url https://github.com/ChuyMap07/Copiloto/releases/download/modelo-v1/copiloto-qgis-1.7b-Q4_K_M.gguf --add
+   ```
+   Así queda como modelo **por defecto**. El complemento verifica el SHA-256 antes de usarlo.
+6. Sube `catalog.json`. En QGIS: «Modelo… → Buscar modelos nuevos» → elegir *Copiloto QGIS 1.7B* → Instalar.
+
+**Regla de calidad:** publica el modelo solo si el entrenado supera al base en «argumentos correctos». Si no, ajusta
+los datos (más conversaciones, más plantillas) y vuelve a entrenar.
+
+## Evaluar cualquier modelo localmente
+
+```bash
+llama-server -m modelo.gguf --port 8080 -c 8192 --reasoning-budget 0
+python training/evaluate.py --url http://127.0.0.1:8080 --limit 200 --save resultados.json
+```
+
+Métricas: JSON válido · acción correcta (tools/ask/answer) · herramientas correctas · **argumentos correctos**,
+que es la métrica principal. También se muestra el desglose por tipo de tarea, para saber qué plantillas reforzar.
+
+## Mejorar el modelo en siguientes versiones
+
+- **Añadir plantillas** para lo que falle en el uso real. Cada conversación que me pases puede convertirse en una plantilla.
+- **Datos reales.** El archivo `memoria.jsonl` de cada usuario contiene peticiones reales que funcionaron. Solo se
+  usaría si el usuario decide compartirlo; nunca se envía automáticamente.
+- **Modelos base más nuevos.** Basta cambiar `--base` en `train.py` (por ejemplo, un Qwen o Gemma pequeño más reciente).
+- Si las herramientas cambian, ejecuta `export_tool_specs.py` (necesita QGIS) y genera los datos de nuevo.

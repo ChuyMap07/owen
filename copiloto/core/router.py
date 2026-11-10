@@ -5,11 +5,11 @@ contexto. Por eso se describen en detalle sólo las de las categorías relevante
 aparece como índice de nombres; el modelo puede pedir detalles con describe_tools.
 """
 
-from .text import normalize
+from .text import COLORS, normalize
 
 CATEGORIES = {
-    "base": ["list_layers", "inspect_layer", "find_features", "sample_distinct_values", "describe_tools",
-             "undo_last_change"],
+    "base": ["list_layers", "inspect_layer", "find_features", "sample_distinct_values", "zoom_to_features",
+             "describe_tools", "undo_last_change"],
     "vista": ["zoom_to_features", "zoom_to_layer", "select_features", "set_layer_visibility"],
     "estilo": ["color_features", "set_layer_color", "set_layer_style", "set_categorized_style",
                "set_graduated_style", "set_labels", "set_layer_opacity", "set_raster_style", "list_color_ramps"],
@@ -26,15 +26,18 @@ CATEGORIES = {
 }
 
 KEYWORDS = {
-    "vista": ["acerca", "zoom", "selecciona", "seleccion", "oculta", "muestra", "ve a", "centra", "ubica", "visible"],
+    "vista": ["acerca", "zoom", "selecciona", "seleccion", "oculta", "muestra", "ve a", "centra", "ubica", "visible",
+              "activa", "enciende", "prende", "apaga", "esconde", "desactiva", "llevame", "busca"],
     "estilo": ["pinta", "color", "colorea", "estilo", "simbolo", "simbologia", "categoriz", "graduad", "rampa",
                "transparen", "opacidad", "borde", "contorno", "relleno", "etiqueta", "rotul", "label", "grosor",
-               "coropleta", "clases", "jenks", "cuantil", "resalta", "dem", "raster", "hillshade"],
+               "coropleta", "clases", "jenks", "cuantil", "resalta", "dem", "raster", "hillshade", "nombres",
+               "completa", "toda la capa", "marca"],
     "capas": ["renombra", "nombre", "llama", "elimina la capa", "quita la capa", "borra la capa", "carga",
               "agrega la capa", "anade la capa", "abre el archivo", "shp", "gpkg", "geojson", "tif", "src", "crs",
               "proyeccion", "epsg", "sistema de referencia", "mapa base", "openstreetmap", "satelit",
               "estadistic", "promedio", "suma", "total", "maximo", "minimo", "filtra", "filtro", "capa nueva",
-              "nueva capa", "crea una capa", "titulo del proyecto"],
+              "nueva capa", "crea una capa", "creame una capa", "capa solo", "capa aparte", "una capa con",
+              "titulo del proyecto", "solo", "unicamente", "coordenadas", "utm", "wgs", "itrf", "mercator"],
     "layout": ["layout", "diseno", "composicion", "lienzo", "hoja", "pagina", "leyenda", "escala grafica",
                "barra de escala", "norte", "titulo", "imprimi", "pdf", "png", "jpg", "exporta", "guia", "marco",
                "cuadricula", "grid", "logo", "imagen", "carta", "oficio", "a4", "a3", "plano", "lamina"],
@@ -44,16 +47,22 @@ KEYWORDS = {
                  "interpol", "geoproceso", "algoritmo", "processing", "convierte", "vectoriza", "rasteriza",
                  "simplifica", "suaviza", "fusiona", "combina", "extrae", "ubicacion", "dentro de", "cerca de",
                  "a menos de", "intersect", "punto", "lineas", "red", "ruta", "isocrona", "heatmap", "calor",
-                 "teselas", "malla", "grilla", "hexagon", "join", "unir", "spatial", "espacial", "area", "longitud"],
+                 "teselas", "malla", "grilla", "hexagon", "join", "unir", "spatial", "espacial", "area", "longitud",
+                 "repara", "corrig", "geometr", "invalid", "envolvente", "convex", "aleatori", "centro de cada"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
 }
 
 DEFAULT_CATEGORIES = ("vista", "estilo", "capas")
 
 
+_COLOR_WORDS = [c for c in COLORS if len(c) > 3]
+
+
 def categories_for(request):
     n = normalize(request)
     found = [cat for cat, words in KEYWORDS.items() if any(w in n for w in words)]
+    if "estilo" not in found and any(c in n for c in _COLOR_WORDS):
+        found.append("estilo")
     return found or list(DEFAULT_CATEGORIES)
 
 

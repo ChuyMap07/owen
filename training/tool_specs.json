@@ -1,0 +1,1752 @@
+[
+ {
+  "name": "list_layers",
+  "description": "Lista las capas del proyecto con tipo, SRC y visibilidad.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "inspect_layer",
+  "description": "Campos, tipos, número de entidades, extensión y SRC de una capa.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "sample_distinct_values",
+  "description": "Valores distintos de un campo (máx. 50), opcionalmente filtrados por texto.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "nombre del campo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "contains",
+    "type": "string",
+    "description": "texto a buscar (sin importar acentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "máximo de valores",
+    "required": false,
+    "default": 20,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "find_features",
+  "description": "Busca un texto (nombre de lugar, categoría…) en los campos de texto de las capas vectoriales, tolerando acentos, mayúsculas y errores leves. Devuelve capa, campo, valor exacto y puntuación.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "text",
+    "type": "string",
+    "description": "texto a buscar, p. ej. 'Mexico'",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "limitar a esta capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "limitar a este campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "zoom_to_features",
+  "description": "Acerca el mapa a las entidades que cumplen el filtro.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS alternativa a field/values",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "select_features",
+  "description": "Selecciona (resalta) las entidades que cumplen el filtro.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS alternativa a field/values",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "color_features",
+  "description": "Pinta de un color las entidades que cumplen el filtro, conservando el estilo del resto. Reversible.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS alternativa a field/values",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "nombre de color en español o hex (#rrggbb)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "0 a 1",
+    "required": false,
+    "default": 1.0,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layer_color",
+  "description": "Pinta TODA la capa de un color (todas sus entidades). Úsala sólo si piden la capa completa; para un lugar/entidad usa color_features.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "nombre de color o hex",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "0 a 1",
+    "required": false,
+    "default": 1.0,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layer_filter",
+  "description": "Filtra la capa para mostrar sólo las entidades que cumplen el filtro (no borra datos). Para quitarlo usa clear_layer_filter.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS alternativa a field/values",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "clear_layer_filter",
+  "description": "Quita el filtro de una capa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layer_visibility",
+  "description": "Muestra u oculta una capa en el mapa.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "visible",
+    "type": "boolean",
+    "description": "true para mostrar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "extract_to_new_layer",
+  "description": "Crea una capa NUEVA (temporal) sólo con las entidades que cumplen el filtro. La capa original no cambia.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS alternativa a field/values",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre de la capa nueva",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "undo_last_change",
+  "description": "Deshace el último cambio de estilo, filtro o capa creada por el asistente.",
+  "risk": "edit",
+  "params": []
+ },
+ {
+  "name": "list_layouts",
+  "description": "Lista los layouts (diseños de impresión) con tamaño de página y guías.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "set_layout_page_size",
+  "description": "Cambia el tamaño de hoja de todas las páginas de un layout. Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0; o width_mm/height_mm.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "carta, oficio, A4…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical|horizontal (por defecto la actual)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "ancho personalizado",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "alto personalizado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_guides",
+  "description": "Añade líneas guía a un layout a ciertas distancias (mm) de los bordes de cada página.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "offsets_mm",
+    "type": "array",
+    "description": "distancias desde el borde, p. ej. [2, 6]",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "edges",
+    "type": "array",
+    "description": "bordes: top, bottom, left, right (por defecto todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "clear_existing",
+    "type": "boolean",
+    "description": "borrar guías previas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_layout",
+  "description": "Crea un layout nuevo con un mapa del extent actual y lo abre. Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre del layout",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "tamaño de hoja",
+    "required": false,
+    "default": "carta",
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical|horizontal",
+    "required": false,
+    "default": "horizontal",
+    "enum": null
+   },
+   {
+    "name": "margin_mm",
+    "type": "number",
+    "description": "margen alrededor del mapa",
+    "required": false,
+    "default": 10,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_layout",
+  "description": "Abre un layout en el diseñador de impresión.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "rename_layout",
+  "description": "Cambia el nombre de un layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nuevo nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "duplicate_layout",
+  "description": "Duplica un layout con otro nombre.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nombre de la copia",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "delete_layout",
+  "description": "Elimina un layout del proyecto (se puede deshacer).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_layout_items",
+  "description": "Lista los elementos de un layout (mapas, leyenda, escala, textos…) con posición.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_map",
+  "description": "Añade un mapa al layout con el extent actual del lienzo o de una capa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "extent_layer",
+    "type": "string",
+    "description": "ajustar a esta capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "ancho (por defecto la página menos márgenes)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "alto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "margin_mm",
+    "type": "number",
+    "description": "margen",
+    "required": false,
+    "default": 10,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layout_map",
+  "description": "Ajusta un mapa del layout: escala, extent de una capa o del lienzo actual.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "item",
+    "type": "string",
+    "description": "id del mapa (por defecto el primero)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "escala, p. ej. 50000 para 1:50,000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "extent_layer",
+    "type": "string",
+    "description": "ajustar a esta capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "from_canvas",
+    "type": "boolean",
+    "description": "usar el extent del lienzo",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_label",
+  "description": "Añade un texto o título al layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "text",
+    "type": "string",
+    "description": "texto",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "font_size",
+    "type": "number",
+    "description": "tamaño en puntos",
+    "required": false,
+    "default": 16,
+    "enum": null
+   },
+   {
+    "name": "bold",
+    "type": "boolean",
+    "description": "negrita",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "item_id",
+    "type": "string",
+    "description": "nombre del elemento (p. ej. 'Título')",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layout_label_text",
+  "description": "Cambia el texto de un título/etiqueta existente del layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "text",
+    "type": "string",
+    "description": "nuevo texto",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "item",
+    "type": "string",
+    "description": "id del texto (por defecto el primero)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_legend",
+  "description": "Añade una leyenda enlazada al mapa del layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título de la leyenda",
+    "required": false,
+    "default": "Simbología",
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas (por defecto todas las visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_scalebar",
+  "description": "Añade una barra de escala gráfica enlazada al mapa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "units",
+    "type": "string",
+    "description": "km o m",
+    "required": false,
+    "default": "km",
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "Single Box, Double Box, Line Ticks Middle, Numeric",
+    "required": false,
+    "default": "Single Box",
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_north_arrow",
+  "description": "Añade una flecha de norte al layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_mm",
+    "type": "number",
+    "description": "tamaño",
+    "required": false,
+    "default": 15,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_picture",
+  "description": "Añade una imagen o logo (png, jpg, svg) al layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta de la imagen",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "ancho",
+    "required": false,
+    "default": 30,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "alto",
+    "required": false,
+    "default": 20,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_map_grid",
+  "description": "Añade una cuadrícula de coordenadas al mapa del layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "interval",
+    "type": "number",
+    "description": "intervalo en unidades del mapa (grados o metros)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "item",
+    "type": "string",
+    "description": "id del mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "annotations",
+    "type": "boolean",
+    "description": "mostrar coordenadas",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "move_layout_item",
+  "description": "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "item",
+    "type": "string",
+    "description": "id o tipo: mapa, leyenda, escala, norte, título",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "nuevo ancho",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "nuevo alto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "remove_layout_item",
+  "description": "Quita un elemento del layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "item",
+    "type": "string",
+    "description": "id o tipo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_layout",
+  "description": "Exporta un layout a PDF, PNG, JPG o SVG.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": "pdf",
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta de salida (por defecto carpeta del proyecto o Documentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dpi",
+    "type": "integer",
+    "description": "resolución",
+    "required": false,
+    "default": 300,
+    "enum": null
+   },
+   {
+    "name": "overwrite",
+    "type": "boolean",
+    "description": "sobrescribir si existe",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layer_style",
+  "description": "Estilo de símbolo único para TODA la capa: relleno, borde, grosor del borde (mm), tamaño de punto/ancho de línea (mm) y opacidad. Sólo cambia lo que indiques.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fill_color",
+    "type": "string",
+    "description": "color de relleno",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_color",
+    "type": "string",
+    "description": "color de borde/contorno",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_width",
+    "type": "number",
+    "description": "grosor del borde en mm",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño de punto o ancho de línea en mm",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "0 a 1",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_categorized_style",
+  "description": "Simbología categorizada: un color por cada valor distinto de un campo (p. ej. por estado o tipo).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ramp",
+    "type": "string",
+    "description": "rampa de color (Spectral, Viridis, Set1, Pastel1, Random…)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_color",
+    "type": "string",
+    "description": "color de borde",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_graduated_style",
+  "description": "Simbología graduada para un campo numérico (coropletas): clases y método de clasificación.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo numérico o expresión",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de clases",
+    "required": false,
+    "default": 5,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "cuantiles | jenks | intervalos iguales | bonitos | desviacion estandar",
+    "required": false,
+    "default": "cuantiles",
+    "enum": null
+   },
+   {
+    "name": "ramp",
+    "type": "string",
+    "description": "rampa de color (Viridis, Reds, Blues, YlOrRd, RdYlGn…)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_labels",
+  "description": "Activa o desactiva etiquetas de una capa con un campo o expresión.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo o expresión a mostrar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "description": "false para quitar etiquetas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño de letra en puntos",
+    "required": false,
+    "default": 9,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "color del texto",
+    "required": false,
+    "default": "negro",
+    "enum": null
+   },
+   {
+    "name": "buffer",
+    "type": "boolean",
+    "description": "halo blanco alrededor del texto",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "bold",
+    "type": "boolean",
+    "description": "negrita",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layer_opacity",
+  "description": "Cambia la opacidad (transparencia) de cualquier capa, vectorial o ráster.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "0 transparente a 1 opaca",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_raster_style",
+  "description": "Estilo de un ráster de una banda (DEM, NDVI…) con una rampa de color, o en escala de grises.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ramp",
+    "type": "string",
+    "description": "rampa (Spectral, Viridis, RdYlGn, Greys…)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "band",
+    "type": "integer",
+    "description": "banda",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "clases de color",
+    "required": false,
+    "default": 8,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_color_ramps",
+  "description": "Lista las rampas de color disponibles.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "rename_layer",
+  "description": "Cambia el nombre de una capa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nuevo nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "remove_layer",
+  "description": "Quita una capa del proyecto (el archivo de datos NO se borra).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "zoom_to_layer",
+  "description": "Acerca el mapa a la extensión completa de una capa.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layer_from_file",
+  "description": "Carga una capa vectorial o ráster desde un archivo (shp, gpkg, geojson, tif…).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta del archivo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_basemap",
+  "description": "Añade un mapa base en línea (requiere Internet): openstreetmap, esri satelite, esri topografico.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "mapa base",
+    "required": false,
+    "default": "openstreetmap",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_project_crs",
+  "description": "Cambia el SRC del proyecto/mapa (p. ej. EPSG:6372, EPSG:4326, EPSG:32614).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "código EPSG",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "field_statistics",
+  "description": "Estadísticas de un campo: conteo, suma, media, mínimo, máximo (o valores más comunes).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_selected",
+    "type": "boolean",
+    "description": "sólo entidades seleccionadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_project_title",
+  "description": "Cambia el título del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "search_algorithms",
+  "description": "Busca algoritmos de Processing (cientos: vector, ráster, GDAL, GRASS…) por palabras en español o inglés.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "query",
+    "type": "string",
+    "description": "p. ej. 'buffer', 'pendiente', 'unir atributos', 'voronoi'",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "máximo",
+    "required": false,
+    "default": 12,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "describe_algorithm",
+  "description": "Parámetros y salidas de un algoritmo de Processing antes de ejecutarlo.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "algorithm",
+    "type": "string",
+    "description": "id, p. ej. native:buffer",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "run_processing",
+  "description": "Ejecuta cualquier algoritmo de Processing. Las capas se indican por nombre o id; las salidas siempre se crean como capas temporales NUEVAS (no se modifica nada existente). Si no conoces los parámetros, usa antes describe_algorithm.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "algorithm",
+    "type": "string",
+    "description": "id del algoritmo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "parameters",
+    "type": "object",
+    "description": "parámetros {NOMBRE: valor}",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre de la capa resultante",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "run_pyqgis",
+  "description": "ÚLTIMO RECURSO si ninguna otra herramienta sirve: ejecuta código Python/PyQGIS en QGIS. Disponibles: iface, project (QgsProject), canvas, processing y todo qgis.core. Usa print() para devolver información. No borres ni sobrescribas archivos.",
+  "risk": "code",
+  "params": [
+   {
+    "name": "code",
+    "type": "string",
+    "description": "código Python completo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "explanation",
+    "type": "string",
+    "description": "qué hace el código, en una frase",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "describe_tools",
+  "description": "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "names",
+    "type": "array",
+    "description": "nombres de herramientas",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ }
+]

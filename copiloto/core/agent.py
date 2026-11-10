@@ -64,10 +64,21 @@ class Agent:
                 return m["content"]
         return ""
 
+    def recent_requests(self, n=2):
+        """Últimas peticiones del usuario (para elegir herramientas en respuestas cortas como «sí»)."""
+        out = []
+        for m in reversed(self.messages):
+            if m["role"] == "user" and not m["content"].startswith(
+                    ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "PLAN RECHAZADO")):
+                out.append(m["content"])
+                if len(out) >= n:
+                    break
+        return " ".join(reversed(out))
+
     def build_request(self, context_text, examples_text=""):
         tools = self.tools_description
         if callable(tools):
-            tools = tools(self.current_request())
+            tools = tools(self.recent_requests())
         system = build_system_prompt(tools, context_text, examples_text)
         history = self.messages[-self.history_limit:]
         # No empezar el historial recortado con una respuesta del asistente.

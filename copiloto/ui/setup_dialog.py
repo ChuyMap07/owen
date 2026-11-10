@@ -145,7 +145,7 @@ class SetupDialog(QDialog):
     def _fill_models(self, selected):
         self.cb_model.blockSignals(True)
         self.cb_model.clear()
-        rec = recommend_model(self.installer.models(), self.ram)
+        rec = recommend_model(self.installer.models(), self.ram, self.installer.default_model_id())
         for m in self.installer.models():
             label = "%s · %.1f GB" % (m["name"], m["size_gb"])
             if m["id"] == rec:

@@ -4,7 +4,7 @@ qgisMinimumVersion=3.28
 qgisMaximumVersion=3.99
 description=Asistente de IA local y gratuito para QGIS: pide tareas GIS en lenguaje natural desde un chat.
 about=Copiloto añade una pestaña lateral «Copiloto» con un chat que entiende peticiones GIS en español («pinta México de verde», «buffer de 500 m a escuelas», «oculta la capa ríos») y las ejecuta con herramientas controladas de PyQGIS. Todo funciona en tu equipo: las órdenes comunes se resuelven con un motor de reglas (0 MB) y el resto con un modelo pequeño (≈1 GB) que el complemento descarga e instala solo la primera vez, sin claves de API, cuentas ni programas aparte. Después funciona sin Internet. Los cambios se muestran antes de aplicarse y se pueden deshacer.
-version=0.4.0
+version=0.5.0
 author=Copiloto contributors
 email=noreply@example.com
 tracker=https://github.com/ChuyMap07/Copiloto/issues
@@ -14,7 +14,8 @@ category=Plugins
 icon=resources/icon.svg
 experimental=True
 deprecated=False
-changelog=0.4.0 - Más de 60 herramientas: layouts completos (renombrar, duplicar, eliminar, mapa, leyenda, escala, norte, títulos, cuadrícula, mover elementos, exportar PDF/PNG/SVG), simbología (categorizada, graduada, bordes, etiquetas, opacidad, ráster), capas (renombrar, quitar, cargar, SRC, estadísticas, mapa base), acceso a todos los algoritmos de Processing, selección de herramientas según la petición y modo código PyQGIS opcional. Probado contra QGIS 3.34.
+changelog=0.5.0 - Preparado para el modelo propio Copiloto-QGIS: catálogo con modelos alojados en URL (SHA-256 obligatorio), recomendación del modelo por defecto, enrutador mejorado (filtros, etiquetas, colores, respuestas cortas como «sí»).
+  0.4.0 - 54 herramientas: layouts completos (renombrar, duplicar, eliminar, mapa, leyenda, escala, norte, títulos, cuadrícula, mover elementos, exportar PDF/PNG/SVG), simbología (categorizada, graduada, bordes, etiquetas, opacidad, ráster), capas (renombrar, quitar, cargar, SRC, estadísticas, mapa base), acceso a todos los algoritmos de Processing, selección de herramientas según la petición y modo código PyQGIS opcional. Probado contra QGIS 3.34.
   0.3.0 - Enter envía el mensaje; herramientas de layout (tamaño de hoja, guías, crear/abrir); crear capa nueva con entidades; reglas para órdenes compuestas y colores sin «de»; protección para no pintar toda la capa cuando se pide un lugar.
   0.2.0 - Motor llama.cpp integrado (sin Ollama ni APIs), modelos ligeros desde 0.6 GB, motor de reglas sin modelo, pestaña lateral derecha, memoria local de aprendizaje y catálogo de modelos actualizable.
   0.1.0 - Primer prototipo.

@@ -51,7 +51,7 @@ def model_id(inst=None):
     ids = [m["id"] for m in inst.models()]
     if chosen in ids:
         return chosen
-    return recommend_model(inst.models(), total_ram_gb()) or inst.default_model_id()
+    return recommend_model(inst.models(), total_ram_gb(), inst.default_model_id()) or inst.default_model_id()
 
 
 def ollama_url():

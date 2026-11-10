@@ -15,11 +15,11 @@ chat donde puedes pedir tareas en español: «pinta México de verde», «buffer
 - **Aprende con el uso.** Recuerda localmente las peticiones que funcionaron y las usa como ejemplos.
   Además, se pueden añadir modelos más capaces sin reinstalar el complemento (ver [docs/MODELO.md](docs/MODELO.md)).
 
-> Estado: **v0.4, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
+> Estado: **v0.5, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
 
 ## Instalación
 
-1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.4.0.zip`.
+1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.5.0.zip`.
 2. En QGIS: *Complementos → Administrar e instalar complementos → Instalar a partir de ZIP*.
 3. Pulsa la pestaña **Copiloto** a la derecha. La primera vez se abre la configuración:
    elige el modelo (se marca el recomendado según tu RAM), pulsa **Instalar** y espera a que termine la descarga.
@@ -41,7 +41,7 @@ Copia el motor en `copiloto/bundled/runtime/` (la carpeta descomprimida de llama
 
 ## Qué sabe hacer
 
-Tiene más de 60 herramientas tipadas. En cada petición, el modelo recibe en detalle solo las relevantes
+Tiene 54 herramientas tipadas. En cada petición, el modelo recibe en detalle solo las relevantes
 (`core/router.py`) y el resto solo por nombre, que puede consultar con `describe_tools`. Así funciona como un MCP,
 pero con un modelo pequeño.
 
@@ -76,6 +76,12 @@ Pestaña «Copiloto» ─► ChatDock ─► Agent (protocolo JSON) ─► Hybri
 | `copiloto/ui/` | Pestaña lateral, chat, configuración e hilos de trabajo |
 
 Los datos se guardan en la carpeta del perfil de QGIS, en `copiloto/`: `runtime/`, `models/`, `memoria.jsonl` y `logs/`.
+
+## Modelo propio para QGIS
+
+En `training/` está todo lo necesario para entrenar **gratis en Google Colab** un modelo especializado: generador
+de ~3,600 ejemplos, cuaderno de entrenamiento, evaluación antes y después, y publicación en el catálogo.
+Guía: [training/README.md](training/README.md).
 
 ## Desarrollo
 
