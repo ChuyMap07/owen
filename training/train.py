@@ -15,7 +15,6 @@ import glob
 import hashlib
 import json
 import os
-import shutil
 import sys
 import time
 
@@ -151,36 +150,14 @@ def main():
     model.save_pretrained(lora_dir)
     tokenizer.save_pretrained(lora_dir)
 
+    # Primero lo valioso (el GGUF); la evaluación va después por si Colab se corta.
+    from export_gguf import export, write_result
+    final = export(model, tokenizer, args.out, args.name, args.quant)
     tuned_summary = None
     if test_rows:
         FastLanguageModel.for_inference(model)
         tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO")
-
-    gguf_dir = os.path.join(args.out, args.name + "-gguf")
-    model.save_pretrained_gguf(gguf_dir, tokenizer, quantization_method=args.quant)
-    candidates = [p for p in glob.glob(os.path.join(gguf_dir, "**", "*.gguf"), recursive=True) +
-                  glob.glob(gguf_dir + "*.gguf") + glob.glob("*.gguf") if args.quant.lower() in p.lower()]
-    if not candidates:
-        raise SystemExit("No encontré el GGUF exportado en %s" % gguf_dir)
-    final = os.path.join(args.out, "%s-%s.gguf" % (args.name, args.quant.upper()))
-    shutil.move(max(candidates, key=os.path.getmtime), final)
-
-    entry = {
-        "id": args.name, "name": "Copiloto QGIS 1.7B (especializado)",
-        "url": "PEGA_AQUI_LA_URL_DE_DESCARGA", "file": os.path.basename(final), "sha256": sha256(final),
-        "size_gb": round(os.path.getsize(final) / 1e9, 2), "ram_gb": 6, "ctx": 8192, "license": "Apache-2.0",
-        "desc": "Qwen3 1.7B afinado con ejemplos de Copiloto: entiende mejor las herramientas de QGIS.",
-    }
-    report = {"base": base_summary and base_summary["overall"], "tuned": tuned_summary and tuned_summary["overall"],
-              "catalog_entry": entry}
-    with open(os.path.join(args.out, "resultado.json"), "w", encoding="utf-8") as fh:
-        json.dump(report, fh, ensure_ascii=False, indent=2)
-    print("\nGGUF listo: %s (%.2f GB)" % (final, entry["size_gb"]))
-    if base_summary and tuned_summary:
-        print("Argumentos correctos: base %.1f%% → entrenado %.1f%%" % (base_summary["overall"]["args"],
-                                                                      tuned_summary["overall"]["args"]))
-    print("Entrada para catalog.json:\n" + json.dumps(entry, ensure_ascii=False, indent=2))
-
+    write_result(args.out, args.name, final, base_summary, tuned_summary)
 
 if __name__ == "__main__":
     main()

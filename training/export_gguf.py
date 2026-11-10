@@ -1,0 +1,90 @@
+"""Exporta a GGUF un entrenamiento ya terminado (carpeta *-lora) y, después, evalúa base vs. entrenado.
+
+Úsalo cuando train.py terminó de entrenar pero se cortó antes de exportar. No vuelve a entrenar.
+
+    python training/export_gguf.py --out /content/drive/MyDrive/copiloto-entrenamiento
+"""
+
+import argparse
+import glob
+import json
+import os
+import shutil
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+
+def export(model, tokenizer, out, name, quant):
+    """Exporta el GGUF primero (lo más valioso) y devuelve la ruta final."""
+    final = os.path.join(out, "%s-%s.gguf" % (name, quant.upper()))
+    if os.path.exists(final):
+        print("Ya existe %s; no se vuelve a exportar." % final)
+        return final
+    tmp_dir = os.path.join("/tmp" if os.path.isdir("/tmp") else out, name + "-gguf")
+    model.save_pretrained_gguf(tmp_dir, tokenizer, quantization_method=quant)
+    candidates = [p for p in glob.glob(os.path.join(tmp_dir, "**", "*.gguf"), recursive=True) +
+                  glob.glob(tmp_dir + "*.gguf") + glob.glob("*.gguf") if quant.lower() in p.lower()]
+    if not candidates:
+        raise SystemExit("No encontré el GGUF exportado en %s" % tmp_dir)
+    shutil.copyfile(max(candidates, key=os.path.getmtime), final + ".part")
+    os.replace(final + ".part", final)
+    print("GGUF listo: %s (%.2f GB)" % (final, os.path.getsize(final) / 1e9), flush=True)
+    return final
+
+
+def write_result(out, name, final, base_summary, tuned_summary):
+    from train import sha256
+    entry = {
+        "id": name, "name": "Copiloto QGIS 1.7B (especializado)",
+        "url": "PEGA_AQUI_LA_URL_DE_DESCARGA", "file": os.path.basename(final), "sha256": sha256(final),
+        "size_gb": round(os.path.getsize(final) / 1e9, 2), "ram_gb": 6, "ctx": 8192, "license": "Apache-2.0",
+        "desc": "Qwen3 1.7B afinado con ejemplos de Copiloto: entiende mejor las herramientas de QGIS.",
+    }
+    report = {"base": base_summary and base_summary["overall"], "tuned": tuned_summary and tuned_summary["overall"],
+              "base_report": base_summary and base_summary["report"],
+              "tuned_report": tuned_summary and tuned_summary["report"], "catalog_entry": entry}
+    with open(os.path.join(out, "resultado.json"), "w", encoding="utf-8") as fh:
+        json.dump(report, fh, ensure_ascii=False, indent=2)
+    if base_summary and tuned_summary:
+        print("Argumentos correctos: base %.1f%% → entrenado %.1f%%" % (base_summary["overall"]["args"],
+                                                                      tuned_summary["overall"]["args"]))
+    print("Entrada para catalog.json:\n" + json.dumps(entry, ensure_ascii=False, indent=2))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--name", default="copiloto-qgis-1.7b")
+    ap.add_argument("--data", default=os.path.join(HERE, "data"))
+    ap.add_argument("--eval", type=int, default=60)
+    ap.add_argument("--no-base-eval", action="store_true")
+    ap.add_argument("--quant", default="q4_k_m")
+    ap.add_argument("--max-seq", type=int, default=4096)
+    args = ap.parse_args()
+
+    from unsloth import FastLanguageModel
+    from train import evaluate, load_rows
+
+    lora_dir = os.path.join(args.out, args.name + "-lora")
+    if not os.path.isdir(lora_dir):
+        raise SystemExit("No encontré %s. ¿Terminó el entrenamiento?" % lora_dir)
+    model, tokenizer = FastLanguageModel.from_pretrained(lora_dir, max_seq_length=args.max_seq, load_in_4bit=True)
+
+    final = export(model, tokenizer, args.out, args.name, args.quant)
+
+    base_summary = tuned_summary = None
+    if args.eval:
+        rows = load_rows(os.path.join(args.data, "test.jsonl"), args.eval)
+        FastLanguageModel.for_inference(model)
+        tuned_summary = evaluate(model, tokenizer, rows, "MODELO ENTRENADO")
+        if not args.no_base_eval:
+            with model.disable_adapter():
+                base_summary = evaluate(model, tokenizer, rows, "MODELO BASE")
+    write_result(args.out, args.name, final, base_summary, tuned_summary)
+
+
+if __name__ == "__main__":
+    main()
