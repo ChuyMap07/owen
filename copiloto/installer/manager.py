@@ -265,6 +265,29 @@ class Installer:
         url = HF_FILE.format(repo=entry["repo"], file=entry["file"])
         return download(url, dest, progress, should_cancel, sha, entry["name"])
 
+    def import_model(self, model_id, source, progress=None, force=False):
+        """Copia un .gguf local (p. ej. descargado de Google Drive) como el modelo indicado.
+
+        Devuelve True si el SHA-256 coincide con el catálogo (o el catálogo no trae hash).
+        Si no coincide y force=False, no copia nada y devuelve False.
+        """
+        entry = self.model(model_id)
+        if not os.path.isfile(source):
+            raise InstallError("No existe el archivo %s." % source)
+        if progress:
+            progress("Verificando archivo…", 0, 0)
+        expected = entry.get("sha256")
+        ok = not expected or sha256_file(source).lower() == expected.lower()
+        if not ok and not force:
+            return False
+        dest = os.path.join(self.data_dir, "models", entry["file"])
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if progress:
+            progress("Copiando modelo…", 0, 0)
+        shutil.copyfile(source, dest + ".part")
+        os.replace(dest + ".part", dest)
+        return ok
+
     def delete_model(self, model_id):
         path = os.path.join(self.data_dir, "models", self.model(model_id)["file"])
         for p in (path, path + ".part"):

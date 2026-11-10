@@ -49,14 +49,16 @@ class CatalogTests(unittest.TestCase):
         ids = [m["id"] for m in self.inst.models()]
         self.assertIn(self.inst.default_model_id(), ids)
         for m in self.inst.models():
-            for key in ("repo", "file", "size_gb", "ram_gb", "license"):
+            for key in ("file", "size_gb", "ram_gb", "license"):
                 self.assertIn(key, m)
+            self.assertTrue("repo" in m or ("url" in m and len(m.get("sha256", "")) == 64), m["id"])
 
     def test_recommend_for_8gb(self):
         default = self.inst.default_model_id()
-        self.assertEqual(recommend_model(self.inst.models(), 8, default), "qwen3-1.7b")
+        self.assertEqual(default, "copiloto-qgis-1.7b")
+        self.assertEqual(recommend_model(self.inst.models(), 8, default), "copiloto-qgis-1.7b")
         self.assertEqual(recommend_model(self.inst.models(), 4, default), "qwen3-0.6b")
-        self.assertEqual(recommend_model(self.inst.models(), 32, default), "qwen3-1.7b")
+        self.assertEqual(recommend_model(self.inst.models(), 32, default), "copiloto-qgis-1.7b")
         self.assertEqual(recommend_model(self.inst.models(), 32), "qwen3-4b-2507")
         self.assertEqual(recommend_model(self.inst.models(), 2, default), "qwen3-0.6b")
 
@@ -122,6 +124,19 @@ class CatalogTests(unittest.TestCase):
         inst = Installer(self.tmp.name, CATALOG)
         inst.install_model("propio")
         self.assertTrue(inst.model_installed("propio"))
+
+    def test_import_local_file(self):
+        src = os.path.join(self.tmp.name, "local.gguf")
+        with open(src, "wb") as fh:
+            fh.write(b"GGUF" + os.urandom(500))
+        mid = self.inst.default_model_id()
+        if self.inst.model(mid).get("sha256"):
+            self.assertFalse(self.inst.import_model(mid, src))  # hash distinto: no copia
+            self.assertFalse(self.inst.model_installed(mid))
+            self.assertFalse(self.inst.import_model(mid, src, force=True))
+        else:
+            self.assertTrue(self.inst.import_model(mid, src))
+        self.assertTrue(self.inst.model_installed(mid))
 
     def test_bundled_offline(self):
         model = self.inst.model(self.inst.default_model_id())

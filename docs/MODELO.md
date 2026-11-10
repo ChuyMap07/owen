@@ -57,7 +57,11 @@ con LoRA) con ejemplos de este protocolo. El plan:
 
 Resultado esperado: un modelo de ~1 GB que entiende QGIS mejor que uno genérico de 4 GB.
 
-**Estado (v0.5):** el generador de datos, el entrenamiento en Colab, la evaluación y la publicación por catálogo
+**Resultado del primer entrenamiento (v0.6):** Qwen3 1.7B, 1 época en Colab T4. En 60 ejemplos de prueba,
+«argumentos correctos» pasó de **46.7% (base) a 95.0% (entrenado)**. Ojo: los ejemplos de prueba son sintéticos y
+del mismo tipo que los de entrenamiento, así que la mejora en el uso real debe medirse en QGIS.
+
+**Estado anterior (v0.5):** el generador de datos, el entrenamiento en Colab, la evaluación y la publicación por catálogo
 (incluidas URL de GitHub Releases con SHA-256 obligatorio) están listos y probados. Falta ejecutar el
 entrenamiento con GPU; la guía está en [training/README.md](../training/README.md).
 

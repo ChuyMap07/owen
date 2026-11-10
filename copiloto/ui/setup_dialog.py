@@ -83,12 +83,15 @@ class SetupDialog(QDialog):
         self.b_cancel = QPushButton("Cancelar")
         self.b_cancel.clicked.connect(self.cancel_install)
         self.b_cancel.hide()
+        self.b_import = QPushButton("Desde archivo…")
+        self.b_import.setToolTip("Usar un modelo .gguf que ya descargaste (p. ej. desde Google Drive)")
+        self.b_import.clicked.connect(self.import_file)
         self.b_delete = QPushButton("Eliminar modelo")
         self.b_delete.clicked.connect(self.delete_model)
         self.b_catalog = QPushButton("Buscar modelos nuevos")
         self.b_catalog.setToolTip("Descarga la lista actualizada de modelos (no instala nada).")
         self.b_catalog.clicked.connect(self.update_catalog)
-        for b in (self.b_install, self.b_cancel, self.b_delete):
+        for b in (self.b_install, self.b_cancel, self.b_import, self.b_delete):
             row.addWidget(b)
         row.addStretch(1)
         row.addWidget(self.b_catalog)
@@ -200,6 +203,7 @@ class SetupDialog(QDialog):
         self.b_install.setEnabled(not (rt and mi) and not busy)
         self.b_install.setText("Instalado" if rt and mi else "Instalar")
         self.b_delete.setEnabled(mi and not busy)
+        self.b_import.setEnabled(not busy)
 
     # ------------------------------------------------------------ acciones
     def install(self):
@@ -247,6 +251,35 @@ class SetupDialog(QDialog):
     def _on_failed(self, error):
         self._finish()
         QMessageBox.warning(self, "Copiloto", error)
+
+    def import_file(self):
+        import os
+        from qgis.PyQt.QtWidgets import QFileDialog
+        model_id = self.cb_model.currentData()
+        path, _ = QFileDialog.getOpenFileName(self, "Elige el modelo (.gguf)", os.path.expanduser("~"),
+                                              "Modelos GGUF (*.gguf)")
+        if not path:
+            return
+        wait = getattr(Qt, "WaitCursor", None)
+        QApplication.setOverrideCursor(wait if wait is not None else Qt.CursorShape.WaitCursor)
+        try:
+            ok = self.installer.import_model(model_id, path)
+            if not ok:
+                QApplication.restoreOverrideCursor()
+                if QMessageBox.question(self, "Copiloto", "Este archivo no coincide con el modelo publicado "
+                                        "(SHA-256 distinto). ¿Usarlo de todos modos?") != _yes():
+                    return
+                QApplication.setOverrideCursor(wait if wait is not None else Qt.CursorShape.WaitCursor)
+                self.installer.import_model(model_id, path, force=True)
+        except Exception as exc:  # noqa: BLE001
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Copiloto", str(exc))
+            return
+        QApplication.restoreOverrideCursor()
+        self._refresh_local()
+        extra = "" if self.installer.runtime_installed() else (
+            " Falta el motor (≈ 30 MB): pulsa «Instalar» para descargarlo.")
+        QMessageBox.information(self, "Copiloto", "Modelo instalado desde archivo." + extra)
 
     def delete_model(self):
         model_id = self.cb_model.currentData()
