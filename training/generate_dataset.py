@@ -1002,6 +1002,22 @@ def write_split(samples, path):
                                                                  "turn": s["turn"]}}) + "\n")
 
 
+REAL_CASES = os.path.join(HERE, "casos_reales.jsonl")
+
+
+def real_cases(path=REAL_CASES):
+    """Casos reales ya corregidos (formato final {"messages": [...]}); se repiten para darles peso."""
+    if not os.path.exists(path):
+        return []
+    rows = []
+    for line in open(path, encoding="utf-8"):
+        if line.strip():
+            row = json.loads(line)
+            row.setdefault("meta", {"template": "real"})
+            rows.append(row)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--conversations", type=int, default=1500)
@@ -1014,6 +1030,13 @@ def main():
     test = generate(max(30, args.conversations // 10), args.seed + 2)
     for name, data in (("train", train), ("val", val), ("test", test)):
         write_split(data, os.path.join(args.out, "%s.jsonl" % name))
+    reales = real_cases()
+    if reales:
+        with open(os.path.join(args.out, "train.jsonl"), "a", encoding="utf-8") as fh:
+            for _ in range(3):
+                for row in reales:
+                    fh.write(dumps(row) + "\n")
+        print("+ %d casos reales (x3) añadidos a train" % len(reales))
     stats = Counter(s["template"] for s in train)
     print("train=%d val=%d test=%d ejemplos" % (len(train), len(val), len(test)))
     for k, v in stats.most_common():

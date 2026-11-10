@@ -10,6 +10,7 @@ from ..providers.hybrid import HybridProvider
 from ..providers.llamacpp import LlamaCppProvider
 from ..providers.ollama import DEFAULT_URL, OllamaProvider
 from ..providers.rules import RulesProvider
+from .feedback import FailureLog
 from .memory import ExampleMemory
 
 _PREFIX = "copiloto/"
@@ -39,6 +40,14 @@ def installer():
 
 def memory():
     return ExampleMemory(os.path.join(data_dir(), "memoria.jsonl"))
+
+
+def failures():
+    return FailureLog(os.path.join(data_dir(), "fallos.jsonl"))
+
+
+def selftest_path():
+    return os.path.join(PLUGIN_DIR, "resources", "autoexamen.jsonl")
 
 
 def mode():

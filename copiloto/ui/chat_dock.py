@@ -67,6 +67,8 @@ class ChatDock(QDockWidget):
                            lambda request: tools_text(reg, request, settings.code_enabled()))
         self.provider = settings.make_provider()
         self.memory = settings.memory()
+        self.failures = settings.failures()
+        self._last_context = None
         self._turn_steps = []
         self._generation = 0
         self._worker = None
@@ -89,7 +91,12 @@ class ChatDock(QDockWidget):
         btn_cfg = QPushButton("Modelo…")
         btn_cfg.setToolTip("Configurar o descargar el modelo local")
         btn_cfg.clicked.connect(self.open_settings)
+        btn_bad = QPushButton("👎")
+        btn_bad.setToolTip("Reportar que la última respuesta salió mal (se guarda para mejorar el modelo)")
+        btn_bad.setMaximumWidth(36)
+        btn_bad.clicked.connect(self.report_failure)
         top.addWidget(btn_new)
+        top.addWidget(btn_bad)
         top.addWidget(btn_cfg)
         lay.addLayout(top)
 
@@ -209,6 +216,7 @@ class ChatDock(QDockWidget):
         if settings.learning_enabled():
             from ..core.memory import format_examples
             examples = format_examples(self.memory.similar(self.agent.current_request()))
+        self._last_context = context
         messages = self.agent.build_request(context, examples)
         self._generation += 1
         worker = ModelWorker(self._generation, self.provider, messages, RESPONSE_SCHEMA, self)
@@ -235,7 +243,11 @@ class ChatDock(QDockWidget):
         self._worker = None
         _log("Modelo → %s" % text)
         decision = self.agent.on_model_output(text)
+        route = getattr(self.provider, "last_route", None)
         if decision.kind == RETRY:
+            kind = "plan_rechazado" if self.agent.messages[-1]["content"].startswith("PLAN RECHAZADO") \
+                else "respuesta_invalida"
+            self._log_failure(kind, detail={"problema": decision.message, "salida": text[:2000], "ruta": route})
             _log("Respuesta mal formada, reintentando: %s" % decision.message, Qgis.Warning)
             self._ask_model()
         elif decision.kind in (ASK, ANSWER):
@@ -243,7 +255,12 @@ class ChatDock(QDockWidget):
             self._say("Copiloto", decision.message, "#2e7d32")
             if decision.kind == ANSWER:
                 self._remember_turn()
+                from ..core.feedback import says_cannot
+                if says_cannot(decision.message):
+                    self._log_failure("no_puede", detail={"respuesta": decision.message, "ruta": route})
         elif decision.kind == ERROR:
+            self._log_failure("respuesta_invalida", detail={"problema": decision.message, "salida": text[:2000],
+                                                            "ruta": route})
             self._set_busy(False)
             self._note(decision.message, "#c62828")
         elif decision.kind == AUTO:
@@ -294,7 +311,29 @@ class ChatDock(QDockWidget):
         except OSError as exc:
             _log("No se pudo guardar la memoria: %s" % exc, Qgis.Warning)
 
+    def _log_failure(self, kind, detail=None, comment=None):
+        try:
+            self.failures.add(kind, self.agent.current_request(), messages=self.agent.messages[-14:],
+                              context=self._last_context, detail=detail, comment=comment)
+        except OSError as exc:
+            _log("No se pudo guardar el fallo: %s" % exc, Qgis.Warning)
+
+    def report_failure(self):
+        from qgis.PyQt.QtWidgets import QInputDialog
+        if not self.agent.messages:
+            self._note("Todavía no hay nada que reportar en esta conversación.")
+            return
+        text, ok = QInputDialog.getMultiLineText(
+            self, "Reportar fallo", "¿Qué esperabas que hiciera Copiloto? (opcional, ayuda mucho)")
+        if not ok:
+            return
+        self._log_failure("reportado", comment=text.strip() or None)
+        self._note("Gracias: guardé este caso para mejorar el modelo (%d en total). "
+                   "Puedes exportarlos en «Modelo…»." % len(self.failures))
+
     def _reject_plan(self):
+        if self._pending:
+            self._log_failure("plan_cancelado", detail={"pasos": [s.to_dict() for s in self._pending]})
         self._turn_steps = []
         self._pending = None
         self.confirm.hide()
@@ -313,6 +352,8 @@ class ChatDock(QDockWidget):
                 self._note("✓ %s%s" % (step.tool, ": " + msg if msg else ""), "#2e7d32")
             except ToolError as exc:
                 self._turn_steps.append({"tool": step.tool, "failed": True})
+                self._log_failure("error_herramienta", detail={"tool": step.tool, "args": step.args,
+                                                               "error": str(exc)})
                 results.append({"tool": step.tool, "ok": False, "error": str(exc)})
                 self._note("✗ %s: %s" % (step.tool, exc), "#c62828")
                 break

@@ -24,7 +24,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..core import settings
 from ..installer.system import free_disk_gb, recommend_model, total_ram_gb
-from .workers import InstallWorker
+from .workers import InstallWorker, SelfTestWorker
 
 
 def _yes():
@@ -134,6 +134,25 @@ class SetupDialog(QDialog):
         lv.addWidget(self.chk_code)
         lay.addWidget(learn)
 
+        improve = QGroupBox("Mejorar el modelo")
+        iv = QVBoxLayout(improve)
+        self.lbl_fail = QLabel()
+        self.lbl_fail.setWordWrap(True)
+        iv.addWidget(self.lbl_fail)
+        row3 = QHBoxLayout()
+        self.b_selftest = QPushButton("Autoexamen")
+        self.b_selftest.setToolTip("El modelo resuelve ~36 tareas de prueba sin tocar tu proyecto (10–30 min)")
+        self.b_selftest.clicked.connect(self.run_selftest)
+        b_export = QPushButton("Exportar fallos…")
+        b_export.clicked.connect(self.export_failures)
+        b_clear = QPushButton("Borrar fallos")
+        b_clear.clicked.connect(self.clear_failures)
+        for b in (self.b_selftest, b_export, b_clear):
+            row3.addWidget(b)
+        row3.addStretch(1)
+        iv.addLayout(row3)
+        lay.addWidget(improve)
+
         btns = QHBoxLayout()
         btns.addStretch(1)
         b_save = QPushButton("Guardar")
@@ -168,6 +187,7 @@ class SetupDialog(QDialog):
         self.chk_learn.setChecked(settings.learning_enabled())
         self.chk_code.setChecked(settings.code_enabled())
         self._refresh_memory()
+        self._refresh_failures()
         self._mode_changed()
         self._refresh_local()
 
@@ -240,6 +260,7 @@ class SetupDialog(QDialog):
 
     def _finish(self):
         self._worker = None
+        self.b_selftest.setEnabled(True)
         self.progress.hide()
         self.b_cancel.hide()
         self._refresh_local()
@@ -309,6 +330,112 @@ class SetupDialog(QDialog):
             QMessageBox.information(self, "Copiloto", "Hay modelos nuevos en la lista.")
         else:
             QMessageBox.information(self, "Copiloto", "Ya tienes la lista de modelos más reciente.")
+
+    # ---------------------------------------------------- mejorar el modelo
+    def _refresh_failures(self):
+        counts = settings.failures().summary()
+        total = sum(counts.values())
+        if not total:
+            self.lbl_fail.setText("No hay fallos registrados. Copiloto guarda automáticamente lo que sale mal "
+                                  "(y lo que marques con 👎) para convertirlo en nuevas lecciones.")
+            return
+        from ..core.feedback import KINDS
+        detail = ", ".join("%s: %d" % (KINDS.get(k, k).lower(), v) for k, v in sorted(counts.items()))
+        self.lbl_fail.setText("<b>%d casos registrados</b> (%s). Expórtalos y compártelos para entrenar la "
+                              "siguiente versión del modelo." % (total, html.escape(detail)))
+
+    def _test_chat(self):
+        """Función chat del modelo elegido en este diálogo (sin el motor de reglas)."""
+        import os
+        if self.rb_rules.isChecked():
+            raise RuntimeError("El modo «Sólo reglas» no usa modelo: elige el asistente local u Ollama.")
+        if self.rb_ollama.isChecked():
+            from ..providers.ollama import OllamaProvider
+            prov = OllamaProvider(self.ed_omodel.text().strip(), self.ed_url.text().strip())
+        else:
+            from ..providers.llamacpp import LlamaCppProvider
+            model_id = self.cb_model.currentData()
+            prov = LlamaCppProvider(self.installer, model_id, os.path.join(settings.data_dir(), "logs"))
+        ok, msg = prov.status()
+        if not ok:
+            raise RuntimeError(msg)
+        return prov.chat
+
+    def run_selftest(self):
+        from ..core.selftest import load_cases
+        if self._worker is not None:
+            return
+        try:
+            chat = self._test_chat()
+            cases = load_cases(settings.selftest_path())
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "Copiloto", str(exc))
+            return
+        if QMessageBox.question(self, "Copiloto", "El modelo resolverá %d tareas de prueba (no se modifica tu "
+                                "proyecto). Puede tardar 10–30 minutos según tu equipo. ¿Empezar?"
+                                % len(cases)) != _yes():
+            return
+        self.progress.setRange(0, len(cases))
+        self.progress.setValue(0)
+        self.progress.setFormat("Autoexamen: %v / %m")
+        self.progress.show()
+        self.b_cancel.show()
+        self._worker = SelfTestWorker(chat, cases, self)
+        self._worker.progress.connect(self._on_selftest_progress)
+        self._worker.finished_ok.connect(self._on_selftest_done)
+        self._worker.failed.connect(self._on_failed)
+        self.b_selftest.setEnabled(False)
+        self._refresh_local()
+        self._worker.start()
+
+    def _on_selftest_progress(self, i, n, secs):
+        self.progress.setValue(i)
+        self.progress.setFormat("Autoexamen: %d / %d  (≈ %d s por tarea)" % (i, n, secs))
+
+    def _on_selftest_done(self, summary, failures):
+        self._finish()
+        self.b_selftest.setEnabled(True)
+        log = settings.failures()
+        for f in failures:
+            log.add("autoexamen", f["request"], messages=f["messages"], detail={
+                "tipo": f["template"], "esperado": f["expected"], "obtenido": f["got"][:2000]})
+        self._refresh_failures()
+        import os
+        try:
+            with open(os.path.join(settings.data_dir(), "autoexamen_ultimo.txt"), "w", encoding="utf-8") as fh:
+                fh.write(summary["report"])
+        except OSError:
+            pass
+        o = summary["overall"]
+        QMessageBox.information(self, "Copiloto — autoexamen", (
+            "Tareas resueltas correctamente: %.0f%% (%d tareas)\n"
+            "JSON válido %.0f%% · acción correcta %.0f%% · herramientas correctas %.0f%%\n\n"
+            "Las %d tareas falladas se guardaron como casos para mejorar el modelo.\n\n%s")
+            % (o["args"], summary["n"], o["valid"], o["action"], o["tools"], len(failures),
+               summary["report"].split("\n\n", 1)[-1]))
+
+    def export_failures(self):
+        import os
+        from qgis.PyQt.QtWidgets import QFileDialog
+        log = settings.failures()
+        if not len(log):
+            QMessageBox.information(self, "Copiloto", "No hay fallos registrados todavía.")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar casos", os.path.join(
+            os.path.expanduser("~"), "copiloto_fallos.jsonl"), "Casos de Copiloto (*.jsonl)")
+        if not path:
+            return
+        with_ctx = QMessageBox.question(
+            self, "Copiloto", "¿Incluir los nombres de capas y campos de tus proyectos? Ayudan a entender los "
+            "fallos; si son confidenciales, elige «No».") == _yes()
+        n = log.export(path, include_context=with_ctx)
+        QMessageBox.information(self, "Copiloto", "Guardé %d casos en:\n%s\n\nCompártelo para crear nuevas "
+                                                  "lecciones de entrenamiento." % (n, path))
+
+    def clear_failures(self):
+        if QMessageBox.question(self, "Copiloto", "¿Borrar todos los fallos registrados?") == _yes():
+            settings.failures().clear()
+            self._refresh_failures()
 
     def clear_memory(self):
         settings.memory().clear()

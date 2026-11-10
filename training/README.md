@@ -63,6 +63,16 @@ python training/evaluate.py --url http://127.0.0.1:8080 --limit 200 --save resul
 Métricas: JSON válido · acción correcta (tools/ask/answer) · herramientas correctas · **argumentos correctos**,
 que es la métrica principal. También se muestra el desglose por tipo de tarea, para saber qué plantillas reforzar.
 
+## Del uso real a nuevas lecciones
+
+1. En QGIS, Copiloto guarda automáticamente lo que sale mal: errores de herramientas, respuestas inválidas,
+   planes rechazados o cancelados, «no puedo». También guarda lo que marques con **👎**.
+2. En «Modelo…» → **Autoexamen**, el modelo resuelve unas 36 tareas de prueba sin tocar el proyecto
+   (`copiloto/resources/autoexamen.jsonl`, generado con `make_selftest.py`). Las que falla se guardan también.
+3. **Exportar fallos…** crea `copiloto_fallos.jsonl`. Para revisarlo: `python training/review_failures.py copiloto_fallos.jsonl`.
+4. Los casos corregidos se escriben en `training/casos_reales.jsonl` (formato final `{"messages": [...]}`).
+   `generate_dataset.py` los añade al entrenamiento con peso x3.
+
 ## Mejorar el modelo en siguientes versiones
 
 - **Añadir plantillas** para lo que falle en el uso real. Cada conversación que me pases puede convertirse en una plantilla.

@@ -82,6 +82,17 @@ class UiTest(unittest.TestCase):
         dock._confirm_plan()
         self.assertTrue(wait_until(lambda: not dock.busy), dock.view.toPlainText())
         self.assertEqual(type(layer.renderer()).__name__, "QgsRuleBasedRenderer")
+        # Cancelar un plan queda registrado como caso para mejorar el modelo
+        from copiloto.core import settings
+        settings.failures().clear()
+        dock.input.setPlainText("pinta jalisco de verde")
+        dock._on_send_clicked()
+        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.view.toPlainText())
+        dock._reject_plan()
+        items = settings.failures().items()
+        self.assertEqual([i["kind"] for i in items], ["plan_cancelado"])
+        self.assertIn("jalisco", items[0]["request"])
+        self.assertIn("Estados de Mexico", items[0]["context"])
         # Shift+Enter no envía
         dock.input.setPlainText("hola")
         QCoreApplication.sendEvent(dock.input, QKeyEvent(QKeyEvent.KeyPress, Qt.Key_Return, Qt.ShiftModifier))
@@ -94,6 +105,8 @@ class UiTest(unittest.TestCase):
         from copiloto.ui.setup_dialog import SetupDialog
         dlg = SetupDialog(None)
         self.assertGreater(dlg.cb_model.count(), 0)
+        self.assertTrue(dlg.lbl_fail.text())
+        self.assertEqual(dlg.cb_model.itemData(0), "copiloto-qgis-1.7b")
         dlg.close()
 
 

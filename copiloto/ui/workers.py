@@ -46,3 +46,29 @@ class InstallWorker(QThread):
             self.finished_ok.emit()
         except Exception as exc:  # noqa: BLE001
             self.failed.emit(str(exc))
+
+
+class SelfTestWorker(QThread):
+    """Ejecuta el autoexamen del modelo en segundo plano (no toca el proyecto)."""
+
+    progress = pyqtSignal(int, int, float)
+    finished_ok = pyqtSignal(object, object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, chat, cases, parent=None):
+        super().__init__(parent)
+        self.chat = chat
+        self.cases = cases
+        self._cancel = False
+
+    def cancel(self):
+        self._cancel = True
+
+    def run(self):
+        from ..core.selftest import run
+        try:
+            summary, failures = run(self.chat, self.cases, lambda i, n, t: self.progress.emit(i, n, t),
+                                    lambda: self._cancel)
+            self.finished_ok.emit(summary, failures)
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
