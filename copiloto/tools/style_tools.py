@@ -254,7 +254,12 @@ def register(qtools):
         if not isinstance(lyr, QgsRasterLayer):
             raise ToolError("'%s' no es un ráster." % lyr.name())
         band = int(band or 1)
-        stats = lyr.dataProvider().bandStatistics(band, QgsRasterBandStats.All)
+        try:
+            from qgis.core import Qgis
+            all_stats = Qgis.RasterBandStatistic.All
+        except AttributeError:
+            all_stats = QgsRasterBandStats.All
+        stats = lyr.dataProvider().bandStatistics(band, all_stats)
         color_ramp, ramp_name = _ramp(ramp or "Spectral")
         shader_fn = QgsColorRampShader(stats.minimumValue, stats.maximumValue, color_ramp)
         shader_fn.classifyColorRamp(max(2, min(int(classes or 8), 20)), band, lyr.extent(), lyr.dataProvider())

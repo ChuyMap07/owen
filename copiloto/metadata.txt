@@ -1,10 +1,10 @@
 [general]
 name=Owen
 qgisMinimumVersion=3.28
-qgisMaximumVersion=3.99
+qgisMaximumVersion=4.99
 description=Owen, tu asistente de IA local y gratuito para QGIS: pide tareas GIS en lenguaje natural desde un chat.
 about=Owen añade una pestaña lateral «Owen» con un chat que entiende peticiones GIS en español («pinta México de verde», «buffer de 500 m a escuelas», «oculta la capa ríos») y las ejecuta con herramientas controladas de PyQGIS. Todo funciona en tu equipo: las órdenes comunes se resuelven con un motor de reglas (0 MB) y el resto con un modelo pequeño (≈1 GB) que el complemento descarga e instala solo la primera vez, sin claves de API, cuentas ni programas aparte. Después funciona sin Internet. Los cambios se muestran antes de aplicarse y se pueden deshacer.
-version=1.0.0
+version=1.0.1
 author=Owen contributors
 email=noreply@example.com
 tracker=https://github.com/ChuyMap07/Copiloto/issues
@@ -12,9 +12,11 @@ repository=https://github.com/ChuyMap07/Copiloto
 tags=ai, ia, chat, assistant, asistente, llm, llama.cpp, offline, copilot, natural language
 category=Plugins
 icon=resources/owen.svg
+supportsQt6=True
 experimental=True
 deprecated=False
-changelog=1.0.0 - Nuevo nombre: Owen 🦉, con su mascota búho (iris de curvas de nivel y pico de pin de mapa) en la pestaña, el chat, el menú y el icono.
+changelog=1.0.1 - Compatible con QGIS 4 (Qt6).
+  1.0.0 - Nuevo nombre: Owen 🦉, con su mascota búho (iris de curvas de nivel y pico de pin de mapa) en la pestaña, el chat, el menú y el icono.
   0.9.0 - Copiloto también en el diseñador de layouts: pestaña lateral y chat propios que trabajan sobre el layout abierto.
   0.8.0 - Interfaz nueva y más limpia: encabezado con iconos, burbujas de mensaje, pasos plegables con tiempo, tarjeta de plan con «Aplicar/Cancelar», 👍/👎 en cada respuesta, sugerencias iniciales y caja de texto redondeada. Compatible con tema claro y oscuro.
   0.7.0 - Registro automático de fallos, botón 👎 para reportar, autoexamen del modelo (36 tareas sin tocar el proyecto) y exportación de casos para entrenar la siguiente versión.

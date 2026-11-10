@@ -28,10 +28,16 @@ def _blocked(alg_id):
 
 
 def _param_info(p):
+    flags = p.flags()
     try:
-        optional = bool(int(p.flags()) & 8)  # FlagOptional = 8
-    except TypeError:
-        optional = bool(p.flags() & 8)
+        from qgis.core import Qgis
+        optional = bool(flags & Qgis.ProcessingParameterFlag.Optional)
+    except (AttributeError, TypeError):
+        raw = getattr(flags, "value", flags)
+        try:
+            optional = bool(int(raw) & 8)  # FlagOptional = 8
+        except TypeError:
+            optional = False
     info = {"name": p.name(), "type": p.type(), "description": p.description(), "optional": optional}
     default = p.defaultValue()
     if default is not None and not isinstance(default, (bytes,)):

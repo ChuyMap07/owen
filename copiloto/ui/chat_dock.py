@@ -25,8 +25,15 @@ LOG_TAG = "Owen"
 _RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica", "code": "CÓDIGO"}
 
 
+def _level(name):
+    """Qgis.Info (QGIS 3) o Qgis.MessageLevel.Info (QGIS 4)."""
+    group = getattr(Qgis, "MessageLevel", None)
+    value = getattr(group, name, None) if group is not None else None
+    return value if value is not None else getattr(Qgis, name)
+
+
 def _log(msg, level=None):
-    QgsMessageLog.logMessage(msg, LOG_TAG, level if level is not None else Qgis.Info)
+    QgsMessageLog.logMessage(msg, LOG_TAG, _level(level or "Info"))
 
 
 def _key(name):
@@ -305,7 +312,7 @@ class ChatDock(QDockWidget):
             return
         self._worker = None
         self._set_busy(False)
-        _log("Error del modelo: %s" % error, Qgis.Warning)
+        _log("Error del modelo: %s" % error, "Warning")
         self._note("Error del modelo: %s" % error, "#c62828")
 
     def _on_model_output(self, generation, text):
@@ -319,7 +326,7 @@ class ChatDock(QDockWidget):
             kind = "plan_rechazado" if self.agent.messages[-1]["content"].startswith("PLAN RECHAZADO") \
                 else "respuesta_invalida"
             self._log_failure(kind, detail={"problema": decision.message, "salida": text[:2000], "ruta": route})
-            _log("Respuesta mal formada, reintentando: %s" % decision.message, Qgis.Warning)
+            _log("Respuesta mal formada, reintentando: %s" % decision.message, "Warning")
             self._ask_model()
         elif decision.kind in (ASK, ANSWER):
             self._set_busy(False)
@@ -375,14 +382,14 @@ class ChatDock(QDockWidget):
         try:
             self.memory.add(self.agent.current_request(), steps)
         except OSError as exc:
-            _log("No se pudo guardar la memoria: %s" % exc, Qgis.Warning)
+            _log("No se pudo guardar la memoria: %s" % exc, "Warning")
 
     def _log_failure(self, kind, detail=None, comment=None):
         try:
             self.failures.add(kind, self.agent.current_request(), messages=self.agent.messages[-14:],
                               context=self._last_context, detail=detail, comment=comment)
         except OSError as exc:
-            _log("No se pudo guardar el fallo: %s" % exc, Qgis.Warning)
+            _log("No se pudo guardar el fallo: %s" % exc, "Warning")
 
     def report_failure(self):
         from qgis.PyQt.QtWidgets import QInputDialog
@@ -442,7 +449,7 @@ class ChatDock(QDockWidget):
                 break
             except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
                 self._turn_steps.append({"tool": step.tool, "failed": True})
-                _log("Fallo en %s: %r" % (step.tool, exc), Qgis.Critical)
+                _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
                 results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
                 self.chat.add_step(step.tool, "Error interno: %s" % exc, False, time.time() - t0)
                 break

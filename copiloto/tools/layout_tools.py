@@ -607,7 +607,10 @@ def register(qtools):
             settings = QgsLayoutExporter.ImageExportSettings()
             settings.dpi = float(dpi or 300)
             result = exporter.exportToImage(path, settings)
-        if result != QgsLayoutExporter.Success:
+        success = getattr(QgsLayoutExporter, "Success", None)
+        if success is None:
+            success = QgsLayoutExporter.ExportResult.Success
+        if result != success:
             raise ToolError("La exportación falló (código %s)." % result)
         return {"message": "Exporté '%s' a %s" % (lay.name(), path), "path": path}
 
