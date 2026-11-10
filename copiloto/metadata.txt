@@ -4,7 +4,7 @@ qgisMinimumVersion=3.28
 qgisMaximumVersion=3.99
 description=Asistente de IA local y gratuito para QGIS: pide tareas GIS en lenguaje natural desde un chat.
 about=Copiloto añade una pestaña lateral «Copiloto» con un chat que entiende peticiones GIS en español («pinta México de verde», «buffer de 500 m a escuelas», «oculta la capa ríos») y las ejecuta con herramientas controladas de PyQGIS. Todo funciona en tu equipo: las órdenes comunes se resuelven con un motor de reglas (0 MB) y el resto con un modelo pequeño (≈1 GB) que el complemento descarga e instala solo la primera vez, sin claves de API, cuentas ni programas aparte. Después funciona sin Internet. Los cambios se muestran antes de aplicarse y se pueden deshacer.
-version=0.7.0
+version=0.8.0
 author=Copiloto contributors
 email=noreply@example.com
 tracker=https://github.com/ChuyMap07/Copiloto/issues
@@ -14,7 +14,8 @@ category=Plugins
 icon=resources/icon.svg
 experimental=True
 deprecated=False
-changelog=0.7.0 - Registro automático de fallos, botón 👎 para reportar, autoexamen del modelo (36 tareas sin tocar el proyecto) y exportación de casos para entrenar la siguiente versión.
+changelog=0.8.0 - Interfaz nueva y más limpia: encabezado con iconos, burbujas de mensaje, pasos plegables con tiempo, tarjeta de plan con «Aplicar/Cancelar», 👍/👎 en cada respuesta, sugerencias iniciales y caja de texto redondeada. Compatible con tema claro y oscuro.
+  0.7.0 - Registro automático de fallos, botón 👎 para reportar, autoexamen del modelo (36 tareas sin tocar el proyecto) y exportación de casos para entrenar la siguiente versión.
   0.6.0 - Modelo propio Copiloto QGIS 1.7B (entrenado: 46.7% → 95% en la prueba) como modelo por defecto; botón «Desde archivo…» para instalar un .gguf ya descargado.
   0.5.0 - Preparado para el modelo propio Copiloto-QGIS: catálogo con modelos alojados en URL (SHA-256 obligatorio), recomendación del modelo por defecto, enrutador mejorado (filtros, etiquetas, colores, respuestas cortas como «sí»).
   0.4.0 - 54 herramientas: layouts completos (renombrar, duplicar, eliminar, mapa, leyenda, escala, norte, títulos, cuadrícula, mover elementos, exportar PDF/PNG/SVG), simbología (categorizada, graduada, bordes, etiquetas, opacidad, ráster), capas (renombrar, quitar, cargar, SRC, estadísticas, mapa base), acceso a todos los algoritmos de Processing, selección de herramientas según la petición y modo código PyQGIS opcional. Probado contra QGIS 3.34.

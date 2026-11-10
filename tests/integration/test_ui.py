@@ -77,17 +77,19 @@ class UiTest(unittest.TestCase):
         dock.input.setPlainText("pinta la ciudad de mexico color azul")
         QCoreApplication.sendEvent(dock.input, QKeyEvent(QKeyEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
         self.assertEqual(dock.input.toPlainText(), "")
-        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.view.toPlainText())
-        self.assertIn("color_features", dock.view.toPlainText())
-        dock._confirm_plan()
-        self.assertTrue(wait_until(lambda: not dock.busy), dock.view.toPlainText())
+        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.chat.text())
+        self.assertIn("color_features", dock.chat.text())
+        dock._plan_card.b_run.click()  # botón «Aplicar» de la tarjeta del plan
+        self.assertTrue(wait_until(lambda: not dock.busy), dock.chat.text())
+        self.assertIn("✓ color_features", dock.chat.text())
+        dock.chat.grab()  # se dibuja sin errores
         self.assertEqual(type(layer.renderer()).__name__, "QgsRuleBasedRenderer")
         # Cancelar un plan queda registrado como caso para mejorar el modelo
         from copiloto.core import settings
         settings.failures().clear()
         dock.input.setPlainText("pinta jalisco de verde")
         dock._on_send_clicked()
-        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.view.toPlainText())
+        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.chat.text())
         dock._reject_plan()
         items = settings.failures().items()
         self.assertEqual([i["kind"] for i in items], ["plan_cancelado"])

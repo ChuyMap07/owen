@@ -1,6 +1,5 @@
 """Panel de chat y orquestación del ciclo modelo → validación → confirmación → ejecución."""
 
-import html
 import json
 
 from qgis.core import Qgis, QgsMessageLog
@@ -11,8 +10,7 @@ from qgis.PyQt.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
-    QPushButton,
-    QTextBrowser,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -39,6 +37,16 @@ def _key(name):
 def _shift():
     value = getattr(Qt, "ShiftModifier", None)
     return value if value is not None else Qt.KeyboardModifier.ShiftModifier
+
+
+class _Visible:
+    """Compatibilidad: dock.confirm.isVisible() indica si hay un plan pendiente."""
+
+    def __init__(self, value):
+        self._value = value
+
+    def isVisible(self):  # noqa: N802
+        return self._value
 
 
 class ChatInput(QPlainTextEdit):
@@ -73,85 +81,110 @@ class ChatDock(QDockWidget):
         self._generation = 0
         self._worker = None
         self._pending = None
+        self._plan_card = None
+        self._t0 = None
         self._build_ui()
+        from qgis.core import QgsProject
+        from .chat_view import set_layer_name_resolver
+
+        def _layer_name(ref):
+            lyr = QgsProject.instance().mapLayer(ref)
+            return lyr.name() if lyr is not None else None
+
+        set_layer_name_resolver(_layer_name)
         self.refresh_status()
 
     # ------------------------------------------------------------------ UI
+    def _icon_button(self, text, tip, slot):
+        b = QToolButton()
+        b.setObjectName("iconBtn")
+        b.setText(text)
+        b.setToolTip(tip)
+        b.setAutoRaise(True)
+        b.clicked.connect(slot)
+        return b
+
     def _build_ui(self):
+        from .chat_view import STYLE, ChatView
         body = QWidget()
+        body.setObjectName("copilotoBody")
+        body.setStyleSheet(STYLE)
         lay = QVBoxLayout(body)
+        lay.setContentsMargins(0, 0, 0, 8)
+        lay.setSpacing(0)
 
-        top = QHBoxLayout()
-        self.status = QLabel()
-        self.status.setWordWrap(True)
-        top.addWidget(self.status, 1)
-        btn_new = QPushButton("Nueva")
-        btn_new.setToolTip("Nueva conversación (borra el historial)")
-        btn_new.clicked.connect(self.new_conversation)
-        btn_cfg = QPushButton("Modelo…")
-        btn_cfg.setToolTip("Configurar o descargar el modelo local")
-        btn_cfg.clicked.connect(self.open_settings)
-        btn_bad = QPushButton("👎")
-        btn_bad.setToolTip("Reportar que la última respuesta salió mal (se guarda para mejorar el modelo)")
-        btn_bad.setMaximumWidth(36)
-        btn_bad.clicked.connect(self.report_failure)
-        top.addWidget(btn_new)
-        top.addWidget(btn_bad)
-        top.addWidget(btn_cfg)
-        lay.addLayout(top)
+        # Encabezado propio (sustituye la barra de título del panel).
+        header = QWidget()
+        header.setObjectName("copilotoBody")
+        header.setStyleSheet(STYLE)
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(10, 6, 6, 6)
+        title = QLabel("<b>Copiloto</b>")
+        title.setStyleSheet("font-size: 14px;")
+        self.status_dot = QLabel("●")
+        hl.addWidget(self.status_dot)
+        hl.addWidget(title)
+        hl.addStretch(1)
+        hl.addWidget(self._icon_button("✎", "Nueva conversación", self.new_conversation))
+        hl.addWidget(self._icon_button("⚙", "Modelo y configuración", self.open_settings))
+        hl.addWidget(self._icon_button("✕", "Ocultar Copiloto", self.hide))
+        self.setTitleBarWidget(header)
 
-        self.view = QTextBrowser()
-        self.view.setOpenExternalLinks(True)
-        lay.addWidget(self.view, 1)
+        self.chat = ChatView()
+        self.chat.suggestion.connect(self._send_text)
+        self.chat.feedback.connect(self._on_feedback)
+        lay.addWidget(self.chat, 1)
 
-        self.confirm = QFrame()
-        self.confirm.setFrameShape(getattr(QFrame, "StyledPanel", None) or QFrame.Shape.StyledPanel)
-        cl = QHBoxLayout(self.confirm)
-        cl.addWidget(QLabel("¿Ejecutar el plan?"), 1)
-        b_ok = QPushButton("Ejecutar")
-        b_ok.clicked.connect(self._confirm_plan)
-        b_no = QPushButton("Cancelar")
-        b_no.clicked.connect(self._reject_plan)
-        cl.addWidget(b_ok)
-        cl.addWidget(b_no)
-        self.confirm.hide()
-        lay.addWidget(self.confirm)
-
-        bottom = QHBoxLayout()
+        box = QFrame()
+        box.setObjectName("inputBox")
+        bl = QVBoxLayout(box)
+        bl.setContentsMargins(10, 6, 6, 6)
+        bl.setSpacing(2)
         self.input = ChatInput()
-        self.input.setPlaceholderText("Escribe y pulsa Enter (Shift+Enter: nueva línea)")
+        self.input.setObjectName("chatInput")
+        self.input.setPlaceholderText("Pide una tarea en QGIS…")
         self.input.submitted.connect(self._on_send_clicked)
-        self.input.setMaximumHeight(70)
-        bottom.addWidget(self.input, 1)
-        self.btn_send = QPushButton("Enviar")
+        self.input.setMaximumHeight(80)
+        self.input.setMinimumHeight(40)
+        bl.addWidget(self.input)
+        row = QHBoxLayout()
+        self.model_chip = QToolButton()
+        self.model_chip.setObjectName("chipBtn")
+        self.model_chip.setToolTip("Modelo en uso (clic para configurar)")
+        self.model_chip.clicked.connect(self.open_settings)
+        row.addWidget(self.model_chip)
+        row.addStretch(1)
+        self.btn_send = QToolButton()
+        self.btn_send.setObjectName("sendBtn")
+        self.btn_send.setText("↑")
+        self.btn_send.setToolTip("Enviar (Enter)")
         self.btn_send.clicked.connect(self._on_send_clicked)
-        bottom.addWidget(self.btn_send)
-        lay.addLayout(bottom)
-
+        row.addWidget(self.btn_send)
+        bl.addLayout(row)
+        outer = QHBoxLayout()
+        outer.setContentsMargins(10, 4, 10, 0)
+        outer.addWidget(box)
+        lay.addLayout(outer)
         self.setWidget(body)
-        self._append_html("<i>Hola, soy Copiloto. Pídeme cosas como «pinta México de verde», "
-                          "«¿qué capas hay?», «crea una capa con Tamaulipas», «mi layout tamaño carta con "
-                          "guías de 2 y 6 mm» o «buffer de 500 m a escuelas». "
-                          "Los cambios se muestran antes de aplicarse y puedes pedir «deshaz».</i>")
 
-    def _append_html(self, fragment):
-        self.view.append(fragment)
-        bar = self.view.verticalScrollBar()
-        bar.setValue(bar.maximum())
+    # Compatibilidad con código/pruebas anteriores.
+    @property
+    def confirm(self):
+        return _Visible(self._pending is not None)
 
-    def _say(self, who, text, color):
-        body = html.escape(text).replace("\n", "<br>")
-        self._append_html('<p><b style="color:%s">%s:</b> %s</p>' % (color, who, body))
+    def _say(self, who, text, color=None):
+        self.chat.add_assistant(text) if who != "Tú" else self.chat.add_user(text)
 
-    def _note(self, text, color="#777"):
-        self._append_html('<p style="color:%s; margin-left:12px">%s</p>'
-                          % (color, html.escape(text).replace("\n", "<br>")))
+    def _note(self, text, color=None):
+        self.chat.add_note(text, error=(color == "#c62828"))
 
     def _set_busy(self, busy, label=None):
-        self.btn_send.setText("Detener" if busy else "Enviar")
+        self.btn_send.setText("■" if busy else "↑")
+        self.btn_send.setToolTip("Detener" if busy else "Enviar (Enter)")
         if busy:
-            self.status.setText(label or "Pensando…")
+            self.chat.start_thinking(label or "Pensando")
         else:
+            self.chat.stop_thinking()
             self.refresh_status()
 
     @property
@@ -161,8 +194,19 @@ class ChatDock(QDockWidget):
     # ------------------------------------------------------------ acciones
     def refresh_status(self):
         ok, msg = self.provider.status()
-        self.status.setText(("● " if ok else "○ ") + msg)
-        self.status.setStyleSheet("color: %s" % ("#2e7d32" if ok else "#c62828"))
+        self.status_dot.setStyleSheet("color: %s;" % ("#2e7d32" if ok else "#c62828"))
+        self.status_dot.setToolTip(msg)
+        model = getattr(self.provider, "model", None)
+        if not ok:
+            chip = "Configurar modelo"
+        elif model is None or not self.provider.model_ready():
+            chip = "Sólo reglas"
+        else:
+            chip = getattr(model, "label", "Modelo local").split(" — ")[0].split(" (")[0]
+        if len(chip) > 30:
+            chip = chip[:29] + "…"
+        self.model_chip.setText("◆ " + chip)
+        self.model_chip.setToolTip(msg)
 
     def reload_provider(self):
         try:
@@ -176,12 +220,22 @@ class ChatDock(QDockWidget):
         self._generation += 1
         self._worker = None
         self._pending = None
-        self.confirm.hide()
+        self._plan_card = None
         self.agent.reset()
         self._turn_steps = []
-        self.view.clear()
+        self.chat.clear()
+        self.chat.show_welcome()
         self._set_busy(False)
-        self._note("Nueva conversación.")
+
+    def _send_text(self, text):
+        self.input.setPlainText(text)
+        self._on_send_clicked()
+
+    def _on_feedback(self, good):
+        if good:
+            self._note("¡Gracias! Lo tendré en cuenta.")
+        else:
+            self.report_failure()
 
     def _on_send_clicked(self):
         if self._worker is not None:  # botón "Detener"
@@ -197,7 +251,7 @@ class ChatDock(QDockWidget):
         if not text:
             return
         self.input.clear()
-        self._say("Tú", text, "#1565c0")
+        self.chat.add_user(text)
         ok, msg = self.provider.status()
         if not ok:
             self._note("No puedo responder: %s Pulsa «Modelo…» para configurarlo." % msg, "#c62828")
@@ -226,7 +280,9 @@ class ChatDock(QDockWidget):
         self._worker = worker
         from ..providers.llamacpp import SERVER, LlamaCppProvider
         cold = isinstance(getattr(self.provider, "model", None), LlamaCppProvider) and not SERVER.running()
-        self._set_busy(True, "Pensando… (la primera vez se carga el modelo; puede tardar)" if cold else "Pensando…")
+        import time
+        self._t0 = time.time()
+        self._set_busy(True, "Cargando el modelo (sólo la primera vez)" if cold else "Pensando")
         worker.start()
 
     def _on_model_failed(self, generation, error):
@@ -252,7 +308,7 @@ class ChatDock(QDockWidget):
             self._ask_model()
         elif decision.kind in (ASK, ANSWER):
             self._set_busy(False)
-            self._say("Copiloto", decision.message, "#2e7d32")
+            self.chat.add_assistant(decision.message)
             if decision.kind == ANSWER:
                 self._remember_turn()
                 from ..core.feedback import says_cannot
@@ -264,8 +320,8 @@ class ChatDock(QDockWidget):
             self._set_busy(False)
             self._note(decision.message, "#c62828")
         elif decision.kind == AUTO:
-            if decision.message:
-                self._note(decision.message)
+            self.chat.stop_thinking()
+            self.chat.add_narration(decision.message)
             self._run_steps(decision.steps)
         elif decision.kind == CONFIRM:
             self._show_plan(decision)
@@ -278,24 +334,17 @@ class ChatDock(QDockWidget):
 
     def _show_plan(self, decision):
         self._pending = decision.steps
-        parts = ['<p><b style="color:#2e7d32">Copiloto:</b> %s</p>' % html.escape(
-            decision.message or "Plan propuesto:")]
-        for s in decision.steps:
-            if s.tool == "run_pyqgis":
-                parts.append('<p style="margin-left:12px"><b style="color:#c62828">⚠ Código PyQGIS</b> — %s<br>'
-                             'Revísalo antes de ejecutarlo; no se puede deshacer automáticamente.</p>'
-                             '<pre style="background:#f4f4f4; color:#222; margin-left:12px">%s</pre>'
-                             % (html.escape(str(s.args.get("explanation", ""))),
-                                html.escape(str(s.args.get("code", "")))))
-            else:
-                parts.append('<p style="margin-left:12px">%s</p>' % html.escape(self._describe_step(s)))
-        self._append_html("".join(parts))
-        self.confirm.show()
-        self.status.setText("Esperando confirmación…")
+        self.chat.stop_thinking()
+        self._plan_card = self.chat.add_plan(decision.message, decision.steps)
+        self._plan_card.run.connect(self._confirm_plan)
+        self._plan_card.cancel.connect(self._reject_plan)
 
     def _confirm_plan(self):
         steps, self._pending = self._pending, None
-        self.confirm.hide()
+        if self._plan_card is not None and self._plan_card.b_run.isVisible():
+            self._plan_card.run.disconnect()
+            self._plan_card._decide(True)
+        self._plan_card = None
         if steps:
             self._run_steps(steps)
 
@@ -336,32 +385,39 @@ class ChatDock(QDockWidget):
             self._log_failure("plan_cancelado", detail={"pasos": [s.to_dict() for s in self._pending]})
         self._turn_steps = []
         self._pending = None
-        self.confirm.hide()
+        if self._plan_card is not None and self._plan_card.b_cancel.isVisible():
+            self._plan_card.cancel.disconnect()
+            self._plan_card._decide(False)
+        self._plan_card = None
         self.agent.record_cancelled()
-        self._note("Plan cancelado; no se cambió nada.")
         self._set_busy(False)
 
     def _run_steps(self, steps):
+        import time
+        from .chat_view import describe_args
         results = []
         for step in steps:
+            t0 = time.time()
             try:
                 result = self.tools.registry.execute(step.tool, step.args)
                 results.append({"tool": step.tool, "ok": True, "result": result})
                 self._turn_steps.append(step.to_dict())
                 msg = result.get("message") if isinstance(result, dict) else None
-                self._note("✓ %s%s" % (step.tool, ": " + msg if msg else ""), "#2e7d32")
+                detail = describe_args(step.args, 400) + ("\n" + msg if msg else "")
+                self.chat.add_step(step.tool, detail, True, time.time() - t0)
             except ToolError as exc:
                 self._turn_steps.append({"tool": step.tool, "failed": True})
                 self._log_failure("error_herramienta", detail={"tool": step.tool, "args": step.args,
                                                                "error": str(exc)})
                 results.append({"tool": step.tool, "ok": False, "error": str(exc)})
-                self._note("✗ %s: %s" % (step.tool, exc), "#c62828")
+                self.chat.add_step(step.tool, "%s\n%s" % (describe_args(step.args, 400), exc), False,
+                                   time.time() - t0)
                 break
             except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
                 self._turn_steps.append({"tool": step.tool, "failed": True})
                 _log("Fallo en %s: %r" % (step.tool, exc), Qgis.Critical)
                 results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
-                self._note("✗ %s: error interno (%s)" % (step.tool, exc), "#c62828")
+                self.chat.add_step(step.tool, "Error interno: %s" % exc, False, time.time() - t0)
                 break
         self.agent.record_results(results)
         self._ask_model()
