@@ -21,7 +21,7 @@ from ..core.schema import RESPONSE_SCHEMA
 from ..tools.registry import ToolError
 from .workers import ModelWorker
 
-LOG_TAG = "Copiloto"
+LOG_TAG = "Owen"
 _RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica", "code": "CÓDIGO"}
 
 
@@ -64,7 +64,7 @@ class ChatInput(QPlainTextEdit):
 
 class ChatDock(QDockWidget):
     def __init__(self, iface, tools, open_settings, parent=None, layout=None):
-        super().__init__("Copiloto", parent)
+        super().__init__("Owen", parent)
         self.layout_target = layout  # QgsPrintLayout si el panel vive en un diseñador
         self.setObjectName("CopilotoChatDock")
         self.iface = iface
@@ -120,7 +120,13 @@ class ChatDock(QDockWidget):
         header.setStyleSheet(STYLE)
         hl = QHBoxLayout(header)
         hl.setContentsMargins(10, 6, 6, 6)
-        title = QLabel("<b>Copiloto</b>" + ("  <span style='color:#6b7280'>· Layout</span>"
+        import os
+        from qgis.PyQt.QtGui import QIcon
+        logo = QLabel()
+        logo.setPixmap(QIcon(os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "owen.svg"))
+                       .pixmap(22, 22))
+        hl.addWidget(logo)
+        title = QLabel("<b>Owen</b>" + ("  <span style='color:#6b7280'>· Layout</span>"
                                             if self.layout_target is not None else ""))
         title.setStyleSheet("font-size: 14px;")
         self.status_dot = QLabel("●")
@@ -129,7 +135,7 @@ class ChatDock(QDockWidget):
         hl.addStretch(1)
         hl.addWidget(self._icon_button("✎", "Nueva conversación", self.new_conversation))
         hl.addWidget(self._icon_button("⚙", "Modelo y configuración", self.open_settings))
-        hl.addWidget(self._icon_button("✕", "Ocultar Copiloto", self.hide))
+        hl.addWidget(self._icon_button("✕", "Ocultar Owen", self.hide))
         self.setTitleBarWidget(header)
 
         self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
@@ -345,6 +351,8 @@ class ChatDock(QDockWidget):
         self._pending = decision.steps
         self.chat.stop_thinking()
         self._plan_card = self.chat.add_plan(decision.message, decision.steps)
+        self.btn_send.setText("↑")
+        self.btn_send.setToolTip("Primero aplica o cancela el plan")
         self._plan_card.run.connect(self._confirm_plan)
         self._plan_card.cancel.connect(self._reject_plan)
 
@@ -382,7 +390,7 @@ class ChatDock(QDockWidget):
             self._note("Todavía no hay nada que reportar en esta conversación.")
             return
         text, ok = QInputDialog.getMultiLineText(
-            self, "Reportar fallo", "¿Qué esperabas que hiciera Copiloto? (opcional, ayuda mucho)")
+            self, "Reportar fallo", "¿Qué esperabas que hiciera Owen? (opcional, ayuda mucho)")
         if not ok:
             return
         self._log_failure("reportado", comment=text.strip() or None)

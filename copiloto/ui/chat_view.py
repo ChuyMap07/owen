@@ -19,7 +19,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-ACCENT = "#2e7d32"
+ACCENT = "#0f766e"
 MUTED = "#6b7280"
 ERROR = "#c62828"
 
@@ -55,7 +55,7 @@ QFrame#inputBox { border: 1px solid palette(mid); border-radius: 16px; backgroun
 QPlainTextEdit#chatInput { border: none; background: transparent; }
 QToolButton#sendBtn { background: %(accent)s; color: white; border: none; border-radius: 15px;
                       min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; font-weight: bold; }
-QToolButton#sendBtn:hover { background: #1b5e20; }
+QToolButton#sendBtn:hover { background: #115e59; }
 QToolButton#iconBtn { border: none; padding: 3px; border-radius: 6px; }
 QToolButton#iconBtn:hover { background: palette(alternate-base); }
 QToolButton#stepBtn { border: none; text-align: left; color: %(muted)s; padding: 1px 0; }
@@ -326,7 +326,7 @@ class ChatView(QScrollArea):
         return self._add(row)
 
     def add_assistant(self, text, feedback=True):
-        self._texts.append("Copiloto: " + text)
+        self._texts.append("Owen: " + text)
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 2, 0, 2)

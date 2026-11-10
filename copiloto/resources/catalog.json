@@ -17,7 +17,7 @@
   "models": [
     {
       "id": "copiloto-qgis-1.7b",
-      "name": "Copiloto QGIS 1.7B — especializado (recomendado)",
+      "name": "Owen 1.7B — especializado en QGIS (recomendado)",
       "url": "https://github.com/ChuyMap07/copiloto-modelos/releases/download/modelo-v1/copiloto-qgis-1.7b-Q4_K_M.gguf",
       "file": "copiloto-qgis-1.7b-Q4_K_M.gguf",
       "sha256": "68098f9ed94bd039a86d4a9bef88d53f5c7ab63ee351a383c1a82948603c9997",
@@ -25,7 +25,7 @@
       "ram_gb": 6,
       "ctx": 8192,
       "license": "Apache-2.0",
-      "desc": "Qwen3 1.7B entrenado con ejemplos de Copiloto: en la prueba pasó de 46.7% a 95% de respuestas correctas."
+      "desc": "Qwen3 1.7B entrenado con ejemplos de Owen: en la prueba pasó de 46.7% a 95% de respuestas correctas."
     },
     {
       "id": "qwen3-0.6b",

@@ -1,4 +1,4 @@
-"""Punto de entrada: pestaña lateral «Copiloto» en la ventana principal Y en cada diseñador de layouts."""
+"""Punto de entrada: pestaña lateral «Owen» en la ventana principal Y en cada diseñador de layouts."""
 
 import os
 
@@ -91,13 +91,13 @@ class CopilotoPlugin:
         return self.tools
 
     def initGui(self):
-        icon = QIcon(os.path.join(_HERE, "resources", "icon.svg"))
-        self.action = QAction(icon, "Mostrar/ocultar Copiloto", self.iface.mainWindow())
+        icon = QIcon(os.path.join(_HERE, "resources", "owen.svg"))
+        self.action = QAction(icon, "Mostrar/ocultar Owen", self.iface.mainWindow())
         self.action.triggered.connect(lambda: self.toggle(not self.main.visible()))
-        self.iface.addPluginToMenu("&Copiloto", self.action)
+        self.iface.addPluginToMenu("&Owen", self.action)
         self.settings_action = QAction("Modelo y configuración…", self.iface.mainWindow())
         self.settings_action.triggered.connect(self.open_settings)
-        self.iface.addPluginToMenu("&Copiloto", self.settings_action)
+        self.iface.addPluginToMenu("&Owen", self.settings_action)
         self.main = _Surface(self, self.iface.mainWindow(), self.iface.addDockWidget, self.iface.removeDockWidget)
         # También en los diseñadores de layout (los ya abiertos y los que se abran).
         for signal, slot in (("layoutDesignerOpened", self.on_designer_opened),
@@ -143,7 +143,7 @@ class CopilotoPlugin:
             self.main = None
         for act in (self.action, getattr(self, "settings_action", None)):
             if act:
-                self.iface.removePluginMenu("&Copiloto", act)
+                self.iface.removePluginMenu("&Owen", act)
         self.action = None
         from .providers.llamacpp import SERVER
         SERVER.stop()

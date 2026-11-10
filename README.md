@@ -1,6 +1,11 @@
-# Copiloto: asistente de IA local y gratuito para QGIS
+# Owen 🦉: asistente de IA local y gratuito para QGIS
 
-Copiloto añade una **pestaña lateral «Copiloto»** en el borde derecho de QGIS. Al pulsarla se abre o se cierra un
+<img src="copiloto/resources/owen.svg" width="96" alt="Owen">
+
+> **Owen** es «Qwen» sin la colita de la Q (el modelo en que se basa) y suena a *owl*, búho. Su mascota tiene iris de curvas de nivel y el pico en forma de pin de mapa.
+> El paquete interno sigue llamándose `copiloto` para conservar la configuración y los modelos descargados.
+
+Owen añade una **pestaña lateral «Owen»** en el borde derecho de QGIS. Al pulsarla se abre o se cierra un
 chat donde puedes pedir tareas en español: «pinta México de verde», «buffer de 500 m a escuelas»,
 «oculta la capa ríos», «¿cuántas entidades tiene municipios?». El asistente las ejecuta con
 **herramientas controladas de PyQGIS**.
@@ -15,11 +20,11 @@ chat donde puedes pedir tareas en español: «pinta México de verde», «buffer
 - **Aprende con el uso.** Recuerda localmente las peticiones que funcionaron y las usa como ejemplos.
   Además, se pueden añadir modelos más capaces sin reinstalar el complemento (ver [docs/MODELO.md](docs/MODELO.md)).
 
-> Estado: **v0.5, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
+> Estado: **v1.0, experimental.** Hoja de ruta en [docs/PLAN.md](docs/PLAN.md).
 
 ## Instalación
 
-1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-0.5.0.zip`.
+1. Ejecuta `python scripts/package.py`. Se genera `dist/copiloto-1.0.0.zip`.
 2. En QGIS: *Complementos → Administrar e instalar complementos → Instalar a partir de ZIP*.
 3. Pulsa la pestaña **Copiloto** a la derecha. La primera vez se abre la configuración:
    elige el modelo (se marca el recomendado según tu RAM), pulsa **Instalar** y espera a que termine la descarga.

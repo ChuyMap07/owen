@@ -35,7 +35,7 @@ def _yes():
 class SetupDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Copiloto — modelo y configuración")
+        self.setWindowTitle("Owen — modelo y configuración")
         self.setMinimumWidth(560)
         self.installer = settings.installer()
         self.ram = total_ram_gb()
@@ -46,7 +46,7 @@ class SetupDialog(QDialog):
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
         lay = QVBoxLayout(self)
-        intro = QLabel("Copiloto funciona <b>en tu computadora</b>: sin claves de API, sin cuentas y sin "
+        intro = QLabel("Owen funciona <b>en tu computadora</b>: sin claves de API, sin cuentas y sin "
                        "programas aparte. Sólo la primera instalación descarga el motor y el modelo; "
                        "después funciona sin Internet y tus datos no salen del equipo.")
         intro.setWordWrap(True)
@@ -231,7 +231,7 @@ class SetupDialog(QDialog):
         m = self.installer.model(model_id)
         free = free_disk_gb(settings.data_dir())
         if free is not None and free < m["size_gb"] * 1.2 + 0.2:
-            QMessageBox.warning(self, "Copiloto", "No hay espacio suficiente: se necesitan unos %.1f GB y hay %.1f GB."
+            QMessageBox.warning(self, "Owen", "No hay espacio suficiente: se necesitan unos %.1f GB y hay %.1f GB."
                                 % (m["size_gb"] * 1.2 + 0.2, free))
             return
         self.progress.setRange(0, 0)
@@ -267,11 +267,11 @@ class SetupDialog(QDialog):
 
     def _on_installed(self):
         self._finish()
-        QMessageBox.information(self, "Copiloto", "¡Listo! Copiloto ya funciona sin Internet.")
+        QMessageBox.information(self, "Owen", "¡Listo! Owen ya funciona sin Internet.")
 
     def _on_failed(self, error):
         self._finish()
-        QMessageBox.warning(self, "Copiloto", error)
+        QMessageBox.warning(self, "Owen", error)
 
     def import_file(self):
         import os
@@ -287,31 +287,31 @@ class SetupDialog(QDialog):
             ok = self.installer.import_model(model_id, path)
             if not ok:
                 QApplication.restoreOverrideCursor()
-                if QMessageBox.question(self, "Copiloto", "Este archivo no coincide con el modelo publicado "
+                if QMessageBox.question(self, "Owen", "Este archivo no coincide con el modelo publicado "
                                         "(SHA-256 distinto). ¿Usarlo de todos modos?") != _yes():
                     return
                 QApplication.setOverrideCursor(wait if wait is not None else Qt.CursorShape.WaitCursor)
                 self.installer.import_model(model_id, path, force=True)
         except Exception as exc:  # noqa: BLE001
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "Copiloto", str(exc))
+            QMessageBox.warning(self, "Owen", str(exc))
             return
         QApplication.restoreOverrideCursor()
         self._refresh_local()
         extra = "" if self.installer.runtime_installed() else (
             " Falta el motor (≈ 30 MB): pulsa «Instalar» para descargarlo.")
-        QMessageBox.information(self, "Copiloto", "Modelo instalado desde archivo." + extra)
+        QMessageBox.information(self, "Owen", "Modelo instalado desde archivo." + extra)
 
     def delete_model(self):
         model_id = self.cb_model.currentData()
-        if QMessageBox.question(self, "Copiloto", "¿Eliminar el modelo del disco? Podrás descargarlo de nuevo.") != _yes():
+        if QMessageBox.question(self, "Owen", "¿Eliminar el modelo del disco? Podrás descargarlo de nuevo.") != _yes():
             return
         from ..providers.llamacpp import SERVER
         SERVER.stop()
         try:
             self.installer.delete_model(model_id)
         except OSError as exc:
-            QMessageBox.warning(self, "Copiloto", str(exc))
+            QMessageBox.warning(self, "Owen", str(exc))
         self._refresh_local()
 
     def update_catalog(self):
@@ -321,22 +321,22 @@ class SetupDialog(QDialog):
             newer = self.installer.update_catalog()
         except Exception as exc:  # noqa: BLE001
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "Copiloto", str(exc))
+            QMessageBox.warning(self, "Owen", str(exc))
             return
         QApplication.restoreOverrideCursor()
         if newer:
             self._fill_models(self.cb_model.currentData())
             self._refresh_local()
-            QMessageBox.information(self, "Copiloto", "Hay modelos nuevos en la lista.")
+            QMessageBox.information(self, "Owen", "Hay modelos nuevos en la lista.")
         else:
-            QMessageBox.information(self, "Copiloto", "Ya tienes la lista de modelos más reciente.")
+            QMessageBox.information(self, "Owen", "Ya tienes la lista de modelos más reciente.")
 
     # ---------------------------------------------------- mejorar el modelo
     def _refresh_failures(self):
         counts = settings.failures().summary()
         total = sum(counts.values())
         if not total:
-            self.lbl_fail.setText("No hay fallos registrados. Copiloto guarda automáticamente lo que sale mal "
+            self.lbl_fail.setText("No hay fallos registrados. Owen guarda automáticamente lo que sale mal "
                                   "(y lo que marques con 👎) para convertirlo en nuevas lecciones.")
             return
         from ..core.feedback import KINDS
@@ -369,9 +369,9 @@ class SetupDialog(QDialog):
             chat = self._test_chat()
             cases = load_cases(settings.selftest_path())
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "Copiloto", str(exc))
+            QMessageBox.warning(self, "Owen", str(exc))
             return
-        if QMessageBox.question(self, "Copiloto", "El modelo resolverá %d tareas de prueba (no se modifica tu "
+        if QMessageBox.question(self, "Owen", "El modelo resolverá %d tareas de prueba (no se modifica tu "
                                 "proyecto). Puede tardar 10–30 minutos según tu equipo. ¿Empezar?"
                                 % len(cases)) != _yes():
             return
@@ -407,7 +407,7 @@ class SetupDialog(QDialog):
         except OSError:
             pass
         o = summary["overall"]
-        QMessageBox.information(self, "Copiloto — autoexamen", (
+        QMessageBox.information(self, "Owen — autoexamen", (
             "Tareas resueltas correctamente: %.0f%% (%d tareas)\n"
             "JSON válido %.0f%% · acción correcta %.0f%% · herramientas correctas %.0f%%\n\n"
             "Las %d tareas falladas se guardaron como casos para mejorar el modelo.\n\n%s")
@@ -419,21 +419,21 @@ class SetupDialog(QDialog):
         from qgis.PyQt.QtWidgets import QFileDialog
         log = settings.failures()
         if not len(log):
-            QMessageBox.information(self, "Copiloto", "No hay fallos registrados todavía.")
+            QMessageBox.information(self, "Owen", "No hay fallos registrados todavía.")
             return
         path, _ = QFileDialog.getSaveFileName(self, "Guardar casos", os.path.join(
-            os.path.expanduser("~"), "copiloto_fallos.jsonl"), "Casos de Copiloto (*.jsonl)")
+            os.path.expanduser("~"), "copiloto_fallos.jsonl"), "Casos de Owen (*.jsonl)")
         if not path:
             return
         with_ctx = QMessageBox.question(
-            self, "Copiloto", "¿Incluir los nombres de capas y campos de tus proyectos? Ayudan a entender los "
+            self, "Owen", "¿Incluir los nombres de capas y campos de tus proyectos? Ayudan a entender los "
             "fallos; si son confidenciales, elige «No».") == _yes()
         n = log.export(path, include_context=with_ctx)
-        QMessageBox.information(self, "Copiloto", "Guardé %d casos en:\n%s\n\nCompártelo para crear nuevas "
+        QMessageBox.information(self, "Owen", "Guardé %d casos en:\n%s\n\nCompártelo para crear nuevas "
                                                   "lecciones de entrenamiento." % (n, path))
 
     def clear_failures(self):
-        if QMessageBox.question(self, "Copiloto", "¿Borrar todos los fallos registrados?") == _yes():
+        if QMessageBox.question(self, "Owen", "¿Borrar todos los fallos registrados?") == _yes():
             settings.failures().clear()
             self._refresh_failures()
 
@@ -453,7 +453,7 @@ class SetupDialog(QDialog):
         settings.set_("first_run_done", "true")
         if mode == settings.MODE_LOCAL and not (self.installer.runtime_installed()
                                                 and self.installer.model_installed(self.cb_model.currentData())):
-            QMessageBox.information(self, "Copiloto", "Mientras no instales el modelo, Copiloto funcionará "
+            QMessageBox.information(self, "Owen", "Mientras no instales el modelo, Owen funcionará "
                                                       "sólo con reglas (órdenes comunes).")
         self.accept()
 

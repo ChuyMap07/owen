@@ -22,7 +22,7 @@ import zipfile
 
 from .system import platform_key
 
-USER_AGENT = "Copiloto-QGIS-plugin"
+USER_AGENT = "Owen-QGIS-plugin"
 GITHUB_RELEASE = "https://api.github.com/repos/{repo}/releases/tags/{tag}"
 HF_TREE = "https://huggingface.co/api/models/{repo}/tree/main"
 HF_FILE = "https://huggingface.co/{repo}/resolve/main/{file}"
