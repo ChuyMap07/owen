@@ -103,6 +103,56 @@ class UiTest(unittest.TestCase):
         self.assertFalse(dock.isVisible())
         plugin.unload()
 
+    def test_layout_designer_surface(self):
+        from qgis.core import QgsPrintLayout
+        QgsSettings().setValue("copiloto/first_run_done", "true")
+        QgsSettings().setValue("copiloto/mode", "rules")
+        QgsProject.instance().clear()
+        QgsProject.instance().addMapLayer(make_states())
+        layouts = []
+        for name in ("Mapa A", "Mapa B"):
+            lay = QgsPrintLayout(QgsProject.instance())
+            lay.initializeDefaults()
+            lay.setName(name)
+            QgsProject.instance().layoutManager().addLayout(lay)
+            layouts.append(lay)
+
+        class FakeDesigner:
+            def __init__(self, layout):
+                self._layout = layout
+                self._window = QMainWindow()
+                self._window.show()
+
+            def window(self):
+                return self._window
+
+            def layout(self):
+                return self._layout
+
+        iface = UiIface()
+        iface.window.show()
+        from copiloto.plugin import CopilotoPlugin
+        plugin = CopilotoPlugin(iface)
+        plugin.initGui()
+        designer = FakeDesigner(layouts[1])
+        plugin.on_designer_opened(designer)
+        surface = plugin.designers[id(designer)]
+        surface.tab.button.click()
+        dock = surface.dock
+        self.assertTrue(dock.isVisible())
+        self.assertIsNot(dock, plugin.dock)
+        dock._send_text("agrega una leyenda")
+        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.chat.text())
+        dock._plan_card.b_run.click()
+        self.assertTrue(wait_until(lambda: not dock.busy), dock.chat.text())
+        from qgis.core import QgsLayoutItemLegend
+        has_legend = lambda lay: any(isinstance(i, QgsLayoutItemLegend) for i in lay.items())  # noqa: E731
+        self.assertTrue(has_legend(layouts[1]))   # el layout del diseñador
+        self.assertFalse(has_legend(layouts[0]))
+        plugin.on_designer_closed(designer)
+        self.assertEqual(plugin.designers, {})
+        plugin.unload()
+
     def test_setup_dialog_builds(self):
         from copiloto.ui.setup_dialog import SetupDialog
         dlg = SetupDialog(None)

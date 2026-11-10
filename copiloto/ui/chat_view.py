@@ -232,8 +232,13 @@ class ChatView(QScrollArea):
                    "Colorea los estados por región", "Crea un layout carta con título, leyenda, escala y norte",
                    "Haz un buffer de 500 m a las escuelas"]
 
-    def __init__(self, parent=None):
+    LAYOUT_SUGGESTIONS = ["Pon la hoja tamaño carta horizontal", "Agrega título, leyenda, escala y norte",
+                          "Ponle guías a 5 mm de todos los bordes", "Exporta el layout a PDF"]
+
+    def __init__(self, parent=None, suggestions=None):
         super().__init__(parent)
+        if suggestions:
+            self.SUGGESTIONS = suggestions
         self.setObjectName("copilotoChat")
         self.setWidgetResizable(True)
         self.setFrameShape(_enum(QFrame, "Shape", "NoFrame"))
@@ -278,7 +283,9 @@ class ChatView(QScrollArea):
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 18, 0, 0)
-        title = QLabel("<span style='font-size:15px'><b>¿Qué hacemos en tu mapa?</b></span>")
+        heading = "¿Qué hacemos en este layout?" if self.SUGGESTIONS is self.LAYOUT_SUGGESTIONS \
+            else "¿Qué hacemos en tu mapa?"
+        title = QLabel("<span style='font-size:15px'><b>%s</b></span>" % heading)
         sub = QLabel("Pide tareas en lenguaje natural. Los cambios se muestran antes de aplicarse "
                      "y puedes pedir «deshaz».")
         sub.setWordWrap(True)

@@ -63,8 +63,9 @@ class ChatInput(QPlainTextEdit):
 
 
 class ChatDock(QDockWidget):
-    def __init__(self, iface, tools, open_settings, parent=None):
+    def __init__(self, iface, tools, open_settings, parent=None, layout=None):
         super().__init__("Copiloto", parent)
+        self.layout_target = layout  # QgsPrintLayout si el panel vive en un diseñador
         self.setObjectName("CopilotoChatDock")
         self.iface = iface
         self.tools = tools
@@ -119,7 +120,8 @@ class ChatDock(QDockWidget):
         header.setStyleSheet(STYLE)
         hl = QHBoxLayout(header)
         hl.setContentsMargins(10, 6, 6, 6)
-        title = QLabel("<b>Copiloto</b>")
+        title = QLabel("<b>Copiloto</b>" + ("  <span style='color:#6b7280'>· Layout</span>"
+                                            if self.layout_target is not None else ""))
         title.setStyleSheet("font-size: 14px;")
         self.status_dot = QLabel("●")
         hl.addWidget(self.status_dot)
@@ -130,7 +132,7 @@ class ChatDock(QDockWidget):
         hl.addWidget(self._icon_button("✕", "Ocultar Copiloto", self.hide))
         self.setTitleBarWidget(header)
 
-        self.chat = ChatView()
+        self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
         self.chat.suggestion.connect(self._send_text)
         self.chat.feedback.connect(self._on_feedback)
         lay.addWidget(self.chat, 1)
@@ -142,7 +144,8 @@ class ChatDock(QDockWidget):
         bl.setSpacing(2)
         self.input = ChatInput()
         self.input.setObjectName("chatInput")
-        self.input.setPlaceholderText("Pide una tarea en QGIS…")
+        self.input.setPlaceholderText("Pide algo para este layout…" if self.layout_target is not None
+                                      else "Pide una tarea en QGIS…")
         self.input.submitted.connect(self._on_send_clicked)
         self.input.setMaximumHeight(80)
         self.input.setMinimumHeight(40)
@@ -266,6 +269,12 @@ class ChatDock(QDockWidget):
             context = self.tools.project_context()
         except Exception as exc:  # noqa: BLE001
             context = "(no se pudo leer el proyecto: %s)" % exc
+        if self.layout_target is not None:
+            try:
+                context += ("\nEL USUARIO ESTÁ EN EL DISEÑADOR DEL LAYOUT '%s': las herramientas de layout lo usan "
+                            "por defecto (no hace falta indicar 'layout')." % self.layout_target.name())
+            except RuntimeError:  # el layout se borró
+                self.layout_target = None
         examples = ""
         if settings.learning_enabled():
             from ..core.memory import format_examples
@@ -394,7 +403,17 @@ class ChatDock(QDockWidget):
 
     def _run_steps(self, steps):
         import time
+        from ..tools import layout_tools
         from .chat_view import describe_args
+        layout_tools.set_preferred(self.layout_target)
+        try:
+            results = self._execute(steps, time, describe_args)
+        finally:
+            layout_tools.set_preferred(None)
+        self.agent.record_results(results)
+        self._ask_model()
+
+    def _execute(self, steps, time, describe_args):
         results = []
         for step in steps:
             t0 = time.time()
@@ -419,5 +438,4 @@ class ChatDock(QDockWidget):
                 results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
                 self.chat.add_step(step.tool, "Error interno: %s" % exc, False, time.time() - t0)
                 break
-        self.agent.record_results(results)
-        self._ask_model()
+        return results

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- orejas -->
+  <path d="M10 22 L14 6 L27 15 Z" fill="#6b7280"/><path d="M13.5 18 L15.5 10 L22 14.5 Z" fill="#f3f4f6"/>
+  <path d="M54 22 L50 6 L37 15 Z" fill="#6b7280"/><path d="M50.5 18 L48.5 10 L42 14.5 Z" fill="#f3f4f6"/>
+  <!-- cabeza -->
+  <path d="M6 34 C6 18 18 12 32 12 C46 12 58 18 58 34 C58 48 46 58 32 58 C18 58 6 48 6 34 Z" fill="#9ca3af"/>
+  <!-- frente clara -->
+  <path d="M24 14 C28 22 36 22 40 14 C37 13 27 13 24 14 Z" fill="#e5e7eb"/>
+  <!-- antifaz -->
+  <path d="M7 33 C12 25 22 26 28 32 C30 34 34 34 36 32 C42 26 52 25 57 33 C55 41 46 43 40 40 C36 38 28 38 24 40 C18 43 9 41 7 33 Z" fill="#1f2937"/>
+  <!-- ojos -->
+  <circle cx="20" cy="34" r="4.2" fill="#fff"/><circle cx="44" cy="34" r="4.2" fill="#fff"/>
+  <circle cx="21" cy="34.5" r="2.2" fill="#111827"/><circle cx="45" cy="34.5" r="2.2" fill="#111827"/>
+  <!-- hocico -->
+  <path d="M22 46 C22 40 42 40 42 46 C42 53 22 53 22 46 Z" fill="#f9fafb"/>
+  <path d="M28.5 43.5 C28.5 41.5 35.5 41.5 35.5 43.5 C35.5 46 32 47 32 47 C32 47 28.5 46 28.5 43.5 Z" fill="#111827"/>
+  <!-- pin de mapa en la frente -->
+  <path d="M32 16.5 C29.6 16.5 28 18.3 28 20.3 C28 23.2 32 27.5 32 27.5 C32 27.5 36 23.2 36 20.3 C36 18.3 34.4 16.5 32 16.5 Z" fill="#2e7d32"/>
+  <circle cx="32" cy="20.4" r="1.5" fill="#fff"/>
+</svg>

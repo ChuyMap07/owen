@@ -58,10 +58,19 @@ def layout_names():
     return [l.name() for l in _manager().printLayouts()]
 
 
+_PREFERRED = [None]  # layout del diseñador desde el que se está chateando
+
+
+def set_preferred(layout):
+    _PREFERRED[0] = layout
+
+
 def resolve_layout(name=None):
     layouts = _manager().printLayouts()
     if not layouts:
         raise ToolError("El proyecto no tiene layouts. Puedo crear uno con create_layout.")
+    if not name and _PREFERRED[0] is not None and _PREFERRED[0] in layouts:
+        return _PREFERRED[0]
     if not name:
         if len(layouts) == 1:
             return layouts[0]

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <clipPath id="c"><path d="M32 4 C32 4 10 28 10 41 C10 53 20 61 32 61 C44 61 54 53 54 41 C54 28 32 4 32 4 Z"/></clipPath>
+  </defs>
+  <path d="M32 4 C32 4 10 28 10 41 C10 53 20 61 32 61 C44 61 54 53 54 41 C54 28 32 4 32 4 Z" fill="url(#g)"/>
+  <!-- curvas de nivel -->
+  <g fill="none" stroke="#e0f2fe" stroke-opacity="0.75" stroke-width="1.6">
+    <path d="M17.5 29 C22 27 27 33 34 31 C39 29.5 43 31 46.5 29"/>
+    <path d="M12.5 37.5 C19 34.5 26 42 35 39 C42 36.5 47 39 51.5 37.5"/>
+    <path d="M10.5 46 C18 42.5 26 51 36 47.5 C43 45 48 47.5 53.5 46"/>
+  </g>
+  <!-- río -->
+  <path d="M30 20 C27 30 37 36 31 46 C28 51 33 55 32 61" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="32" cy="41" r="3.2" fill="#fff"/><circle cx="32" cy="41" r="1.4" fill="#0f766e"/>
+</svg>
