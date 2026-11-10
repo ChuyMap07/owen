@@ -25,8 +25,12 @@ def export(model, tokenizer, out, name, quant):
         return final
     tmp_dir = os.path.join("/tmp" if os.path.isdir("/tmp") else out, name + "-gguf")
     model.save_pretrained_gguf(tmp_dir, tokenizer, quantization_method=quant)
-    candidates = [p for p in glob.glob(os.path.join(tmp_dir, "**", "*.gguf"), recursive=True) +
-                  glob.glob(tmp_dir + "*.gguf") + glob.glob("*.gguf") if quant.lower() in p.lower()]
+    # Unsloth puede guardar en tmp_dir, en «tmp_dir_gguf» u otras variantes: buscar en todas.
+    found = set(glob.glob(tmp_dir + "*.gguf") + glob.glob("*.gguf"))
+    for folder in glob.glob(tmp_dir + "*"):
+        if os.path.isdir(folder):
+            found.update(glob.glob(os.path.join(folder, "**", "*.gguf"), recursive=True))
+    candidates = [p for p in found if quant.lower().replace("_", "") in os.path.basename(p).lower().replace("_", "")]
     if not candidates:
         raise SystemExit("No encontré el GGUF exportado en %s" % tmp_dir)
     shutil.copyfile(max(candidates, key=os.path.getmtime), final + ".part")
