@@ -1,0 +1,264 @@
+"""Panel de chat y orquestación del ciclo modelo → validación → confirmación → ejecución."""
+
+import html
+import json
+
+from qgis.core import Qgis, QgsMessageLog
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QKeySequence
+from qgis.PyQt.QtWidgets import (
+    QDockWidget,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPlainTextEdit,
+    QPushButton,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
+
+try:  # Qt5
+    from qgis.PyQt.QtWidgets import QShortcut
+except ImportError:  # Qt6
+    from qgis.PyQt.QtGui import QShortcut
+
+from ..core import settings
+from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent
+from ..core.schema import RESPONSE_SCHEMA
+from ..tools.registry import ToolError
+from .workers import ModelWorker
+
+LOG_TAG = "Copiloto"
+_RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica"}
+
+
+def _log(msg, level=None):
+    QgsMessageLog.logMessage(msg, LOG_TAG, level if level is not None else Qgis.Info)
+
+
+class ChatDock(QDockWidget):
+    def __init__(self, iface, tools, open_settings, parent=None):
+        super().__init__("Copiloto", parent)
+        self.setObjectName("CopilotoChatDock")
+        self.iface = iface
+        self.tools = tools
+        self.open_settings = open_settings
+        reg = tools.registry
+        self.agent = Agent(reg.names(), reg.risk_of, reg.describe_all())
+        self.provider = settings.make_provider()
+        self._generation = 0
+        self._worker = None
+        self._pending = None
+        self._build_ui()
+        self.refresh_status()
+
+    # ------------------------------------------------------------------ UI
+    def _build_ui(self):
+        body = QWidget()
+        lay = QVBoxLayout(body)
+
+        top = QHBoxLayout()
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        top.addWidget(self.status, 1)
+        btn_new = QPushButton("Nueva")
+        btn_new.setToolTip("Nueva conversación (borra el historial)")
+        btn_new.clicked.connect(self.new_conversation)
+        btn_cfg = QPushButton("Modelo…")
+        btn_cfg.setToolTip("Configurar o descargar el modelo local")
+        btn_cfg.clicked.connect(self.open_settings)
+        top.addWidget(btn_new)
+        top.addWidget(btn_cfg)
+        lay.addLayout(top)
+
+        self.view = QTextBrowser()
+        self.view.setOpenExternalLinks(True)
+        lay.addWidget(self.view, 1)
+
+        self.confirm = QFrame()
+        self.confirm.setFrameShape(getattr(QFrame, "StyledPanel", None) or QFrame.Shape.StyledPanel)
+        cl = QHBoxLayout(self.confirm)
+        cl.addWidget(QLabel("¿Ejecutar el plan?"), 1)
+        b_ok = QPushButton("Ejecutar")
+        b_ok.clicked.connect(self._confirm_plan)
+        b_no = QPushButton("Cancelar")
+        b_no.clicked.connect(self._reject_plan)
+        cl.addWidget(b_ok)
+        cl.addWidget(b_no)
+        self.confirm.hide()
+        lay.addWidget(self.confirm)
+
+        bottom = QHBoxLayout()
+        self.input = QPlainTextEdit()
+        self.input.setPlaceholderText("Ej.: pinta México de verde  (Ctrl+Enter para enviar)")
+        self.input.setMaximumHeight(70)
+        bottom.addWidget(self.input, 1)
+        self.btn_send = QPushButton("Enviar")
+        self.btn_send.clicked.connect(self._on_send_clicked)
+        bottom.addWidget(self.btn_send)
+        lay.addLayout(bottom)
+        QShortcut(QKeySequence("Ctrl+Return"), self.input, activated=self._on_send_clicked)
+
+        self.setWidget(body)
+        self._append_html("<i>Hola, soy Copiloto. Pídeme cosas como «pinta México de verde», "
+                          "«¿qué capas hay?» o «acércate a Jalisco». Los cambios se muestran antes "
+                          "de aplicarse y puedes pedir «deshaz».</i>")
+
+    def _append_html(self, fragment):
+        self.view.append(fragment)
+        bar = self.view.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def _say(self, who, text, color):
+        body = html.escape(text).replace("\n", "<br>")
+        self._append_html('<p><b style="color:%s">%s:</b> %s</p>' % (color, who, body))
+
+    def _note(self, text, color="#777"):
+        self._append_html('<p style="color:%s; margin-left:12px">%s</p>'
+                          % (color, html.escape(text).replace("\n", "<br>")))
+
+    def _set_busy(self, busy, label=None):
+        self.btn_send.setText("Detener" if busy else "Enviar")
+        if busy:
+            self.status.setText(label or "Pensando…")
+        else:
+            self.refresh_status()
+
+    @property
+    def busy(self):
+        return self._worker is not None or self._pending is not None
+
+    # ------------------------------------------------------------ acciones
+    def refresh_status(self):
+        ok, msg = self.provider.status()
+        self.status.setText(("● " if ok else "○ ") + msg)
+        self.status.setStyleSheet("color: %s" % ("#2e7d32" if ok else "#c62828"))
+
+    def reload_provider(self):
+        self.provider = settings.make_provider()
+        self.refresh_status()
+
+    def new_conversation(self):
+        self._generation += 1
+        self._worker = None
+        self._pending = None
+        self.confirm.hide()
+        self.agent.reset()
+        self.view.clear()
+        self._set_busy(False)
+        self._note("Nueva conversación.")
+
+    def _on_send_clicked(self):
+        if self._worker is not None:  # botón "Detener"
+            self._generation += 1
+            self._worker = None
+            self._note("Detenido.")
+            self._set_busy(False)
+            return
+        if self._pending is not None:
+            self._note("Primero confirma o cancela el plan pendiente.", "#c62828")
+            return
+        text = self.input.toPlainText().strip()
+        if not text:
+            return
+        self.input.clear()
+        self._say("Tú", text, "#1565c0")
+        ok, msg = self.provider.status()
+        if not ok:
+            self._note("No puedo responder: %s Pulsa «Modelo…» para configurarlo." % msg, "#c62828")
+            return
+        self.agent.start_turn(text)
+        self._ask_model()
+
+    # --------------------------------------------------------- ciclo modelo
+    def _ask_model(self):
+        try:
+            context = self.tools.project_context()
+        except Exception as exc:  # noqa: BLE001
+            context = "(no se pudo leer el proyecto: %s)" % exc
+        messages = self.agent.build_request(context)
+        self._generation += 1
+        worker = ModelWorker(self._generation, self.provider, messages, RESPONSE_SCHEMA, self)
+        worker.done.connect(self._on_model_output)
+        worker.failed.connect(self._on_model_failed)
+        worker.finished.connect(worker.deleteLater)
+        self._worker = worker
+        self._set_busy(True)
+        worker.start()
+
+    def _on_model_failed(self, generation, error):
+        if generation != self._generation:
+            return
+        self._worker = None
+        self._set_busy(False)
+        _log("Error del modelo: %s" % error, Qgis.Warning)
+        self._note("Error del modelo: %s" % error, "#c62828")
+
+    def _on_model_output(self, generation, text):
+        if generation != self._generation:
+            return  # respuesta de una petición detenida
+        self._worker = None
+        _log("Modelo → %s" % text)
+        decision = self.agent.on_model_output(text)
+        if decision.kind == RETRY:
+            _log("Respuesta mal formada, reintentando: %s" % decision.message, Qgis.Warning)
+            self._ask_model()
+        elif decision.kind in (ASK, ANSWER):
+            self._set_busy(False)
+            self._say("Copiloto", decision.message, "#2e7d32")
+        elif decision.kind == ERROR:
+            self._set_busy(False)
+            self._note(decision.message, "#c62828")
+        elif decision.kind == AUTO:
+            if decision.message:
+                self._note(decision.message)
+            self._run_steps(decision.steps)
+        elif decision.kind == CONFIRM:
+            self._show_plan(decision)
+
+    # ------------------------------------------------------------- plan
+    def _describe_step(self, step):
+        risk = _RISK_LABEL.get(self.tools.registry.risk_of(step.tool), "?")
+        args = json.dumps(step.args, ensure_ascii=False)
+        return "• %s %s  [%s]" % (step.tool, args, risk)
+
+    def _show_plan(self, decision):
+        self._pending = decision.steps
+        lines = [decision.message or "Plan propuesto:"] + [self._describe_step(s) for s in decision.steps]
+        self._say("Copiloto", "\n".join(lines), "#2e7d32")
+        self.confirm.show()
+        self.status.setText("Esperando confirmación…")
+
+    def _confirm_plan(self):
+        steps, self._pending = self._pending, None
+        self.confirm.hide()
+        if steps:
+            self._run_steps(steps)
+
+    def _reject_plan(self):
+        self._pending = None
+        self.confirm.hide()
+        self.agent.record_cancelled()
+        self._note("Plan cancelado; no se cambió nada.")
+        self._set_busy(False)
+
+    def _run_steps(self, steps):
+        results = []
+        for step in steps:
+            try:
+                result = self.tools.registry.execute(step.tool, step.args)
+                results.append({"tool": step.tool, "ok": True, "result": result})
+                msg = result.get("message") if isinstance(result, dict) else None
+                self._note("✓ %s%s" % (step.tool, ": " + msg if msg else ""), "#2e7d32")
+            except ToolError as exc:
+                results.append({"tool": step.tool, "ok": False, "error": str(exc)})
+                self._note("✗ %s: %s" % (step.tool, exc), "#c62828")
+                break
+            except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
+                _log("Fallo en %s: %r" % (step.tool, exc), Qgis.Critical)
+                results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
+                self._note("✗ %s: error interno (%s)" % (step.tool, exc), "#c62828")
+                break
+        self.agent.record_results(results)
+        self._ask_model()
