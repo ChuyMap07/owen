@@ -195,6 +195,18 @@ class Project:
         names = rng.sample(LAYOUT_NAMES, n_layouts)
         self.layouts = [Layout(rng, n) for n in names]
         self.map_crs = rng.choice([l.crs for l in self.layers] or ["EPSG:4326"])
+        self.active = rng.choice(self.layers) if self.layers and rng.random() < 0.7 else None
+        n_views = rng.choice([1, 1, 1, 2, 3])
+        view_names = ["Mapa principal"] + rng.sample(["Mapa 2", "Mapa 3", "Vista norte", "Detalle", "Ubicación"],
+                                                     n_views - 1)
+        self.views = []
+        for i, name in enumerate(view_names):
+            visible = [l.name for l in self.layers if rng.random() < 0.7] or [l.name for l in self.layers[:1]]
+            self.views.append({"name": name, "active": False, "main": i == 0, "crs": self.map_crs,
+                               "scale": rng.choice([50000, 250000, 1000000, 4000000, 20000000]),
+                               "theme": None, "visible_layers": visible})
+        if self.views:
+            rng.choice(self.views)["active"] = True
 
     def vector(self, kind=None):
         layers = [l for l in self.layers if isinstance(l, Layer)]
@@ -211,6 +223,12 @@ class Project:
 
     def context(self):
         lines = ["SRC del mapa: %s" % self.map_crs]
+        if len(self.views) > 1:
+            lines.append("Lienzos (vistas de mapa): " + ", ".join(
+                "'%s'%s (%d capas visibles)" % (v["name"], " [ACTIVO]" if v["active"] else "", len(v["visible_layers"]))
+                for v in self.views))
+        if self.active is not None:
+            lines.append("Capa activa: %s [id=%s]" % (self.active.name, self.active.id))
         if not self.layers:
             lines.append("El proyecto no tiene capas.")
         lines += [l.describe() for l in self.layers]

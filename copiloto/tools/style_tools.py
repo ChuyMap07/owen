@@ -35,6 +35,19 @@ def _ramp(name):
     raise ToolError("No existe la rampa '%s'. Algunas: %s" % (name, ", ".join(names[:25])))
 
 
+def _qualitative(count, soft=True):
+    """Rampa de colores bien distintos: cualitativa de QGIS si existe; si no, aleatoria suave."""
+    style = QgsStyle.defaultStyle()
+    names = style.colorRampNames()
+    for name in (("Pastel1", "Set3", "Pastel2") if soft and count <= 9 else ("Set3", "Paired", "Set2")):
+        if name in names:
+            return style.colorRamp(name), name
+    from qgis.core import QgsLimitedRandomColorRamp
+    if soft:
+        return QgsLimitedRandomColorRamp(max(count, 1), 0, 359, 35, 80, 210, 245), "pastel aleatoria"
+    return QgsLimitedRandomColorRamp(max(count, 1), 0, 359, 60, 160, 170, 240), "aleatoria"
+
+
 def _color(value, what="color"):
     c = parse_color(value)
     if not c:
@@ -134,7 +147,10 @@ def register(qtools):
             _apply_symbol_props(base, lyr.geometryType(), stroke=stroke_color)
         cats = QgsCategorizedSymbolRenderer.createCategories(values, base, lyr, field)
         renderer = QgsCategorizedSymbolRenderer(field, cats)
-        color_ramp, ramp_name = _ramp(ramp)
+        if ramp:
+            color_ramp, ramp_name = _ramp(ramp)
+        else:  # rampa cualitativa: colores bien distintos (nada de 239 tonos de azul)
+            color_ramp, ramp_name = _qualitative(len(values), soft=len(values) <= 12)
         renderer.updateColorRamp(color_ramp)
         remember(lyr)
         lyr.setRenderer(renderer)
@@ -272,6 +288,64 @@ def register(qtools):
         qtools._refresh(lyr)
         return {"message": "Ráster '%s' con rampa %s (%.2f a %.2f)." % (lyr.name(), ramp_name,
                                                                        stats.minimumValue, stats.maximumValue)}
+
+    @reg.tool("auto_style",
+              "Da a una capa un estilo bonito y legible automáticamente: colores suaves, bordes finos, color por "
+              "región/continente si existe ese campo y etiquetas con el nombre si no son demasiadas.",
+              [Param("layer", "string", "capa vectorial (o 'capa activa')"),
+               Param("labels", "boolean", "añadir etiquetas con el nombre", required=False, default=True)],
+              risk=RISK_EDIT)
+    def auto_style(layer, labels=True):
+        lyr = qtools.resolve_layer(layer, vector=True)
+        names = lyr.fields().names()
+        lower = {normalize(n): n for n in names}
+        group = next((lower[k] for k in ("continent", "region_un", "subregion", "region", "zona", "continente",
+                                         "tipo", "nivel", "clase") if k in lower), None)
+        label_field = next((lower[k] for k in ("name", "nombre", "nomgeo", "nom_ent", "nom_mun", "admin",
+                                               "name_es", "nom") if k in lower), None)
+        remember(lyr)
+        geom = lyr.geometryType()
+        gname = str(geom).lower()
+        is_poly = "polygon" in gname or getattr(geom, "value", geom) == 2
+        is_line = "line" in gname or getattr(geom, "value", geom) == 1
+        idx = lyr.fields().indexOf(group) if group else -1
+        values = sorted(lyr.uniqueValues(idx), key=str) if idx >= 0 else []
+        if group and 1 < len(values) <= 15:
+            base = QgsSymbol.defaultSymbol(geom)
+            _apply_symbol_props(base, geom, stroke="blanco" if is_poly else None, stroke_width=0.2 if is_poly else None)
+            cats = QgsCategorizedSymbolRenderer.createCategories(values, base, lyr, group)
+            renderer = QgsCategorizedSymbolRenderer(group, cats)
+            renderer.updateColorRamp(_qualitative(len(values))[0])
+            desc = "colores suaves por %s (%d grupos)" % (group, len(values))
+        else:
+            symbol = QgsSymbol.defaultSymbol(geom)
+            if is_poly:
+                _apply_symbol_props(symbol, geom, fill="#a7d3c0", stroke="#ffffff", stroke_width=0.25)
+            elif is_line:
+                _apply_symbol_props(symbol, geom, fill="#2b8cbe", size=0.6)
+            else:
+                _apply_symbol_props(symbol, geom, fill="#0f766e", stroke="#ffffff", stroke_width=0.4, size=2.6)
+            renderer = QgsSingleSymbolRenderer(symbol)
+            desc = "relleno suave con bordes finos" if is_poly else "color sobrio"
+        lyr.setRenderer(renderer)
+        lyr.setOpacity(1.0)
+        if labels and label_field and lyr.featureCount() <= 400:
+            settings = QgsPalLayerSettings()
+            settings.fieldName = label_field
+            fmt = QgsTextFormat()
+            fmt.setSize(7)
+            fmt.setColor(QColor("#334155"))
+            buf = QgsTextBufferSettings()
+            buf.setEnabled(True)
+            buf.setSize(0.7)
+            buf.setColor(QColor("white"))
+            fmt.setBuffer(buf)
+            settings.setFormat(fmt)
+            lyr.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+            lyr.setLabelsEnabled(True)
+            desc += " y etiquetas con %s" % label_field
+        qtools._refresh(lyr)
+        return {"message": "Estilo aplicado a '%s': %s." % (lyr.name(), desc)}
 
     @reg.tool("list_color_ramps", "Lista las rampas de color disponibles.")
     def list_color_ramps():

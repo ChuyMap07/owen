@@ -956,7 +956,116 @@ def t_tool_error(rng):
     return conv
 
 
+def t_views(rng):
+    proj = Project(rng)
+    if len(proj.views) < 2 and rng.random() < 0.7:
+        return None
+    conv = Conv(proj, "views", rng)
+    kind = rng.choice(["all", "active", "layers"])
+    text = {"all": ["¿qué lienzos tengo?", "puedes diferenciar mis %d lienzos?" % len(proj.views),
+                    "lista mis vistas de mapa"],
+            "active": ["¿cómo se llama mi lienzo activo?", "¿en qué lienzo estoy?", "¿cuál es el lienzo activo?"],
+            "layers": ["¿qué capas tengo en mi lienzo activo?", "qué capas se ven en este lienzo"]}[kind]
+    conv.user(vary(rng.choice(text), rng))
+    conv.assistant("tools", "Reviso los lienzos abiertos.", [{"tool": "list_map_views", "args": {}}])
+    conv.results(("list_map_views", True, {"views": proj.views}))
+    active = next(v for v in proj.views if v["active"])
+    if kind == "all":
+        lines = ["- %s%s: %s · escala 1:%s" % (v["name"], " (activo)" if v["active"] else "",
+                                              ", ".join(v["visible_layers"]) or "sin capas visibles",
+                                              fmt_num(v["scale"])) for v in proj.views]
+        conv.assistant("answer", "Tienes %d lienzo(s):\n%s" % (len(proj.views), "\n".join(lines)))
+    elif kind == "active":
+        conv.assistant("answer", "Tu lienzo activo es «%s» (escala 1:%s, %s)." % (
+            active["name"], fmt_num(active["scale"]), active["crs"]))
+    else:
+        conv.assistant("answer", "En tu lienzo activo «%s» se ven: %s." % (
+            active["name"], ", ".join(active["visible_layers"]) or "ninguna capa"))
+    return conv
+
+
+def t_active_layer(rng):
+    """Peticiones sobre «mi capa» / «esta capa» / «la capa de este lienzo»."""
+    proj = Project(rng)
+    if proj.active is None or not isinstance(proj.active, Layer):
+        return None
+    lyr = proj.active
+    conv = Conv(proj, "active_layer", rng)
+    ref = rng.choice(["mi capa", "esta capa", "la capa activa", "la capa de este lienzo", "la capa que tengo"])
+    kind = rng.choice(["centroids", "buffer", "pretty", "zoom", "dissolve"])
+    if kind == "buffer" and lyr.geographic:
+        kind = "centroids"
+    if kind == "centroids":
+        conv.user(vary(rng.choice(["saca los centroides a %s", "calcula los centroides de %s"]) % ref, rng))
+        steps = [{"tool": "run_processing", "args": {"algorithm": "native:centroids",
+                                                     "parameters": {"INPUT": lyr.id}, "output_name": "Centroides"}}]
+        done = "Creé la capa temporal 'Centroides' a partir de '%s'." % lyr.name
+    elif kind == "dissolve":
+        conv.user(vary("disuelve %s" % ref, rng))
+        steps = [{"tool": "run_processing", "args": {"algorithm": "native:dissolve",
+                                                     "parameters": {"INPUT": lyr.id}, "output_name": "Disuelta"}}]
+        done = "Creé la capa temporal 'Disuelta' a partir de '%s'." % lyr.name
+    elif kind == "buffer":
+        km = rng.choice([1, 5, 10, 50])
+        text = rng.choice(["créale un búfer a {r} de {k} km", "haz un buffer de {k} km a {r}",
+                           "área de influencia de {k} km para {r}"]).format(r=ref, k=km)
+        conv.user(vary(text, rng))
+        steps = [{"tool": "run_processing", "args": {"algorithm": "native:buffer", "parameters": {
+            "INPUT": lyr.id, "DISTANCE": km * 1000}, "output_name": "Buffer %d km" % km}}]
+        done = "Creé la capa temporal 'Buffer %d km' sobre '%s'." % (km, lyr.name)
+    elif kind == "pretty":
+        conv.user(vary(rng.choice(["ponle una simbología bonita a %s", "dale un buen diseño a %s",
+                                   "haz que %s se vea bien"]) % ref, rng))
+        steps = [{"tool": "auto_style", "args": {"layer": lyr.id}}]
+        done = "Le di a '%s' un estilo cuidado." % lyr.name
+    else:
+        conv.user(vary("haz zoom a %s" % ref, rng))
+        steps = [{"tool": "zoom_to_layer", "args": {"layer": lyr.id}}]
+        done = "El mapa muestra toda la capa '%s'." % lyr.name
+    conv.assistant("tools", "Trabajo sobre la capa activa '%s'." % lyr.name, steps)
+    conv.results(*[(st["tool"], True, {"message": "ok"}) for st in steps])
+    conv.assistant("answer", done)
+    return conv
+
+
+def t_basemap_grid_pretty(rng):
+    proj = Project(rng, layouts=rng.choice([0, 1, 1]))
+    conv = Conv(proj, "basemap_grid", rng)
+    kind = rng.choice(["basemap", "basemap", "grid", "pretty"])
+    if kind == "basemap":
+        word, key = rng.choice([("un mapa mundial de QuickMapServices", "mapa mundial"),
+                                ("OpenStreetMap", "openstreetmap"), ("un mapa base satelital", "satelite"),
+                                ("una imagen de satélite de fondo", "satelite"), ("un mapa base claro", "claro"),
+                                ("un mapa topográfico de fondo", "topografico")])
+        conv.user(vary(rng.choice(["carga %s", "agrega %s", "pon %s"]) % word, rng))
+        conv.assistant("tools", "Añado el mapa base al fondo.", [{"tool": "add_basemap", "args": {"name": key}}])
+        conv.results(("add_basemap", True, {"message": "Añadí el mapa base '%s' al fondo." % key}))
+        conv.assistant("answer", "Listo: añadí el mapa base «%s» al fondo (necesita Internet para verse)." % key)
+    elif kind == "grid":
+        conv.user(vary(rng.choice(["ponle una cuadrícula al mapa del layout", "agrega una cuadrícula de coordenadas "
+                                   "con buen diseño", "quiero una retícula en el mapa"]), rng))
+        if not proj.layouts:
+            conv.assistant("tools", "No hay layouts: creo uno tamaño carta y le agrego la cuadrícula.",
+                           [{"tool": "create_layout", "args": {"name": "Mapa", "size": "carta"}},
+                            {"tool": "add_map_grid", "args": {}}])
+            conv.results(("create_layout", True, {"message": "ok"}), ("add_map_grid", True, {"message": "ok"}))
+        else:
+            conv.assistant("tools", "Añado la cuadrícula al mapa del layout.", [{"tool": "add_map_grid", "args": {}}])
+            conv.results(("add_map_grid", True, {"message": "Cuadrícula con marco cebra añadida."}))
+        conv.assistant("answer", "Listo: el mapa del layout tiene una cuadrícula de coordenadas con marco cebra.")
+    else:
+        layer = rng.choice(proj.vector())
+        conv.user(vary(rng.choice(["asígnale una simbología bonita a %s", "ponle un buen diseño a %s"]) %
+                       layer_mention(layer, rng), rng))
+        conv.assistant("tools", "Aplico un estilo cuidado a '%s'." % layer.name,
+                       [{"tool": "auto_style", "args": {"layer": layer.id}}])
+        conv.results(("auto_style", True, {"message": "Estilo aplicado a '%s'." % layer.name}))
+        conv.assistant("answer", "Listo: '%s' tiene colores suaves, bordes finos y etiquetas." % layer.name)
+    return conv
+
+
 TEMPLATES = [
+    (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
     (lambda r: t_entity(r, "paint"), 14), (lambda r: t_entity(r, "zoom"), 5), (lambda r: t_entity(r, "select"), 5),
     (lambda r: t_entity(r, "filter"), 4), (lambda r: t_entity(r, "extract"), 6), (t_not_found, 3),
     (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 5), (t_categorized, 5), (t_graduated, 6),

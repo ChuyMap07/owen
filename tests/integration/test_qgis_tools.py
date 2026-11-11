@@ -17,7 +17,7 @@ try:
     from qgis.core import (QgsApplication, QgsFeature, QgsField, QgsGeometry, QgsPrintLayout, QgsProject,
                            QgsVectorLayer)
     from qgis.gui import QgsMapCanvas
-    from qgis.PyQt.QtCore import QVariant
+    from qgis.PyQt.QtCore import Qt, QVariant
     HAVE_QGIS = True
 except ImportError:  # pragma: no cover
     HAVE_QGIS = False
@@ -44,8 +44,10 @@ class FakeIface:
     def mapCanvas(self):
         return self.canvas
 
+    active = None
+
     def activeLayer(self):
-        return None
+        return self.active
 
     def layerTreeView(self):
         raise AttributeError("sin interfaz")
@@ -235,6 +237,58 @@ class QgisToolsTest(unittest.TestCase):
             self.assertEqual(saved[name]["description"], tool.description,
                              "%s cambió: ejecuta training/export_tool_specs.py" % name)
             self.assertEqual([p["name"] for p in saved[name]["params"]], [p.name for p in tool.params])
+
+    def test_v11_views_active_layer_style_grid_basemap(self):
+        from qgis.PyQt.QtWidgets import QDockWidget, QMainWindow
+        from qgis.gui import QgsMapCanvas
+        # Un segundo lienzo dentro de un panel, como hacen las vistas 2D o MultiMap.
+        win = QMainWindow()
+        dock = QDockWidget("Mapa 2", win)
+        extra = QgsMapCanvas()
+        dock.setWidget(extra)
+        win.addDockWidget(Qt.RightDockWidgetArea, dock)
+        win.show()
+        self.iface.canvas.show()
+        views = self.run_tool("list_map_views")["views"]
+        names = [v["name"] for v in views]
+        self.assertIn("Mapa principal", names)
+        self.assertIn("Mapa 2", names)
+        self.run_tool("rename_map_view", view="Mapa 2", new_name="Norte")
+        self.assertEqual(dock.windowTitle(), "Norte")
+        with self.assertRaises(Exception):
+            self.run_tool("rename_map_view", view="principal", new_name="X")
+        self.assertIn("Lienzos", self.tools.project_context())
+        # «capa activa»
+        self.iface.active = self.layer
+        r = self.run_tool("run_processing", name="native:centroids", inputs={"INPUT": "capa activa"})
+        self.assertTrue(r["layers"])
+        self.assertIn("Capa activa: Estados de Mexico [id=", self.tools.project_context())
+        # estilo automático: por región (3 grupos) y etiquetas con el nombre
+        r = self.run_tool("auto_style", layer="mi capa")
+        self.assertEqual(type(self.layer.renderer()).__name__, "QgsCategorizedSymbolRenderer")
+        self.assertTrue(self.layer.labelsEnabled())
+        self.assertIn("REGION", r["message"])
+        # cuadrícula con intervalo automático
+        self.run_tool("create_layout", name="Mapa", size="carta")
+        r = self.run_tool("add_map_grid")
+        self.assertGreater(r["interval"], 0)
+        # mapas base: sinónimos y QuickMapServices
+        n0 = len(QgsProject.instance().mapLayers())
+        self.run_tool("add_basemap", name="mapa mundial")
+        self.assertEqual(len(QgsProject.instance().mapLayers()), n0 + 1)
+        from qgis.core import QgsApplication
+        qms = os.path.join(QgsApplication.qgisSettingsDirPath(), "python", "plugins", "quick_map_services",
+                           "data_sources", "prueba_qms")
+        os.makedirs(qms, exist_ok=True)
+        with open(os.path.join(qms, "metadata.ini"), "w") as fh:
+            fh.write("[general]\nid = prueba_qms\ntype = TMS\n[ui]\nalias = Mapa Prueba QMS\n"
+                     "[tms]\nurl = https://example.com/{z}/{x}/{y}.png\n")
+        self.assertIn("qms: Mapa Prueba QMS", self.run_tool("list_basemaps")["basemaps"])
+        self.run_tool("add_basemap", name="mapa prueba qms")
+        self.assertTrue(any(l.name() == "Mapa Prueba Qms" for l in QgsProject.instance().mapLayers().values()))
+        import shutil
+        shutil.rmtree(os.path.dirname(qms))
+        win.close()
 
     def test_code_tool_disabled_by_default(self):
         from copiloto.tools.registry import ToolError

@@ -1048,7 +1048,7 @@
  },
  {
   "name": "add_map_grid",
-  "description": "Añade una cuadrícula de coordenadas al mapa del layout.",
+  "description": "Añade al mapa del layout una cuadrícula de coordenadas con buen diseño (marco cebra, coordenadas afuera, líneas finas). El intervalo se calcula solo si no lo indicas.",
   "risk": "edit",
   "params": [
    {
@@ -1063,7 +1063,7 @@
     "name": "interval",
     "type": "number",
     "description": "intervalo en unidades del mapa (grados o metros)",
-    "required": true,
+    "required": false,
     "default": null,
     "enum": null
    },
@@ -1073,6 +1073,14 @@
     "description": "id del mapa",
     "required": false,
     "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "lineas | cruces | sin_lineas (sólo marco)",
+    "required": false,
+    "default": "lineas",
     "enum": null
    },
    {
@@ -1485,6 +1493,29 @@
   ]
  },
  {
+  "name": "auto_style",
+  "description": "Da a una capa un estilo bonito y legible automáticamente: colores suaves, bordes finos, color por región/continente si existe ese campo y etiquetas con el nombre si no son demasiadas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial (o 'capa activa')",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "boolean",
+    "description": "añadir etiquetas con el nombre",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_color_ramps",
   "description": "Lista las rampas de color disponibles.",
   "risk": "read",
@@ -1567,8 +1598,23 @@
   ]
  },
  {
+  "name": "list_basemaps",
+  "description": "Lista los mapas base disponibles (integrados y de QuickMapServices si está instalado).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "contains",
+    "type": "string",
+    "description": "filtrar por texto",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "add_basemap",
-  "description": "Añade un mapa base en línea (requiere Internet): openstreetmap, esri satelite, esri topografico.",
+  "description": "Añade un mapa base en línea al fondo (requiere Internet). Integrados: openstreetmap, esri satelite, esri topografico, esri calles, carto claro, carto oscuro; también los de QuickMapServices (usa list_basemaps). Sinónimos: mapa mundial, satélite, topográfico, claro, oscuro.",
   "risk": "edit",
   "params": [
    {
@@ -1705,6 +1751,58 @@
     "name": "output_name",
     "type": "string",
     "description": "nombre de la capa resultante",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_map_views",
+  "description": "Lista los lienzos (vistas de mapa) abiertos: nombre, cuál está activo, SRC, escala, tema y capas visibles.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "rename_map_view",
+  "description": "Cambia el nombre (título) de un lienzo / vista de mapa extra.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nuevo nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "view",
+    "type": "string",
+    "description": "nombre del lienzo (por defecto el activo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_map_view_scale",
+  "description": "Cambia la escala de un lienzo (p. ej. 50000 para 1:50,000).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "denominador de escala",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "view",
+    "type": "string",
+    "description": "nombre del lienzo (por defecto el activo)",
     "required": false,
     "default": null,
     "enum": null

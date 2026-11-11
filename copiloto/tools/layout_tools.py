@@ -282,7 +282,19 @@ def register(qtools):
         map_item = QgsLayoutItemMap(lay)
         map_item.attemptMove(QgsLayoutPoint(m, m, _mm()))
         map_item.attemptResize(QgsLayoutSize(w - 2 * m, h - 2 * m, _mm()))
-        map_item.setExtent(qtools.iface.mapCanvas().extent())
+        extent = qtools.active_canvas().extent()
+        if extent.isEmpty() or not extent.isFinite():
+            from qgis.core import QgsCoordinateTransform
+            extent = None
+            for lyr in QgsProject.instance().mapLayers().values():
+                xf = QgsCoordinateTransform(lyr.crs(), QgsProject.instance().crs(), QgsProject.instance())
+                bb = xf.transformBoundingBox(lyr.extent())
+                if extent is None:
+                    extent = bb
+                else:
+                    extent.combineExtentWith(bb)
+        if extent is not None and not extent.isEmpty():
+            map_item.setExtent(extent)
         lay.addLayoutItem(map_item)
         _manager().addLayout(lay)
         qtools._push_undo("layout '%s'" % name, lambda: _manager().removeLayout(lay))
@@ -377,7 +389,7 @@ def register(qtools):
             xf = QgsCoordinateTransform(lyr.crs(), QgsProject.instance().crs(), QgsProject.instance())
             item.zoomToExtent(xf.transformBoundingBox(lyr.extent()))
         else:
-            item.zoomToExtent(qtools.iface.mapCanvas().extent())
+            item.zoomToExtent(qtools.active_canvas().extent())
         _add_item(qtools, lay, item, "mapa")
         return {"message": "Añadí un mapa (%.0f x %.0f mm) a '%s'." % (w, h, lay.name()), "item": item.id()}
 
@@ -397,7 +409,7 @@ def register(qtools):
             xf = QgsCoordinateTransform(lyr.crs(), mp.crs(), QgsProject.instance())
             mp.zoomToExtent(xf.transformBoundingBox(lyr.extent()))
         elif from_canvas:
-            mp.zoomToExtent(qtools.iface.mapCanvas().extent())
+            mp.zoomToExtent(qtools.active_canvas().extent())
         if scale:
             mp.setScale(float(scale))
         mp.refresh()
@@ -531,21 +543,79 @@ def register(qtools):
         _add_item(qtools, lay, pic, "imagen")
         return {"message": "Añadí la imagen a '%s'." % lay.name()}
 
-    @reg.tool("add_map_grid", "Añade una cuadrícula de coordenadas al mapa del layout.",
-              [lay_param, Param("interval", "number", "intervalo en unidades del mapa (grados o metros)"),
+    @reg.tool("add_map_grid",
+              "Añade al mapa del layout una cuadrícula de coordenadas con buen diseño (marco cebra, coordenadas "
+              "afuera, líneas finas). El intervalo se calcula solo si no lo indicas.",
+              [lay_param, Param("interval", "number", "intervalo en unidades del mapa (grados o metros)",
+                                required=False),
                Param("item", "string", "id del mapa", required=False),
+               Param("style", "string", "lineas | cruces | sin_lineas (sólo marco)", required=False,
+                     default="lineas"),
                Param("annotations", "boolean", "mostrar coordenadas", required=False, default=True)], risk=RISK_EDIT)
-    def add_map_grid(interval, layout=None, item=None, annotations=True):
+    def add_map_grid(interval=None, layout=None, item=None, style="lineas", annotations=True):
+        from qgis.core import QgsTextFormat
+        from qgis.PyQt.QtGui import QColor, QFont
+        from ..core.paper import nice_interval
+
+        def enum(group, name):
+            value = getattr(QgsLayoutItemMapGrid, name, None)
+            return value if value is not None else getattr(getattr(QgsLayoutItemMapGrid, group), name)
+
         lay = resolve_layout(layout)
         mp = _map_of(lay, item)
+        ext = mp.extent()
+        geographic = mp.crs().isGeographic()
+        if not interval:
+            interval = nice_interval(min(ext.width(), ext.height()), 4)
+            if interval == 1.0 and not geographic and not ext.isEmpty():
+                interval = nice_interval(max(ext.width(), ext.height()), 4)
         grid = QgsLayoutItemMapGrid("Cuadrícula", mp)
         grid.setIntervalX(float(interval))
         grid.setIntervalY(float(interval))
+        st = normalize(style or "lineas")
+        if "cruz" in st:
+            grid.setStyle(enum("GridStyle", "Cross"))
+            grid.setCrossLength(2.0)
+        elif "sin" in st or "marco" in st:
+            grid.setStyle(enum("GridStyle", "FrameAnnotationsOnly"))
+        else:
+            grid.setStyle(enum("GridStyle", "Solid"))
+        try:
+            grid.setGridLineColor(QColor(80, 80, 80, 110))
+            grid.setGridLineWidth(0.15)
+        except AttributeError:
+            pass
+        grid.setFrameStyle(enum("FrameStyle", "Zebra"))
+        grid.setFrameWidth(1.6)
         grid.setAnnotationEnabled(bool(annotations))
+        if annotations:
+            grid.setAnnotationFormat(enum("AnnotationFormat", "DegreeMinute" if geographic else "Decimal"))
+            grid.setAnnotationPrecision(0)
+            grid.setAnnotationFrameDistance(1.2)
+            fmt = QgsTextFormat()
+            font = QFont()
+            font.setPointSizeF(6.5)
+            fmt.setFont(font)
+            fmt.setSize(6.5)
+            fmt.setColor(QColor(60, 60, 60))
+            try:
+                grid.setAnnotationTextFormat(fmt)
+            except AttributeError:
+                grid.setAnnotationFont(font)
+            # Coordenadas verticales en los lados izquierdo y derecho (como en la cartografía impresa).
+            try:
+                vertical = enum("AnnotationDirection", "Vertical")
+                for border in ("Left", "Right"):
+                    grid.setAnnotationDirection(vertical, enum("BorderSide", border))
+            except AttributeError:
+                pass
         mp.grids().addGrid(grid)
         mp.refresh()
+        lay.refresh()
         qtools._push_undo("cuadrícula", lambda: (mp.grids().removeGrid(grid.id()), mp.refresh()))
-        return {"message": "Cuadrícula cada %g añadida al mapa." % float(interval)}
+        unit = "°" if geographic else " m"
+        return {"message": "Cuadrícula cada %g%s con marco cebra y coordenadas en el mapa de '%s'."
+                           % (float(interval), unit, lay.name()), "interval": float(interval)}
 
     @reg.tool("move_layout_item", "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…).",
               [Param("item", "string", "id o tipo: mapa, leyenda, escala, norte, título"), lay_param,

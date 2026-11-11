@@ -5,15 +5,59 @@ Si un plan contradice la petición, se devuelve el motivo y el modelo lo corrige
 
 import re
 
-from .text import normalize
+from .text import normalize, similarity
 
 _WHOLE_LAYER = re.compile(r"\b(?:capa|capas|todo|toda|todos|todas|completa|completo)\b")
 
 
-def check_steps(request, steps):
+_UNDO = re.compile(r"\b(?:deshaz|deshacer|deshazlo|revierte|revertir|regresa|vuelve atras|como estaba|undo)\b")
+_ACTIVE_REFS = ("activa", "capa activa", "la capa activa", "mi capa", "esta capa", "la capa", "capa actual",
+                "la capa seleccionada", "capa de este lienzo", "la capa de este lienzo", "este lienzo")
+_LAYER_LINE = re.compile(r"^- (?P<name>.+?) \[id=(?P<id>[^\]]+)\]", re.M)
+_LAYER_KEYS = ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "extent_layer")
+# palabra en la petición -> fragmento esperado en el id del algoritmo
+_ALGO_HINTS = [(r"centroide", "centroid"), (r"buffer|bufer|influencia", "buffer"), (r"disuel|disolv", "dissolve"),
+               (r"recort|\bclip\b", "clip"), (r"repar|corrig", "fix"), (r"reproyect", "reproject"),
+               (r"interse", "intersect"), (r"envolvente|convex", "convexhull")]
+
+
+def _layer_exists(ref, context):
+    if not isinstance(ref, str) or not context:
+        return True
+    norm = normalize(ref)
+    if norm in _ACTIVE_REFS:
+        return True
+    layers = [(m.group("name"), m.group("id")) for m in _LAYER_LINE.finditer(context)]
+    if not layers:
+        return True  # contexto sin lista de capas: no podemos comprobar
+    for name, lid in layers:
+        if ref == lid or norm == normalize(name) or similarity(ref, name) >= 0.75:
+            return True
+    return False
+
+
+def check_steps(request, steps, context=None):
     """Devuelve un mensaje de corrección o None si el plan es razonable."""
     req = normalize(request)
     for step in steps:
+        if step.tool == "undo_last_change" and not _UNDO.search(req):
+            return ("El usuario no pidió deshacer nada. Responde a su petición actual: «%s»." % request)
+        refs = [step.args.get(k) for k in _LAYER_KEYS if k in step.args]
+        params = step.args.get("parameters")
+        if isinstance(params, dict):
+            refs += [params.get(k) for k in _LAYER_KEYS if k in params]
+        for ref in refs:
+            if not _layer_exists(ref, context):
+                names = ", ".join("'%s' [id=%s]" % (m.group("name"), m.group("id"))
+                                  for m in _LAYER_LINE.finditer(context or ""))
+                return ("La capa '%s' no existe en este proyecto (no copies ejemplos). Capas reales: %s. "
+                        "Usa el id de la capa correcta o «capa activa»." % (ref, names))
+        if step.tool == "run_processing":
+            alg = normalize(str(step.args.get("algorithm") or step.args.get("name") or ""))
+            for word, expected in _ALGO_HINTS:
+                if re.search(word, req) and expected not in alg and alg:
+                    return ("El usuario pidió «%s», pero el plan ejecuta %s. Usa el algoritmo que corresponde "
+                            "a la petición actual." % (request, alg))
         if step.tool == "set_layer_color" and not _WHOLE_LAYER.search(req):
             return ("set_layer_color pinta TODA la capa, pero el usuario pidió un lugar o entidad concreta. "
                     "Usa find_features para localizarla y luego color_features con field y values.")

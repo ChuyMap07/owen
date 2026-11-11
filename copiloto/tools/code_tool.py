@@ -39,7 +39,7 @@ def register(qtools):
         from qgis.core import QgsProject
         namespace = {name: getattr(qcore, name) for name in dir(qcore) if name.startswith("Qgs") or name == "Qgis"}
         namespace.update({"iface": qtools.iface, "project": QgsProject.instance(),
-                          "canvas": qtools.iface.mapCanvas(), "processing": processing, "__name__": "copiloto_code"})
+                          "canvas": qtools.active_canvas(), "processing": processing, "__name__": "copiloto_code"})
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
@@ -48,7 +48,7 @@ def register(qtools):
             tb = traceback.format_exc(limit=3)
             raise ToolError("El código falló:\n%s" % tb[-MAX_OUTPUT:])
         finally:
-            qtools.iface.mapCanvas().refresh()
+            qtools.active_canvas().refresh()
         text = out.getvalue()
         return {"message": "Código ejecutado: %s" % explanation,
                 "output": text[-MAX_OUTPUT:] if text else "(sin salida)"}

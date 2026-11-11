@@ -17,7 +17,7 @@ ALIASES = {
     "ledger": "doble carta", "11x17": "doble carta",
 }
 
-LANDSCAPE = ("horizontal", "apaisada", "apaisado", "landscape", "paisaje", "acostada", "acostado")
+LANDSCAPE = ("horizontal", "orizontal", "horisontal", "apaisada", "apaisado", "landscape", "paisaje", "acostada", "acostado")
 PORTRAIT = ("vertical", "portrait", "retrato", "parada", "parado")
 
 
@@ -104,3 +104,16 @@ def anchor_position(page_w, page_h, item_w, item_h, anchor, margin=10.0):
     x = margin + fx * (page_w - 2 * margin - item_w)
     y = margin + fy * (page_h - 2 * margin - item_h)
     return round(max(0.0, x), 2), round(max(0.0, y), 2)
+
+
+def nice_interval(span, lines=4):
+    """Intervalo «redondo» (1, 2, 2.5, 5 x 10^n) para unas `lines` divisiones de `span`."""
+    import math
+    if not span or not math.isfinite(span) or span <= 0:
+        return 1.0
+    raw = span / float(lines)
+    mag = 10 ** math.floor(math.log10(raw))
+    for factor in (1, 2, 2.5, 5, 10):
+        if raw <= factor * mag:
+            return float(factor * mag)
+    return float(10 * mag)

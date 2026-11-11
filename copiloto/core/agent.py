@@ -76,6 +76,7 @@ class Agent:
         return " ".join(reversed(out))
 
     def build_request(self, context_text, examples_text=""):
+        self._context = context_text
         tools = self.tools_description
         if callable(tools):
             tools = tools(self.recent_requests())
@@ -109,7 +110,7 @@ class Agent:
         if resp.action == "answer":
             return Decision(ANSWER, resp.message)
 
-        problem = check_steps(self.current_request(), resp.steps)
+        problem = check_steps(self.current_request(), resp.steps, getattr(self, "_context", None))
         if problem:
             self._retries += 1
             if self._retries > self.max_retries:

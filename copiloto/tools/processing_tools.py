@@ -115,7 +115,9 @@ def register(qtools):
               [Param("algorithm", "string", "id del algoritmo"),
                Param("parameters", "object", "parámetros {NOMBRE: valor}"),
                Param("output_name", "string", "nombre de la capa resultante", required=False)],
-              risk=RISK_EDIT)
+              risk=RISK_EDIT, aliases={"name": "algorithm", "id": "algorithm", "alg": "algorithm",
+                                       "inputs": "parameters", "params": "parameters", "args": "parameters",
+                                       "output": "output_name"})
     def run_processing(algorithm, parameters, output_name=None):
         import processing
         alg = _registry().algorithmById(algorithm)

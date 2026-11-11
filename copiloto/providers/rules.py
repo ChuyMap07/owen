@@ -44,7 +44,8 @@ _PATTERNS = [
     ("layer_color", re.compile(r"\b(?:pinta|colorea|cambia el color de)\s+(?:toda\s+)?la capa\s+(?P<layer>.+?)"
                                r"(?:\s+(?:de|en|a))?\s+(?:color\s+)?" + _COLOR + _END)),
     ("extract", re.compile(r"\bselecciona(?:r)?\s+" + _ART + r"(?P<what>.+?)\s+y\s+(?:luego\s+|despues\s+)?"
-                           r"(?:crea|creame|haz|hazme|genera|generame|exporta|extrae|saca|sacame)\b.*\bcapa\b")),
+                           r"(?:crea|creame|haz|hazme|hazla|hazlo|genera|generame|exporta|extrae|saca|sacame|"
+                           r"sacala|ponla|ponlo|pasala|conviertela|guardala|mandala)\b.*\bcapa\b")),
     ("extract", re.compile(r"\b(?:crea|creame|haz|hazme|genera|generame|exporta|extrae|saca|sacame)\s+"
                            r"(?:una\s+)?(?:nueva\s+)?capa\s+(?:nueva\s+)?(?:solo\s+|solamente\s+|unicamente\s+)?"
                            r"(?:con|de|para)\s+" + _ART + r"(?P<what>.+?)" + _END)),
@@ -74,7 +75,7 @@ _TAIL = re.compile(r"[,;]?\s*(?:y\s+)?(?:manten|mantener|conserva|conservar|deja
 _COMPLEX = re.compile(r",|;|\b(?:y|luego|despues|ademas|tambien|pero)\s+(?:%s)\b|\b(?:donde|cuyo|cuya|mayor|menor|"
                       r"mas de|menos de|entre|que tengan|que tenga)\b" % _VERBS)
 
-_LAYOUT_WORDS = re.compile(r"\b(?:layout|layouts|diseno|composicion|composiciones|lienzo|hoja|pagina|lamina|plancha|"
+_LAYOUT_WORDS = re.compile(r"\b(?:layout|layouts|diseno|composicion|composiciones|hoja|pagina|lamina|plancha|"
                            r"guias?|lineas? guias?)\b")
 _PAPER = re.compile(r"\b(?P<paper>%s)\b" % "|".join(
     re.escape(k) for k in sorted(set(ALIASES) | set(PAPER_SIZES), key=len, reverse=True)))
@@ -102,7 +103,7 @@ def _layout_intent(n):
                 edges = [e for e, words in _EDGE_WORDS.items() if any(w in n for w in words)]
                 if edges:
                     groups["edges"] = edges
-    if re.search(r"\b(?:crea|creame|nuevo|nueva|haz|hazme|genera)\b.*\b(?:layout|diseno|composicion|lienzo)\b", n):
+    if re.search(r"\b(?:crea|creame|nuevo|nueva|haz|hazme|genera)\b.*\b(?:layout|diseno|composicion)\b", n):
         groups["create"] = True
     elif re.search(r"\b(?:abre|abreme|abrir|muestrame|ensename)\b.*\b(?:layout|diseno|composicion)\b", n):
         groups["open"] = True
@@ -124,7 +125,7 @@ def _rename_intent(text, n):
     if not m:
         return None
     quoted = _QUOTED.findall(text)
-    kind = "layer" if m.group("kind") == "capa" else "project" if m.group("kind") == "proyecto" else "layout"
+    kind = {"capa": "layer", "proyecto": "project", "lienzo": "view"}.get(m.group("kind"), "layout")
     if len(quoted) >= 2:
         return {"kind": kind, "old": quoted[0], "new": quoted[-1]}
     nm = _NEW_NAME.search(text)
@@ -163,12 +164,87 @@ def _elements_intent(text, n):
     return groups
 
 
+
+# ----------------------------------------------------------- intenciones con capa activa
+_ACTIVE = re.compile(r"\b(?:mi capa|esta capa|(?:la )?capa activa|capa actual|(?:la )?capa (?:que tengo|seleccionada)|"
+                     r"(?:la )?capa de(?:l)? (?:este|mi) lienzo|este lienzo)\b")
+_FILLER = re.compile(r"\b(?:por favor|porfa|oye|owen|gracias|crea(?:le|me)?|haz(?:le|me)?|genera(?:le|me)?|"
+                     r"saca(?:le|me)?|calcula(?:le|me)?|aplica(?:le)?|obten|obtener|quiero|necesito|puedes|podrias|"
+                     r"un|una|unos|unas|el|la|los|las|lo|de|del|a|al|en|para|sobre|alrededor|que|tengo|capa|capas|"
+                     r"mi|mis|esta|este|con|todo|todos|todas|cada|uno|y|me)\b")
+_BUFFER_WORD = re.compile(r"\b(?:buffers?|bufers?|bufer|area de influencia|zona de influencia|zona buffer)\b")
+_DIST = re.compile(r"(?P<dist>\d+(?:[.,]\d+)?)\s*(?P<unit>kilometros?|kms?|metros?|mts?|m)\b")
+_GEOPROC = [
+    (re.compile(r"\bcentroides?\b|\bcentro de cada\b|\bpunto (?:al|en el) centro\b"), "native:centroids", "Centroides"),
+    (re.compile(r"\b(?:disuelve|disolver|disolucion|une todos|unir todos|fusiona todos)\b"), "native:dissolve", "Disolver"),
+    (re.compile(r"\b(?:repara|reparar|corrige|corregir)\b.*\bgeometria"), "native:fixgeometries", "Reparar geometrías"),
+    (re.compile(r"\b(?:envolvente convexa|convex hull)\b"), "native:convexhull", "Envolvente convexa"),
+]
+_VIEWS = re.compile(r"\b(?:lienzos?|vistas? de mapa|vistas? del mapa|canvas)\b")
+_BASEMAP = re.compile(r"\b(?:mapa base|mapas base|basemap|quick ?map ?services?|quickmapservices|qms|openstreetmap|osm|"
+                      r"satelit\w*|ortofoto|mapa mundial|mapa del mundo|google maps|esri|carto)\b")
+_LOAD = re.compile(r"\b(?:carga|cargar|cargame|agrega|anade|abre|pon|ponme|trae|muestra|quiero)\b")
+_PRETTY = re.compile(r"\b(?:bonit\w*|lind\w*|atractiv\w*|profesional|buen diseno|buen estilo|mejor diseno|"
+                     r"que se vea bien|se vea mejor|elegante|estetic\w*)\b")
+_GRID = re.compile(r"\b(?:cuadricula|reticula|grid|malla de coordenadas|cuadro de coordenadas|coordenadas al mapa)\b")
+
+
+def _layer_phrase(n, *strip):
+    """Capa a la que se refiere la petición: 'capa activa' o el texto que queda al quitar el resto."""
+    if _ACTIVE.search(n):
+        return "capa activa"
+    rest = n
+    for rx in strip:
+        rest = rx.sub(" ", rest)
+    rest = re.sub(r"\b\w+(?:ale|ele|nle|zle)\b", " ", rest)  # imperativos: asígnale, ponle, hazle
+    rest = _FILLER.sub(" ", rest)
+    rest = re.sub(r"[^\w ]", " ", rest)
+    rest = " ".join(rest.split())
+    return rest or "capa activa"
+
+
+def _special_intent(text, n):
+    if _BUFFER_WORD.search(n):
+        d = _DIST.search(n)
+        if d:
+            return "buffer", {"dist": d.group("dist"), "unit": d.group("unit"),
+                              "layer": _layer_phrase(n, _BUFFER_WORD, _DIST)}
+    for rx, alg, label in _GEOPROC:
+        if rx.search(n) and not _COMPLEX.search(n):
+            return "geoproc", {"algorithm": alg, "label": label, "layer": _layer_phrase(n, rx)}
+    if _VIEWS.search(n) and not re.search(r"\b(?:renombra|nombre a|llamarse|se llame)\b.*\ba\b", n):
+        which = "active" if re.search(r"\b(?:activo|actual|este|estoy)\b", n) else "all"
+        return "views", {"which": which, "layers": bool(re.search(r"\bcapas?\b", n))}
+    if _GRID.search(n):
+        return "grid", {"style": "cruces" if "cruz" in n else "lineas"}
+    if _BASEMAP.search(n) and (_LOAD.search(n) or n.startswith(("mapa base", "basemap"))):
+        name = "openstreetmap"
+        for word, key in (("satelit", "satelite"), ("ortofoto", "satelite"), ("topograf", "topografico"),
+                          ("relieve", "topografico"), ("calles", "calles"), ("oscuro", "oscuro"), ("claro", "claro"),
+                          ("gris", "claro"), ("mapa mundial", "mapa mundial"), ("mapa del mundo", "mapa mundial")):
+            if word in n:
+                name = key
+                break
+        return "basemap", {"name": name}
+    if _PRETTY.search(n) and re.search(r"\b(?:simbolog\w*|estilo|diseno|colores|capa|mapa)\b", n):
+        return "pretty", {"layer": _layer_phrase(n, _PRETTY, re.compile(
+            r"\b(?:simbolog\w*|estilo|diseno|colores|asign\w*|dale|ponle|pon|bien)\b"))}
+    if re.search(r"\b(?:carga|cargar|cargame|trae|traeme)\b", n) and re.search(r"\bcapas?\b", n):
+        path = re.search(r"([a-zA-Z]:[\\/][^\s]+|/[^\s]+\.(?:shp|gpkg|geojson|json|kml|tif|tiff|csv))", text)
+        return "load", {"path": path.group(1) if path else None,
+                        "plugin": bool(re.search(r"\bcomplemento|plugin\b", n))}
+    return None
+
+
 def parse_intent(text):
     """Devuelve (intención, grupos) o (None, None) si ninguna regla aplica."""
     n = normalize(text)
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename
+    special = _special_intent(text, n)
+    if special:
+        return special
     m = _EXPORT.search(n)
     if m and not re.search(r"\bcapa\b", n):
         fmt = "png" if m.group("fmt") == "imagen" else m.group("fmt")
@@ -268,7 +344,39 @@ class RulesProvider(ModelProvider):
             return _dump("tools", "Quito el filtro.", [{"tool": "clear_layer_filter", "args": {"layer": g["layer"]}}])
         if intent == "layout":
             return self._layout_steps(g)
+        if intent == "views":
+            return _dump("tools", "Reviso los lienzos abiertos.", [{"tool": "list_map_views", "args": {}}])
+        if intent == "geoproc":
+            return _dump("tools", "Calcularé %s de '%s'; el resultado será una capa temporal nueva."
+                         % (g["label"].lower(), g["layer"]),
+                         [{"tool": "run_processing", "args": {"algorithm": g["algorithm"],
+                                                               "parameters": {"INPUT": g["layer"]},
+                                                               "output_name": g["label"]}}])
+        if intent == "grid":
+            args = {} if g["style"] == "lineas" else {"style": g["style"]}
+            return _dump("tools", "Añado una cuadrícula de coordenadas con marco al mapa del layout.",
+                         [{"tool": "add_map_grid", "args": args}])
+        if intent == "basemap":
+            return _dump("tools", "Añado el mapa base «%s» al fondo." % g["name"],
+                         [{"tool": "add_basemap", "args": {"name": g["name"]}}])
+        if intent == "pretty":
+            return _dump("tools", "Le doy un estilo cuidado a '%s'." % g["layer"],
+                         [{"tool": "auto_style", "args": {"layer": g["layer"]}}])
+        if intent == "load":
+            if g.get("path"):
+                return _dump("tools", "Cargo el archivo.", [{"tool": "add_layer_from_file",
+                                                            "args": {"path": g["path"]}}])
+            extra = (" Owen no puede manejar otros complementos por dentro; ábrelo y carga la capa desde él, "
+                     "o dime la ruta del archivo.") if g.get("plugin") else ""
+            return _dump("ask", "¿De dónde cargo la capa? Puedo abrir un archivo (dime su ruta, p. ej. "
+                                "C:/datos/estados.shp) o añadir un mapa base (OpenStreetMap, satélite…)." + extra)
         if intent == "rename":
+            if g["kind"] == "view":
+                args = {"new_name": g["new"]}
+                if g.get("old"):
+                    args["view"] = g["old"]
+                return _dump("tools", "Renombro el lienzo a «%s»." % g["new"],
+                             [{"tool": "rename_map_view", "args": args}])
             if g["kind"] == "layer":
                 if not g.get("old"):
                     return _dump("ask", "¿Qué capa quieres renombrar a «%s»?" % g["new"])
@@ -380,6 +488,23 @@ class RulesProvider(ModelProvider):
             lines = ["- %s (%s%s)" % (l["name"], l.get("type", ""),
                                       ", %s entidades" % l["features"] if "features" in l else "") for l in layers]
             return _dump("answer", "Capas del proyecto:\n" + "\n".join(lines))
+        if tool == "list_map_views":
+            views = data.get("views", [])
+            if not views:
+                return _dump("answer", "No encontré lienzos abiertos.")
+            active = next((v for v in views if v.get("active")), views[0])
+            def line(v):
+                layers = ", ".join(v.get("visible_layers") or []) or "sin capas visibles"
+                return "- %s%s: %s · escala 1:%s · %s" % (v["name"], " (activo)" if v.get("active") else "",
+                                                         layers, "{:,}".format(v.get("scale") or 0), v.get("crs"))
+            if g and g.get("which") == "active":
+                if g.get("layers"):
+                    return _dump("answer", "En tu lienzo activo «%s» hay: %s." % (
+                        active["name"], ", ".join(active.get("visible_layers") or []) or "ninguna capa visible"))
+                return _dump("answer", "Tu lienzo activo es «%s» (escala 1:%s, %s). Tienes %d lienzo(s) abiertos."
+                             % (active["name"], "{:,}".format(active.get("scale") or 0), active.get("crs"),
+                                len(views)))
+            return _dump("answer", "Tienes %d lienzo(s):\n%s" % (len(views), "\n".join(line(v) for v in views)))
         if tool == "inspect_layer":
             if intent == "count":
                 return _dump("answer", "La capa '%s' tiene %s entidades." % (data["name"], data.get("features", "?")))

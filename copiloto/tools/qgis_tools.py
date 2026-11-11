@@ -49,10 +49,12 @@ class QgisTools:
     def __init__(self, iface):
         self.iface = iface
         self._undo = []  # [(descripción, función de restauración)]
+        from .view_tools import CanvasTracker
+        self.canvases = CanvasTracker(iface)
         self.registry = ToolRegistry()
         self._register()
-        from . import code_tool, layer_tools, layout_tools, processing_tools, style_tools
-        for module in (layout_tools, style_tools, layer_tools, processing_tools, code_tool):
+        from . import code_tool, layer_tools, layout_tools, processing_tools, style_tools, view_tools
+        for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, code_tool):
             module.register(self)
 
         @self.registry.tool("describe_tools",
@@ -72,7 +74,17 @@ class QgisTools:
     def project(self):
         return QgsProject.instance()
 
+    ACTIVE_REFS = ("activa", "capa activa", "la capa activa", "mi capa", "esta capa", "la capa", "capa actual",
+                   "la capa seleccionada", "capa de este lienzo", "la capa de este lienzo", "este lienzo")
+
     def resolve_layer(self, ref, vector=False):
+        if normalize(ref) in self.ACTIVE_REFS:
+            active = self.iface.activeLayer()
+            if active is None:
+                raise ToolError("No hay una capa activa: selecciónala en el panel de capas o dime su nombre.")
+            if vector and not _is_vector(active):
+                raise ToolError("La capa activa '%s' no es vectorial." % active.name())
+            return active
         layers = list(self.project.mapLayers().values())
         if vector:
             layers = [l for l in layers if _is_vector(l)]
@@ -136,8 +148,11 @@ class QgisTools:
         except Exception:  # noqa: BLE001
             pass
 
+    def active_canvas(self):
+        return self.canvases.active()
+
     def _canvas_extent_for(self, layer, rect):
-        canvas = self.iface.mapCanvas()
+        canvas = self.active_canvas()
         xform = QgsCoordinateTransform(layer.crs(), canvas.mapSettings().destinationCrs(), self.project)
         rect = xform.transformBoundingBox(rect)
         if rect.width() == 0 and rect.height() == 0:
@@ -150,11 +165,15 @@ class QgisTools:
     # ---------------------------------------------------------- contexto
     def project_context(self, max_layers=30, max_fields=25):
         lines = []
-        canvas = self.iface.mapCanvas()
+        canvas = self.active_canvas()
         lines.append("SRC del mapa: %s" % canvas.mapSettings().destinationCrs().authid())
+        from .view_tools import views_context
+        views = views_context(self.canvases)
+        if views and len(self.canvases.canvases()) > 1:
+            lines.append(views)
         active = self.iface.activeLayer()
         if active:
-            lines.append("Capa activa: %s" % active.name())
+            lines.append("Capa activa: %s [id=%s]" % (active.name(), active.id()))
         layers = list(self.project.mapLayers().values())
         if not layers:
             lines.append("El proyecto no tiene capas.")

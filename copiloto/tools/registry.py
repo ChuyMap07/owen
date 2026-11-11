@@ -37,12 +37,13 @@ class Param:
 
 
 class Tool:
-    def __init__(self, name, description, params, risk, func):
+    def __init__(self, name, description, params, risk, func, aliases=None):
         self.name = name
         self.description = description
         self.params = params
         self.risk = risk
         self.func = func
+        self.aliases = aliases or {}
 
     def validate(self, args):
         """Valida y completa argumentos. Lanza ToolError con mensaje legible."""
@@ -50,10 +51,16 @@ class Tool:
             args = {}
         if not isinstance(args, dict):
             raise ToolError("Los argumentos de '%s' deben ser un objeto." % self.name)
+        if self.aliases:
+            args = dict(args)
+            for alias, real in self.aliases.items():
+                if alias in args and real not in args:
+                    args[real] = args.pop(alias)
         known = {p.name for p in self.params}
         unknown = sorted(set(args) - known)
         if unknown:
-            raise ToolError("Parámetros desconocidos para '%s': %s" % (self.name, ", ".join(unknown)))
+            raise ToolError("Parámetros desconocidos para '%s': %s. Usa sólo: %s"
+                            % (self.name, ", ".join(unknown), ", ".join(p.name for p in self.params)))
         clean = {}
         for p in self.params:
             if p.name not in args or args[p.name] in (None, ""):
@@ -97,10 +104,10 @@ class ToolRegistry:
         self._tools[tool.name] = tool
         return tool
 
-    def tool(self, name, description, params=(), risk=RISK_READ):
+    def tool(self, name, description, params=(), risk=RISK_READ, aliases=None):
         """Decorador para registrar funciones como herramientas."""
         def deco(func):
-            self.register(Tool(name, description, list(params), risk, func))
+            self.register(Tool(name, description, list(params), risk, func, aliases))
             return func
         return deco
 

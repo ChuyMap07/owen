@@ -91,7 +91,7 @@ class RulesV04Tests(unittest.TestCase):
         self.assertEqual(d.kind, ANSWER)
 
     def test_rename_lienzo_and_layer(self):
-        _d, calls = self.run_text("renombra el lienzo Mapa a Estados 2024")
+        _d, calls = self.run_text("renombra el layout Mapa a Estados 2024")
         self.assertEqual(calls, [("rename_layout", {"new_name": "Estados 2024", "layout": "mapa"})])
         _d, calls = self.run_text("renombra la capa estados de mexico a Estados")
         self.assertEqual(calls, [("rename_layer", {"layer": "estados de mexico", "new_name": "Estados"})])
