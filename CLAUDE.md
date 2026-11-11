@@ -13,14 +13,15 @@ programas externos; después de la descarga inicial funciona sin Internet.
 - Usa los complementos MultiMap, QuickMapServices, Índices INEGI y TerraLab.
 
 ## Estado actual (noviembre de 2026)
-- Rama de trabajo: `ccr-60722f93-lbwvk9` (todo está subido ahí; no hay PR todavía).
-- Complemento **v1.3.0**, que se genera con `python scripts/package.py` en `dist/`.
+- Ramas de trabajo: `ccr-60722f93-lbwvk9` (hasta v1.3.0) y `ccr-32925dc0-9kphc2` (desde v1.3.1, continúa la anterior). No hay PR todavía.
+- Complemento **v1.3.1**, que se genera con `python scripts/package.py` en `dist/`.
 - **68 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
 - **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
   SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
   del usuario, una vez descontadas las variantes válidas. El usuario lo instaló con «Desde archivo…».
 - **Pendiente inmediato:** el usuario va a entrenar la **v2** con `training/train_colab.ipynb`
-  (`VERSION='v2'`, carpeta de Drive `owen-entrenamiento-v2`) y el ZIP `dist/copiloto-entrenamiento.zip`.
+  (`VERSION='v2'`, carpeta de Drive `owen-entrenamiento-v2`) y el ZIP `dist/copiloto-entrenamiento.zip`; guía en
+  `docs/ENTRENAR_V2.md`. El GGUF se llamará `owen-1.7b-v2-Q4_K_M.gguf`.
   Después hay que comparar el autoexamen con v1 y, si mejora, añadir v2 al catálogo con
   `training/make_catalog_entry.py`.
 - Está planeado recibir **presentaciones de sus clases de cartografía** y convertir los ejercicios en reglas,
