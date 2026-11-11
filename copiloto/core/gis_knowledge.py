@@ -227,3 +227,29 @@ def assign_two_layers(text, layers, roles, alg):
         other = vectors[0] if vectors[1] is named_vec[0] else vectors[1]
         return {roles["main"]: named_vec[0]["id"], roles["other"]: other["id"]}
     return None
+
+
+# ------------------------------------------------------------------ papeles en un flujo de trabajo
+ROLE_HINTS = {
+    "basin": ("polygon", r"cuenca|subcuenca|microcuenca|area de estudio|zona de estudio|limite|poligono de estudio"),
+    "dem": ("raster", r"dem|mde|mdt|elevacion|altitud|srtm|cem|lidar|terreno|relieve"),
+    "rivers": ("line", r"rio|rios|hidro|drenaje|corriente|cauce|arroyo|red hidrografica|escurrimiento"),
+    "landuse": ("polygon", r"uso|usv|suelo|vegetacion|cobertura|serie|landuse|land cover"),
+    "localities": ("point", r"localidad|localidades|loc|poblad|asentamiento|comunidad|ciudad|pueblo"),
+}
+
+
+def find_role(layers, role):
+    """Devuelve la capa que cumple un papel (por nombre y geometría) o None si no está claro."""
+    kind, hint = ROLE_HINTS[role]
+    rx = re.compile(hint)
+    of_kind = [l for l in layers if l["kind"] == kind]
+    by_name = [l for l in of_kind if rx.search(normalize(l["name"]))]
+    if len(by_name) == 1:
+        return by_name[0]
+    if not by_name and len(of_kind) == 1 and role not in ("basin", "landuse"):
+        return of_kind[0]
+    if role == "basin" and not by_name:
+        polys = [l for l in of_kind if not re.search(ROLE_HINTS["landuse"][1], normalize(l["name"]))]
+        return polys[0] if len(polys) == 1 else None
+    return by_name[0] if by_name else None

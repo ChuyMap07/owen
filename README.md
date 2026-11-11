@@ -63,6 +63,23 @@ pero con un modelo pequeño.
 Todo lo que modifica el proyecto se confirma antes de ejecutarse, y casi todo se puede revertir pidiendo «deshaz».
 Processing nunca sobrescribe datos y bloquea los algoritmos que modifican fuentes en su lugar o usan la red.
 
+## Flujos de trabajo (v1.3)
+
+Owen entiende **listas de tareas** y arma un solo plan para confirmar. Por ejemplo:
+
+```
+Inspecciona todos los archivos. Comprueba sus sistemas de coordenadas. Organiza las capas en grupos.
+Calcula pendientes del terreno. Genera un sombreado del relieve. Calcula la densidad de drenaje.
+Calcula estadísticas de uso de suelo y vegetación dentro de la cuenca.
+Identifica las localidades próximas a la red hidrográfica. Genera mapas temáticos de los resultados.
+Guarda todos los productos en una estructura organizada de carpetas.
+```
+
+Identifica cada capa por su papel (cuenca, DEM, red hidrográfica, uso de suelo, localidades) a partir de su nombre y su
+geometría. Si falta alguna, pregunta. Los productos quedan en `Owen_resultados/<fecha>/` con las carpetas
+`vectores`, `raster`, `tablas` y `mapas`. Lo hacen el planificador `core/planner.py` y las herramientas de
+`tools/analysis_tools.py`. Hay una prueba de integración que ejecuta el flujo completo contra QGIS.
+
 ## Cómo funciona
 
 ```

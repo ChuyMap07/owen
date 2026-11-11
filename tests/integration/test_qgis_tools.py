@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from qgis.core import (QgsApplication, QgsFeature, QgsField, QgsGeometry, QgsPrintLayout, QgsProject,
+    from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsFeature, QgsField, QgsGeometry, QgsPrintLayout, QgsProject,
                            QgsVectorLayer)
     from qgis.gui import QgsMapCanvas
     from qgis.PyQt.QtCore import Qt, QVariant
@@ -365,3 +365,110 @@ class QgisToolsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_QGIS, "PyQGIS no disponible")
+class WatershedWorkflowTest(unittest.TestCase):
+    """Lista de tareas del usuario -> planificador -> 10 herramientas reales, de punta a punta."""
+
+    REQUEST = """Inspecciona todos los archivos.
+Comprueba sus sistemas de coordenadas.
+Organiza las capas en grupos.
+Calcula pendientes del terreno.
+Genera un sombreado del relieve.
+Calcula la densidad de drenaje.
+Calcula estadísticas de uso de suelo y vegetación dentro de la cuenca.
+Identifica las localidades próximas a la red hidrográfica.
+Genera mapas temáticos de los resultados.
+Guarda todos los productos en una estructura organizada de carpetas."""
+
+    def setUp(self):
+        from osgeo import gdal, osr
+        from qgis.core import QgsFeature, QgsGeometry, QgsRasterLayer, QgsVectorLayer
+        from copiloto.tools.qgis_tools import QgisTools
+        QgsProject.instance().clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        QgsProject.instance().setFileName(os.path.join(self.tmp.name, "cuenca.qgz"))
+        crs = "EPSG:6372"
+        # DEM 100x100 celdas de 100 m con una ladera
+        dem_path = os.path.join(self.tmp.name, "mde.tif")
+        ds = gdal.GetDriverByName("GTiff").Create(dem_path, 100, 100, 1, gdal.GDT_Float32)
+        ds.SetGeoTransform((2000000, 100, 0, 1010000, 0, -100))
+        srs = osr.SpatialReference()
+        srs.ImportFromEPSG(6372)
+        ds.SetProjection(srs.ExportToWkt())
+        band = ds.GetRasterBand(1)
+        import struct
+        band.WriteRaster(0, 0, 100, 100, b"".join(struct.pack("f", 1000 + x * 3 + y * 2) for y in range(100)
+                                                 for x in range(100)))
+        ds = None
+
+        def vlayer(geom, name, wkts, field=None, values=None):
+            lyr = QgsVectorLayer("%s?crs=%s%s" % (geom, crs, "&field=%s:string" % field if field else ""),
+                                 name, "memory")
+            feats = []
+            for i, wkt in enumerate(wkts):
+                f = QgsFeature(lyr.fields())
+                f.setGeometry(QgsGeometry.fromWkt(wkt))
+                if field:
+                    f.setAttributes([values[i]])
+                feats.append(f)
+            lyr.dataProvider().addFeatures(feats)
+            lyr.updateExtents()
+            return lyr
+
+        layers = [
+            vlayer("MultiPolygon", "Cuenca Rio Lerma",
+                   ["MULTIPOLYGON(((2001000 1001000, 2009000 1001000, 2009000 1009000, 2001000 1009000, 2001000 1001000)))"]),
+            vlayer("MultiLineString", "Red hidrografica",
+                   ["MULTILINESTRING((2000000 1005000, 2010000 1005000))",
+                    "MULTILINESTRING((2005000 1000000, 2005000 1010000))"]),
+            vlayer("MultiPolygon", "USV Serie VII",
+                   ["MULTIPOLYGON(((2000000 1000000, 2005000 1000000, 2005000 1010000, 2000000 1010000, 2000000 1000000)))",
+                    "MULTIPOLYGON(((2005000 1000000, 2010000 1000000, 2010000 1010000, 2005000 1010000, 2005000 1000000)))"],
+                   "DESCRIPCIO", ["Agricultura de temporal", "Bosque de pino"]),
+            vlayer("Point", "Localidades", ["POINT(2002000 1005200)", "POINT(2008000 1008000)", "POINT(2005300 1002000)"],
+                   "NOMBRE", ["San Juan", "La Loma", "El Puente"]),
+            QgsRasterLayer(dem_path, "MDE 15m"),
+        ]
+        for lyr in layers:
+            self.assertTrue(lyr.isValid(), lyr.name())
+            QgsProject.instance().addMapLayer(lyr)
+        QgsProject.instance().setCrs(QgsCoordinateReferenceSystem("EPSG:6372"))
+        self.iface = FakeIface()
+        self.tools = QgisTools(self.iface)
+
+    def tearDown(self):
+        QgsProject.instance().clear()
+        self.tmp.cleanup()
+
+    def test_full_workflow(self):
+        from copiloto.core.agent import CONFIRM, Agent
+        from copiloto.core.router import tools_text
+        from copiloto.providers.rules import RulesProvider
+        reg = self.tools.registry
+        agent = Agent(reg.names(), reg.risk_of, lambda req: tools_text(reg, req))
+        agent.start_turn(self.REQUEST)
+        decision = agent.on_model_output(RulesProvider().chat(agent.build_request(self.tools.project_context())))
+        self.assertEqual(decision.kind, CONFIRM)
+        self.assertEqual(len(decision.steps), 10)
+        results = {}
+        for step in decision.steps:
+            results[step.tool] = reg.execute(step.tool, step.args)
+        # Medición elipsoidal (más precisa que la plana del dato sintético): ±1 %
+        self.assertAlmostEqual(results["drainage_density"]["river_length_km"], 16.0, delta=0.2)
+        self.assertAlmostEqual(results["drainage_density"]["basin_area_km2"], 64.0, delta=0.8)
+        self.assertAlmostEqual(results["drainage_density"]["drainage_density_km_km2"], 0.25, delta=0.01)
+        cats = {c["categoria"]: c["porcentaje"] for c in results["landuse_stats"]["categories"]}
+        self.assertAlmostEqual(cats["Bosque de pino"], 50.0, places=1)
+        self.assertEqual(results["near_features"]["count"], 2)  # San Juan (200 m) y El Puente (300 m)
+        self.assertEqual(len(results["thematic_maps"]["layouts"]), 4)
+        groups = results["organize_layers"]["groups"]
+        self.assertIn("Resultados", groups)
+        self.assertIn("Ráster", groups)
+        folder = results["save_products"]["folder"]
+        self.assertTrue(folder.startswith(self.tmp.name))
+        for sub, ext in (("mapas", ".pdf"), ("raster", ".tif"), ("vectores", ".gpkg"), ("tablas", ".csv")):
+            files = os.listdir(os.path.join(folder, sub))
+            self.assertTrue(any(f.endswith(ext) for f in files), "%s vacío: %s" % (sub, files))
+        self.assertIn("warnings", results["crs_report"])

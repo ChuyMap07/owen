@@ -104,6 +104,19 @@ LAYER_TEMPLATES = {
     },
 }
 
+LAYER_TEMPLATES.update({
+    "cuenca": {"names": ["Cuenca Rio Lerma", "Subcuenca", "Cuenca de estudio", "microcuenca", "Area de estudio"],
+               "geometry": "MultiPolygon", "fields": {"name": ["NOMBRE", "CUENCA"], "key": ["ID"]},
+               "values": ["Río Lerma", "Río Balsas", "Río Pánuco"], "count": 1},
+    "usv": {"names": ["USV Serie VII", "Uso de suelo y vegetacion", "usv_250k", "Cobertura del suelo"],
+            "geometry": "MultiPolygon", "fields": {"type": ["DESCRIPCIO", "TIP_INFO", "USO"], "key": ["CVE_UNION"]},
+            "values": ["Agricultura de temporal", "Bosque de pino", "Pastizal inducido", "Selva baja caducifolia"],
+            "count": 4200},
+    "localidades": {"names": ["Localidades", "localidades_rurales", "Localidades 2020"], "geometry": "Point",
+                    "fields": {"name": ["NOMGEO", "NOM_LOC"], "pop": ["POBTOT"], "key": ["CVEGEO"]},
+                    "values": ["San Juan", "La Loma", "El Puente", "Santa Cruz"], "count": 850},
+})
+
 GEOGRAPHIC = ["EPSG:4326", "EPSG:4326", "EPSG:6365"]
 PROJECTED = ["EPSG:6372", "EPSG:6372", "EPSG:32614", "EPSG:32613", "EPSG:3857"]
 LAYOUT_NAMES = ["Mapa", "Layout 1", "Composición 1", "Mapa Final", "Lámina 1", "Diseño 1", "Mapa de ubicación"]

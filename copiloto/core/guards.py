@@ -60,7 +60,8 @@ def check_steps(request, steps, context=None):
             if alg and ":" not in alg:
                 return ("'%s' no es un id de algoritmo de Processing (tienen la forma proveedor:nombre, p. ej. "
                         "native:buffer). Búscalo con search_algorithms." % alg)
-            for word, expected in _ALGO_HINTS:
+            single = sum(1 for st in steps if st.tool == "run_processing") == 1 and len(steps) <= 2
+            for word, expected in (_ALGO_HINTS if single else []):
                 if re.search(word, req) and expected not in alg and alg:
                     return ("El usuario pidió «%s», pero el plan ejecuta %s. Usa el algoritmo que corresponde "
                             "a la petición actual." % (request, alg))

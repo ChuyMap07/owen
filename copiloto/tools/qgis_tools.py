@@ -49,12 +49,15 @@ class QgisTools:
     def __init__(self, iface):
         self.iface = iface
         self._undo = []  # [(descripción, función de restauración)]
+        self.result_ids = set()  # capas creadas por Owen (resultados)
         from .view_tools import CanvasTracker
         self.canvases = CanvasTracker(iface)
         self.registry = ToolRegistry()
         self._register()
-        from . import code_tool, layer_tools, layout_tools, processing_tools, style_tools, view_tools
-        for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, code_tool):
+        from . import (analysis_tools, code_tool, layer_tools, layout_tools, processing_tools, style_tools,
+                       view_tools)
+        for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, analysis_tools,
+                       code_tool):
             module.register(self)
 
         @self.registry.tool("describe_tools",
@@ -439,6 +442,7 @@ class QgisTools:
             except Exception:  # noqa: BLE001
                 pass
             self.project.addMapLayer(out)
+            self.mark_result(out)
             lid = out.id()
             self._push_undo("capa '%s'" % out.name(), lambda: self.project.removeMapLayer(lid))
             return {"message": "Creé la capa temporal '%s' con %d entidad(es); '%s' se mantiene igual."
@@ -452,6 +456,9 @@ class QgisTools:
             desc, restore = self._undo.pop()
             restore()
             return {"message": "Restaurado: %s." % desc}
+
+    def mark_result(self, layer):
+        self.result_ids.add(layer.id())
 
     def _push_undo(self, desc, restore):
         self._undo.append((desc, restore))

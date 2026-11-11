@@ -1208,6 +1208,55 @@ def t_select_export(rng):
     return conv
 
 
+WORKFLOW_TASKS = {
+    "inspect": ["Inspecciona todos los archivos", "Revisa todas las capas", "Analiza los insumos"],
+    "crs": ["Comprueba sus sistemas de coordenadas", "Revisa el SRC de cada capa", "Verifica las proyecciones"],
+    "organize": ["Organiza las capas en grupos", "Agrupa las capas por tipo"],
+    "slope": ["Calcula pendientes del terreno", "Genera un mapa de pendientes"],
+    "hillshade": ["Genera un sombreado del relieve", "Haz el hillshade del MDE"],
+    "drainage": ["Calcula la densidad de drenaje", "Obtén la densidad de drenaje de la cuenca"],
+    "landuse": ["Calcula estadísticas de uso de suelo y vegetación dentro de la cuenca",
+                "Saca la superficie de cada tipo de vegetación en la cuenca"],
+    "near": ["Identifica las localidades próximas a la red hidrográfica",
+             "Encuentra las localidades a menos de {d} m de los ríos"],
+    "thematic": ["Genera mapas temáticos de los resultados", "Haz mapas de los resultados"],
+    "save": ["Guarda todos los productos en una estructura organizada de carpetas",
+             "Exporta los resultados a carpetas ordenadas"],
+}
+
+
+def t_workflow(rng):
+    """Listas de tareas de análisis de cuenca: el plan completo sale del planificador (mismo que en ejecución)."""
+    from copiloto.core.planner import plan_tasks
+    kinds = ["cuenca", "rios", "usv", "localidades"]
+    if rng.random() < 0.15:
+        kinds.remove(rng.choice(["usv", "localidades"]))  # a veces falta una capa: debe preguntar
+    proj = Project(rng, kinds=kinds, raster=True, layouts=0)
+    order = list(WORKFLOW_TASKS)
+    chosen = [k for k in order if rng.random() < 0.65]
+    if len(chosen) < 3:
+        chosen = rng.sample(order, 4)
+        chosen.sort(key=order.index)
+    d = rng.choice([100, 250, 500, 1000])
+    lines = [rng.choice(WORKFLOW_TASKS[k]).format(d=d) + "." for k in chosen]
+    text = "\n".join(lines) if rng.random() < 0.7 else " ".join(lines)
+    plan = plan_tasks(text, proj.context())
+    if plan is None:
+        return None
+    conv = Conv(proj, "workflow", rng)
+    conv.user(text)
+    if plan["action"] == "ask":
+        conv.assistant("ask", plan["message"])
+        return conv
+    conv.assistant("tools", plan["message"], plan["steps"])
+    conv.results(*[(st["tool"], True, {"message": "%s ok" % st["tool"]}) for st in plan["steps"]])
+    conv.assistant("answer", "Listo: completé los %d pasos del flujo. Los productos quedaron en Owen_resultados, "
+                             "organizados en vectores, raster, tablas y mapas." % len(plan["steps"])
+                   if any(st["tool"] == "save_products" for st in plan["steps"]) else
+                   "Listo: completé los %d pasos del flujo." % len(plan["steps"]))
+    return conv
+
+
 TWO_LAYER = [
     # (frase, id, nombre, rol del polígono, rol del punto/segunda capa, parámetros extra)
     ("cuenta cuántas {pts} hay en cada {poly}", "native:countpointsinpolygon", "Contar puntos en polígono",
@@ -1243,7 +1292,7 @@ def t_two_layer(rng):
 
 
 TEMPLATES = [
-    (t_knowledge, 14), (t_select_export, 4), (t_two_layer, 5), (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
+    (t_workflow, 5), (t_knowledge, 14), (t_select_export, 4), (t_two_layer, 5), (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
     (lambda r: t_entity(r, "paint"), 14), (lambda r: t_entity(r, "zoom"), 5), (lambda r: t_entity(r, "select"), 5),
     (lambda r: t_entity(r, "filter"), 4), (lambda r: t_entity(r, "extract"), 6), (t_not_found, 3),
     (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 5), (t_categorized, 5), (t_graduated, 6),

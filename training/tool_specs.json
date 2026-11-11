@@ -1904,6 +1904,174 @@
   ]
  },
  {
+  "name": "crs_report",
+  "description": "Revisa el sistema de coordenadas de todas las capas y del proyecto: avisa de SRC mezclados, capas en grados (no aptas para medir) y capas sin SRC.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "organize_layers",
+  "description": "Organiza el panel de capas en grupos: por tipo (Resultados, Ráster, Polígonos, Líneas, Puntos, Mapas base) o con grupos indicados {grupo: [capas]}.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "groups",
+    "type": "object",
+    "description": "opcional {nombre_grupo: [capas]}",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "drainage_density",
+  "description": "Calcula la densidad de drenaje de una cuenca: longitud total de cauces dentro de la cuenca (km) entre su área (km²).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "rivers",
+    "type": "string",
+    "description": "capa de ríos / red hidrográfica (líneas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "basin",
+    "type": "string",
+    "description": "capa de la cuenca (polígono)",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "landuse_stats",
+  "description": "Estadísticas de uso de suelo y vegetación dentro de una cuenca: superficie (km²) y porcentaje por categoría. Crea una capa recortada y una tabla de resultados.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "landuse",
+    "type": "string",
+    "description": "capa de uso de suelo / vegetación (polígonos)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "basin",
+    "type": "string",
+    "description": "capa de la cuenca (polígono)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo de la categoría (se detecta si falta)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "near_features",
+  "description": "Identifica entidades (p. ej. localidades) a menos de cierta distancia de otra capa (p. ej. la red hidrográfica). Mide en metros, crea una capa con la distancia y las selecciona.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a evaluar (p. ej. localidades)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "near_layer",
+    "type": "string",
+    "description": "capa de referencia (p. ej. ríos)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "distance_m",
+    "type": "number",
+    "description": "distancia máxima en metros",
+    "required": false,
+    "default": 500,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "thematic_maps",
+  "description": "Crea un mapa temático (layout carta horizontal con título, mapa, leyenda, escala y norte) por cada capa indicada. Opcionalmente centra todos en la capa de contexto (p. ej. la cuenca).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas a cartografiar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "context_layer",
+    "type": "string",
+    "description": "capa de contexto y encuadre (p. ej. cuenca)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title_prefix",
+    "type": "string",
+    "description": "prefijo del título",
+    "required": false,
+    "default": "",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "save_products",
+  "description": "Guarda todos los productos en una estructura de carpetas: <carpeta>/Owen_resultados/<fecha>/ con vectores (GeoPackage), raster (GeoTIFF), tablas (CSV) y mapas (PDF de los layouts). Nunca sobrescribe.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta base (por defecto la del proyecto o Documentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_results",
+    "type": "boolean",
+    "description": "sólo capas temporales/resultados",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "export_maps",
+    "type": "boolean",
+    "description": "exportar los layouts a PDF",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "run_pyqgis",
   "description": "ÚLTIMO RECURSO si ninguna otra herramienta sirve: ejecuta código Python/PyQGIS en QGIS. Disponibles: iface, project (QgsProject), canvas, processing y todo qgis.core. Usa print() para devolver información. No borres ni sobrescribas archivos.",
   "risk": "code",

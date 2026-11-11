@@ -25,6 +25,8 @@ CATEGORIES = {
                "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
                "move_layout_item", "remove_layout_item", "export_layout"],
     "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
+    "analisis": ["crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+                 "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -56,6 +58,9 @@ KEYWORDS = {
                  "teselas", "malla", "grilla", "hexagon", "join", "unir", "spatial", "espacial", "area", "longitud",
                  "repara", "corrig", "geometr", "invalid", "envolvente", "convex", "aleatori", "centro de cada",
                  "bufer", "centroide"],
+    "analisis": ["cuenca", "drenaje", "uso de suelo", "vegetacion", "localidades", "proxim", "cercan", "tematic",
+                 "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
+                 "estadisticas de uso", "hidrograf", "flujo de trabajo"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
 }
 

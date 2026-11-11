@@ -98,7 +98,7 @@ def main():
     ap.add_argument("--epochs", type=float, default=1.0)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=16)
-    ap.add_argument("--max-seq", type=int, default=4096)
+    ap.add_argument("--max-seq", type=int, default=6144)
     ap.add_argument("--batch", type=int, default=2)
     ap.add_argument("--grad-accum", type=int, default=8)
     ap.add_argument("--eval", type=int, default=60, help="ejemplos de prueba a evaluar (0 = no evaluar)")

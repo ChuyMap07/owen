@@ -333,6 +333,10 @@ def parse_intent(text, context=None):
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename
+    from ..core.planner import plan_tasks
+    plan = plan_tasks(text, context) if context is not None else None
+    if plan:
+        return "workflow", plan
     special = _special_intent(text, n, context)
     if special:
         return special
@@ -446,6 +450,8 @@ class RulesProvider(ModelProvider):
             return _dump("tools", "Quito el filtro.", [{"tool": "clear_layer_filter", "args": {"layer": g["layer"]}}])
         if intent == "layout":
             return self._layout_steps(g)
+        if intent == "workflow":
+            return _dump(g["action"], g["message"], g["steps"] if g["action"] == "tools" else None)
         if intent == "views":
             return _dump("tools", "Reviso los lienzos abiertos.", [{"tool": "list_map_views", "args": {}}])
         if intent == "geoproc":

@@ -167,6 +167,7 @@ def register(qtools):
                     base = output_name or alg.displayName()
                     layer.setName(base if not created else "%s (%s)" % (base, key))
                     QgsProject.instance().addMapLayer(layer)
+                    qtools.mark_result(layer)
                     lid = layer.id()
                     qtools._push_undo("capa '%s'" % layer.name(),
                                       lambda lid=lid: QgsProject.instance().removeMapLayer(lid))
