@@ -27,6 +27,20 @@ argumentos. Por eso basta un modelo de 1–2 B parámetros. Además, la salida e
 Son estimaciones; hay que medirlas en el equipo real (fase 1 del plan). El motor se inicia solo la primera vez
 que el modelo hace falta y se cierra al salir de QGIS.
 
+## Conocimiento de QGIS (v1.2)
+
+`copiloto/core/gis_knowledge.py` es un diccionario con ~30 operaciones de geoprocesamiento: sinónimos en español,
+id del algoritmo, tipo (una capa, puntos, dos capas, fusión, ráster, recorte de ráster), parámetro numérico y
+**papel de cada capa** (p. ej. contar puntos: POINTS = capa de puntos, POLYGONS = capa de polígonos). Se usa en tres
+sitios a la vez:
+
+1. **Reglas**: con el contexto del proyecto asignan las capas y ejecutan sin modelo.
+2. **Búsqueda de algoritmos**: `search_algorithms` reconoce los sinónimos en español.
+3. **Entrenamiento**: la plantilla `t_knowledge` genera ejemplos de todas las operaciones.
+
+Añadir una operación nueva es agregar una línea al diccionario y una frase al generador. Una prueba de
+integración comprueba que cada algoritmo existe en QGIS y acepta los parámetros previstos.
+
 ## Cómo llegan modelos más listos sin reinstalar el complemento
 
 1. **Catálogo actualizable.** La lista de modelos está en `copiloto/resources/catalog.json`. El botón

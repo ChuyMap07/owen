@@ -1064,6 +1064,150 @@ def t_basemap_grid_pretty(rng):
     return conv
 
 
+KNOWLEDGE_PHRASES = {
+    "native:centroids": ["saca los centroides de {main}", "calcula el centro de cada polígono de {main}"],
+    "native:dissolve": ["disuelve {main}", "haz un solo polígono con {main}"],
+    "native:fixgeometries": ["repara las geometrías de {main}", "corrige las geometrías inválidas de {main}"],
+    "native:convexhull": ["envolvente convexa de {main}"],
+    "native:simplifygeometries": ["simplifica {main} con tolerancia de {n} m", "generaliza {main} a {n} metros"],
+    "native:smoothgeometry": ["suaviza las líneas de {main}", "suaviza {main}"],
+    "native:polygonstolines": ["convierte los polígonos de {main} en líneas", "saca los contornos de los polígonos de {main}"],
+    "native:multiparttosingleparts": ["separa las partes de {main}", "pasa {main} de multiparte a partes sencillas"],
+    "native:deleteduplicategeometries": ["elimina las geometrías duplicadas de {main}"],
+    "qgis:exportaddgeometrycolumns": ["calcula el área de {main}", "agrega área y perímetro a {main}",
+                                      "calcula la longitud de {main}"],
+    "native:boundingboxes": ["haz los rectángulos envolventes de {main}"],
+    "native:pointonsurface": ["genera un punto dentro de cada polígono de {main}"],
+    "native:randompointsinpolygons": ["genera {n} puntos aleatorios en {main}", "pon {n} puntos aleatorios dentro de {main}"],
+    "native:reprojectlayer": ["reproyecta {main} a EPSG:6372", "reproyecta {main} a UTM 14N"],
+    "qgis:voronoipolygons": ["haz polígonos de Thiessen de {main}", "genera polígonos de Voronoi con {main}"],
+    "native:delaunaytriangulation": ["haz una triangulación de Delaunay con {main}"],
+    "native:clip": ["recorta {main} con {other}", "quédate solo con {main} dentro de {other}"],
+    "native:difference": ["quita de {main} lo que cae dentro de {other}", "diferencia entre {main} y {other}"],
+    "native:intersection": ["intersecta {main} con {other}", "haz la intersección de {main} y {other}"],
+    "native:countpointsinpolygon": ["cuenta cuántas {main} hay en cada {other_word}",
+                                    "conteo de {main} por {other_word}"],
+    "native:joinattributesbylocation": ["agrega a cada punto de {main} los datos del {other_word} donde cae",
+                                        "une los atributos de {other} a {main}"],
+    "native:mergevectorlayers": ["fusiona las capas {main} y {other}", "combina las capas {main} y {other}"],
+    "native:slope": ["calcula la pendiente del {raster}", "saca un mapa de pendientes del {raster}"],
+    "native:hillshade": ["haz un sombreado del {raster}", "genera el relieve sombreado del {raster}"],
+    "native:aspect": ["calcula la orientación de laderas del {raster}"],
+    "gdal:contour": ["saca curvas de nivel cada {n} m del {raster}", "genera isolíneas cada {n} metros del {raster}"],
+    "native:ruggednessindex": ["calcula el índice de rugosidad del {raster}"],
+    "gdal:cliprasterbymasklayer": ["recorta el {raster} con {other}", "corta el {raster} con el contorno de {other}"],
+}
+
+
+def t_knowledge(rng):
+    """Una operación del diccionario de geoprocesamiento con sus capas reales del contexto."""
+    from copiloto.core import gis_knowledge as gk
+    alg, label, kind, _rx, num, roles = rng.choice(gk.ALGORITHMS)
+    phrases = KNOWLEDGE_PHRASES.get(alg)
+    if not phrases:
+        return None
+    if kind in ("raster", "mask"):
+        proj = Project(rng, kinds=[rng.choice(["estados", "municipios"])], raster=True)
+    elif alg in ("native:countpointsinpolygon", "native:joinattributesbylocation"):
+        proj = Project(rng, kinds=[rng.choice(["estados", "municipios"]), rng.choice(["escuelas", "hospitales"])])
+    elif kind == "points":
+        proj = Project(rng, kinds=[rng.choice(["escuelas", "hospitales"]), rng.choice(["estados", "rios"])])
+    elif kind in ("two", "merge"):
+        proj = Project(rng, kinds=rng.sample(["estados", "municipios", "escuelas", "rios", "carreteras"], 2))
+    else:
+        proj = Project(rng)
+    vectors = proj.vector()
+    raster = proj.raster()
+    polys = [l for l in vectors if l.geometry == "MultiPolygon"]
+    points = [l for l in vectors if l.geometry == "Point"]
+    say = lambda l: rng.choice([l.name, l.name.lower(), "la capa " + l.name.lower()])  # noqa: E731
+    params = {}
+    if kind in ("one", "points"):
+        pool = points if kind == "points" else (polys if "polygon" in alg or alg in (
+            "native:centroids", "native:dissolve", "native:randompointsinpolygons", "native:pointonsurface",
+            "native:boundingboxes") else vectors)
+        if not pool:
+            return None
+        main = rng.choice(pool)
+        params["INPUT"] = main.id
+        text = rng.choice(phrases).format(main=say(main), n="{n}")
+    elif alg in ("native:countpointsinpolygon", "native:joinattributesbylocation"):
+        if not points or not polys:
+            return None
+        pt, poly = points[0], polys[0]
+        other_word = {"estados": "estado", "municipios": "municipio"}.get(poly.kind, poly.name)
+        text = rng.choice(phrases).format(main=say(pt), other=say(poly), other_word=other_word)
+        params = {"POINTS": pt.id, "POLYGONS": poly.id, "FIELD": "NUM_PUNTOS"} \
+            if alg == "native:countpointsinpolygon" else {"INPUT": pt.id, "JOIN": poly.id}
+    elif kind in ("two", "merge"):
+        if len(vectors) < 2:
+            return None
+        main, other = vectors[0], vectors[1]
+        if alg in ("native:clip", "native:difference", "native:intersection") and other.geometry != "MultiPolygon":
+            main, other = other, main
+            if other.geometry != "MultiPolygon":
+                return None
+        text = rng.choice(phrases).format(main=say(main), other=say(other), n="{n}")
+        params = {"LAYERS": [main.id, other.id]} if kind == "merge" else {roles["main"]: main.id,
+                                                                          roles["other"]: other.id}
+    else:
+        if raster is None or (kind == "mask" and not polys):
+            return None
+        params["INPUT"] = raster.id
+        if kind == "mask":
+            params["MASK"] = polys[0].id
+        text = rng.choice(phrases).format(raster=raster.name, other=say(polys[0]) if polys else "", n="{n}")
+    conv = Conv(proj, "knowledge", rng)
+    if num:
+        pname, ptype = num
+        if ptype == "crs":
+            value = gk.numeric_value(text, "crs")
+        else:
+            value = rng.choice([5, 10, 20, 50, 100, 250, 500]) if ptype == "dist" else rng.choice([10, 50, 100, 500])
+            text = text.replace("{n}", str(value))
+        if value is None:
+            return None
+        params[pname] = value
+    conv.user(vary(text, rng))
+    conv.assistant("tools", "Ejecuto «%s»; el resultado será una capa temporal nueva." % label,
+                   [{"tool": "run_processing", "args": {"algorithm": alg, "parameters": params, "output_name": label}}])
+    conv.results(("run_processing", True, {"message": "Ejecuté %s. Capas nuevas: %s." % (label, label),
+                                           "layers": [label], "values": {}}))
+    conv.assistant("answer", "Listo: el resultado está en la capa temporal '%s'." % label)
+    return conv
+
+
+def t_select_export(rng):
+    proj = Project(rng, kinds=[rng.choice(["estados", "municipios"]), rng.choice(["escuelas", "hospitales", "rios"])])
+    poly = next(l for l in proj.vector() if l.geometry == "MultiPolygon")
+    other = next(l for l in proj.vector() if l is not poly)
+    conv = Conv(proj, "select_export", rng)
+    if rng.random() < 0.5:
+        pred, phrase = rng.choice([("dentro", "que están dentro de"), ("dentro", "que caen dentro de"),
+                                   ("intersecta", "que intersectan"), ("fuera", "que están fuera de")])
+        if other.geometry == "MultiLineString":
+            pred, phrase = rng.choice([("cruza", "que cruzan"), ("intersecta", "que tocan")])
+            conv.user(vary("selecciona los %s %s %s" % (poly.name.lower(), phrase, other.name.lower()), rng))
+            args = {"layer": poly.id, "other_layer": other.id, "predicate": pred}
+        else:
+            conv.user(vary("selecciona las %s %s %s" % (other.name.lower(), phrase, poly.name.lower()), rng))
+            args = {"layer": other.id, "other_layer": poly.id, "predicate": pred}
+        conv.assistant("tools", "Selecciono por ubicación.", [{"tool": "select_by_location", "args": args}])
+        conv.results(("select_by_location", True, {"message": "Seleccioné 12 entidad(es).", "selected": 12}))
+        conv.assistant("answer", "Listo: seleccioné 12 entidades.")
+    else:
+        fmt_word, fmt = rng.choice([("shapefile", "shp"), ("geopackage", "gpkg"), ("geojson", "geojson"),
+                                    ("kml", "kml"), ("csv", "csv"), ("excel", "xlsx")])
+        layer = rng.choice(proj.vector())
+        conv.user(vary(rng.choice(["exporta la capa %s a %s", "guarda %s como %s"]) % (layer.name.lower(), fmt_word), rng))
+        conv.assistant("tools", "Guardo la capa como %s." % fmt.upper(),
+                       [{"tool": "export_layer", "args": {"layer": layer.id, "format": fmt}}])
+        conv.results(("export_layer", True, {"message": "Guardé '%s'." % layer.name,
+                                             "path": "C:/Users/usuario/Documents/%s.%s" % (layer.name, fmt)}))
+        conv.assistant("answer", "Listo: guardé '%s' en C:/Users/usuario/Documents/%s.%s." % (layer.name, layer.name, fmt))
+    return conv
+
+
 TWO_LAYER = [
     # (frase, id, nombre, rol del polígono, rol del punto/segunda capa, parámetros extra)
     ("cuenta cuántas {pts} hay en cada {poly}", "native:countpointsinpolygon", "Contar puntos en polígono",
@@ -1099,7 +1243,7 @@ def t_two_layer(rng):
 
 
 TEMPLATES = [
-    (t_two_layer, 5), (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
+    (t_knowledge, 14), (t_select_export, 4), (t_two_layer, 5), (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
     (lambda r: t_entity(r, "paint"), 14), (lambda r: t_entity(r, "zoom"), 5), (lambda r: t_entity(r, "select"), 5),
     (lambda r: t_entity(r, "filter"), 4), (lambda r: t_entity(r, "extract"), 6), (t_not_found, 3),
     (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 5), (t_categorized, 5), (t_graduated, 6),

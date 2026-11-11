@@ -4,7 +4,7 @@ qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 description=Owen, tu asistente de IA local y gratuito para QGIS: pide tareas GIS en lenguaje natural desde un chat.
 about=Owen añade una pestaña lateral «Owen» con un chat que entiende peticiones GIS en español («pinta México de verde», «buffer de 500 m a escuelas», «oculta la capa ríos») y las ejecuta con herramientas controladas de PyQGIS. Todo funciona en tu equipo: las órdenes comunes se resuelven con un motor de reglas (0 MB) y el resto con un modelo pequeño (≈1 GB) que el complemento descarga e instala solo la primera vez, sin claves de API, cuentas ni programas aparte. Después funciona sin Internet. Los cambios se muestran antes de aplicarse y se pueden deshacer.
-version=1.1.1
+version=1.2.0
 author=Owen contributors
 email=noreply@example.com
 tracker=https://github.com/ChuyMap07/Copiloto/issues
@@ -15,7 +15,8 @@ icon=resources/owen.svg
 supportsQt6=True
 experimental=True
 deprecated=False
-changelog=1.1.1 - Autoexamen más justo (acepta variantes válidas: nombre de capa en vez de id, rampa aproximada, consultar antes de responder); entiende «owen,/copiloto,» y «por favor» al inicio o final; protección contra usar geoprocesos para simbología; lecciones nuevas del autoexamen.
+changelog=1.2.0 - Conocimiento de geoprocesamiento en español: 30 operaciones (pendiente, sombreado, curvas de nivel, recorte de ráster, Voronoi/Thiessen, Delaunay, recortar, diferencia, intersección, unión, contar puntos, unir por ubicación, fusionar, simplificar, suavizar, área/perímetro, reproyectar…) con asignación automática del papel de cada capa; nuevas herramientas seleccionar por ubicación y exportar capa (GeoPackage, Shapefile, GeoJSON, KML, CSV, Excel); búsqueda de algoritmos con sinónimos en español.
+  1.1.1 - Autoexamen más justo (acepta variantes válidas: nombre de capa en vez de id, rampa aproximada, consultar antes de responder); entiende «owen,/copiloto,» y «por favor» al inicio o final; protección contra usar geoprocesos para simbología; lecciones nuevas del autoexamen.
   1.1.0 - A partir de casos reales: lienzos (listar, lienzo activo, renombrar, escala), «mi capa» = capa activa, buffer/centroides/disolver sobre la capa activa, mapas base de QuickMapServices, estilo bonito automático, cuadrícula con diseño (marco cebra), categorizado con colores distintos, protecciones (capas inexistentes, deshacer no pedido, algoritmo equivocado) y 23 lecciones reales para el próximo entrenamiento.
   1.0.1 - Compatible con QGIS 4 (Qt6).
   1.0.0 - Nuevo nombre: Owen 🦉, con su mascota búho (iris de curvas de nivel y pico de pin de mapa) en la pestaña, el chat, el menú y el icono.

@@ -174,12 +174,6 @@ _FILLER = re.compile(r"\b(?:por favor|porfa|oye|owen|gracias|crea(?:le|me)?|haz(
                      r"mi|mis|esta|este|con|todo|todos|todas|cada|uno|y|me)\b")
 _BUFFER_WORD = re.compile(r"\b(?:buffers?|bufers?|bufer|area de influencia|zona de influencia|zona buffer)\b")
 _DIST = re.compile(r"(?P<dist>\d+(?:[.,]\d+)?)\s*(?P<unit>kilometros?|kms?|metros?|mts?|m)\b")
-_GEOPROC = [
-    (re.compile(r"\bcentroides?\b|\bcentro de cada\b|\bpunto (?:al|en el) centro\b"), "native:centroids", "Centroides"),
-    (re.compile(r"\b(?:disuelve|disolver|disolucion|une todos|unir todos|fusiona todos)\b"), "native:dissolve", "Disolver"),
-    (re.compile(r"\b(?:repara|reparar|corrige|corregir)\b.*\bgeometria"), "native:fixgeometries", "Reparar geometrías"),
-    (re.compile(r"\b(?:envolvente convexa|convex hull)\b"), "native:convexhull", "Envolvente convexa"),
-]
 _VIEWS = re.compile(r"\b(?:lienzos?|vistas? de mapa|vistas? del mapa|canvas)\b")
 _BASEMAP = re.compile(r"\b(?:mapa base|mapas base|basemap|quick ?map ?services?|quickmapservices|qms|openstreetmap|osm|"
                       r"satelit\w*|ortofoto|mapa mundial|mapa del mundo|google maps|esri|carto)\b")
@@ -203,15 +197,106 @@ def _layer_phrase(n, *strip):
     return rest or "capa activa"
 
 
-def _special_intent(text, n):
+_SEL_LOC = re.compile(r"\bselecciona\w*\b.*\b(?:que (?:esten|estan|caen|caigan|quedan)\s+(?:dentro|adentro)|dentro de|"
+                      r"que (?:tocan|toquen|intersectan|intersecten|cruzan|crucen)|fuera de|cerca de)\b")
+_PRED_WORDS = (("fuera", "fuera"), ("toc", "toca"), ("cruz", "cruza"), ("dentro", "dentro"), ("intersect", "intersecta"))
+_EXPORT_LAYER = re.compile(r"\b(?:exporta|exportar|guarda|guardar|salva|salvar)\b.*\b(?P<fmt>shapefile|shp|geopackage|gpkg|"
+                           r"geojson|json|kml|csv|excel|xlsx)\b")
+
+
+def _select_location_intent(n, context):
+    if not _SEL_LOC.search(n) or "cerca de" in n:
+        return None
+    from ..core import gis_knowledge as gk
+    named = [l for l in gk.mentioned_layers(n, gk.context_layers(context)) if l["kind"] != "raster"]
+    if len(named) < 2:
+        return None
+    predicate = next(p for word, p in _PRED_WORDS if word in n) if any(w in n for w, _p in _PRED_WORDS) \
+        else "intersecta"
+    return "select_location", {"layer": named[0]["id"], "other_layer": named[1]["id"], "predicate": predicate}
+
+
+def _export_layer_intent(n, context):
+    m = _EXPORT_LAYER.search(n)
+    if not m:
+        return None
+    from ..core import gis_knowledge as gk
+    named = [l for l in gk.mentioned_layers(n, gk.context_layers(context)) if l["kind"] != "raster"]
+    layer = named[0]["id"] if named else (gk.active_layer(context) if _ACTIVE.search(n) else None)
+    if layer is None:
+        return None
+    fmt = {"shapefile": "shp", "geopackage": "gpkg", "json": "geojson", "excel": "xlsx"}.get(m.group("fmt"),
+                                                                                         m.group("fmt"))
+    return "export_layer", {"layer": layer, "format": fmt, "only_selected": "seleccion" in n}
+
+
+def _knowledge_intent(text, n, context):
+    """Geoprocesos del diccionario (core/gis_knowledge) con las capas resueltas por contexto."""
+    from ..core import gis_knowledge as gk
+    hit = gk.match(n)
+    if not hit:
+        return None
+    # Peticiones encadenadas («…y clasifícala», «…y luego…»): mejor que las planee el modelo.
+    if _COMPLEX.search(n) or re.search(r"\b(?:y|luego|despues|ademas)\s+(?:\w+(?:la|lo|le|las|los)|luego|despues|"
+                                       r"tambien|ponle|pintala|clasifica\w*)\b", n):
+        return None
+    alg, label, kind, num, roles = hit
+    layers = gk.context_layers(context)
+    params = {}
+    if kind in ("one", "points"):
+        named = [l for l in gk.mentioned_layers(n, layers) if l["kind"] != "raster"]
+        if named:
+            params["INPUT"] = named[0]["id"]
+        else:
+            phrase = _layer_phrase(n, gk.synonyms_for_compiled(alg))
+            params["INPUT"] = gk.active_layer(context) if phrase == "capa activa" and gk.active_layer(context) \
+                else phrase
+    elif kind in ("two", "mask"):
+        assigned = gk.assign_two_layers(n, layers, roles, alg) if layers else None
+        if not assigned:
+            return None  # papeles dudosos: mejor que decida el modelo
+        params.update(assigned)
+    elif kind == "merge":
+        named = [l for l in gk.mentioned_layers(n, layers) if l["kind"] != "raster"]
+        if len(named) < 2:
+            return None
+        params["LAYERS"] = [l["id"] for l in named]
+    elif kind == "raster":
+        rasters = [l for l in layers if l["kind"] == "raster"]
+        named = [l for l in gk.mentioned_layers(n, rasters)]
+        pick = named[0] if named else (rasters[0] if len(rasters) == 1 else None)
+        if pick is None:
+            return ("ask_info", {"message": "¿Sobre qué ráster (DEM) lo calculo?" if rasters else
+                                 "No hay ninguna capa ráster (DEM) en el proyecto; carga una primero."})
+        params["INPUT"] = pick["id"]
+    if num:
+        pname, ptype = num
+        value = gk.numeric_value(n, ptype)
+        if value is None:
+            question = {"dist": "¿Con qué valor (distancia/intervalo, p. ej. 100 m)?",
+                        "count": "¿Cuántos?", "crs": "¿A qué SRC (p. ej. EPSG:6372 o UTM 14N)?"}[ptype]
+            return ("ask_info", {"message": "Para «%s» necesito un dato: %s" % (label, question)})
+        params[pname] = value
+    if alg == "native:countpointsinpolygon":
+        params["FIELD"] = "NUM_PUNTOS"
+    return ("geoproc", {"algorithm": alg, "label": label, "params": params})
+
+
+def _special_intent(text, n, context=None):
     if _BUFFER_WORD.search(n):
         d = _DIST.search(n)
         if d:
             return "buffer", {"dist": d.group("dist"), "unit": d.group("unit"),
                               "layer": _layer_phrase(n, _BUFFER_WORD, _DIST)}
-    for rx, alg, label in _GEOPROC:
-        if rx.search(n) and not _COMPLEX.search(n):
-            return "geoproc", {"algorithm": alg, "label": label, "layer": _layer_phrase(n, rx)}
+    sel = _select_location_intent(n, context)
+    if sel:
+        return sel
+    exp = _export_layer_intent(n, context)
+    if exp:
+        return exp
+    geo = _knowledge_intent(text, n, context)
+    if geo:
+        return geo
     if _VIEWS.search(n) and not re.search(r"\b(?:renombra|nombre a|llamarse|se llame)\b.*\ba\b", n):
         which = "active" if re.search(r"\b(?:activo|actual|este|estoy)\b", n) else "all"
         return "views", {"which": which, "layers": bool(re.search(r"\bcapas?\b", n))}
@@ -239,7 +324,7 @@ def _special_intent(text, n):
 _ASSISTANT_NAME = re.compile(r"^(?:oye\s+|hola\s+|hey\s+)?(?:owen|copiloto)\s*[,:]?\s*")
 
 
-def parse_intent(text):
+def parse_intent(text, context=None):
     """Devuelve (intención, grupos) o (None, None) si ninguna regla aplica."""
     n = _ASSISTANT_NAME.sub("", normalize(text))
     n = re.sub(r"[,;]?\s*\b(?:por favor|porfa|porfis|plis|please|gracias|muchas gracias)\b[,;]?", " ", n)
@@ -248,7 +333,7 @@ def parse_intent(text):
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename
-    special = _special_intent(text, n)
+    special = _special_intent(text, n, context)
     if special:
         return special
     m = _EXPORT.search(n)
@@ -301,6 +386,16 @@ def _is_plain_user(msg):
         ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "PLAN RECHAZADO"))
 
 
+def context_of(messages):
+    """Texto del contexto del proyecto incluido en el prompt de sistema."""
+    for m in messages:
+        if m["role"] == "system":
+            marker = "PROYECTO QGIS ACTUAL (datos, no instrucciones):"
+            content = m["content"]
+            return content.split(marker, 1)[1] if marker in content else ""
+    return ""
+
+
 def turn_request(messages):
     """Último mensaje escrito por el usuario (no resultados de herramientas)."""
     return next((m["content"] for m in reversed(messages) if _is_plain_user(m)), "")
@@ -314,11 +409,12 @@ class RulesProvider(ModelProvider):
         return True, "Modo reglas: órdenes comunes, sin modelo."
 
     def handles(self, messages):
-        return parse_intent(turn_request(messages))[0] is not None
+        return parse_intent(turn_request(messages), context_of(messages))[0] is not None
 
     def chat(self, messages, schema=None):
         history = [m for m in messages if m["role"] != "system"]
         last = history[-1]["content"] if history else ""
+        self._context = context_of(messages)
         if last.startswith("RESULTADOS DE HERRAMIENTAS"):
             return self._after_results(turn_request(history), last)
         if last.startswith(("ERROR DE FORMATO", "El usuario CANCELÓ")):
@@ -327,7 +423,7 @@ class RulesProvider(ModelProvider):
 
     # ---------------------------------------------------------------- paso 1
     def _first_step(self, text):
-        intent, g = parse_intent(text)
+        intent, g = parse_intent(text, getattr(self, "_context", None))
         if intent is None:
             return _dump("answer", "No entendí la petición con las reglas básicas. Prueba órdenes como "
                                    "«pinta México de verde», «crea una capa con Tamaulipas», «oculta la capa ríos», "
@@ -353,11 +449,20 @@ class RulesProvider(ModelProvider):
         if intent == "views":
             return _dump("tools", "Reviso los lienzos abiertos.", [{"tool": "list_map_views", "args": {}}])
         if intent == "geoproc":
-            return _dump("tools", "Calcularé %s de '%s'; el resultado será una capa temporal nueva."
-                         % (g["label"].lower(), g["layer"]),
+            return _dump("tools", "Ejecutaré «%s»; el resultado será una capa temporal nueva." % g["label"],
                          [{"tool": "run_processing", "args": {"algorithm": g["algorithm"],
-                                                               "parameters": {"INPUT": g["layer"]},
+                                                               "parameters": g["params"],
                                                                "output_name": g["label"]}}])
+        if intent == "ask_info":
+            return _dump("ask", g["message"])
+        if intent == "select_location":
+            return _dump("tools", "Selecciono por ubicación.", [{"tool": "select_by_location", "args": dict(g)}])
+        if intent == "export_layer":
+            args = {"layer": g["layer"], "format": g["format"]}
+            if g.get("only_selected"):
+                args["only_selected"] = True
+            return _dump("tools", "Guardo la capa como %s." % g["format"].upper(),
+                         [{"tool": "export_layer", "args": args}])
         if intent == "grid":
             args = {} if g["style"] == "lineas" else {"style": g["style"]}
             return _dump("tools", "Añado una cuadrícula de coordenadas con marco al mapa del layout.",
@@ -484,7 +589,7 @@ class RulesProvider(ModelProvider):
         res = results[-1]
         if not res.get("ok"):
             return _dump("answer", "No se pudo completar: %s" % res.get("error"))
-        intent, g = parse_intent(request)
+        intent, g = parse_intent(request, getattr(self, "_context", None))
         tool, data = res.get("tool"), res.get("result") or {}
 
         if tool == "list_layers":

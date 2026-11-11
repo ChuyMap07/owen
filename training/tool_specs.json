@@ -1689,6 +1689,100 @@
   ]
  },
  {
+  "name": "select_by_location",
+  "description": "Selecciona entidades de una capa según su relación espacial con otra (dentro de, que intersectan, que tocan, que cruzan, fuera de). Sólo cambia la selección.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa cuyas entidades se seleccionan",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "other_layer",
+    "type": "string",
+    "description": "capa de referencia",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "predicate",
+    "type": "string",
+    "description": "dentro | intersecta | toca | cruza | contiene | fuera",
+    "required": false,
+    "default": "intersecta",
+    "enum": null
+   },
+   {
+    "name": "only_selected_reference",
+    "type": "boolean",
+    "description": "usar sólo lo seleccionado en la capa de referencia",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_layer",
+  "description": "Guarda una capa vectorial en un archivo (GeoPackage, Shapefile, GeoJSON, KML, CSV, Excel). Nunca sobrescribe sin permiso. Útil para guardar capas temporales.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "gpkg | shp | geojson | kml | csv | xlsx",
+    "required": false,
+    "default": "gpkg",
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta de salida (por defecto la carpeta del proyecto o Documentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_selected",
+    "type": "boolean",
+    "description": "sólo las entidades seleccionadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "overwrite",
+    "type": "boolean",
+    "description": "sobrescribir si existe",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "add_to_project",
+    "type": "boolean",
+    "description": "cargar el archivo guardado",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "search_algorithms",
   "description": "Busca algoritmos de Processing (cientos: vector, ráster, GDAL, GRASS…) por palabras en español o inglés.",
   "risk": "read",

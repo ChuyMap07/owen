@@ -83,8 +83,10 @@ def register(qtools):
               [Param("query", "string", "p. ej. 'buffer', 'pendiente', 'unir atributos', 'voronoi'"),
                Param("limit", "integer", "máximo", required=False, default=12)])
     def search_algorithms(query, limit=12):
+        from ..core.gis_knowledge import search_boost
         q = normalize(query)
         words = q.split()
+        boosted = search_boost(query)
         scored = []
         for alg in _registry().algorithms():
             if _blocked(alg.id()):
@@ -92,6 +94,8 @@ def register(qtools):
             hay = normalize("%s %s %s %s" % (alg.id(), alg.displayName(), alg.group(), " ".join(alg.tags())))
             hits = sum(1 for w in words if w in hay)
             score = hits + similarity(q, alg.displayName())
+            if alg.id() in boosted or alg.id().replace("qgis:", "native:") in boosted:
+                score += 5  # sinónimo en español reconocido
             if hits or score >= 0.75:
                 scored.append((score, alg))
         scored.sort(key=lambda x: -x[0])
@@ -120,7 +124,11 @@ def register(qtools):
                                        "output": "output_name"})
     def run_processing(algorithm, parameters, output_name=None):
         import processing
-        alg = _registry().algorithmById(algorithm)
+        alg = None
+        for candidate in (algorithm, algorithm.replace("qgis:", "native:"), algorithm.replace("native:", "qgis:")):
+            alg = _registry().algorithmById(candidate)
+            if alg is not None:
+                break
         if alg is None:
             raise ToolError("No existe el algoritmo '%s'. Usa search_algorithms." % algorithm)
         if _blocked(alg.id()):

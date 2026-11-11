@@ -290,6 +290,73 @@ class QgisToolsTest(unittest.TestCase):
         shutil.rmtree(os.path.dirname(qms))
         win.close()
 
+    def test_knowledge_algorithms_exist(self):
+        from qgis.core import QgsApplication
+        from copiloto.core.gis_knowledge import ALGORITHMS
+        reg = QgsApplication.processingRegistry()
+        missing = []
+        for alg_id, label, kind, _rx, num, roles in ALGORITHMS:
+            candidates = (alg_id, alg_id.replace("qgis:", "native:"), alg_id.replace("native:", "qgis:"))
+            alg = next((reg.algorithmById(c) for c in candidates if reg.algorithmById(c) is not None), None)
+            if alg is None:
+                missing.append(alg_id)
+                continue
+            names = {p.name() for p in alg.parameterDefinitions()}
+            needed = set(roles.values()) if roles else ({"LAYERS"} if kind == "merge" else {"INPUT"})
+            if num:
+                needed.add(num[0])
+            self.assertTrue(needed <= names, "%s: faltan %s (tiene %s)" % (alg_id, needed - names, names))
+        self.assertEqual(missing, [])
+
+    def test_select_by_location_and_export(self):
+        from qgis.core import QgsFeature, QgsGeometry, QgsVectorLayer
+        pts = QgsVectorLayer("Point?crs=EPSG:6372&field=NOMBRE:string", "escuelas", "memory")
+        feats = []
+        for name, x in (("dentro", 2010000), ("fuera", 1500000)):
+            f = QgsFeature(pts.fields())
+            f.setGeometry(QgsGeometry.fromWkt("POINT(%d 1050000)" % x))
+            f.setAttributes([name])
+            feats.append(f)
+        pts.dataProvider().addFeatures(feats)
+        QgsProject.instance().addMapLayer(pts)
+        r = self.run_tool("select_by_location", layer="escuelas", other_layer="estados", predicate="dentro")
+        self.assertEqual(r["selected"], 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "esc.gpkg")
+            r = self.run_tool("export_layer", layer="escuelas", format="geopackage", path=out, only_selected=True)
+            self.assertTrue(os.path.exists(out))
+            saved = [l for l in QgsProject.instance().mapLayers().values() if l.name() == "escuelas (gpkg)"]
+            self.assertEqual(saved[0].featureCount(), 1)
+            with self.assertRaises(Exception):
+                self.run_tool("export_layer", layer="escuelas", format="gpkg", path=out)
+            self.run_tool("export_layer", layer="escuelas", format="shp", path=os.path.join(tmp, "esc"))
+            self.assertTrue(os.path.exists(os.path.join(tmp, "esc.shp")))
+
+    def test_rules_with_context_run_on_real_qgis(self):
+        """Petición -> reglas (con el contexto real) -> herramienta real: papeles de capa correctos."""
+        from qgis.core import QgsFeature, QgsGeometry, QgsVectorLayer
+        from copiloto.core.agent import AUTO, CONFIRM, Agent
+        from copiloto.core.router import tools_text
+        from copiloto.providers.rules import RulesProvider
+        pts = QgsVectorLayer("Point?crs=EPSG:6372&field=NOMBRE:string", "escuelas", "memory")
+        f = QgsFeature(pts.fields())
+        f.setGeometry(QgsGeometry.fromWkt("POINT(2010000 1050000)"))
+        f.setAttributes(["E1"])
+        pts.dataProvider().addFeatures([f])
+        QgsProject.instance().addMapLayer(pts)
+        agent = Agent(self.reg.names(), self.reg.risk_of, lambda req: tools_text(self.reg, req))
+        agent.start_turn("cuenta cuántas escuelas hay en cada estado")
+        out = RulesProvider().chat(agent.build_request(self.tools.project_context()))
+        decision = agent.on_model_output(out)
+        self.assertIn(decision.kind, (AUTO, CONFIRM))
+        step = decision.steps[0]
+        self.assertEqual(step.args["parameters"]["POINTS"], pts.id())
+        self.assertEqual(step.args["parameters"]["POLYGONS"], self.layer.id())
+        r = self.reg.execute(step.tool, step.args)
+        counted = QgsProject.instance().mapLayersByName(r["layers"][0])[0]
+        values = sorted(f["NUM_PUNTOS"] for f in counted.getFeatures())
+        self.assertEqual(values, [0, 0, 0, 1])
+
     def test_code_tool_disabled_by_default(self):
         from copiloto.tools.registry import ToolError
         with self.assertRaises(ToolError):

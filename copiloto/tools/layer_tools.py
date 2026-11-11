@@ -9,7 +9,7 @@ from qgis.core import (
     QgsVectorLayer,
 )
 
-from .registry import RISK_EDIT, RISK_READ, RISK_VIEW, Param, ToolError
+from .registry import RISK_EDIT, RISK_READ, RISK_VIEW, Param, ToolError  # noqa: F401
 
 BASEMAPS = {
     "openstreetmap": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -199,5 +199,86 @@ def register(qtools):
         project().setTitle(title)
         qtools._push_undo("título del proyecto", lambda: project().setTitle(prev))
         return {"message": "Título del proyecto: '%s'." % title}
+
+    PREDICATES = {"intersecta": 0, "toca": 4, "dentro": 6, "contiene": 1, "fuera": 2, "cruza": 7, "igual": 3,
+                  "superpone": 5}
+
+    @reg.tool("select_by_location",
+              "Selecciona entidades de una capa según su relación espacial con otra (dentro de, que intersectan, "
+              "que tocan, que cruzan, fuera de). Sólo cambia la selección.",
+              [Param("layer", "string", "capa cuyas entidades se seleccionan"),
+               Param("other_layer", "string", "capa de referencia"),
+               Param("predicate", "string", "dentro | intersecta | toca | cruza | contiene | fuera",
+                     required=False, default="intersecta"),
+               Param("only_selected_reference", "boolean", "usar sólo lo seleccionado en la capa de referencia",
+                     required=False, default=False)], risk=RISK_VIEW)
+    def select_by_location(layer, other_layer, predicate="intersecta", only_selected_reference=False):
+        import processing
+        from qgis.core import QgsProcessingFeatureSourceDefinition
+        from ..core.text import normalize
+        lyr = qtools.resolve_layer(layer, vector=True)
+        ref = qtools.resolve_layer(other_layer, vector=True)
+        key = next((k for k in PREDICATES if k in normalize(predicate or "intersecta")), "intersecta")
+        intersect = QgsProcessingFeatureSourceDefinition(ref.id(), True) if only_selected_reference else ref
+        processing.run("native:selectbylocation", {"INPUT": lyr, "PREDICATE": [PREDICATES[key]],
+                                                   "INTERSECT": intersect, "METHOD": 0})
+        n = lyr.selectedFeatureCount()
+        return {"message": "Seleccioné %d entidad(es) de '%s' que %s '%s'." % (
+            n, lyr.name(), {"dentro": "están dentro de", "intersecta": "intersectan", "toca": "tocan",
+                            "cruza": "cruzan", "contiene": "contienen", "fuera": "están fuera de"}.get(key, key),
+            ref.name()), "selected": n}
+
+    FORMATS = {"gpkg": ("GPKG", "gpkg"), "geopackage": ("GPKG", "gpkg"), "shp": ("ESRI Shapefile", "shp"),
+               "shapefile": ("ESRI Shapefile", "shp"), "geojson": ("GeoJSON", "geojson"), "json": ("GeoJSON", "geojson"),
+               "kml": ("KML", "kml"), "csv": ("CSV", "csv"), "excel": ("XLSX", "xlsx"), "xlsx": ("XLSX", "xlsx")}
+
+    @reg.tool("export_layer",
+              "Guarda una capa vectorial en un archivo (GeoPackage, Shapefile, GeoJSON, KML, CSV, Excel). Nunca "
+              "sobrescribe sin permiso. Útil para guardar capas temporales.",
+              [Param("layer", "string", "capa vectorial"),
+               Param("format", "string", "gpkg | shp | geojson | kml | csv | xlsx", required=False, default="gpkg"),
+               Param("path", "string", "ruta de salida (por defecto la carpeta del proyecto o Documentos)",
+                     required=False),
+               Param("only_selected", "boolean", "sólo las entidades seleccionadas", required=False, default=False),
+               Param("overwrite", "boolean", "sobrescribir si existe", required=False, default=False),
+               Param("add_to_project", "boolean", "cargar el archivo guardado", required=False, default=True)],
+              risk=RISK_EDIT)
+    def export_layer(layer, format="gpkg", path=None, only_selected=False, overwrite=False, add_to_project=True):
+        import re
+        from qgis.core import QgsCoordinateTransformContext, QgsVectorFileWriter
+        from ..core.text import normalize
+        lyr = qtools.resolve_layer(layer, vector=True)
+        driver, ext = FORMATS.get(normalize(format or "gpkg").lstrip("."), (None, None))
+        if driver is None:
+            raise ToolError("Formato no soportado: %s. Usa: gpkg, shp, geojson, kml, csv o xlsx." % format)
+        if not path:
+            folder = project().homePath() or os.path.join(os.path.expanduser("~"), "Documents")
+            if not os.path.isdir(folder):
+                folder = os.path.expanduser("~")
+            safe = re.sub(r"[^\w\- ]+", "_", lyr.name()).strip() or "capa"
+            path = os.path.join(folder, "%s.%s" % (safe, ext))
+        path = os.path.expanduser(path)
+        if not path.lower().endswith("." + ext):
+            path += "." + ext
+        if os.path.exists(path) and not overwrite:
+            raise ToolError("Ya existe '%s'. Pide sobrescribirlo o indica otro nombre." % path)
+        options = QgsVectorFileWriter.SaveVectorOptions()
+        options.driverName = driver
+        options.fileEncoding = "UTF-8"
+        options.onlySelectedFeatures = bool(only_selected)
+        result = QgsVectorFileWriter.writeAsVectorFormatV3(lyr, path, QgsCoordinateTransformContext(), options)
+        error = result[0]
+        no_error = getattr(QgsVectorFileWriter, "NoError", None)
+        if no_error is None:
+            no_error = QgsVectorFileWriter.WriterError.NoError
+        if error != no_error:
+            raise ToolError("No se pudo guardar: %s" % (result[1] if len(result) > 1 else error))
+        info = {"message": "Guardé '%s' en %s." % (lyr.name(), path), "path": path}
+        if add_to_project and ext not in ("csv", "xlsx"):
+            saved = QgsVectorLayer(path, lyr.name() + " (" + ext + ")", "ogr")
+            if saved.isValid():
+                project().addMapLayer(saved)
+                info["message"] += " La cargué en el proyecto."
+        return info
 
     return reg
