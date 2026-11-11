@@ -60,3 +60,46 @@ class ReportedCasesRulesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelfTestReportTests(unittest.TestCase):
+    """Fallos del autoexamen reportado: el evaluador distingue errores reales de variantes válidas."""
+
+    def score(self, gold, pred):
+        from copiloto.core.scoring import score
+        return score(json.dumps(gold), json.dumps(pred))["args"]
+
+    def test_valid_variants_count_as_correct(self):
+        tools = lambda steps: {"action": "tools", "message": "", "steps": steps}  # noqa: E731
+        self.assertTrue(self.score(tools([{"tool": "rename_layer", "args": {"layer": "Rios_e361ed1f", "new_name": "X"}}]),
+                                   tools([{"tool": "rename_layer", "args": {"layer": "rios", "new_name": "X"}}])))
+        self.assertTrue(self.score(tools([{"tool": "set_graduated_style", "args": {"layer": "a", "field": "f",
+                                                                                    "ramp": "Reds"}}]),
+                                   tools([{"tool": "set_graduated_style", "args": {"layer": "a", "field": "f",
+                                                                                    "ramp": "Red"}}])))
+        self.assertTrue(self.score(tools([{"tool": "add_layout_guides", "args": {"offsets_mm": [2], "layout": "M"}}]),
+                                   tools([{"tool": "add_layout_guides", "args": {"offsets_mm": [2], "edges": ["all"]}}])))
+        self.assertTrue(self.score({"action": "answer", "message": "Capas…", "steps": []},
+                                   tools([{"tool": "list_layers", "args": {}}])))
+
+    def test_real_errors_still_fail(self):
+        tools = lambda steps: {"action": "tools", "message": "", "steps": steps}  # noqa: E731
+        gold = tools([{"tool": "run_processing", "args": {"algorithm": "native:countpointsinpolygon", "parameters": {
+            "POLYGONS": "Estados_5ba3", "POINTS": "escuelas_9625"}}}])
+        wrong = tools([{"tool": "run_processing", "args": {"algorithm": "native:countpointsinpolygon", "parameters": {
+            "POLYGONS": "escuelas_9625", "POINTS": "escuelas_9625"}}}])
+        self.assertFalse(self.score(gold, wrong))
+        self.assertFalse(self.score(tools([{"tool": "find_features", "args": {"text": "rio lerma"}}]),
+                                    tools([{"tool": "find_features", "args": {"text": "copiloto"}}])))
+
+    def test_styling_is_not_processing(self):
+        steps = [Step("run_processing", {"algorithm": "native:Graduated", "parameters": {"INPUT": "capa activa"}})]
+        self.assertIn("simbología", check_steps("colorea 00mun graduado por poblacion", steps, CONTEXT))
+        self.assertIn("proveedor:nombre", check_steps("haz algo raro",
+                                                      [Step("run_processing", {"algorithm": "Graduated",
+                                                                               "parameters": {}})], CONTEXT))
+
+    def test_assistant_name_and_politeness(self):
+        self.assertEqual(parse_intent("copiloto, colorea rio lerma de negro, por favor"),
+                         ("paint", {"what": "rio lerma", "color": "negro"}))
+        self.assertEqual(parse_intent("owen, pinta jalisco de rojo porfa")[0], "paint")

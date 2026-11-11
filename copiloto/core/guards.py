@@ -54,6 +54,12 @@ def check_steps(request, steps, context=None):
                         "Usa el id de la capa correcta o «capa activa»." % (ref, names))
         if step.tool == "run_processing":
             alg = normalize(str(step.args.get("algorithm") or step.args.get("name") or ""))
+            if re.search(r"\b(?:graduad|coropleta|categoriz|simbolog|etiquet|estilo|colorea)", req):
+                return ("Eso es simbología, no un geoproceso: usa set_graduated_style, set_categorized_style, "
+                        "set_labels o auto_style en vez de run_processing.")
+            if alg and ":" not in alg:
+                return ("'%s' no es un id de algoritmo de Processing (tienen la forma proveedor:nombre, p. ej. "
+                        "native:buffer). Búscalo con search_algorithms." % alg)
             for word, expected in _ALGO_HINTS:
                 if re.search(word, req) and expected not in alg and alg:
                     return ("El usuario pidió «%s», pero el plan ejecuta %s. Usa el algoritmo que corresponde "

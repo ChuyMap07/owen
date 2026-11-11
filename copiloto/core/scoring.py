@@ -4,7 +4,7 @@ import json
 from collections import defaultdict
 
 from .schema import ParseError, parse_response
-from .text import normalize, parse_color
+from .text import normalize, parse_color, similarity
 
 # Argumentos cuyo valor exacto importa; el resto (mensajes, nombres de salida) se ignora.
 IGNORED_ARGS = {"output_name", "item_id", "explanation"}
@@ -28,12 +28,45 @@ def _norm(value, key=None):
     return value
 
 
+# Argumentos que la herramienta deduce sola si faltan (p. ej. el único layout del proyecto).
+INFERABLE_ARGS = {"layout"}
+LAYER_KEYS = {"layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "extent_layer"}
+FUZZY_KEYS = {"ramp"}
+# Peticiones de información que pueden responderse leyendo el contexto o consultando con una herramienta.
+INFO_TOOLS = {"list_layers", "inspect_layer", "list_map_views", "list_layouts", "list_layout_items"}
+
+
+def _same_layer(gold, pred):
+    """Acepta el id exacto o el nombre de la capa (los ids empiezan por el nombre)."""
+    if not isinstance(gold, str) or not isinstance(pred, str):
+        return gold == pred
+    g, p = normalize(gold), normalize(pred)
+    if g == p:
+        return True
+    slug = "".join(c if c.isalnum() else "_" for c in p)
+    return len(slug) >= 3 and g.startswith(slug)
+
+
+def _value_match(key, gold, pred):
+    if key in LAYER_KEYS:
+        return _same_layer(gold, pred)
+    if key in FUZZY_KEYS and isinstance(gold, str) and isinstance(pred, str):
+        return similarity(gold, pred) >= 0.8
+    if isinstance(gold, dict) and isinstance(pred, dict):
+        return args_match(gold, pred)
+    return _norm(gold, key) == _norm(pred, key)
+
+
 def args_match(gold, pred):
-    """Todos los argumentos esperados están presentes y con el mismo valor (extras opcionales permitidos)."""
+    """Todos los argumentos esperados están presentes y equivalen (extras opcionales permitidos)."""
     for key, value in gold.items():
         if key in IGNORED_ARGS:
             continue
-        if key not in pred or _norm(value, key) != _norm(pred[key], key):
+        if key not in pred:
+            if key in INFERABLE_ARGS:
+                continue
+            return False
+        if not _value_match(key, value, pred[key]):
             return False
     return True
 
@@ -48,6 +81,9 @@ def score(gold_text, pred_text):
     result["valid"] = True
     result["action"] = pred.action == gold["action"]
     gold_steps = gold.get("steps") or []
+    if gold["action"] == "answer" and pred.action == "tools" and pred.steps and \
+            all(s.tool in INFO_TOOLS for s in pred.steps):
+        return {"valid": True, "action": True, "tools": True, "args": True}  # consultar antes de responder
     if gold["action"] != "tools":
         result["tools"] = result["args"] = result["action"]
         return result

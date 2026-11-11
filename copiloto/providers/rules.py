@@ -236,9 +236,15 @@ def _special_intent(text, n):
     return None
 
 
+_ASSISTANT_NAME = re.compile(r"^(?:oye\s+|hola\s+|hey\s+)?(?:owen|copiloto)\s*[,:]?\s*")
+
+
 def parse_intent(text):
     """Devuelve (intención, grupos) o (None, None) si ninguna regla aplica."""
-    n = normalize(text)
+    n = _ASSISTANT_NAME.sub("", normalize(text))
+    n = re.sub(r"[,;]?\s*\b(?:por favor|porfa|porfis|plis|please|gracias|muchas gracias)\b[,;]?", " ", n)
+    n = re.sub(r"^(?:oye|hola|hey)\b[,\s]*", "", n.strip())
+    n = re.sub(r"[,;\s]+$", "", " ".join(n.split()))
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename

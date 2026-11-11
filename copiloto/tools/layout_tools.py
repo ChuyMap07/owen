@@ -233,7 +233,10 @@ def register(qtools):
             offsets = [float(o) for o in offsets_mm]
         except (TypeError, ValueError):
             raise ToolError("offsets_mm debe ser una lista de números en mm.")
-        edges = [e for e in (edges or EDGES) if e in EDGES] or list(EDGES)
+        aliases = {"arriba": "top", "superior": "top", "abajo": "bottom", "inferior": "bottom",
+                   "izquierda": "left", "derecha": "right"}
+        edges = [aliases.get(normalize(str(e)), str(e).lower()) for e in (edges or EDGES)]
+        edges = [e for e in edges if e in EDGES] or list(EDGES)  # «all», «todos»… = todos los bordes
         collection = lay.guides()
         removed = []
         if clear_existing:

@@ -146,6 +146,47 @@ def build():
               ("extract_to_new_layer", True, {"message": "Creé la capa temporal 'Mexico' con 1 entidad(es)."}))
     c.assistant("answer", "Listo: seleccioné México y creé la capa temporal 'Mexico'. 'Mapa del mundo' no cambió.")
     convs.append(c)
+    # --- fallos reales del autoexamen (v1.0.1)
+    estados_esc = ctx("EPSG:6372", [
+        "- Estados de Mexico [id=Estados_de_Mexico_5ba3ca2d] vector/MultiPolygon, SRC EPSG:6372, visible, 32 entidades, "
+        "campos: NOMGEO:String, CVE_ENT:String, POB2020:Integer64",
+        "- escuelas_2023 [id=escuelas_2023_9625e4d5] vector/Point, SRC EPSG:6372, visible, 856 entidades, "
+        "campos: NOMBRE:String, NIVEL:String, CCT:String"])
+    c = gen.Conv(estados_esc, "real", rng)
+    c.user("cuenta cuántas escuelas hay en cada estado")
+    c.assistant("tools", "Ejecuto Contar puntos en polígono: POLYGONS = estados, POINTS = escuelas.",
+                [{"tool": "run_processing", "args": {"algorithm": "native:countpointsinpolygon", "parameters": {
+                    "POLYGONS": "Estados_de_Mexico_5ba3ca2d", "POINTS": "escuelas_2023_9625e4d5",
+                    "FIELD": "NUM_ESC"}, "output_name": "Escuelas por estado"}}])
+    c.results(("run_processing", True, {"message": "Ejecuté Contar puntos en polígono. Capas nuevas: Escuelas por "
+                                                   "estado.", "layers": ["Escuelas por estado"], "values": {}}))
+    c.assistant("answer", "Listo: la capa temporal 'Escuelas por estado' tiene el campo NUM_ESC con el conteo.")
+    convs.append(c)
+
+    rios = ctx("EPSG:4326", ["- Rios [id=Rios_e361ed1f] vector/MultiLineString, SRC EPSG:4326, visible, 412 entidades, "
+                             "campos: NOMBRE:String, LONG_KM:Real"])
+    c = gen.Conv(rios, "real", rng)
+    c.user("copiloto, colorea rio lerma de negro, por favor")
+    c.assistant("tools", "Busco «rio lerma» en las capas.", [{"tool": "find_features", "args": {"text": "rio lerma"}}])
+    convs.append(c)
+
+    escuelas = ctx("EPSG:6372", ["- escuelas [id=escuelas_a0b17395] vector/Point, SRC EPSG:6372, visible, "
+                                 "856 entidades, campos: NOMBRE:String, NIVEL:String"])
+    c = gen.Conv(escuelas, "real", rng)
+    c.user("por favor área de influencia de 500 m alrededor de escuelas porfa")
+    c.assistant("tools", "Creo el buffer de 500 m como capa nueva.",
+                [{"tool": "run_processing", "args": {"algorithm": "native:buffer", "parameters": {
+                    "INPUT": "escuelas_a0b17395", "DISTANCE": 500}, "output_name": "Buffer 500 m escuelas"}}])
+    convs.append(c)
+
+    mun = ctx("EPSG:6372", ["- 00mun [id=00mun_69d4e8ad] vector/MultiPolygon, SRC EPSG:6372, visible, 2469 entidades, "
+                            "campos: NOMGEO:String, CVEGEO:String, POBTOT:Integer64"])
+    c = gen.Conv(mun, "real", rng)
+    c.user("colorea 00mun graduado por poblacion en 3 clases con cortes naturales usando colores ylorrd, por favor")
+    c.assistant("tools", "Simbología graduada de '00mun' por POBTOT (3 clases, Jenks, YlOrRd).",
+                [{"tool": "set_graduated_style", "args": {"layer": "00mun_69d4e8ad", "field": "POBTOT", "classes": 3,
+                                                          "method": "jenks", "ramp": "YlOrRd"}}])
+    convs.append(c)
     return convs
 
 
