@@ -121,6 +121,13 @@ def _value(key, v):
     return str(v)
 
 
+def step_title(tool, args=None):
+    """Nombre corto de un paso para el progreso («Ejecutar geoproceso: native:slope»)."""
+    label = STEP_LABELS.get(tool, tool)
+    alg = (args or {}).get("algorithm") if tool == "run_processing" else None
+    return "%s: %s" % (label, alg) if alg else label
+
+
 def describe_args(args, limit=160):
     parts = ["%s: %s" % (ARG_LABELS.get(k, k), _value(k, v)) for k, v in args.items()
              if k not in ("code", "item_id")]
@@ -396,6 +403,12 @@ class ChatView(QScrollArea):
         self._tick()
         self._add(self._thinking)
         self._timer.start(400)
+
+    def set_thinking_text(self, text):
+        """Cambia el texto del indicador «pensando» (progreso de un paso largo)."""
+        self._thinking_text = text
+        if self._thinking is not None:
+            self._thinking.setText("✦ %s%s" % (text, "." * self._dots))
 
     def _tick(self):
         if self._thinking is not None:

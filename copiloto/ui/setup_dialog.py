@@ -132,6 +132,17 @@ class SetupDialog(QDialog):
         self.chk_code = QCheckBox("Modo avanzado: permitir que el modelo escriba código PyQGIS para tareas sin "
                                   "herramienta (siempre te muestra el código y pide confirmación)")
         lv.addWidget(self.chk_code)
+        import os
+        from qgis.PyQt.QtCore import QUrl
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        legal = QLabel('Owen funciona en tu equipo y no envía tus datos. <a href="%s">Aviso de privacidad</a> · '
+                       '<a href="%s">Licencia GPL v2+</a>' % (
+                           QUrl.fromLocalFile(os.path.join(base, "PRIVACIDAD.md")).toString(),
+                           QUrl.fromLocalFile(os.path.join(base, "LICENSE")).toString()))
+        legal.setObjectName("legalLabel")
+        legal.setOpenExternalLinks(True)
+        legal.setWordWrap(True)
+        lv.addWidget(legal)
         lay.addWidget(learn)
 
         improve = QGroupBox("Mejorar el modelo")

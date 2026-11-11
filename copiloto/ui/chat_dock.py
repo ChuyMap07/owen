@@ -3,7 +3,7 @@
 import json
 
 from qgis.core import Qgis, QgsMessageLog
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFrame,
@@ -89,6 +89,7 @@ class ChatDock(QDockWidget):
         self._generation = 0
         self._worker = None
         self._pending = None
+        self._exec = None  # plan en ejecución: {"steps", "i", "results", "label"}
         self._plan_card = None
         self._t0 = None
         self._build_ui()
@@ -205,7 +206,7 @@ class ChatDock(QDockWidget):
 
     @property
     def busy(self):
-        return self._worker is not None or self._pending is not None
+        return self._worker is not None or self._pending is not None or self._exec is not None
 
     # ------------------------------------------------------------ acciones
     def refresh_status(self):
@@ -233,6 +234,10 @@ class ChatDock(QDockWidget):
         self.refresh_status()
 
     def new_conversation(self):
+        if self._exec is not None:
+            from ..tools import background
+            background.cancel_current()
+            self._exec = None
         self._generation += 1
         self._worker = None
         self._pending = None
@@ -254,11 +259,7 @@ class ChatDock(QDockWidget):
             self.report_failure()
 
     def _on_send_clicked(self):
-        if self._worker is not None:  # botón "Detener"
-            self._generation += 1
-            self._worker = None
-            self._note("Detenido.")
-            self._set_busy(False)
+        if self.stop():  # botón «Detener»
             return
         if self._pending is not None:
             self._note("Primero confirma o cancela el plan pendiente.", "#c62828")
@@ -416,41 +417,105 @@ class ChatDock(QDockWidget):
         self.agent.record_cancelled()
         self._set_busy(False)
 
+    # ---------------------------------------------------------- ejecución
+    # Los pasos se ejecutan de uno en uno, devolviendo el control a QGIS entre pasos (y durante los algoritmos
+    # de Processing, que corren en segundo plano): la interfaz no se congela, se ve «Paso 3/10…» y el botón
+    # ■ detiene el plan.
     def _run_steps(self, steps):
-        import time
-        from ..tools import layout_tools
-        from .chat_view import describe_args
-        layout_tools.set_preferred(self.layout_target)
-        try:
-            results = self._execute(steps, time, describe_args)
-        finally:
-            layout_tools.set_preferred(None)
-        self.agent.record_results(results)
-        self._ask_model()
+        from ..tools import background
+        background.reset_cancel()
+        self._exec = {"steps": list(steps), "i": 0, "results": [], "label": ""}
+        self.btn_send.setText("■")
+        self.btn_send.setToolTip("Detener")
+        background.set_progress_listener(self._on_step_progress)
+        QTimer.singleShot(0, self._next_step)
 
-    def _execute(self, steps, time, describe_args):
-        results = []
-        for step in steps:
-            t0 = time.time()
-            try:
-                result = self.tools.registry.execute(step.tool, step.args)
-                results.append({"tool": step.tool, "ok": True, "result": result})
-                self._turn_steps.append(step.to_dict())
-                msg = result.get("message") if isinstance(result, dict) else None
-                detail = describe_args(step.args, 400) + ("\n" + msg if msg else "")
-                self.chat.add_step(step.tool, detail, True, time.time() - t0)
-            except ToolError as exc:
-                self._turn_steps.append({"tool": step.tool, "failed": True})
+    def _step_label(self, i, n, step):
+        from .chat_view import step_title
+        title = step_title(step.tool, step.args)
+        return ("Paso %d/%d: %s" % (i + 1, n, title)) if n > 1 else title
+
+    def _on_step_progress(self, pct, _name):
+        ex = self._exec
+        if ex is None or not ex["label"]:
+            return
+        if 0 < pct < 100:
+            self.chat.set_thinking_text("%s (%d%%)" % (ex["label"], pct))
+
+    def _next_step(self):
+        import time
+        from ..tools import background, layout_tools
+        from .chat_view import describe_args
+        ex = self._exec
+        if ex is None:  # nueva conversación mientras tanto
+            return
+        steps, i, results = ex["steps"], ex["i"], ex["results"]
+        stopped = background.cancel_requested()
+        if stopped or (results and not results[-1]["ok"]) or i >= len(steps):
+            self._finish_steps(stopped)
+            return
+        step = steps[i]
+        ex["label"] = self._step_label(i, len(steps), step)
+        self.chat.start_thinking(ex["label"])
+        layout_tools.set_preferred(self.layout_target)
+        t0 = time.time()
+        try:
+            result = self.tools.registry.execute(step.tool, step.args)
+            results.append({"tool": step.tool, "ok": True, "result": result})
+            self._turn_steps.append(step.to_dict())
+            msg = result.get("message") if isinstance(result, dict) else None
+            detail = describe_args(step.args, 400) + ("\n" + msg if msg else "")
+            self.chat.stop_thinking()
+            self.chat.add_step(step.tool, detail, True, time.time() - t0)
+        except ToolError as exc:
+            self._turn_steps.append({"tool": step.tool, "failed": True})
+            if not background.cancel_requested():
                 self._log_failure("error_herramienta", detail={"tool": step.tool, "args": step.args,
                                                                "error": str(exc)})
-                results.append({"tool": step.tool, "ok": False, "error": str(exc)})
-                self.chat.add_step(step.tool, "%s\n%s" % (describe_args(step.args, 400), exc), False,
-                                   time.time() - t0)
-                break
-            except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
-                self._turn_steps.append({"tool": step.tool, "failed": True})
-                _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
-                results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
-                self.chat.add_step(step.tool, "Error interno: %s" % exc, False, time.time() - t0)
-                break
-        return results
+            results.append({"tool": step.tool, "ok": False, "error": str(exc)})
+            self.chat.stop_thinking()
+            self.chat.add_step(step.tool, "%s\n%s" % (describe_args(step.args, 400), exc), False,
+                               time.time() - t0)
+        except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
+            self._turn_steps.append({"tool": step.tool, "failed": True})
+            _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
+            results.append({"tool": step.tool, "ok": False, "error": "Error interno: %s" % exc})
+            self.chat.stop_thinking()
+            self.chat.add_step(step.tool, "Error interno: %s" % exc, False, time.time() - t0)
+        finally:
+            layout_tools.set_preferred(None)
+        if self._exec is ex:
+            ex["i"] += 1
+            QTimer.singleShot(0, self._next_step)
+
+    def _finish_steps(self, stopped):
+        from ..tools import background
+        ex, self._exec = self._exec, None
+        background.set_progress_listener(None)
+        done = sum(1 for r in ex["results"] if r["ok"])
+        total = len(ex["steps"])
+        if stopped:
+            background.reset_cancel()
+            self.agent.record_results(ex["results"])
+            self.agent.record_stopped(done, total)
+            self._turn_steps = []
+            self._set_busy(False)
+            self._note("Detenido: se completaron %d de %d paso(s). Lo ya hecho se puede deshacer." % (done, total))
+            return
+        self.agent.record_results(ex["results"])
+        self._ask_model()
+
+    def stop(self):
+        """Botón ■: detiene el modelo o el plan en curso."""
+        from ..tools import background
+        if self._exec is not None:
+            background.cancel_current()
+            self.chat.set_thinking_text("Deteniendo…")
+            return True
+        if self._worker is not None:
+            self._generation += 1
+            self._worker = None
+            self._note("Detenido.")
+            self._set_busy(False)
+            return True
+        return False

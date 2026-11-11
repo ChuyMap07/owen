@@ -4,18 +4,20 @@ qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 description=Owen, tu asistente de IA local y gratuito para QGIS: pide tareas GIS en lenguaje natural desde un chat.
 about=Owen añade una pestaña lateral «Owen» con un chat que entiende peticiones GIS en español («pinta México de verde», «buffer de 500 m a escuelas», «oculta la capa ríos») y las ejecuta con herramientas controladas de PyQGIS. Todo funciona en tu equipo: las órdenes comunes se resuelven con un motor de reglas (0 MB) y el resto con un modelo pequeño (≈1 GB) que el complemento descarga e instala solo la primera vez, sin claves de API, cuentas ni programas aparte. Después funciona sin Internet. Los cambios se muestran antes de aplicarse y se pueden deshacer.
-version=1.3.1
+version=1.4.0
 author=Owen contributors
 email=noreply@example.com
 tracker=https://github.com/ChuyMap07/Copiloto/issues
 repository=https://github.com/ChuyMap07/Copiloto
 tags=ai, ia, chat, assistant, asistente, llm, llama.cpp, offline, copilot, natural language
 category=Plugins
+homepage=https://github.com/ChuyMap07/Copiloto
 icon=resources/owen.svg
 supportsQt6=True
 experimental=True
 deprecated=False
-changelog=1.3.1 - Preparación del entrenamiento v2: cuaderno de Colab de Owen (carpeta owen-entrenamiento-v2, limpieza de checkpoints para ahorrar espacio en Drive, instrucciones de descarga y autoexamen) y catálogo con nombre Owen.
+changelog=1.4.0 - QGIS ya no se congela: los geoprocesos (pendientes, sombreado, buffer, recortes…) corren en segundo plano como tareas de QGIS, con porcentaje de avance, y el botón ■ los detiene. Los planes largos muestran el progreso paso a paso («Paso 3/10: …») y se pueden detener entre pasos; lo ya hecho se puede deshacer. Licencia GPL v2 o posterior y aviso de privacidad (enlazados en «Modelo…»). Verificación de requisitos del repositorio oficial de complementos al empaquetar.
+  1.3.1 - Preparación del entrenamiento v2: cuaderno de Colab de Owen (carpeta owen-entrenamiento-v2, limpieza de checkpoints para ahorrar espacio en Drive, instrucciones de descarga y autoexamen) y catálogo con nombre Owen.
   1.3.0 - Flujos de trabajo: listas de tareas («Inspecciona… Calcula pendientes… Guarda todo en carpetas») se convierten en un plan completo con las capas identificadas por su papel (cuenca, DEM, red hidrográfica, uso de suelo, localidades). Herramientas nuevas: revisión de SRC, organizar capas en grupos, densidad de drenaje, estadísticas de uso de suelo en la cuenca, entidades cercanas (localidades junto a ríos), mapas temáticos automáticos y guardar productos en carpetas (vectores, raster, tablas, mapas).
   1.2.0 - Conocimiento de geoprocesamiento en español: 30 operaciones (pendiente, sombreado, curvas de nivel, recorte de ráster, Voronoi/Thiessen, Delaunay, recortar, diferencia, intersección, unión, contar puntos, unir por ubicación, fusionar, simplificar, suavizar, área/perímetro, reproyectar…) con asignación automática del papel de cada capa; nuevas herramientas seleccionar por ubicación y exportar capa (GeoPackage, Shapefile, GeoJSON, KML, CSV, Excel); búsqueda de algoritmos con sinónimos en español.
   1.1.1 - Autoexamen más justo (acepta variantes válidas: nombre de capa en vez de id, rampa aproximada, consultar antes de responder); entiende «owen,/copiloto,» y «por favor» al inicio o final; protección contra usar geoprocesos para simbología; lecciones nuevas del autoexamen.

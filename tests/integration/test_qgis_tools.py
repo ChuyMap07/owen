@@ -180,6 +180,50 @@ class QgisToolsTest(unittest.TestCase):
             self.run_tool("run_processing", algorithm="native:truncatetable", parameters={"INPUT": "estados"})
         self.assertEqual(self.layer.featureCount(), 4)
 
+    def test_processing_runs_in_background_and_can_stop(self):
+        from copiloto.tools import background
+        from copiloto.tools.registry import ToolError
+        background.reset_cancel()
+        seen = []
+        background.set_progress_listener(lambda pct, name: seen.append(pct))
+        try:
+            r = self.run_tool("run_processing", algorithm="native:buffer",
+                              parameters={"INPUT": "estados", "DISTANCE": 500}, output_name="Buffer bg")
+            self.assertEqual(background.last_mode, "task")  # corrió como tarea de QGIS, sin congelar
+            self.assertEqual(r["layers"], ["Buffer bg"])
+            out = QgsProject.instance().mapLayersByName("Buffer bg")[0]
+            self.assertEqual(out.featureCount(), 4)
+            from qgis.PyQt.QtCore import QCoreApplication
+            self.assertIs(out.thread(), QCoreApplication.instance().thread())  # capa usable en el hilo principal
+            self.assertTrue(seen)
+            # «Detener» antes de empezar: no corre y no crea capas
+            n = len(QgsProject.instance().mapLayers())
+            background.cancel_current()
+            with self.assertRaises(ToolError) as cm:
+                self.run_tool("run_processing", algorithm="native:centroids", parameters={"INPUT": "estados"})
+            self.assertIn("Detenido", str(cm.exception))
+            self.assertEqual(len(QgsProject.instance().mapLayers()), n)
+            # «Detener» a mitad del algoritmo (desde el aviso de progreso)
+            background.reset_cancel()
+            pts = QgsVectorLayer("Point?crs=EPSG:6372", "muchos puntos", "memory")
+            feats = []
+            for i in range(20000):
+                f = QgsFeature(pts.fields())
+                f.setGeometry(QgsGeometry.fromWkt("POINT(%d %d)" % (2000000 + i * 10, 1000000)))
+                feats.append(f)
+            pts.dataProvider().addFeatures(feats)
+            QgsProject.instance().addMapLayer(pts)
+            n = len(QgsProject.instance().mapLayers())
+            background.set_progress_listener(lambda pct, name: background.cancel_current() if 0 < pct < 100 else None)
+            with self.assertRaises(ToolError) as cm:
+                self.run_tool("run_processing", algorithm="native:buffer",
+                              parameters={"INPUT": "muchos puntos", "DISTANCE": 50, "SEGMENTS": 30})
+            self.assertIn("Detenido", str(cm.exception))
+            self.assertEqual(len(QgsProject.instance().mapLayers()), n)
+        finally:
+            background.set_progress_listener(None)
+            background.reset_cancel()
+
     # ------------------------------------------------------------- layout
     def test_layout_full(self):
         self.run_tool("create_layout", name="Mapa", size="carta", orientation="horizontal")

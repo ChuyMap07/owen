@@ -387,7 +387,8 @@ def _dump(action, message, steps=None):
 
 def _is_plain_user(msg):
     return msg["role"] == "user" and not msg["content"].startswith(
-        ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "PLAN RECHAZADO"))
+        ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "El usuario DETUVO",
+        "PLAN RECHAZADO"))
 
 
 def context_of(messages):
@@ -421,7 +422,7 @@ class RulesProvider(ModelProvider):
         self._context = context_of(messages)
         if last.startswith("RESULTADOS DE HERRAMIENTAS"):
             return self._after_results(turn_request(history), last)
-        if last.startswith(("ERROR DE FORMATO", "El usuario CANCELÓ")):
+        if last.startswith(("ERROR DE FORMATO", "El usuario CANCELÓ", "El usuario DETUVO")):
             return _dump("answer", "De acuerdo.")
         return self._first_step(last)
 

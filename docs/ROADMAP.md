@@ -24,9 +24,9 @@ funcione en equipos modestos y que se pueda compartir.
 |---|---|
 | Entrenar **Owen 1.7B v2** y compararlo con v1 en el autoexamen (89%) | Primer modelo estable con todo lo actual |
 | Repositorio **público** `copiloto-modelos` con el `.gguf`, y catálogo apuntando a él | Que otras personas puedan descargar el modelo |
-| **Processing en segundo plano** (QgsTask) con barra de progreso y botón «Detener» | Ahora QGIS se congela durante pendientes o flujos largos |
-| Progreso paso a paso en planes largos («3/10: sombreado…») | Que el usuario vea en qué va el flujo |
-| Licencia (GPL-2.0+), aviso de privacidad y requisitos del repositorio oficial de complementos de QGIS | Necesarios para publicar |
+| ✅ **Processing en segundo plano** (QgsTask) con progreso y botón «Detener» (v1.4.0) | Antes QGIS se congelaba durante pendientes o flujos largos |
+| ✅ Progreso paso a paso en planes largos («Paso 3/10: …») (v1.4.0) | Que el usuario vea en qué va el flujo |
+| ✅ Licencia (GPL-2.0+) y aviso de privacidad (v1.4.0). Requisitos del repositorio oficial: los revisa `scripts/package.py`; faltan un correo real y que el repositorio del código sea público | Necesarios para publicar |
 | Primera presentación de clase → ejercicios → reglas y lecciones | Validar el proceso con material real |
 
 **Listo cuando:** v2 supera a v1 en el autoexamen, el flujo de cuenca no congela QGIS y el modelo se descarga

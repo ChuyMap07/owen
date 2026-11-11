@@ -8,13 +8,15 @@ programas externos; después de la descarga inicial funciona sin Internet.
 - Habla español. Trabaja en SIG y da **clases de cartografía**. Es no programador: hay que darle explicaciones
   claras, pasos numerados y archivos listos para usar (ZIP del complemento, cuaderno de Colab).
 - Usa **QGIS 4 (Qt6) en Windows**, con unos 7–8 GB de RAM.
-- Su repositorio `ChuyMap07/Copiloto` es **privado**.
+- Su repositorio `ChuyMap07/Copiloto` es **privado** (plugins.qgis.org exige un repositorio de código público y un
+  correo real en `metadata.txt`; hoy es `noreply@example.com`: pedírselo al usuario, no inventarlo).
+- Licencia del complemento: **GPL-2.0-or-later** (`LICENSE` y `copiloto/LICENSE`); aviso en `copiloto/PRIVACIDAD.md`.
 - Su Google Drive está **casi lleno**; el entrenamiento necesita ~2 GB libres.
 - Usa los complementos MultiMap, QuickMapServices, Índices INEGI y TerraLab.
 
 ## Estado actual (noviembre de 2026)
 - Ramas de trabajo: `ccr-60722f93-lbwvk9` (hasta v1.3.0) y `ccr-32925dc0-9kphc2` (desde v1.3.1, continúa la anterior). No hay PR todavía.
-- Complemento **v1.3.1**, que se genera con `python scripts/package.py` en `dist/`.
+- Complemento **v1.4.0**, que se genera con `python scripts/package.py` en `dist/`.
 - **68 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
 - **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
   SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
@@ -52,6 +54,9 @@ programas externos; después de la descarga inicial funciona sin Internet.
   - `ollama.py`.
 - `tools/`:
   - `qgis_tools.py`: base y registro de resultados.
+  - `background.py`: ejecuta algoritmos de Processing como `QgsProcessingAlgRunnerTask` con un bucle de eventos
+    local (no congela QGIS), avisa el progreso y permite detener (`cancel_current`). El panel ejecuta los planes
+    paso a paso con `QTimer` («Paso 3/10…») y el botón ■ detiene entre pasos o dentro del algoritmo.
   - `layout_tools.py`, `style_tools.py`, `layer_tools.py`, `processing_tools.py`, `view_tools.py` (lienzos),
     `analysis_tools.py` (SRC, grupos, drenaje, uso de suelo, cercanía, mapas temáticos, guardar productos) y
     `code_tool.py` (PyQGIS opcional, desactivado por defecto).
@@ -77,12 +82,12 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Cómo probar en este contenedor
 ```bash
-python3 -m unittest discover -s tests                     # 80 pruebas sin QGIS
+python3 -m unittest discover -s tests                     # 82 pruebas sin QGIS
 # QGIS real: apt-get install -y python3-qgis qgis-providers python3-pyqt5.sip; usar /usr/bin/python3.12
-QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 17 pruebas
+QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 19 pruebas
 /usr/bin/python3.12 training/export_tool_specs.py         # después de cambiar herramientas
 python3 training/generate_dataset.py && python3 training/make_selftest.py
-python3 scripts/package.py                                # dist/copiloto-X.Y.Z.zip
+python3 scripts/package.py                                # dist/copiloto-X.Y.Z.zip (+ revisa requisitos de plugins.qgis.org)
 ```
 
 **Al terminar un cambio:**

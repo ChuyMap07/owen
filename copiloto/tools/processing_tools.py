@@ -123,7 +123,7 @@ def register(qtools):
                                        "inputs": "parameters", "params": "parameters", "args": "parameters",
                                        "output": "output_name"})
     def run_processing(algorithm, parameters, output_name=None):
-        import processing
+        from . import background
         alg = None
         for candidate in (algorithm, algorithm.replace("qgis:", "native:"), algorithm.replace("native:", "qgis:")):
             alg = _registry().algorithmById(candidate)
@@ -156,7 +156,9 @@ def register(qtools):
             raise ToolError("Parámetros inválidos para %s: %s" % (alg.id(), msg))
         feedback = QgsProcessingFeedback()
         try:
-            result = processing.run(alg.id(), params, context=context, feedback=feedback)
+            result = background.run_algorithm(alg, params, context, feedback)
+        except background.Cancelled:
+            raise ToolError("Detenido por el usuario: %s no terminó y no se creó ninguna capa." % alg.displayName())
         except Exception as exc:  # noqa: BLE001
             raise ToolError("Processing falló: %s" % exc)
         created, values = [], {}

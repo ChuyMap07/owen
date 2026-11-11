@@ -153,11 +153,68 @@ class UiTest(unittest.TestCase):
         self.assertEqual(plugin.designers, {})
         plugin.unload()
 
+    def test_long_plan_progress_and_stop(self):
+        """Un plan largo avanza paso a paso sin congelar la interfaz y el botón ■ lo detiene."""
+        QgsSettings().setValue("copiloto/first_run_done", "true")
+        QgsSettings().setValue("copiloto/mode", "rules")
+        QgsProject.instance().clear()
+        QgsProject.instance().addMapLayer(make_states())
+        iface = UiIface()
+        iface.window.show()
+        from copiloto.core.schema import Step
+        from copiloto.plugin import CopilotoPlugin
+        plugin = CopilotoPlugin(iface)
+        plugin.initGui()
+        plugin.side_tab.button.click()
+        dock = plugin.dock
+        dock.agent.start_turn("haz buffers")
+        steps = [Step("run_processing", {"algorithm": "native:buffer", "parameters": {"INPUT": "estados",
+                                                                                      "DISTANCE": d * 1000},
+                                         "output_name": "Buffer %d km" % d}) for d in (1, 2, 3)]
+        labels = []
+        dock.chat.set_thinking_text = lambda text, _orig=dock.chat.set_thinking_text: (labels.append(text),
+                                                                                         _orig(text))
+        start = dock.chat.start_thinking
+        dock.chat.start_thinking = lambda text="Pensando", _s=start: (labels.append(text), _s(text))
+        # Detener al terminar el primer paso: el segundo y el tercero no se ejecutan.
+        add_step = dock.chat.add_step
+
+        def add_step_and_stop(*a, **k):
+            row = add_step(*a, **k)
+            dock.stop()
+            return row
+        dock.chat.add_step = add_step_and_stop
+        dock._run_steps(steps)
+        self.assertTrue(dock.busy)
+        self.assertEqual(dock.btn_send.text(), "■")
+        self.assertTrue(wait_until(lambda: not dock.busy), dock.chat.text())
+        self.assertIn("Paso 1/3: Ejecutar geoproceso: native:buffer", " | ".join(labels))
+        self.assertTrue(QgsProject.instance().mapLayersByName("Buffer 1 km"))
+        self.assertFalse(QgsProject.instance().mapLayersByName("Buffer 2 km"))
+        self.assertIn("Detenido: se completaron 1 de 3", dock.chat.text())
+        self.assertTrue(dock.agent.messages[-1]["content"].startswith("El usuario DETUVO"))
+        self.assertEqual(dock.btn_send.text(), "↑")
+        # Sin detener: los tres pasos se completan y el turno sigue normalmente
+        dock.chat.add_step = add_step
+        dock.agent.start_turn("haz buffers")
+        steps[0].args["output_name"] = "Buffer 1 km (b)"
+        dock._run_steps(steps)
+        self.assertTrue(wait_until(lambda: not dock.busy, 30), dock.chat.text())
+        for name in ("Buffer 1 km (b)", "Buffer 2 km", "Buffer 3 km"):
+            self.assertTrue(QgsProject.instance().mapLayersByName(name), name)
+        self.assertIn("Paso 3/3", " | ".join(labels))
+        plugin.unload()
+
     def test_setup_dialog_builds(self):
         from copiloto.ui.setup_dialog import SetupDialog
         dlg = SetupDialog(None)
         self.assertGreater(dlg.cb_model.count(), 0)
         self.assertTrue(dlg.lbl_fail.text())
+        from qgis.PyQt.QtWidgets import QLabel
+        legal = dlg.findChild(QLabel, "legalLabel")
+        self.assertIn("PRIVACIDAD.md", legal.text())
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "copiloto", "PRIVACIDAD.md")))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "copiloto", "LICENSE")))
         self.assertEqual(dlg.cb_model.itemData(0), "copiloto-qgis-1.7b")
         dlg.close()
 
