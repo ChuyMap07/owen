@@ -16,8 +16,8 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Estado actual (noviembre de 2026)
 - Ramas de trabajo: `ccr-60722f93-lbwvk9` (hasta v1.3.0) y `ccr-32925dc0-9kphc2` (desde v1.3.1, continúa la anterior). No hay PR todavía.
-- Complemento **v1.5.0**, que se genera con `python scripts/package.py` en `dist/`.
-- **68 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
+- Complemento **v1.6.0**, que se genera con `python scripts/package.py` en `dist/`.
+- **69 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
 - **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
   SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
   del usuario, una vez descontadas las variantes válidas. El usuario lo instaló con «Desde archivo…».
@@ -45,11 +45,14 @@ programas externos; después de la descarga inicial funciona sin Internet.
   - `gis_knowledge.py`: unas 30 operaciones con sinónimos en español y el papel de cada capa.
   - `planner.py`: listas de tareas (por ejemplo, análisis de cuenca) convertidas en un solo plan.
   - `scoring.py` y `selftest.py`: autoexamen en `resources/autoexamen.jsonl`: 36 casos base fijos (comparables
-    con v1 ≈ 89%) + 6 del diseñador de layouts. `make_selftest.py` conserva los 36 base salvo `--regenerate`.
+    con v1 ≈ 89%) + 7 del diseñador de layouts + 3 de capas por su nombre (EXTRA en make_selftest.py). `make_selftest.py` conserva los 36 base salvo `--regenerate`.
   - `designer.py`: contexto cuando el chat vive en un diseñador de layout (lista de elementos + guía de
     herramientas). Con ese contexto el enrutador siempre incluye las herramientas de layout.
   - `feedback.py`: `fallos.jsonl`.
-  - `memory.py`, `settings.py`, `paper.py`, `text.py`.
+  - `text.py`: normalización, colores y `layer_score`/`best_layer` (capas por cómo las nombra el usuario:
+    plurales, guiones bajos, siglas INEGI, sinónimos en `LAYER_SYNONYMS`). Lo usan `resolve_layer`, reglas y
+    protecciones.
+  - `memory.py`, `settings.py`, `paper.py`.
 - `providers/`:
   - `rules.py`: reglas sin modelo; leen el contexto del sistema para capa activa, papeles de capas y lienzos.
   - `designer_rules.py`: reglas del diseñador (mover, agrandar, hoja completa, título, escala, ajustar a capa o
@@ -62,7 +65,8 @@ programas externos; después de la descarga inicial funciona sin Internet.
   - `background.py`: ejecuta algoritmos de Processing como `QgsProcessingAlgRunnerTask` con un bucle de eventos
     local (no congela QGIS), avisa el progreso y permite detener (`cancel_current`). El panel ejecuta los planes
     paso a paso con `QTimer` («Paso 3/10…») y el botón ■ detiene entre pasos o dentro del algoritmo.
-  - `layout_tools.py`, `style_tools.py`, `layer_tools.py`, `processing_tools.py`, `view_tools.py` (lienzos),
+  - `layout_tools.py` (incluye `add_layout_shape`: formas y recuadros; `_fit_legend` calcula el tamaño real de la
+    leyenda), `style_tools.py`, `layer_tools.py`, `processing_tools.py`, `view_tools.py` (lienzos),
     `analysis_tools.py` (SRC, grupos, drenaje, uso de suelo, cercanía, mapas temáticos, guardar productos) y
     `code_tool.py` (PyQGIS opcional, desactivado por defecto).
 - `installer/`: descarga llama.cpp y modelos con SHA-256; `resources/catalog.json` (modelo por defecto
@@ -76,8 +80,8 @@ programas externos; después de la descarga inicial funciona sin Internet.
   (QGIS 3) o QMetaType (QGIS 4).
 
 ## Entrenamiento (`training/`)
-- `generate_dataset.py` genera unos 3,500 ejemplos (incluye la plantilla `t_designer`: chat dentro del
-  diseñador) con el **mismo prompt que en ejecución** y suma
+- `generate_dataset.py` genera unos 3,500 ejemplos (incluye `t_designer`: chat dentro del diseñador, con
+  formas; y `t_layer_by_name`: capas nombradas sin decir «capa») con el **mismo prompt que en ejecución** y suma
   `casos_reales.jsonl` (28 lecciones de fallos reales, con peso x3).
 - `real_cases_v1.py` crea esas lecciones.
 - `tool_specs.json` se regenera con `export_tool_specs.py` (necesita QGIS). Una prueba de integración avisa si
@@ -88,9 +92,9 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Cómo probar en este contenedor
 ```bash
-python3 -m unittest discover -s tests                     # 88 pruebas sin QGIS
+python3 -m unittest discover -s tests                     # 93 pruebas sin QGIS
 # QGIS real: apt-get install -y python3-qgis qgis-providers python3-pyqt5.sip; usar /usr/bin/python3.12
-QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 20 pruebas
+QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 22 pruebas
 /usr/bin/python3.12 training/export_tool_specs.py         # después de cambiar herramientas
 python3 training/generate_dataset.py && python3 training/make_selftest.py
 python3 scripts/package.py                                # dist/copiloto-X.Y.Z.zip (+ revisa requisitos de plugins.qgis.org)

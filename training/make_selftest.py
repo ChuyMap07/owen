@@ -21,7 +21,7 @@ import generate_dataset as gen  # noqa: E402
 OUT = os.path.join(os.path.dirname(HERE), "copiloto", "resources", "autoexamen.jsonl")
 
 
-EXTRA = {"designer": 6}  # plantilla -> casos que se añaden a los 36 base
+EXTRA = {"designer": 7, "layer_by_name": 3}  # plantilla -> casos que se añaden a los 36 base
 
 
 def _extra_cases(seed):

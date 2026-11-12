@@ -268,7 +268,7 @@ class QgisToolsTest(unittest.TestCase):
         from copiloto.tools import layout_tools
         self.run_tool("create_layout", name="Diseño", size="carta", orientation="horizontal")
         lay = QgsProject.instance().layoutManager().layoutByName("Diseño")
-        self.run_tool("add_layout_legend")
+        self.run_tool("add_layout_legend", position="centro")
         legend = layout_tools.resolve_item(lay, "leyenda")
         w0, h0 = legend.sizeWithUnits().width(), legend.sizeWithUnits().height()
         cx0 = legend.positionWithUnits().x() + w0 / 2
@@ -293,6 +293,58 @@ class QgisToolsTest(unittest.TestCase):
         self.assertIn("EL USUARIO ESTÁ EN EL DISEÑADOR DEL LAYOUT 'Diseño'", ctx)
         self.assertIn("leyenda", ctx)
         self.assertIn("mapa", ctx)
+
+    def test_layout_shapes(self):
+        from qgis.core import QgsLayoutItemPolyline, QgsLayoutItemShape
+        from copiloto.tools import layout_tools
+        self.run_tool("create_layout", name="Formas", size="carta", orientation="horizontal")
+        lay = QgsProject.instance().layoutManager().layoutByName("Formas")
+        n0 = len(layout_tools._items(lay))
+        self.run_tool("add_layout_shape", shape="rectángulo", fill_color="amarillo", opacity=0.5,
+                      position="arriba-derecha", width_mm=50, height_mm=20)
+        self.run_tool("add_layout_shape", shape="círculo", width_mm=30, stroke_color="rojo")
+        self.run_tool("add_layout_shape", shape="triangulo")
+        self.run_tool("add_layout_shape", shape="flecha", width_mm=40, position="abajo-izquierda")
+        self.run_tool("add_layout_shape", shape="linea", width_mm=60)
+        shapes = [i for i in lay.items() if isinstance(i, QgsLayoutItemShape)]
+        lines = [i for i in lay.items() if isinstance(i, QgsLayoutItemPolyline)]
+        self.assertEqual(len(shapes), 3)
+        self.assertEqual(len(lines), 2)
+        circle = next(i for i in shapes if i.id() == "elipse")
+        self.assertAlmostEqual(circle.sizeWithUnits().width(), circle.sizeWithUnits().height())
+        rect = next(i for i in shapes if i.id() == "rectángulo")
+        self.assertGreater(rect.positionWithUnits().x(), 150)
+        self.assertAlmostEqual(rect.symbol().color().alpha(), 127, delta=1)
+        # Recuadro alrededor de la leyenda, debajo de ella
+        self.run_tool("add_layout_legend")
+        legend = layout_tools.resolve_item(lay, "leyenda")
+        # La leyenda nueva ya tiene su tamaño real y queda dentro de la hoja (antes medía 0 x 0 y se salía)
+        self.assertGreater(legend.sizeWithUnits().width(), 5)
+        self.assertLessEqual(legend.positionWithUnits().y() + legend.sizeWithUnits().height(), 215.9)
+        self.run_tool("add_layout_shape", around_item="leyenda", margin_mm=3)
+        frame = next(i for i in lay.items() if isinstance(i, QgsLayoutItemShape) and i.id().startswith("Recuadro"))
+        self.assertAlmostEqual(frame.positionWithUnits().x(), legend.positionWithUnits().x() - 3, places=1)
+        self.assertAlmostEqual(frame.sizeWithUnits().width(), legend.sizeWithUnits().width() + 6, places=1)
+        self.assertLess(frame.zValue(), legend.zValue())
+        self.assertEqual(len(layout_tools._items(lay)), n0 + 7)
+        with self.assertRaises(Exception):
+            self.run_tool("add_layout_shape", shape="estrella")
+        self.run_tool("undo_last_change")  # se puede deshacer
+        self.assertEqual(len(layout_tools._items(lay)), n0 + 6)
+
+    def test_layer_by_name(self):
+        """Capas con nombres de archivo/INEGI se reconocen por cómo las dice el usuario."""
+        for name in ("Rios_INEGI_2020", "LOC_RUR_2020", "ne_10m_admin_0_countries", "Escuelas primarias"):
+            lyr = QgsVectorLayer("Point?crs=EPSG:6372", name, "memory")
+            QgsProject.instance().addMapLayer(lyr)
+        for said, expected in (("los ríos", "Rios_INEGI_2020"), ("la capa de localidades rurales", "LOC_RUR_2020"),
+                               ("países", "ne_10m_admin_0_countries"), ("escuelas", "Escuelas primarias"),
+                               ("estados", "Estados de Mexico"), ("Escuelas primarias.shp", "Escuelas primarias")):
+            self.assertEqual(self.tools.resolve_layer(said).name(), expected, said)
+        with self.assertRaises(Exception):
+            self.tools.resolve_layer("hospitales")
+        r = self.run_tool("set_layer_visibility", layer="rios", visible=False)
+        self.assertIn("Rios_INEGI_2020", str(r))
 
     def test_add_map_to_existing_layout(self):
         lay = self.layout("Hoja")

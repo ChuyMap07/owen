@@ -5,7 +5,7 @@ Si un plan contradice la petición, se devuelve el motivo y el modelo lo corrige
 
 import re
 
-from .text import normalize, similarity
+from .text import layer_score, normalize, similarity
 
 _WHOLE_LAYER = re.compile(r"\b(?:capa|capas|todo|toda|todos|todas|completa|completo)\b")
 
@@ -31,9 +31,22 @@ def _layer_exists(ref, context):
     if not layers:
         return True  # contexto sin lista de capas: no podemos comprobar
     for name, lid in layers:
-        if ref == lid or norm == normalize(name) or similarity(ref, name) >= 0.75:
+        if ref == lid or norm == normalize(name) or similarity(ref, name) >= 0.75 or layer_score(ref, name) >= 0.8:
             return True
     return False
+
+
+def _names_layer(request, ref, context):
+    """¿La petición nombra la capa `ref`? («pinta los ríos de azul» con la capa Rios_INEGI_2020)."""
+    layers = [(m.group("name"), m.group("id")) for m in _LAYER_LINE.finditer(context or "")]
+    name = next((n for n, i in layers if ref in (i, n)), None)
+    if name is None:
+        name = next((n for n, _i in layers if layer_score(str(ref), n) >= 0.8), None)
+    if name is None:
+        return False
+    words = normalize(request).split()
+    phrases = words + [" ".join(words[i:i + 2]) for i in range(len(words) - 1)]
+    return any(layer_score(p, name) >= 0.9 for p in phrases)
 
 
 def check_steps(request, steps, context=None):
@@ -65,7 +78,8 @@ def check_steps(request, steps, context=None):
                 if re.search(word, req) and expected not in alg and alg:
                     return ("El usuario pidió «%s», pero el plan ejecuta %s. Usa el algoritmo que corresponde "
                             "a la petición actual." % (request, alg))
-        if step.tool == "set_layer_color" and not _WHOLE_LAYER.search(req):
+        if step.tool == "set_layer_color" and not _WHOLE_LAYER.search(req) \
+                and not _names_layer(request, step.args.get("layer"), context):
             return ("set_layer_color pinta TODA la capa, pero el usuario pidió un lugar o entidad concreta. "
                     "Usa find_features para localizarla y luego color_features con field y values.")
         if step.tool == "clear_layer_filter" and "filtro" not in req:

@@ -68,7 +68,8 @@ def vary(text, rng):
         text += rng.choice(SUFFIX)
     if rng.random() < 0.06 and len(text) > 12:  # error de dedo
         i = rng.randrange(3, len(text) - 3)
-        text = text[:i] + text[i + 1:]
+        if text[i].isalpha():  # nunca borrar dígitos ni «:» (1:50,000 cambiaría de sentido)
+            text = text[:i] + text[i + 1:]
     return text.strip()
 
 
@@ -374,6 +375,61 @@ def t_layer_color(rng):
                    [{"tool": "set_layer_color", "args": {"layer": layer.id, "color": color}}])
     conv.results(("set_layer_color", True, {"message": "Capa '%s' ahora en %s." % (layer.name, parse_color(color))}))
     conv.assistant("answer", "Toda la capa '%s' quedó en %s." % (layer.name, color))
+    return conv
+
+
+# Cómo nombra el usuario una capa SIN decir «capa» (la capa es el objeto, no un lugar).
+LAYER_SPOKEN = {"rios": ["los ríos", "ríos", "la hidrografía"], "carreteras": ["las carreteras", "la red vial"],
+                "escuelas": ["las escuelas", "escuelas"], "hospitales": ["los hospitales", "hospitales"],
+                "localidades": ["las localidades", "localidades rurales"], "municipios": ["los municipios"]}
+
+
+def t_layer_by_name(rng):
+    """«pinta los ríos de azul», «oculta las escuelas»: el usuario nombra la capa por cómo la llama, no por su
+    nombre exacto (Rios_INEGI_2020, LOC_RUR_2020…)."""
+    from copiloto.core.guards import check_steps
+    from copiloto.core.text import best_layer
+    proj = Project(rng, kinds=rng.sample(["rios", "carreteras", "escuelas", "hospitales", "localidades", "municipios",
+                                          "estados"], rng.randint(2, 4)))
+    options = [l for l in proj.vector() if l.kind in LAYER_SPOKEN]
+    if not options:
+        return None
+    layer = rng.choice(options)
+    said = rng.choice(LAYER_SPOKEN[layer.kind])
+    if best_layer(said, [l.name for l in proj.layers])[0] != layer.name:
+        return None  # sólo si el nombre identifica la capa sin ambigüedad
+    conv = Conv(proj, "layer_by_name", rng)
+    action = rng.choice(["paint", "hide", "show", "zoom", "labels"])
+    if action == "paint":
+        color = rng.choice(COLOR_WORDS)
+        text = rng.choice(["pinta %s de %s", "pon %s en %s", "colorea %s de %s"]) % (said, color)
+        step = {"tool": "set_layer_color", "args": {"layer": layer.id, "color": color}}
+        msg, done = ("Pinto toda la capa '%s' de %s." % (layer.name, color),
+                     "Listo, la capa '%s' quedó en %s." % (layer.name, color))
+    elif action in ("hide", "show"):
+        text = rng.choice(["oculta %s", "apaga %s", "esconde %s"] if action == "hide" else
+                          ["muestra %s", "enciende %s", "prende %s"]) % said
+        step = {"tool": "set_layer_visibility", "args": {"layer": layer.id, "visible": action == "show"}}
+        msg = "%s la capa '%s'." % ("Oculto" if action == "hide" else "Muestro", layer.name)
+        done = "Listo, la capa '%s' está %s." % (layer.name, "oculta" if action == "hide" else "visible")
+    elif action == "zoom":
+        text = rng.choice(["acércate a %s", "haz zoom a %s", "enfoca %s"]) % said
+        step = {"tool": "zoom_to_layer", "args": {"layer": layer.id}}
+        msg, done = "Me acerco a toda la capa '%s'." % layer.name, "Listo, el mapa muestra toda la capa '%s'." % layer.name
+    else:
+        field = layer.field("name")
+        if not field:
+            return None
+        text = rng.choice(["etiqueta %s con %s", "ponle nombres a %s usando %s"]) % (said, field)
+        step = {"tool": "set_labels", "args": {"layer": layer.id, "field": field}}
+        msg, done = "Etiqueto '%s' con %s." % (layer.name, field), "Listo, '%s' muestra %s." % (layer.name, field)
+    from copiloto.core.schema import Step
+    if check_steps(text, [Step(step["tool"], step["args"])], proj.context()):
+        return None  # la protección lo rechazaría en ejecución: no enseñar algo inconsistente
+    conv.user(vary(text, rng))
+    conv.assistant("tools", msg, [step])
+    conv.results((step["tool"], True, {"message": "%s ok" % step["tool"]}))
+    conv.assistant("answer", done)
     return conv
 
 
@@ -703,7 +759,7 @@ def t_designer(rng):
     kinds = {i["kind"] for i in items}
     conv = Conv(proj, "designer", rng)
     kind = rng.choice(["move", "resize", "fill", "title", "scale", "extent", "entity", "remove", "list", "add_at",
-                       "text", "page", "export", "add_map"])
+                       "text", "page", "export", "add_map", "shape", "shape", "frame"])
     have_map = "map" in kinds
     if kind in ("move", "resize", "fill", "scale", "extent", "entity") and not have_map:
         conv.user(vary(rng.choice(["haz el mapa más grande", "pon la escala 1:50,000", "mueve el mapa arriba"]), rng))
@@ -835,6 +891,34 @@ def t_designer(rng):
         steps = [{"tool": "export_layout", "args": {"format": fmt}}]
         msg = "Exporto el layout '%s' a %s." % (lay.name, fmt.upper())
         done = "Listo, exporté el layout a %s." % fmt.upper()
+    elif kind == "shape":
+        shape, word = rng.choice([("rectangulo", "un rectángulo"), ("rectangulo", "un cuadro"),
+                                  ("circulo", "un círculo"), ("elipse", "una elipse"), ("triangulo", "un triángulo"),
+                                  ("flecha", "una flecha"), ("linea", "una línea")])
+        args = {"shape": shape}
+        phrase = word
+        color = rng.choice([None, "rojo", "azul", "amarillo", "verde", "gris"])
+        if color:
+            args["stroke_color" if shape in ("flecha", "linea") else "fill_color"] = color
+            phrase += " " + color
+        if rng.random() < 0.5:
+            pos = rng.choice(list(DESIGNER_POS))
+            args["position"] = pos
+            phrase += " " + DESIGNER_POS[pos][0]
+        conv.user(vary(rng.choice(["agrega %s", "dibuja %s", "pon %s", "añade %s al layout"]) % phrase, rng))
+        steps = [{"tool": "add_layout_shape", "args": args}]
+        msg = "Dibujo %s en el layout." % word
+        done = "Listo, agregué %s. Puedes moverlo o cambiarle el tamaño pidiéndomelo." % word
+    elif kind == "frame":
+        options = [k for k, kk in (("leyenda", "legend"), ("titulo", "label"), ("escala", "scalebar")) if kk in kinds]
+        if not options:
+            return None
+        item = rng.choice(options)
+        conv.user(vary(rng.choice(["pon un recuadro alrededor de %s", "enmarca %s con un rectángulo",
+                                   "agrega un marco alrededor de %s"]) % rng.choice(DESIGNER_ITEM_WORDS[item]), rng))
+        steps = [{"tool": "add_layout_shape", "args": {"shape": "rectangulo", "around_item": item}}]
+        msg = "Dibujo un recuadro alrededor de %s." % DESIGNER_ITEM_WORDS[item][0]
+        done = "Listo, %s tiene un recuadro." % DESIGNER_ITEM_WORDS[item][0]
     elif kind == "add_map":
         if have_map:
             return None
@@ -1476,7 +1560,8 @@ TEMPLATES = [
     (lambda r: t_entity(r, "paint"), 14), (lambda r: t_entity(r, "zoom"), 5), (lambda r: t_entity(r, "select"), 5),
     (lambda r: t_entity(r, "filter"), 4), (lambda r: t_entity(r, "extract"), 6), (t_not_found, 3),
     (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 5), (t_categorized, 5), (t_graduated, 6),
-    (t_labels, 5), (t_opacity_visibility, 5), (t_rename_layer, 4), (t_layout, 18), (t_designer, 12),
+    (t_labels, 5), (t_opacity_visibility, 5), (t_rename_layer, 4), (t_layout, 18), (t_designer, 13),
+    (t_layer_by_name, 6),
     (t_export_exists, 3),
     (t_processing_search, 6), (t_processing_describe, 4), (t_buffer, 6), (t_stats, 4), (t_context_answer, 6),
     (t_chitchat, 4), (t_undo_crs_basemap, 8), (t_tool_error, 3),

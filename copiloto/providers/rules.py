@@ -64,7 +64,7 @@ _PATTERNS = [
                           + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
     ("list_layers", re.compile(r"\b(?:que|cuales|lista|listar|muestra|muestrame|dime)\b.*\bcapas\b|^capas" + _END)),
     ("select", re.compile(r"\bselecciona(?:r)?\s+" + _ART + r"(?P<what>.+?)" + _END)),
-    ("zoom", re.compile(r"\b(?:acercate|acerca|zoom|ve|ir|vamos|llevame|muestrame|centra|ubica|encuentra|busca)\b"
+    ("zoom", re.compile(r"\b(?:acercate|acerca|zoom|ve|ir|vamos|llevame|muestrame|centra|ubica|encuentra|busca|enfoca)\b"
                         r"(?:\s+(?:el mapa (?:a|en|hacia|al)|a|en|al))?\s+" + _ART + r"(?P<what>.+?)" + _END)),
 ]
 
@@ -363,6 +363,11 @@ def parse_intent(text, context=None):
         layer_hint = m.group("layer").strip()
         n = n[m.end():].strip()
     n = _TAIL.sub("", n).strip()
+    m = _SHOW_NAMED.search(n)
+    if m:  # «prende los ríos»: sin decir «capa», sólo si nombra una capa del proyecto
+        layer_id = _context_layer(m.group("layer"), context)
+        if layer_id:
+            return "show_layer", {"layer": layer_id}
     for intent, rx in _PATTERNS:
         m = rx.search(n)
         if not m:
@@ -381,8 +386,35 @@ def parse_intent(text, context=None):
             groups["what"] = what
             if layer_hint:
                 groups["layer"] = layer_hint
+            elif intent in ("paint", "zoom"):
+                # «pinta los ríos de azul» cuando «ríos» es una CAPA (no un lugar): actuar sobre la capa.
+                layer_id = _context_layer(what, context, threshold=0.9)
+                if layer_id:
+                    if intent == "paint":
+                        return "layer_color", {"layer": layer_id, "color": groups["color"]}
+                    return "zoom_layer", {"layer": layer_id}
+        if groups.get("layer") and normalize(groups["layer"]) not in _ACTIVE_WORDS:
+            groups["layer"] = _context_layer(groups["layer"], context) or groups["layer"]
         return intent, groups
     return None, None
+
+
+_SHOW_NAMED = re.compile(r"^(?:muestra|mostrar|enciende|prende)\s+" + _ART + r"(?P<layer>[^,;]+?)"
+                         + _END)
+_ACTIVE_WORDS = {"capa activa", "mi capa", "esta capa", "la capa activa"}
+
+
+def _context_layer(phrase, context, threshold=0.8):
+    """Id de la capa del contexto que nombra «phrase» (ríos → Rios_INEGI_2020), o None."""
+    from ..core.text import best_layer, context_layers
+    layers = context_layers(context)
+    if not layers:
+        return None
+    name, _score = best_layer(phrase, [n for n, _i in layers], threshold=threshold)
+    if name is None:
+        return None
+    ids = [i for n, i in layers if n == name]
+    return ids[0] if len(ids) == 1 else None
 
 
 def _dump(action, message, steps=None):
@@ -669,6 +701,15 @@ class RulesProvider(ModelProvider):
 
     def _after_find(self, intent, g, data):
         matches = data.get("matches", [])
+        if not matches and intent in ("paint", "zoom", "select"):
+            # No es un lugar: ¿es el nombre de una capa? («pinta las escuelas de rojo»)
+            layer_id = _context_layer(g.get("what", ""), getattr(self, "_context", None))
+            if layer_id and intent == "paint":
+                return _dump("tools", "«%s» es una capa: la pinto completa de %s." % (g["what"], g["color"]),
+                             [{"tool": "set_layer_color", "args": {"layer": layer_id, "color": g["color"]}}])
+            if layer_id and intent == "zoom":
+                return _dump("tools", "«%s» es una capa: me acerco a toda la capa." % g["what"],
+                             [{"tool": "zoom_to_layer", "args": {"layer": layer_id}}])
         if not matches:
             return _dump("answer", "No encontré «%s»%s. Revisa cómo está escrito o dime en qué capa y campo está."
                          % (g.get("what", ""), " en la capa «%s»" % g["layer"] if g.get("layer") else ""))

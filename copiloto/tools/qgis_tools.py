@@ -100,6 +100,12 @@ class QgisTools:
         if len(exact) > 1:
             raise ToolError("Varias capas se llaman '%s': %s. Usa el id."
                             % (ref, ", ".join("%s (%s)" % (l.name(), l.id()) for l in exact)))
+        from ..core.text import best_layer
+        name, _score = best_layer(ref, [l.name() for l in layers])
+        if name is not None:
+            same = [l for l in layers if l.name() == name]
+            if len(same) == 1:
+                return same[0]
         ranked = rank_candidates(ref, [l.name() for l in layers], threshold=0.7, limit=5)
         if len(ranked) == 1 or (ranked and ranked[0][1] - ranked[1][1] >= 0.15):
             return next(l for l in layers if l.name() == ranked[0][0])

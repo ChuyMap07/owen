@@ -95,6 +95,24 @@ class DesignerTest(unittest.TestCase):
         self.assertEqual(out["steps"][0], {"tool": "set_layout_map", "args": {
             "extent_layer": "estados_1", "field": "NOMGEO", "values": ["Jalisco"]}})
 
+    def test_shapes(self):
+        self.assertEqual(rules("agrega un rectángulo amarillo arriba a la derecha")[1][0], (
+            "add_layout_shape", {"shape": "rectangulo", "fill_color": "amarillo", "position": "arriba-derecha"}))
+        self.assertEqual(rules("dibuja un círculo rojo")[1][0],
+                         ("add_layout_shape", {"shape": "circulo", "fill_color": "rojo"}))
+        self.assertEqual(rules("pon una flecha azul")[1][0],
+                         ("add_layout_shape", {"shape": "flecha", "stroke_color": "azul"}))
+        self.assertEqual(rules("pon un recuadro alrededor de la leyenda")[1][0],
+                         ("add_layout_shape", {"shape": "rectangulo", "around_item": "leyenda"}))
+        self.assertEqual(rules("enmarca el título con un rectángulo")[1][0],
+                         ("add_layout_shape", {"shape": "rectangulo", "around_item": "titulo"}))
+        self.assertEqual(rules("agrega un cuadro de 50 x 20 mm con borde rojo")[1][0][1],
+                         {"shape": "rectangulo", "stroke_color": "rojo", "width_mm": 50.0, "height_mm": 20.0})
+        self.assertEqual(rules("pon la flecha del norte")[1][0][0], "add_layout_north_arrow")
+        self.assertEqual(rules("haz el mapa al doble")[1][0],
+                         ("move_layout_item", {"item": "mapa", "scale_percent": 200}))
+        self.assertEqual(rules("quiero el mapa a 1:20,000")[1][0], ("set_layout_map", {"scale": 20000}))
+
     def test_scoring_accepts_item_synonyms(self):
         from copiloto.core.scoring import args_match
         self.assertTrue(args_match({"item": "leyenda"}, {"item": "Leyenda"}))

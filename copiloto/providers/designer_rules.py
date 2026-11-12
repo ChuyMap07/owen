@@ -21,14 +21,14 @@ _MOVE = re.compile(r"\b(?:mueve(?:la|lo|le)?|mover|coloca(?:la|lo)?|pasa(?:la|lo
                    r"pon(?:la|lo|le)?|ubica(?:la|lo)?|manda(?:la|lo)?|reubica(?:la|lo)?)\b")
 _POSITION = re.compile(r"\b(?:arriba|abajo|izquierda|derecha|esquina|superior|inferior|centro|centrad[oa]|medio)\b")
 _BIGGER = re.compile(r"\b(?:agranda(?:la|lo)?|amplia(?:la|lo)?|aumenta(?:la|lo)?|mas grande|mayor tamano|"
-                     r"crece|crecer|engrandece)\b")
+                     r"crece|crecer|engrandece|al doble|el doble)\b")
 _SMALLER = re.compile(r"\b(?:achica(?:la|lo)?|reduce(?:la|lo)?|encoge(?:la|lo)?|mas (?:chic[oa]|pequen[oa])|"
-                      r"menor tamano|disminuye)\b")
+                      r"menor tamano|disminuye|a la mitad)\b")
 _FILL = re.compile(r"\b(?:toda|completa|entera)\s+la\s+(?:hoja|pagina|lamina)\b|\bocupe? toda\b|\ba toda la hoja\b")
 _REMOVE = re.compile(r"\b(?:quita(?:la|lo|le)?|elimina(?:la|lo)?|borra(?:la|lo)?|remueve|saca(?:la|lo)?)\b")
 _LIST = re.compile(r"\b(?:que|cuales)\s+elementos\b|\belementos\s+(?:tiene|hay)\b|\bque\s+(?:tiene|hay\s+en)\s+"
                    r"(?:el|este)\s+(?:layout|diseno)\b")
-_SCALE = re.compile(r"\bescala\b[^0-9]*1\s*:\s*(?P<num>[\d.,\s]+?)(?:\s*$|\s+[a-z])")
+_SCALE = re.compile(r"(?:\bescala\b[^0-9]*|\bmapa\b[^0-9]*|^|\s)1\s*:\s*(?P<num>[\d.,\s]+?)(?:\s*$|\s+[a-z])")
 _SCALE_K = re.compile(r"\bescala\b[^0-9]*1\s*:\s*(?P<num>\d+(?:[.,]\d+)?)\s*(?P<mult>mil|k|millones?|m)\b")
 _EXTENT = re.compile(r"\b(?:ajusta|encuadra|centra|enfoca)\s+(?:el\s+)?mapa\s+(?:a|en|con)\s+(?:toda\s+)?"
                      r"(?P<what>.+?)\s*[.!?]*$|"
@@ -41,6 +41,11 @@ _TITLE_SET = re.compile(r"(?:cambia(?:le)?\s+(?:el\s+)?(?:texto\s+del\s+)?t[ií]
                         re.IGNORECASE)
 _TEXT_ADD = re.compile(r"\b(?:agrega(?:le)?|anade(?:le)?|pon(?:le)?|inserta)\s+(?:un|una|el|la)?\s*"
                        r"(?:texto|nota|leyenda de texto|rotulo|fuente)\b")
+_SHAPE = re.compile(r"\b(?P<shape>rectangulos?|cuadrados?|cuadros?|recuadros?|marcos?|circulos?|elipses?|ovalos?|"
+                    r"triangulos?|lineas?|flechas?|formas?|figuras?)\b")
+_AROUND = re.compile(r"\b(?:alrededor|rodeando|enmarcando|que enmarque|que rodee|enmarca(?:le)?|encierra)\b"
+                     r"(?:\s+(?:de|a))?\s+"
+                     r"(?:la|el|los|las)?\s*(?P<item>leyenda|simbologia|mapa|titulo|escala|norte|logo|imagen)")
 _PATH = re.compile(r"([a-zA-Z]:[\\/][^\s\"'»”]+|/[^\s\"'»”]+)\.(png|jpe?g|svg)", re.IGNORECASE)
 
 
@@ -105,6 +110,48 @@ def _scale(n):
     return None
 
 
+def _shape_intent(text, n, have):
+    """«agrega un rectángulo amarillo arriba a la derecha», «pon un recuadro alrededor de la leyenda»."""
+    from ..core.text import parse_color
+    m = _SHAPE.search(n)
+    if not m or not re.search(r"\b(?:agrega(?:le)?|anade(?:le)?|pon(?:le)?|dibuja(?:le)?|inserta|traza|crea|haz(?:me)?|"
+                              r"enmarca(?:le)?|encierra)\b", n):
+        return None
+    if re.search(r"\bflecha\s+(?:del?\s+)?norte\b", n):
+        return None  # es la flecha de norte
+    word = m.group("shape")
+    shape = ("circulo" if word.startswith("circ") else "elipse" if word.startswith(("elip", "oval")) else
+             "triangulo" if word.startswith("triang") else "flecha" if word.startswith("flecha") else
+             "linea" if word.startswith("linea") else "rectangulo")
+    args = {"shape": shape}
+    around = _AROUND.search(n)
+    if around:
+        item = {"simbologia": "leyenda", "logo": "imagen"}.get(around.group("item"), around.group("item"))
+        args = {"shape": "rectangulo", "around_item": item}
+    colors = re.findall(r"\b(?:de\s+)?(?:color\s+)?([a-z]+(?:\s+(?:claro|oscuro|marino))?)\b", n)
+    named = [c for c in colors if parse_color(c)]
+    if named:
+        if shape in ("linea", "flecha") or re.search(r"\b(?:borde|contorno|linea)\s+(?:de\s+)?(?:color\s+)?"
+                                                      + re.escape(named[0]), n):
+            args["stroke_color"] = named[0]
+        else:
+            args["fill_color"] = named[0]
+    if re.search(r"\b(?:transparente|semitransparente)\b", n) and "fill_color" in args:
+        args["opacity"] = 0.5
+    anchor = parse_anchor(n) if _POSITION.search(n) and not around else None
+    if anchor:
+        args["position"] = anchor
+    size = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:x|por)\s*(\d+(?:[.,]\d+)?)\s*(?:mm|milimetros)?", n)
+    if size:
+        args["width_mm"] = float(size.group(1).replace(",", "."))
+        args["height_mm"] = float(size.group(2).replace(",", "."))
+    names = {"rectangulo": "un rectángulo", "circulo": "un círculo", "elipse": "una elipse",
+             "triangulo": "un triángulo", "linea": "una línea", "flecha": "una flecha"}
+    msg = ("Dibujo un recuadro alrededor de %s." % _ART.get(args["around_item"], args["around_item"])
+           if "around_item" in args else "Dibujo %s en el layout." % names[shape])
+    return msg, [{"tool": "add_layout_shape", "args": args}]
+
+
 def designer_intent(text, n, context):
     """(mensaje, pasos) para órdenes de diseñador; None si no aplica o no estamos en el diseñador."""
     if not in_designer(context):
@@ -153,6 +200,10 @@ def designer_intent(text, n, context):
             return ("Agrego el texto «%s»." % body.group("t").strip(),
                     [{"tool": "add_layout_label", "args": {"text": body.group("t").strip(), "font_size": 9,
                                                            "bold": False, "position": "abajo-izquierda"}}])
+
+    shape = _shape_intent(text, n, have)
+    if shape:
+        return shape
 
     if kind == "logo":
         p = _PATH.search(text)

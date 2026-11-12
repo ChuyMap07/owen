@@ -72,7 +72,7 @@ LAYER_TEMPLATES = {
         "values": [p[0] for p in PAISES], "count": 258,
     },
     "rios": {
-        "names": ["Rios", "ríos", "Hidrografia", "rios_principales", "Red hidrografica"],
+        "names": ["Rios", "ríos", "Hidrografia", "rios_principales", "Red hidrografica", "Rios_INEGI_2020"],
         "geometry": "MultiLineString",
         "fields": {"name": ["NOMBRE", "NAME", "RIO"], "key": ["ID"], "length": ["LONG_KM", "LONGITUD"]},
         "values": RIOS, "count": 412,
@@ -85,7 +85,7 @@ LAYER_TEMPLATES = {
         "count": 1830,
     },
     "escuelas": {
-        "names": ["Escuelas", "escuelas", "Planteles educativos", "escuelas_2023"],
+        "names": ["Escuelas", "escuelas", "Planteles educativos", "escuelas_2023", "Escuelas primarias"],
         "geometry": "Point",
         "fields": {"name": ["NOMBRE", "NOM_ESC", "NOMBRE_CT"], "type": ["NIVEL", "TIPO"], "key": ["CCT", "CLAVE"]},
         "values": ESCUELAS, "count": 856,
@@ -112,7 +112,7 @@ LAYER_TEMPLATES.update({
             "geometry": "MultiPolygon", "fields": {"type": ["DESCRIPCIO", "TIP_INFO", "USO"], "key": ["CVE_UNION"]},
             "values": ["Agricultura de temporal", "Bosque de pino", "Pastizal inducido", "Selva baja caducifolia"],
             "count": 4200},
-    "localidades": {"names": ["Localidades", "localidades_rurales", "Localidades 2020"], "geometry": "Point",
+    "localidades": {"names": ["Localidades", "localidades_rurales", "Localidades 2020", "LOC_RUR_2020"], "geometry": "Point",
                     "fields": {"name": ["NOMGEO", "NOM_LOC"], "pop": ["POBTOT"], "key": ["CVEGEO"]},
                     "values": ["San Juan", "La Loma", "El Puente", "Santa Cruz"], "count": 850},
 })

@@ -1008,6 +1008,125 @@
   ]
  },
  {
+  "name": "add_layout_shape",
+  "description": "Dibuja una forma en el layout: rectángulo, elipse/círculo, triángulo, línea o flecha. Con around_item dibuja un recuadro alrededor de un elemento (p. ej. la leyenda). Por defecto sin relleno y borde negro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "shape",
+    "type": "string",
+    "description": "rectangulo | elipse | circulo | triangulo | linea | flecha",
+    "required": false,
+    "default": "rectangulo",
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "ancho",
+    "required": false,
+    "default": 40,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "alto (en línea/flecha: 0 = horizontal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fill_color",
+    "type": "string",
+    "description": "relleno (nombre o #hex); vacío = sin relleno",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_color",
+    "type": "string",
+    "description": "color del borde o de la línea",
+    "required": false,
+    "default": "negro",
+    "enum": null
+   },
+   {
+    "name": "stroke_width_mm",
+    "type": "number",
+    "description": "grosor del borde",
+    "required": false,
+    "default": 0.5,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "opacidad del relleno 0–1",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "around_item",
+    "type": "string",
+    "description": "elemento a enmarcar: leyenda, mapa, título…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "margin_mm",
+    "type": "number",
+    "description": "separación del recuadro con around_item",
+    "required": false,
+    "default": 2,
+    "enum": null
+   },
+   {
+    "name": "item_id",
+    "type": "string",
+    "description": "nombre del elemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "add_layout_picture",
   "description": "Añade una imagen o logo (png, jpg, svg) al layout.",
   "risk": "edit",

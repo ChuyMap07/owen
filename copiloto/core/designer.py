@@ -17,6 +17,8 @@ GUIDE = ("En el diseñador, «el mapa» es el mapa DEL LAYOUT (no el lienzo):\n"
          "- cambiar el texto de un título → set_layout_label_text; agregar textos → add_layout_label\n"
          "- agregar leyenda, escala, norte, imagen o cuadrícula → add_layout_legend, add_layout_scalebar, "
          "add_layout_north_arrow, add_layout_picture, add_map_grid\n"
+         "- formas (rectángulo, círculo, triángulo, línea, flecha) o un recuadro alrededor de un elemento → "
+         "add_layout_shape (shape, fill_color, stroke_color, position, around_item)\n"
          "- quitar → remove_layout_item; hoja → set_layout_page_size; exportar → export_layout\n"
          "No hace falta indicar 'layout'. No uses zoom_to_layer, zoom_to_features ni set_map_view_scale para el "
          "mapa del layout.")

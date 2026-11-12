@@ -91,6 +91,8 @@ _KIND_WORDS = {
     "scalebar": ("escala", "scale"), "north": ("norte", "flecha", "north", "rosa"),
     "label": ("titulo", "texto", "etiqueta", "label", "title", "subtitulo", "fuente", "autor"),
     "picture": ("imagen", "logo", "picture", "foto"),
+    "shape": ("forma", "rectangulo", "recuadro", "elipse", "circulo", "triangulo", "shape", "figura"),
+    "line": ("linea", "flecha", "line", "arrow"),
 }
 
 
@@ -103,6 +105,10 @@ def _item_kind(item):
         return "scalebar"
     if isinstance(item, QgsLayoutItemLabel):
         return "label"
+    if type(item).__name__ == "QgsLayoutItemShape":
+        return "shape"
+    if type(item).__name__ == "QgsLayoutItemPolyline":
+        return "line"
     if isinstance(item, QgsLayoutItemPicture):
         return "north" if "norte" in normalize(item.id()) or "north" in item.picturePath().lower() else "picture"
     return "other"
@@ -143,6 +149,25 @@ def _place(lay, item, w, h, anchor=None, x_mm=None, y_mm=None, default_anchor="c
         x_mm, y_mm = anchor_position(pw, ph, w, h, parse_anchor(anchor) or default_anchor)
     item.attemptMove(QgsLayoutPoint(float(x_mm), float(y_mm), _mm()))
     item.attemptResize(QgsLayoutSize(float(w), float(h), _mm()))
+
+
+def _fit_legend(lay, legend):
+    """Calcula el tamaño real de una leyenda recién creada.
+
+    QGIS sólo lo calcula al dibujarla: antes mide 0 x 0 y se coloca mal (p. ej. fuera de la hoja por abajo).
+    Un render diminuto de la página basta para que adjustBoxSize() funcione.
+    """
+    legend.adjustBoxSize()
+    size = legend.sizeWithUnits()
+    if size.width() > 1 and size.height() > 1:
+        return
+    try:
+        from qgis.PyQt.QtCore import QSize
+        page = max(0, legend.page()) if hasattr(legend, "page") else 0
+        QgsLayoutExporter(lay).renderPageToImage(page, QSize(16, 16))
+    except Exception:  # noqa: BLE001 - si no se puede, se queda con el tamaño que tenga
+        return
+    legend.adjustBoxSize()
 
 
 def _add_item(qtools, lay, item, desc):
@@ -518,7 +543,7 @@ def register(qtools):
             for ref in layers:
                 root.addLayer(qtools.resolve_layer(ref))
         lay.addLayoutItem(legend)
-        legend.adjustBoxSize()
+        _fit_legend(lay, legend)
         size = legend.sizeWithUnits()
         _place(lay, legend, size.width(), size.height(), position, x_mm, y_mm, "abajo-izquierda")
         lay.refresh()
@@ -566,6 +591,105 @@ def register(qtools):
         _place(lay, pic, s, s, position, x_mm, y_mm, "arriba-derecha")
         _add_item(qtools, lay, pic, "norte")
         return {"message": "Añadí la flecha de norte a '%s'." % lay.name()}
+
+    @reg.tool("add_layout_shape",
+              "Dibuja una forma en el layout: rectángulo, elipse/círculo, triángulo, línea o flecha. Con around_item "
+              "dibuja un recuadro alrededor de un elemento (p. ej. la leyenda). Por defecto sin relleno y borde negro.",
+              [Param("shape", "string", "rectangulo | elipse | circulo | triangulo | linea | flecha",
+                     required=False, default="rectangulo"), lay_param,
+               Param("width_mm", "number", "ancho", required=False, default=40),
+               Param("height_mm", "number", "alto (en línea/flecha: 0 = horizontal)", required=False),
+               Param("fill_color", "string", "relleno (nombre o #hex); vacío = sin relleno", required=False),
+               Param("stroke_color", "string", "color del borde o de la línea", required=False, default="negro"),
+               Param("stroke_width_mm", "number", "grosor del borde", required=False, default=0.5),
+               Param("opacity", "number", "opacidad del relleno 0–1", required=False, default=1),
+               Param("around_item", "string", "elemento a enmarcar: leyenda, mapa, título…", required=False),
+               Param("margin_mm", "number", "separación del recuadro con around_item", required=False, default=2),
+               Param("item_id", "string", "nombre del elemento", required=False)] + pos_params,
+              risk=RISK_EDIT, aliases={"type": "shape", "forma": "shape", "color": "fill_color",
+                                       "border_color": "stroke_color", "outline_color": "stroke_color"})
+    def add_layout_shape(shape="rectangulo", layout=None, width_mm=40, height_mm=None, fill_color=None,
+                         stroke_color="negro", stroke_width_mm=0.5, opacity=1, around_item=None, margin_mm=2,
+                         item_id=None, position=None, x_mm=None, y_mm=None):
+        from qgis.core import QgsFillSymbol, QgsLayoutItemPolyline, QgsLayoutItemShape, QgsLineSymbol
+        from qgis.PyQt.QtCore import QPointF
+        from qgis.PyQt.QtGui import QColor, QPolygonF
+        from ..core.text import parse_color
+
+        def color(value, alpha=1.0):
+            hexa = parse_color(value) if value else None
+            if value and not hexa:
+                raise ToolError("No reconozco el color '%s'." % value)
+            c = QColor(hexa or "#000000")
+            c.setAlphaF(max(0.0, min(1.0, float(alpha if alpha is not None else 1))))
+            return "%d,%d,%d,%d" % (c.red(), c.green(), c.blue(), c.alpha())
+
+        lay = resolve_layout(layout)
+        kind = normalize(shape or "rectangulo")
+        kind = next((k for k, words in (("ellipse", ("elip", "circ", "ovalo", "redond")),
+                                        ("triangle", ("triang",)), ("arrow", ("flecha", "arrow")),
+                                        ("line", ("linea", "line", "raya")),
+                                        ("rectangle", ("rect", "cuadr", "recuadro", "marco", "caja", "box")))
+                     if any(w in kind for w in words)), None)
+        if kind is None:
+            raise ToolError("Forma no reconocida: '%s'. Usa rectangulo, elipse, circulo, triangulo, linea o flecha."
+                            % shape)
+        w = float(width_mm or 40)
+        h = float(height_mm if height_mm is not None else (w if "circ" in normalize(shape or "") else
+                                                           (0 if kind in ("line", "arrow") else w * 0.6)))
+        target = None
+        if around_item:
+            target = resolve_item(lay, around_item)
+            if isinstance(target, QgsLayoutItemLegend):
+                _fit_legend(lay, target)
+            target.refresh()
+            p, z = target.positionWithUnits(), target.sizeWithUnits()
+            m = float(margin_mm or 0)
+            x_mm, y_mm, w, h = p.x() - m, p.y() - m, z.width() + 2 * m, z.height() + 2 * m
+            kind = "rectangle" if kind in ("line", "arrow") else kind
+        stroke = color(stroke_color or "negro")
+        width_s = "%g" % float(stroke_width_mm if stroke_width_mm is not None else 0.5)
+        if kind in ("line", "arrow"):
+            pw, ph = _page_size_mm(lay.pageCollection().pages()[0])
+            if x_mm is None or y_mm is None:
+                x_mm, y_mm = anchor_position(pw, ph, w, max(h, 1), parse_anchor(position) or "centro")
+            pts = QPolygonF([QPointF(float(x_mm), float(y_mm)), QPointF(float(x_mm) + w, float(y_mm) + h)])
+            item = QgsLayoutItemPolyline(pts, lay)
+            item.setSymbol(QgsLineSymbol.createSimple({"line_color": stroke, "line_width": width_s,
+                                                       "line_width_unit": "MM", "capstyle": "round"}))
+            if kind == "arrow":
+                mode = getattr(QgsLayoutItemPolyline, "ArrowHead", None)
+                if mode is None:
+                    mode = QgsLayoutItemPolyline.MarkerMode.ArrowHead
+                item.setEndMarker(mode)
+                item.setArrowHeadWidth(max(2.0, float(width_s) * 6))
+                item.setArrowHeadStrokeColor(QColor(*[int(v) for v in stroke.split(",")]))
+                item.setArrowHeadFillColor(QColor(*[int(v) for v in stroke.split(",")]))
+            _add_item(qtools, lay, item, "línea")
+        else:
+            item = QgsLayoutItemShape(lay)
+            enum = getattr(QgsLayoutItemShape, "Shape", QgsLayoutItemShape)
+            item.setShapeType({"rectangle": enum.Rectangle, "ellipse": enum.Ellipse,
+                               "triangle": enum.Triangle}[kind])
+            fill = color(fill_color, opacity) if fill_color else "0,0,0,0"
+            item.setSymbol(QgsFillSymbol.createSimple({
+                "color": fill, "style": "solid" if fill_color else "no", "outline_color": stroke,
+                "outline_width": width_s, "outline_width_unit": "MM"}))
+            _place(lay, item, w, max(h, 1.0), position, x_mm, y_mm, "centro")
+            _add_item(qtools, lay, item, "forma")
+            if target is not None and not isinstance(target, QgsLayoutItemMap):
+                # El recuadro justo debajo del elemento que enmarca (para no taparlo).
+                for _ in range(len(_items(lay))):
+                    if item.zValue() < target.zValue() or not lay.lowerItem(item):
+                        break
+        names = {"rectangle": "rectángulo", "ellipse": "elipse", "triangle": "triángulo", "line": "línea",
+                 "arrow": "flecha"}
+        item.setId(item_id or ("Recuadro %s" % (target.id() or "") if target is not None else names[kind]).strip())
+        lay.refresh()
+        return {"message": "Añadí %s%s a '%s'." % (
+            "un recuadro alrededor de '%s'" % (target.id() or _item_kind(target)) if target is not None
+            else "un(a) " + names[kind], "" if target is not None else " de %.0f x %.0f mm" % (w, h), lay.name()),
+            "item": item.id()}
 
     @reg.tool("add_layout_picture", "Añade una imagen o logo (png, jpg, svg) al layout.",
               [Param("path", "string", "ruta de la imagen"), lay_param,
@@ -688,10 +812,14 @@ def register(qtools):
             if position or (x_mm is not None and y_mm is not None):
                 _place(lay, it, w, h, position, x_mm, y_mm)
             else:  # crecer desde el centro
+                if isinstance(it, QgsLayoutItemLegend):
+                    it.setResizeToContents(False)  # si no, la leyenda vuelve a su tamaño mínimo
                 cx = prev_pos.x() + prev_size.width() / 2.0
                 cy = prev_pos.y() + prev_size.height() / 2.0
                 it.attemptResize(QgsLayoutSize(w, h, _mm()))
-                it.attemptMove(QgsLayoutPoint(max(0.0, cx - w / 2.0), max(0.0, cy - h / 2.0), _mm()))
+                real = it.sizeWithUnits()  # algunos elementos ajustan el tamaño pedido
+                it.attemptMove(QgsLayoutPoint(max(0.0, cx - real.width() / 2.0), max(0.0, cy - real.height() / 2.0),
+                                              _mm()))
         elif position or (x_mm is not None and y_mm is not None):
             _place(lay, it, w, h, position, x_mm, y_mm)
         else:
