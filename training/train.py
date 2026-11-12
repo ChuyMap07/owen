@@ -60,7 +60,7 @@ def evaluate(model, tokenizer, rows, label):
         prompt = render_prompt(tokenizer, row["messages"][:-1])
         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
         with torch.no_grad():
-            out = model.generate(**inputs, max_new_tokens=300, do_sample=False,
+            out = model.generate(**inputs, max_new_tokens=1024, do_sample=False,  # planes largos (flujos) no se cortan
                                  pad_token_id=tokenizer.eos_token_id)
         pred = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
         results.append((row["meta"]["template"], score(row["messages"][-1]["content"], pred)))
