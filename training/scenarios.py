@@ -220,6 +220,7 @@ class Project:
                                "theme": None, "visible_layers": visible})
         if self.views:
             rng.choice(self.views)["active"] = True
+        self.designer = None  # (layout, elementos) si el chat está en el diseñador de un layout
 
     def vector(self, kind=None):
         layers = [l for l in self.layers if isinstance(l, Layer)]
@@ -249,6 +250,10 @@ class Project:
             lines.append("Layouts:\n" + "\n".join(l.describe() for l in self.layouts))
         else:
             lines.append("Layouts: ninguno")
+        if self.designer:
+            from copiloto.core.designer import designer_context
+            lay, items = self.designer
+            lines.append(designer_context(lay.name, lay.w, lay.h, items))
         return "\n".join(lines)
 
 

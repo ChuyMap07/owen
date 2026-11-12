@@ -8,6 +8,7 @@ la petición no encaja en ninguna regla (o es compuesta/compleja).
 import json
 import re
 
+from ..core.designer import in_designer
 from ..core.paper import ALIASES, PAPER_SIZES, parse_orientation, parse_paper
 from ..core.text import COLORS, normalize, parse_color
 from .base import ModelProvider
@@ -64,7 +65,7 @@ _PATTERNS = [
     ("list_layers", re.compile(r"\b(?:que|cuales|lista|listar|muestra|muestrame|dime)\b.*\bcapas\b|^capas" + _END)),
     ("select", re.compile(r"\bselecciona(?:r)?\s+" + _ART + r"(?P<what>.+?)" + _END)),
     ("zoom", re.compile(r"\b(?:acercate|acerca|zoom|ve|ir|vamos|llevame|muestrame|centra|ubica|encuentra|busca)\b"
-                        r"(?:\s+(?:a|en|al|el mapa en))?\s+" + _ART + r"(?P<what>.+?)" + _END)),
+                        r"(?:\s+(?:el mapa (?:a|en|hacia|al)|a|en|al))?\s+" + _ART + r"(?P<what>.+?)" + _END)),
 ]
 
 _WHAT_INTENTS = ("paint", "filter", "select", "zoom", "extract")
@@ -149,11 +150,11 @@ _TITLE_TEXT = re.compile(r"t[ií]tulo\s+(?:que\s+diga\s+|con\s+el\s+texto\s+|de\
                          r"[\"'»”]?\s*(?:,|\s+y\s+(?:una?\s+)?(?:leyenda|escala|norte|barra)|[.!?]*$)", re.IGNORECASE)
 
 
-def _elements_intent(text, n):
+def _elements_intent(text, n, designer=False):
     if not _ADD_VERB.search(n):
         return None
     found = [k for k, rx in _ELEMENTS.items() if re.search(rx, n)]
-    if not found or (found == ["map"] and not _LAYOUT_WORDS.search(n)):
+    if not found or (found == ["map"] and not designer and not _LAYOUT_WORDS.search(n)):
         return None
     if found == ["title"] and "proyecto" in n:
         return None
@@ -333,6 +334,10 @@ def parse_intent(text, context=None):
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename
+    from .designer_rules import designer_intent
+    designer = designer_intent(text, n, context)
+    if designer:
+        return "designer", {"message": designer[0], "steps": designer[1]}
     from ..core.planner import plan_tasks
     plan = plan_tasks(text, context) if context is not None else None
     if plan:
@@ -344,10 +349,12 @@ def parse_intent(text, context=None):
     if m and not re.search(r"\bcapa\b", n):
         fmt = "png" if m.group("fmt") == "imagen" else m.group("fmt")
         return "export", {"format": fmt}
-    elements = _elements_intent(text, n)
+    elements = _elements_intent(text, n, in_designer(context))
     if elements:
         return "layout_elements", elements
     layout = _layout_intent(n)
+    if layout is None and in_designer(context):
+        layout = _layout_intent("en el layout " + n)  # en el diseñador no hace falta decir «layout»
     if layout is not None:
         return "layout", layout
     layer_hint = None
@@ -434,6 +441,8 @@ class RulesProvider(ModelProvider):
                                    "«pinta México de verde», «crea una capa con Tamaulipas», «oculta la capa ríos», "
                                    "«buffer de 500 m a escuelas», «layout tamaño carta con guías de 2 y 6 mm» "
                                    "o «qué capas hay». Para peticiones libres, instala un modelo local en «Modelo…».")
+        if intent == "designer":
+            return _dump("tools", g["message"], g["steps"])
         if intent == "undo":
             return _dump("tools", "Deshago el último cambio.", [{"tool": "undo_last_change", "args": {}}])
         if intent == "list_layers":
@@ -633,6 +642,13 @@ class RulesProvider(ModelProvider):
                 return self._buffer_plan(g, data)
         if tool == "find_features":
             return self._after_find(intent, g, data)
+        if tool == "list_layout_items":
+            from ..core.designer import describe_item
+            items = data.get("items", [])
+            if not items:
+                return _dump("answer", "El layout '%s' está vacío." % data.get("layout", ""))
+            return _dump("answer", "Elementos de '%s':\n%s" % (
+                data.get("layout", ""), "\n".join("- " + describe_item(i) for i in items)))
         msgs = [r["result"].get("message") for r in results
                 if r.get("ok") and isinstance(r.get("result"), dict) and r["result"].get("message")]
         return _dump("answer", " ".join(msgs) or "Hecho.")
@@ -680,4 +696,8 @@ class RulesProvider(ModelProvider):
         if intent == "select":
             return _dump("tools", "Selecciono %s." % where, [{"tool": "select_features", "args": dict(target)},
                                                            {"tool": "zoom_to_features", "args": dict(target)}])
+        if in_designer(getattr(self, "_context", None)):
+            args = {"extent_layer": best["layer_id"], "field": best["field"], "values": [best["value"]]}
+            return _dump("tools", "Acerco el mapa del layout a %s." % where,
+                         [{"tool": "set_layout_map", "args": args}])
         return _dump("tools", "Me acerco a %s." % where, [{"tool": "zoom_to_features", "args": dict(target)}])

@@ -48,7 +48,8 @@ KEYWORDS = {
               "guarda", "exporta la capa", "shapefile", "geopackage", "kml", "csv", "excel", "archivo"],
     "layout": ["layout", "diseno", "composicion", "hoja", "pagina", "leyenda", "escala grafica",
                "barra de escala", "norte", "titulo", "imprimi", "pdf", "png", "jpg", "exporta", "guia", "marco",
-               "cuadricula", "grid", "logo", "imagen", "carta", "oficio", "a4", "a3", "plano", "lamina"],
+               "cuadricula", "grid", "logo", "imagen", "carta", "oficio", "a4", "a3", "plano", "lamina",
+               "flecha", "rosa de los vientos", "subtitulo", "fuente:", "elementos del", "reticula"],
     "procesos": ["buffer", "area de influencia", "recorta", "clip", "interseccion", "union", "une ", "disuelve",
                  "disolver", "centroide", "reproyecta", "distancia", "calcula", "calculo", "campo calculado",
                  "cuenta", "contar", "poligono", "voronoi", "densidad", "ndvi", "pendiente", "slope", "sombreado",
@@ -78,9 +79,13 @@ def categories_for(request):
     return found or list(DEFAULT_CATEGORIES)
 
 
-def select_tools(request, available, code_enabled=False):
-    """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles."""
-    cats = ["base"] + categories_for(request)
+def select_tools(request, available, code_enabled=False, designer=False):
+    """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles.
+
+    En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
+    «agranda» o «cambia el texto» se refieren al layout aunque la frase no lo diga.
+    """
+    cats = ["base"] + (["layout"] if designer else []) + categories_for(request)
     if code_enabled:
         cats.append("codigo")
     chosen = []
@@ -97,8 +102,9 @@ def select_tools(request, available, code_enabled=False):
     return chosen, rest
 
 
-def tools_text(registry, request, code_enabled=False):
-    chosen, rest = select_tools(request, registry.names(), code_enabled)
+def tools_text(registry, request, code_enabled=False, context=None):
+    from .designer import in_designer
+    chosen, rest = select_tools(request, registry.names(), code_enabled, designer=in_designer(context))
     text = registry.describe_some(chosen)
     if rest:
         text += ("\nOTRAS HERRAMIENTAS (pide sus parámetros con describe_tools antes de usarlas): "

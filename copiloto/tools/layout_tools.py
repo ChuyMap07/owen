@@ -87,7 +87,7 @@ def resolve_layout(name=None):
 
 
 _KIND_WORDS = {
-    "map": ("mapa", "map", "marco"), "legend": ("leyenda", "legend"),
+    "map": ("mapa", "map", "marco"), "legend": ("leyenda", "legend", "simbologia"),
     "scalebar": ("escala", "scale"), "north": ("norte", "flecha", "north", "rosa"),
     "label": ("titulo", "texto", "etiqueta", "label", "title", "subtitulo", "fuente", "autor"),
     "picture": ("imagen", "logo", "picture", "foto"),
@@ -171,6 +171,28 @@ def layouts_context():
         else:
             lines.append("- layout '%s'" % l.name())
     return "\n".join(lines)
+
+
+def _item_info(i):
+    p, z = i.positionWithUnits(), i.sizeWithUnits()
+    entry = {"id": i.id(), "kind": _item_kind(i), "x_mm": round(p.x(), 1), "y_mm": round(p.y(), 1),
+             "w_mm": round(z.width(), 1), "h_mm": round(z.height(), 1)}
+    if isinstance(i, QgsLayoutItemLabel):
+        entry["text"] = i.text()[:80]
+    if isinstance(i, QgsLayoutItemMap):
+        import math
+        scale = i.scale()
+        if scale and math.isfinite(scale):
+            entry["scale"] = round(scale)
+    return entry
+
+
+def designer_context_for(lay):
+    """Texto de contexto cuando el chat vive en el diseñador de `lay` (lanza RuntimeError si se borró)."""
+    from ..core.designer import designer_context
+    pages = lay.pageCollection().pages()
+    w, h = _page_size_mm(pages[0]) if pages else (None, None)
+    return designer_context(lay.name(), w, h, [_item_info(i) for i in _items(lay)])
 
 
 def register(qtools):
@@ -361,17 +383,7 @@ def register(qtools):
               [lay_param])
     def list_layout_items(layout=None):
         lay = resolve_layout(layout)
-        out = []
-        for i in _items(lay):
-            p, z = i.positionWithUnits(), i.sizeWithUnits()
-            entry = {"id": i.id(), "kind": _item_kind(i), "x_mm": round(p.x(), 1), "y_mm": round(p.y(), 1),
-                     "w_mm": round(z.width(), 1), "h_mm": round(z.height(), 1)}
-            if isinstance(i, QgsLayoutItemLabel):
-                entry["text"] = i.text()[:80]
-            if isinstance(i, QgsLayoutItemMap):
-                entry["scale"] = round(i.scale())
-            out.append(entry)
-        return {"layout": lay.name(), "items": out}
+        return {"layout": lay.name(), "items": [_item_info(i) for i in _items(lay)]}
 
     @reg.tool("add_layout_map", "Añade un mapa al layout con el extent actual del lienzo o de una capa.",
               [lay_param, Param("extent_layer", "string", "ajustar a esta capa", required=False),
@@ -396,21 +408,45 @@ def register(qtools):
         _add_item(qtools, lay, item, "mapa")
         return {"message": "Añadí un mapa (%.0f x %.0f mm) a '%s'." % (w, h, lay.name()), "item": item.id()}
 
-    @reg.tool("set_layout_map", "Ajusta un mapa del layout: escala, extent de una capa o del lienzo actual.",
+    @reg.tool("set_layout_map", "Ajusta un mapa del layout: escala, extent de una capa (o de algunas de sus "
+              "entidades: field+values o expression, como en find_features) o del lienzo actual.",
               [lay_param, Param("item", "string", "id del mapa (por defecto el primero)", required=False),
                Param("scale", "number", "escala, p. ej. 50000 para 1:50,000", required=False),
                Param("extent_layer", "string", "ajustar a esta capa", required=False),
+               Param("field", "string", "campo para elegir entidades de extent_layer", required=False),
+               Param("values", "array", "valores de ese campo (p. ej. [\"Jalisco\"])", required=False),
+               Param("expression", "string", "o una expresión QGIS", required=False),
                Param("from_canvas", "boolean", "usar el extent del lienzo", required=False, default=False)],
-              risk=RISK_EDIT)
-    def set_layout_map(layout=None, item=None, scale=None, extent_layer=None, from_canvas=False):
+              risk=RISK_EDIT, aliases={"layer": "extent_layer", "capa": "extent_layer", "escala": "scale"})
+    def set_layout_map(layout=None, item=None, scale=None, extent_layer=None, field=None, values=None,
+                       expression=None, from_canvas=False):
         lay = resolve_layout(layout)
         mp = _map_of(lay, item)
         prev = mp.extent()
         if extent_layer:
             lyr = qtools.resolve_layer(extent_layer)
-            from qgis.core import QgsCoordinateTransform
+            from qgis.core import QgsCoordinateTransform, QgsFeatureRequest
+            rect = lyr.extent()
+            if field or values or expression:
+                expr = qtools.build_expression(lyr, field, values, expression)
+                req = QgsFeatureRequest().setFilterExpression(expr)
+                req.setNoAttributes()
+                rect = None
+                for f in lyr.getFeatures(req):
+                    if f.hasGeometry():
+                        bb = f.geometry().boundingBox()
+                        if rect is None:
+                            rect = bb
+                        else:
+                            rect.combineExtentWith(bb)
+                if rect is None:
+                    raise ToolError("Ninguna entidad de '%s' cumple %s." % (lyr.name(), expr))
+                if rect.width() == 0 or rect.height() == 0:  # un punto: dar algo de margen
+                    rect.grow(max(lyr.extent().width(), lyr.extent().height()) * 0.02 or 1.0)
+                else:
+                    rect.scale(1.1)
             xf = QgsCoordinateTransform(lyr.crs(), mp.crs(), QgsProject.instance())
-            mp.zoomToExtent(xf.transformBoundingBox(lyr.extent()))
+            mp.zoomToExtent(xf.transformBoundingBox(rect))
         elif from_canvas:
             mp.zoomToExtent(qtools.active_canvas().extent())
         if scale:
@@ -620,17 +656,43 @@ def register(qtools):
         return {"message": "Cuadrícula cada %g%s con marco cebra y coordenadas en el mapa de '%s'."
                            % (float(interval), unit, lay.name()), "interval": float(interval)}
 
-    @reg.tool("move_layout_item", "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…).",
+    @reg.tool("move_layout_item", "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…). "
+              "Para «más grande/más chico» usa scale_percent; para «en toda la hoja» usa fill_page.",
               [Param("item", "string", "id o tipo: mapa, leyenda, escala, norte, título"), lay_param,
                Param("width_mm", "number", "nuevo ancho", required=False),
-               Param("height_mm", "number", "nuevo alto", required=False)] + pos_params, risk=RISK_EDIT)
-    def move_layout_item(item, layout=None, width_mm=None, height_mm=None, position=None, x_mm=None, y_mm=None):
+               Param("height_mm", "number", "nuevo alto", required=False),
+               Param("scale_percent", "number", "tamaño relativo: 150 = 50% más grande, 75 = más chico",
+                     required=False),
+               Param("fill_page", "boolean", "ocupar toda la hoja dejando un margen", required=False,
+                     default=False),
+               Param("margin_mm", "number", "margen para fill_page", required=False, default=10)] + pos_params,
+              risk=RISK_EDIT, aliases={"element": "item", "elemento": "item", "percent": "scale_percent"})
+    def move_layout_item(item, layout=None, width_mm=None, height_mm=None, scale_percent=None, fill_page=False,
+                         margin_mm=10, position=None, x_mm=None, y_mm=None):
         lay = resolve_layout(layout)
         it = resolve_item(lay, item)
         prev_pos, prev_size = it.positionWithUnits(), it.sizeWithUnits()
         w = float(width_mm or prev_size.width())
         h = float(height_mm or prev_size.height())
-        if position or (x_mm is not None and y_mm is not None):
+        if fill_page:
+            pw, ph = _page_size_mm(lay.pageCollection().pages()[0])
+            m = float(margin_mm if margin_mm is not None else 10)
+            w, h = pw - 2 * m, ph - 2 * m
+            it.attemptResize(QgsLayoutSize(w, h, _mm()))
+            it.attemptMove(QgsLayoutPoint(m, m, _mm()))
+        elif scale_percent:
+            f = float(scale_percent) / 100.0
+            if not 0.05 <= f <= 10:
+                raise ToolError("scale_percent fuera de rango (usa p. ej. 150 para 50% más grande).")
+            w, h = prev_size.width() * f, prev_size.height() * f
+            if position or (x_mm is not None and y_mm is not None):
+                _place(lay, it, w, h, position, x_mm, y_mm)
+            else:  # crecer desde el centro
+                cx = prev_pos.x() + prev_size.width() / 2.0
+                cy = prev_pos.y() + prev_size.height() / 2.0
+                it.attemptResize(QgsLayoutSize(w, h, _mm()))
+                it.attemptMove(QgsLayoutPoint(max(0.0, cx - w / 2.0), max(0.0, cy - h / 2.0), _mm()))
+        elif position or (x_mm is not None and y_mm is not None):
             _place(lay, it, w, h, position, x_mm, y_mm)
         else:
             it.attemptResize(QgsLayoutSize(w, h, _mm()))

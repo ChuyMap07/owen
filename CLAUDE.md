@@ -16,7 +16,7 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Estado actual (noviembre de 2026)
 - Ramas de trabajo: `ccr-60722f93-lbwvk9` (hasta v1.3.0) y `ccr-32925dc0-9kphc2` (desde v1.3.1, continúa la anterior). No hay PR todavía.
-- Complemento **v1.4.0**, que se genera con `python scripts/package.py` en `dist/`.
+- Complemento **v1.5.0**, que se genera con `python scripts/package.py` en `dist/`.
 - **68 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
 - **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
   SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
@@ -44,11 +44,16 @@ programas externos; después de la descarga inicial funciona sin Internet.
     para simbología.
   - `gis_knowledge.py`: unas 30 operaciones con sinónimos en español y el papel de cada capa.
   - `planner.py`: listas de tareas (por ejemplo, análisis de cuenca) convertidas en un solo plan.
-  - `scoring.py` y `selftest.py`: autoexamen de 36 casos fijos en `resources/autoexamen.jsonl`.
+  - `scoring.py` y `selftest.py`: autoexamen en `resources/autoexamen.jsonl`: 36 casos base fijos (comparables
+    con v1 ≈ 89%) + 6 del diseñador de layouts. `make_selftest.py` conserva los 36 base salvo `--regenerate`.
+  - `designer.py`: contexto cuando el chat vive en un diseñador de layout (lista de elementos + guía de
+    herramientas). Con ese contexto el enrutador siempre incluye las herramientas de layout.
   - `feedback.py`: `fallos.jsonl`.
   - `memory.py`, `settings.py`, `paper.py`, `text.py`.
 - `providers/`:
   - `rules.py`: reglas sin modelo; leen el contexto del sistema para capa activa, papeles de capas y lienzos.
+  - `designer_rules.py`: reglas del diseñador (mover, agrandar, hoja completa, título, escala, ajustar a capa o
+    entidad, quitar, textos, listar elementos).
   - `hybrid.py`: reglas primero, modelo después.
   - `llamacpp.py`: llama-server local.
   - `ollama.py`.
@@ -71,7 +76,8 @@ programas externos; después de la descarga inicial funciona sin Internet.
   (QGIS 3) o QMetaType (QGIS 4).
 
 ## Entrenamiento (`training/`)
-- `generate_dataset.py` genera unos 3,500 ejemplos con el **mismo prompt que en ejecución** y suma
+- `generate_dataset.py` genera unos 3,500 ejemplos (incluye la plantilla `t_designer`: chat dentro del
+  diseñador) con el **mismo prompt que en ejecución** y suma
   `casos_reales.jsonl` (28 lecciones de fallos reales, con peso x3).
 - `real_cases_v1.py` crea esas lecciones.
 - `tool_specs.json` se regenera con `export_tool_specs.py` (necesita QGIS). Una prueba de integración avisa si
@@ -82,9 +88,9 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Cómo probar en este contenedor
 ```bash
-python3 -m unittest discover -s tests                     # 82 pruebas sin QGIS
+python3 -m unittest discover -s tests                     # 88 pruebas sin QGIS
 # QGIS real: apt-get install -y python3-qgis qgis-providers python3-pyqt5.sip; usar /usr/bin/python3.12
-QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 19 pruebas
+QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 20 pruebas
 /usr/bin/python3.12 training/export_tool_specs.py         # después de cambiar herramientas
 python3 training/generate_dataset.py && python3 training/make_selftest.py
 python3 scripts/package.py                                # dist/copiloto-X.Y.Z.zip (+ revisa requisitos de plugins.qgis.org)

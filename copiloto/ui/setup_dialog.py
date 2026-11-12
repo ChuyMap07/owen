@@ -152,7 +152,7 @@ class SetupDialog(QDialog):
         iv.addWidget(self.lbl_fail)
         row3 = QHBoxLayout()
         self.b_selftest = QPushButton("Autoexamen")
-        self.b_selftest.setToolTip("El modelo resuelve ~36 tareas de prueba sin tocar tu proyecto (10–30 min)")
+        self.b_selftest.setToolTip("El modelo resuelve ~42 tareas de prueba sin tocar tu proyecto (10–30 min)")
         self.b_selftest.clicked.connect(self.run_selftest)
         b_export = QPushButton("Exportar fallos…")
         b_export.clicked.connect(self.export_failures)

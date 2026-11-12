@@ -23,6 +23,16 @@ ANSWER = "answer"      # respuesta final; fin del turno
 ERROR = "error"        # se agotaron reintentos/pasos; fin del turno
 
 
+def _arity(func):
+    """Número de parámetros posicionales que acepta `func` (para pasar el contexto al enrutador)."""
+    import inspect
+    try:
+        params = inspect.signature(func).parameters.values()
+    except (TypeError, ValueError):
+        return 1
+    return sum(1 for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD))
+
+
 class Decision:
     def __init__(self, kind, message="", steps=None):
         self.kind = kind
@@ -81,7 +91,8 @@ class Agent:
         self._context = context_text
         tools = self.tools_description
         if callable(tools):
-            tools = tools(self.recent_requests())
+            tools = tools(self.recent_requests(), context_text) if _arity(tools) >= 2 \
+                else tools(self.recent_requests())
         system = build_system_prompt(tools, context_text, examples_text)
         history = self.messages[-self.history_limit:]
         # No empezar el historial recortado con una respuesta del asistente.

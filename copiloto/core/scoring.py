@@ -47,9 +47,21 @@ def _same_layer(gold, pred):
     return len(slug) >= 3 and g.startswith(slug)
 
 
+_ITEM_KINDS = {"mapa": ("mapa", "map", "marco"), "leyenda": ("leyenda", "legend", "simbologia"),
+               "escala": ("escala", "scale"), "norte": ("norte", "flecha", "north", "rosa"),
+               "titulo": ("titulo", "title", "texto", "etiqueta", "label"), "logo": ("logo", "imagen", "picture")}
+
+
+def _item_kind(value):
+    n = normalize(str(value))
+    return next((k for k, words in _ITEM_KINDS.items() if any(w in n for w in words)), n)
+
+
 def _value_match(key, gold, pred):
     if key in LAYER_KEYS:
         return _same_layer(gold, pred)
+    if key == "item" and isinstance(gold, str) and isinstance(pred, str):
+        return _item_kind(gold) == _item_kind(pred)  # «leyenda», «Leyenda 1», «la simbología»…
     if key in FUZZY_KEYS and isinstance(gold, str) and isinstance(pred, str):
         return similarity(gold, pred) >= 0.8
     if isinstance(gold, dict) and isinstance(pred, dict):

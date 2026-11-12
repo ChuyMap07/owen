@@ -562,7 +562,7 @@ def t_layout(rng):
     name, pre = _need_layout(conv, rng)
     if kind == "rename":
         new = rng.choice(["Mapa de ubicación", "Mapa 2024", "Lámina final", "Estados de México", "Plano base"])
-        conv.user(vary(rng.choice(['cambia el nombre del layout a "%s"', "renombra el lienzo a %s",
+        conv.user(vary(rng.choice(['cambia el nombre del layout a "%s"', "renombra el layout a %s",
                                    "ponle de nombre %s a la composición"]) % new, rng))
         if name is None:
             conv.assistant("answer", "El proyecto todavía no tiene layouts. ¿Quieres que cree uno llamado «%s»?" % new)
@@ -665,6 +665,186 @@ def t_layout(rng):
     conv.assistant("tools", msg, steps)
     conv.results(*[(s["tool"], True, {"message": "%s ok" % s["tool"]}) for s in steps])
     conv.assistant("answer", "Listo%s: %s." % (" (creé el layout 'Mapa')" if pre else "", ", ".join(parts)))
+    return conv
+
+
+# ------------------------------------------------- dentro del diseñador de layouts
+DESIGNER_POS = {"arriba-izquierda": ["arriba a la izquierda", "en la esquina superior izquierda"],
+                "arriba-derecha": ["arriba a la derecha", "en la esquina superior derecha"],
+                "abajo-izquierda": ["abajo a la izquierda", "en la esquina inferior izquierda"],
+                "abajo-derecha": ["abajo a la derecha", "en la esquina inferior derecha"],
+                "arriba-centro": ["arriba al centro", "centrado arriba"], "abajo-centro": ["abajo al centro"]}
+DESIGNER_ITEM_WORDS = {"leyenda": ["la leyenda", "la simbología"], "escala": ["la escala", "la barra de escala"],
+                       "norte": ["el norte", "la flecha del norte"], "titulo": ["el título"], "mapa": ["el mapa"]}
+
+
+def _designer_items(rng, lay):
+    """Elementos al azar de un layout abierto en el diseñador (el mapa casi siempre)."""
+    items = []
+    if rng.random() < 0.9:
+        items.append({"id": "Mapa 1", "kind": "map", "x_mm": 10, "y_mm": 10, "w_mm": round(lay.w - 20, 1),
+                      "h_mm": round(lay.h - 40, 1), "scale": rng.choice([50000, 250000, 1000000, 4000000])})
+    for kind, iid in (("legend", "Leyenda"), ("scalebar", "Escala"), ("north", "Norte"), ("label", "Título")):
+        if rng.random() < 0.5:
+            it = {"id": iid, "kind": kind, "x_mm": rng.choice([10, 20, 150]), "y_mm": rng.choice([5, 170, 180]),
+                  "w_mm": rng.choice([15, 40, 100]), "h_mm": rng.choice([10, 15, 30])}
+            if kind == "label":
+                it["text"] = rng.choice(["Mapa de ubicación", "Estados de México", "Zona de estudio"])
+            items.append(it)
+    return items
+
+
+def t_designer(rng):
+    """El chat vive en el diseñador: «el mapa», «la leyenda»… son del layout aunque no se diga «layout»."""
+    proj = Project(rng, layouts=rng.choice([1, 1, 2]))
+    lay = proj.layouts[0]
+    items = _designer_items(rng, lay)
+    proj.designer = (lay, items)
+    kinds = {i["kind"] for i in items}
+    conv = Conv(proj, "designer", rng)
+    kind = rng.choice(["move", "resize", "fill", "title", "scale", "extent", "entity", "remove", "list", "add_at",
+                       "text", "page", "export", "add_map"])
+    have_map = "map" in kinds
+    if kind in ("move", "resize", "fill", "scale", "extent", "entity") and not have_map:
+        conv.user(vary(rng.choice(["haz el mapa más grande", "pon la escala 1:50,000", "mueve el mapa arriba"]), rng))
+        conv.assistant("tools", "El layout todavía no tiene mapa: lo agrego primero.",
+                       [{"tool": "add_layout_map", "args": {}}])
+        conv.results(("add_layout_map", True, {"message": "Añadí un mapa a '%s'." % lay.name, "item": "Mapa 1"}))
+        conv.assistant("answer", "Agregué el mapa al layout '%s'. Ahora puedo ajustarlo como quieras." % lay.name)
+        return conv
+    steps, msg, done = None, None, None
+    if kind == "move":
+        options = [k for k, kk in (("leyenda", "legend"), ("escala", "scalebar"), ("norte", "north"),
+                                   ("titulo", "label"), ("mapa", "map")) if kk in kinds]
+        item = rng.choice(options)
+        pos = rng.choice(list(DESIGNER_POS))
+        conv.user(vary(rng.choice(["mueve %s %s", "pon %s %s", "coloca %s %s", "pásame %s %s"]) % (
+            rng.choice(DESIGNER_ITEM_WORDS[item]), rng.choice(DESIGNER_POS[pos])), rng))
+        steps = [{"tool": "move_layout_item", "args": {"item": item, "position": pos}}]
+        msg = "Muevo %s a %s." % (DESIGNER_ITEM_WORDS[item][0], pos.replace("-", " "))
+        done = "Listo, moví %s %s." % (DESIGNER_ITEM_WORDS[item][0], DESIGNER_POS[pos][0])
+    elif kind == "resize":
+        options = [k for k, kk in (("mapa", "map"), ("leyenda", "legend"), ("norte", "north")) if kk in kinds]
+        item = rng.choice(options)
+        pct, phrase = rng.choice([(130, "haz %s más grande"), (130, "agranda %s"), (75, "haz %s más chico"),
+                                  (75, "achica %s"), (200, "haz %s al doble"), (50, "reduce %s a la mitad"),
+                                  (120, "agranda %s un 20%%"), (90, "achica %s un 10%%")])
+        conv.user(vary(phrase % rng.choice(DESIGNER_ITEM_WORDS[item]), rng))
+        steps = [{"tool": "move_layout_item", "args": {"item": item, "scale_percent": pct}}]
+        msg = "%s %s (%d%%)." % ("Agrando" if pct > 100 else "Achico", DESIGNER_ITEM_WORDS[item][0], pct)
+        done = "Listo, %s ahora mide el %d%% de su tamaño anterior." % (DESIGNER_ITEM_WORDS[item][0], pct)
+    elif kind == "fill":
+        conv.user(vary(rng.choice(["pon el mapa en toda la hoja", "que el mapa ocupe toda la página",
+                                   "estira el mapa a toda la hoja"]), rng))
+        steps = [{"tool": "move_layout_item", "args": {"item": "mapa", "fill_page": True}}]
+        msg = "Hago que el mapa ocupe toda la hoja (margen de 10 mm)."
+        done = "Listo, el mapa ocupa toda la hoja."
+    elif kind == "title":
+        new = rng.choice(["Población 2020", "Mapa de ubicación", "Red hidrográfica", "Zona de estudio"])
+        conv.user(vary(rng.choice(['cambia el título a "%s"', "que el título diga %s", "ponle de título %s"]) % new,
+                       rng))
+        if "label" in kinds:
+            steps = [{"tool": "set_layout_label_text", "args": {"item": "titulo", "text": new}}]
+            msg = "Cambio el título a «%s»." % new
+        else:
+            steps = [{"tool": "add_layout_label", "args": {"text": new, "item_id": "Título"}}]
+            msg = "El layout no tiene título: agrego «%s»." % new
+        done = "Listo, el título dice «%s»." % new
+    elif kind == "scale":
+        scale = rng.choice([20000, 50000, 100000, 250000, 1000000])
+        conv.user(vary(rng.choice(["pon la escala 1:%s", "escala 1:%s", "cambia la escala del mapa a 1:%s",
+                                   "quiero el mapa a 1:%s"]) % fmt_num(scale), rng))
+        steps = [{"tool": "set_layout_map", "args": {"scale": scale}}]
+        msg = "Pongo el mapa del layout a escala 1:%s." % fmt_num(scale)
+        done = "Listo, el mapa está a escala 1:%s." % fmt_num(scale)
+    elif kind == "extent":
+        layer = rng.choice(proj.vector() or [None])
+        if layer is None:
+            return None
+        conv.user(vary(rng.choice(["ajusta el mapa a %s", "que el mapa muestre toda %s", "encuadra el mapa a %s"])
+                       % layer_mention(layer, rng), rng))
+        steps = [{"tool": "set_layout_map", "args": {"extent_layer": layer.id}}]
+        msg = "Ajusto el mapa del layout a la capa '%s'." % layer.name
+        done = "Listo, el mapa del layout muestra toda la capa '%s'." % layer.name
+    elif kind == "entity":
+        layer = pick_entity_layer(proj, rng, ("estados", "municipios", "paises"))
+        if layer is None:
+            return None
+        value = rng.choice(layer.values)
+        said = mention(value, rng)
+        conv.user(vary(rng.choice(["acerca el mapa a %s", "centra el mapa en %s", "que el mapa muestre %s",
+                                   "haz zoom a %s"]) % said, rng))
+        conv.assistant("tools", "Busco «%s» en las capas." % said, [{"tool": "find_features", "args": {"text": said}}])
+        res = sim_find(proj, said)
+        conv.results(("find_features", True, res))
+        if not res["matches"] or rivals(res["matches"]):
+            return None
+        best = res["matches"][0]
+        args = {"extent_layer": best["layer_id"], "field": best["field"], "values": [best["value"]]}
+        steps = [{"tool": "set_layout_map", "args": args}]
+        msg = "Acerco el mapa del layout a «%s» (capa %s)." % (best["value"], best["layer"])
+        done = "Listo, el mapa del layout muestra «%s»." % best["value"]
+    elif kind == "remove":
+        options = [k for k, kk in (("leyenda", "legend"), ("escala", "scalebar"), ("norte", "north"),
+                                   ("titulo", "label")) if kk in kinds]
+        if not options:
+            return None
+        item = rng.choice(options)
+        conv.user(vary(rng.choice(["quita %s", "elimina %s", "borra %s"]) % rng.choice(DESIGNER_ITEM_WORDS[item]), rng))
+        steps = [{"tool": "remove_layout_item", "args": {"item": item}}]
+        msg = "Quito %s del layout." % DESIGNER_ITEM_WORDS[item][0]
+        done = "Listo, quité %s (si te arrepientes, usa Ctrl+Z en el diseñador)." % DESIGNER_ITEM_WORDS[item][0]
+    elif kind == "list":
+        conv.user(vary(rng.choice(["qué elementos tiene", "qué hay en este layout", "qué tiene el diseño"]), rng))
+        from copiloto.core.designer import describe_item
+        if not items:
+            conv.assistant("answer", "El layout '%s' está vacío: todavía no tiene mapa, leyenda ni textos." % lay.name)
+            return conv
+        conv.assistant("answer", "El layout '%s' tiene: %s." % (lay.name, "; ".join(describe_item(i) for i in items)))
+        return conv
+    elif kind == "add_at":
+        el, tool, kk = rng.choice([("leyenda", "add_layout_legend", "legend"), ("escala", "add_layout_scalebar",
+                                   "scalebar"), ("norte", "add_layout_north_arrow", "north")])
+        if kk in kinds:
+            return None
+        pos = rng.choice(list(DESIGNER_POS))
+        conv.user(vary(rng.choice(["agrega %s %s", "pon %s %s", "ponle %s %s"]) % (
+            rng.choice(DESIGNER_ITEM_WORDS[el]), rng.choice(DESIGNER_POS[pos])), rng))
+        steps = [{"tool": tool, "args": {"position": pos}}]
+        msg = "Agrego %s %s." % (DESIGNER_ITEM_WORDS[el][0], DESIGNER_POS[pos][0])
+        done = "Listo, agregué %s %s." % (DESIGNER_ITEM_WORDS[el][0], DESIGNER_POS[pos][0])
+    elif kind == "text":
+        txt = rng.choice(["Fuente: INEGI 2020", "Elaboró: Equipo SIG", "Proyección: UTM 14N", "Datum: ITRF2008"])
+        conv.user(vary(rng.choice(["agrega un texto que diga %s", "pon una nota abajo que diga %s",
+                                   "añade el texto %s"]) % txt, rng))
+        steps = [{"tool": "add_layout_label", "args": {"text": txt, "font_size": 9, "bold": False,
+                                                       "position": "abajo-izquierda"}}]
+        msg = "Agrego el texto «%s» abajo a la izquierda." % txt
+        done = "Listo, agregué «%s»." % txt
+    elif kind == "page":
+        size = rng.choice(["carta", "A4", "A3", "oficio", "doble carta"])
+        orient = rng.choice(["horizontal", "vertical"])
+        conv.user(vary(rng.choice(["hazlo tamaño %s %s", "cambia la hoja a %s %s", "quiero la hoja %s %s"])
+                       % (size, orient), rng))
+        steps = [{"tool": "set_layout_page_size", "args": {"size": size, "orientation": orient}}]
+        msg = "Cambio la hoja a %s %s." % (size, orient)
+        done = "Listo, la hoja ahora es %s %s." % (size, orient)
+    elif kind == "export":
+        fmt = rng.choice(["pdf", "pdf", "png", "jpg"])
+        conv.user(vary(rng.choice(["expórtalo a %s", "guárdalo en %s", "sácame un %s"]) % fmt.upper(), rng))
+        steps = [{"tool": "export_layout", "args": {"format": fmt}}]
+        msg = "Exporto el layout '%s' a %s." % (lay.name, fmt.upper())
+        done = "Listo, exporté el layout a %s." % fmt.upper()
+    elif kind == "add_map":
+        if have_map:
+            return None
+        conv.user(vary(rng.choice(["agrega un mapa", "ponle el mapa", "inserta el mapa"]), rng))
+        steps = [{"tool": "add_layout_map", "args": {}}]
+        msg = "Agrego un mapa con la vista actual del lienzo."
+        done = "Listo, agregué el mapa al layout."
+    conv.assistant("tools", msg, steps)
+    conv.results(*[(s["tool"], True, {"message": "%s ok" % s["tool"]}) for s in steps])
+    conv.assistant("answer", done)
     return conv
 
 
@@ -1296,7 +1476,8 @@ TEMPLATES = [
     (lambda r: t_entity(r, "paint"), 14), (lambda r: t_entity(r, "zoom"), 5), (lambda r: t_entity(r, "select"), 5),
     (lambda r: t_entity(r, "filter"), 4), (lambda r: t_entity(r, "extract"), 6), (t_not_found, 3),
     (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 5), (t_categorized, 5), (t_graduated, 6),
-    (t_labels, 5), (t_opacity_visibility, 5), (t_rename_layer, 4), (t_layout, 18), (t_export_exists, 3),
+    (t_labels, 5), (t_opacity_visibility, 5), (t_rename_layer, 4), (t_layout, 18), (t_designer, 12),
+    (t_export_exists, 3),
     (t_processing_search, 6), (t_processing_describe, 4), (t_buffer, 6), (t_stats, 4), (t_context_answer, 6),
     (t_chitchat, 4), (t_undo_crs_basemap, 8), (t_tool_error, 3),
 ]
@@ -1305,7 +1486,7 @@ TEMPLATES = [
 # ================================================================== salida
 def to_messages(sample):
     """Prompt completo idéntico al de ejecución: sistema + historial + respuesta esperada."""
-    agent = Agent(REGISTRY.names(), REGISTRY.risk_of, lambda req: tools_text(REGISTRY, req))
+    agent = Agent(REGISTRY.names(), REGISTRY.risk_of, lambda req, ctx=None: tools_text(REGISTRY, req, context=ctx))
     agent.messages = [dict(m) for m in sample["history"]]
     messages = agent.build_request(sample["context"])
     return messages + [{"role": "assistant", "content": sample["target"]}]

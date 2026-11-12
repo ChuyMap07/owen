@@ -30,7 +30,7 @@ Para ejecutar una celda, pulsa el botón ▶ a su izquierda y espera a que termi
 | **1** | Conecta tu Google Drive | Acepta los permisos. Debe decir «Espacio libre en Drive: 2.x GB» o más. Si sale ⚠, vuelve al paso A. |
 | **2** | Sube el código | Pulsa **Elegir archivos** y elige `copiloto-entrenamiento.zip`. Espera a que diga «Listo». |
 | **3** | Instala Unsloth (~3 min) | Debe decir «GPU: Tesla T4». Si Colab pide **reiniciar la sesión**, acepta y sigue con la celda 4 (no repitas 1 y 2). |
-| **4** | Genera ~3,500 ejemplos (~1 min) | Debe decir `train=3489 val=234 test=334`. |
+| **4** | Genera ~3,500 ejemplos (~1 min) | Debe decir `train=3434 val=246 test=339`. |
 | **5** | **Entrena**, evalúa y crea el `.gguf` (~1.5–2 h) | Espera. Primero evalúa el modelo base, luego entrena (verás `loss` bajando), exporta y evalúa el entrenado. |
 | 5b | Sólo si la 5 se cortó al final | Úsala solo si existe la carpeta `owen-1.7b-v2-lora` pero falta el `.gguf`. |
 | **6** | Muestra el resultado | **Copia todo el texto que imprime y envíamelo.** |

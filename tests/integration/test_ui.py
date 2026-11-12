@@ -130,6 +130,11 @@ class UiTest(unittest.TestCase):
                 return self._layout
 
         iface = UiIface()
+        states = QgsProject.instance().mapLayers()
+        states = next(iter(states.values()))
+        QgsProject.instance().setCrs(states.crs())  # sin interfaz el proyecto no toma el SRC solo
+        iface.canvas.setDestinationCrs(states.crs())
+        iface.canvas.setExtent(states.extent())
         iface.window.show()
         from copiloto.plugin import CopilotoPlugin
         plugin = CopilotoPlugin(iface)
@@ -149,6 +154,31 @@ class UiTest(unittest.TestCase):
         has_legend = lambda lay: any(isinstance(i, QgsLayoutItemLegend) for i in lay.items())  # noqa: E731
         self.assertTrue(has_legend(layouts[1]))   # el layout del diseñador
         self.assertFalse(has_legend(layouts[0]))
+        # Órdenes de diseñador sin decir «layout»: mover, agrandar el mapa y acercarlo a una entidad
+        from copiloto.tools.layout_tools import resolve_item
+
+        def run(text):
+            dock._send_text(text)
+            self.assertTrue(wait_until(lambda: dock.confirm.isVisible() or not dock.busy), dock.chat.text())
+            if dock.confirm.isVisible():
+                dock._plan_card.b_run.click()
+            self.assertTrue(wait_until(lambda: not dock.busy), dock.chat.text())
+
+        dock._send_text("agrega un mapa")  # el layout de prueba empieza sin mapa
+        self.assertTrue(wait_until(lambda: dock.confirm.isVisible()), dock.chat.text())
+        dock._plan_card.b_run.click()
+        self.assertTrue(wait_until(lambda: not dock.busy), dock.chat.text())
+        legend = resolve_item(layouts[1], "leyenda")
+        run("mueve la leyenda abajo a la derecha")
+        self.assertIn("✓ move_layout_item", dock.chat.text())
+        self.assertGreater(legend.positionWithUnits().x(), 100)
+        mp = resolve_item(layouts[1], "mapa")
+        run("pon la escala 1:5,000,000")
+        self.assertAlmostEqual(mp.scale(), 5000000, delta=1)
+        run("acerca el mapa a jalisco")
+        self.assertIn("✓ set_layout_map", dock.chat.text())
+        self.assertLess(mp.scale(), 5000000)
+        self.assertNotIn("✓ zoom_to_features", dock.chat.text())
         plugin.on_designer_closed(designer)
         self.assertEqual(plugin.designers, {})
         plugin.unload()

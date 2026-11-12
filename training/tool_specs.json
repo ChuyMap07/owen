@@ -679,7 +679,7 @@
  },
  {
   "name": "set_layout_map",
-  "description": "Ajusta un mapa del layout: escala, extent de una capa o del lienzo actual.",
+  "description": "Ajusta un mapa del layout: escala, extent de una capa (o de algunas de sus entidades: field+values o expression, como en find_features) o del lienzo actual.",
   "risk": "edit",
   "params": [
    {
@@ -710,6 +710,30 @@
     "name": "extent_layer",
     "type": "string",
     "description": "ajustar a esta capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo para elegir entidades de extent_layer",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores de ese campo (p. ej. [\"Jalisco\"])",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "o una expresión QGIS",
     "required": false,
     "default": null,
     "enum": null
@@ -1095,7 +1119,7 @@
  },
  {
   "name": "move_layout_item",
-  "description": "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…).",
+  "description": "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…). Para «más grande/más chico» usa scale_percent; para «en toda la hoja» usa fill_page.",
   "risk": "edit",
   "params": [
    {
@@ -1128,6 +1152,30 @@
     "description": "nuevo alto",
     "required": false,
     "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale_percent",
+    "type": "number",
+    "description": "tamaño relativo: 150 = 50% más grande, 75 = más chico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fill_page",
+    "type": "boolean",
+    "description": "ocupar toda la hoja dejando un margen",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "margin_mm",
+    "type": "number",
+    "description": "margen para fill_page",
+    "required": false,
+    "default": 10,
     "enum": null
    },
    {

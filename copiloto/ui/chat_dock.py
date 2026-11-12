@@ -80,7 +80,8 @@ class ChatDock(QDockWidget):
         reg = tools.registry
         from ..core.router import tools_text
         self.agent = Agent(reg.names(), reg.risk_of,
-                           lambda request: tools_text(reg, request, settings.code_enabled()))
+                           lambda request, context=None: tools_text(reg, request, settings.code_enabled(),
+                                                                    context))
         self.provider = settings.make_provider()
         self.memory = settings.memory()
         self.failures = settings.failures()
@@ -285,8 +286,13 @@ class ChatDock(QDockWidget):
             context = "(no se pudo leer el proyecto: %s)" % exc
         if self.layout_target is not None:
             try:
-                context += ("\nEL USUARIO ESTÁ EN EL DISEÑADOR DEL LAYOUT '%s': las herramientas de layout lo usan "
-                            "por defecto (no hace falta indicar 'layout')." % self.layout_target.name())
+                from ..tools.layout_tools import designer_context_for
+                try:
+                    context += "\n" + designer_context_for(self.layout_target)
+                except (ValueError, TypeError, AttributeError) as exc:  # nunca dejar el chat sin responder
+                    _log("Contexto del diseñador incompleto: %s" % exc, "Warning")
+                    from ..core.designer import designer_context
+                    context += "\n" + designer_context(self.layout_target.name())
             except RuntimeError:  # el layout se borró
                 self.layout_target = None
         examples = ""

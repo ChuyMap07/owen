@@ -263,6 +263,37 @@ class QgisToolsTest(unittest.TestCase):
                               path=os.path.join(tmp, "out.pdf"))
         self.assertEqual(self.tools.registry.execute("list_layouts", {})["layouts"][0]["guides"], 8)
 
+    def test_layout_designer_tools(self):
+        """Herramientas que usa Owen dentro del diseñador: tamaño relativo, hoja completa y mapa a una entidad."""
+        from copiloto.tools import layout_tools
+        self.run_tool("create_layout", name="Diseño", size="carta", orientation="horizontal")
+        lay = QgsProject.instance().layoutManager().layoutByName("Diseño")
+        self.run_tool("add_layout_legend")
+        legend = layout_tools.resolve_item(lay, "leyenda")
+        w0, h0 = legend.sizeWithUnits().width(), legend.sizeWithUnits().height()
+        cx0 = legend.positionWithUnits().x() + w0 / 2
+        self.run_tool("move_layout_item", item="leyenda", scale_percent=150)
+        self.assertAlmostEqual(legend.sizeWithUnits().width(), w0 * 1.5, places=1)
+        self.assertAlmostEqual(legend.positionWithUnits().x() + legend.sizeWithUnits().width() / 2, cx0, places=1)
+        mp = layout_tools.resolve_item(lay, "mapa")
+        self.run_tool("move_layout_item", item="mapa", fill_page=True)
+        self.assertAlmostEqual(mp.sizeWithUnits().width(), 279.4 - 20, places=1)
+        self.assertAlmostEqual(mp.positionWithUnits().x(), 10, places=1)
+        self.run_tool("move_layout_item", item="leyenda", position="abajo-derecha")
+        self.assertGreater(legend.positionWithUnits().x(), 150)
+        # Acercar el mapa del layout a una entidad (Jalisco), no a toda la capa
+        self.run_tool("set_layout_map", extent_layer="estados", field="NOMGEO", values=["Jalisco"])
+        ext = mp.extent()
+        self.assertLess(ext.width(), self.layer.extent().width())
+        self.assertTrue(ext.contains(QgsGeometry.fromWkt("POINT(2245000 1045000)").asPoint()))
+        with self.assertRaises(Exception):
+            self.run_tool("set_layout_map", extent_layer="estados", field="NOMGEO", values=["Narnia"])
+        # Contexto del diseñador: lista los elementos
+        ctx = layout_tools.designer_context_for(lay)
+        self.assertIn("EL USUARIO ESTÁ EN EL DISEÑADOR DEL LAYOUT 'Diseño'", ctx)
+        self.assertIn("leyenda", ctx)
+        self.assertIn("mapa", ctx)
+
     def test_add_map_to_existing_layout(self):
         lay = self.layout("Hoja")
         self.run_tool("add_layout_map", extent_layer="estados")
