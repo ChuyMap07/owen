@@ -169,7 +169,52 @@ class Installer:
         return self._catalog
 
     def models(self):
-        return self.catalog().get("models", [])
+        return self.catalog().get("models", []) + self.local_models()
+
+    # -------------------------------------------- modelos propios (archivo)
+    @property
+    def _local_file(self):
+        return os.path.join(self.data_dir, "local_models.json")
+
+    def local_models(self):
+        """Modelos .gguf elegidos con «Desde archivo…»: se usan desde su carpeta, sin copiarlos."""
+        try:
+            with open(self._local_file, encoding="utf-8") as fh:
+                items = json.load(fh)
+        except (OSError, ValueError):
+            return []
+        return [m for m in items if isinstance(m, dict) and m.get("id") and m.get("path")]
+
+    def _save_local(self, items):
+        os.makedirs(self.data_dir, exist_ok=True)
+        with open(self._local_file, "w", encoding="utf-8") as fh:
+            json.dump(items, fh, ensure_ascii=False, indent=2)
+
+    def add_local_model(self, path):
+        """Registra un .gguf de la computadora como modelo propio (sin copiarlo). Devuelve su id."""
+        path = os.path.abspath(path)
+        if not os.path.isfile(path) or not path.lower().endswith(".gguf"):
+            raise InstallError("Elige un archivo .gguf que exista.")
+        base = os.path.splitext(os.path.basename(path))[0]
+        slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-") or "modelo"
+        items = [m for m in self.local_models() if os.path.abspath(m["path"]) != path]
+        ids = {m["id"] for m in self.catalog().get("models", [])} | {m["id"] for m in items}
+        model_id, n = "archivo-" + slug, 2
+        while model_id in ids:
+            model_id, n = "archivo-%s-%d" % (slug, n), n + 1
+        size = os.path.getsize(path) / 1e9
+        items.append({"id": model_id, "name": "Mi modelo: %s" % base, "path": path,
+                      "file": os.path.basename(path), "size_gb": round(size, 2),
+                      "ram_gb": 6 if size < 2 else 8, "ctx": 8192, "license": "según el modelo base",
+                      "desc": "Modelo .gguf de tu computadora, usado desde %s (no se copia: no lo muevas ni lo "
+                              "borres)." % os.path.dirname(path), "local": True})
+        self._save_local(items)
+        self._catalog = None
+        return model_id
+
+    def remove_local_model(self, model_id):
+        """Quita un modelo propio de la lista (el archivo .gguf no se borra)."""
+        self._save_local([m for m in self.local_models() if m["id"] != model_id])
 
     def model(self, model_id):
         for m in self.models():
@@ -231,7 +276,10 @@ class Installer:
 
     # -------------------------------------------------------------- modelos
     def model_path(self, model_id):
-        file = self.model(model_id)["file"]
+        entry = self.model(model_id)
+        if entry.get("path"):
+            return entry["path"]
+        file = entry["file"]
         if self.bundled_dir:
             bundled = os.path.join(self.bundled_dir, "models", file)
             if os.path.exists(bundled):
@@ -289,6 +337,9 @@ class Installer:
         return ok
 
     def delete_model(self, model_id):
+        if self.model(model_id).get("local"):
+            self.remove_local_model(model_id)  # sólo de la lista: el archivo es del usuario
+            return
         path = os.path.join(self.data_dir, "models", self.model(model_id)["file"])
         for p in (path, path + ".part"):
             if os.path.exists(p):

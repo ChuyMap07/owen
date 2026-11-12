@@ -16,7 +16,7 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Estado actual (noviembre de 2026)
 - Ramas de trabajo: `ccr-60722f93-lbwvk9` (hasta v1.3.0) y `ccr-32925dc0-9kphc2` (desde v1.3.1, continúa la anterior). No hay PR todavía.
-- Complemento **v1.6.0**, que se genera con `python scripts/package.py` en `dist/`.
+- Complemento **v1.6.1**, que se genera con `python scripts/package.py` en `dist/`.
 - **69 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
 - **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
   SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
@@ -69,7 +69,8 @@ programas externos; después de la descarga inicial funciona sin Internet.
     leyenda), `style_tools.py`, `layer_tools.py`, `processing_tools.py`, `view_tools.py` (lienzos),
     `analysis_tools.py` (SRC, grupos, drenaje, uso de suelo, cercanía, mapas temáticos, guardar productos) y
     `code_tool.py` (PyQGIS opcional, desactivado por defecto).
-- `installer/`: descarga llama.cpp y modelos con SHA-256; `resources/catalog.json` (modelo por defecto
+- `installer/`: descarga llama.cpp y modelos con SHA-256; «Desde archivo…» registra el .gguf en
+  `local_models.json` (se usa en su sitio, sin copiar, como «Mi modelo: …»); `resources/catalog.json` (modelo por defecto
   `copiloto-qgis-1.7b`, URL pendiente en el repositorio público `ChuyMap07/copiloto-modelos`).
 
 **Convenciones:**
@@ -92,7 +93,7 @@ programas externos; después de la descarga inicial funciona sin Internet.
 
 ## Cómo probar en este contenedor
 ```bash
-python3 -m unittest discover -s tests                     # 93 pruebas sin QGIS
+python3 -m unittest discover -s tests                     # 94 pruebas sin QGIS
 # QGIS real: apt-get install -y python3-qgis qgis-providers python3-pyqt5.sip; usar /usr/bin/python3.12
 QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 22 pruebas
 /usr/bin/python3.12 training/export_tool_specs.py         # después de cambiar herramientas

@@ -84,7 +84,8 @@ class SetupDialog(QDialog):
         self.b_cancel.clicked.connect(self.cancel_install)
         self.b_cancel.hide()
         self.b_import = QPushButton("Desde archivo…")
-        self.b_import.setToolTip("Usar un modelo .gguf que ya descargaste (p. ej. desde Google Drive)")
+        self.b_import.setToolTip("Usar un modelo .gguf que ya tienes (p. ej. el que entrenaste en Colab). "
+                                 "Se agrega a la lista sin copiarlo ni reemplazar a los demás.")
         self.b_import.clicked.connect(self.import_file)
         self.b_delete = QPushButton("Eliminar modelo")
         self.b_delete.clicked.connect(self.delete_model)
@@ -233,7 +234,8 @@ class SetupDialog(QDialog):
         busy = self._worker is not None
         self.b_install.setEnabled(not (rt and mi) and not busy)
         self.b_install.setText("Instalado" if rt and mi else "Instalar")
-        self.b_delete.setEnabled(mi and not busy)
+        self.b_delete.setEnabled((mi or bool(m.get("local"))) and not busy)
+        self.b_delete.setText("Quitar de la lista" if m.get("local") else "Eliminar modelo")
         self.b_import.setEnabled(not busy)
 
     # ------------------------------------------------------------ acciones
@@ -285,37 +287,42 @@ class SetupDialog(QDialog):
         QMessageBox.warning(self, "Owen", error)
 
     def import_file(self):
+        """Usa un .gguf de la computadora tal como está (sin copiarlo) y lo agrega a la lista de modelos.
+
+        Así no hace falta espacio extra en disco y los modelos anteriores (p. ej. la v1) se conservan para
+        compararlos con el autoexamen.
+        """
         import os
         from qgis.PyQt.QtWidgets import QFileDialog
-        model_id = self.cb_model.currentData()
         path, _ = QFileDialog.getOpenFileName(self, "Elige el modelo (.gguf)", os.path.expanduser("~"),
                                               "Modelos GGUF (*.gguf)")
         if not path:
             return
-        wait = getattr(Qt, "WaitCursor", None)
-        QApplication.setOverrideCursor(wait if wait is not None else Qt.CursorShape.WaitCursor)
+        if "download" in path.lower() or "descarga" in path.lower():
+            if QMessageBox.question(
+                    self, "Owen", "El modelo se usará desde esa carpeta, sin copiarlo. Si después limpias "
+                    "«Descargas», Owen ya no lo encontrará.\n\nRecomendado: muévelo antes a una carpeta fija "
+                    "(p. ej. Documentos\\Owen) y elígelo desde ahí.\n\n¿Usarlo desde Descargas de todos "
+                    "modos?") != _yes():
+                return
         try:
-            ok = self.installer.import_model(model_id, path)
-            if not ok:
-                QApplication.restoreOverrideCursor()
-                if QMessageBox.question(self, "Owen", "Este archivo no coincide con el modelo publicado "
-                                        "(SHA-256 distinto). ¿Usarlo de todos modos?") != _yes():
-                    return
-                QApplication.setOverrideCursor(wait if wait is not None else Qt.CursorShape.WaitCursor)
-                self.installer.import_model(model_id, path, force=True)
+            model_id = self.installer.add_local_model(path)
         except Exception as exc:  # noqa: BLE001
-            QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Owen", str(exc))
             return
-        QApplication.restoreOverrideCursor()
+        self._fill_models(model_id)
         self._refresh_local()
         extra = "" if self.installer.runtime_installed() else (
             " Falta el motor (≈ 30 MB): pulsa «Instalar» para descargarlo.")
-        QMessageBox.information(self, "Owen", "Modelo instalado desde archivo." + extra)
+        QMessageBox.information(self, "Owen", "Listo: «%s» está en la lista de modelos y quedó elegido. Pulsa "
+                                "«Guardar» para usarlo.%s" % (self.installer.model(model_id)["name"], extra))
 
     def delete_model(self):
         model_id = self.cb_model.currentData()
-        if QMessageBox.question(self, "Owen", "¿Eliminar el modelo del disco? Podrás descargarlo de nuevo.") != _yes():
+        local = self.installer.model(model_id).get("local")
+        question = ("¿Quitar este modelo de la lista? El archivo .gguf no se borra." if local else
+                    "¿Eliminar el modelo del disco? Podrás descargarlo de nuevo.")
+        if QMessageBox.question(self, "Owen", question) != _yes():
             return
         from ..providers.llamacpp import SERVER
         SERVER.stop()
@@ -323,6 +330,8 @@ class SetupDialog(QDialog):
             self.installer.delete_model(model_id)
         except OSError as exc:
             QMessageBox.warning(self, "Owen", str(exc))
+        if local:
+            self._fill_models(self.installer.default_model_id())
         self._refresh_local()
 
     def update_catalog(self):

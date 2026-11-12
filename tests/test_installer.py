@@ -138,6 +138,32 @@ class CatalogTests(unittest.TestCase):
             self.assertTrue(self.inst.import_model(mid, src))
         self.assertTrue(self.inst.model_installed(mid))
 
+    def test_local_model_used_in_place(self):
+        """«Desde archivo…»: el .gguf se usa donde está, como modelo nuevo; no reemplaza ni copia nada."""
+        folder = os.path.join(self.tmp.name, "Documentos", "Owen")
+        os.makedirs(folder)
+        src = os.path.join(folder, "owen-1.7b-v2-Q4_K_M.gguf")
+        with open(src, "wb") as fh:
+            fh.write(b"GGUF" + os.urandom(500))
+        before = [m["id"] for m in self.inst.models()]
+        mid = self.inst.add_local_model(src)
+        self.assertEqual(mid, "archivo-owen-1-7b-v2-q4-k-m")
+        self.assertEqual([m["id"] for m in self.inst.models()], before + [mid])  # la v1 sigue en la lista
+        self.assertEqual(self.inst.model_path(mid), src)
+        self.assertTrue(self.inst.model_installed(mid))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "models")))  # no se copió
+        self.assertIn("Mi modelo", self.inst.model(mid)["name"])
+        # Persiste para la próxima sesión y no se duplica si se vuelve a elegir
+        again = Installer(self.tmp.name, CATALOG)
+        self.assertEqual(again.add_local_model(src), mid)
+        self.assertEqual(len(again.local_models()), 1)
+        # Quitar de la lista no borra el archivo del usuario
+        again.delete_model(mid)
+        self.assertTrue(os.path.exists(src))
+        self.assertEqual(again.local_models(), [])
+        with self.assertRaises(InstallError):
+            self.inst.add_local_model(os.path.join(folder, "no-existe.gguf"))
+
     def test_bundled_offline(self):
         model = self.inst.model(self.inst.default_model_id())
         os.makedirs(os.path.join(self.tmp.name, "bundled", "models"))
