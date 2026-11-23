@@ -21,11 +21,12 @@ programas externos; después de la descarga inicial funciona sin Internet.
 - **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
   SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
   del usuario, una vez descontadas las variantes válidas. El usuario lo instaló con «Desde archivo…».
-- **Pendiente inmediato:** el usuario va a entrenar la **v2** con `training/train_colab.ipynb`
-  (`VERSION='v2'`, carpeta de Drive `owen-entrenamiento-v2`) y el ZIP `dist/copiloto-entrenamiento.zip`; guía en
-  `docs/ENTRENAR_V2.md`. El GGUF se llamará `owen-1.7b-v2-Q4_K_M.gguf`.
-  Después hay que comparar el autoexamen con v1 y, si mejora, añadir v2 al catálogo con
-  `training/make_catalog_entry.py`.
+- **v2 entrenada** (12-nov-2026): `owen-1.7b-v2-Q4_K_M.gguf`, SHA-256 `2d85e568…6d92c91`; Colab: base 55% →
+  entrenado 80% (examen con respuestas cortadas a 300 tokens, injusto para flujos). Falta el autoexamen en QGIS
+  (v1 vs v2) con «Desde archivo…» de 1.6.1.
+- **Pendiente inmediato: v3** con `training/train_colab.ipynb` (`VERSION='v3'`, 2000 conversaciones, más peso en
+  flujos, buffer, describir algoritmos y estilos; `--skip-base-eval`), guía `docs/ENTRENAR_V3.md`. Celda 4 debe
+  dar `train=4569 val=302 test=440`. Después comparar autoexamen v1/v2/v3 y registrar el mejor en el catálogo.
 - Está planeado recibir **presentaciones de sus clases de cartografía** y convertir los ejercicios en reglas,
   herramientas y lecciones.
 - Plan a largo plazo: `docs/ROADMAP.md`. Estamos en la fase A.

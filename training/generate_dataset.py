@@ -1556,14 +1556,14 @@ def t_two_layer(rng):
 
 
 TEMPLATES = [
-    (t_workflow, 5), (t_knowledge, 14), (t_select_export, 4), (t_two_layer, 5), (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
+    (t_workflow, 8), (t_knowledge, 14), (t_select_export, 4), (t_two_layer, 5), (t_views, 4), (t_active_layer, 6), (t_basemap_grid_pretty, 5),
     (lambda r: t_entity(r, "paint"), 14), (lambda r: t_entity(r, "zoom"), 5), (lambda r: t_entity(r, "select"), 5),
     (lambda r: t_entity(r, "filter"), 4), (lambda r: t_entity(r, "extract"), 6), (t_not_found, 3),
-    (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 5), (t_categorized, 5), (t_graduated, 6),
-    (t_labels, 5), (t_opacity_visibility, 5), (t_rename_layer, 4), (t_layout, 18), (t_designer, 13),
+    (t_two_entities, 4), (t_condition, 7), (t_layer_color, 4), (t_style, 7), (t_categorized, 5), (t_graduated, 7),
+    (t_labels, 5), (t_opacity_visibility, 6), (t_rename_layer, 4), (t_layout, 18), (t_designer, 13),
     (t_layer_by_name, 6),
     (t_export_exists, 3),
-    (t_processing_search, 6), (t_processing_describe, 4), (t_buffer, 6), (t_stats, 4), (t_context_answer, 6),
+    (t_processing_search, 6), (t_processing_describe, 6), (t_buffer, 9), (t_stats, 4), (t_context_answer, 6),
     (t_chitchat, 4), (t_undo_crs_basemap, 8), (t_tool_error, 3),
 ]
 
