@@ -600,7 +600,8 @@ class ChatView(QScrollArea):
         sub.setStyleSheet("color:%s;" % MUTED)
         lay.addWidget(title)
         lay.addWidget(sub)
-        if not in_layout:
+        from ..core import settings as _settings
+        if not in_layout and not _settings.SIMPLE_UI:
             cards = ModeCards()
             cards.chosen.connect(self.mode_chosen.emit)
             lay.addWidget(cards)

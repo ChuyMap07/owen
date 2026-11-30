@@ -13,6 +13,8 @@ Razonamiento (se reinicia en cada conversación nueva):
   complejo  peticiones vagas o con patrones: Owen primero piensa un plan y luego actúa
 """
 
+import re
+
 from .i18n import tr
 ACCIONES, AYUDA, CODIGO, SQL, ERRORES = "acciones", "ayuda", "codigo", "sql", "errores"
 
@@ -91,6 +93,20 @@ REASONING = {
                                            "después actúa (más lento)."),
                "max_iterations": 24, "history": 40, "max_tokens": 1400, "plan_first": True, "wide_tools": True},
 }
+
+_MULTI_STEP = re.compile(
+    r"\b(?:luego|despu[eé]s|enseguida|al final|tambi[eé]n|then|after that|afterwards|also|depois|tamb[eé]m|"
+    r"ensuite|puis|aussi)\b|\n\s*(?:\d+[.)]|[-*•])\s|;")
+
+
+def auto_reasoning(request):
+    """Razonamiento según la petición: «Mejorado» (ve más herramientas y encadena más pasos) si pide varias
+    cosas; «Estándar» para lo demás. «Complejo» (pensar un plan antes) es más lento y no se elige solo."""
+    req = (request or "").lower()
+    if len(req) > 160 or _MULTI_STEP.search(req) or req.count(",") >= 2 or req.count(" y ") >= 2:
+        return MEJORADO
+    return ESTANDAR
+
 
 PLAN_PROMPT = ("Antes de actuar, piensa la tarea: escribe en 3 a 8 viñetas breves QUÉ capas y campos vas a usar "
                "(compruébalos en el contexto), QUÉ herramientas en qué orden y QUÉ podría fallar. Solo las viñetas, "

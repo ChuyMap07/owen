@@ -270,9 +270,10 @@ class ChatDock(QDockWidget):
         hl.addWidget(title)
         hl.addStretch(1)
         hl.addWidget(self._icon_button("✎", tr("Nueva conversación"), self.new_conversation))
-        menu_btn = self._icon_button("☰", tr("Menú: enfoque, voz y modelo"), lambda: None)
+        menu_btn = self._icon_button("☰", tr("Menú: voz y modelo"), lambda: None)
         menu = QMenu(menu_btn)
-        menu.addAction(tr("Enfoque (qué herramientas usa Owen)…"), self.open_focus)
+        if not settings.SIMPLE_UI:
+            menu.addAction(tr("Enfoque (qué herramientas usa Owen)…"), self.open_focus)
         menu.addAction(tr("Voz (leer y dictar)…"), self.open_voice)
         menu.addAction(tr("Modelo de visión (imágenes)…"), self.open_vision)
         menu.addSeparator()
@@ -350,6 +351,8 @@ class ChatDock(QDockWidget):
         self.reason_chip.setPopupMode(_enum_dock(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
         self.reason_chip.setStyleSheet(self.reason_chip.styleSheet() + _NO_ARROW)
         chips.addWidget(self.reason_chip)
+        if settings.SIMPLE_UI:
+            self.reason_chip.hide()          # Owen elige el razonamiento según la petición
         chips.addStretch(1)
         bl.addLayout(chips)
         bl.addWidget(self.input)
@@ -560,7 +563,8 @@ class ChatDock(QDockWidget):
         o con el de la interfaz)."""
         from ..core import i18n
         from ..core.langdetect import detect
-        code = detect(text) or getattr(self, "_reply_lang", None) or i18n.lang()
+        current = getattr(self, "_reply_lang", None) or i18n.lang()
+        code = detect(text, prefer=current) or current
         self._reply_lang = code
         self.agent.lang_text = i18n.reply_line(code)
         self.chat.reply_lang = code
@@ -614,12 +618,14 @@ class ChatDock(QDockWidget):
         """Aplica el modo, el Enfoque y el razonamiento a esta petición."""
         from ..core import errors, focus, help_kb
         names = self.tools.registry.names()
-        enabled = focus.enabled(names, settings.disabled_tools())
+        enabled = names if settings.SIMPLE_UI else focus.enabled(names, settings.disabled_tools())
         avail = modes.tools_for(self.mode, enabled, names)
         if not settings.code_enabled():
             avail = [n for n in avail if n != "run_pyqgis"]
         self._available = avail
         self.agent.tool_names = set(avail)
+        if settings.SIMPLE_UI:
+            self.reasoning = modes.auto_reasoning(self.agent.current_request())
         r = modes.REASONING[self.reasoning]
         self.agent.max_iterations = r["max_iterations"]
         self.agent.history_limit = r["history"]

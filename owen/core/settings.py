@@ -109,6 +109,9 @@ def mode():
     return m
 
 
+# Interfaz sencilla: sin tarjetas de bienvenida, sin «Enfoque» y con el razonamiento elegido solo.
+SIMPLE_UI = True
+
 # Por ahora sólo se usa el modelo entrenado de Owen: sin lista de modelos, «Desde archivo…» ni Ollama.
 OFFICIAL_ONLY = True
 

@@ -13,7 +13,8 @@ _WORDS = {
           "tambien despues ahora todos todas cada sobre entre hasta desde estos estas eso esto ese esa "
           "mas menos tiene tengo hacer hace son esta estan es exporta calcula pinta agrega crea borra "
           "escuelas municipios estados carreteras rios poblacion campo campos tabla leyenda colores "
-          "rojo verde azul amarillo cuantas escuelas hay".split(),
+          "rojo verde azul amarillo cuantas escuelas hay podrias podria pintar poner hazme ayudame dime "
+          "quitar agregar crear mostrar cambiar usar mi mis".split(),
     "en": "the of and to in a is that for it with as on be at by this are or from an which have has not "
           "but what all can if will my your please make show add remove create calculate select open save "
           "export change paint color layer layers map how many much where when each between into than "
@@ -29,14 +30,15 @@ _WORDS = {
           "ces il elle est sont je veux peux fais montre ajoute supprime cree calcule selectionne ouvre "
           "enregistre exporte change couche couches carte combien quel quelle ou quand chaque entre "
           "jusqu depuis aussi apres maintenant tous toutes plus moins avoir faire dans qui vous ecoles "
-          "communes routes rivieres population champ champs tableau legende rouge vert bleu jaune".split(),
+          "communes routes rivieres population champ champs tableau legende rouge vert bleu jaune colorie "
+          "peins rends couleur mexique etats pourrais peux tu en".split(),
 }
 _SETS = {k: set(v) for k, v in _WORDS.items()}
 # Rasgos casi exclusivos de cada idioma (pesan más).
 _MARKS = {
     "es": re.compile(r"\b(?:el|los|del|hay|pero|muy|quiero|puedes|haz|pon|dame|esta|estan|tambien|despues)\b|ñ|¿|¡"),
     "en": re.compile(r"\b(?:the|and|of|is|are|with|please|what|which|how|show|make|layer|i|you|want)\b"),
-    "pt": re.compile(r"\b(?:nao|voce|camada|tambem|depois|isso|faca|mostre|adicione|ao|pelo|pela|sao|estao)\b|ã|õ|ç"),
+    "pt": re.compile(r"\b(?:nao|não|voce|você|camada|tambem|depois|isso|faca|mostre|adicione|ao|pelo|pela|sao|estao)\b|ã|õ|ç"),
     "fr": re.compile(r"\b(?:les|des|du|est|sont|avec|une|je|vous|couche|carte|combien|ajoute|supprime|dans|qui)\b|"
                      r"è|ê|à|ù|ç|œ"),
 }
@@ -47,7 +49,10 @@ def _plain(text):
     return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
 
-def detect(text, default=None):
+def detect(text, default=None, prefer=None):
+    """Idioma del texto. Con `prefer` (el de la interfaz o el de la conversación), sólo cambia a otro idioma
+    si este gana con claridad: «podrías pintar a México de azul» sigue en español aunque se parezca al
+    portugués."""
     if not text:
         return default
     raw = text.lower()
@@ -65,6 +70,8 @@ def detect(text, default=None):
         score[code] = s
     best = max(score, key=score.get)
     ranked = sorted(score.values(), reverse=True)
+    if prefer in score and best != prefer and score[prefer] >= score[best] - 1:
+        return prefer
     if ranked[0] < 1 or ranked[0] == ranked[1] or (ranked[0] < 2 and len(words) > 4):
         return default
     return best
