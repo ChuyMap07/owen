@@ -127,10 +127,29 @@ def search(query, docs, k=4, min_rel=0.0):
         if s > 0:
             scored.append((s, d))
     scored.sort(key=lambda x: -x[0])
+    if min_rel == "scores":
+        return scored[:k]
     if scored and min_rel:
         top = scored[0][0]
         scored = [(sc, d) for sc, d in scored if sc >= min_rel * top]
     return [d for _s, d in scored[:k]]
+
+
+def curated_answer(query):
+    """Respuesta directa (sin modelo, al instante) si la duda coincide claramente con una entrada de la ayuda
+    curada en español; None si no hay una coincidencia clara."""
+    scored = search(query, local_docs(), 2, min_rel="scores")
+    if not scored:
+        return None
+    top = scored[0][0]
+    second = scored[1][0] if len(scored) > 1 else 0.0
+    if not ((top >= 9 and top - second >= 2.5) or (top >= 6 and second < 0.6 * top)):
+        return None
+    d = scored[0][1]
+    msg = "**%s**\n\n%s" % (d["title"], d["text"])
+    if d.get("url"):
+        msg += "\n\n[Ayuda de QGIS](%s)" % d["url"]
+    return msg
 
 
 def find(query, k=4, with_processing=True, with_manual=True):

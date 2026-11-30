@@ -1,5 +1,7 @@
 """Herramientas QGIS tipadas. Se ejecutan SIEMPRE en el hilo principal de QGIS."""
 
+import re
+
 from qgis.core import (
     QgsCoordinateTransform,
     QgsExpression,
@@ -113,6 +115,24 @@ class QgisTools:
             return next(l for l in layers if l.name() == ranked[0][0])
         hint = (" ¿Quisiste decir: %s?" % ", ".join(n for n, _ in ranked)) if ranked else ""
         raise ToolError("No encontré la capa%s '%s'.%s" % (" vectorial" if vector else "", ref, hint))
+
+    def layer_with_field(self, layer, name):
+        """La capa que tiene el campo pedido: la misma, o una capa nueva de Owen que sí lo tiene (p. ej. el
+        conteo que acaba de crear count_points_in_polygons cuando el plan dice la capa original)."""
+        want = normalize(str(name or ""))
+        if not want or want in [normalize(n) for n in layer.fields().names()]:
+            return layer, None
+        if not re.fullmatch(r"[\w ]+", str(name)):
+            return layer, None      # es una expresión, no un nombre de campo
+        from qgis.core import QgsVectorLayer
+        others = [l for l in QgsProject.instance().mapLayers().values()
+                  if isinstance(l, QgsVectorLayer) and l.id() != layer.id()
+                  and want in [normalize(n) for n in l.fields().names()]]
+        recent = [l for l in others if l.id() in self.result_ids]
+        pick = recent[-1] if recent else (others[0] if len(others) == 1 else None)
+        if pick is None:
+            return layer, None
+        return pick, ("'%s' no tiene el campo '%s'; usé '%s', que sí lo tiene." % (layer.name(), name, pick.name()))
 
     def _field(self, layer, name):
         names = layer.fields().names()

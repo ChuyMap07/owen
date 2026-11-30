@@ -109,7 +109,9 @@ STEP_LABELS = {
     "run_app_action": tr("Abrir opción del menú"),
     "read_open_window": tr("Leer la ventana abierta"),
     "fill_open_window": tr("Llenar la ventana"),
-    "describe_plugin": tr("Describir complemento")
+    "describe_plugin": tr("Describir complemento"),
+    "interpolate": tr("Interpolar superficie"),
+    "triangulate": tr("Triangulación de Delaunay"),
 }
 
 STYLE = """

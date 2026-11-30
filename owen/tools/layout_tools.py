@@ -306,7 +306,9 @@ def register(qtools):
 
         qtools._push_undo("guías de '%s'" % lay.name(), undo)
         return {"message": "Añadí %d guías a '%s' a %s mm de los bordes (%s)."
-                           % (len(added), lay.name(), " y ".join("%g" % o for o in offsets), ", ".join(edges)),
+                           % (len(added), lay.name(), " y ".join("%g" % o for o in offsets),
+                              ", ".join({"top": "arriba", "bottom": "abajo", "left": "izquierda",
+                                         "right": "derecha"}.get(e, e) for e in edges)),
                 "guides_added": len(added)}
 
     @reg.tool("create_layout",

@@ -268,5 +268,15 @@
   "keywords": "nad27 itrf92 itrf2008 datum mexico inegi transformacion desplazamiento",
   "text": "Las cartas antiguas del INEGI/SGM están en NAD27; las actuales en ITRF92 o ITRF2008 (para México ITRF2008 ≈ WGS84 al nivel de un metro). Para pasar de NAD27 a ITRF2008 reproyecta con la transformación de la rejilla oficial si está instalada; si no, el desplazamiento que trae la carta en su margen es la mejor aproximación. Owen lo hace solo al importar cartas en PDF.",
   "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
+ },
+ {
+  "title": "Cambiar el SRC (sistema de coordenadas) del proyecto",
+  "keywords": "src del proyecto sistema de referencia de coordenadas del proyecto cambiar src proyeccion del proyecto epsg del mapa crs project",
+  "text": "1. Haz clic en el botón del SRC en la esquina inferior derecha de QGIS (dice, por ejemplo, «EPSG:4326»), o ve a Proyecto › Propiedades › SRC.\n2. Escribe el código o el nombre en «Filtro» (por ejemplo 6372 para México en metros, o la UTM de tu zona, como 32614).\n3. Selecciónalo y pulsa Aceptar.\n\nEl mapa se reproyecta al vuelo: las capas no cambian. Si quieres que una capa quede en otro SRC, usa Vectorial › Herramientas de gestión de datos › Reproyectar capa.\nPara que los proyectos nuevos empiecen con ese SRC: Configuración › Opciones › SRC y transformaciones."
+ },
+ {
+  "title": "Interpolar una superficie (TIN o IDW) a partir de puntos",
+  "keywords": "tin interpolacion interpolar triangulacion idw mde a partir de puntos cotas superficie delaunay",
+  "text": "1. Ve a la caja de herramientas de Processing › Interpolación › Interpolación TIN (o Interpolación IDW).\n2. En «Capa vectorial» elige los puntos y en «Atributo de interpolación» el campo con el valor (por ejemplo la cota); pulsa el botón «+».\n3. Define la extensión y el tamaño del píxel, y ejecuta.\n\nPara una red de triángulos vectorial usa Vectorial › Herramientas de geometría › Triangulación de Delaunay.\nOwen también lo hace: «interpola un MDE con TIN con la capa puntos usando el campo cota»."
  }
 ]

@@ -33,7 +33,7 @@ CATEGORIES = {
     "geoproceso": ["buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
-    "terreno": ["hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
+    "terreno": ["interpolate", "triangulate", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
                 "set_raster_style"],
     "geoia": ["geoai_status", "classify_image", "create_training_layer", "water_mask", "detect_change",
               "weighted_overlay", "run_ai_model", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
@@ -143,6 +143,7 @@ KEYWORDS = {
               "arboles", "copas", "autos", "carros", "aviones", "barcos", "edificios", "huellas", "techos",
               "caminos", "onnxruntime", "instala", "descarga el modelo", "sam ", "segment anything"],
     "terreno": ["pendiente", "slope", "sombread", "hillshade", "relieve", "orientacion", "aspect", "laderas",
+                " tin", "interpola", "triangula", "idw", "delaunay",
                 "curvas de nivel", "curvas cada", "isolinea", "isohipsa", "contorno", " mde", "dem", "modelo digital",
                 "modelo de elevacion", "terreno", "topograf", "altimetr"],
 }

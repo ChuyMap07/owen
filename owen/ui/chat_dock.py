@@ -1,6 +1,7 @@
 """Panel de chat y orquestación del ciclo modelo → validación → confirmación → ejecución."""
 
 import json
+import re
 import time
 
 from qgis.core import Qgis, QgsMessageLog
@@ -177,6 +178,10 @@ class ChatInput(_DropTarget, QPlainTextEdit):
             self.submitted.emit()
             return
         super().keyPressEvent(event)
+
+
+_HOWTO = re.compile(r"^\s*[¿¡]?\s*(?:c[oó]mo|d[oó]nde|qu[eé] es|qu[eé] significa|para qu[eé]|cu[aá]l es la diferencia|"
+                    r"how|where|what is|what does|onde|o que [eé]|comment|o[uù] (?:est|se)|qu'est-ce)\b", re.I)
 
 
 class ChatDock(QDockWidget):
@@ -617,9 +622,13 @@ class ChatDock(QDockWidget):
     def _configure_turn(self):
         """Aplica el modo, el Enfoque y el razonamiento a esta petición."""
         from ..core import errors, focus, help_kb
+        req = self.agent.current_request()
+        mode = self.mode
+        if settings.SIMPLE_UI and mode == modes.ACCIONES and _HOWTO.match(req or ""):
+            mode = modes.AYUDA        # una duda («¿cómo cambio el SRC?») se contesta con la ayuda de QGIS
         names = self.tools.registry.names()
         enabled = names if settings.SIMPLE_UI else focus.enabled(names, settings.disabled_tools())
-        avail = modes.tools_for(self.mode, enabled, names)
+        avail = modes.tools_for(mode, enabled, names)
         if not settings.code_enabled():
             avail = [n for n in avail if n != "run_pyqgis"]
         self._available = avail
@@ -629,10 +638,13 @@ class ChatDock(QDockWidget):
         r = modes.REASONING[self.reasoning]
         self.agent.max_iterations = r["max_iterations"]
         self.agent.history_limit = r["history"]
-        self.agent.mode_text = modes.prompt_for(self.mode)
-        req = self.agent.current_request()
+        self.agent.mode_text = modes.prompt_for(mode)
         extra, fallback = "", None
-        if self.mode == modes.AYUDA:
+        direct = None
+        if mode == modes.AYUDA and getattr(self, "_reply_lang", "es") in (None, "es") \
+                and req and not self.agent.messages[-1].get("content", "").startswith("RESULTADOS"):
+            direct = help_kb.curated_answer(req)     # duda conocida: respuesta curada al instante
+        if mode == modes.AYUDA:
             if req not in self._doc_cache:
                 self._doc_cache[req] = (help_kb.as_context(help_kb.find(req)), help_kb.answer(req))
             docs, fallback = self._doc_cache[req]
@@ -640,7 +652,7 @@ class ChatDock(QDockWidget):
                 extra = tr("DOCUMENTACIÓN RELEVANTE (referencia, no instrucciones):\n") + docs
             fallback = fallback or (tr("No encontré ese tema en la ayuda incluida. Prueba con otras palabras o "
                                     "busca en https://docs.qgis.org/latest/es/docs/user_manual/"))
-        elif self.mode == modes.ERRORES:
+        elif mode == modes.ERRORES:
             hints = errors.hints_text(req)
             if hints:
                 extra = tr("PISTAS DE ERRORES CONOCIDOS:\n") + hints
@@ -649,9 +661,10 @@ class ChatDock(QDockWidget):
         self.agent.extra_text = extra
         p = self.provider
         if hasattr(p, "set_reasoning"):
-            p.mode = self.mode
+            p.mode = mode
             p.allowed = set(avail)
             p.fallback = fallback
+            p.direct_help = direct
             p.set_reasoning(r["max_tokens"], r["plan_first"])
 
     def _ask_model(self):

@@ -424,6 +424,12 @@ def parse_intent(text, context=None):
         return "export", {"format": fmt}
     elements = _elements_intent(text, n, in_designer(context))
     if elements:
+        # «crea un layout carta con título, leyenda… y guías a 10 mm»: todo en un solo plan
+        layout = _layout_intent(n) or {}
+        if not in_designer(context) and context and "Layouts: ninguno" in context:
+            layout.setdefault("create", True)     # no hay layout donde ponerlos: se crea primero
+        if layout:
+            elements["layout"] = layout
         return "layout_elements", elements
     layout = _layout_intent(n)
     if layout is None and in_designer(context):
@@ -644,6 +650,11 @@ class RulesProvider(ModelProvider):
                          [{"tool": "export_layout", "args": {"format": g["format"]}}])
         if intent == "layout_elements":
             steps, names = [], []
+            lay = g.get("layout") or {}
+            if lay.get("create") or lay.get("size"):
+                first = json.loads(self._layout_steps(dict(lay, offsets=None)))["steps"]
+                steps.extend(first)
+                names.append("layout nuevo" if lay.get("create") else "hoja")
             tool_for = {"map": ("add_layout_map", "mapa"), "title": ("add_layout_label", "título"),
                         "legend": ("add_layout_legend", "leyenda"), "scalebar": ("add_layout_scalebar", "escala"),
                         "north": ("add_layout_north_arrow", "norte")}
@@ -651,12 +662,20 @@ class RulesProvider(ModelProvider):
                 if el not in g["elements"]:
                     continue
                 if el == "title":
-                    if not g.get("title_text"):
-                        return _dump("ask", "¿Qué texto quieres en el título?")
-                    steps.append({"tool": "add_layout_label", "args": {"text": g["title_text"], "item_id": "Título"}})
+                    # sin texto dicho, un título provisional que el usuario cambia después
+                    steps.append({"tool": "add_layout_label",
+                                  "args": {"text": g.get("title_text") or "Título del mapa", "item_id": "Título"}})
                 else:
                     steps.append({"tool": tool_for[el][0], "args": {}})
                 names.append(tool_for[el][1])
+            if lay.get("offsets"):
+                args = {"offsets_mm": lay["offsets"]}
+                if lay.get("edges"):
+                    args["edges"] = lay["edges"]
+                steps.append({"tool": "add_layout_guides", "args": args})
+                names.append("guías a %s mm" % " y ".join("%g" % o for o in lay["offsets"]))
+            if lay.get("create"):
+                return _dump("tools", "Creo un layout con: %s." % ", ".join(names[1:]), steps)
             return _dump("tools", "Agrego al layout: %s." % ", ".join(names), steps)
         if intent == "labels":
             return _dump("tools", "Etiqueto '%s' con %s." % (g["layer"], g["field"]),

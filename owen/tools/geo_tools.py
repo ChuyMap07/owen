@@ -371,6 +371,58 @@ def register(qtools):
             except Exception:  # noqa: BLE001 — el estilo es cortesía, el resultado ya existe
                 pass
 
+    @reg.tool("interpolate",
+              "Interpola una superficie ráster (por ejemplo un MDE) a partir de puntos con un valor numérico "
+              "(cotas, lluvia, temperatura…). method: 'tin' (triangulación, TIN) o 'idw' (inverso de la "
+              "distancia). Crea un ráster nuevo.",
+              [Param("layer", "string", "capa de puntos"),
+               Param("field", "string", "campo numérico con el valor (p. ej. cota)"),
+               Param("method", "string", "tin o idw", required=False, default="tin"),
+               Param("pixel_size", "number", "tamaño del píxel en unidades del mapa", required=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "points": "layer", "puntos": "layer", "campo": "field",
+                                       "attribute": "field", "metodo": "method", "resolution": "pixel_size",
+                                       "resolucion": "pixel_size", "cell_size": "pixel_size"})
+    def interpolate(layer, field, method="tin", pixel_size=None):
+        lyr = _vector(layer)
+        idx = lyr.fields().indexOf(field)
+        if idx < 0:
+            raise ToolError("'%s' no tiene el campo '%s'. Campos: %s" % (
+                lyr.name(), field, ", ".join(f.name() for f in lyr.fields())))
+        ext = lyr.extent()
+        size = float(pixel_size or 0)
+        if not size:     # ~400 píxeles en el lado mayor, redondeado (19.88 → 20)
+            raw = max(ext.width(), ext.height()) / 400.0 or 1.0
+            mag = 10 ** math.floor(math.log10(raw))
+            size = round(raw / mag) * mag
+        data = "%s::~::0::~::%d::~::0" % (lyr.source(), idx)
+        idw = normalize(str(method or "")).startswith(("idw", "inverso", "distancia"))
+        if idw:
+            alg, params, label = "qgis:idwinterpolation", {"INTERPOLATION_DATA": data, "DISTANCE_COEFFICIENT": 2.0,
+                                                           "EXTENT": ext, "PIXEL_SIZE": size}, "IDW"
+        else:
+            alg, params, label = "qgis:tininterpolation", {"INTERPOLATION_DATA": data, "METHOD": 0,
+                                                           "EXTENT": ext, "PIXEL_SIZE": size}, "TIN"
+        result = _run(alg, params, "%s de %s" % (label, lyr.name()),
+                      "Interpolé '%s' (campo %s) con %s, píxel de %g: %%(out)s." % (lyr.name(), field, label, size))
+        _style(result, "Spectral")
+        return result
+
+    @reg.tool("triangulate",
+              "Triangulación de Delaunay (red de triángulos, TIN vectorial) a partir de una capa de puntos. "
+              "Crea una capa de polígonos nueva. Para una superficie ráster (MDE) usa interpolate.",
+              [Param("layer", "string", "capa de puntos"),
+               Param("field", "string", "campo de valores (opcional; los triángulos conservan los atributos)",
+                     required=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "points": "layer", "puntos": "layer", "campo": "field"})
+    def triangulate(layer, field=None):
+        lyr = _vector(layer)
+        from qgis.core import QgsApplication
+        reg_alg = QgsApplication.processingRegistry()
+        alg = next((a for a in ("native:delaunaytriangulation", "qgis:delaunaytriangulation")
+                    if reg_alg.algorithmById(a) is not None), "native:delaunaytriangulation")
+        return _run(alg, {"INPUT": lyr}, "Triangulación de %s" % lyr.name(),
+                    "Creé la triangulación de Delaunay de '%s': %%(out)s." % lyr.name())
+
     @reg.tool("hillshade",
               "Relieve sombreado de un MDE (sol en azimut y altitud). multidirectional=true da un sombreado "
               "más legible en zonas montañosas. Crea un ráster nuevo.",

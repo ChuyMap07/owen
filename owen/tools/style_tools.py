@@ -133,7 +133,7 @@ def register(qtools):
                Param("ramp", "string", "rampa de color (Spectral, Viridis, Set1, Pastel1, Random…)", required=False),
                Param("stroke_color", "string", "color de borde", required=False)], risk=RISK_EDIT)
     def set_categorized_style(layer, field, ramp=None, stroke_color=None):
-        lyr = qtools.resolve_layer(layer, vector=True)
+        lyr, note = qtools.layer_with_field(qtools.resolve_layer(layer, vector=True), field)
         field = qtools._field(lyr, field)
         idx = lyr.fields().indexOf(field)
         values = sorted(lyr.uniqueValues(idx), key=lambda v: str(v))
@@ -155,7 +155,8 @@ def register(qtools):
         remember(lyr)
         lyr.setRenderer(renderer)
         qtools._refresh(lyr)
-        return {"message": "Categoricé '%s' por %s: %d categorías (rampa %s)." % (lyr.name(), field, len(values), ramp_name)}
+        return {"message": "Categoricé '%s' por %s: %d categorías (rampa %s)." % (lyr.name(), field, len(values), ramp_name)
+                + (" " + note if note else "")}
 
     @reg.tool("set_graduated_style",
               "Simbología graduada para un campo numérico (coropletas): clases y método de clasificación.",
@@ -167,7 +168,7 @@ def register(qtools):
                Param("ramp", "string", "rampa de color (Viridis, Reds, Blues, YlOrRd, RdYlGn…)", required=False)],
               risk=RISK_EDIT)
     def set_graduated_style(layer, field, classes=5, method="cuantiles", ramp=None):
-        lyr = qtools.resolve_layer(layer, vector=True)
+        lyr, note = qtools.layer_with_field(qtools.resolve_layer(layer, vector=True), field)
         if normalize(field) in [normalize(n) for n in lyr.fields().names()]:
             field = qtools._field(lyr, field)
             if not lyr.fields().field(field).isNumeric():
@@ -183,8 +184,9 @@ def register(qtools):
         remember(lyr)
         lyr.setRenderer(renderer)
         qtools._refresh(lyr)
-        return {"message": "Graduado '%s' por %s: %d clases (%s, rampa %s)."
-                           % (lyr.name(), field, len(renderer.ranges()), method, ramp_name)}
+        return {"message": ("Graduado '%s' por %s: %d clases (%s, rampa %s)."
+                            % (lyr.name(), field, len(renderer.ranges()), method, ramp_name))
+                + (" " + note if note else "")}
 
     @reg.tool("set_labels",
               "Activa o desactiva etiquetas de una capa con un campo o expresión.",

@@ -75,6 +75,30 @@ def _as_layer(value, context, name):
     return None
 
 
+# Herramientas de Owen que hacen lo que suele buscarse con un id de algoritmo inventado.
+_TOOL_HINTS = (("triang", "triangulate (red de triángulos) o interpolate con method='tin' (ráster TIN)"),
+               ("tin", "interpolate con method='tin'"), ("interpol", "interpolate (tin o idw)"),
+               ("idw", "interpolate con method='idw'"), ("buffer", "buffer_layer"), ("clip", "clip_layer"),
+               ("contour", "contours"), ("slope", "slope"), ("hillshade", "hillshade"))
+
+
+def _unknown(algorithm):
+    """Mensaje para un algoritmo que no existe, con los más parecidos y la herramienta de Owen equivalente."""
+    import difflib
+    alg = str(algorithm or "")
+    key = alg.split(":")[-1].lower()
+    ids = [a.id() for a in _registry().algorithms() if not _blocked(a.id())]
+    near = difflib.get_close_matches(alg.lower(), ids, n=3, cutoff=0.5)
+    near += [i for i in ids if key and len(key) > 3 and key[:5] in i.lower() and i not in near][:3]
+    msg = "No existe el algoritmo '%s'." % alg
+    tool = next((t for k, t in _TOOL_HINTS if k in key), None)
+    if tool:
+        msg += " Usa la herramienta %s." % tool
+    if near:
+        msg += " Parecidos: %s." % ", ".join(near[:4])
+    return msg + " También puedes usar search_algorithms."
+
+
 def register(qtools):
     reg = qtools.registry
 
@@ -107,7 +131,7 @@ def register(qtools):
     def describe_algorithm(algorithm):
         alg = _registry().algorithmById(algorithm)
         if alg is None:
-            raise ToolError("No existe el algoritmo '%s'. Usa search_algorithms." % algorithm)
+            raise ToolError(_unknown(algorithm))
         return {"id": alg.id(), "name": alg.displayName(), "help": (alg.shortHelpString() or "")[:400],
                 "parameters": [_param_info(p) for p in alg.parameterDefinitions()],
                 "outputs": [o.name() for o in alg.outputDefinitions()]}
@@ -130,7 +154,7 @@ def register(qtools):
             if alg is not None:
                 break
         if alg is None:
-            raise ToolError("No existe el algoritmo '%s'. Usa search_algorithms." % algorithm)
+            raise ToolError(_unknown(algorithm))
         if _blocked(alg.id()):
             raise ToolError("Por seguridad no ejecuto '%s' (modifica datos en su lugar o usa la red)." % alg.id())
         defs = {p.name(): p for p in alg.parameterDefinitions()}

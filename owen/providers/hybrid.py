@@ -74,6 +74,7 @@ class HybridProvider(ModelProvider):
         self.mode = "acciones"
         self.allowed = None           # herramientas permitidas (Enfoque + modo); None = todas
         self.fallback = None          # respuesta sin modelo para Ayuda/Errores
+        self.direct_help = None       # duda que coincide con la ayuda curada: se contesta sin el modelo
         self.plan_first = False       # razonamiento Complejo: pensar un plan antes de actuar
         self.reply_lang = "es"        # idioma del usuario: las reglas solo entienden español
         self.last_plan = None
@@ -179,6 +180,9 @@ class HybridProvider(ModelProvider):
         first = bool(messages) and messages[-1].get("role") == "user" and \
             not messages[-1].get("content", "").startswith(_SKIP)
         rules_msgs, model_msgs = self._understand(messages)
+        if self.mode == "ayuda" and self.direct_help and first:
+            self.last_route = "direct"
+            return json.dumps({"action": "answer", "message": self.direct_help}, ensure_ascii=False)
         if self.mode != "acciones":
             # Ayuda, Código, SQL y Errores no pasan por las reglas (harían acciones): van al modelo.
             if not self.model_ready():
