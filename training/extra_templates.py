@@ -1,0 +1,1087 @@
+"""Plantillas que cubren lo que faltaba antes de entrenar Owen 2.7:
+
+1. Herramientas que casi no aparecían (inspect_layer, search_help, layouts, mapas base, rampas, lienzos…).
+   Si el enrutador no deja una herramienta detallada en el prompt, el ejemplo primero pide sus parámetros con
+   describe_tools (igual que debe hacerlo el modelo en QGIS).
+2. Herramientas de otros complementos INVENTADAS: el modelo aprende a usar cualquier herramienta nueva sólo por su
+   descripción, como pasa con las que registra un complemento a través de owen.api.
+3. Imágenes: la petición trae la descripción que hizo el modelo de visión y Owen actúa con ella.
+4. Más variedad en los modos Código, Ayuda y Errores.
+5. Peticiones ambiguas en las que lo correcto es preguntar.
+"""
+
+import contextlib
+import json
+import re
+
+from owen.core import errors, help_kb, router
+from owen.core.agent import _IMAGE_NOTE
+from owen.core.text import normalize
+from owen.tools.registry import Param, Tool
+
+EXTRA_TEMPLATES = []
+INTERNAL = ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "El usuario DETUVO")
+
+
+# ============================================================ complementos inventados
+PLUGINS = [
+    {"plugin": "Índices INEGI", "keywords": ["indice", "cartas", "inegi", "cuadricula"],
+     "tools": [{"name": "indices_cargar_indice", "risk": "edit",
+                "description": "Carga el índice de cartas topográficas del INEGI (1:20 000, 1:50 000, 1:250 000 o "
+                               "1:1 000 000) en ITRF2008, opcionalmente sólo las de un estado.",
+                "params": [{"name": "escala", "type": "string", "description": "escala de las cartas",
+                            "required": True, "enum": ["20k", "50k", "250k", "1m"]},
+                           {"name": "estado", "type": "string", "description": "estado (opcional)",
+                            "required": False}]}],
+     "requests": [("carga el índice de cartas 1:50 000 de {estado}", "indices_cargar_indice",
+                   {"escala": "50k", "estado": "{estado}"}, "Cargué 'Índice 1:50 000 — {estado}' con {n} cartas."),
+                  ("pon la cuadrícula de cartas 250 mil", "indices_cargar_indice", {"escala": "250k"},
+                   "Cargué 'Índice 1:250 000' con 120 cartas."),
+                  ("agrega el índice de cartas del inegi a escala 1:20,000 para {estado}", "indices_cargar_indice",
+                   {"escala": "20k", "estado": "{estado}"}, "Cargué 'Índice 1:20 000 — {estado}' con {n} cartas.")]},
+    {"plugin": "Catastro Municipal", "keywords": ["predio", "catastro", "clave catastral", "cuenta predial"],
+     "tools": [{"name": "catastro_buscar_predio", "risk": "view",
+                "description": "Busca un predio por clave catastral y hace zoom a él.",
+                "params": [{"name": "clave", "type": "string", "description": "clave catastral", "required": True}]},
+               {"name": "catastro_ficha", "risk": "read",
+                "description": "Devuelve la ficha de un predio: propietario registrado, superficie, uso y valor.",
+                "params": [{"name": "clave", "type": "string", "description": "clave catastral", "required": True}]}],
+     "requests": [("busca el predio {clave}", "catastro_buscar_predio", {"clave": "{clave}"},
+                   "Encontré el predio {clave} y acerqué el mapa."),
+                  ("¿de qué superficie es el predio con clave {clave}?", "catastro_ficha", {"clave": "{clave}"},
+                   "Predio {clave}: superficie 412.5 m², uso Habitacional, valor catastral $1,240,000.")]},
+    {"plugin": "Hidrología MX", "keywords": ["cuenca", "delimita", "drenaje", "escurrimiento", "hidrologia"],
+     "tools": [{"name": "hidro_delimitar_cuenca", "risk": "edit",
+                "description": "Delimita la cuenca de aporte de un punto de salida a partir de un MDE.",
+                "params": [{"name": "dem", "type": "string", "description": "capa ráster del MDE", "required": True},
+                           {"name": "x", "type": "number", "description": "longitud o X del punto de salida",
+                            "required": True},
+                           {"name": "y", "type": "number", "description": "latitud o Y del punto de salida",
+                            "required": True}]},
+               {"name": "hidro_red_drenaje", "risk": "edit",
+                "description": "Extrae la red de drenaje (corrientes) de un MDE con un umbral de acumulación.",
+                "params": [{"name": "dem", "type": "string", "description": "capa ráster del MDE", "required": True},
+                           {"name": "umbral", "type": "integer", "description": "celdas de acumulación mínima",
+                            "required": False, "default": 1000}]}],
+     "requests": [("delimita la cuenca con salida en {x}, {y}", "hidro_delimitar_cuenca",
+                   {"dem": "{dem}", "x": "{xf}", "y": "{yf}"}, "Delimité la cuenca: 184.3 km² ('Cuenca de aporte')."),
+                  ("saca la red de drenaje del mde con umbral de {u} celdas", "hidro_red_drenaje",
+                   {"dem": "{dem}", "umbral": "{ui}"}, "Extraje 'Red de drenaje' con 1,532 segmentos.")],
+     "needs_dem": True},
+    {"plugin": "Clima CONAGUA", "keywords": ["estaciones", "clima", "conagua", "precipitacion", "temperatura"],
+     "tools": [{"name": "clima_estaciones", "risk": "edit",
+                "description": "Carga las estaciones climatológicas del SMN (CONAGUA) de un estado como puntos.",
+                "params": [{"name": "estado", "type": "string", "description": "estado", "required": True},
+                           {"name": "solo_activas", "type": "boolean", "description": "sólo estaciones operando",
+                            "required": False, "default": False}]}],
+     "requests": [("carga las estaciones climatológicas de {estado}", "clima_estaciones", {"estado": "{estado}"},
+                   "Cargué {n} estaciones de {estado}."),
+                  ("trae las estaciones de clima que siguen funcionando en {estado}", "clima_estaciones",
+                   {"estado": "{estado}", "solo_activas": True}, "Cargué {n} estaciones activas de {estado}.")]},
+    {"plugin": "Censo INEGI", "keywords": ["censo", "indicador", "inegi", "ageb", "poblacion"],
+     "tools": [{"name": "censo_indicador", "risk": "edit",
+                "description": "Une un indicador del Censo 2020 a una capa de municipios o AGEB por su clave.",
+                "params": [{"name": "capa", "type": "string", "description": "capa de municipios o AGEB",
+                            "required": True},
+                           {"name": "indicador", "type": "string", "description": "clave del indicador",
+                            "required": True, "enum": ["POBTOT", "P_60YMAS", "GRAPROES", "VIVPAR_HAB", "PSINDER"]}]}],
+     "requests": [("agrégale a {mun} el indicador de población sin derechohabiencia del censo", "censo_indicador",
+                   {"capa": "{mun_id}", "indicador": "PSINDER"}, "Uní PSINDER a '{mun}' (2,469 coincidencias)."),
+                  ("pega a {mun} el grado promedio de escolaridad del censo 2020", "censo_indicador",
+                   {"capa": "{mun_id}", "indicador": "GRAPROES"}, "Uní GRAPROES a '{mun}' (2,469 coincidencias).")],
+     "needs_mun": True},
+    {"plugin": "Topografía Pro", "keywords": ["perfil", "topografico", "seccion", "elevacion"],
+     "tools": [{"name": "topo_perfil", "risk": "read",
+                "description": "Calcula el perfil de elevación a lo largo de la línea seleccionada sobre un MDE y lo "
+                               "muestra como gráfica.",
+                "params": [{"name": "dem", "type": "string", "description": "capa ráster del MDE", "required": True},
+                           {"name": "linea", "type": "string", "description": "capa de líneas con la línea "
+                                                                             "seleccionada", "required": True}]}],
+     "requests": [("haz un perfil topográfico de la línea seleccionada en {rios}", "topo_perfil",
+                   {"dem": "{dem}", "linea": "{rios_id}"},
+                   "Perfil de 12.4 km: de 2,310 a 1,845 m (desnivel 465 m). Gráfica guardada.")],
+     "needs_dem": True, "needs_rios": True},
+]
+CLAVES = ["001-002-0345-12", "14-039-118-005", "030-115-0021", "09-016-0457-02"]
+ESTADOS_TXT = ["Jalisco", "Oaxaca", "Puebla", "Veracruz", "Chiapas", "Sonora", "Michoacán", "Guerrero"]
+
+
+def _make_tool(spec, plugin):
+    params = [Param(p["name"], p["type"], p["description"], p.get("required", "default" not in p),
+                    p.get("default"), p.get("enum")) for p in spec["params"]]
+    return Tool(spec["name"], "[%s] %s" % (plugin, spec["description"]), params, spec["risk"], func=None)
+
+
+@contextlib.contextmanager
+def plugin_tools(REGISTRY, plugins):
+    """Registra temporalmente herramientas de complementos (igual que owen.api) en el registro y el enrutador."""
+    added = []
+    old_cat = router.CATEGORIES.get("complementos")
+    old_kw = router.KEYWORDS.get("complementos")
+    words = []
+    for p in plugins or []:
+        for spec in p["tools"]:
+            REGISTRY.register(_make_tool(spec, p["plugin"]))
+            added.append(spec["name"])
+        words += [k.lower() for k in p["keywords"]] + [p["plugin"].lower()]
+    if added:
+        router.CATEGORIES["complementos"] = list(added)
+        router.KEYWORDS["complementos"] = sorted(set(words))
+    try:
+        yield
+    finally:
+        for n in added:
+            REGISTRY._tools.pop(n, None)
+        if added:
+            if old_cat is None:
+                router.CATEGORIES.pop("complementos", None)
+                router.KEYWORDS.pop("complementos", None)
+            else:
+                router.CATEGORIES["complementos"] = old_cat
+                router.KEYWORDS["complementos"] = old_kw
+
+
+def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
+
+    # -------------------------------------------------------------- utilidades
+    def recent(conv, n=2):
+        out = []
+        for m in reversed(conv.messages):
+            if m["role"] == "user" and not m["content"].startswith(INTERNAL):
+                out.append(_IMAGE_NOTE.sub("", m["content"]).strip())
+                if len(out) >= n:
+                    break
+        return " ".join(reversed(out))
+
+    def detailed(conv, tool):
+        names = REGISTRY.names()
+        chosen, _rest = router.select_tools(recent(conv), names, True, designer=bool(conv.project.designer))
+        return tool in chosen
+
+    def act(conv, message, steps):
+        """Usa las herramientas; si alguna no está detallada en el prompt, primero pide sus parámetros."""
+        if getattr(conv, "mode", None) not in (None, "acciones"):   # modos con pocas herramientas: todas detalladas
+            missing = []
+        else:
+            missing = [s["tool"] for s in steps if not detailed(conv, s["tool"])]
+        missing = list(dict.fromkeys(missing))
+        if missing:
+            conv.assistant("tools", "Reviso los parámetros de %s." % ", ".join(missing),
+                           [{"tool": "describe_tools", "args": {"names": missing}}])
+            conv.results(("describe_tools", True, {n: REGISTRY.get(n).describe() for n in missing}))
+        conv.assistant("tools", message, steps)
+
+    def lname(layer, rng):
+        return rng.choice([layer.name, layer.name.lower(), "la capa %s" % layer.name.lower()])
+
+    def help_topic(entry, rng):
+        """(frase para la pregunta, consulta) a partir del título o de las palabras clave del tema."""
+        title = re.split(r"[:(]", entry["title"])[0].strip()
+        title = title[0].lower() + title[1:]
+        words = (entry.get("keywords") or "").split()
+        if words and rng.random() < 0.4:
+            i = rng.randrange(len(words))
+            phrase = " ".join(words[i:i + rng.choice([1, 2, 2, 3])])
+            if len(phrase) >= 5:
+                form = rng.choice(["ayuda con %s", "¿cómo funciona %s en qgis?", "%s en qgis, ¿cómo?",
+                                   "tengo dudas de %s", "¿qué hago para lo de %s?"])
+                return form % phrase, phrase
+        form = rng.choice(["¿cómo %s?", "¿cómo puedo %s?", "no sé cómo %s", "explícame cómo %s",
+                           "pasos para %s", "¿qué menú uso para %s?"]) if title.split()[0].endswith(("ar", "er", "ir")) \
+            else rng.choice(["¿cómo hago %s?", "explícame %s", "ayuda con %s", "¿dónde está %s?"])
+        return form % title, title
+
+    # ======================================================= 1. herramientas sin ejemplos
+    def t_coverage(rng):
+        kind = rng.choice(["inspect", "inspect", "distinct", "distinct", "help", "help", "help", "layouts",
+                           "open_layout", "delete_layout", "dup_layout", "layout_items", "label_text", "layout_map",
+                           "picture", "basemaps", "ramps", "db_conn", "scale", "title", "rename_view", "load_file",
+                           "clear_filter", "dup_layer", "zoom_full", "zoom_sel", "proportional", "query_gpkg",
+                           "training"])
+        need_layouts = kind in ("layouts", "open_layout", "delete_layout", "dup_layout", "layout_items",
+                                "label_text", "layout_map", "picture")
+        proj = Project(rng, kinds=rng.sample(["estados", "municipios", "escuelas", "rios", "hospitales",
+                                              "carreteras"], rng.randint(2, 4)) + ["municipios"],
+                       layouts=rng.choice([1, 2]) if need_layouts else None)
+        vec = proj.vector()
+        lyr = rng.choice(vec)
+        conv = Conv(proj, "cobertura_" + kind, rng)
+
+        if kind == "inspect":
+            conv.user(vary(rng.choice(["¿qué campos tiene %s?", "dime los campos de %s", "¿cuántos elementos tiene %s "
+                                       "y en qué src está?", "describe %s", "¿qué atributos trae %s?"])
+                           % lname(lyr, rng), rng))
+            act(conv, "Reviso la capa '%s'." % lyr.name, [{"tool": "inspect_layer", "args": {"layer": lyr.id}}])
+            fields = [{"name": f, "type": t} for f, t, _r in lyr.fields]
+            conv.results(("inspect_layer", True, {"message": "'%s': %d entidades, %s, %s." % (
+                lyr.name, lyr.count, lyr.geometry, lyr.crs), "fields": fields, "count": lyr.count, "crs": lyr.crs}))
+            conv.assistant("answer", "'%s' tiene %s entidades (%s) en %s. Campos: %s." % (
+                lyr.name, "{:,}".format(lyr.count), lyr.geometry, lyr.crs,
+                ", ".join("%s (%s)" % (f, t) for f, t, _r in lyr.fields)))
+        elif kind == "distinct":
+            cands = [l for l in vec if l.string_fields()]
+            lyr = rng.choice(cands)
+            fld = rng.choice(lyr.string_fields())
+            fname = fld if isinstance(fld, str) else fld[0]
+            conv.user(vary(rng.choice(["¿qué valores tiene el campo %s de %s?", "lista los valores distintos de %s en "
+                                       "%s", "¿qué opciones hay en %s de %s?"]) % (fname, lname(lyr, rng)), rng))
+            act(conv, "Veo los valores de %s." % fname,
+                [{"tool": "sample_distinct_values", "args": {"layer": lyr.id, "field": fname}}])
+            vals = (lyr.values[:8] if lyr.field("name") == fname else
+                    {"escuelas": ["Primaria", "Secundaria", "Preescolar", "Bachillerato"],
+                     "hospitales": ["IMSS", "ISSSTE", "SSA", "Privado"],
+                     "carreteras": ["Federal", "Estatal", "Autopista"]}.get(lyr.kind, ["A", "B", "C"]))
+            if not vals:
+                vals = ["001", "002", "003"]
+            conv.results(("sample_distinct_values", True, {"message": "%d valor(es) distintos." % len(vals),
+                                                          "values": vals}))
+            conv.assistant("answer", "El campo %s de '%s' tiene %d valores%s: %s." % (
+                fname, lyr.name, len(vals), " (muestra)" if len(vals) >= 8 else "", ", ".join(map(str, vals))))
+        elif kind == "help":
+            docs = help_kb.local_docs()
+            entry = rng.choice(docs)
+            q, topic = help_topic(entry, rng)
+            conv.user(vary(q, rng))
+            act(conv, "Busco en la ayuda de QGIS.", [{"tool": "search_help", "args": {"query": topic}}])
+            found = help_kb.find(topic, k=3, with_processing=False) or [entry]
+            if entry["title"] not in [d["title"] for d in found]:
+                found = [entry] + found[:2]
+            conv.results(("search_help", True, {"message": "%d temas encontrados." % len(found),
+                                                "results": [{"titulo": d["title"], "texto": d["text"][:700],
+                                                             "enlace": d.get("url", "")} for d in found]}))
+            msg = entry["text"]
+            if entry.get("url"):
+                msg += "\n\nMás detalle en la [ayuda de QGIS](%s)." % entry["url"]
+            if rng.random() < 0.5:
+                msg += "\n\nSi quieres, lo hago yo: dime con qué capa."
+            conv.assistant("answer", msg)
+        elif kind in ("layouts", "open_layout", "delete_layout", "dup_layout", "layout_items", "label_text",
+                      "layout_map", "picture"):
+            lay = rng.choice(proj.layouts)
+            many = len(proj.layouts) > 1
+            largs = {"layout": lay.name} if many or rng.random() < 0.5 else {}
+            if kind == "layouts":
+                conv.user(vary(rng.choice(["¿qué layouts tengo?", "lista los diseños de impresión", "¿cuántas láminas "
+                                           "hay en el proyecto?"]), rng))
+                act(conv, "Reviso los layouts.", [{"tool": "list_layouts", "args": {}}])
+                conv.results(("list_layouts", True, {"message": "%d layout(s)." % len(proj.layouts), "layouts": [
+                    {"nombre": l.name, "pagina": "%s (%g x %g mm)" % (l.size, l.w, l.h), "guias": l.guides}
+                    for l in proj.layouts]}))
+                conv.assistant("answer", "Hay %d layout(s): %s." % (len(proj.layouts), "; ".join(
+                    "'%s' (%s, %g x %g mm)" % (l.name, l.size, l.w, l.h) for l in proj.layouts)))
+            elif kind == "open_layout":
+                conv.user(vary(rng.choice(["abre el layout %s", "ábreme la lámina %s", "quiero ver el diseño %s"])
+                               % lay.name.lower(), rng))
+                act(conv, "Abro '%s' en el diseñador." % lay.name, [{"tool": "open_layout",
+                                                                       "args": {"layout": lay.name}}])
+                conv.results(("open_layout", True, {"message": "Abrí '%s'." % lay.name}))
+                conv.assistant("answer", "Listo: '%s' está abierto en el diseñador de impresión." % lay.name)
+            elif kind == "delete_layout":
+                conv.user(vary(rng.choice(["borra el layout %s", "elimina la lámina %s", "ya no quiero el diseño %s"])
+                               % lay.name.lower(), rng))
+                act(conv, "Elimino el layout '%s' (se puede deshacer)." % lay.name,
+                    [{"tool": "delete_layout", "args": {"layout": lay.name}}])
+                conv.results(("delete_layout", True, {"message": "Eliminé '%s'." % lay.name}))
+                conv.assistant("answer", "Eliminé el layout '%s'. Si fue un error, dime «deshaz» y lo recupero."
+                               % lay.name)
+            elif kind == "dup_layout":
+                new = rng.choice(["%s copia", "%s v2", "%s (inglés)", "%s carta"]) % lay.name
+                conv.user(vary(rng.choice(["duplica el layout %s como «%s»", "haz una copia de %s llamada %s"])
+                               % (lay.name.lower(), new), rng))
+                act(conv, "Duplico '%s'." % lay.name, [{"tool": "duplicate_layout",
+                                                          "args": {"layout": lay.name, "new_name": new}}])
+                conv.results(("duplicate_layout", True, {"message": "Creé '%s'." % new}))
+                conv.assistant("answer", "Listo: '%s' es una copia de '%s' con todos sus elementos." % (new, lay.name))
+            elif kind == "layout_items":
+                conv.user(vary(rng.choice(["¿qué elementos tiene el layout %s?", "¿qué hay en la lámina %s?",
+                                           "lista lo que tiene el diseño %s"]) % lay.name.lower(), rng))
+                act(conv, "Reviso los elementos de '%s'." % lay.name,
+                    [{"tool": "list_layout_items", "args": {"layout": lay.name}}])
+                items = [{"id": "Mapa 1", "tipo": "mapa", "x_mm": 10, "y_mm": 25},
+                         {"id": "Título", "tipo": "texto", "texto": "Mapa de ubicación", "x_mm": 10, "y_mm": 8},
+                         {"id": "Leyenda", "tipo": "leyenda", "x_mm": lay.w - 60, "y_mm": 30}]
+                conv.results(("list_layout_items", True, {"message": "%d elemento(s)." % len(items), "items": items}))
+                conv.assistant("answer", "'%s' tiene 3 elementos: un mapa, el título «Mapa de ubicación» y la leyenda "
+                                         "a la derecha. Falta escala y norte; ¿los agrego?" % lay.name)
+            elif kind == "label_text":
+                text = rng.choice(["Población por municipio, 2020", "Escuelas de nivel básico", "Mapa de riesgo",
+                                   "Zona de estudio"])
+                conv.user(vary(rng.choice(["cambia el título del layout a «%s»", "el título debe decir %s",
+                                           "pon de título %s en la lámina"]) % text, rng))
+                act(conv, "Cambio el texto del título.", [{"tool": "set_layout_label_text",
+                                                             "args": dict(largs, text=text)}])
+                conv.results(("set_layout_label_text", True, {"message": "El título ahora dice «%s»." % text}))
+                conv.assistant("answer", "Listo: el título de '%s' ahora dice «%s»." % (lay.name, text))
+            elif kind == "layout_map":
+                ext = rng.choice(vec)
+                conv.user(vary(rng.choice(["agrega un mapa al layout ajustado a %s", "mete el mapa en la lámina con "
+                                           "la extensión de %s", "pon otro mapa en el layout centrado en %s"])
+                               % lname(ext, rng), rng))
+                act(conv, "Agrego un mapa ajustado a '%s'." % ext.name,
+                    [{"tool": "add_layout_map", "args": dict(largs, extent_layer=ext.id)}])
+                conv.results(("add_layout_map", True, {"message": "Agregué 'Mapa 1' a '%s'." % lay.name}))
+                conv.assistant("answer", "Agregué un mapa a '%s' con la extensión de '%s'." % (lay.name, ext.name))
+            else:
+                path = rng.choice(["C:/logos/unam.png", "C:/Users/jesus/Pictures/logo.svg", "D:/proyecto/escudo.jpg"])
+                pos = rng.choice(["arriba-derecha", "abajo-izquierda", "arriba-izquierda"])
+                conv.user(vary(rng.choice(["pon el logo %s en el layout, %s", "agrega la imagen %s a la lámina en la "
+                                           "esquina %s"]) % (path, pos.replace("-", " ")), rng))
+                act(conv, "Agrego la imagen al layout.", [{"tool": "add_layout_picture",
+                                                           "args": dict(largs, path=path, position=pos)}])
+                conv.results(("add_layout_picture", True, {"message": "Agregué la imagen en %s." % pos}))
+                conv.assistant("answer", "Listo: el logo quedó en la esquina %s de '%s'." % (pos.replace("-", " "),
+                                                                                        lay.name))
+        elif kind == "basemaps":
+            want = rng.choice([("satélite", "satel", "Esri Satellite"), ("relieve", "relieve", "OpenTopoMap"),
+                               ("google", "google", "Google Satellite"), ("calles oscuro", "dark",
+                                                                          "CartoDB Dark Matter")])
+            conv.user(vary(rng.choice(["¿qué mapas base de %s hay?", "pon un mapa base de %s", "quiero un fondo de %s"])
+                           % want[0], rng))
+            act(conv, "Busco mapas base de %s." % want[0], [{"tool": "list_basemaps", "args": {"contains": want[1]}}])
+            conv.results(("list_basemaps", True, {"message": "2 mapa(s) base.", "basemaps": [want[2], want[2] + " (HD)"
+                                                                                              ]}))
+            if conv.messages[-3]["content"].lower().startswith(("¿qué", "que", "¿que")) or "hay" in recent(conv, 1):
+                conv.assistant("answer", "Hay estos de %s: %s y %s (HD). ¿Agrego alguno?" % (want[0], want[2], want[2]))
+                conv.user(vary(rng.choice(["el primero", "sí, %s" % want[2], "pon ese"]), rng))
+            act(conv, "Agrego %s como mapa base." % want[2], [{"tool": "add_basemap", "args": {"name": want[2]}}])
+            conv.results(("add_basemap", True, {"message": "Agregué '%s' al fondo." % want[2]}))
+            conv.assistant("answer", "Listo: '%s' quedó como mapa base, debajo de tus capas." % want[2])
+        elif kind == "ramps":
+            mun = proj.layer("municipios")
+            ramp = rng.choice([("verdes", "Greens"), ("rojos", "Reds"), ("azules", "Blues"), ("viridis", "Viridis"),
+                               ("del amarillo al rojo", "YlOrRd")])
+            if rng.random() < 0.4:
+                conv.user(vary(rng.choice(["¿qué rampas de color tengo?", "lista las rampas de colores disponibles"]),
+                               rng))
+                act(conv, "Reviso las rampas de color.", [{"tool": "list_color_ramps", "args": {}}])
+                conv.results(("list_color_ramps", True, {"message": "48 rampas.", "ramps": [
+                    "Blues", "BrBG", "Greens", "Greys", "Inferno", "Magma", "Oranges", "Reds", "Spectral",
+                    "Turbo", "Viridis", "YlGnBu", "YlOrRd"]}))
+                conv.assistant("answer", "Tienes 48 rampas; algunas: Blues, Greens, Reds, Oranges, Viridis, Magma, "
+                                         "Spectral, Turbo, YlOrRd y YlGnBu. ¿Con cuál pinto qué capa?")
+            else:
+                conv.user(vary("pinta %s por población con una rampa de %s" % (lname(mun, rng), ramp[0]), rng))
+                act(conv, "Busco la rampa de %s." % ramp[0], [{"tool": "list_color_ramps", "args": {}}])
+                conv.results(("list_color_ramps", True, {"message": "48 rampas.", "ramps": [
+                    "Blues", "Greens", "Greys", "Oranges", "Reds", "Spectral", "Viridis", "YlOrRd"]}))
+                act(conv, "Simbología graduada de %s con la rampa %s." % (mun.field("pop"), ramp[1]),
+                    [{"tool": "set_graduated_style", "args": {"layer": mun.id, "field": mun.field("pop"),
+                                                               "ramp": ramp[1]}}])
+                conv.results(("set_graduated_style", True, {"message": "5 clases de %s (Jenks) con %s."
+                                                                       % (mun.field("pop"), ramp[1])}))
+                conv.assistant("answer", "Listo: '%s' quedó en 5 clases de %s con la rampa %s." % (
+                    mun.name, mun.field("pop"), ramp[1]))
+        elif kind == "db_conn":
+            conv.user(vary(rng.choice(["¿qué bases de datos tengo conectadas?", "lista mis conexiones de postgis",
+                                       "¿a qué bases me puedo conectar?"]), rng))
+            act(conv, "Reviso las conexiones guardadas.", [{"tool": "list_db_connections", "args": {}}])
+            conns = rng.sample([{"nombre": "PostGIS local", "tipo": "postgres"}, {"nombre": "censo_2020",
+                                                                                  "tipo": "postgres"},
+                                {"nombre": "C:/datos/catastro.gpkg", "tipo": "ogr"},
+                                {"nombre": "BD_Catastro", "tipo": "mssql"}], rng.randint(1, 3))
+            conv.results(("list_db_connections", True, {"message": "%d conexión(es)." % len(conns),
+                                                        "connections": conns}))
+            conv.assistant("answer", "Tienes %d conexión(es): %s. ¿Qué quieres consultar?" % (
+                len(conns), ", ".join("%s (%s)" % (c["nombre"], c["tipo"]) for c in conns)))
+        elif kind == "scale":
+            sc = rng.choice([20000, 50000, 100000, 250000, 1000000])
+            conv.user(vary(rng.choice(["pon el mapa a escala 1:%s", "escala 1:%s", "cambia la escala a 1 a %s"])
+                           % "{:,}".format(sc), rng))
+            act(conv, "Pongo la escala 1:%s." % "{:,}".format(sc), [{"tool": "set_map_view_scale",
+                                                                    "args": {"scale": float(sc)}}])
+            conv.results(("set_map_view_scale", True, {"message": "Escala 1:%s." % "{:,}".format(sc)}))
+            conv.assistant("answer", "Listo: el mapa está a 1:%s." % "{:,}".format(sc))
+        elif kind == "title":
+            t = rng.choice(["Atlas de riesgos de Puebla", "Tesis - capítulo 3", "Escuelas CDMX 2025",
+                            "Ordenamiento territorial"])
+            conv.user(vary(rng.choice(["ponle de título al proyecto «%s»", "el proyecto se debe llamar %s",
+                                       "cambia el título del proyecto a %s"]) % t, rng))
+            act(conv, "Cambio el título del proyecto.", [{"tool": "set_project_title", "args": {"title": t}}])
+            conv.results(("set_project_title", True, {"message": "Título: %s." % t}))
+            conv.assistant("answer", "Listo: el proyecto ahora se titula «%s»." % t)
+        elif kind == "rename_view":
+            if len(proj.views) < 2:
+                proj.views.append({"name": "Mapa 2", "active": False, "main": False, "crs": proj.map_crs,
+                                   "scale": 250000, "theme": None, "visible_layers": [vec[0].name]})
+            v = rng.choice([x for x in proj.views if not x["main"]])
+            new = rng.choice(["Detalle sur", "Ubicación", "Zona norte", "Mapa índice"])
+            conv.user(vary(rng.choice(["renombra el lienzo %s como %s", "cámbiale el nombre a la vista %s por %s"])
+                           % (v["name"], new), rng))
+            act(conv, "Renombro el lienzo.", [{"tool": "rename_map_view", "args": {"view": v["name"],
+                                                                                 "new_name": new}}])
+            conv.results(("rename_map_view", True, {"message": "'%s' ahora se llama '%s'." % (v["name"], new)}))
+            conv.assistant("answer", "Listo: el lienzo '%s' ahora se llama '%s'." % (v["name"], new))
+        elif kind == "load_file":
+            path = rng.choice(["C:/datos/presas.shp", "D:/SIG/localidades_2020.gpkg", "C:/Users/jesus/Downloads/"
+                               "zonas.geojson", "C:/mde/cem_puebla.tif", "C:/datos/limite municipal.kml"])
+            conv.user(vary(rng.choice(["carga %s", "abre el archivo %s", "agrega la capa %s al mapa"]) % path, rng))
+            act(conv, "Cargo el archivo.", [{"tool": "add_layer_from_file", "args": {"path": path}}])
+            nm = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+            conv.results(("add_layer_from_file", True, {"message": "Cargué '%s'." % nm}))
+            conv.assistant("answer", "Listo: cargué '%s'." % nm)
+        elif kind == "clear_filter":
+            conv.user(vary(rng.choice(["quita el filtro de %s", "ya no filtres %s, muéstrala completa",
+                                       "%s ya debe verse toda"]) % lname(lyr, rng), rng))
+            act(conv, "Quito el filtro de '%s'." % lyr.name, [{"tool": "clear_layer_filter",
+                                                              "args": {"layer": lyr.id}}])
+            conv.results(("clear_layer_filter", True, {"message": "'%s' ya no tiene filtro (%d entidades)."
+                                                                  % (lyr.name, lyr.count)}))
+            conv.assistant("answer", "Listo: '%s' vuelve a mostrar sus %s entidades." % (lyr.name,
+                                                                                         "{:,}".format(lyr.count)))
+        elif kind == "dup_layer":
+            new = rng.choice([None, "%s (copia)" % lyr.name, "%s estilo 2" % lyr.name])
+            conv.user(vary(("duplica %s" % lname(lyr, rng)) + (" como «%s»" % new if new else ""), rng))
+            args = {"layer": lyr.id}
+            if new:
+                args["new_name"] = new
+            act(conv, "Duplico '%s'." % lyr.name, [{"tool": "duplicate_layer", "args": args}])
+            nm = new or "%s copia" % lyr.name
+            conv.results(("duplicate_layer", True, {"message": "Creé '%s'." % nm}))
+            conv.assistant("answer", "Listo: '%s' es una copia de '%s' (mismos datos, estilo independiente)."
+                           % (nm, lyr.name))
+        elif kind == "zoom_full":
+            conv.user(vary(rng.choice(["muestra todo el mapa", "zoom a todo", "aléjate para ver todas las capas",
+                                       "vista completa"]), rng))
+            act(conv, "Muestro la extensión completa.", [{"tool": "zoom_full", "args": {}}])
+            conv.results(("zoom_full", True, {"message": "Extensión completa."}))
+            conv.assistant("answer", "Listo: ya se ven todas las capas.")
+        elif kind == "zoom_sel":
+            conv.user(vary(rng.choice(["acércate a lo seleccionado", "zoom a la selección", "llévame a lo que "
+                                       "seleccioné en %s" % lname(lyr, rng)]), rng))
+            args = {"layer": lyr.id} if "seleccion" in recent(conv, 1).lower() and lyr.name.lower() in \
+                recent(conv, 1).lower() else {}
+            act(conv, "Acerco el mapa a la selección.", [{"tool": "zoom_to_selection", "args": args}])
+            n = rng.randint(1, 30)
+            conv.results(("zoom_to_selection", True, {"message": "Zoom a %d entidad(es) seleccionadas." % n}))
+            conv.assistant("answer", "Listo: el mapa muestra las %d entidades seleccionadas." % n)
+        elif kind == "proportional":
+            pts = [l for l in vec if l.geometry in ("Point", "MultiLineString") and l.numeric_fields()]
+            if not pts:
+                return None
+            lyr = rng.choice(pts)
+            fld = lyr.numeric_fields()[0]
+            fname = fld if isinstance(fld, str) else fld[0]
+            conv.user(vary(rng.choice(["haz símbolos proporcionales en %s según %s", "que el tamaño de %s dependa de "
+                                       "%s", "grosor de %s según %s"]) % (lname(lyr, rng), fname), rng))
+            act(conv, "Símbolos proporcionales por %s." % fname,
+                [{"tool": "set_proportional_symbols", "args": {"layer": lyr.id, "field": fname}}])
+            conv.results(("set_proportional_symbols", True, {"message": "Tamaño según %s." % fname}))
+            conv.assistant("answer", "Listo: en '%s' el %s depende de %s." % (
+                lyr.name, "tamaño de cada punto" if lyr.geometry == "Point" else "grosor de cada línea", fname))
+        elif kind == "query_gpkg":
+            path = rng.choice(["C:/datos/catastro.gpkg", "D:/SIG/inegi.gpkg"])
+            tbl, cond, nm = rng.choice([("predios", "sup_m2 > 1000", "Predios > 1000 m2"),
+                                        ("localidades", "pobtot >= 2500", "Localidades urbanas"),
+                                        ("manzanas", "viviendas > 50", "Manzanas > 50 viviendas")])
+            conv.user(vary("en %s dame los %s con %s como capa" % (path, tbl, cond), rng))
+            sql = "SELECT * FROM %s WHERE %s" % (tbl, cond)
+            act(conv, "Pruebo la consulta.", [{"tool": "preview_db_sql", "args": {"connection": path, "sql": sql}}])
+            n = rng.randint(5, 900)
+            conv.results(("preview_db_sql", True, {"message": "Consulta válida: %d fila(s)." % n}))
+            act(conv, "Creo la capa de consulta.", [{"tool": "create_query_layer",
+                                                     "args": {"connection": path, "sql": sql, "name": nm,
+                                                              "geometry_column": "geom", "key_column": "fid"}}])
+            conv.results(("create_query_layer", True, {"message": "Creé '%s' (%d entidades)." % (nm, n)}))
+            conv.assistant("answer", "Listo: '%s' tiene %d entidades y se lee directo del GeoPackage." % (nm, n))
+        else:  # training
+            classes = rng.choice([["agua", "bosque", "urbano"], ["agricultura", "pastizal", "selva", "suelo desnudo"],
+                                  ["nube", "sombra", "vegetación", "otro"]])
+            conv.user(vary("crea una capa para dibujar muestras de %s" % ", ".join(classes), rng))
+            act(conv, "Creo la capa de muestras.", [{"tool": "create_training_layer", "args": {"classes": classes}}])
+            conv.results(("create_training_layer", True, {"message": "Creé 'Muestras de entrenamiento' con %d clases."
+                                                                     % len(classes)}))
+            conv.assistant("answer", "Listo: dibuja polígonos en 'Muestras de entrenamiento' y elige su clase en la "
+                                     "lista (%s). Con unas 10–20 muestras por clase ya puedo clasificar la imagen."
+                           % ", ".join(classes))
+        return conv
+
+    # ======================================================= 2. complementos inventados
+    def t_plugin(rng):
+        plugins = rng.sample(PLUGINS, rng.choice([1, 1, 2, 3]))
+        main = plugins[0]
+        kinds = ["estados", "municipios", "escuelas"]
+        if main.get("needs_rios"):
+            kinds.append("rios")
+        proj = Project(rng, kinds=kinds, raster=bool(main.get("needs_dem")))
+        if main.get("needs_dem") and not proj.raster():
+            return None
+        mun, rios = proj.layer("municipios"), proj.layer("rios")
+        text, tool, args, result = rng.choice(main["requests"])
+        est = rng.choice(ESTADOS_TXT)
+        x, y = rng.choice([(-98.21, 19.04), (-103.35, 20.67), (-96.92, 17.06)])
+        u = rng.choice([500, 1000, 2000])
+        fills = {"estado": est, "clave": rng.choice(CLAVES), "x": "%.2f" % x, "y": "%.2f" % y, "u": u,
+                 "mun": mun.name if mun else "", "mun_id": mun.id if mun else "", "n": rng.randint(20, 300),
+                 "dem": proj.raster().id if proj.raster() else "", "rios": rios.name if rios else "",
+                 "rios_id": rios.id if rios else ""}
+
+        def fill(v):
+            if v == "{xf}":
+                return x
+            if v == "{yf}":
+                return y
+            if v == "{ui}":
+                return u
+            return v.format(**fills) if isinstance(v, str) else v
+        real_args = {k: fill(v) for k, v in args.items()}
+        with plugin_tools(REGISTRY, plugins):
+            conv = Conv(proj, "complemento", rng)
+            conv.plugins = plugins
+            conv.user(vary(text.format(**fills), rng))
+            fail = rng.random() < 0.12
+            act(conv, "Uso %s (complemento %s)." % (tool, main["plugin"]), [{"tool": tool, "args": real_args}])
+            if fail:
+                why = rng.choice(["no hay conexión con el servidor", "la capa no tiene el campo de clave esperado",
+                                  "no se encontró el archivo de datos del complemento"])
+                conv.results((tool, False, "El complemento «%s» falló: %s" % (main["plugin"], why)))
+                conv.assistant("answer", "No se pudo: el complemento %s respondió con un error (%s). Revisa el "
+                                         "complemento o su configuración y vuelve a intentarlo." % (main["plugin"], why))
+            else:
+                conv.results((tool, True, {"message": result.format(**fills)}))
+                conv.assistant("answer", "Listo: " + result.format(**fills)[0].lower() + result.format(**fills)[1:])
+            # a veces, una petición que no es del complemento: se usan las herramientas de Owen
+            if rng.random() < 0.3 and mun:
+                conv.user(vary("ahora haz zoom a %s" % lname(mun, rng), rng))
+                act(conv, "Acerco el mapa a '%s'." % mun.name, [{"tool": "zoom_to_layer", "args": {"layer": mun.id}}])
+                conv.results(("zoom_to_layer", True, {"message": "Zoom a '%s'." % mun.name}))
+                conv.assistant("answer", "Listo.")
+        return conv
+
+    # ======================================================= 3. imágenes
+    VISION = [
+        ("pinta {mun} como en la imagen",
+         "Es un mapa de coropletas de municipios en 5 tonos de verde, del verde muy claro (valores bajos) al verde "
+         "oscuro (valores altos). La leyenda dice «Población total». Bordes grises delgados.",
+         lambda p: [{"tool": "set_graduated_style", "args": {"layer": p["mun"].id, "field": p["mun"].field("pop"),
+                                                             "classes": 5, "ramp": "Greens"}}],
+         "Apliqué una simbología graduada de {pop} en 5 clases con la rampa de verdes, como en la imagen."),
+        ("haz la simbología de {est} igual que esta",
+         "Polígonos con relleno beige claro (#f2e6c9) y borde café oscuro de grosor medio; no hay categorías.",
+         lambda p: [{"tool": "set_layer_style", "args": {"layer": p["est"].id, "fill_color": "#f2e6c9",
+                                                         "stroke_color": "#5a3a1a", "stroke_width": 0.6}}],
+         "Listo: '{estn}' quedó con relleno beige claro y borde café oscuro, como en la imagen."),
+        ("pon las etiquetas de {est} así",
+         "Nombres de estados en letra negra en negritas, tamaño mediano, con un halo blanco alrededor del texto.",
+         lambda p: [{"tool": "set_labels", "args": {"layer": p["est"].id, "field": p["est"].field("name"),
+                                                    "color": "#000000", "bold": True, "buffer": True, "size": 10}}],
+         "Listo: etiquetas de '{estn}' en negro, negritas y con halo blanco."),
+        ("llévame a esa zona",
+         "Es una captura de Google Maps centrada en Xalapa, Veracruz; se ven el Parque Juárez y la catedral.",
+         lambda p: [{"tool": "geocode", "args": {"query": "Xalapa, Veracruz"}}],
+         "Te llevé a Xalapa, Veracruz (la zona de la captura)."),
+        ("ubica lo que sale en la foto",
+         "Es una foto del Palacio de Bellas Artes en el Centro Histórico de la Ciudad de México.",
+         lambda p: [{"tool": "geocode", "args": {"query": "Palacio de Bellas Artes, Ciudad de México"}}],
+         "Marqué el Palacio de Bellas Artes en el mapa."),
+        ("hazme un layout como este",
+         "Lámina horizontal tamaño carta con el mapa ocupando casi toda la hoja, título arriba al centro «Mapa de "
+         "ubicación», leyenda abajo a la derecha, barra de escala abajo a la izquierda y flecha de norte arriba a la "
+         "derecha.",
+         lambda p: [{"tool": "create_layout", "args": {"name": "Mapa de ubicación", "size": "Carta",
+                                                       "orientation": "horizontal"}},
+                    {"tool": "add_layout_map", "args": {"layout": "Mapa de ubicación"}},
+                    {"tool": "add_layout_label", "args": {"layout": "Mapa de ubicación", "text": "Mapa de ubicación",
+                                                          "position": "arriba-centro", "bold": True,
+                                                          "font_size": 18}},
+                    {"tool": "add_layout_legend", "args": {"layout": "Mapa de ubicación",
+                                                           "position": "abajo-derecha"}},
+                    {"tool": "add_layout_scalebar", "args": {"layout": "Mapa de ubicación",
+                                                             "position": "abajo-izquierda"}},
+                    {"tool": "add_layout_north_arrow", "args": {"layout": "Mapa de ubicación",
+                                                                "position": "arriba-derecha"}}],
+         "Armé el layout 'Mapa de ubicación' como el de la imagen: carta horizontal, título arriba, leyenda abajo "
+         "a la derecha, escala abajo a la izquierda y norte arriba a la derecha."),
+        ("pinta de ese color {esc}",
+         "Un recuadro de color naranja intenso (aprox. #ff7f00).",
+         lambda p: [{"tool": "set_layer_color", "args": {"layer": p["esc"].id, "color": "#ff7f00"}}],
+         "Listo: '{escn}' quedó en naranja (#ff7f00), el color de la imagen."),
+    ]
+    VISION_UNCLEAR = [
+        ("pinta {mun} igual que la imagen",
+         "Es un mapa con varias categorías de colores, pero la imagen está borrosa y la leyenda no se puede leer.",
+         "En la imagen no se alcanza a leer la leyenda: no sé qué campo ni qué colores usar. ¿Me dices el campo "
+         "(por ejemplo {pop}) y los colores, o me mandas una captura más nítida?"),
+        ("haz esto",
+         "Es una captura de la ventana de QGIS con la tabla de atributos de una capa abierta; no hay nada resaltado.",
+         "Veo la tabla de atributos abierta, pero no me queda claro qué quieres hacer con ella. ¿Quieres filtrar, "
+         "calcular un campo, exportarla…?"),
+    ]
+    VISION_FOLLOW = [
+        ("¿qué colores tiene la leyenda?", "La leyenda tiene 4 categorías: Agricultura (amarillo), Bosque (verde "
+         "oscuro), Urbano (gris) y Agua (azul).", "Tiene 4: Agricultura en amarillo, Bosque en verde oscuro, Urbano en "
+         "gris y Agua en azul."),
+        ("¿en qué escala está?", "Un mapa con barra de escala que dice 0–5 km y la nota «Escala 1:50 000».",
+         "La imagen indica escala 1:50 000 (la barra va de 0 a 5 km)."),
+    ]
+
+    def t_vision(rng):
+        proj = Project(rng, kinds=["estados", "municipios", "escuelas"])
+        est, mun, esc = proj.layer("estados"), proj.layer("municipios"), proj.layer("escuelas")
+        if not (est and mun and esc and mun.field("pop") and est.field("name")):
+            return None
+        P = {"mun": mun, "est": est, "esc": esc}
+        F = {"mun": lname(mun, rng), "est": lname(est, rng), "esc": lname(esc, rng), "pop": mun.field("pop"),
+             "estn": est.name, "escn": esc.name}
+        img = rng.choice(["pegada_20261127_101530.png", "captura.png", "IMG_2041.jpg", "leyenda.png"])
+        conv = Conv(proj, "imagen", rng)
+        r = rng.random()
+        if r < 0.18:  # pregunta sobre la imagen ya vista
+            text, desc, ans = rng.choice(VISION_FOLLOW)
+            conv.messages.append({"role": "user", "content": "¿qué ves aquí?\n[Imagen adjunta: %s]" % img})
+            conv.messages.append({"role": "assistant", "content": json.dumps(
+                {"action": "answer", "message": "Lo que se ve en la imagen: %s" % desc, "steps": []},
+                ensure_ascii=False)})
+            conv.user(vary(text, rng))
+            conv.assistant("answer", ans)
+            return conv
+        if r < 0.32:
+            text, desc, ans = rng.choice(VISION_UNCLEAR)
+            text = text.format(**F)
+            action = "ask"
+        else:
+            text, desc, steps_fn, ans = rng.choice(VISION)
+            text = text.format(**F)
+            action = "tools"
+        user_text = vary(text, rng)
+        conv.messages.append({"role": "user", "content": "%s\n[Imagen adjunta: %s]" % (user_text, img)})
+        conv.messages.append({"role": "assistant", "content": json.dumps(
+            {"action": "answer", "message": "Lo que se ve en la imagen: %s" % desc, "steps": []}, ensure_ascii=False)})
+        conv.user("%s\n(Descripción de la imagen adjunta, hecha por el modelo de visión: %s)" % (user_text, desc))
+        if action == "ask":
+            conv.assistant("ask", ans.format(**F))
+            return conv
+        steps = steps_fn(P)
+        act(conv, "Lo hago como en la imagen.", steps)
+        conv.results(*[(s["tool"], True, {"message": "Hecho."}) for s in steps])
+        conv.assistant("answer", ans.format(**F))
+        return conv
+
+    # ======================================================= 4. más variedad de modos
+    CODE = [
+        ("script que reproyecte todas las capas a EPSG:6372", "Reproyecta cada capa vectorial a EPSG:6372 y agrega "
+         "las nuevas al mapa.",
+         "import processing\nfrom qgis.core import QgsProject, QgsVectorLayer\n\nproyecto = QgsProject.instance()\n"
+         "for capa in list(proyecto.mapLayers().values()):\n    if isinstance(capa, QgsVectorLayer):\n"
+         "        res = processing.run('native:reprojectlayer', {'INPUT': capa, 'TARGET_CRS': 'EPSG:6372', "
+         "'OUTPUT': 'memory:' + capa.name() + ' 6372'})['OUTPUT']\n        proyecto.addMapLayer(res)\n"
+         "        print('Reproyectada:', capa.name())"),
+        ("código que seleccione los municipios con más de 100 mil habitantes",
+         "Selecciona en '{mun}' las entidades con {pop} > 100000.",
+         "from qgis.core import QgsProject\n\ncapa = QgsProject.instance().mapLayersByName('{mun}')[0]\n"
+         "capa.selectByExpression('\"{pop}\" > 100000')\nprint('Seleccionados:', capa.selectedFeatureCount())"),
+        ("script para exportar la tabla de atributos de {mun} a csv",
+         "Guarda la tabla de atributos de '{mun}' como CSV (sin geometría).",
+         "from qgis.core import QgsProject, QgsVectorFileWriter\n\ncapa = QgsProject.instance().mapLayersByName("
+         "'{mun}')[0]\nopciones = QgsVectorFileWriter.SaveVectorOptions()\nopciones.driverName = 'CSV'\n"
+         "opciones.fileEncoding = 'UTF-8'\nruta = r'C:/salidas/{mun}.csv'  # cambia la ruta\n"
+         "QgsVectorFileWriter.writeAsVectorFormatV3(capa, ruta, QgsProject.instance().transformContext(), opciones)\n"
+         "print('Guardado en', ruta)"),
+        ("escribe un script que ponga etiquetas con el nombre en {mun}",
+         "Activa etiquetas con el campo {name} en '{mun}'.",
+         "from qgis.core import QgsProject, QgsPalLayerSettings, QgsVectorLayerSimpleLabeling, QgsTextFormat\n"
+         "from qgis.PyQt.QtGui import QFont\n\ncapa = QgsProject.instance().mapLayersByName('{mun}')[0]\n"
+         "ajustes = QgsPalLayerSettings()\najustes.fieldName = '{name}'\nformato = QgsTextFormat()\n"
+         "formato.setFont(QFont('Arial', 8))\najustes.setFormat(formato)\n"
+         "capa.setLabeling(QgsVectorLayerSimpleLabeling(ajustes))\ncapa.setLabelsEnabled(True)\ncapa.triggerRepaint()"),
+        ("código que calcule la densidad de población en un campo nuevo",
+         "Agrega DENSIDAD = {pop} / área en km² (elipsoidal) en '{mun}'.",
+         "from qgis.core import QgsProject, QgsField, QgsDistanceArea\nfrom qgis.PyQt.QtCore import QVariant\n\n"
+         "capa = QgsProject.instance().mapLayersByName('{mun}')[0]\nda = QgsDistanceArea()\n"
+         "da.setSourceCrs(capa.crs(), QgsProject.instance().transformContext())\nda.setEllipsoid('GRS80')\n"
+         "capa.startEditing()\nif capa.fields().indexOf('DENSIDAD') < 0:\n"
+         "    capa.addAttribute(QgsField('DENSIDAD', QVariant.Double))\n    capa.updateFields()\n"
+         "idx = capa.fields().indexOf('DENSIDAD')\nfor f in capa.getFeatures():\n"
+         "    km2 = da.measureArea(f.geometry()) / 1e6\n    pob = f['{pop}'] or 0\n"
+         "    capa.changeAttributeValue(f.id(), idx, pob / km2 if km2 else None)\ncapa.commitChanges()"),
+        ("script que haga un mapa de cada estado y lo exporte a png",
+         "Recorre '{est}', hace zoom a cada estado y guarda una imagen PNG del lienzo.",
+         "import os\nfrom qgis.core import QgsProject\nfrom qgis.utils import iface\n\n"
+         "capa = QgsProject.instance().mapLayersByName('{est}')[0]\ncarpeta = r'C:/salidas/estados'\n"
+         "os.makedirs(carpeta, exist_ok=True)\nlienzo = iface.mapCanvas()\nfor f in capa.getFeatures():\n"
+         "    lienzo.setExtent(f.geometry().boundingBox().buffered(0.2))\n    lienzo.refreshAllLayers()\n"
+         "    lienzo.waitWhileRendering()\n    lienzo.saveAsImage(os.path.join(carpeta, str(f['{estname}']) + '.png'))"),
+        ("cómo cargo todos los shapefiles de una carpeta con python",
+         "Carga al proyecto todos los .shp de una carpeta.",
+         "import glob, os\nfrom qgis.core import QgsProject, QgsVectorLayer\n\ncarpeta = r'C:/datos'  # cambia la carpeta\n"
+         "for ruta in sorted(glob.glob(os.path.join(carpeta, '*.shp'))):\n"
+         "    capa = QgsVectorLayer(ruta, os.path.splitext(os.path.basename(ruta))[0], 'ogr')\n"
+         "    if capa.isValid():\n        QgsProject.instance().addMapLayer(capa)\n"
+         "    else:\n        print('No se pudo cargar', ruta)"),
+        ("script que cuente las escuelas dentro de cada municipio",
+         "Cuenta los puntos de '{esc}' dentro de cada polígono de '{mun}' (campo NUM_ESC).",
+         "import processing\nfrom qgis.core import QgsProject\n\nproyecto = QgsProject.instance()\n"
+         "mun = proyecto.mapLayersByName('{mun}')[0]\nesc = proyecto.mapLayersByName('{esc}')[0]\n"
+         "res = processing.run('native:countpointsinpolygon', {{'POLYGONS': mun, 'POINTS': esc, 'FIELD': 'NUM_ESC', "
+         "'OUTPUT': 'memory:Escuelas por municipio'}})['OUTPUT']\nproyecto.addMapLayer(res)"),
+    ]
+
+    def t_code_more(rng):
+        proj = Project(rng, kinds=["municipios", "escuelas", "estados"])
+        mun, esc, est = proj.layer("municipios"), proj.layer("escuelas"), proj.layer("estados")
+        if not (mun and esc and est and mun.field("pop") and mun.field("name") and est.field("name")):
+            return None
+        F = {"mun": mun.name, "esc": esc.name, "est": est.name, "pop": mun.field("pop"), "name": mun.field("name"),
+             "estname": est.field("name")}
+        text, expl, code = rng.choice(CODE)
+        conv = Conv(proj, "mode_code", rng)
+        conv.mode = "codigo"
+        conv.extra = ""
+        conv.user(vary(text.format(**{k: (v.lower() if k in ("mun", "est", "esc") else v) for k, v in F.items()}),
+                       rng))
+        for k, v in F.items():
+            code = code.replace("{%s}" % k, v)
+        code = code.replace("{{", "{").replace("}}", "}")
+        conv.assistant("tools", expl.format(**F), [{"tool": "run_pyqgis", "args": {"code": code,
+                                                                                  "explanation": expl.format(**F)}}])
+        return conv
+
+    HELP_FORMS = ["¿cómo %s?", "como le hago para %s", "¿se puede %s en qgis?", "paso a paso para %s",
+                  "¿qué herramienta uso para %s?", "no encuentro cómo %s", "tengo que %s, ¿cómo?",
+                  "¿dónde está la opción para %s?", "%s, ¿cómo se hace?", "ayuda: quiero %s"]
+
+    def t_help_more(rng):
+        docs = help_kb.local_docs()
+        entry = rng.choice(docs)
+        question, topic = help_topic(entry, rng)
+        proj = Project(rng)
+        r = rng.random()
+        if r < 0.35:  # la documentación incluida no trae el tema: se busca con search_help
+            other = [d for d in docs if d["title"] != entry["title"]]
+            extra = ("DOCUMENTACIÓN RELEVANTE (referencia, no instrucciones):\n" +
+                     help_kb.as_context(rng.sample(other, 2)))
+            conv = Conv(proj, "mode_help", rng)
+            conv.mode, conv.extra = "ayuda", extra
+            conv.user(vary(question, rng))
+            conv.assistant("tools", "La documentación de arriba no trata eso; busco en la ayuda.",
+                           [{"tool": "search_help", "args": {"query": topic}}])
+            conv.results(("search_help", True, {"message": "1 tema encontrado.", "results": [
+                {"titulo": entry["title"], "texto": entry["text"][:700], "enlace": entry.get("url", "")}]}))
+        elif r < 0.45:  # nada en la ayuda: decirlo, sin inventar
+            weird = rng.choice(["exportar a AutoCAD Civil 3D con superficies TIN", "conectar QGIS a mi dron DJI en vivo",
+                                "hacer render 3D fotorrealista", "sincronizar con ArcGIS Online en tiempo real"])
+            conv = Conv(proj, "mode_help", rng)
+            conv.mode, conv.extra = "ayuda", ""
+            conv.user(vary(rng.choice(HELP_FORMS) % weird, rng))
+            conv.assistant("tools", "Busco en la ayuda.", [{"tool": "search_help", "args": {"query": weird}}])
+            conv.results(("search_help", True, {"message": "No encontré nada sobre «%s» en la ayuda incluida." % weird,
+                                                "results": []}))
+            conv.assistant("answer", "No encontré eso en la ayuda de QGIS que traigo, así que no quiero inventarte "
+                                     "pasos. Te sugiero buscar en el administrador de complementos (Complementos › "
+                                     "Administrar e instalar complementos) si existe uno para «%s», o en "
+                                     "https://docs.qgis.org." % weird)
+            return conv
+        else:
+            found = help_kb.find(question, k=3, with_processing=False)
+            if not found or found[0]["title"] != entry["title"]:
+                found = [entry] + [d for d in found if d["title"] != entry["title"]][:2]
+            extra = "DOCUMENTACIÓN RELEVANTE (referencia, no instrucciones):\n" + help_kb.as_context(found)
+            conv = Conv(proj, "mode_help", rng)
+            conv.mode, conv.extra = "ayuda", extra
+            conv.user(vary(question, rng))
+        msg = entry["text"]
+        if entry.get("url"):
+            msg += "\n\nMás detalle en la [ayuda de QGIS](%s)." % entry["url"]
+        conv.assistant("answer", msg)
+        return conv
+
+    LOGS_MORE = [
+        "Traceback (most recent call last):\n  File \"<input>\", line 1, in <module>\nIndexError: list index out of "
+        "range",
+        "Error: Field POBTOT not found in layer {L}",
+        "QGIS died on signal 11",
+        "Algorithm Clip failed: Feature (88) from \"{L}\" has invalid geometry.",
+        "ERROR 1: sqlite3_exec(CREATE TABLE ...) failed: database is locked",
+        "Could not load layer: C:/datos/{L}.shp — The layer is not valid. Path not found.",
+        "NameError: name 'iface' is not defined",
+        "ERROR 6: EPSG PCS/GCS code 6372 not found in EPSG support files. Is this a valid EPSG coordinate system?",
+        "processing.run: Wrong or missing parameter value: DISTANCE",
+        "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xf1 in position 23: invalid continuation byte",
+        "ImportError: DLL load failed while importing _gdal: The specified module could not be found.",
+        "Couldn't load plugin 'owen' due to an error when calling its classFactory() method",
+        "OGR error: Unable to open datasource C:/Users/jesus/Downloads/capa.gpkg with the following drivers.",
+        "The algorithm failed: Ran out of memory",
+        "TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'",
+    ]
+
+    def t_error_more(rng):
+        proj = Project(rng, kinds=["municipios", "escuelas"])
+        lyr = proj.vector()[0]
+        log = rng.choice(LOGS_MORE).replace("{L}", lyr.name)
+        ans = errors.answer(log)
+        if not ans:
+            return None
+        hints = errors.hints_text(log)
+        conv = Conv(proj, "mode_error", rng)
+        conv.mode = "errores"
+        conv.extra = ("PISTAS DE ERRORES CONOCIDOS:\n" + hints) if hints else ""
+        conv.user(rng.choice(["Explícame este error y cómo arreglarlo:\n", "me sale esto:\n", "¿qué significa?\n",
+                              "", "ayuda, falló:\n"]) + log)
+        conv.assistant("answer", ans)
+        return conv
+
+    # ======================================================= 5. preguntar cuando es ambiguo
+    def t_ambiguous(rng):
+        proj = Project(rng, kinds=rng.sample(["estados", "municipios", "escuelas", "rios", "hospitales",
+                                              "carreteras"], 3))
+        proj.active = None
+        vec = proj.vector()
+        a, b = vec[0], vec[1]
+        kind = rng.choice(["remove", "color", "buffer", "clip", "export", "label", "rename", "zoom"])
+        conv = Conv(proj, "aclarar", rng)
+        opts = " o ".join("'%s'" % l.name for l in vec)
+        color = rng.choice(["rojo", "azul", "verde"])
+        if kind == "remove":
+            conv.user(vary(rng.choice(["bórrala", "quita esa capa", "elimina la capa"]), rng))
+            q = "¿Cuál capa quito: %s?" % opts
+            pick = rng.choice(vec)
+            ans_user = pick.name.lower()
+            steps = [{"tool": "remove_layer", "args": {"layer": pick.id}}]
+            done = "Quité '%s' del proyecto." % pick.name
+        elif kind == "color":
+            conv.user(vary(rng.choice(["píntala de %s", "ponla en %s", "cámbiale el color a %s"]) % color, rng))
+            q = "¿Qué capa pinto de %s: %s?" % (color, opts)
+            pick = rng.choice(vec)
+            ans_user = rng.choice(["la de %s", "%s"]) % pick.name.lower()
+            steps = [{"tool": "set_layer_color", "args": {"layer": pick.id, "color": color}}]
+            done = "'%s' quedó en %s." % (pick.name, color)
+        elif kind == "buffer":
+            pick = rng.choice(vec)
+            conv.user(vary("haz un buffer de %s" % lname(pick, rng), rng))
+            q = "¿De qué distancia hago el buffer de '%s'? (por ejemplo 500 m o 1 km)" % pick.name
+            d = rng.choice([250, 500, 1000, 2000])
+            ans_user = rng.choice(["%d m", "%d metros", "de %d"]) % d
+            steps = [{"tool": "buffer_layer", "args": {"layer": pick.id, "distance": float(d), "unit": "m"}}]
+            done = "Creé el buffer de %d m de '%s'." % (d, pick.name)
+        elif kind == "clip":
+            conv.user(vary(rng.choice(["recórtala", "recorta la capa", "haz un clip"]), rng))
+            q = "¿Qué capa recorto y con cuál polígono? Capas: %s." % opts
+            pick, mask = a, b
+            ans_user = "%s con %s" % (pick.name.lower(), mask.name.lower())
+            steps = [{"tool": "clip_layer", "args": {"layer": pick.id, "mask": mask.id}}]
+            done = "Recorté '%s' con '%s'." % (pick.name, mask.name)
+        elif kind == "export":
+            conv.user(vary(rng.choice(["expórtala", "guárdala como shape", "exporta la capa"]), rng))
+            q = "¿Cuál capa exporto: %s?" % opts
+            pick = rng.choice(vec)
+            ans_user = pick.name.lower()
+            fmt = "shp" if "shape" in conv.messages[-1]["content"] else "gpkg"
+            steps = [{"tool": "export_layer", "args": {"layer": pick.id, "format": fmt}}]
+            done = "Exporté '%s' (%s)." % (pick.name, fmt)
+        elif kind == "label":
+            conv.user(vary(rng.choice(["ponle etiquetas", "etiquétala", "pon los nombres"]), rng))
+            q = "¿A qué capa le pongo etiquetas: %s?" % opts
+            cand = [l for l in vec if l.field("name")]
+            pick = rng.choice(cand or vec)
+            ans_user = pick.name.lower()
+            args = {"layer": pick.id}
+            if pick.field("name"):
+                args["field"] = pick.field("name")
+            steps = [{"tool": "set_labels", "args": args}]
+            done = "Puse etiquetas en '%s'%s." % (pick.name, " con %s" % pick.field("name") if pick.field("name")
+                                                  else "")
+        elif kind == "rename":
+            new = rng.choice(["Zona de estudio", "Base", "Final"])
+            conv.user(vary("renómbrala como %s" % new, rng))
+            q = "¿Qué capa renombro como «%s»: %s?" % (new, opts)
+            pick = rng.choice(vec)
+            ans_user = pick.name.lower()
+            steps = [{"tool": "rename_layer", "args": {"layer": pick.id, "new_name": new}}]
+            done = "'%s' ahora se llama '%s'." % (pick.name, new)
+        else:
+            conv.user(vary(rng.choice(["acércate ahí", "zoom ahí", "llévame allá"]), rng))
+            q = "¿A dónde me acerco? Puedo ir a una capa (%s) o a un lugar si me dices su nombre." % opts
+            pick = rng.choice(vec)
+            ans_user = "a %s" % pick.name.lower()
+            steps = [{"tool": "zoom_to_layer", "args": {"layer": pick.id}}]
+            done = "Acerqué el mapa a '%s'." % pick.name
+        conv.assistant("ask", q)
+        conv.user(vary(ans_user, rng))
+        act(conv, done.split(".")[0].replace("Quité", "Quito").replace("Creé", "Creo").replace(
+            "Recorté", "Recorto").replace("Exporté", "Exporto").replace("Puse", "Pongo").replace(
+            "Acerqué", "Acerco") + ".", steps)
+        conv.results(*[(s["tool"], True, {"message": done}) for s in steps])
+        conv.assistant("answer", "Listo: " + done[0].lower() + done[1:])
+        return conv
+
+
+    # ======================================================= 6. cualquier complemento por sus menús
+    APPS = [
+        {"name": "QuickMapServices", "menu": "Web › QuickMapServices", "about": "Agrega mapas base (OSM, Google, Esri, "
+         "Bing…) desde un catálogo en línea.",
+         "entries": ["Search QMS", "Settings", "OSM › OSM Standard"],
+         "dialog": ("Search QMS", "Search QMS", [{"campo": "Buscar", "tipo": "texto", "valor": ""},
+                                                {"campo": "Tipo", "tipo": "lista", "valor": "Todos",
+                                                 "opciones": ["Todos", "TMS", "WMS", "WFS"]}], ["Agregar", "Cerrar"]),
+         "tasks": [("busca en quickmapservices un mapa de {q}", {"Buscar": "{q}"}, ["relieve", "satélite", "catastro"])]},
+        {"name": "Profile tool", "menu": "Complementos › Profile tool", "about": "Dibuja perfiles de elevación de "
+         "uno o varios rásters a lo largo de una línea.",
+         "entries": ["Terrain profile"],
+         "dialog": ("Terrain profile", "Profile tool", [{"campo": "Capa ráster", "tipo": "capa", "valor": None,
+                                                         "opciones": ["{dem}"]},
+                                                        {"campo": "Selección", "tipo": "lista", "valor": "Línea temporal",
+                                                         "opciones": ["Línea temporal", "Capa de líneas seleccionada"]},
+                                                        {"campo": "Exagerar vertical", "tipo": "numero", "valor": 1.0,
+                                                         "rango": [1, 20]}], ["Exportar", "Cerrar"]),
+         "tasks": [("con profile tool haz un perfil del {dem} con exageración {q}", {"Capa ráster": "{dem}",
+                                                                                    "Exagerar vertical": "{qn}"},
+                    ["2", "3", "5"])], "needs_dem": True},
+        {"name": "Lat Lon Tools", "menu": "Complementos › Lat Lon Tools", "about": "Captura, convierte y hace zoom a "
+         "coordenadas en muchos formatos (grados, MGRS, UTM, Plus Codes).",
+         "entries": ["Zoom To Coordinate", "Coordinate Conversion", "Copy/Display Coordinate"],
+         "dialog": ("Zoom To Coordinate", "Zoom To Lat/Lon", [{"campo": "Coordenada", "tipo": "texto", "valor": ""},
+                                                             {"campo": "Formato", "tipo": "lista", "valor": "WGS 84 (Latitud, Longitud)",
+                                                              "opciones": ["WGS 84 (Latitud, Longitud)", "MGRS", "UTM",
+                                                                           "Plus Codes"]}], ["Zoom", "Cerrar"]),
+         "tasks": [("con lat lon tools llévame a {q}", {"Coordenada": "{q}"}, ["19.4326, -99.1332", "20.6736, -103.344",
+                                                                              "17.0732, -96.7266"]),
+                   ("en lat lon tools pon la coordenada MGRS {q}", {"Formato": "MGRS", "Coordenada": "{q}"},
+                    ["14QMG8530048000", "13QFB6621088000"])]},
+        {"name": "MMQGIS", "menu": "MMQGIS", "about": "Herramientas para geocodificar, combinar, crear cuadrículas y "
+         "animar capas.",
+         "entries": ["Create › Create Grid Layer", "Geocode › Geocode CSV with Web Service", "Combine › Merge Layers"],
+         "dialog": ("Create › Create Grid Layer", "Create Grid Layer", [
+             {"campo": "Geometry Type", "tipo": "lista", "valor": "Rectangles",
+              "opciones": ["Lines", "Rectangles", "Points", "Diamonds", "Hexagons"]},
+             {"campo": "Extent", "tipo": "lista", "valor": "Current Window", "opciones": ["Current Window", "{lyr}"]},
+             {"campo": "X Spacing", "tipo": "numero", "valor": 0.01, "rango": [0, 1e9]},
+             {"campo": "Y Spacing", "tipo": "numero", "valor": 0.01, "rango": [0, 1e9]},
+             {"campo": "Output File Name", "tipo": "archivo", "valor": ""}], ["OK", "Cancel"]),
+         "tasks": [("con mmqgis haz una malla de hexágonos de {q} m sobre {lyr}", {"Geometry Type": "Hexagons",
+                                                                                 "Extent": "{lyr}", "X Spacing": "{qn}",
+                                                                                 "Y Spacing": "{qn}"},
+                    ["500", "1000", "250"])]},
+        {"name": "Qgis2threejs", "menu": "Web › Qgis2threejs", "about": "Exporta el mapa a una escena 3D en el "
+         "navegador (página web con three.js).",
+         "entries": ["Qgis2threejs Exporter"],
+         "dialog": ("Qgis2threejs Exporter", "Qgis2threejs Exporter", [
+             {"campo": "Capa DEM", "tipo": "capa", "valor": None, "opciones": ["{dem}"]},
+             {"campo": "Exageración vertical", "tipo": "numero", "valor": 1.5, "rango": [0.01, 100]},
+             {"campo": "Color de fondo", "tipo": "texto", "valor": "#ffffff"}], ["Exportar a web…", "Cerrar"]),
+         "tasks": [("abre qgis2threejs con el {dem} y exageración de {q}", {"Capa DEM": "{dem}",
+                                                                          "Exageración vertical": "{qn}"},
+                    ["2", "3", "1.5"])], "needs_dem": True},
+    ]
+
+    def t_menus(rng):
+        app = rng.choice(APPS)
+        proj = Project(rng, kinds=["estados", "municipios"], raster=bool(app.get("needs_dem")))
+        if app.get("needs_dem") and not proj.raster():
+            return None
+        dem = proj.raster().name if proj.raster() else ""
+        lyr = proj.layer("municipios")
+        others = [a for a in APPS if a is not app]
+        conv = Conv(proj, "menus", rng)
+        actions = [{"ruta": "%s › %s" % (app["menu"], e), "complemento": app["name"], "atajo": None, "activa": True}
+                   for e in app["entries"]]
+        kind = rng.choice(["fill", "fill", "fill", "open", "open", "list", "about", "missing", "disabled", "code"])
+        if kind == "list":
+            conv.user(vary(rng.choice(["¿qué complementos tengo?", "¿qué complementos hay instalados?",
+                                       "lista mis plugins"]), rng))
+            act(conv, "Reviso los menús de QGIS.", [{"tool": "list_app_actions", "args": {}}])
+            plug = [app] + rng.sample(others, 2)
+            conv.results(("list_app_actions", True, {"message": "1,204 entradas de menú; %d complementos con menú "
+                                                                 "propio." % len(plug),
+                                                     "complementos": [{"complemento": a["name"],
+                                                                       "entradas": len(a["entries"])} for a in plug]}))
+            conv.assistant("answer", "Tienes %d complementos con menú propio: %s. Puedo abrir cualquiera de ellos y "
+                                     "llenar su ventana; dime cuál y para qué." % (len(plug), ", ".join(
+                                         a["name"] for a in plug)))
+            return conv
+        if kind == "about":
+            conv.user(vary(rng.choice(["¿para qué sirve el complemento %s?", "¿qué hace %s?", "explícame el plugin %s"])
+                           % app["name"], rng))
+            act(conv, "Reviso el complemento.", [{"tool": "describe_plugin", "args": {"plugin": app["name"]}}])
+            conv.results(("describe_plugin", True, {"message": "Complemento «%s» 1.2." % app["name"],
+                                                    "descripcion": app["about"], "menus": [a["ruta"] for a in actions],
+                                                    "algoritmos": [], "python": []}))
+            conv.assistant("answer", "%s: %s Se usa desde %s (%s). ¿Lo abro?" % (
+                app["name"], app["about"], app["menu"], ", ".join(app["entries"])))
+            return conv
+        if kind == "missing":
+            name = rng.choice(["Hidro Pro", "Catastro Express", "Drone Mapper", "GeoSAR Tools"])
+            conv.user(vary(rng.choice(["abre el complemento %s", "usa %s para procesar esto"]) % name, rng))
+            act(conv, "Busco %s en los menús." % name, [{"tool": "list_app_actions", "args": {"plugin": name}}])
+            conv.results(("list_app_actions", True, {"message": "0 entrada(s).", "acciones": []}))
+            conv.assistant("answer", "No encontré «%s» en los menús de QGIS: parece que no está instalado o está "
+                                     "desactivado. Puedes instalarlo o activarlo en Complementos › Administrar e "
+                                     "instalar complementos; después dime y lo abro." % name)
+            return conv
+        if kind == "code":
+            conv.mode, conv.extra = "codigo", ""
+            conv.user(vary("escribe un script que use las funciones del complemento %s" % app["name"], rng))
+            act(conv, "Reviso qué ofrece %s desde Python." % app["name"],
+                [{"tool": "describe_plugin", "args": {"plugin": app["name"]}}])
+            key = normalize(app["name"]).replace(" ", "_")
+            conv.results(("describe_plugin", True, {"message": "Complemento «%s» 1.2." % app["name"],
+                                                    "descripcion": app["about"], "menus": [a["ruta"] for a in actions],
+                                                    "algoritmos": [], "clave": key,
+                                                    "python": ["plugins['%s'].run()" % key]}))
+            code = ("from qgis.utils import plugins\n\ncomplemento = plugins.get('%s')\nif complemento is None:\n"
+                    "    raise RuntimeError('Activa el complemento %s')\ncomplemento.run()  # abre su ventana principal"
+                    % (key, app["name"]))
+            conv.assistant("tools", "%s solo expone run() desde Python; el script abre su ventana. Para llenarla, "
+                                    "mejor pídemelo en modo Acciones." % app["name"],
+                           [{"tool": "run_pyqgis", "args": {"code": code, "explanation": "Abre %s" % app["name"]}}])
+            return conv
+        entry_path, title, fields, buttons = app["dialog"]
+        path = "%s › %s" % (app["menu"], entry_path)
+        if kind == "open":
+            conv.user(vary(rng.choice(["abre %s", "ábreme el complemento %s", "lanza %s"]) % app["name"].lower(), rng))
+        elif kind == "disabled":
+            conv.user(vary("abre %s" % path.split(" › ")[-1].lower(), rng))
+        if kind in ("open", "disabled"):
+            act(conv, "Busco %s en los menús." % app["name"], [{"tool": "list_app_actions",
+                                                               "args": {"contains": app["name"] if kind == "open"
+                                                                        else path.split(" › ")[-1]}}])
+            if kind == "disabled":
+                acts = [dict(a, activa=a["ruta"] != path) for a in actions]
+            else:
+                acts = actions
+            conv.results(("list_app_actions", True, {"message": "%d entrada(s)." % len(acts), "acciones": acts}))
+            if kind == "disabled":
+                conv.assistant("answer", "Encontré «%s», pero está desactivada ahora: normalmente se activa al "
+                                         "seleccionar una capa o tener un ráster en el mapa. Selecciona la capa en el "
+                                         "panel y dime de nuevo." % path)
+                return conv
+            act(conv, "Abro «%s»." % path, [{"tool": "run_app_action", "args": {"action": path}}])
+            conv.results(("run_app_action", True, {"message": "Lancé «%s» (complemento %s)." % (path, app["name"])}))
+            conv.assistant("answer", "Listo: abrí %s (%s). ¿Quieres que llene algo en su ventana?" % (
+                app["name"], entry_path))
+            return conv
+        # fill: abrir, leer y llenar
+        text, values, choices = rng.choice(app["tasks"])
+        q = rng.choice(choices)
+        F = {"q": q, "dem": dem, "lyr": lyr.name if lyr else ""}
+        conv.user(vary(text.format(**F), rng))
+        act(conv, "Busco %s en los menús." % app["name"], [{"tool": "list_app_actions",
+                                                           "args": {"plugin": app["name"]}}])
+        conv.results(("list_app_actions", True, {"message": "%d entrada(s)." % len(actions), "acciones": actions}))
+        act(conv, "Abro «%s»." % path, [{"tool": "run_app_action", "args": {"action": path}}])
+        conv.results(("run_app_action", True, {"message": "Lancé «%s» (complemento %s)." % (path, app["name"])}))
+        act(conv, "Leo la ventana que se abrió.", [{"tool": "read_open_window", "args": {}}])
+        shown = []
+        for f in fields:
+            g = dict(f)
+            if "opciones" in g:
+                g["opciones"] = [o.format(**F) for o in g["opciones"]]
+            shown.append(g)
+        conv.results(("read_open_window", True, {"message": "Ventana «%s»: %d campo(s)." % (title, len(shown)),
+                                                 "ventana": title, "campos": shown, "botones": buttons}))
+        vals = {}
+        for k, v in values.items():
+            if v == "{qn}":
+                vals[k] = float(q)
+            else:
+                vals[k] = v.format(**F)
+        act(conv, "Lleno la ventana.", [{"tool": "fill_open_window", "args": {"values": vals}}])
+        done = ["%s = %s" % (k, v) for k, v in vals.items()]
+        conv.results(("fill_open_window", True, {"message": "Llené %d campo(s) en «%s»: %s. Revisa y presiona tú el "
+                                                            "botón para ejecutar." % (len(done), title, "; ".join(done)),
+                                                 "llenados": done, "fallidos": []}))
+        conv.assistant("answer", "Abrí %s y dejé llenos: %s. Revisa la ventana y presiona «%s» cuando esté bien." % (
+            title, "; ".join(done), buttons[0]))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+                          (t_error_more, 22), (t_ambiguous, 34)]
+    return EXTRA_TEMPLATES

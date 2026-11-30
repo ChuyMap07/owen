@@ -1,0 +1,5 @@
+resources/manual_qgis.json.gz contiene el texto del Manual de usuario de QGIS (proyecto QGIS-Documentation,
+https://github.com/qgis/QGIS-Documentation), licencia Creative Commons Attribution-ShareAlike 3.0
+(CC BY-SA 3.0), © colaboradores de la documentación de QGIS. Los nombres de menús y botones se tradujeron al
+español con la traducción oficial de la interfaz de QGIS (i18n/qgis_es.ts, GPL v2+). El texto se dividió en
+secciones y se limpió el formato reStructuredText para poder buscarlo sin Internet; no se modificó su contenido.

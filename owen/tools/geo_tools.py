@@ -1,0 +1,459 @@
+"""Geoprocesos y terreno con parámetros sencillos.
+
+Cada herramienta envuelve un algoritmo de Processing (buffer, recorte, disolver, pendiente…) para que el modelo no
+tenga que acertar ids de algoritmos ni nombres de parámetros. Resuelven lo que un modelo pequeño suele olvidar:
+
+* distancias en metros aunque la capa esté en grados (se trabaja sobre una copia en UTM);
+* el papel de cada capa (puntos y polígonos al revés se corrigen solos);
+* recortar un ráster o una capa vectorial con la misma herramienta, también por la vista actual del mapa;
+* pendiente y sombreado correctos sobre un MDE en grados (factor de escala de GDAL).
+
+Todas crean capas temporales nuevas y se pueden deshacer; la capa original no cambia.
+"""
+
+import re
+
+from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRasterLayer,
+                       QgsRectangle, QgsVectorLayer, QgsWkbTypes)
+
+from ..core.text import normalize
+from .registry import RISK_EDIT, Param, ToolError
+
+#: metros por grado en el ecuador: factor de escala de GDAL para pendiente/sombreado de un MDE en grados
+GDAL_DEGREE_SCALE = 111120
+UNITS_TO_M = {"m": 1.0, "metro": 1.0, "metros": 1.0, "mts": 1.0, "mt": 1.0, "km": 1000.0, "kms": 1000.0,
+              "kilometro": 1000.0, "kilometros": 1000.0, "mi": 1609.344, "milla": 1609.344, "millas": 1609.344,
+              "ft": 0.3048, "pie": 0.3048, "pies": 0.3048}
+CRS_NAMES = {
+    "wgs84": "EPSG:4326", "wgs 84": "EPSG:4326", "geograficas": "EPSG:4326", "lat lon": "EPSG:4326",
+    "web mercator": "EPSG:3857", "pseudo mercator": "EPSG:3857", "google": "EPSG:3857",
+    "inegi": "EPSG:6372", "lcc": "EPSG:6372", "ccl": "EPSG:6372", "conica conforme de lambert": "EPSG:6372",
+    "lambert": "EPSG:6372", "mexico itrf2008 lcc": "EPSG:6372", "itrf2008": "EPSG:6372",
+}
+PREDICATES = {"intersecta": 0, "intersects": 0, "toca": 3, "touches": 3, "dentro": 5, "within": 5,
+              "contiene": 1, "contains": 1, "igual": 2, "equals": 2, "superpone": 4, "overlaps": 4,
+              "cruza": 6, "crosses": 6}
+VIEW_WORDS = ("vista", "vista actual", "pantalla", "extension actual", "lo que se ve", "encuadre", "canvas", "lienzo")
+
+
+def utm_for(layer):
+    """Zona UTM (authid WGS84) del centro de una capa, en cualquier SRC."""
+    center = QgsCoordinateTransform(layer.crs(), QgsCoordinateReferenceSystem("EPSG:4326"),
+                                    QgsProject.instance()).transform(layer.extent().center())
+    zone = int((center.x() + 180) // 6) + 1
+    return "EPSG:%d" % ((32600 if center.y() >= 0 else 32700) + min(max(zone, 1), 60))
+
+
+def parse_crs(value, layer=None):
+    """'EPSG:6372', '6372', 'UTM 14N', 'utm' (zona automática), 'wgs84', 'web mercator', 'inegi'…"""
+    text = normalize(str(value or ""))
+    if not text:
+        raise ToolError("Indica el SRC de destino, p. ej. EPSG:6372 o UTM 14N.")
+    if text in CRS_NAMES:
+        return QgsCoordinateReferenceSystem(CRS_NAMES[text])
+    m = re.fullmatch(r"(?:epsg\s*:?\s*)?(\d{4,6})", text)
+    if m:
+        crs = QgsCoordinateReferenceSystem("EPSG:" + m.group(1))
+    else:
+        m = re.search(r"\butm\s*(?:zona\s*)?(\d{1,2})\s*([ns]|norte|sur)?\b", text)
+        if m:
+            zone, hemi = int(m.group(1)), (m.group(2) or "n")[0]
+            crs = QgsCoordinateReferenceSystem("EPSG:%d" % ((32700 if hemi == "s" else 32600) + zone))
+        elif text == "utm" and layer is not None:
+            crs = QgsCoordinateReferenceSystem(utm_for(layer))
+        else:
+            crs = QgsCoordinateReferenceSystem(str(value))
+    if not crs.isValid():
+        raise ToolError("No reconozco el SRC '%s'. Usa un código como EPSG:6372 o 'UTM 14N'." % value)
+    return crs
+
+
+def meters(distance, unit):
+    try:
+        value = float(str(distance).replace(",", "."))
+    except (TypeError, ValueError):
+        raise ToolError("La distancia '%s' no es un número." % distance)
+    if value <= 0:
+        raise ToolError("La distancia debe ser mayor que cero.")
+    factor = UNITS_TO_M.get(normalize(str(unit or "m")).rstrip("."))
+    if factor is None:
+        raise ToolError("Unidad desconocida '%s'. Usa m, km o millas." % unit)
+    return value * factor
+
+
+def is_view(text):
+    return normalize(str(text or "")) in VIEW_WORDS
+
+
+def register(qtools):
+    reg = qtools.registry
+
+    def _vector(ref):
+        return qtools.resolve_layer(ref, vector=True)
+
+    def _raster(ref):
+        lyr = qtools.resolve_layer(ref)
+        if not isinstance(lyr, QgsRasterLayer):
+            raise ToolError("'%s' no es una capa ráster (un MDE)." % lyr.name())
+        return lyr
+
+    def _geom(lyr):
+        return QgsWkbTypes.geometryType(lyr.wkbType())
+
+    def _is_points(lyr):
+        return _geom(lyr) == QgsWkbTypes.PointGeometry
+
+    def _is_polygons(lyr):
+        return _geom(lyr) == QgsWkbTypes.PolygonGeometry
+
+    def _run(algorithm, parameters, output_name, message):
+        result = reg.execute("run_processing", {"algorithm": algorithm, "parameters": parameters,
+                                                "output_name": output_name})
+        names = result.get("layers") or []
+        result["message"] = message % {"out": ", ".join("'%s'" % n for n in names) or "una capa temporal"}
+        return result
+
+    def _new_layer(result):
+        names = result.get("layers") or []
+        found = QgsProject.instance().mapLayersByName(names[0]) if names else []
+        return found[-1] if found else None
+
+    def _in_meters(lyr):
+        """La capa lista para medir en metros: ella misma si su SRC es proyectado, si no una copia en UTM."""
+        if not lyr.crs().isGeographic():
+            return lyr, None
+        import processing
+        target = utm_for(lyr)
+        out = processing.run("native:reprojectlayer", {"INPUT": lyr, "TARGET_CRS": target,
+                                                       "OUTPUT": "TEMPORARY_OUTPUT"})["OUTPUT"]
+        if isinstance(out, str):
+            out = QgsVectorLayer(out, lyr.name(), "ogr")
+        if out is None or not out.isValid():
+            raise ToolError("No pude reproyectar '%s' a %s para medir en metros." % (lyr.name(), target))
+        from . import background
+        background.record("native:reprojectlayer", "Reproyectar capa", {"INPUT": lyr, "TARGET_CRS": target},
+                          {"OUTPUT": out})
+        return out, target
+
+    def _map_units_per_meter(crs):
+        from qgis.core import Qgis, QgsUnitTypes
+        try:
+            return QgsUnitTypes.fromUnitToUnitFactor(Qgis.DistanceUnit.Meters, crs.mapUnits())
+        except Exception:  # noqa: BLE001
+            return 1.0
+
+    # ------------------------------------------------------------------ vectorial
+    @reg.tool("buffer_layer",
+              "Área de influencia (buffer) alrededor de las entidades de una capa, a una distancia en metros o "
+              "kilómetros. Si la capa está en grados la mide sobre una copia en UTM. Crea una capa nueva.",
+              [Param("layer", "string", "capa de entrada"),
+               Param("distance", "number", "distancia"),
+               Param("unit", "string", "m, km o millas", required=False, default="m"),
+               Param("dissolve", "boolean", "unir todas las áreas en una", required=False, default=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "capa": "layer", "distancia": "distance", "radio": "distance",
+                                       "radius": "distance", "unidad": "unit", "units": "unit",
+                                       "disolver": "dissolve"})
+    def buffer_layer(layer, distance, unit="m", dissolve=False):
+        lyr = _vector(layer)
+        dist_m = meters(distance, unit)
+        source, utm = _in_meters(lyr)
+        dist = dist_m * _map_units_per_meter(source.crs())
+        label = ("%g km" % (dist_m / 1000.0)) if dist_m >= 1000 and dist_m % 100 == 0 else "%g m" % dist_m
+        note = " (medido en %s porque '%s' está en grados)" % (utm, lyr.name()) if utm else ""
+        return _run("native:buffer", {"INPUT": source, "DISTANCE": dist, "SEGMENTS": 8, "DISSOLVE": bool(dissolve)},
+                    "Buffer %s %s" % (label, lyr.name()),
+                    "Creé el buffer de %s alrededor de '%s'%s: %%(out)s." % (label, lyr.name(), note))
+
+    @reg.tool("clip_layer",
+              "Recorta una capa vectorial o un ráster (MDE, imagen) con el contorno de una capa de polígonos, o con "
+              "la vista actual del mapa (mask='vista'). Crea una capa nueva.",
+              [Param("layer", "string", "capa a recortar (vectorial o ráster)"),
+               Param("mask", "string", "capa de polígonos que recorta, o 'vista' para la extensión actual del mapa")],
+              risk=RISK_EDIT, aliases={"input": "layer", "overlay": "mask", "con": "mask", "mascara": "mask",
+                                       "clip": "mask", "recorte": "mask", "capa": "layer"})
+    def clip_layer(layer, mask):
+        target = qtools.resolve_layer(layer)
+        if is_view(mask):
+            extent = qtools.iface.mapCanvas().extent()
+            canvas_crs = qtools.iface.mapCanvas().mapSettings().destinationCrs()
+            extent = QgsCoordinateTransform(canvas_crs, target.crs(), QgsProject.instance()).transformBoundingBox(
+                QgsRectangle(extent))
+            extent = extent.intersect(target.extent())   # la vista puede ser mayor que la capa
+            if extent.isEmpty():
+                raise ToolError("'%s' no se ve en la vista actual: acércate a la capa o usa otra máscara."
+                                % target.name())
+            if extent == target.extent() or extent.contains(target.extent()):
+                raise ToolError("'%s' ya cabe completa en la vista; no hay nada que recortar. Acércate a la zona "
+                                "que quieres conservar y vuelve a pedirlo." % target.name())
+            box = "%f,%f,%f,%f [%s]" % (extent.xMinimum(), extent.xMaximum(), extent.yMinimum(),
+                                         extent.yMaximum(), target.crs().authid())
+            if isinstance(target, QgsRasterLayer):
+                return _run("gdal:cliprasterbyextent", {"INPUT": target, "PROJWIN": box},
+                            "%s recortado" % target.name(),
+                            "Recorté '%s' a la vista actual del mapa: %%(out)s." % target.name())
+            return _run("native:extractbyextent", {"INPUT": target, "EXTENT": box, "CLIP": True},
+                        "%s recortado" % target.name(),
+                        "Recorté '%s' a la vista actual del mapa: %%(out)s." % target.name())
+        cutter = _vector(mask)
+        if not _is_polygons(cutter):
+            if not isinstance(target, QgsRasterLayer) and _is_polygons(target):
+                target, cutter = cutter, target    # papeles al revés: recorta la capa que no es de polígonos
+            else:
+                raise ToolError("'%s' no es de polígonos: para recortar hace falta una capa de polígonos "
+                                "(un contorno) o 'vista'." % cutter.name())
+        name = "%s recortado por %s" % (target.name(), cutter.name())
+        if isinstance(target, QgsRasterLayer):
+            return _run("gdal:cliprasterbymasklayer", {"INPUT": target, "MASK": cutter, "CROP_TO_CUTLINE": True,
+                                                        "KEEP_RESOLUTION": True}, name,
+                        "Recorté el ráster '%s' con el contorno de '%s': %%(out)s." % (target.name(), cutter.name()))
+        return _run("native:clip", {"INPUT": target, "OVERLAY": cutter}, name,
+                    "Recorté '%s' con el contorno de '%s': %%(out)s." % (target.name(), cutter.name()))
+
+    @reg.tool("dissolve_layer",
+              "Disuelve una capa: une sus polígonos o líneas en uno solo, o en uno por cada valor de un campo "
+              "(p. ej. municipios → estados con el campo de la clave estatal). Crea una capa nueva.",
+              [Param("layer", "string", "capa de entrada"),
+               Param("field", "string", "campo para agrupar (vacío = todo en una sola entidad)", required=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "campo": "field", "by": "field", "por": "field"})
+    def dissolve_layer(layer, field=None):
+        lyr = _vector(layer)
+        params = {"INPUT": lyr}
+        detail = "en una sola entidad"
+        if field:
+            names = lyr.fields().names()
+            match = next((n for n in names if normalize(n) == normalize(field)), None)
+            if match is None:
+                raise ToolError("'%s' no tiene el campo '%s'. Campos: %s" % (lyr.name(), field, ", ".join(names)))
+            params["FIELD"] = [match]
+            detail = "por el campo '%s'" % match
+        return _run("native:dissolve", params, "%s disuelta" % lyr.name(),
+                    "Disolví '%s' %s: %%(out)s." % (lyr.name(), detail))
+
+    @reg.tool("intersect_layers",
+              "Intersección de dos capas: conserva solo las partes donde se superponen, con los atributos de "
+              "ambas. Crea una capa nueva.",
+              [Param("layer", "string", "capa de entrada"), Param("overlay", "string", "capa con la que se intersecta")],
+              risk=RISK_EDIT, aliases={"input": "layer", "con": "overlay", "other": "overlay", "mask": "overlay"})
+    def intersect_layers(layer, overlay):
+        a, b = _vector(layer), _vector(overlay)
+        return _run("native:intersection", {"INPUT": a, "OVERLAY": b}, "%s ∩ %s" % (a.name(), b.name()),
+                    "Intersequé '%s' con '%s': %%(out)s." % (a.name(), b.name()))
+
+    @reg.tool("difference_layers",
+              "Diferencia: quita de una capa las partes que caen dentro de otra (p. ej. el área del municipio fuera "
+              "de las zonas protegidas). Crea una capa nueva.",
+              [Param("layer", "string", "capa de la que se quita"), Param("overlay", "string", "capa que se quita")],
+              risk=RISK_EDIT, aliases={"input": "layer", "other": "overlay", "mask": "overlay", "quitar": "overlay"})
+    def difference_layers(layer, overlay):
+        a, b = _vector(layer), _vector(overlay)
+        if not _is_polygons(b):
+            raise ToolError("'%s' no es de polígonos: la diferencia quita áreas, así que la segunda capa debe ser "
+                            "de polígonos." % b.name())
+        return _run("native:difference", {"INPUT": a, "OVERLAY": b}, "%s sin %s" % (a.name(), b.name()),
+                    "Quité de '%s' lo que cae dentro de '%s': %%(out)s." % (a.name(), b.name()))
+
+    @reg.tool("merge_layers",
+              "Junta dos o más capas vectoriales del mismo tipo de geometría en una sola capa nueva (p. ej. las "
+              "localidades de varios estados).",
+              [Param("layers", "array", "capas a juntar (dos o más)")],
+              risk=RISK_EDIT, aliases={"capas": "layers", "inputs": "layers", "layer": "layers"})
+    def merge_layers(layers):
+        if isinstance(layers, str):
+            layers = [p.strip() for p in re.split(r",|\by\b", layers) if p.strip()]
+        found = [_vector(ref) for ref in layers or []]
+        if len(found) < 2:
+            raise ToolError("Para juntar capas necesito al menos dos.")
+        kinds = {_geom(l) for l in found}
+        if len(kinds) > 1:
+            raise ToolError("No puedo juntar capas de geometrías distintas (%s). Junta solo puntos con puntos, "
+                            "líneas con líneas o polígonos con polígonos." % ", ".join(l.name() for l in found))
+        return _run("native:mergevectorlayers", {"LAYERS": found, "CRS": found[0].crs()}, "Capas combinadas",
+                    "Junté %s en %%(out)s." % ", ".join("'%s'" % l.name() for l in found))
+
+    @reg.tool("reproject_layer",
+              "Reproyecta (transforma) una capa vectorial o ráster a otro SRC y crea una copia: EPSG:6372, 'UTM 14N', "
+              "'utm' (zona automática), 'wgs84'. Para corregir un SRC mal definido usa set_layer_crs.",
+              [Param("layer", "string", "capa"), Param("crs", "string", "SRC de destino")],
+              risk=RISK_EDIT, aliases={"input": "layer", "target_crs": "crs", "src": "crs", "epsg": "crs",
+                                       "destino": "crs"})
+    def reproject_layer(layer, crs):
+        lyr = qtools.resolve_layer(layer)
+        target = parse_crs(crs, lyr)
+        if target == lyr.crs():
+            return {"message": "'%s' ya está en %s; no hace falta reproyectarla." % (lyr.name(), target.authid())}
+        name = "%s (%s)" % (lyr.name(), target.authid())
+        if isinstance(lyr, QgsRasterLayer):
+            continuous = "Float" in str(lyr.dataProvider().dataType(1))
+            return _run("gdal:warpreproject", {"INPUT": lyr, "TARGET_CRS": target, "RESAMPLING": 1 if continuous else 0},
+                        name, "Reproyecté el ráster '%s' a %s: %%(out)s." % (lyr.name(), target.authid()))
+        return _run("native:reprojectlayer", {"INPUT": lyr, "TARGET_CRS": target}, name,
+                    "Reproyecté '%s' a %s (%s): %%(out)s." % (lyr.name(), target.authid(), target.description()))
+
+    @reg.tool("centroids",
+              "Un punto por entidad: el centroide de cada polígono o línea. Con inside=true el punto cae siempre "
+              "dentro del polígono (útil para formas en U o con huecos). Crea una capa de puntos.",
+              [Param("layer", "string", "capa de polígonos o líneas"),
+               Param("inside", "boolean", "punto garantizado dentro del polígono", required=False, default=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "dentro": "inside"})
+    def centroids(layer, inside=False):
+        lyr = _vector(layer)
+        if _is_points(lyr):
+            raise ToolError("'%s' ya es una capa de puntos." % lyr.name())
+        if inside:
+            return _run("native:pointonsurface", {"INPUT": lyr}, "Puntos interiores de %s" % lyr.name(),
+                        "Creé un punto dentro de cada entidad de '%s': %%(out)s." % lyr.name())
+        return _run("native:centroids", {"INPUT": lyr}, "Centroides de %s" % lyr.name(),
+                    "Creé los centroides de '%s': %%(out)s." % lyr.name())
+
+    @reg.tool("count_points_in_polygons",
+              "Cuenta cuántos puntos caen en cada polígono (p. ej. escuelas por municipio) y crea una copia de los "
+              "polígonos con el campo del conteo.",
+              [Param("points", "string", "capa de puntos"), Param("polygons", "string", "capa de polígonos"),
+               Param("field", "string", "nombre del campo nuevo", required=False, default="conteo")],
+              risk=RISK_EDIT, aliases={"layer": "points", "puntos": "points", "poligonos": "polygons",
+                                       "zones": "polygons", "zonas": "polygons", "campo": "field"})
+    def count_points_in_polygons(points, polygons, field="conteo"):
+        pts, polys = _vector(points), _vector(polygons)
+        if _is_polygons(pts) and _is_points(polys):
+            pts, polys = polys, pts               # papeles al revés
+        if not _is_points(pts) or not _is_polygons(polys):
+            raise ToolError("Necesito una capa de puntos y una de polígonos (recibí '%s' y '%s')."
+                            % (pts.name(), polys.name()))
+        field = (field or "conteo")[:10]
+        result = _run("native:countpointsinpolygon", {"POLYGONS": polys, "POINTS": pts, "FIELD": field},
+                      "%s por %s" % (pts.name(), polys.name()),
+                      "Conté '%s' en cada polígono de '%s': %%(out)s (campo %s)." % (pts.name(), polys.name(), field))
+        out = _new_layer(result)
+        if out is not None and field in out.fields().names():
+            values = [f[field] for f in out.getFeatures() if f[field] is not None]
+            if values:
+                empty = sum(1 for v in values if v == 0)
+                result["message"] += " Total: %d; máximo en un polígono: %d; polígonos sin ninguno: %d." % (
+                    int(sum(values)), int(max(values)), empty)
+        return result
+
+    @reg.tool("spatial_join",
+              "Unión espacial: copia a cada entidad de una capa los atributos de la entidad de otra capa donde cae "
+              "o que toca (p. ej. a cada escuela, el municipio donde está). Crea una capa nueva.",
+              [Param("layer", "string", "capa que recibe los atributos"),
+               Param("join", "string", "capa de la que se toman los atributos"),
+               Param("predicate", "string", "intersecta, dentro, contiene, toca, cruza", required=False,
+                     default="intersecta"),
+               Param("fields", "array", "campos a copiar (vacío = todos)", required=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "join_layer": "join", "from": "join", "de": "join",
+                                       "campos": "fields", "relacion": "predicate"})
+    def spatial_join(layer, join, predicate="intersecta", fields=None):
+        a, b = _vector(layer), _vector(join)
+        code = PREDICATES.get(normalize(predicate or "intersecta").split()[0] if predicate else "intersecta")
+        if code is None:
+            raise ToolError("Relación desconocida '%s'. Usa intersecta, dentro, contiene, toca o cruza." % predicate)
+        params = {"INPUT": a, "JOIN": b, "PREDICATE": [code], "METHOD": 1, "DISCARD_NONMATCHING": False}
+        if fields:
+            names = b.fields().names()
+            wanted = [next((n for n in names if normalize(n) == normalize(f)), None) for f in fields]
+            missing = [f for f, w in zip(fields, wanted) if w is None]
+            if missing:
+                raise ToolError("'%s' no tiene: %s. Campos: %s" % (b.name(), ", ".join(missing), ", ".join(names)))
+            params["JOIN_FIELDS"] = wanted
+        params["NON_MATCHING"] = None   # sin la capa extra de «no unidas»
+        return _run("native:joinattributesbylocation", params, "%s con datos de %s" % (a.name(), b.name()),
+                    "Agregué a cada entidad de '%s' los atributos de '%s' donde cae: %%(out)s." % (a.name(), b.name()))
+
+    # ------------------------------------------------------------------ terreno (MDE)
+    def _dem_scale(dem):
+        return GDAL_DEGREE_SCALE if dem.crs().isGeographic() else 1.0
+
+    def _style(result, ramp):
+        out = _new_layer(result)
+        if out is not None and ramp:
+            try:
+                reg.execute("set_raster_style", {"layer": out.id(), "ramp": ramp})
+            except Exception:  # noqa: BLE001 — el estilo es cortesía, el resultado ya existe
+                pass
+
+    @reg.tool("hillshade",
+              "Relieve sombreado de un MDE (sol en azimut y altitud). multidirectional=true da un sombreado "
+              "más legible en zonas montañosas. Crea un ráster nuevo.",
+              [Param("dem", "string", "MDE (ráster de elevación)"),
+               Param("azimuth", "number", "dirección del sol en grados", required=False, default=315),
+               Param("altitude", "number", "altura del sol en grados", required=False, default=45),
+               Param("z_factor", "number", "exageración vertical", required=False, default=1),
+               Param("multidirectional", "boolean", "sombreado multidireccional", required=False, default=False)],
+              risk=RISK_EDIT, aliases={"layer": "dem", "raster": "dem", "input": "dem", "azimut": "azimuth",
+                                       "altitud": "altitude", "exageracion": "z_factor", "z": "z_factor"})
+    def hillshade(dem, azimuth=315, altitude=45, z_factor=1, multidirectional=False):
+        lyr = _raster(dem)
+        result = _run("gdal:hillshade", {"INPUT": lyr, "BAND": 1, "Z_FACTOR": float(z_factor or 1),
+                                         "SCALE": _dem_scale(lyr), "AZIMUTH": float(azimuth),
+                                         "ALTITUDE": float(altitude), "MULTIDIRECTIONAL": bool(multidirectional)},
+                      "Sombreado de %s" % lyr.name(),
+                      "Generé el relieve sombreado de '%s' (sol a %g°, %g° de altura%s): %%(out)s." % (
+                          lyr.name(), float(azimuth), float(altitude),
+                          ", multidireccional" if multidirectional else ""))
+        return result
+
+    @reg.tool("slope",
+              "Pendiente del terreno a partir de un MDE, en grados o en porcentaje. Crea un ráster nuevo con "
+              "colores de baja (amarillo) a alta (rojo).",
+              [Param("dem", "string", "MDE (ráster de elevación)"),
+               Param("unit", "string", "grados o porcentaje", required=False, default="grados")],
+              risk=RISK_EDIT, aliases={"layer": "dem", "raster": "dem", "input": "dem", "unidad": "unit"})
+    def slope(dem, unit="grados"):
+        lyr = _raster(dem)
+        percent = normalize(str(unit or "")).startswith(("porc", "perc", "%"))
+        result = _run("gdal:slope", {"INPUT": lyr, "BAND": 1, "SCALE": _dem_scale(lyr), "AS_PERCENT": percent},
+                      "Pendiente de %s" % lyr.name(),
+                      "Calculé la pendiente de '%s' en %s: %%(out)s." % (lyr.name(), "porcentaje" if percent
+                                                                          else "grados"))
+        _style(result, "YlOrRd")
+        return result
+
+    @reg.tool("aspect",
+              "Orientación de las laderas a partir de un MDE, en grados desde el norte (0-360). Crea un ráster nuevo.",
+              [Param("dem", "string", "MDE (ráster de elevación)")],
+              risk=RISK_EDIT, aliases={"layer": "dem", "raster": "dem", "input": "dem"})
+    def aspect(dem):
+        lyr = _raster(dem)
+        return _run("gdal:aspect", {"INPUT": lyr, "BAND": 1, "ZERO_FLAT": True},
+                    "Orientación de %s" % lyr.name(),
+                    "Calculé la orientación de laderas de '%s' (grados desde el norte; 0 en zonas planas): "
+                    "%%(out)s." % lyr.name())
+
+    @reg.tool("contours",
+              "Curvas de nivel a partir de un MDE, cada cierto intervalo (en las unidades de elevación del MDE, "
+              "normalmente metros). Crea una capa de líneas con el campo ELEV.",
+              [Param("dem", "string", "MDE (ráster de elevación)"),
+               Param("interval", "number", "equidistancia entre curvas")],
+              risk=RISK_EDIT, aliases={"layer": "dem", "raster": "dem", "input": "dem", "intervalo": "interval",
+                                       "equidistancia": "interval", "distance": "interval", "cada": "interval"})
+    def contours(dem, interval):
+        lyr = _raster(dem)
+        try:
+            step = float(str(interval).replace(",", "."))
+        except (TypeError, ValueError):
+            raise ToolError("La equidistancia '%s' no es un número." % interval)
+        if step <= 0:
+            raise ToolError("La equidistancia debe ser mayor que cero.")
+        stats = lyr.dataProvider().bandStatistics(1)
+        span = stats.maximumValue - stats.minimumValue
+        if span > 0 and span / step > 400:
+            raise ToolError("Con %g de equidistancia saldrían unas %d curvas (el MDE va de %.0f a %.0f). Usa una "
+                            "equidistancia mayor, p. ej. %g." % (step, span / step, stats.minimumValue,
+                                                                  stats.maximumValue, _nice(span / 40)))
+        return _run("gdal:contour", {"INPUT": lyr, "BAND": 1, "INTERVAL": step, "FIELD_NAME": "ELEV"},
+                    "Curvas %g %s" % (step, lyr.name()),
+                    "Generé curvas de nivel cada %g de '%s' (campo ELEV): %%(out)s." % (step, lyr.name()))
+
+    return reg
+
+
+def _nice(value):
+    """Número «redondo» (1, 2, 5 × 10ⁿ) cercano a ``value``."""
+    import math
+    if value <= 0:
+        return 1
+    power = 10 ** math.floor(math.log10(value))
+    for step in (1, 2, 5, 10):
+        if value <= step * power:
+            return step * power
+    return 10 * power

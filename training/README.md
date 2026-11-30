@@ -1,4 +1,4 @@
-# Entrenar el modelo propio de Copiloto para QGIS
+# Entrenar el modelo propio de Owen para QGIS
 
 Aquí está todo lo necesario para crear **copiloto-qgis-1.7b**: Qwen3 1.7B afinado (*fine-tuning* con LoRA)
 para que use mejor las herramientas del complemento. Se entrena **gratis en Google Colab** y el resultado es un
@@ -7,25 +7,28 @@ archivo GGUF de ~1.1 GB que el complemento descarga como cualquier otro modelo.
 ## Cómo funciona
 
 ```
-generate_dataset.py ──► data/train.jsonl, val.jsonl, test.jsonl  (≈3,600 ejemplos, mismo formato que el complemento)
+generate_dataset.py ──► data/train.jsonl, val.jsonl, test.jsonl  (≈4,500 ejemplos, mismo formato que el complemento)
         │                     │
 scenarios.py             train.py (Colab, GPU T4) ──► LoRA ──► GGUF Q4_K_M + SHA-256
 tool_specs.json               │
                          evaluate.py / scoring.py ──► comparación base vs. entrenado
 ```
 
-- **`tool_specs.json`** contiene las 54 herramientas reales, exportadas desde QGIS con `export_tool_specs.py`.
+- **`tool_specs.json`** contiene las 118 herramientas reales, exportadas desde QGIS con `export_tool_specs.py`.
   Una prueba de integración avisa si las herramientas cambian y el archivo queda desactualizado.
+  Sin QGIS a mano también se puede regenerar con `python training/export_specs_mock.py` (sólo registra las herramientas).
 - **`scenarios.py`** crea proyectos ficticios realistas: estados y municipios de México, países, ríos, carreteras,
   escuelas, hospitales, índice de cartas y DEM. Cada proyecto tiene nombres de capas y campos variados
   (NOMGEO/NOM_ENT/NOMBRE…), SRC geográficos o proyectados, y layouts.
-- **`generate_dataset.py`** contiene 25 tipos de tarea con conversaciones de varios pasos:
+- **`generate_dataset.py`** contiene más de 40 tipos de tarea con conversaciones de varios pasos:
   - pintar, seleccionar, filtrar y extraer entidades;
   - condiciones («con más de 100 mil habitantes»);
   - simbologías categorizada y graduada, etiquetas, opacidad;
   - layouts completos;
   - Processing (buscar → describir → ejecutar);
   - buffer con reproyección cuando la capa está en grados;
+  - consultas a los datos (contar, los N mayores, resumen por categoría, medir), campos calculados, unión de tablas,
+    CSV, vista y proyecto, ráster (estadísticas, calculadora, NDVI, zonales) y simbología temática (desde la 1.7.0);
   - estadísticas, preguntas sobre el proyecto, ambigüedades («¿cuál México?»), errores de herramientas y charla.
 
   Las frases varían: sin acentos, minúsculas, cortesía, errores de dedo. El prompt de sistema se construye con el
@@ -35,7 +38,7 @@ tool_specs.json               │
 
 ## Pasos (unas 2 horas, casi todo es esperar)
 
-1. Abre `training/train_colab.ipynb` en [Google Colab](https://colab.research.google.com). Como el repositorio es privado, el cuaderno pide subir `copiloto-entrenamiento.zip` (carpetas `copiloto/` y `training/` comprimidas).
+1. Abre `training/train_colab.ipynb` en [Google Colab](https://colab.research.google.com). Como el repositorio es privado, el cuaderno pide subir `owen-entrenamiento.zip` (carpetas `owen/` y `training/` comprimidas).
    Puedes subirlo con *Archivo → Subir cuaderno* o abrirlo desde GitHub.
 2. Cambia el entorno a **GPU T4**: *Entorno de ejecución → Cambiar tipo de entorno*.
 3. Ejecuta las celdas en orden. Si Colab se desconecta, vuelve a ejecutarlas: el entrenamiento continúa desde
@@ -45,10 +48,10 @@ tool_specs.json               │
 5. Publica el GGUF en un **Release** de tu repositorio de GitHub y añádelo al catálogo:
    ```bash
    python training/make_catalog_entry.py copiloto-qgis-1.7b-Q4_K_M.gguf \
-       --url https://github.com/ChuyMap07/Copiloto/releases/download/modelo-v1/copiloto-qgis-1.7b-Q4_K_M.gguf --add
+       --url https://github.com/ChuyMap07/owen/releases/download/modelo-v1/copiloto-qgis-1.7b-Q4_K_M.gguf --add
    ```
    Así queda como modelo **por defecto**. El complemento verifica el SHA-256 antes de usarlo.
-6. Sube `catalog.json`. En QGIS: «Modelo… → Buscar modelos nuevos» → elegir *Copiloto QGIS 1.7B* → Instalar.
+6. Actualiza `catalog.json` en el repositorio público `owen-modelos` (es la lista que consultan todos los usuarios) y también en `owen/resources/catalog.json` (la copia que viene dentro del complemento). En QGIS: «Modelo… → Buscar modelos nuevos» → elegir *Owen QGIS 1.7B* → Instalar.
 
 **Regla de calidad:** publica el modelo solo si el entrenado supera al base en «argumentos correctos». Si no, ajusta
 los datos (más conversaciones, más plantillas) y vuelve a entrenar.
@@ -65,12 +68,12 @@ que es la métrica principal. También se muestra el desglose por tipo de tarea,
 
 ## Del uso real a nuevas lecciones
 
-1. En QGIS, Copiloto guarda automáticamente lo que sale mal: errores de herramientas, respuestas inválidas,
+1. En QGIS, Owen guarda automáticamente lo que sale mal: errores de herramientas, respuestas inválidas,
    planes rechazados o cancelados, «no puedo». También guarda lo que marques con **👎**.
 2. En «Modelo…» → **Autoexamen**, el modelo resuelve unas 36 tareas de prueba sin tocar el proyecto
-   (`copiloto/resources/autoexamen.jsonl`, generado con `make_selftest.py`). Las que falla se guardan también.
-3. **Exportar fallos…** crea `copiloto_fallos.jsonl`. Para revisarlo: `python training/review_failures.py copiloto_fallos.jsonl`.
-4. Los casos corregidos se escriben en `training/casos_reales.jsonl` (formato final `{"messages": [...]}`).
+   (`owen/resources/autoexamen.jsonl`, generado con `make_selftest.py`). Las que falla se guardan también.
+3. **Exportar fallos…** crea `owen_fallos.jsonl`. Resumen rápido: `python training/review_failures.py owen_fallos.jsonl`.
+4. `python training/importar_fallos.py preparar owen_fallos.jsonl` crea `casos_por_corregir.jsonl` (y un `.md` para leerlos). Llena `correcta` con la respuesta que debió dar Owen y corre `python training/importar_fallos.py aplicar`: los casos pasan a `training/casos_reales.jsonl` con el prompt actual y se repiten 5 veces al entrenar.
    `generate_dataset.py` los añade al entrenamiento con peso x3.
 
 ## Mejorar el modelo en siguientes versiones

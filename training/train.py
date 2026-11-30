@@ -1,13 +1,13 @@
-"""Entrena el modelo Copiloto-QGIS con LoRA (Unsloth) y lo exporta a GGUF para el complemento.
+"""Entrena el modelo Owen-QGIS con LoRA (Unsloth) y lo exporta a GGUF para el complemento.
 
-Pensado para Google Colab con GPU T4 gratuita (ver train_colab.ipynb). Pasos:
+Pensado para Google Colab (T4, L4, A100 o G4: ajusta lote, precisión y validación a la GPU) (ver train_colab.ipynb). Pasos:
   1. Carga Qwen3-1.7B en 4 bits y le añade adaptadores LoRA.
   2. Entrena sólo sobre la respuesta del asistente (el prompt no cuenta en la pérdida).
   3. Evalúa en el conjunto de prueba el modelo BASE y el ENTRENADO con la misma métrica.
   4. Exporta a GGUF Q4_K_M y calcula su SHA-256 para el catálogo.
 
 Uso:
-    python training/train.py --epochs 1 --eval 150 --out /content/drive/MyDrive/copiloto
+    python training/train.py --epochs 1 --eval 150 --out /content/drive/MyDrive/owen
 """
 
 import argparse
@@ -34,7 +34,7 @@ def render_prompt(tokenizer, messages):
                                          enable_thinking=False)
 
 
-def to_dataset(rows, tokenizer, max_chars):
+def to_dataset(rows, tokenizer, max_chars, max_tokens=None):
     from datasets import Dataset
     data = {"prompt": [], "completion": []}
     skipped = 0
@@ -42,7 +42,8 @@ def to_dataset(rows, tokenizer, max_chars):
         msgs = row["messages"]
         prompt = render_prompt(tokenizer, msgs[:-1])
         completion = msgs[-1]["content"] + tokenizer.eos_token
-        if len(prompt) + len(completion) > max_chars:
+        if len(prompt) + len(completion) > max_chars * 1.6 or \
+                len(tokenizer(prompt + completion, add_special_tokens=False)["input_ids"]) > max_tokens:
             skipped += 1
             continue
         data["prompt"].append(prompt)
@@ -89,6 +90,18 @@ def sha256(path):
     return h.hexdigest()
 
 
+def gpu_profile():
+    """Nombre y memoria (GB) de la GPU, para elegir lote y precisión."""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            p = torch.cuda.get_device_properties(0)
+            return p.name, p.total_memory / 1e9
+    except Exception:  # noqa: BLE001
+        pass
+    return "CPU", 0.0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="unsloth/Qwen3-1.7B")
@@ -98,27 +111,51 @@ def main():
     ap.add_argument("--epochs", type=float, default=1.0)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=16)
-    ap.add_argument("--max-seq", type=int, default=6144)
-    ap.add_argument("--batch", type=int, default=2)
-    ap.add_argument("--grad-accum", type=int, default=8)
+    ap.add_argument("--max-seq", type=int, default=7680)  # Owen usa ventanas de 8192 tokens
+    ap.add_argument("--batch", type=int, default=None, help="por defecto según la GPU (T4: 1, L4: 2, A100: 4)")
+    ap.add_argument("--grad-accum", type=int, default=None, help="por defecto 16 / batch (lote efectivo 16)")
+    ap.add_argument("--precision", choices=("auto", "4bit", "16bit"), default="auto",
+                    help="auto: 16 bits en GPU de 40 GB o más (A100/H100), 4 bits en las demás")
     ap.add_argument("--eval", type=int, default=60, help="ejemplos de prueba a evaluar (0 = no evaluar)")
     ap.add_argument("--skip-base-eval", action="store_true")
     ap.add_argument("--quant", default="q4_k_m")
+    ap.add_argument("--val-max", type=int, default=None,
+                    help="máximo de ejemplos de validación (por defecto 200 en GPU pequeñas, todos en A100)")
+    ap.add_argument("--save-steps", type=int, default=50, help="cada cuántos pasos guardar un punto de control")
     args = ap.parse_args()
 
     from unsloth import FastLanguageModel  # importar antes que transformers/trl
     from trl import SFTTrainer
 
     os.makedirs(args.out, exist_ok=True)
+    gpu, mem = gpu_profile()
+    if args.batch is None:
+        args.batch = 4 if mem >= 38 else 2 if mem >= 20 else 1
+    if args.grad_accum is None:
+        args.grad_accum = max(1, 16 // args.batch)     # mismo lote efectivo (16) en cualquier GPU
+    four_bit = args.precision == "4bit" or (args.precision == "auto" and mem < 38)
+    print("GPU: %s (%.0f GB) → lote %d × %d, %s" % (gpu, mem, args.batch, args.grad_accum,
+                                                     "4 bits" if four_bit else "16 bits (bf16)"), flush=True)
     model, tokenizer = FastLanguageModel.from_pretrained(args.base, max_seq_length=args.max_seq,
-                                                         load_in_4bit=True, dtype=None)
+                                                         load_in_4bit=four_bit, dtype=None)
     test_rows = load_rows(os.path.join(args.data, "test.jsonl"), args.eval) if args.eval else []
 
+    # La evaluación del modelo base se guarda: al retomar tras un corte no se repite (en T4 son ~10 min).
+    base_file = os.path.join(args.out, "evaluacion_base.json")
+    base_summary = None
     if test_rows and not args.skip_base_eval:
-        FastLanguageModel.for_inference(model)
-        base_summary = evaluate(model, tokenizer, test_rows, "MODELO BASE")
-    else:
-        base_summary = None
+        if os.path.exists(base_file):
+            base_summary = json.load(open(base_file, encoding="utf-8"))
+            print("Evaluación del modelo base: la reutilizo de %s" % base_file)
+        else:
+            FastLanguageModel.for_inference(model)
+            base_summary = evaluate(model, tokenizer, test_rows, "MODELO BASE")
+            try:
+                text = json.dumps(base_summary, ensure_ascii=False)
+                with open(base_file, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            except (TypeError, ValueError, OSError) as exc:
+                print("No pude guardar la evaluación base:", exc)
 
     if hasattr(FastLanguageModel, "for_training"):
         FastLanguageModel.for_training(model)
@@ -127,16 +164,20 @@ def main():
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
         use_gradient_checkpointing="unsloth", random_state=3407)
 
-    max_chars = args.max_seq * 3  # ~3 caracteres por token en español con JSON
-    train_ds = to_dataset(load_rows(os.path.join(args.data, "train.jsonl")), tokenizer, max_chars)
-    val_ds = to_dataset(load_rows(os.path.join(args.data, "val.jsonl")), tokenizer, max_chars)
+    max_chars = args.max_seq * 3  # filtro rápido; el corte real se mide en tokens
+    train_ds = to_dataset(load_rows(os.path.join(args.data, "train.jsonl")), tokenizer, max_chars, args.max_seq)
+    if args.val_max is None:
+        args.val_max = 0 if mem >= 38 else 200
+    val_ds = to_dataset(load_rows(os.path.join(args.data, "val.jsonl"), args.val_max), tokenizer, max_chars,
+                        args.max_seq)
+    eval_steps = 100 if mem >= 38 else 200   # en GPU pequeñas cada validación cuesta varios minutos
 
     config = sft_config(
         output_dir=os.path.join(args.out, "checkpoints"), per_device_train_batch_size=args.batch,
         gradient_accumulation_steps=args.grad_accum, num_train_epochs=args.epochs, learning_rate=args.lr,
         warmup_ratio=0.03, lr_scheduler_type="cosine", logging_steps=10, optim="adamw_8bit", weight_decay=0.01,
         seed=3407, max_seq_length=args.max_seq, completion_only_loss=True, report_to="none",
-        save_steps=100, save_total_limit=2, eval_strategy="steps", eval_steps=100,
+        save_steps=args.save_steps, save_total_limit=2, eval_strategy="steps", eval_steps=eval_steps,
         per_device_eval_batch_size=args.batch, dataset_num_proc=2)
     trainer_kw = {"model": model, "train_dataset": train_ds, "eval_dataset": val_ds, "args": config}
     import inspect

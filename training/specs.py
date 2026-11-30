@@ -7,7 +7,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from copiloto.tools.registry import Param, Tool, ToolRegistry  # noqa: E402
+from owen.tools.registry import Param, Tool, ToolRegistry  # noqa: E402
 
 SPECS_PATH = os.path.join(HERE, "tool_specs.json")
 

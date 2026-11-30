@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def collect():
     from test_qgis_tools import FakeIface, setUpModule
     setUpModule()
-    from copiloto.tools.qgis_tools import QgisTools
+    from owen.tools.qgis_tools import QgisTools
     reg = QgisTools(FakeIface()).registry
     specs = []
     for name in reg.names():

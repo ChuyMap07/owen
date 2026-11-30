@@ -1,0 +1,272 @@
+[
+ {
+  "title": "Georreferenciar un ráster o una imagen escaneada",
+  "keywords": "georreferenciar georreferenciacion georeferenciar escaneo imagen mapa escaneado puntos de control gcp",
+  "text": "1. Abre Capa › Georreferenciador.\n2. Abre el ráster (botón «Abrir ráster»).\n3. Agrega puntos de control: clic en un punto de la imagen y escribe sus coordenadas o pulsa «Desde el lienzo del mapa» para tomarlas de una capa ya georreferenciada.\n4. En Configuración de la transformación elige el tipo (Polinomial 1 para pocos puntos, Thin Plate Spline para imágenes deformadas), el remuestreo y el SRC de destino, y el archivo de salida.\n5. Pulsa «Iniciar georreferenciación». Revisa el error residual de cada punto en la tabla y quita los peores.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_raster/georeferencer.html"
+ },
+ {
+  "title": "Reproyectar una capa a otro sistema de coordenadas",
+  "keywords": "reproyectar reproyeccion cambiar src crs epsg sistema de referencia transformar utm itrf wgs84",
+  "text": "1. Vectorial › Herramientas de gestión de datos › Reproyectar capa (native:reprojectlayer).\n2. Elige la capa de entrada y el SRC de destino (por ejemplo EPSG:6372 para México en metros, o la UTM de tu zona).\n3. Guarda el resultado en un archivo.\nPara ráster: Ráster › Proyecciones › Combar (Reproyectar).\nOjo: «Establecer SRC de la capa» solo cambia la etiqueta, no transforma las coordenadas.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
+ },
+ {
+  "title": "Diferencia entre definir el SRC y reproyectar",
+  "keywords": "asignar src definir src establecer src etiqueta capa mal ubicada fuera de lugar",
+  "text": "• Definir/establecer el SRC (clic derecho › Capa SRC › Establecer SRC de la capa) solo le dice a QGIS en qué sistema ESTÁN las coordenadas; úsalo cuando el archivo no trae SRC o trae uno equivocado.\n• Reproyectar (Vectorial › Herramientas de gestión de datos › Reproyectar capa) TRANSFORMA las coordenadas a otro sistema y crea una capa nueva.\nSi una capa aparece en otro lugar del mundo, casi siempre el SRC asignado es incorrecto: corrígelo con «Establecer SRC».",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
+ },
+ {
+  "title": "Calculadora de campos: crear o actualizar un campo",
+  "keywords": "calculadora de campos campo calculado nuevo campo columna area longitud expresion actualizar",
+  "text": "1. Abre la tabla de atributos y pulsa la calculadora de campos (ábaco), o selecciona la capa y Ctrl+I.\n2. Elige «Crear un campo nuevo» (nombre, tipo: decimal, entero o texto) o «Actualizar campo existente».\n3. Escribe la expresión, por ejemplo $area / 1000000 para km² o $length para longitud (en las unidades del proyecto/elipsoide).\n4. Acepta y guarda la edición (lápiz).",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/attribute_table.html"
+ },
+ {
+  "title": "Calcular el área de polígonos en hectáreas o km²",
+  "keywords": "area superficie hectareas km2 metros cuadrados calcular area poligonos",
+  "text": "Con la calculadora de campos: crea un campo decimal con la expresión $area / 10000 (hectáreas) o $area / 1000000 (km²). $area usa el elipsoide del proyecto (Proyecto › Propiedades › General › Elipsoide). Si quieres el área plana en el SRC de la capa usa area($geometry). Asegúrate de estar en un SRC en metros, no en grados.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/expressions/functions_list.html"
+ },
+ {
+  "title": "Crear un buffer o área de influencia",
+  "keywords": "buffer bufer area de influencia zona de influencia distancia alrededor",
+  "text": "1. Vectorial › Herramientas de geoproceso › Buffer (native:buffer).\n2. Elige la capa y la distancia (en las unidades del SRC de la capa: si está en grados, reproyéctala antes a metros).\n3. Marca «Disolver resultado» si quieres un solo polígono.\n4. Ejecuta.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectorgeometry.html"
+ },
+ {
+  "title": "Recortar una capa vectorial con un polígono",
+  "keywords": "recortar clip cortar vectorial area de estudio mascara",
+  "text": "Vectorial › Herramientas de geoproceso › Cortar (native:clip): capa de entrada = la que quieres recortar, capa de superposición = el polígono del área de estudio. Ambas deben estar en el mismo SRC.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectoroverlay.html"
+ },
+ {
+  "title": "Recortar un ráster con un polígono o una extensión",
+  "keywords": "recortar raster cortar raster mascara mde dem clip raster",
+  "text": "Ráster › Extracción › Cortar ráster por capa de máscara (gdal:cliprasterbymasklayer). Elige el ráster, la capa de polígonos y marca «Hacer coincidir la extensión del ráster recortado con la extensión de la capa de máscara». Para un rectángulo usa «Cortar ráster por extensión».",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/gdal/rasterextraction.html"
+ },
+ {
+  "title": "Unir una tabla (CSV o Excel) a una capa",
+  "keywords": "unir tabla join csv excel atributos relacionar campo clave",
+  "text": "1. Carga la tabla (Capa › Añadir capa › Añadir capa de texto delimitado, o arrastra el .xlsx).\n2. Propiedades de la capa › Uniones › «+».\n3. Capa de unión = la tabla; campo de unión y campo de destino = la clave común (mismo tipo: texto con texto, número con número; cuidado con ceros a la izquierda).\n4. Acepta. La unión es virtual; para hacerla permanente exporta la capa (clic derecho › Exportar › Guardar objetos como).",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/vector_properties.html"
+ },
+ {
+  "title": "Unión espacial: pasar atributos según la ubicación",
+  "keywords": "union espacial join espacial atributos por localizacion en que municipio cae",
+  "text": "Vectorial › Herramientas de gestión de datos › Unir atributos por localización (native:joinattributesbylocation). Capa base = la que recibe los atributos; capa de unión = de donde vienen; elige el predicado (intersecta, contiene, dentro…). Para resúmenes (contar, sumar) usa «Unir atributos por localización (resumen)».",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectorgeneral.html"
+ },
+ {
+  "title": "Contar puntos dentro de polígonos",
+  "keywords": "contar puntos en poligonos cuantos puntos hay en cada",
+  "text": "Vectorial › Herramientas de análisis › Contar puntos en polígono (native:countpointsinpolygon). Crea una capa nueva con el campo NUMPOINTS.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectoranalysis.html"
+ },
+ {
+  "title": "Disolver polígonos por un atributo",
+  "keywords": "disolver dissolve unir poligonos fusionar por campo",
+  "text": "Vectorial › Herramientas de geoproceso › Disolver (native:dissolve). Si eliges uno o más campos, une los polígonos con el mismo valor; sin campos, todo queda en un solo polígono.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectorgeometry.html"
+ },
+ {
+  "title": "Simbología categorizada (colores por categoría)",
+  "keywords": "simbologia categorizada colores por categoria tipo clase estilo",
+  "text": "Propiedades de la capa › Simbología › arriba elige «Categorizado», el campo, la rampa de color y pulsa «Clasificar». Puedes cambiar el color o el nombre de cada categoría con doble clic.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/vector_properties.html"
+ },
+ {
+  "title": "Simbología graduada (mapa de coropletas)",
+  "keywords": "simbologia graduada coropletas rangos clases jenks cuantiles intervalos",
+  "text": "Propiedades de la capa › Simbología › «Graduado»: elige el campo numérico, la rampa, el modo (Rupturas naturales - Jenks, Cuantil, Intervalo igual…) y el número de clases; pulsa «Clasificar». Para tasas, divide el valor entre la población o el área con una expresión (ε).",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/vector_properties.html"
+ },
+ {
+  "title": "Poner etiquetas a una capa",
+  "keywords": "etiquetas rotulos labels nombres texto en el mapa poner nombres pongo nombres mostrar nombres rotular etiquetar nombre de cada",
+  "text": "Propiedades de la capa › Etiquetas › «Etiquetas sencillas», elige el campo o una expresión. En Texto ajusta fuente y tamaño; en Margen (buffer) agrega un contorno blanco para que se lean; en Ubicación decide la posición.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/style_library/label_settings.html"
+ },
+ {
+  "title": "Filtrar una capa (consulta de definición)",
+  "keywords": "filtrar filtro consulta mostrar solo subset definicion query",
+  "text": "Clic derecho en la capa › Filtrar… (o Propiedades › Fuente › Constructor de consultas). Escribe una condición, por ejemplo \"ESTADO\" = 'Jalisco' o \"POB\" > 100000. La capa solo mostrará esas entidades hasta que quites el filtro.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/vector_properties.html"
+ },
+ {
+  "title": "Seleccionar por atributos o por expresión",
+  "keywords": "seleccionar por expresion por atributos seleccion consulta",
+  "text": "Pulsa «Seleccionar objetos espaciales usando una expresión» (ε amarilla) o Ctrl+F3 en la tabla. Escribe la condición y pulsa «Seleccionar objetos espaciales». Para guardar la selección: clic derecho › Exportar › Guardar objetos seleccionados como.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/introduction/general_tools.html"
+ },
+ {
+  "title": "Seleccionar por localización",
+  "keywords": "seleccionar por localizacion ubicacion dentro de que tocan que intersectan",
+  "text": "Vectorial › Herramientas de investigación › Seleccionar por localización (native:selectbylocation): elige qué capa seleccionar, el predicado (intersecta, contiene, está dentro…) y la capa de comparación.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectorselection.html"
+ },
+ {
+  "title": "Crear un layout (composición de impresión) con leyenda, escala y norte",
+  "keywords": "layout composicion de impresion mapa para imprimir leyenda escala norte pdf diseño",
+  "text": "1. Proyecto › Nuevo diseño de impresión, ponle nombre.\n2. Agregar elemento › Añadir mapa y dibuja el rectángulo.\n3. Agrega leyenda, barra de escala, flecha de norte (Añadir imagen › Norte) y etiquetas para título y fuente.\n4. Tamaño de hoja: clic derecho en la hoja › Propiedades de la página.\n5. Diseño › Exportar como PDF o como imagen.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/print_composer/overview_composer.html"
+ },
+ {
+  "title": "Exportar el mapa a PDF o imagen",
+  "keywords": "exportar mapa pdf png jpg imagen imprimir guardar mapa",
+  "text": "Rápido: Proyecto › Importar/Exportar › Exportar mapa a imagen (o a PDF), con escala y resolución. Para un mapa con leyenda y escala usa un diseño de impresión (layout) y Diseño › Exportar como PDF.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/introduction/qgis_gui.html"
+ },
+ {
+  "title": "Guardar una capa en otro formato (shapefile, GeoPackage, KML, CSV)",
+  "keywords": "exportar capa guardar como shapefile geopackage kml csv excel convertir formato",
+  "text": "Clic derecho en la capa › Exportar › Guardar objetos como…: elige el formato (GeoPackage recomendado), el nombre del archivo y el SRC. Para CSV con coordenadas, en Opciones de capa pon GEOMETRY = AS_XY.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/managing_data_source/create_layers.html"
+ },
+ {
+  "title": "Cargar un CSV con coordenadas (puntos)",
+  "keywords": "csv coordenadas latitud longitud x y puntos cargar excel texto delimitado",
+  "text": "Capa › Añadir capa › Añadir capa de texto delimitado: elige el archivo, el delimitador, y en «Definición de geometría» marca Coordenadas de punto, el campo X (longitud) y Y (latitud) y el SRC (EPSG:4326 si son grados).",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/managing_data_source/opening_data.html"
+ },
+ {
+  "title": "Agregar un mapa base (OpenStreetMap, satélite)",
+  "keywords": "mapa base basemap openstreetmap google satelite xyz teselas",
+  "text": "En el panel Navegador abre «XYZ Tiles» y arrastra OpenStreetMap al mapa. Para agregar otros: clic derecho en XYZ Tiles › Nueva conexión y pega la URL del servicio (respeta sus términos de uso). También puedes instalar el complemento QuickMapServices.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/managing_data_source/opening_data.html"
+ },
+ {
+  "title": "Calcular pendiente, orientación o sombreado de un MDE",
+  "keywords": "pendiente slope orientacion aspect sombreado hillshade relieve mde dem",
+  "text": "Ráster › Análisis › Pendiente / Orientación / Sombreado (gdal:slope, gdal:aspect, gdal:hillshade), o en Processing «Análisis del terreno ráster». El MDE debe estar en un SRC en metros; si está en grados usa el factor de escala (111120) o reproyéctalo.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/gdal/rasteranalysis.html"
+ },
+ {
+  "title": "Generar curvas de nivel",
+  "keywords": "curvas de nivel contornos isolineas isohipsas mde",
+  "text": "Ráster › Extracción › Curvas de nivel (gdal:contour): elige el MDE, el intervalo (por ejemplo 20 m) y el nombre del campo de elevación.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/gdal/rasterextraction.html"
+ },
+ {
+  "title": "Calculadora ráster (álgebra de mapas, NDVI)",
+  "keywords": "calculadora raster algebra de mapas ndvi bandas expresion raster",
+  "text": "Ráster › Calculadora ráster: escribe la expresión con las bandas, por ejemplo NDVI = (\"b8@1\" - \"b4@1\") / (\"b8@1\" + \"b4@1\"). Define la extensión, el SRC y el archivo de salida.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_raster/raster_analysis.html"
+ },
+ {
+  "title": "Estadísticas zonales (promedio de un ráster por polígono)",
+  "keywords": "estadisticas zonales promedio raster por poligono media por municipio",
+  "text": "Processing › Análisis ráster › Estadísticas de zona (native:zonalstatisticsfb): capa de polígonos, ráster, banda y las estadísticas (media, mínimo, máximo…). Agrega los campos a una capa nueva.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/rasteranalysis.html"
+ },
+ {
+  "title": "Interpolar puntos (IDW, TIN)",
+  "keywords": "interpolar interpolacion idw tin superficie puntos",
+  "text": "Processing › Interpolación › Interpolación IDW (qgis:idwinterpolation) o TIN. Elige la capa de puntos y el campo con el valor, el tamaño de píxel y la extensión.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/interpolation.html"
+ },
+ {
+  "title": "Reparar geometrías inválidas",
+  "keywords": "reparar geometrias invalidas error geometria auto interseccion validar",
+  "text": "Vectorial › Herramientas de geometría › Reparar geometrías (native:fixgeometries). Para ver cuáles están mal: Vectorial › Herramientas de geometría › Comprobar validez.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/vectorgeometry.html"
+ },
+ {
+  "title": "Editar entidades (digitalizar)",
+  "keywords": "editar digitalizar dibujar poligono agregar entidad vertices modo edicion",
+  "text": "Selecciona la capa y activa la edición (lápiz). Usa «Añadir polígono/línea/punto», haz clic para cada vértice y clic derecho para terminar. La herramienta de vértices mueve o agrega vértices. Activa el autoensamblado (imán) para pegar a otras capas. Guarda con el disquete del modo edición.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/editing_geometry_attributes.html"
+ },
+ {
+  "title": "Crear una capa nueva vacía",
+  "keywords": "crear capa nueva capa vacia geopackage shapefile temporal",
+  "text": "Capa › Crear capa › Nueva capa GeoPackage (o Shapefile, o Capa temporal). Elige tipo de geometría, SRC y campos.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/managing_data_source/create_layers.html"
+ },
+ {
+  "title": "Medir distancias y áreas en el mapa",
+  "keywords": "medir distancia area regla herramienta de medida",
+  "text": "Ver › Medir › Medir línea (Ctrl+Shift+M) o Medir área (Ctrl+Shift+J). Haz clic en los puntos y clic derecho para terminar. Las medidas son elipsoidales según el proyecto.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/introduction/general_tools.html"
+ },
+ {
+  "title": "Modelador gráfico (ModelBuilder de QGIS)",
+  "keywords": "modelador grafico modelbuilder flujo de trabajo automatizar modelo",
+  "text": "Processing › Modelador gráfico: arrastra entradas (capas, números) y algoritmos, conéctalos y guarda el modelo (.model3). Aparece en la caja de herramientas en «Modelos».",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing/modeler.html"
+ },
+ {
+  "title": "Ejecutar un algoritmo por lotes",
+  "keywords": "proceso por lotes batch varias capas muchas capas",
+  "text": "En la ventana del algoritmo pulsa «Ejecutar como proceso por lotes»; agrega una fila por capa (puedes autollenar desde la carpeta) y ejecuta.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing/batch.html"
+ },
+ {
+  "title": "Consola de Python (PyQGIS)",
+  "keywords": "consola python pyqgis script codigo editor",
+  "text": "Complementos › Consola de Python (Ctrl+Alt+P). Con el botón «Mostrar editor» escribe y guarda scripts. Objetos útiles: iface, QgsProject.instance(), processing.run('native:buffer', {...}).",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/plugins/python_console.html"
+ },
+ {
+  "title": "Instalar complementos",
+  "keywords": "complementos plugins instalar administrar",
+  "text": "Complementos › Administrar e instalar complementos › Todos: busca por nombre y pulsa Instalar. Para instalar desde un .zip usa la pestaña «Instalar a partir de ZIP».",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/plugins/plugins.html"
+ },
+ {
+  "title": "Capas virtuales con SQL",
+  "keywords": "sql capa virtual consulta sql virtual layer select",
+  "text": "Capa › Añadir capa › Añadir/editar capa virtual: escribe una consulta SQL (SQLite/SpatiaLite) usando las capas del proyecto por su nombre, por ejemplo SELECT nombre, ST_Area(geometry) AS area FROM \"Municipios\". El resultado se actualiza si cambian las capas. Owen tiene un modo «Consulta SQL» que la arma por ti.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/managing_data_source/create_layers.html"
+ },
+ {
+  "title": "Mapa de calor",
+  "keywords": "mapa de calor heatmap densidad de puntos kernel",
+  "text": "Rápido: Propiedades de la capa de puntos › Simbología › «Mapa de calor» (radio y rampa). Como ráster: Processing › Interpolación › Mapa de calor (Estimación de densidad de núcleo).",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/vector_properties.html"
+ },
+ {
+  "title": "Cambiar el SRC del proyecto",
+  "keywords": "src del proyecto crs proyecto reproyeccion al vuelo",
+  "text": "Proyecto › Propiedades › SRC, o el botón de SRC abajo a la derecha. Las capas se reproyectan al vuelo para verse juntas, pero sus archivos no cambian.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
+ },
+ {
+  "title": "Vectorizar un ráster (ráster a polígonos)",
+  "keywords": "vectorizar raster a poligonos poligonizar convertir raster a vector",
+  "text": "Ráster › Conversión › Poligonizar (ráster a vectorial) (gdal:polygonize). Para clasificaciones con mucho ruido, primero aplica Ráster › Análisis › Tamizar (sieve). Owen puede vectorizar imágenes y cartas en PDF con IA en el modo Acciones.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/gdal/rasterconversion.html"
+ },
+ {
+  "title": "Tabla de atributos: ordenar, buscar y editar",
+  "keywords": "tabla de atributos ordenar buscar editar valores filas",
+  "text": "Clic derecho en la capa › Abrir tabla de atributos (F6). Clic en el encabezado para ordenar; el filtro de abajo a la izquierda muestra solo seleccionadas o filtradas; el lápiz activa la edición.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/attribute_table.html"
+ },
+ {
+  "title": "Guardar estilos y copiarlos a otra capa",
+  "keywords": "guardar estilo qml copiar estilo pegar estilo simbologia otra capa",
+  "text": "Clic derecho en la capa › Estilos › Copiar estilo, y en la otra capa › Estilos › Pegar estilo. Para guardarlo en archivo: Propiedades › Simbología › Estilo › Guardar estilo (.qml). En GeoPackage puedes guardarlo dentro del archivo como predeterminado.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/introduction/general_tools.html"
+ },
+ {
+  "title": "Atlas: un mapa por cada entidad",
+  "keywords": "atlas un mapa por municipio serie de mapas generar muchos mapas",
+  "text": "En el diseño de impresión: Atlas › Configuración del atlas, activa «Generar un atlas» y elige la capa de cobertura. En las propiedades del mapa marca «Controlado por el atlas». Exporta con Atlas › Exportar atlas como PDF.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/print_composer/create_output.html"
+ },
+ {
+  "title": "Cuadrícula de coordenadas en el layout",
+  "keywords": "cuadricula coordenadas grilla marco layout reticula",
+  "text": "Selecciona el mapa en el diseño de impresión › Propiedades del elemento › Cuadrículas › «+» › Modificar cuadrícula: elige SRC, intervalo, estilo de marco y anotaciones.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/print_composer/composer_items/composer_map.html"
+ },
+ {
+  "title": "Datum NAD27 a ITRF2008 en México",
+  "keywords": "nad27 itrf92 itrf2008 datum mexico inegi transformacion desplazamiento",
+  "text": "Las cartas antiguas del INEGI/SGM están en NAD27; las actuales en ITRF92 o ITRF2008 (para México ITRF2008 ≈ WGS84 al nivel de un metro). Para pasar de NAD27 a ITRF2008 reproyecta con la transformación de la rejilla oficial si está instalada; si no, el desplazamiento que trae la carta en su margen es la mejor aproximación. Owen lo hace solo al importar cartas en PDF.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
+ }
+]

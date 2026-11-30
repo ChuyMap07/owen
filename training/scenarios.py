@@ -72,7 +72,7 @@ LAYER_TEMPLATES = {
         "values": [p[0] for p in PAISES], "count": 258,
     },
     "rios": {
-        "names": ["Rios", "ríos", "Hidrografia", "rios_principales", "Red hidrografica"],
+        "names": ["Rios", "ríos", "Hidrografia", "rios_principales", "Red hidrografica", "Rios_INEGI_2020"],
         "geometry": "MultiLineString",
         "fields": {"name": ["NOMBRE", "NAME", "RIO"], "key": ["ID"], "length": ["LONG_KM", "LONGITUD"]},
         "values": RIOS, "count": 412,
@@ -85,7 +85,7 @@ LAYER_TEMPLATES = {
         "count": 1830,
     },
     "escuelas": {
-        "names": ["Escuelas", "escuelas", "Planteles educativos", "escuelas_2023"],
+        "names": ["Escuelas", "escuelas", "Planteles educativos", "escuelas_2023", "Escuelas primarias"],
         "geometry": "Point",
         "fields": {"name": ["NOMBRE", "NOM_ESC", "NOMBRE_CT"], "type": ["NIVEL", "TIPO"], "key": ["CCT", "CLAVE"]},
         "values": ESCUELAS, "count": 856,
@@ -112,10 +112,14 @@ LAYER_TEMPLATES.update({
             "geometry": "MultiPolygon", "fields": {"type": ["DESCRIPCIO", "TIP_INFO", "USO"], "key": ["CVE_UNION"]},
             "values": ["Agricultura de temporal", "Bosque de pino", "Pastizal inducido", "Selva baja caducifolia"],
             "count": 4200},
-    "localidades": {"names": ["Localidades", "localidades_rurales", "Localidades 2020"], "geometry": "Point",
+    "localidades": {"names": ["Localidades", "localidades_rurales", "Localidades 2020", "LOC_RUR_2020"], "geometry": "Point",
                     "fields": {"name": ["NOMGEO", "NOM_LOC"], "pop": ["POBTOT"], "key": ["CVEGEO"]},
                     "values": ["San Juan", "La Loma", "El Puente", "Santa Cruz"], "count": 850},
 })
+
+TABLES = [("poblacion_2020", ["POBTOT", "POBFEM", "POBMAS"]), ("censo_viviendas", ["VIVTOT", "TVIVHAB"]),
+          ("datos_coneval", ["POBREZA", "POBREZA_EX"]), ("indicadores.csv", ["IDH", "ESCOLARIDAD"]),
+          ("Hoja1", ["VALOR", "CATEGORIA"]), ("marginacion_2020", ["IM_2020", "GM_2020"])]
 
 GEOGRAPHIC = ["EPSG:4326", "EPSG:4326", "EPSG:6365"]
 PROJECTED = ["EPSG:6372", "EPSG:6372", "EPSG:32614", "EPSG:32613", "EPSG:3857"]
@@ -167,8 +171,46 @@ class Layer:
             self.name, self.id, self.geometry, self.crs, "visible" if self.visible else "oculta", self.count, fields)
 
 
+IMAGES = [("S2_2024", 12, 8, 4), ("Sentinel2_L2A", 12, 8, 4), ("sentinel_2_julio", 13, 8, 4),
+          ("Landsat8_OLI", 7, 5, 4), ("LC09_2023", 7, 5, 4), ("landsat9_mosaico", 11, 5, 4),
+          ("ortomosaico_multiespectral", 5, 5, 3), ("imagen_planet", 4, 4, 3)]  # (nombre, bandas, NIR, rojo)
+
+
+class TableLayer:
+    """Tabla sin geometría (CSV, Excel) con una clave en común con otra capa."""
+    kind = "tabla"
+    geometry = "NoGeometry"
+    geographic = False
+
+    def __init__(self, rng, key):
+        self.name, data = rng.choice(TABLES)
+        self.id = _layer_id(self.name, rng)
+        self.crs = "EPSG:4326"
+        self.key = key
+        self.fields = [(key, "String", "key")] + [(f, "Integer64" if rng.random() < 0.7 else "Real", "data")
+                                                   for f in data]
+        self.values = []
+        self.count = rng.choice([32, 2469, 570, 125])
+        self.visible = True
+
+    def field(self, role):
+        return next((n for n, _t, r in self.fields if r == role), None)
+
+    def string_fields(self):
+        return [n for n, t, _r in self.fields if t == "String"]
+
+    def numeric_fields(self):
+        return [n for n, t, _r in self.fields if t != "String"]
+
+    def describe(self):
+        fields = ", ".join("%s:%s" % (n, t) for n, t, _r in self.fields)
+        return "- %s [id=%s] vector/NoGeometry, SRC ?, visible, %d entidades, campos: %s" % (
+            self.name, self.id, self.count, fields)
+
+
 class RasterLayer:
     kind = "dem"
+    bands = 1
 
     def __init__(self, rng):
         self.name = rng.choice(["DEM", "MDE 15m", "Elevacion", "srtm_mexico", "CEM_3"])
@@ -182,7 +224,18 @@ class RasterLayer:
         self.geographic = False
 
     def describe(self):
-        return "- %s [id=%s] raster, SRC %s, %s" % (self.name, self.id, self.crs, "visible")
+        return "- %s [id=%s] raster, SRC %s, %s, %d banda%s" % (self.name, self.id, self.crs, "visible", self.bands,
+                                                                "" if self.bands == 1 else "s")
+
+
+class ImageLayer(RasterLayer):
+    """Imagen satelital multibanda (para NDVI y calculadora ráster)."""
+    kind = "image"
+
+    def __init__(self, rng):
+        RasterLayer.__init__(self, rng)
+        self.name, self.bands, self.nir, self.red = rng.choice(IMAGES)
+        self.id = _layer_id(self.name, rng)
 
 
 class Layout:
@@ -220,9 +273,10 @@ class Project:
                                "theme": None, "visible_layers": visible})
         if self.views:
             rng.choice(self.views)["active"] = True
+        self.designer = None  # (layout, elementos) si el chat está en el diseñador de un layout
 
     def vector(self, kind=None):
-        layers = [l for l in self.layers if isinstance(l, Layer)]
+        layers = [l for l in self.layers if isinstance(l, Layer)]  # las tablas no cuentan como capas de mapa
         if kind:
             layers = [l for l in layers if l.kind == kind]
         return layers
@@ -249,6 +303,10 @@ class Project:
             lines.append("Layouts:\n" + "\n".join(l.describe() for l in self.layouts))
         else:
             lines.append("Layouts: ninguno")
+        if self.designer:
+            from owen.core.designer import designer_context
+            lay, items = self.designer
+            lines.append(designer_context(lay.name, lay.w, lay.h, items))
         return "\n".join(lines)
 
 

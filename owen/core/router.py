@@ -1,0 +1,295 @@
+"""Selecciona qué herramientas mostrar al modelo según la petición (puro, sin QGIS).
+
+Un modelo pequeño se confunde con 90 herramientas detalladas y además no caben en su
+contexto. Por eso se describen en detalle sólo las de las categorías relevantes, y el resto
+aparece como índice de nombres; el modelo puede pedir detalles con describe_tools.
+"""
+
+from .text import COLORS, normalize
+
+CATEGORIES = {
+    "base": ["list_layers", "inspect_layer", "find_features", "sample_distinct_values", "zoom_to_features",
+             "describe_tools", "undo_last_change"],
+    "vista": ["zoom_to_features", "zoom_to_layer", "select_features", "set_layer_visibility", "list_map_views",
+              "rename_map_view", "set_map_view_scale", "zoom_full", "zoom_to_selection", "clear_selection",
+              "invert_selection", "zoom_to_coordinates"],
+    "estilo": ["color_features", "set_layer_color", "set_layer_style", "set_categorized_style",
+               "set_graduated_style", "set_labels", "set_layer_opacity", "set_raster_style", "list_color_ramps",
+               "auto_style", "set_heatmap_style", "set_proportional_symbols"],
+    "capas": ["rename_layer", "remove_layer", "add_layer_from_file", "add_basemap", "list_basemaps", "set_project_crs",
+              "select_by_location", "export_layer",
+              "set_project_title", "field_statistics", "set_layer_filter", "clear_layer_filter",
+              "extract_to_new_layer", "move_layer", "duplicate_layer", "add_csv_layer", "set_layer_crs",
+              "show_feature_count", "save_project", "export_map_image"],
+    "datos": ["count_features", "query_features", "summarize_by_field", "measure_features", "field_statistics",
+              "add_calculated_field", "join_table", "open_attribute_table", "sample_distinct_values"],
+    "raster": ["raster_statistics", "raster_calculator", "ndvi", "zonal_statistics", "sample_raster_values",
+               "set_raster_style", "clip_layer", "reproject_layer"],
+    "layout": ["list_layouts", "create_layout", "rename_layout", "duplicate_layout", "delete_layout",
+               "open_layout", "set_layout_page_size", "add_layout_guides", "list_layout_items", "add_layout_map",
+               "set_layout_map", "add_layout_label", "set_layout_label_text", "add_layout_legend",
+               "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
+               "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout"],
+    "geoproceso": ["buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
+                   "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
+                   "select_by_location"],
+    "terreno": ["hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
+                "set_raster_style"],
+    "geoia": ["geoai_status", "classify_image", "create_training_layer", "water_mask", "detect_change",
+              "weighted_overlay", "run_ai_model", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
+              "clip_layer", "raster_statistics"],
+    "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
+    "analisis": ["crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+                 "thematic_maps", "save_products", "run_processing", "search_algorithms"],
+    "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
+    "calidad": ["check_data_quality", "edit_fields", "run_processing", "inspect_layer"],
+    "flujo": ["save_as_model", "open_algorithm", "suggest_next_tools", "search_algorithms", "describe_algorithm"],
+    "sql": ["preview_sql", "create_virtual_layer", "list_db_connections", "db_tables", "preview_db_sql",
+            "create_query_layer"],
+    "geocodificar": ["geocode", "reverse_geocode", "find_nearby", "zoom_to_coordinates"],
+    "graficas": ["make_chart", "summarize_by_field", "export_layout", "add_layout_picture"],
+    "ayuda": ["search_help"],
+    "menus": ["list_app_actions", "run_app_action", "read_open_window", "fill_open_window", "describe_plugin"],
+    "codigo": ["run_pyqgis"],
+}
+
+KEYWORDS = {
+    "vista": ["acerca", "zoom", "selecciona", "seleccion", "oculta", "muestra", "ve a", "centra", "ubica", "visible",
+              "activa", "enciende", "prende", "apaga", "esconde", "desactiva", "llevame", "busca", "lienzo",
+              "vista de mapa", "vistas", "canvas", "deselecciona", "invierte", "seleccionad", "todo el mapa",
+              "extension completa", "vista completa", "ver todo", "coordenada", "latitud", "lat "],
+    "estilo": ["pinta", "color", "colorea", "estilo", "simbolo", "simbologia", "categoriz", "graduad", "rampa",
+               "transparen", "opacidad", "borde", "contorno", "relleno", "etiqueta", "rotul", "label", "grosor",
+               "coropleta", "clases", "jenks", "cuantil", "resalta", "dem", "raster", "hillshade", "nombres",
+               "completa", "toda la capa", "marca", "bonit", "diseno", "que se vea", "lind", "profesional",
+               "mapa de calor", "heatmap", "proporcional", "burbuja", "tamano segun"],
+    "capas": ["renombra", "nombre", "llama", "elimina la capa", "quita la capa", "borra la capa", "carga",
+              "agrega la capa", "anade la capa", "abre el archivo", "shp", "gpkg", "geojson", "tif", "src", "crs",
+              "proyeccion", "epsg", "sistema de referencia", "mapa base", "openstreetmap", "satelit",
+              "estadistic", "promedio", "suma", "total", "maximo", "minimo", "filtra", "filtro", "capa nueva",
+              "nueva capa", "crea una capa", "creame una capa", "capa solo", "capa aparte", "una capa con",
+              "titulo del proyecto", "solo", "unicamente", "coordenadas", "utm", "wgs", "itrf", "mercator",
+              "quick", "qms", "mapa mundial", "carga", "osm", "google", "dentro de", "que tocan", "que cruzan",
+              "guarda", "exporta la capa", "shapefile", "geopackage", "kml", "csv", "excel", "archivo",
+              "duplica", "copia de", "sube", "baja la", "encima", "debajo", "al fondo", "hasta arriba", "hasta abajo",
+              "al frente", "orden de", "proyecto", "captura", "imagen del mapa", "conteo", "txt", "delimitado",
+              "define el src", "asigna el src", "sin src", "sin proyeccion"],
+    "datos": ["cuant", "cuales", "cual es", "mayor", "menor", "mas grande", "mas pequen", "mas larg", "mas cort",
+              "mas poblad", "mas alt", "mas baj", "primeros", "ranking", "ordena", "por tipo", "por cada",
+              "por estado", "por municipio", "resumen", "tabla", "atributos", "superficie", "mide", "medir",
+              "hectarea", "km2", "kilometros", "perimetro", "longitud", "campo nuevo", "nuevo campo",
+              "campo calculado", "calculadora de campos", "un campo", "columna", "une la tabla", "unir tabla",
+              "join", "densidad de poblacion", "promedio", "suma", "total", "estadistic", "que valor", "lista los",
+              "listame", "dime los", "dime cual"],
+    "raster": ["raster", " dem", "mde", "altitud", "elevacion", "altura", "ndvi", "banda", "infrarrojo", "landsat",
+               "sentinel", "zonal", "pixel", "calculadora raster", "msnm", "imagen satelital", "pendiente media",
+               "valor del raster"],
+    "layout": ["layout", "diseno", "composicion", "hoja", "pagina", "leyenda", "escala grafica",
+               "barra de escala", "norte", "titulo", "imprimi", "pdf", "png", "jpg", "exporta", "guia", "marco",
+               "cuadricula", "grid", "logo", "imagen", "carta", "oficio", "a4", "a3", "plano", "lamina",
+               "flecha", "rosa de los vientos", "subtitulo", "fuente:", "elementos del", "reticula", "forma",
+               "figura", "rectangulo", "recuadro", "circulo", "elipse", "triangulo", "ovalo", "cuadro"],
+    "procesos": ["buffer", "area de influencia", "recorta", "clip", "interseccion", "union", "une ", "disuelve",
+                 "disolver", "centroide", "reproyecta", "distancia", "calcula", "calculo", "campo calculado",
+                 "cuenta", "contar", "poligono", "voronoi", "densidad", "ndvi", "pendiente", "slope", "sombreado",
+                 "interpol", "geoproceso", "algoritmo", "processing", "convierte", "vectoriza", "rasteriza",
+                 "simplifica", "suaviza", "fusiona", "combina", "extrae", "ubicacion", "dentro de", "cerca de",
+                 "a menos de", "intersect", "punto", "lineas", "red", "ruta", "isocrona", "heatmap", "calor",
+                 "teselas", "malla", "grilla", "hexagon", "join", "unir", "spatial", "espacial", "area", "longitud",
+                 "repara", "corrig", "geometr", "invalid", "envolvente", "convex", "aleatori", "centro de cada",
+                 "bufer", "centroide"],
+    "analisis": ["cuenca", "drenaje", "uso de suelo", "vegetacion", "localidades", "proxim", "cercan", "tematic",
+                 "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
+                 "estadisticas de uso", "hidrograf", "flujo de trabajo"],
+    "codigo": ["codigo", "python", "pyqgis", "script"],
+    "sql": ["sql", "capa virtual", "consulta sql", "select ", "virtual layer", "postgis", "postgres", "base de datos",
+            "geopackage", "conexion", "tabla de la base", "query layer", "capa de consulta", "esquema"],
+    "geocodificar": ["direccion", "domicilio", "calle ", "avenida", "av.", "colonia", "codigo postal", "geocodif",
+                     "ubica la direccion", "donde queda", "que hay en", "que direccion", "cerca de aqui",
+                     "cercanos", "cercanas", "mas cercan", "a la redonda", "alrededor", "hospitales", "farmacias",
+                     "gasolineras", "bancos", "restaurantes", "supermercados", "hoteles", "paradas", "openstreetmap",
+                     "nominatim", "lugares cerca"],
+    "graficas": ["grafica", "grafico", "graficame", "chart", "barras", "pastel", "pay", "histograma",
+                 "dispersion", "diagrama de", "plot"],
+    "proyecto": ["revisa el proyecto", "revisa mi proyecto", "analiza el proyecto", "analiza mi mapa", "revisa el mapa",
+                 "lento", "tarda en dibujar", "problemas del mapa", "problemas del proyecto", "capas rotas",
+                 "empaqueta", "empaquetar", "paquete", "compartir el proyecto", "comparte el proyecto",
+                 "llevar el proyecto", "mandar el proyecto", "zip del proyecto", "comprime el proyecto"],
+    "calidad": ["calidad", "invalid", "duplicad", "topolog", "traslap", "encima", "astilla", "nulos", "vacios",
+                "revisa la capa", "revisa los datos", "errores en la capa", "agrega un campo", "agrega el campo",
+                "renombra el campo", "renombra la columna", "borra el campo", "elimina el campo", "quita el campo",
+                "esquema", "columnas"],
+    "menus": ["complemento", "plugin", "menu", "boton", "abre el", "abre la", "abre los", "abreme", "abrir el",
+              "lanza", "ventana", "dialogo", "cuadro de dialogo", "llena", "rellena", "formulario", "barra de "
+              "herramientas", "que complementos", "para que sirve el"],
+    "flujo": ["modelo", "modelador", "flujo", "guarda los pasos", "guarda el proceso", "automatiza",
+              "abre la herramienta", "abre el algoritmo", "abre la ventana", "ventana de", "que sigue",
+              "siguiente paso", "que hago despues", "que mas puedo hacer"],
+    "ayuda": ["como se", "como hago", "como puedo", "donde esta", "que es ", "para que sirve", "ayuda",
+              "manual", "documentacion", "tutorial", "explicame"],
+    "geoproceso": ["buffer", "bufer", "area de influencia", "zona de influencia", "alrededor de", "recorta", "recorte",
+                   "clip", "corta ", "disuelve", "disolver", "disolucion", "intersect", "diferencia", "quita de",
+                   "quita lo que", "fuera de", "junta", "fusiona", "combina", "une las capas", "reproyect",
+                   "transforma a", "pasa a utm", "a utm", "epsg", "centroide", "centro de cada", "punto dentro",
+                   "en cada", "por cada", "cuantas hay en", "cuantos hay en", "union espacial", "join espacial",
+                   "une los atributos", "donde cae", "en que municipio", "en que estado", "a cada"],
+    "geoia": [".pdf", "carta geologica", "pdf", "vectoriza", "vectorizar", "digitaliza", "a vector", "a poligonos", "escaneado", "escaneada", "con ia", "la ia", "de ia", "usando ia", "una ia", "ia geoespacial", "inteligencia artificial", "geoia", "geoai", "aprendizaje", "machine learning",
+              "deep learning", "modelo preentrenado", "modelo entrenado", "red neuronal", "onnx", "clasifica la imagen",
+              "clasifica el raster", "clasificacion supervisada", "clasificacion de cobertura", "cobertura de suelo",
+              "cobertura del suelo", "uso de suelo", "manglar", "muestras", "entrenamiento", "random forest",
+              "agua", "inundac", "inundad", "cuerpos de agua", "ndwi", "sar", "radar", "sentinel-1", "cambio",
+              "cambios", "antes y despues", "susceptib", "deslizamiento", "deslave", "remocion en masa",
+              "multicriterio", "ponderad", "aptitud", "riesgo", "detecta", "detectar", "deteccion", "segmenta",
+              "arboles", "copas", "autos", "carros", "aviones", "barcos", "edificios", "huellas", "techos",
+              "caminos", "onnxruntime", "instala", "descarga el modelo", "sam ", "segment anything"],
+    "terreno": ["pendiente", "slope", "sombread", "hillshade", "relieve", "orientacion", "aspect", "laderas",
+                "curvas de nivel", "curvas cada", "isolinea", "isohipsa", "contorno", " mde", "dem", "modelo digital",
+                "modelo de elevacion", "terreno", "topograf", "altimetr"],
+}
+
+# Palabras clave en inglés, portugués y francés (sin acentos, como las deja normalize).
+KEYWORDS_I18N = {
+    "vista": ["zoom to", "zoom in", "zoom out", "select ", "selection", "hide", "show ", "center on", "centre sur",
+              "go to", "turn on", "turn off", "visible", "map view", "full extent", "coordinate", "latitude",
+              "seleciona", "selecao", "esconde", "mostra", "centraliza", "liga a", "desliga", "extensao total",
+              "selectionne", "selection", "masque", "affiche", "centre la", "emprise", "coordonnee", "vue de carte"],
+    "estilo": ["paint", "colour", "color ", "style", "symbol", "categoriz", "graduated", "ramp", "transparen",
+               "opacity", "outline", "fill", "label", "choropleth", "classes", "highlight", "pretty", "nicer",
+               "heat map", "heatmap", "proportional", "pinte", "colore", "estilo", "simbolog", "rotulo", "rotule",
+               "opacidade", "mapa de calor", "peins", "colorie", "symbolog", "etiquet", "opacite", "carte de chaleur",
+               "contour", "remplissage", "joli", "green", "blue", "yellow", "vert ", "bleu", "jaune", "rouge",
+               "vermelho", "amarelo", "azul"],
+    "capas": ["rename", "remove the layer", "delete the layer", "load ", "add the layer", "open the file", "crs",
+              "projection", "epsg", "basemap", "base map", "satellite", "filter", "new layer", "save", "export",
+              "duplicate", "move the layer", "to the top", "to the bottom", "project title", "renomeie", "renomeia",
+              "remova a camada", "carregue", "carrega", "nova camada", "salve", "salva", "exporte", "mapa base",
+              "filtre", "filtro", "duplique", "renomme", "supprime la couche", "retire la couche", "charge",
+              "nouvelle couche", "enregistre", "exporte", "fond de carte", "filtre", "duplique", "scr", "src"],
+    "datos": ["how many", "how much", "which ", "largest", "smallest", "biggest", "highest", "lowest", "most populated",
+              "top ", "rank", "sort", "summary", "summarize", "table", "attribute", "area", "measure", "hectare",
+              "perimeter", "length", "new field", "calculated field", "field calculator", "column", "join",
+              "average", "mean", "total", "statistic", "quant", "quais", "qual e", "maior", "menor", "mais popul",
+              "resuma", "resumo", "tabela", "atribut", "meca", "medir", "comprimento", "campo novo", "novo campo",
+              "media", "estatistic", "combien", "quel", "quelle", "plus grand", "plus petit", "plus peupl",
+              "resume", "attributaire", "superficie", "mesure", "longueur", "nouveau champ", "champ calcule",
+              "moyenne", "statistique"],
+    "raster": ["raster", "dem", "elevation", "altitude", "ndvi", "band", "infrared", "landsat", "sentinel", "zonal",
+               "pixel", "raster calculator", "mde", "elevacao", "banda", "infravermelho", "mnt", "bande",
+               "infrarouge", "calculatrice raster"],
+    "layout": ["layout", "print", "page", "legend", "scale bar", "north arrow", "title", "pdf", "png", "export",
+               "guides", "grid", "logo", "letter size", "landscape", "portrait", "a4", "a3", "frame", "shape",
+               "rectangle", "circle", "legenda", "barra de escala", "seta", "titulo", "folha", "paisagem", "retrato",
+               "imprim", "mise en page", "legende", "barre d'echelle", "fleche", "titre", "feuille", "paysage",
+               "reperes", "quadrillage", "cadre"],
+    "procesos": ["buffer", "clip", "intersect", "union", "dissolve", "centroid", "reproject", "distance", "calculate",
+                 "count", "polygon", "voronoi", "density", "slope", "interpolat", "geoprocess", "algorithm",
+                 "processing", "convert", "vectoriz", "rasteriz", "simplif", "smooth", "merge", "extract",
+                 "within", "near", "repair", "fix geometr", "convex hull", "random", "recorte", "interseca",
+                 "dissolva", "centroide", "reproje", "calcule", "conte", "poligono", "algoritmo", "processamento",
+                 "converta", "simplifique", "junte", "extraia", "tampon", "decoupe", "intersection", "fusionne",
+                 "centroide", "reprojet", "calcule", "compte", "polygone", "traitement", "algorithme", "convertis",
+                 "simplifie", "extrais"],
+    "analisis": ["basin", "watershed", "drainage", "land use", "vegetation", "nearest", "thematic", "folder",
+                 "products", "organize", "groups", "workflow", "bacia", "drenagem", "uso do solo", "vegetacao",
+                 "tematic", "pasta", "organize", "bassin", "occupation du sol", "thematique", "dossier", "organise"],
+    "codigo": ["code", "python", "pyqgis", "script", "codigo"],
+    "sql": ["sql", "virtual layer", "query", "postgis", "postgres", "database", "geopackage", "connection", "schema",
+            "camada virtual", "consulta", "banco de dados", "conexao", "couche virtuelle", "requete",
+            "base de donnees", "connexion"],
+    "geocodificar": ["address", "street", "avenue", "zip code", "postal code", "geocod", "where is", "what is at",
+                     "nearby", "closest", "around", "hospitals", "pharmacies", "gas stations", "restaurants",
+                     "hotels", "endereco", "rua ", "proximo", "perto de", "hospitais", "farmacias", "adresse",
+                     "rue ", "pres de", "a proximite", "hopitaux", "pharmacies"],
+    "graficas": ["chart", "graph", "plot", "bar chart", "pie", "histogram", "scatter", "grafico", "histograma",
+                 "dispersao", "graphique", "diagramme", "camembert", "histogramme", "nuage de points"],
+    "proyecto": ["review the project", "check the project", "check my project", "analyze the project", "slow",
+                 "broken layers", "package", "zip the project", "share the project", "revise o projeto",
+                 "analise o projeto", "lento", "empacot", "compartilhar o projeto", "verifie le projet",
+                 "analyse le projet", "lent", "empaquet", "partager le projet"],
+    "calidad": ["quality", "invalid", "duplicate", "topolog", "overlap", "sliver", "null", "empty", "check the layer",
+                "check the data", "add a field", "rename the field", "delete the field", "remove the field",
+                "columns", "qualidade", "invalid", "duplicad", "sobrepost", "nulos", "vazios", "revise a camada",
+                "adicione um campo", "renomeie o campo", "apague o campo", "qualite", "invalide", "doublon",
+                "chevauch", "nulles", "vides", "ajoute un champ", "renomme le champ", "supprime le champ"],
+    "menus": ["plugin", "menu", "button", "open the", "launch", "window", "dialog", "fill in", "form", "toolbar",
+              "complemento", "botao", "abra o", "abra a", "janela", "preencha", "formulario", "barra de ferramentas",
+              "extension", "bouton", "ouvre le", "ouvre la", "fenetre", "remplis", "formulaire", "barre d'outils"],
+    "flujo": ["model", "modeler", "workflow", "save the steps", "automate", "open the tool", "open the algorithm",
+              "what next", "next step", "modelo", "modelador", "fluxo", "automatiz", "proximo passo", "o que segue",
+              "modele", "modeleur", "flux", "automatis", "etape suivante", "et ensuite"],
+    "ayuda": ["how do i", "how to", "how can i", "where is", "what is ", "what does", "help", "manual",
+              "documentation", "tutorial", "explain", "como faco", "como posso", "onde fica", "o que e ", "ajuda",
+              "explique", "comment ", "ou est", "qu'est-ce", "a quoi sert", "aide", "explique"],
+    "geoproceso": ["buffer", "clip", "dissolve", "intersect", "difference", "merge", "reproject", "to utm",
+                   "centroid", "points in polygon", "spatial join", "in each", "for each", "recorte", "dissolva",
+                   "diferenca", "junte", "reproje", "centroide", "uniao espacial", "em cada", "tampon", "decoupe",
+                   "fusionne", "difference", "reprojet", "jointure spatiale", "dans chaque"],
+    "geoia": ["pdf", "vectoriz", "digitiz", "scanned", "with ai", "artificial intelligence", "geoai", "machine learning",
+              "deep learning", "pretrained", "neural", "onnx", "classify the image", "supervised classification",
+              "land cover", "mangrove", "samples", "training", "random forest", "water", "flood", "ndwi", "sar",
+              "radar", "change detection", "before and after", "susceptib", "landslide", "multicriteria",
+              "weighted", "suitability", "risk", "detect", "segment", "trees", "cars", "planes", "ships", "boats",
+              "buildings", "footprints", "roofs", "roads", "com ia", "inteligencia artificial", "classifique a imagem",
+              "cobertura do solo", "manguezal", "amostras", "agua", "inundac", "deslizamento", "detecte", "arvores",
+              "carros", "avioes", "navios", "edificios", "estradas", "avec l'ia", "intelligence artificielle",
+              "classe l'image", "classification supervisee", "occupation du sol", "echantillons", "eau ",
+              "inondation", "glissement", "detecte", "arbres", "voitures", "avions", "navires", "batiments",
+              "routes"],
+    "terreno": ["slope", "hillshade", "relief", "aspect", "contour", "dem", "terrain", "topograph", "elevation model",
+                "declividade", "sombreamento", "curvas de nivel", "pente", "ombrage", "courbes de niveau",
+                "exposition", "mnt"],
+}
+for _cat, _words in KEYWORDS_I18N.items():
+    KEYWORDS.setdefault(_cat, [])
+    KEYWORDS[_cat].extend(w for w in _words if w not in KEYWORDS[_cat])
+
+DEFAULT_CATEGORIES = ("vista", "estilo", "capas")
+
+
+_COLOR_WORDS = [c for c in COLORS if len(c) > 3]
+
+
+def categories_for(request):
+    n = normalize(request)
+    found = [cat for cat, words in KEYWORDS.items() if any(w in n for w in words)]
+    if "estilo" not in found and any(c in n for c in _COLOR_WORDS):
+        found.append("estilo")
+    return found or list(DEFAULT_CATEGORIES)
+
+
+def select_tools(request, available, code_enabled=False, designer=False, wide=False):
+    """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles.
+
+    En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
+    «agranda» o «cambia el texto» se refieren al layout aunque la frase no lo diga.
+    """
+    cats = ["base"] + (["layout"] if designer else []) + categories_for(request)
+    if wide:   # razonamiento Mejorado/Complejo: también las categorías vecinas (peticiones de varios pasos)
+        cats += [c for c in ("datos", "capas", "geoproceso", "procesos", "estilo") if c not in cats]
+    if code_enabled:
+        cats.append("codigo")
+    chosen = []
+    for cat in cats:
+        for name in CATEGORIES.get(cat, []):
+            if name in available and name not in chosen:
+                chosen.append(name)
+    # Herramientas nuevas sin categoría: siempre detalladas.
+    known = {n for names in CATEGORIES.values() for n in names}
+    chosen += [n for n in available if n not in known and n not in chosen]
+    if not code_enabled:
+        chosen = [n for n in chosen if n != "run_pyqgis"]
+    rest = [n for n in available if n not in chosen and (code_enabled or n != "run_pyqgis")]
+    return chosen, rest
+
+
+def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False):
+    from .designer import in_designer
+    names = registry.names() if available is None else [n for n in registry.names() if n in set(available)]
+    if available is not None and len(names) <= 14:   # modos con pocas herramientas: todas en detalle
+        return registry.describe_some(names)
+    chosen, rest = select_tools(request, names, code_enabled, designer=in_designer(context), wide=wide)
+    text = registry.describe_some(chosen)
+    if rest:
+        text += ("\nOTRAS HERRAMIENTAS (pide sus parámetros con describe_tools antes de usarlas): "
+                 + ", ".join(rest))
+    return text

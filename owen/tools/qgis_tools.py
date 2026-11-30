@@ -1,0 +1,479 @@
+"""Herramientas QGIS tipadas. Se ejecutan SIEMPRE en el hilo principal de QGIS."""
+
+from qgis.core import (
+    QgsCoordinateTransform,
+    QgsExpression,
+    QgsFeatureRequest,
+    QgsProject,
+    QgsRuleBasedRenderer,
+    QgsSymbol,
+    QgsVectorLayer,
+)
+from qgis.PyQt.QtGui import QColor
+
+from ..core.text import normalize, parse_color, rank_candidates, similarity
+from .registry import RISK_EDIT, RISK_READ, RISK_VIEW, Param, ToolError, ToolRegistry
+
+MAX_SCAN_FEATURES = 100000   # por capa, para búsquedas de valores
+MAX_DISTINCT = 50
+
+
+
+def _flag(name):
+    """Compatibilidad de enums entre versiones de QGIS."""
+    try:
+        from qgis.core import Qgis
+        return getattr(Qgis.FeatureRequestFlag, name)
+    except (ImportError, AttributeError):
+        return getattr(QgsFeatureRequest, name)
+
+
+def _is_vector(layer):
+    return isinstance(layer, QgsVectorLayer)
+
+
+def _layer_type(layer):
+    if _is_vector(layer):
+        try:
+            from qgis.core import QgsWkbTypes
+            return "vector/" + QgsWkbTypes.displayString(layer.wkbType())
+        except Exception:  # noqa: BLE001
+            return "vector"
+    from qgis.core import QgsRasterLayer
+    return "raster" if isinstance(layer, QgsRasterLayer) else "otro"
+
+
+class QgisTools:
+    """Implementa las herramientas y guarda el historial para deshacer."""
+
+    def __init__(self, iface):
+        self.iface = iface
+        self._undo = []  # [(descripción, función de restauración)]
+        self.result_ids = set()  # capas creadas por Owen (resultados)
+        from .view_tools import CanvasTracker
+        self.canvases = CanvasTracker(iface)
+        self.registry = ToolRegistry()
+        self._register()
+        from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
+                       layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
+                       workflow_tools, geocode_tools, chart_tools, db_tools, app_tools)
+        for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, analysis_tools,
+                       data_tools, raster_tools, geo_tools, geoai_tools, symbol_tools, code_tool, assist_tools,
+                       workflow_tools, geocode_tools, chart_tools, db_tools, app_tools):
+            module.register(self)
+
+        @self.registry.tool("describe_tools",
+                            "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
+                            [Param("names", "array", "nombres de herramientas")])
+        def describe_tools(names):
+            out = {}
+            for n in names:
+                try:
+                    out[n] = self.registry.get(n).describe()
+                except ToolError as exc:
+                    out[n] = str(exc)
+            return out
+
+    # ---------------------------------------------------------------- helpers
+    @property
+    def project(self):
+        return QgsProject.instance()
+
+    ACTIVE_REFS = ("activa", "capa activa", "la capa activa", "mi capa", "esta capa", "la capa", "capa actual",
+                   "la capa seleccionada", "capa de este lienzo", "la capa de este lienzo", "este lienzo")
+
+    def resolve_layer(self, ref, vector=False):
+        if normalize(ref) in self.ACTIVE_REFS:
+            active = self.iface.activeLayer()
+            if active is None:
+                raise ToolError("No hay una capa activa: selecciónala en el panel de capas o dime su nombre.")
+            if vector and not _is_vector(active):
+                raise ToolError("La capa activa '%s' no es vectorial." % active.name())
+            return active
+        layers = list(self.project.mapLayers().values())
+        if vector:
+            layers = [l for l in layers if _is_vector(l)]
+        by_id = self.project.mapLayer(ref)
+        if by_id is not None and by_id in layers:
+            return by_id
+        exact = [l for l in layers if normalize(l.name()) == normalize(ref)]
+        if len(exact) == 1:
+            return exact[0]
+        if len(exact) > 1:
+            raise ToolError("Varias capas se llaman '%s': %s. Usa el id."
+                            % (ref, ", ".join("%s (%s)" % (l.name(), l.id()) for l in exact)))
+        from ..core.text import best_layer
+        name, _score = best_layer(ref, [l.name() for l in layers])
+        if name is not None:
+            same = [l for l in layers if l.name() == name]
+            if len(same) == 1:
+                return same[0]
+        ranked = rank_candidates(ref, [l.name() for l in layers], threshold=0.7, limit=5)
+        if len(ranked) == 1 or (ranked and ranked[0][1] - ranked[1][1] >= 0.15):
+            return next(l for l in layers if l.name() == ranked[0][0])
+        hint = (" ¿Quisiste decir: %s?" % ", ".join(n for n, _ in ranked)) if ranked else ""
+        raise ToolError("No encontré la capa%s '%s'.%s" % (" vectorial" if vector else "", ref, hint))
+
+    def _field(self, layer, name):
+        names = layer.fields().names()
+        if name in names:
+            return name
+        for n in names:
+            if normalize(n) == normalize(name):
+                return n
+        raise ToolError("La capa '%s' no tiene el campo '%s'. Campos: %s"
+                        % (layer.name(), name, ", ".join(names[:40])))
+
+    def build_expression(self, layer, field=None, values=None, expression=None):
+        if expression:
+            expr = QgsExpression(expression)
+            if expr.hasParserError():
+                raise ToolError("Expresión inválida: %s" % expr.parserErrorString())
+            missing = [c for c in expr.referencedColumns()
+                       if c not in layer.fields().names() and c != QgsFeatureRequest.ALL_ATTRIBUTES]
+            if missing:
+                raise ToolError("La expresión usa campos inexistentes: %s" % ", ".join(missing))
+            return expression
+        if not field or not values:
+            raise ToolError("Indica 'expression' o bien 'field' y 'values'.")
+        field = self._field(layer, field)
+        col = QgsExpression.quotedColumnRef(field)
+        vals = ", ".join(QgsExpression.quotedValue(v) for v in values)
+        return "%s IN (%s)" % (col, vals) if len(values) > 1 else "%s = %s" % (col, vals)
+
+    def _feature_ids(self, layer, expression, limit=None):
+        req = QgsFeatureRequest().setFilterExpression(expression)
+        req.setFlags(_flag("NoGeometry"))
+        req.setNoAttributes()
+        ids = []
+        for f in layer.getFeatures(req):
+            ids.append(f.id())
+            if limit and len(ids) >= limit:
+                break
+        return ids
+
+    def _refresh(self, layer):
+        layer.triggerRepaint()
+        try:
+            self.iface.layerTreeView().refreshLayerSymbology(layer.id())
+        except Exception:  # noqa: BLE001
+            pass
+
+    def active_canvas(self):
+        return self.canvases.active()
+
+    def _canvas_extent_for(self, layer, rect):
+        canvas = self.active_canvas()
+        xform = QgsCoordinateTransform(layer.crs(), canvas.mapSettings().destinationCrs(), self.project)
+        rect = xform.transformBoundingBox(rect)
+        if rect.width() == 0 and rect.height() == 0:
+            rect.grow(max(canvas.extent().width() / 50.0, 1e-6))
+        else:
+            rect.scale(1.1)
+        canvas.setExtent(rect)
+        canvas.refresh()
+
+    # ---------------------------------------------------------- contexto
+    def project_context(self, max_layers=30, max_fields=25):
+        lines = []
+        canvas = self.active_canvas()
+        lines.append("SRC del mapa: %s" % canvas.mapSettings().destinationCrs().authid())
+        from .view_tools import views_context
+        views = views_context(self.canvases)
+        if views and len(self.canvases.canvases()) > 1:
+            lines.append(views)
+        active = self.iface.activeLayer()
+        if active:
+            lines.append("Capa activa: %s [id=%s]" % (active.name(), active.id()))
+        layers = list(self.project.mapLayers().values())
+        if not layers:
+            lines.append("El proyecto no tiene capas.")
+        root = self.project.layerTreeRoot()
+        for layer in layers[:max_layers]:
+            node = root.findLayer(layer.id())
+            vis = "visible" if node and node.isVisible() else "oculta"
+            desc = "- %s [id=%s] %s, SRC %s, %s" % (layer.name(), layer.id(), _layer_type(layer),
+                                                   layer.crs().authid() or "?", vis)
+            if _is_vector(layer):
+                fields = ["%s:%s" % (f.name(), f.typeName()) for f in layer.fields()]
+                more = " (+%d)" % (len(fields) - max_fields) if len(fields) > max_fields else ""
+                desc += ", %s entidades, campos: %s%s" % (layer.featureCount(),
+                                                          ", ".join(fields[:max_fields]), more)
+                if layer.selectedFeatureCount():
+                    desc += ", %d seleccionadas" % layer.selectedFeatureCount()
+                if layer.subsetString():
+                    desc += ", filtro: %s" % layer.subsetString()
+            else:
+                try:
+                    bands = layer.bandCount()
+                    desc += ", %d banda%s" % (bands, "" if bands == 1 else "s")
+                except Exception:  # noqa: BLE001 - capas sin bandas (teselas vectoriales, malla…)
+                    pass
+            lines.append(desc)
+        if len(layers) > max_layers:
+            lines.append("... y %d capas más (usa list_layers)." % (len(layers) - max_layers))
+        try:
+            from .layout_tools import layouts_context
+            layouts = layouts_context()
+            lines.append("Layouts:\n" + layouts if layouts else "Layouts: ninguno")
+        except Exception:  # noqa: BLE001
+            pass
+        return "\n".join(lines)
+
+    # ---------------------------------------------------------- herramientas
+    def _register(self):
+        reg = self.registry
+        target = [
+            Param("layer", "string", "nombre o id de la capa vectorial"),
+            Param("field", "string", "campo a comparar", required=False),
+            Param("values", "array", "valores exactos del campo", required=False),
+            Param("expression", "string", "expresión QGIS alternativa a field/values", required=False),
+        ]
+
+        @reg.tool("list_layers", "Lista las capas del proyecto con tipo, SRC y visibilidad.")
+        def list_layers():
+            root = self.project.layerTreeRoot()
+            out = []
+            for l in self.project.mapLayers().values():
+                node = root.findLayer(l.id())
+                item = {"name": l.name(), "id": l.id(), "type": _layer_type(l),
+                        "crs": l.crs().authid(), "visible": bool(node and node.isVisible()),
+                        "source_provider": l.providerType()}
+                if _is_vector(l):
+                    item["features"] = l.featureCount()
+                out.append(item)
+            return {"layers": out}
+
+        @reg.tool("inspect_layer", "Campos, tipos, número de entidades, extensión y SRC de una capa.",
+                  [Param("layer", "string", "nombre o id de la capa")])
+        def inspect_layer(layer):
+            lyr = self.resolve_layer(layer)
+            ext = lyr.extent()
+            info = {"name": lyr.name(), "id": lyr.id(), "type": _layer_type(lyr),
+                    "crs": lyr.crs().authid(), "crs_units_geographic": lyr.crs().isGeographic(),
+                    "extent": [round(ext.xMinimum(), 6), round(ext.yMinimum(), 6),
+                               round(ext.xMaximum(), 6), round(ext.yMaximum(), 6)]}
+            if _is_vector(lyr):
+                info["features"] = lyr.featureCount()
+                info["fields"] = [{"name": f.name(), "type": f.typeName()} for f in lyr.fields()]
+                info["filter"] = lyr.subsetString()
+            else:
+                info["bands"] = getattr(lyr, "bandCount", lambda: None)()
+            return info
+
+        @reg.tool("sample_distinct_values", "Valores distintos de un campo (máx. 50), opcionalmente filtrados por texto.",
+                  [Param("layer", "string", "nombre o id de la capa vectorial"),
+                   Param("field", "string", "nombre del campo"),
+                   Param("contains", "string", "texto a buscar (sin importar acentos)", required=False),
+                   Param("limit", "integer", "máximo de valores", required=False, default=20)])
+        def sample_distinct_values(layer, field, contains=None, limit=20):
+            lyr = self.resolve_layer(layer, vector=True)
+            field = self._field(lyr, field)
+            idx = lyr.fields().indexOf(field)
+            limit = max(1, min(limit or 20, MAX_DISTINCT))
+            values = sorted(lyr.uniqueValues(idx, -1), key=lambda v: str(v))
+            if contains:
+                values = [v for v in values if normalize(contains) in normalize(v)]
+            return {"field": field, "total_distinct": len(values),
+                    "values": [None if v is None else str(v) for v in values[:limit]]}
+
+        @reg.tool("find_features",
+                  "Busca un texto (nombre de lugar, categoría…) en los campos de texto de las capas vectoriales, "
+                  "tolerando acentos, mayúsculas y errores leves. Devuelve capa, campo, valor exacto y puntuación.",
+                  [Param("text", "string", "texto a buscar, p. ej. 'Mexico'"),
+                   Param("layer", "string", "limitar a esta capa", required=False),
+                   Param("field", "string", "limitar a este campo", required=False)])
+        def find_features(text, layer=None, field=None):
+            layers = [self.resolve_layer(layer, vector=True)] if layer else [
+                l for l in self.project.mapLayers().values() if _is_vector(l)]
+            found = {}
+            truncated = []
+            for lyr in layers:
+                fields = [self._field(lyr, field)] if field else [
+                    f.name() for f in lyr.fields() if f.typeName().lower() in
+                    ("string", "text", "varchar", "char", "nvarchar", "character varying", "str")]
+                if not fields:
+                    continue
+                req = QgsFeatureRequest()
+                req.setFlags(_flag("NoGeometry"))
+                req.setSubsetOfAttributes(fields, lyr.fields())
+                for n, feat in enumerate(lyr.getFeatures(req)):
+                    if n >= MAX_SCAN_FEATURES:
+                        truncated.append(lyr.name())
+                        break
+                    for fname in fields:
+                        val = feat[fname]
+                        if not isinstance(val, str) or not val.strip():
+                            continue
+                        key = (lyr.id(), fname, val)
+                        if key in found:
+                            found[key]["count"] += 1
+                            continue
+                        score = similarity(text, val)
+                        if score >= 0.75:
+                            found[key] = {"layer": lyr.name(), "layer_id": lyr.id(), "field": fname,
+                                          "value": val, "score": round(score, 3), "count": 1}
+            matches = sorted(found.values(), key=lambda m: (-m["score"], m["layer"], m["field"]))[:10]
+            result = {"query": text, "matches": matches}
+            if truncated:
+                result["warning"] = "Búsqueda parcial (primeras %d entidades) en: %s" % (
+                    MAX_SCAN_FEATURES, ", ".join(truncated))
+            return result
+
+        @reg.tool("zoom_to_features", "Acerca el mapa a las entidades que cumplen el filtro.", target, risk=RISK_VIEW)
+        def zoom_to_features(layer, field=None, values=None, expression=None):
+            lyr = self.resolve_layer(layer, vector=True)
+            expr = self.build_expression(lyr, field, values, expression)
+            req = QgsFeatureRequest().setFilterExpression(expr)
+            req.setNoAttributes()
+            rect, n = None, 0
+            for f in lyr.getFeatures(req):
+                if not f.hasGeometry():
+                    continue
+                bb = f.geometry().boundingBox()
+                if rect is None:
+                    rect = bb
+                else:
+                    rect.combineExtentWith(bb)
+                n += 1
+            if not n:
+                raise ToolError("Ninguna entidad de '%s' cumple %s." % (lyr.name(), expr))
+            self._canvas_extent_for(lyr, rect)
+            return {"message": "Mapa centrado en %d entidad(es) de '%s'." % (n, lyr.name()),
+                    "features": n, "expression": expr}
+
+        @reg.tool("select_features", "Selecciona (resalta) las entidades que cumplen el filtro.", target, risk=RISK_VIEW)
+        def select_features(layer, field=None, values=None, expression=None):
+            lyr = self.resolve_layer(layer, vector=True)
+            expr = self.build_expression(lyr, field, values, expression)
+            ids = self._feature_ids(lyr, expr)
+            lyr.selectByIds(ids)
+            return {"message": "%d entidad(es) seleccionadas en '%s'." % (len(ids), lyr.name()),
+                    "selected": len(ids), "expression": expr}
+
+        @reg.tool("color_features",
+                  "Pinta de un color las entidades que cumplen el filtro, conservando el estilo del resto. Reversible.",
+                  target + [Param("color", "string", "nombre de color en español o hex (#rrggbb)"),
+                            Param("opacity", "number", "0 a 1", required=False, default=1.0)],
+                  risk=RISK_EDIT)
+        def color_features(layer, color, field=None, values=None, expression=None, opacity=1.0):
+            lyr = self.resolve_layer(layer, vector=True)
+            hexcolor = parse_color(color)
+            if not hexcolor:
+                raise ToolError("No reconozco el color '%s'. Usa un nombre (verde, rojo…) o #rrggbb." % color)
+            expr = self.build_expression(lyr, field, values, expression)
+            count = len(self._feature_ids(lyr, expr))
+            if not count:
+                raise ToolError("Ninguna entidad de '%s' cumple %s; no cambié el estilo." % (lyr.name(), expr))
+            previous = lyr.renderer().clone()
+            renderer = QgsRuleBasedRenderer.convertFromRenderer(lyr.renderer(), lyr)
+            if renderer is None:
+                raise ToolError("No puedo convertir el estilo actual de '%s' a reglas." % lyr.name())
+            sym = QgsSymbol.defaultSymbol(lyr.geometryType())
+            qcolor = QColor(hexcolor)
+            sym.setColor(qcolor)
+            sym.setOpacity(max(0.0, min(1.0, float(opacity))))
+            label = "%s (%s)" % (", ".join(map(str, values)) if values else expr, color)
+            # Al final: se dibuja encima del estilo existente.
+            renderer.rootRule().appendChild(QgsRuleBasedRenderer.Rule(sym, 0, 0, expr, label))
+            lyr.setRenderer(renderer)
+            self._refresh(lyr)
+            self._push_undo("estilo de '%s'" % lyr.name(),
+                            lambda: (lyr.setRenderer(previous.clone()), self._refresh(lyr)))
+            return {"message": "Pinté %d entidad(es) de '%s' con %s." % (count, lyr.name(), hexcolor),
+                    "features": count, "expression": expr, "color": hexcolor}
+
+        @reg.tool("set_layer_color", "Pinta TODA la capa de un color (todas sus entidades). Úsala sólo si piden la capa completa; "
+                  "para un lugar/entidad usa color_features.",
+                  [Param("layer", "string", "nombre o id de la capa vectorial"),
+                   Param("color", "string", "nombre de color o hex"),
+                   Param("opacity", "number", "0 a 1", required=False, default=1.0)], risk=RISK_EDIT)
+        def set_layer_color(layer, color, opacity=1.0):
+            from qgis.core import QgsSingleSymbolRenderer
+            lyr = self.resolve_layer(layer, vector=True)
+            hexcolor = parse_color(color)
+            if not hexcolor:
+                raise ToolError("No reconozco el color '%s'." % color)
+            previous = lyr.renderer().clone()
+            sym = QgsSymbol.defaultSymbol(lyr.geometryType())
+            sym.setColor(QColor(hexcolor))
+            sym.setOpacity(max(0.0, min(1.0, float(opacity))))
+            lyr.setRenderer(QgsSingleSymbolRenderer(sym))
+            self._refresh(lyr)
+            self._push_undo("estilo de '%s'" % lyr.name(),
+                            lambda: (lyr.setRenderer(previous.clone()), self._refresh(lyr)))
+            return {"message": "Capa '%s' ahora en %s." % (lyr.name(), hexcolor)}
+
+        @reg.tool("set_layer_filter",
+                  "Filtra la capa para mostrar sólo las entidades que cumplen el filtro (no borra datos). "
+                  "Para quitarlo usa clear_layer_filter.",
+                  target, risk=RISK_EDIT)
+        def set_layer_filter(layer, field=None, values=None, expression=None):
+            lyr = self.resolve_layer(layer, vector=True)
+            expr = self.build_expression(lyr, field, values, expression)
+            previous = lyr.subsetString()
+            if not lyr.setSubsetString(expr):
+                raise ToolError("El proveedor de '%s' rechazó el filtro %s." % (lyr.name(), expr))
+            self._push_undo("filtro de '%s'" % lyr.name(), lambda: lyr.setSubsetString(previous))
+            return {"message": "Filtro aplicado a '%s': %d entidades visibles." % (lyr.name(), lyr.featureCount()),
+                    "expression": expr}
+
+        @reg.tool("clear_layer_filter", "Quita el filtro de una capa.",
+                  [Param("layer", "string", "nombre o id de la capa vectorial")], risk=RISK_EDIT)
+        def clear_layer_filter(layer):
+            lyr = self.resolve_layer(layer, vector=True)
+            previous = lyr.subsetString()
+            lyr.setSubsetString("")
+            self._push_undo("filtro de '%s'" % lyr.name(), lambda: lyr.setSubsetString(previous))
+            return {"message": "Filtro quitado de '%s'." % lyr.name()}
+
+        @reg.tool("set_layer_visibility", "Muestra u oculta una capa en el mapa.",
+                  [Param("layer", "string", "nombre o id de la capa"),
+                   Param("visible", "boolean", "true para mostrar")], risk=RISK_VIEW)
+        def set_layer_visibility(layer, visible):
+            lyr = self.resolve_layer(layer)
+            node = self.project.layerTreeRoot().findLayer(lyr.id())
+            if node is None:
+                raise ToolError("La capa '%s' no está en el árbol de capas." % lyr.name())
+            node.setItemVisibilityChecked(bool(visible))
+            return {"message": "Capa '%s' %s." % (lyr.name(), "visible" if visible else "oculta")}
+
+        @reg.tool("extract_to_new_layer",
+                  "Crea una capa NUEVA (temporal) sólo con las entidades que cumplen el filtro. "
+                  "La capa original no cambia.",
+                  target + [Param("output_name", "string", "nombre de la capa nueva", required=False)],
+                  risk=RISK_EDIT)
+        def extract_to_new_layer(layer, field=None, values=None, expression=None, output_name=None):
+            lyr = self.resolve_layer(layer, vector=True)
+            expr = self.build_expression(lyr, field, values, expression)
+            out = lyr.materialize(QgsFeatureRequest().setFilterExpression(expr))
+            if out is None or not out.featureCount():
+                raise ToolError("Ninguna entidad de '%s' cumple %s; no creé la capa." % (lyr.name(), expr))
+            out.setName(output_name or "%s (%s)" % (", ".join(map(str, values)) if values else "extracto",
+                                                    lyr.name()))
+            try:
+                out.setRenderer(lyr.renderer().clone())
+            except Exception:  # noqa: BLE001
+                pass
+            self.project.addMapLayer(out)
+            self.mark_result(out)
+            lid = out.id()
+            self._push_undo("capa '%s'" % out.name(), lambda: self.project.removeMapLayer(lid))
+            return {"message": "Creé la capa temporal '%s' con %d entidad(es); '%s' se mantiene igual."
+                               % (out.name(), out.featureCount(), lyr.name()), "layer_id": lid}
+
+        @reg.tool("undo_last_change", "Deshace el último cambio de estilo, filtro o capa creada por el asistente.",
+                  risk=RISK_EDIT)
+        def undo_last_change():
+            if not self._undo:
+                raise ToolError("No hay cambios del asistente que deshacer.")
+            desc, restore = self._undo.pop()
+            restore()
+            return {"message": "Restaurado: %s." % desc}
+
+    def mark_result(self, layer):
+        self.result_ids.add(layer.id())
+
+    def _push_undo(self, desc, restore):
+        self._undo.append((desc, restore))
+        del self._undo[:-30]

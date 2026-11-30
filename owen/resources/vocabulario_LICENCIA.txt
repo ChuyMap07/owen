@@ -1,0 +1,3 @@
+Lista de palabras (vocabulario.txt): incluye las 80,000 palabras más frecuentes del español según wordfreq
+(Robyn Speer, https://github.com/rspeer/wordfreq), cuyos datos se distribuyen con licencia CC BY-SA 4.0,
+más términos de SIG usados por Owen. Esta lista se comparte con la misma licencia CC BY-SA 4.0.

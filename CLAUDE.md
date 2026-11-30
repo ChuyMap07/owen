@@ -1,99 +1,35 @@
 # Owen 🦉: contexto del proyecto (léelo primero)
 
-Owen (antes «Copiloto») es un complemento de QGIS con un asistente de IA **local y gratuito**: un chat en una
-pestaña lateral que ejecuta tareas GIS con herramientas tipadas de PyQGIS. No usa claves de API, cuentas ni
-programas externos; después de la descarga inicial funciona sin Internet.
+Owen es un complemento de QGIS (antes «Copiloto») con un asistente de IA **local y gratuito**: un chat que
+ejecuta tareas GIS con herramientas tipadas de PyQGIS. Sin claves de API ni cuentas; después de la descarga
+inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com). Licencia GPL v2+.
 
 ## El usuario
-- Habla español. Trabaja en SIG y da **clases de cartografía**. Es no programador: hay que darle explicaciones
-  claras, pasos numerados y archivos listos para usar (ZIP del complemento, cuaderno de Colab).
-- Usa **QGIS 4 (Qt6) en Windows**, con unos 7–8 GB de RAM.
-- Su repositorio `ChuyMap07/Copiloto` es **privado**.
-- Su Google Drive está **casi lleno**; el entrenamiento necesita ~2 GB libres.
-- Usa los complementos MultiMap, QuickMapServices, Índices INEGI y TerraLab.
+- Habla español; geógrafo y cartógrafo, da clases de cartografía. No es programador: explicaciones claras,
+  pasos numerados y archivos listos (ZIP del complemento, cuaderno de Colab).
+- Usa **QGIS 4.x (Qt6) en Windows**. Entrena en Colab (T4 casi siempre; A100/G4 rara vez disponibles).
+- Reglas: versión nueva en cada entrega; decirle que reinicie QGIS al instalar; borrar solo con su permiso.
 
-## Estado actual (noviembre de 2026)
-- Rama de trabajo: `ccr-60722f93-lbwvk9` (todo está subido ahí; no hay PR todavía).
-- Complemento **v1.3.0**, que se genera con `python scripts/package.py` en `dist/`.
-- **68 herramientas**, reglas, planificador de flujos, enrutador, protecciones, memoria y registro de fallos.
-- **Modelo propio v1:** `copiloto-qgis-1.7b-Q4_K_M.gguf`, Qwen3-1.7B con LoRA entrenado en Colab T4.
-  SHA-256 `68098f9e…c9997`. Autoexamen: base 46.7% → entrenado 95% (sintético) y ≈ 89% en el autoexamen real
-  del usuario, una vez descontadas las variantes válidas. El usuario lo instaló con «Desde archivo…».
-- **Pendiente inmediato:** el usuario va a entrenar la **v2** con `training/train_colab.ipynb`
-  (`VERSION='v2'`, carpeta de Drive `owen-entrenamiento-v2`) y el ZIP `dist/copiloto-entrenamiento.zip`.
-  Después hay que comparar el autoexamen con v1 y, si mejora, añadir v2 al catálogo con
-  `training/make_catalog_entry.py`.
-- Está planeado recibir **presentaciones de sus clases de cartografía** y convertir los ejercicios en reglas,
-  herramientas y lecciones.
-- Plan a largo plazo: `docs/ROADMAP.md`. Estamos en la fase A.
+## Repositorios
+- `ChuyMap07/owen` (este, público): `owen/` = el complemento (lo que va en el ZIP), `training/` = entrenamiento,
+  `docs/`, `branding/`, `scripts/package.py` (genera `dist/owen-X.Y.Z.zip` y `dist/owen-entrenamiento.zip`).
+- `ChuyMap07/owen-modelos` (público): `catalog.json` que Owen consulta una vez al día; releases `modelo-v1`
+  (GGUF), `modelos-ia` (9 ONNX; los de PUT Vision con su autorización) y `dependencias` (ruedas de Windows).
+  La acción «Publicar respaldos» recrea las dos últimas verificando SHA-256 (`respaldos/*.sha256`).
+- La sesión no puede crear releases ni cambiar ajustes de repositorios: eso lo hace el usuario en la web.
 
-## Arquitectura (paquete `copiloto/`; el nombre interno se conserva para no perder ajustes)
-- `ui/`:
-  - `chat_dock.py`: panel. Enter envía. Tarjetas de plan. 👍/👎. También funciona en los diseñadores de layout.
-  - `chat_view.py`: componentes visuales.
-  - `side_tab.py`: pestaña vertical con el búho.
-  - `setup_dialog.py`: modelos, «Desde archivo…», autoexamen, exportar fallos y modo código.
-- `core/`:
-  - `agent.py`: protocolo JSON `tools` / `ask` / `answer`.
-  - `prompts.py`: «Eres Owen…».
-  - `router.py`: herramientas relevantes en detalle y el resto como índice.
-  - `guards.py`: rechaza capas inexistentes, deshacer no pedido, algoritmo distinto al pedido y geoprocesos usados
-    para simbología.
-  - `gis_knowledge.py`: unas 30 operaciones con sinónimos en español y el papel de cada capa.
-  - `planner.py`: listas de tareas (por ejemplo, análisis de cuenca) convertidas en un solo plan.
-  - `scoring.py` y `selftest.py`: autoexamen de 36 casos fijos en `resources/autoexamen.jsonl`.
-  - `feedback.py`: `fallos.jsonl`.
-  - `memory.py`, `settings.py`, `paper.py`, `text.py`.
-- `providers/`:
-  - `rules.py`: reglas sin modelo; leen el contexto del sistema para capa activa, papeles de capas y lienzos.
-  - `hybrid.py`: reglas primero, modelo después.
-  - `llamacpp.py`: llama-server local.
-  - `ollama.py`.
-- `tools/`:
-  - `qgis_tools.py`: base y registro de resultados.
-  - `layout_tools.py`, `style_tools.py`, `layer_tools.py`, `processing_tools.py`, `view_tools.py` (lienzos),
-    `analysis_tools.py` (SRC, grupos, drenaje, uso de suelo, cercanía, mapas temáticos, guardar productos) y
-    `code_tool.py` (PyQGIS opcional, desactivado por defecto).
-- `installer/`: descarga llama.cpp y modelos con SHA-256; `resources/catalog.json` (modelo por defecto
-  `copiloto-qgis-1.7b`, URL pendiente en el repositorio público `ChuyMap07/copiloto-modelos`).
+## Estado (noviembre de 2026)
+- Complemento **2.11.0**: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
+  catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
+  que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
+- Modelo publicado: v1 (`copiloto-qgis-1.7b-Q4_K_M.gguf`, SHA-256 `68098f9e…c9997`). En curso: **v5**
+  (multilingüe; `training/train_colab.ipynb`, celdas 1→2→3→4→4b→5, carpeta de Drive `owen-entrenamiento-v5`).
+- Para publicar un modelo nuevo: release `modelo-vN` con un **nombre de archivo nuevo**, entrada nueva en
+  `catalog.json`, subir `catalog_version` y poner su id en `default_model`.
+- Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
+  Geología MX (repositorio `geologia-mx`), entrenamiento incremental desde v6.
 
-**Convenciones:**
-- «Lienzo» = vista de mapa (canvas), no layout.
-- «Mi capa», «esta capa» y «la capa de este lienzo» = capa activa.
-- Owen marca como resultados las capas que crea (`mark_result`).
-- Compatibilidad Qt5/Qt6: enums con `getattr` y respaldo con ámbito; QAction desde QtGui; QgsField con QVariant
-  (QGIS 3) o QMetaType (QGIS 4).
-
-## Entrenamiento (`training/`)
-- `generate_dataset.py` genera unos 3,500 ejemplos con el **mismo prompt que en ejecución** y suma
-  `casos_reales.jsonl` (28 lecciones de fallos reales, con peso x3).
-- `real_cases_v1.py` crea esas lecciones.
-- `tool_specs.json` se regenera con `export_tool_specs.py` (necesita QGIS). Una prueba de integración avisa si
-  está desactualizado.
-- `make_selftest.py` regenera el autoexamen. `train.py` y `export_gguf.py` corren en Colab (Unsloth;
-  `--max-seq 6144`; exporta el GGUF **antes** de evaluar).
-- Cada entrenamiento parte de **Qwen base** con la receta completa, que es acumulativa.
-
-## Cómo probar en este contenedor
-```bash
-python3 -m unittest discover -s tests                     # 80 pruebas sin QGIS
-# QGIS real: apt-get install -y python3-qgis qgis-providers python3-pyqt5.sip; usar /usr/bin/python3.12
-QT_QPA_PLATFORM=offscreen /usr/bin/python3.12 -m unittest discover -s tests/integration   # 17 pruebas
-/usr/bin/python3.12 training/export_tool_specs.py         # después de cambiar herramientas
-python3 training/generate_dataset.py && python3 training/make_selftest.py
-python3 scripts/package.py                                # dist/copiloto-X.Y.Z.zip
-```
-
-**Al terminar un cambio:**
-1. Sube la versión y el changelog en `copiloto/metadata.txt`.
-2. Empaqueta con `scripts/package.py`.
-3. Reconstruye `dist/copiloto-entrenamiento.zip` (carpetas `copiloto/` y `training/`, sin `data/`).
-4. Haz commit y push.
-5. Envía los ZIP al usuario.
-
-## Cómo trabaja el usuario con nosotros
-- Prueba en QGIS y exporta fallos («Exportar fallos…») como `copiloto_fallos.jsonl`.
-- Cada caso se analiza y se corrige con:
-  1. una regla o herramienta (mejora inmediata);
-  2. una lección en `real_cases_v1.py`;
-  3. una prueba.
+## Al terminar un cambio
+1. Sube versión y changelog en `owen/metadata.txt`.
+2. `python3 scripts/package.py`.
+3. Commit y push; envía los ZIP al usuario y recuérdale reiniciar QGIS.

@@ -3,7 +3,7 @@
 Sirve con el motor del propio complemento (llama-server), con Ollama (/v1) o con cualquier
 servidor local. Ejemplos:
 
-    # llama-server (el mismo motor que usa Copiloto)
+    # llama-server (el mismo motor que usa Owen)
     llama-server -m Qwen3-1.7B-Q4_K_M.gguf --port 8080 -c 8192 --reasoning-budget 0
     python training/evaluate.py --url http://127.0.0.1:8080 --limit 200
 
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from copiloto.core.schema import RESPONSE_SCHEMA  # noqa: E402
+from owen.core.schema import RESPONSE_SCHEMA  # noqa: E402
 from scoring import score, summarize  # noqa: E402
 
 

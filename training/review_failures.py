@@ -1,6 +1,6 @@
-"""Resume un archivo de fallos exportado desde Copiloto («Exportar fallos…»).
+"""Resume un archivo de fallos exportado desde Owen («Exportar fallos…»).
 
-    python training/review_failures.py copiloto_fallos.jsonl
+    python training/review_failures.py owen_fallos.jsonl
 
 Sirve para decidir qué lecciones nuevas crear: cada caso corregido se añade a
 training/casos_reales.jsonl (formato de entrenamiento) y entra en el próximo entrenamiento.

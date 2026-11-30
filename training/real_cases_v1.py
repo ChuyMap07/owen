@@ -85,12 +85,13 @@ def build():
 
     c = gen.Conv(cartas, "real", rng)
     c.user("creale un bufer a mi capa que tengo de 50 km")
-    c.assistant("tools", "Creo un buffer de 50 km (50000 m) sobre la capa activa 'Indice de Cartas 1:50,000'.",
-                [{"tool": "run_processing", "args": {"algorithm": "native:buffer", "parameters": {
-                    "INPUT": "Indice_de_Cartas_1_50_000_2c5f52c5", "DISTANCE": 50000}, "output_name": "Buffer 50 km"}}])
-    c.results(("run_processing", True, {"message": "Ejecuté Buffer. Capas nuevas: Buffer 50 km.",
-                                        "layers": ["Buffer 50 km"], "values": {}}))
-    c.assistant("answer", "Listo: creé la capa temporal 'Buffer 50 km'. La capa original no cambió.")
+    out = "Buffer 50 km Indice de Cartas 1:50,000"
+    c.assistant("tools", "Creo un buffer de 50 km sobre la capa activa 'Indice de Cartas 1:50,000'.",
+                [{"tool": "buffer_layer", "args": {"layer": "Indice_de_Cartas_1_50_000_2c5f52c5", "distance": 50,
+                                                   "unit": "km"}}])
+    c.results(("buffer_layer", True, {"message": "Creé el buffer de 50 km alrededor de 'Indice de Cartas 1:50,000': "
+                                                 "'%s'." % out, "layers": [out], "values": {}}))
+    c.assistant("answer", "Listo: creé la capa temporal '%s'. La capa original no cambió." % out)
     convs.append(c)
 
     for question, kind in (("puedes diferenciar mis 3 lienzos?", "all"), ("como se llama mi lienzo activo", "active"),
@@ -110,16 +111,21 @@ def build():
         convs.append(c)
 
     c = gen.Conv(mundo, "real", rng)
-    c.user("creale un bufer a mi capa que tengo de 50 km")  # historial con el plan anterior...
-    c.assistant("ask", "'Mapa del mundo' está en EPSG:4326 (grados): para un buffer de 50 km primero la reproyecto a "
-                       "un SRC en metros. ¿Lo hago?")
+    c.user("creale un bufer a mi capa que tengo de 50 km")  # historial con el pedido anterior...
+    c.assistant("tools", "Creo un buffer de 50 km sobre 'Mapa del mundo'.",
+                [{"tool": "buffer_layer", "args": {"layer": "Mapa_del_mundo_6caf1ddc", "distance": 50, "unit": "km"}}])
+    c.results(("buffer_layer", True, {"message": "Creé el buffer de 50 km alrededor de 'Mapa del mundo' (medido en "
+                                                 "EPSG:32614 porque 'Mapa del mundo' está en grados): 'Buffer 50 km "
+                                                 "Mapa del mundo'.", "layers": ["Buffer 50 km Mapa del mundo"],
+                                      "values": {}}))
+    c.assistant("answer", "Listo: creé 'Buffer 50 km Mapa del mundo'. La distancia se midió en UTM porque la capa "
+                          "está en grados.")
     c.user("saca los centroides a la capa de este lienzo")  # ...que NO debe repetirse
     c.assistant("tools", "Calculo los centroides de 'Mapa del mundo'.",
-                [{"tool": "run_processing", "args": {"algorithm": "native:centroids", "parameters": {
-                    "INPUT": "Mapa_del_mundo_6caf1ddc"}, "output_name": "Centroides"}}])
-    c.results(("run_processing", True, {"message": "Ejecuté Centroides. Capas nuevas: Centroides.",
-                                        "layers": ["Centroides"], "values": {}}))
-    c.assistant("answer", "Listo: creé la capa temporal 'Centroides' con un punto por país.")
+                [{"tool": "centroids", "args": {"layer": "Mapa_del_mundo_6caf1ddc"}}])
+    c.results(("centroids", True, {"message": "Creé los centroides de 'Mapa del mundo': 'Centroides de Mapa del "
+                                              "mundo'.", "layers": ["Centroides de Mapa del mundo"], "values": {}}))
+    c.assistant("answer", "Listo: creé la capa temporal 'Centroides de Mapa del mundo' con un punto por país.")
     convs.append(c)
 
     c = gen.Conv(mundo, "real", rng)
@@ -154,13 +160,15 @@ def build():
         "campos: NOMBRE:String, NIVEL:String, CCT:String"])
     c = gen.Conv(estados_esc, "real", rng)
     c.user("cuenta cuántas escuelas hay en cada estado")
-    c.assistant("tools", "Ejecuto Contar puntos en polígono: POLYGONS = estados, POINTS = escuelas.",
-                [{"tool": "run_processing", "args": {"algorithm": "native:countpointsinpolygon", "parameters": {
-                    "POLYGONS": "Estados_de_Mexico_5ba3ca2d", "POINTS": "escuelas_2023_9625e4d5",
-                    "FIELD": "NUM_ESC"}, "output_name": "Escuelas por estado"}}])
-    c.results(("run_processing", True, {"message": "Ejecuté Contar puntos en polígono. Capas nuevas: Escuelas por "
-                                                   "estado.", "layers": ["Escuelas por estado"], "values": {}}))
-    c.assistant("answer", "Listo: la capa temporal 'Escuelas por estado' tiene el campo NUM_ESC con el conteo.")
+    out = "escuelas_2023 por Estados de Mexico"
+    c.assistant("tools", "'escuelas_2023' son los puntos y 'Estados de Mexico' los polígonos.",
+                [{"tool": "count_points_in_polygons", "args": {"points": "escuelas_2023_9625e4d5",
+                                                               "polygons": "Estados_de_Mexico_5ba3ca2d"}}])
+    c.results(("count_points_in_polygons", True, {"message": "Conté 'escuelas_2023' en cada polígono de 'Estados de "
+                                                             "Mexico': '%s' (campo conteo). Total: 856; máximo en un "
+                                                             "polígono: 97; polígonos sin ninguno: 0." % out,
+                                                  "layers": [out], "values": {}}))
+    c.assistant("answer", "Listo: '%s' tiene el campo conteo; son 856 escuelas y el estado con más tiene 97." % out)
     convs.append(c)
 
     rios = ctx("EPSG:4326", ["- Rios [id=Rios_e361ed1f] vector/MultiLineString, SRC EPSG:4326, visible, 412 entidades, "
@@ -175,8 +183,7 @@ def build():
     c = gen.Conv(escuelas, "real", rng)
     c.user("por favor área de influencia de 500 m alrededor de escuelas porfa")
     c.assistant("tools", "Creo el buffer de 500 m como capa nueva.",
-                [{"tool": "run_processing", "args": {"algorithm": "native:buffer", "parameters": {
-                    "INPUT": "escuelas_a0b17395", "DISTANCE": 500}, "output_name": "Buffer 500 m escuelas"}}])
+                [{"tool": "buffer_layer", "args": {"layer": "escuelas_a0b17395", "distance": 500, "unit": "m"}}])
     convs.append(c)
 
     mun = ctx("EPSG:6372", ["- 00mun [id=00mun_69d4e8ad] vector/MultiPolygon, SRC EPSG:6372, visible, 2469 entidades, "

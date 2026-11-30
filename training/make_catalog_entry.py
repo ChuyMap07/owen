@@ -9,7 +9,7 @@ import json
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CATALOG = os.path.join(ROOT, "copiloto", "resources", "catalog.json")
+CATALOG = os.path.join(ROOT, "owen", "resources", "catalog.json")
 
 
 def sha256(path):
@@ -25,14 +25,14 @@ def main():
     ap.add_argument("gguf")
     ap.add_argument("--url", required=True)
     ap.add_argument("--id", default="copiloto-qgis-1.7b")
-    ap.add_argument("--name", default="Copiloto QGIS 1.7B (especializado, recomendado)")
+    ap.add_argument("--name", default="Owen 1.7B — especializado en QGIS (recomendado)")
     ap.add_argument("--ram", type=int, default=6)
     ap.add_argument("--add", action="store_true", help="añadirlo a catalog.json como modelo por defecto")
     args = ap.parse_args()
     entry = {"id": args.id, "name": args.name, "url": args.url, "file": os.path.basename(args.url.split("?")[0]),
              "sha256": sha256(args.gguf), "size_gb": round(os.path.getsize(args.gguf) / 1e9, 2),
              "ram_gb": args.ram, "ctx": 8192, "license": "Apache-2.0",
-             "desc": "Qwen3 1.7B afinado con ejemplos de Copiloto: entiende mejor las herramientas de QGIS."}
+             "desc": "Qwen3 1.7B entrenado con ejemplos de Owen: entiende mejor las herramientas de QGIS."}
     print(json.dumps(entry, ensure_ascii=False, indent=2))
     if args.add:
         with open(CATALOG, encoding="utf-8") as fh:

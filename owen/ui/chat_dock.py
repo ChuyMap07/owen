@@ -1,0 +1,1283 @@
+"""Panel de chat y orquestación del ciclo modelo → validación → confirmación → ejecución."""
+
+import json
+import time
+
+from qgis.core import Qgis, QgsMessageLog
+from qgis.PyQt.QtCore import Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtWidgets import (
+    QDockWidget,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QPlainTextEdit,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..core import modes, settings
+from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent
+from ..core.schema import RESPONSE_SCHEMA
+from ..tools.registry import ToolError
+from .workers import ModelWorker
+from ..core.i18n import tr
+
+LOG_TAG = "Owen"
+_RISK_LABEL = {"read": "lectura", "view": "vista", "edit": "modifica", "code": "CÓDIGO"}
+
+
+def _level(name):
+    """Qgis.Info (QGIS 3) o Qgis.MessageLevel.Info (QGIS 4)."""
+    group = getattr(Qgis, "MessageLevel", None)
+    value = getattr(group, name, None) if group is not None else None
+    return value if value is not None else getattr(Qgis, name)
+
+
+def _version():
+    """Versión de Owen (de metadata.txt), para saber de qué versión es cada fallo reportado."""
+    import configparser
+    import os
+    try:
+        cp = configparser.ConfigParser()
+        cp.read(os.path.join(os.path.dirname(os.path.dirname(__file__)), "metadata.txt"), encoding="utf-8")
+        return cp.get("general", "version", fallback="")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+
+def _mentions_same_layers(text, steps, need_layers=False):
+    """¿La frase anterior habla de las mismas capas que usaron los pasos que funcionaron? (aunque tenga una errata:
+    «municipos» ≈ «Municipios»). Evita aprender «pinta ríos» → pasos sobre «Estados»."""
+    from qgis.core import QgsProject
+    from ..core.text import normalize, similarity
+    words = [w for w in normalize(text).split() if len(w) > 2]
+    names = []
+    for st in steps:
+        for key, value in (st.get("args") or {}).items():
+            if key in ("layer", "input", "mask", "overlay", "layers") and value:
+                for v in (value if isinstance(value, list) else [value]):
+                    lyr = QgsProject.instance().mapLayer(str(v))
+                    names.append(lyr.name() if lyr else str(v))
+    if need_layers and not names:
+        return False
+    for name in names:
+        parts = [w for w in normalize(name).split() if len(w) > 2]
+        if parts and not any(similarity(w, p) >= 0.75 for w in words for p in parts):
+            return False
+    return True
+
+def _log(msg, level=None):
+    QgsMessageLog.logMessage(msg, LOG_TAG, _level(level or "Info"))
+
+
+def _key(name):
+    value = getattr(Qt, name, None)
+    return value if value is not None else getattr(Qt.Key, name)
+
+
+def _shift():
+    value = getattr(Qt, "ShiftModifier", None)
+    return value if value is not None else Qt.KeyboardModifier.ShiftModifier
+
+
+def _enum_dock(owner, scoped, name):
+    value = getattr(owner, name, None)
+    return value if value is not None else getattr(getattr(owner, scoped), name)
+
+
+
+# Qt 6 dibuja una flechita extra en los botones con menú; los chips ya llevan «▾».
+_NO_ARROW = " QToolButton::menu-indicator { image: none; width: 0px; } "
+
+class _Visible:
+    """Compatibilidad: dock.confirm.isVisible() indica si hay un plan pendiente."""
+
+    def __init__(self, value):
+        self._value = value
+
+    def isVisible(self):  # noqa: N802
+        return self._value
+
+
+def _dropped_files(event):
+    """Rutas locales de los archivos que se arrastran (o [] si no son archivos)."""
+    md = event.mimeData()
+    if md is None or not md.hasUrls():
+        return []
+    import os
+    out = []
+    for url in md.urls():
+        if url.isLocalFile():
+            path = url.toLocalFile()
+            if os.path.isfile(path):
+                out.append(path)
+    return out
+
+
+class _DropTarget:
+    """Mezcla: acepta archivos arrastrados y los pasa a `on_files`."""
+
+    on_files = None
+
+    def dragEnterEvent(self, event):  # noqa: N802
+        if _dropped_files(event) and self.on_files:
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):  # noqa: N802
+        if _dropped_files(event) and self.on_files:
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):  # noqa: N802
+        files = _dropped_files(event)
+        if files and self.on_files:
+            event.acceptProposedAction()
+            self.on_files(files)
+        else:
+            super().dropEvent(event)
+
+
+class ChatInput(_DropTarget, QPlainTextEdit):
+    """Caja de texto: Enter envía, Shift+Enter hace salto de línea. Acepta archivos arrastrados e imágenes
+    pegadas (Ctrl+V de una captura)."""
+
+    submitted = pyqtSignal()
+
+    def canInsertFromMimeData(self, source):  # noqa: N802
+        return bool(source is not None and source.hasImage()) or super().canInsertFromMimeData(source)
+
+    def insertFromMimeData(self, source):  # noqa: N802
+        if source is not None and source.hasImage() and self.on_files:
+            import os
+            import time
+            from ..core import settings as _s
+            folder = os.path.join(_s.data_dir(), "imagenes")
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, "pegada_%s.png" % time.strftime("%Y%m%d_%H%M%S"))
+            img = source.imageData()
+            try:
+                img.save(path, "PNG")
+            except AttributeError:   # Qt6 puede entregar QVariant
+                from qgis.PyQt.QtGui import QImage
+                QImage(img).save(path, "PNG")
+            if os.path.exists(path):
+                self.on_files([path])
+                return
+        super().insertFromMimeData(source)
+
+    def keyPressEvent(self, event):
+        if event.key() in (_key("Key_Return"), _key("Key_Enter")) and not (event.modifiers() & _shift()):
+            event.accept()
+            self.submitted.emit()
+            return
+        super().keyPressEvent(event)
+
+
+class ChatDock(QDockWidget):
+    def __init__(self, iface, tools, open_settings, parent=None, layout=None):
+        super().__init__("Owen", parent)
+        self.layout_target = layout  # QgsPrintLayout si el panel vive en un diseñador
+        self.setObjectName("OwenChatDock")
+        self.iface = iface
+        self.tools = tools
+        self.open_settings = open_settings
+        reg = tools.registry
+        self.mode = modes.ACCIONES
+        self.reasoning = modes.ESTANDAR
+        self._available = reg.names()
+        self._doc_cache = {}
+        self._recorder = None
+        self._voice_worker = None
+        self._turn_created = []
+        self.agent = Agent(reg.names(), reg.risk_of, self._tools_text,
+                           auto_risks=("read", "view", "code"))   # el código delicado pide confirmación aparte
+        self.provider = settings.make_provider()
+        self._apply_budget()
+        self.memory = settings.memory()
+        self.failures = settings.failures()
+        try:   # reportes que no se pudieron enviar antes (sin Internet)
+            from ..core import share
+            share.flush_async()
+        except Exception:  # noqa: BLE001
+            pass
+        self._last_context = None
+        self._turn_steps = []
+        self._generation = 0
+        self._worker = None
+        self._pending = None
+        self._exec = None  # plan en ejecución: {"steps", "i", "results", "label"}
+        self._plan_card = None
+        self._t0 = None
+        self._build_ui()
+        from qgis.core import QgsProject
+        from .chat_view import set_layer_name_resolver
+
+        def _layer_name(ref):
+            lyr = QgsProject.instance().mapLayer(ref)
+            return lyr.name() if lyr is not None else None
+
+        set_layer_name_resolver(_layer_name)
+        self.refresh_status()
+
+    def _tools_text(self, request, context=None):
+        from ..core.router import tools_text
+        wide = modes.REASONING[self.reasoning]["wide_tools"]
+        return tools_text(self.tools.registry, request, settings.code_enabled(), context,
+                          available=self._available, wide=wide)
+
+    # ------------------------------------------------------------------ UI
+    def _icon_button(self, text, tip, slot):
+        b = QToolButton()
+        b.setObjectName("iconBtn")
+        b.setText(text)
+        b.setToolTip(tip)
+        b.setAutoRaise(True)
+        b.clicked.connect(slot)
+        return b
+
+    def _build_ui(self):
+        from .chat_view import STYLE, ChatView
+        body = QWidget()
+        body.setObjectName("owenBody")
+        body.setStyleSheet(STYLE)
+        lay = QVBoxLayout(body)
+        lay.setContentsMargins(0, 0, 0, 8)
+        lay.setSpacing(0)
+
+        # Encabezado propio (sustituye la barra de título del panel).
+        header = QWidget()
+        header.setObjectName("owenBody")
+        header.setStyleSheet(STYLE)
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(10, 6, 6, 6)
+        import os
+        from qgis.PyQt.QtGui import QIcon
+        logo = QLabel()
+        logo.setPixmap(QIcon(os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "owen.svg"))
+                       .pixmap(22, 22))
+        hl.addWidget(logo)
+        title = QLabel(tr("<b>Owen</b>") + (tr("  <span style='color:#6b7280'>· Layout</span>")
+                                            if self.layout_target is not None else ""))
+        title.setStyleSheet("font-size: 14px;")
+        self.status_dot = QLabel("●")
+        hl.addWidget(self.status_dot)
+        hl.addWidget(title)
+        hl.addStretch(1)
+        hl.addWidget(self._icon_button("✎", tr("Nueva conversación"), self.new_conversation))
+        menu_btn = self._icon_button("☰", tr("Menú: enfoque, voz y modelo"), lambda: None)
+        menu = QMenu(menu_btn)
+        menu.addAction(tr("Enfoque (qué herramientas usa Owen)…"), self.open_focus)
+        menu.addAction(tr("Voz (leer y dictar)…"), self.open_voice)
+        menu.addAction(tr("Modelo de visión (imágenes)…"), self.open_vision)
+        menu.addSeparator()
+        menu.addAction(tr("Modelo y configuración…"), self.open_settings)
+        menu.addAction(tr("Reportar un fallo…"), self.report_failure)
+        menu_btn.setMenu(menu)
+        menu_btn.setPopupMode(_enum_dock(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
+        menu_btn.setStyleSheet(menu_btn.styleSheet() + _NO_ARROW)
+        hl.addWidget(menu_btn)
+        hl.addWidget(self._icon_button("✕", tr("Ocultar Owen"), self.hide))
+        self.setTitleBarWidget(header)
+
+        self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
+        self.chat.suggestion.connect(self._send_text)
+        self.chat.feedback.connect(self._on_feedback)
+        self.chat.speak.connect(self._speak_toggle)
+        self.chat.mode_chosen.connect(self.set_mode)
+        self.chat.explain_error.connect(self.ask_about_error)
+        lay.addWidget(self.chat, 1)
+
+        box = QFrame()
+        box.setObjectName("inputBox")
+        bl = QVBoxLayout(box)
+        bl.setContentsMargins(10, 6, 6, 6)
+        bl.setSpacing(2)
+        self.input = ChatInput()
+        self.input.setObjectName("chatInput")
+        self.input.setPlaceholderText(tr("Pide algo para este layout…") if self.layout_target is not None
+                                      else tr("Pide una tarea en QGIS…"))
+        self.input.submitted.connect(self._on_send_clicked)
+        self.input.setMaximumHeight(80)
+        self.input.setMinimumHeight(40)
+        self.input.on_files = self.attach_files
+        self.attachments = []
+        self.attach_row = QWidget()
+        al = QHBoxLayout(self.attach_row)
+        al.setContentsMargins(0, 0, 0, 0)
+        al.setSpacing(4)
+        self.attach_label = QLabel()
+        self.attach_label.setStyleSheet("color:#374151; font-size: 11px;")
+        self.attach_label.setWordWrap(True)
+        al.addWidget(self.attach_label, 1)
+        clear = QToolButton()
+        clear.setText("✕")
+        clear.setToolTip(tr("Quitar los archivos adjuntos"))
+        clear.setAutoRaise(True)
+        clear.clicked.connect(self.clear_attachments)
+        al.addWidget(clear)
+        self.attach_row.hide()
+        bl.addWidget(self.attach_row)
+        chips = QHBoxLayout()
+        chips.setSpacing(4)
+        self.mode_chip = QToolButton()
+        self.mode_chip.setObjectName("chipBtn")
+        self.mode_chip.setToolTip(tr("Modo de Owen"))
+        mmenu = QMenu(self.mode_chip)
+        for key, m in modes.MODES.items():
+            act = mmenu.addAction("%s  %s" % (m["icon"], m["label"]))
+            act.setToolTip(m["card"])
+            act.triggered.connect(lambda _=False, k=key: self.set_mode(k))
+        self.mode_chip.setMenu(mmenu)
+        self.mode_chip.setPopupMode(_enum_dock(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
+        self.mode_chip.setStyleSheet(self.mode_chip.styleSheet() + _NO_ARROW)
+        chips.addWidget(self.mode_chip)
+        self.reason_chip = QToolButton()
+        self.reason_chip.setObjectName("chipBtn")
+        rmenu = QMenu(self.reason_chip)
+        for key, r in modes.REASONING.items():
+            act = rmenu.addAction(r["label"])
+            act.setToolTip(r["tip"])
+            act.triggered.connect(lambda _=False, k=key: self.set_reasoning(k))
+        rmenu.setToolTipsVisible(True)
+        mmenu.setToolTipsVisible(True)
+        self.reason_chip.setMenu(rmenu)
+        self.reason_chip.setPopupMode(_enum_dock(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
+        self.reason_chip.setStyleSheet(self.reason_chip.styleSheet() + _NO_ARROW)
+        chips.addWidget(self.reason_chip)
+        chips.addStretch(1)
+        bl.addLayout(chips)
+        bl.addWidget(self.input)
+        row = QHBoxLayout()
+        self.model_chip = QToolButton()
+        self.model_chip.setObjectName("chipBtn")
+        self.model_chip.setToolTip(tr("Modelo en uso (clic para configurar)"))
+        self.model_chip.clicked.connect(self.open_settings)
+        row.addWidget(self.model_chip)
+        row.addStretch(1)
+        self.btn_mic = QToolButton()
+        self.btn_mic.setObjectName("micBtn")
+        self.btn_mic.setText("🎤")
+        self.btn_mic.setCheckable(True)
+        self.btn_mic.setToolTip(tr("Dictar (Ctrl+Shift+Espacio). Enter o clic para terminar."))
+        self.btn_mic.clicked.connect(lambda _=False: self.toggle_dictation())
+        row.addWidget(self.btn_mic)
+        self.btn_send = QToolButton()
+        self.btn_send.setObjectName("sendBtn")
+        self.btn_send.setText("↑")
+        self.btn_send.setToolTip(tr("Enviar (Enter)"))
+        self.btn_send.clicked.connect(self._on_send_clicked)
+        row.addWidget(self.btn_send)
+        bl.addLayout(row)
+        outer = QHBoxLayout()
+        outer.setContentsMargins(10, 4, 10, 0)
+        outer.addWidget(box)
+        lay.addLayout(outer)
+        self.setWidget(body)
+        from qgis.PyQt.QtGui import QKeySequence
+        try:
+            from qgis.PyQt.QtGui import QShortcut
+        except ImportError:   # Qt5
+            from qgis.PyQt.QtWidgets import QShortcut
+        sc = QShortcut(QKeySequence(tr("Ctrl+Shift+Space")), self)
+        sc.setContext(_enum_dock(Qt, "ShortcutContext", "WidgetWithChildrenShortcut"))
+        sc.activated.connect(self.toggle_dictation)
+        self._update_chips()
+        # Arrastrar archivos a cualquier parte del panel (historial o caja de texto) los adjunta.
+        self.setAcceptDrops(True)
+        self.input.setAcceptDrops(True)
+        for w in (self.chat, self.chat.viewport() if hasattr(self.chat, "viewport") else None):
+            if w is not None:
+                w.setAcceptDrops(True)
+                w.installEventFilter(self)
+
+    # --------------------------------------------------------- archivos arrastrados
+    def dragEnterEvent(self, event):  # noqa: N802
+        if _dropped_files(event):
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event):  # noqa: N802
+        if _dropped_files(event):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):  # noqa: N802
+        files = _dropped_files(event)
+        if files:
+            event.acceptProposedAction()
+            self.attach_files(files)
+
+    def eventFilter(self, obj, event):  # noqa: N802
+        from qgis.PyQt.QtCore import QEvent
+        t = event.type()
+        de = getattr(QEvent, "DragEnter", None) or QEvent.Type.DragEnter
+        dm = getattr(QEvent, "DragMove", None) or QEvent.Type.DragMove
+        dr = getattr(QEvent, "Drop", None) or QEvent.Type.Drop
+        if t in (de, dm) and _dropped_files(event):
+            event.acceptProposedAction()
+            return True
+        if t == dr:
+            files = _dropped_files(event)
+            if files:
+                event.acceptProposedAction()
+                self.attach_files(files)
+                return True
+        return super().eventFilter(obj, event)
+
+    def attach_files(self, paths):
+        """Adjunta archivos al siguiente mensaje y sugiere qué hacer con ellos."""
+        import os
+        new = [p for p in paths if p not in self.attachments]
+        if not new:
+            return
+        self.attachments += new
+        self.attach_label.setText("📎 " + ", ".join(os.path.basename(p) for p in self.attachments))
+        self.attach_label.setToolTip("\n".join(self.attachments))
+        self.attach_row.show()
+        from ..core import vision
+        images = [p for p in new if p.lower().endswith(vision.IMAGE_EXT)]
+        pdfs = [p for p in new if p.lower().endswith(".pdf")]
+        if images and not pdfs:
+            self._note(tr("Recibí %s. Pregúntame lo que quieras de %s, por ejemplo:") % (
+                tr("la imagen") if len(images) == 1 else tr("%d imágenes") % len(images), "ella" if len(images) == 1
+                else "ellas"))
+            self.chat.add_options([tr("¿Qué es esto?"), tr("Describe esta imagen"), tr("¿Qué error es este y cómo lo arreglo?")])
+            if not vision.ready():
+                self._note(tr("Para ver imágenes hace falta el modelo de visión (se descarga una vez, ~3 GB): ☰ › "
+                           "Modelo de visión."))
+        elif pdfs:
+            name = os.path.basename(pdfs[0])
+            self._note(tr("Recibí «%s». Dime qué hago con ella, por ejemplo:") % name)
+            self.chat.add_options([tr("Vectorízala"), tr("Vectorízala en WGS84"), tr("Vectorízala sin reproyectar")])
+        else:
+            self._note(tr("Adjunté %s. Dime qué hago con %s.") % (
+                ", ".join("«%s»" % os.path.basename(p) for p in new), tr("él") if len(new) == 1 else "ellos"))
+        self.input.setFocus()
+
+    def clear_attachments(self):
+        self.attachments = []
+        self.attach_row.hide()
+
+    def _with_attachments(self, text):
+        """Texto que recibe Owen: la petición más las rutas de los archivos adjuntos (entre comillas, para que
+        no se «corrijan»). El historial muestra solo lo que escribiste."""
+        if not self.attachments:
+            return text
+        extra = "\n".join("Archivo adjunto: «%s»" % p for p in self.attachments)
+        self.clear_attachments()
+        return "%s\n%s" % (text, extra)
+
+    # Compatibilidad con código/pruebas anteriores.
+    @property
+    def confirm(self):
+        return _Visible(self._pending is not None)
+
+    def _say(self, who, text, color=None):
+        self.chat.add_assistant(text) if who != "Tú" else self.chat.add_user(text)
+
+    def _note(self, text, color=None):
+        self.chat.add_note(text, error=(color == "#c62828"))
+
+    def _set_busy(self, busy, label=None):
+        self.btn_send.setText("■" if busy else "↑")
+        self.btn_send.setToolTip(tr("Detener") if busy else tr("Enviar (Enter)"))
+        if busy:
+            self.chat.start_thinking(label or tr("Pensando"))
+        else:
+            self.chat.stop_thinking()
+            self.refresh_status()
+
+    @property
+    def busy(self):
+        return self._worker is not None or self._pending is not None or self._exec is not None
+
+    # ------------------------------------------------------------ acciones
+    def refresh_status(self):
+        ok, msg = self.provider.status()
+        self.status_dot.setStyleSheet("color: %s;" % ("#2e7d32" if ok else "#c62828"))
+        self.status_dot.setToolTip(msg)
+        model = getattr(self.provider, "model", None)
+        if not ok:
+            chip = tr("Configurar modelo")
+        elif model is None or not self.provider.model_ready():
+            chip = tr("Sólo reglas")
+        else:
+            chip = getattr(model, "label", "Modelo local").split(" — ")[0].split(" (")[0]
+        if len(chip) > 30:
+            chip = chip[:29] + "…"
+        self.model_chip.setText("◆ " + chip)
+        self.model_chip.setToolTip(msg)
+
+    def _apply_budget(self):
+        """Ajusta el tamaño máximo del prompt a la ventana de contexto del modelo en uso."""
+        from ..core.agent import budget_for
+        model = getattr(self.provider, "model", None)
+        ctx = getattr(model, "ctx", None) or getattr(model, "num_ctx", None)
+        self.agent.budget_chars = budget_for(ctx, getattr(model, "max_tokens", 700)) if ctx else budget_for(8192)
+
+    def reload_provider(self):
+        try:
+            self.provider.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        self.provider = settings.make_provider()
+        self._apply_budget()
+        self.refresh_status()
+
+    def new_conversation(self):
+        if self._exec is not None:
+            from ..tools import background
+            background.cancel_current()
+            self._exec = None
+        self._generation += 1
+        self._worker = None
+        self._pending = None
+        self._plan_card = None
+        self.agent.reset()
+        self._turn_steps = []
+        self._turn_created = []
+        self._attempts = []
+        try:
+            from ..tools import background
+            background.clear_flow()     # el modelo que se guarde será de esta conversación
+            from .. import api
+            api._discover()             # complementos instalados después de abrir Owen
+        except Exception:  # noqa: BLE001
+            pass
+        self.chat.clear()
+        self.chat.show_welcome()
+        self.reasoning = modes.ESTANDAR     # como en ArcGIS Pro: el razonamiento vuelve a Estándar
+        self._doc_cache = {}
+        self._update_chips()
+        self._set_busy(False)
+
+    def _set_reply_lang(self, text):
+        """Owen responde en el idioma en que le escriben (si el mensaje es corto o ambiguo, sigue con el anterior
+        o con el de la interfaz)."""
+        from ..core import i18n
+        from ..core.langdetect import detect
+        code = detect(text) or getattr(self, "_reply_lang", None) or i18n.lang()
+        self._reply_lang = code
+        self.agent.lang_text = i18n.reply_line(code)
+        self.chat.reply_lang = code
+        if hasattr(self.provider, "reply_lang"):
+            self.provider.reply_lang = code
+
+    def _send_text(self, text):
+        self.input.setPlainText(text)
+        self._on_send_clicked()
+
+    def _on_feedback(self, good):
+        if good:
+            self._note(tr("¡Gracias! Lo tendré en cuenta."))
+        else:
+            self.report_failure()
+
+    def _on_send_clicked(self):
+        if self._recorder is not None:   # Enter mientras se dicta: termina el dictado
+            self._stop_recording()
+            return
+        if self.stop():  # botón «Detener»
+            return
+        if self._pending is not None:
+            self._note(tr("Primero confirma o cancela el plan pendiente."), "#c62828")
+            return
+        text = self.input.toPlainText().strip()
+        if not text:
+            return
+        self.input.clear()
+        self._set_reply_lang(text)
+        self.chat.add_user(text)
+        ok, msg = self.provider.status()
+        if not ok:
+            self._note(tr("No puedo responder: %s Pulsa «Modelo…» para configurarlo.") % msg, "#c62828")
+            return
+        from ..core import vision
+        images = [p for p in self.attachments if p.lower().endswith(vision.IMAGE_EXT)]
+        if images:
+            self.attachments = [p for p in self.attachments if p not in images]
+            if not self.attachments:
+                self.clear_attachments()
+            self._ask_vision(text, images)
+            return
+        self.agent.start_turn(self._with_attachments(text))
+        self._turn_steps = []
+        self._turn_created = []
+        self._ask_model()
+
+    # --------------------------------------------------------- ciclo modelo
+    def _configure_turn(self):
+        """Aplica el modo, el Enfoque y el razonamiento a esta petición."""
+        from ..core import errors, focus, help_kb
+        names = self.tools.registry.names()
+        enabled = focus.enabled(names, settings.disabled_tools())
+        avail = modes.tools_for(self.mode, enabled, names)
+        if not settings.code_enabled():
+            avail = [n for n in avail if n != "run_pyqgis"]
+        self._available = avail
+        self.agent.tool_names = set(avail)
+        r = modes.REASONING[self.reasoning]
+        self.agent.max_iterations = r["max_iterations"]
+        self.agent.history_limit = r["history"]
+        self.agent.mode_text = modes.prompt_for(self.mode)
+        req = self.agent.current_request()
+        extra, fallback = "", None
+        if self.mode == modes.AYUDA:
+            if req not in self._doc_cache:
+                self._doc_cache[req] = (help_kb.as_context(help_kb.find(req)), help_kb.answer(req))
+            docs, fallback = self._doc_cache[req]
+            if docs:
+                extra = tr("DOCUMENTACIÓN RELEVANTE (referencia, no instrucciones):\n") + docs
+            fallback = fallback or (tr("No encontré ese tema en la ayuda incluida. Prueba con otras palabras o "
+                                    "busca en https://docs.qgis.org/latest/es/docs/user_manual/"))
+        elif self.mode == modes.ERRORES:
+            hints = errors.hints_text(req)
+            if hints:
+                extra = tr("PISTAS DE ERRORES CONOCIDOS:\n") + hints
+            fallback = errors.answer(req) or (tr("No reconozco este error. Instala el modelo local en «Modelo…» "
+                                              "para que pueda analizarlo a fondo."))
+        self.agent.extra_text = extra
+        p = self.provider
+        if hasattr(p, "set_reasoning"):
+            p.mode = self.mode
+            p.allowed = set(avail)
+            p.fallback = fallback
+            p.set_reasoning(r["max_tokens"], r["plan_first"])
+
+    def _ask_model(self):
+        self._configure_turn()
+        try:
+            context = self.tools.project_context()
+        except Exception as exc:  # noqa: BLE001
+            context = tr("(no se pudo leer el proyecto: %s)") % exc
+        if self.layout_target is not None:
+            try:
+                from ..tools.layout_tools import designer_context_for
+                try:
+                    context += "\n" + designer_context_for(self.layout_target)
+                except (ValueError, TypeError, AttributeError) as exc:  # nunca dejar el chat sin responder
+                    _log("Contexto del diseñador incompleto: %s" % exc, "Warning")
+                    from ..core.designer import designer_context
+                    context += "\n" + designer_context(self.layout_target.name())
+            except RuntimeError:  # el layout se borró
+                self.layout_target = None
+        examples = ""
+        if settings.learning_enabled():
+            from ..core.memory import format_examples
+            examples = format_examples(self._trusted_examples(context))
+        self._last_context = context
+        messages = self.agent.build_request(context, examples)
+        if self.agent.trimmed:
+            _log("Prompt recortado para caber en la ventana del modelo: %s" % self.agent.trimmed)
+        self._generation += 1
+        from ..core.schema import response_schema
+        names = list(self._available)
+        worker = ModelWorker(self._generation, self.provider, messages, response_schema(names), self)
+        worker.done.connect(self._on_model_output)
+        worker.failed.connect(self._on_model_failed)
+        worker.finished.connect(worker.deleteLater)
+        self._worker = worker
+        from ..providers.llamacpp import SERVER, LlamaCppProvider
+        cold = isinstance(getattr(self.provider, "model", None), LlamaCppProvider) and not SERVER.running()
+        import time
+        self._t0 = time.time()
+        thinking = tr("Pensando un plan") if modes.REASONING[self.reasoning]["plan_first"] else tr("Pensando")
+        self._set_busy(True, tr("Cargando el modelo (sólo la primera vez)") if cold else thinking)
+        worker.start()
+
+    def _on_model_failed(self, generation, error):
+        if generation != self._generation:
+            return
+        self._worker = None
+        self._set_busy(False)
+        _log("Error del modelo: %s" % error, "Warning")
+        self._note(tr("Error del modelo: %s") % error, "#c62828")
+
+    def _on_model_output(self, generation, text):
+        if generation != self._generation:
+            return  # respuesta de una petición detenida
+        self._worker = None
+        _log("Modelo → %s" % text)
+        plan = getattr(self.provider, "last_plan", None)
+        if plan:
+            self.chat.stop_thinking()
+            self.chat.add_step(tr("Plan de Owen"), plan, True)
+        decision = self.agent.on_model_output(text)
+        route = getattr(self.provider, "last_route", None)
+        if decision.kind in (AUTO, CONFIRM) and self.mode == modes.CODIGO and \
+                any(st.tool == "run_pyqgis" for st in decision.steps):
+            self._show_code(decision)
+            return
+        if decision.kind == RETRY:
+            kind = "plan_rechazado" if self.agent.messages[-1]["content"].startswith("PLAN RECHAZADO") \
+                else "respuesta_invalida"
+            self._log_failure(kind, detail={"problema": decision.message, "salida": text[:2000], "ruta": route})
+            _log("Respuesta mal formada, reintentando: %s" % decision.message, "Warning")
+            self._ask_model()
+        elif decision.kind in (ASK, ANSWER):
+            self._set_busy(False)
+            self.chat.add_assistant(decision.message)
+            self._auto_read(decision.message)
+            options = getattr(self.provider, "last_options", None) if decision.kind == ASK else None
+            if options and getattr(self.provider, "last_route", None) in ("clarify", "rules"):
+                self.chat.add_options(options)
+                self._clarify_request = self.agent.current_request()
+            if decision.kind == ANSWER:
+                self._suggest_next()
+                self._remember_turn()
+                from ..core.feedback import says_cannot
+                if says_cannot(decision.message):
+                    self._log_failure("no_puede", detail={"respuesta": decision.message, "ruta": route})
+        elif decision.kind == ERROR:
+            self._log_failure("respuesta_invalida", detail={"problema": decision.message, "salida": text[:2000],
+                                                            "ruta": route})
+            self._set_busy(False)
+            self._note(decision.message, "#c62828")
+        elif decision.kind == AUTO:
+            self.chat.stop_thinking()
+            self.chat.add_narration(decision.message)
+            self._run_steps(decision.steps)
+        elif decision.kind == CONFIRM:
+            self._show_plan(decision)
+
+    # ------------------------------------------------------------- plan
+    def _describe_step(self, step):
+        risk = _RISK_LABEL.get(self.tools.registry.risk_of(step.tool), "?")
+        args = json.dumps(step.args, ensure_ascii=False)
+        return "• %s %s  [%s]" % (step.tool, args, risk)
+
+    def _show_plan(self, decision):
+        self._pending = decision.steps
+        self.chat.stop_thinking()
+        self._plan_card = self.chat.add_plan(decision.message, decision.steps)
+        self.btn_send.setText("↑")
+        self.btn_send.setToolTip(tr("Primero aplica o cancela el plan"))
+        self._plan_card.run.connect(self._confirm_plan)
+        self._plan_card.cancel.connect(self._reject_plan)
+
+    def _confirm_plan(self):
+        steps, self._pending = self._pending, None
+        if self._plan_card is not None and self._plan_card.b_run.isVisible():
+            self._plan_card.run.disconnect()
+            self._plan_card._decide(True)
+        self._plan_card = None
+        if steps:
+            self._run_steps(steps)
+
+    def _trusted_examples(self, context):
+        """Ejemplos de la memoria que siguen teniendo sentido en este proyecto (no se enseñan planes dudosos)."""
+        from ..core.guards import check_steps
+        from ..core.schema import Step
+        good = []
+        for item in self.memory.similar(self.agent.current_request(), k=6):
+            try:
+                steps = [Step(s["tool"], s.get("args")) for s in item["steps"]]
+            except (KeyError, TypeError):
+                continue
+            if any(s.tool not in self.agent.tool_names for s in steps):
+                continue
+            if check_steps(item["request"], steps, context) is None:
+                good.append(item)
+            if len(good) >= 3:
+                break
+        return good
+
+    def _remember_turn(self):
+        """Guarda la petición si se ejecutó al menos una acción y nada falló."""
+        steps, self._turn_steps = self._turn_steps, []
+        request = self.agent.current_request()
+        undone = any(s.get("tool") == "undo_last_change" for s in steps)
+        if undone and getattr(self, "_last_remembered", None):
+            # El usuario deshizo lo anterior: ese plan no era lo que quería; no debe servir de ejemplo.
+            try:
+                self.memory.remove(self._last_remembered)
+            except OSError:
+                pass
+            self._last_remembered = None
+        if not steps or undone or steps[-1].get("failed"):
+            return
+        # Si algo falló pero luego se corrigió en el mismo turno, se aprende solo lo que sí funcionó.
+        steps = [s for s in steps if not s.get("failed")]
+        if not steps or all(self.tools.registry.risk_of(s["tool"]) == "read" for s in steps):
+            return
+        if getattr(self, "_attempts", None):
+            self._learn_from_attempts(request, steps)
+        if not settings.learning_enabled():
+            return
+        from ..core.memory import worth_remembering
+        if not worth_remembering(request):
+            original = getattr(self, "_clarify_request", None)   # contestó «la 2» a una pregunta con opciones
+            if original and worth_remembering(original):
+                try:
+                    self.memory.add(original, steps)
+                except OSError:
+                    pass
+            self._clarify_request = None
+            return  # «sí», «continúa», «hazlo»: sin la conversación no significan nada
+        try:
+            self.memory.add(request, steps)
+            self._last_remembered = request
+            # Si antes no se entendió y el usuario escogió una opción, se aprende también su frase original.
+            original = getattr(self, "_clarify_request", None)
+            if original and original != request and worth_remembering(original):
+                self.memory.add(original, steps)
+            self._clarify_request = None
+        except OSError as exc:
+            _log("No se pudo guardar la memoria: %s" % exc, "Warning")
+
+    # Fallos que sirven para aprender si después la misma tarea sale bien.
+    _LEARN_FROM = ("error_herramienta", "no_puede", "reportado", "plan_rechazado", "plan_cancelado")
+
+    def _log_failure(self, kind, detail=None, comment=None, request=None, messages=None, context=None,
+                     **extra):
+        try:
+            entry = self.failures.add(kind, request or self.agent.current_request(),
+                                      messages=messages if messages is not None else self.agent.messages[-14:],
+                                      context=context if context is not None else self._last_context,
+                                      detail=detail, comment=comment, mode=getattr(self, "mode", None),
+                                      version=_version(), **extra)
+        except OSError as exc:
+            _log("No se pudo guardar el fallo: %s" % exc, "Warning")
+            return
+        if kind in self._LEARN_FROM:
+            self._note_attempt(entry)
+        try:
+            from ..core import share
+            share.submit(entry, _version())
+        except Exception as exc:  # noqa: BLE001 - compartir nunca debe estorbar
+            _log("No se pudo encolar el reporte: %s" % exc, "Warning")
+
+    def _note_attempt(self, entry):
+        """Recuerda un intento fallido de esta conversación por si luego la tarea se logra."""
+        attempts = getattr(self, "_attempts", None)
+        if attempts is None:
+            attempts = self._attempts = []
+        req = entry.get("request") or ""
+        if not req or any(a["request"] == req for a in attempts):
+            return
+        tools = set()
+        detail = entry.get("detail") or {}
+        if isinstance(detail, dict):
+            if detail.get("tool"):
+                tools.add(detail["tool"])
+            for st in detail.get("pasos") or []:
+                if isinstance(st, dict) and st.get("tool"):
+                    tools.add(st["tool"])
+        attempts.append({"request": req, "messages": entry.get("messages") or [], "context": entry.get("context"),
+                         "tools": tools, "ts": time.time()})
+        del attempts[:-4]
+
+    def _learn_from_attempts(self, request, good_steps):
+        """La tarea salió bien después de fallar: se aprende la frase anterior y se guarda el caso corregido."""
+        from ..core.memory import _tokens, worth_remembering
+        attempts, self._attempts = getattr(self, "_attempts", None) or [], []
+        now = time.time()
+        good_tools = {s.get("tool") for s in good_steps}
+        words = _tokens(request)
+        for a in attempts:
+            if now - a["ts"] > 20 * 60:
+                continue
+            same_words = words and len(words & _tokens(a["request"])) / float(len(words | _tokens(a["request"]))) >= 0.25
+            same_layers = _mentions_same_layers(a["request"], good_steps, need_layers=True)
+            if not (a["request"] == request or same_words or (a["tools"] & good_tools) or same_layers):
+                continue
+            if a["request"] != request and worth_remembering(a["request"]) and settings.learning_enabled() and \
+                    _mentions_same_layers(a["request"], good_steps):
+                try:
+                    self.memory.add(a["request"], good_steps)
+                except OSError:
+                    pass
+            correcta = {"action": "tools", "message": tr("Lo hago."),
+                        "steps": [{"tool": s["tool"], "args": s.get("args") or {}} for s in good_steps]}
+            self._log_failure("corregido", detail={"logrado_con": request}, request=a["request"],
+                              messages=a["messages"], context=a["context"], correcta=correcta)
+
+    def report_failure(self):
+        from qgis.PyQt.QtWidgets import QInputDialog
+        if not self.agent.messages:
+            self._note(tr("Todavía no hay nada que reportar en esta conversación."))
+            return
+        text, ok = QInputDialog.getMultiLineText(
+            self, tr("Reportar fallo"), tr("¿Qué esperabas que hiciera Owen? (opcional, ayuda mucho)"))
+        if not ok:
+            return
+        self._log_failure("reportado", comment=text.strip() or None)
+        try:  # lo marcado con 👎 deja de usarse como ejemplo
+            self.memory.remove(self.agent.current_request())
+        except OSError:
+            pass
+        self._note(tr("Gracias: guardé este caso para mejorar el modelo (%d en total). "
+                   "Puedes exportarlos en «Modelo…».") % len(self.failures))
+
+    def _reject_plan(self):
+        if self._pending:
+            self._log_failure("plan_cancelado", detail={"pasos": [s.to_dict() for s in self._pending]})
+        self._turn_steps = []
+        self._pending = None
+        if self._plan_card is not None and self._plan_card.b_cancel.isVisible():
+            self._plan_card.cancel.disconnect()
+            self._plan_card._decide(False)
+        self._plan_card = None
+        self.agent.record_cancelled()
+        self._set_busy(False)
+
+    # ---------------------------------------------------------- ejecución
+    # Los pasos se ejecutan de uno en uno, devolviendo el control a QGIS entre pasos (y durante los algoritmos
+    # de Processing, que corren en segundo plano): la interfaz no se congela, se ve «Paso 3/10…» y el botón
+    # ■ detiene el plan.
+    def _run_steps(self, steps):
+        from ..tools import background
+        background.reset_cancel()
+        self._exec = {"steps": list(steps), "i": 0, "results": [], "label": ""}
+        self.btn_send.setText("■")
+        self.btn_send.setToolTip(tr("Detener"))
+        background.set_progress_listener(self._on_step_progress)
+        QTimer.singleShot(0, self._next_step)
+
+    def _step_label(self, i, n, step):
+        from .chat_view import step_title
+        title = step_title(step.tool, step.args)
+        return (tr("Paso %d/%d: %s") % (i + 1, n, title)) if n > 1 else title
+
+    def _on_step_progress(self, pct, _name):
+        ex = self._exec
+        if ex is None or not ex["label"]:
+            return
+        if 0 < pct < 100:
+            self.chat.set_thinking_text("%s (%d%%)" % (ex["label"], pct))
+
+    def _next_step(self):
+        import time
+        from ..tools import background, layout_tools
+        from .chat_view import describe_args
+        ex = self._exec
+        if ex is None:  # nueva conversación mientras tanto
+            return
+        steps, i, results = ex["steps"], ex["i"], ex["results"]
+        stopped = background.cancel_requested()
+        if stopped or (results and not results[-1]["ok"]) or i >= len(steps):
+            self._finish_steps(stopped)
+            return
+        step = steps[i]
+        ex["label"] = self._step_label(i, len(steps), step)
+        self.chat.start_thinking(ex["label"])
+        layout_tools.set_preferred(self.layout_target)
+        t0 = time.time()
+        try:
+            result = self.tools.registry.execute(step.tool, step.args)
+            results.append({"tool": step.tool, "ok": True, "result": result})
+            self._turn_steps.append(step.to_dict())
+            created = result.get("layers") if isinstance(result, dict) else None
+            self._turn_created.append((step.tool, step.args, [c for c in (created or []) if isinstance(c, str)]))
+            msg = result.get("message") if isinstance(result, dict) else None
+            detail = describe_args(step.args, 400) + ("\n" + msg if msg else "")
+            self.chat.stop_thinking()
+            self.chat.add_step(step.tool, detail, True, time.time() - t0)
+            if isinstance(result, dict) and result.get("image"):
+                self.chat.add_image(result["image"])
+        except ToolError as exc:
+            self._turn_steps.append({"tool": step.tool, "failed": True})
+            if not background.cancel_requested():
+                self._log_failure("error_herramienta", detail={"tool": step.tool, "args": step.args,
+                                                               "error": str(exc)})
+            results.append({"tool": step.tool, "ok": False, "error": str(exc)})
+            self.chat.stop_thinking()
+            self.chat.add_step(step.tool, "%s\n%s" % (describe_args(step.args, 400), exc), False,
+                               time.time() - t0)
+        except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
+            self._turn_steps.append({"tool": step.tool, "failed": True})
+            _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
+            results.append({"tool": step.tool, "ok": False, "error": tr("Error interno: %s") % exc})
+            self.chat.stop_thinking()
+            self.chat.add_step(step.tool, tr("Error interno: %s") % exc, False, time.time() - t0)
+        finally:
+            layout_tools.set_preferred(None)
+        if self._exec is ex:
+            ex["i"] += 1
+            QTimer.singleShot(0, self._next_step)
+
+    def _finish_steps(self, stopped):
+        from ..tools import background
+        ex, self._exec = self._exec, None
+        background.set_progress_listener(None)
+        done = sum(1 for r in ex["results"] if r["ok"])
+        total = len(ex["steps"])
+        if stopped:
+            background.reset_cancel()
+            self.agent.record_results(ex["results"])
+            self.agent.record_stopped(done, total)
+            self._turn_steps = []
+            self._set_busy(False)
+            self._note(tr("Detenido: se completaron %d de %d paso(s). Lo ya hecho se puede deshacer.") % (done, total))
+            return
+        self.agent.record_results(ex["results"])
+        self._ask_model()
+
+    # ------------------------------------------------------------ modos
+    def _update_chips(self):
+        m = modes.MODES[self.mode]
+        self.mode_chip.setText("%s %s ▾" % (m["icon"], m["label"]))
+        self.mode_chip.setToolTip(m["card"])
+        r = modes.REASONING[self.reasoning]
+        self.reason_chip.setText("⚡ %s ▾" % r["label"])
+        self.reason_chip.setToolTip(tr("Razonamiento: %s") % r["tip"])
+        if self.layout_target is None:
+            self.input.setPlaceholderText(m["placeholder"])
+
+    def set_mode(self, key):
+        if key not in modes.MODES:
+            return
+        changed = key != self.mode
+        self.mode = key
+        self._update_chips()
+        if changed and self.agent.messages:
+            self._note(tr("Modo %s: %s") % (modes.MODES[key]["label"], modes.MODES[key]["card"]))
+        self.input.setFocus()
+
+    def set_reasoning(self, key):
+        if key in modes.REASONING:
+            self.reasoning = key
+            self._update_chips()
+
+    def open_focus(self):
+        from .assist_dialogs import FocusDialog
+        d = FocusDialog(self.tools.registry, self)
+        (getattr(d, "exec", None) or d.exec_)()
+
+    def open_voice(self):
+        from .assist_dialogs import VoiceDialog
+        d = VoiceDialog(self)
+        (getattr(d, "exec", None) or d.exec_)()
+
+    def _suggest_next(self):
+        """Después de un geoproceso, botones con lo que suele seguir (como en ArcGIS Pro)."""
+        created, self._turn_created = self._turn_created, []
+        if self.mode != modes.ACCIONES or not created or self.layout_target is not None:
+            return
+        from ..core.next_tools import suggest
+        options = suggest(created)
+        from ..core import i18n
+        code = getattr(self, "_reply_lang", None) or i18n.lang()
+        options = [i18n.translate_text(o, code) for o in options]
+        if options:
+            self.chat.add_note(tr("¿Qué sigue?"))
+            self.chat.add_options(options)
+
+    # ------------------------------------------------------------ imágenes
+    def _ask_vision(self, text, images):
+        """Imagen + pregunta: contesta el modelo de visión; si además pide hacer algo, sigue el flujo normal con la
+        descripción de la imagen como contexto."""
+        from ..core import vision
+        if not vision.ready():
+            self._note(tr("Para ver imágenes falta el modelo de visión (una sola vez, ~3 GB). Te abro la descarga."))
+            self.attachments = list(images) + self.attachments
+            import os
+            self.attach_label.setText("📎 " + ", ".join(os.path.basename(p) for p in self.attachments))
+            self.attach_row.show()
+            self.open_vision()
+            return
+        try:
+            context = self.tools.project_context()
+        except Exception:  # noqa: BLE001
+            context = ""
+        from .workers import FuncWorker
+        self._generation += 1
+        gen = self._generation
+        inst = settings.installer()
+        import os
+        log_dir = os.path.join(settings.data_dir(), "logs")
+        from ..core import i18n
+        lang = getattr(self, "_reply_lang", None) or i18n.lang()
+        worker = FuncWorker(lambda: vision.ask(inst, log_dir, images, text, context, lang), self)
+        worker.done.connect(lambda out, g=gen: self._on_vision(g, text, images, out))
+        worker.failed.connect(lambda err, g=gen: self._on_vision_failed(g, err))
+        worker.finished.connect(worker.deleteLater)
+        self._worker = worker
+        self._set_busy(True, tr("Mirando la imagen"))
+        worker.start()
+
+    def _on_vision_failed(self, gen, err):
+        if gen != self._generation:
+            return
+        self._worker = None
+        self._set_busy(False)
+        self._note(tr("El modelo de visión falló: %s") % err, "#c62828")
+
+    def _on_vision(self, gen, text, images, answer):
+        import re
+        if gen != self._generation:
+            return
+        self._worker = None
+        self._set_busy(False)
+        import os
+        names = ", ".join(os.path.basename(p) for p in images)
+        self.chat.add_assistant(answer or tr("(el modelo de visión no respondió nada)"))
+        self._auto_read(answer or "")
+        # la conversación recuerda lo que se vio (para preguntas siguientes)
+        self.agent.messages.append({"role": "user", "content": tr("%s\n[Imagen adjunta: %s]") % (text, names)})
+        self.agent.record_answer(tr("Lo que se ve en la imagen: %s") % (answer or "")[:2000])
+        wants_action = re.search(r"\b(?:pinta|colorea|crea|haz|hazme|aplica|pon|ponle|agrega|a[ñn]ade|carga|"
+                                 r"vectoriza|digitaliza|georreferencia|calcula|filtra|selecciona|exporta|replica|"
+                                 r"copia el estilo|igual que|como en la imagen)\b", (text or "").lower())
+        if wants_action and self.mode == modes.ACCIONES and answer:
+            self.agent.start_turn(tr("%s\n(Descripción de la imagen adjunta, hecha por el modelo de visión: %s)")
+                                  % (text, answer[:1500]))
+            self._turn_steps = []
+            self._turn_created = []
+            self._ask_model()
+
+    def open_vision(self):
+        from .assist_dialogs import VisionDialog
+        d = VisionDialog(self)
+        (getattr(d, "exec", None) or d.exec_)()
+
+    # ------------------------------------------------------------ código
+    def _show_code(self, decision):
+        self.chat.stop_thinking()
+        if decision.message:
+            self.chat.add_narration(decision.message)
+        results = []
+        for st in decision.steps:
+            if st.tool != "run_pyqgis":
+                continue
+            card = self.chat.add_code(str(st.args.get("code", "")), str(st.args.get("explanation", "")))
+            card.run.connect(lambda code, expl, c=card: self._run_code(c, code, expl))
+            card.fix.connect(self._fix_code)
+            results.append({"tool": "run_pyqgis", "ok": True,
+                            "result": {"message": tr("Código entregado al usuario para revisar (aún no se ejecuta).")}})
+        self.agent.record_results(results)
+        self.agent.record_answer(tr("Te dejé el código para que lo revises; pulsa «Ejecutar» cuando quieras."))
+        self._set_busy(False)
+
+    def _run_code(self, card, code, explanation):
+        try:
+            res = self.tools.registry.execute("run_pyqgis", {"code": code, "explanation": explanation or "script"})
+            card.show_result(True, (res or {}).get("output", "") if isinstance(res, dict) else str(res))
+        except ToolError as exc:
+            card.show_result(False, str(exc))
+        except Exception as exc:  # noqa: BLE001
+            card.show_result(False, tr("Error interno: %s") % exc)
+
+    def _fix_code(self, error):
+        self.mode = modes.CODIGO
+        self._update_chips()
+        self._send_text(tr("El código falló con este error:\n%s\nCorrígelo.") % error[-1500:])
+
+    # ------------------------------------------------------------ errores
+    def ask_about_error(self, text):
+        """Abre Owen en modo Errores con el registro de un error (de QGIS o de un paso de Owen)."""
+        self.show()
+        self.raise_()
+        if self.busy:
+            self.stop()
+        self.mode = modes.ERRORES
+        self._update_chips()
+        self._send_text(tr("Explícame este error y cómo arreglarlo:\n%s") % (text or "").strip()[-3000:])
+
+    # ------------------------------------------------------------ voz
+    def _speak_toggle(self, text):
+        from ..core import voice
+        if voice.SPEAKER.speaking():
+            voice.SPEAKER.stop()
+            return
+        voice.SPEAKER.speak(text, settings.voice_value("speed", 1.0), settings.voice_value("name", "") or None)
+
+    def _auto_read(self, text):
+        if not settings.voice_bool("read", False):
+            return
+        from ..core import voice
+        voice.SPEAKER.speak(text, settings.voice_value("speed", 1.0), settings.voice_value("name", "") or None)
+        if settings.voice_bool("flow", False):
+            self._flow_timer = QTimer(self)
+            self._flow_timer.setInterval(300)
+
+            def check():
+                if not voice.SPEAKER.speaking():
+                    self._flow_timer.stop()
+                    if self._recorder is None and not self.busy:
+                        self.toggle_dictation()
+            self._flow_timer.timeout.connect(check)
+            self._flow_timer.start()
+
+    def toggle_dictation(self):
+        from ..core import voice
+        if self._recorder is not None:
+            self._stop_recording()
+            return
+        self.btn_mic.setChecked(False)
+        if not settings.voice_bool("input", True):
+            self._note(tr("El dictado está apagado. Actívalo en ☰ › Voz."))
+            return
+        size = settings.voice_value("size", "base")
+        if not voice.dictation_ready() or not voice.model_downloaded(size):
+            self._note(tr("Para dictar falta instalar el reconocimiento de voz (una sola vez). Te abro los ajustes de "
+                       "voz."))
+            self.open_voice()
+            return
+        voice.SPEAKER.stop()
+        from .voice_task import Signals
+        self._sig = Signals()
+        self._sig.pause.connect(lambda: self._stop_recording(auto=True))
+        auto = settings.voice_bool("autosubmit", True)
+        pause = float(settings.voice_value("pause", 1.6)) if auto else None
+        try:
+            rec = voice.Recorder(pause=pause, on_pause=self._sig.pause.emit)
+            rec.start()
+        except Exception as exc:  # noqa: BLE001 - sin micrófono, permisos…
+            self._note(tr("No pude usar el micrófono: %s") % exc, "#c62828")
+            return
+        self._recorder = rec
+        self.btn_mic.setChecked(True)
+        self._placeholder = self.input.placeholderText()
+        self.input.setPlaceholderText(tr("Escuchando… (Enter o 🎤 para terminar)"))
+        self.input.setFocus()
+
+    def _stop_recording(self, auto=False):
+        if self._recorder is None:
+            return
+        rec, self._recorder = self._recorder, None
+        audio = rec.stop()
+        self.btn_mic.setChecked(False)
+        self.input.setPlaceholderText(getattr(self, "_placeholder", "") or modes.MODES[self.mode]["placeholder"])
+        from .voice_task import TranscribeWorker
+        self.chat.start_thinking(tr("Transcribiendo"))
+        worker = TranscribeWorker(audio, settings.voice_value("size", "base"), self)
+        worker.done.connect(lambda text: self._on_transcribed(text))
+        worker.failed.connect(lambda err: (self.chat.stop_thinking(),
+                                           self._note("No pude transcribir: %s" % err, "#c62828")))
+        worker.finished.connect(worker.deleteLater)
+        self._voice_worker = worker
+        worker.start()
+
+    def _on_transcribed(self, text):
+        self.chat.stop_thinking()
+        self._voice_worker = None
+        text = (text or "").strip()
+        if not text:
+            self._note(tr("No se escuchó nada. Revisa el micrófono e inténtalo otra vez."))
+            return
+        current = self.input.toPlainText().strip()
+        self.input.setPlainText((current + " " + text).strip())
+        if settings.voice_bool("autosubmit", True):
+            self._on_send_clicked()
+        else:
+            self.input.setFocus()
+
+    def stop(self):
+        """Botón ■: detiene el modelo o el plan en curso."""
+        from ..tools import background
+        if self._exec is not None:
+            background.cancel_current()
+            self.chat.set_thinking_text(tr("Deteniendo…"))
+            return True
+        if self._worker is not None:
+            self._generation += 1
+            self._worker = None
+            self._note("Detenido.")
+            self._set_busy(False)
+            return True
+        return False

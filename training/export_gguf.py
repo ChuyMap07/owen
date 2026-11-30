@@ -2,7 +2,7 @@
 
 Úsalo cuando train.py terminó de entrenar pero se cortó antes de exportar. No vuelve a entrenar.
 
-    python training/export_gguf.py --out /content/drive/MyDrive/copiloto-entrenamiento
+    python training/export_gguf.py --out /content/drive/MyDrive/owen-entrenamiento
 """
 
 import argparse
@@ -42,10 +42,10 @@ def export(model, tokenizer, out, name, quant):
 def write_result(out, name, final, base_summary, tuned_summary):
     from train import sha256
     entry = {
-        "id": name, "name": "Copiloto QGIS 1.7B (especializado)",
+        "id": name, "name": "Owen QGIS 1.7B (especializado)",
         "url": "PEGA_AQUI_LA_URL_DE_DESCARGA", "file": os.path.basename(final), "sha256": sha256(final),
         "size_gb": round(os.path.getsize(final) / 1e9, 2), "ram_gb": 6, "ctx": 8192, "license": "Apache-2.0",
-        "desc": "Qwen3 1.7B afinado con ejemplos de Copiloto: entiende mejor las herramientas de QGIS.",
+        "desc": "Qwen3 1.7B afinado con ejemplos de Owen: entiende mejor las herramientas de QGIS.",
     }
     report = {"base": base_summary and base_summary["overall"], "tuned": tuned_summary and tuned_summary["overall"],
               "base_report": base_summary and base_summary["report"],

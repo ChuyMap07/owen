@@ -1,0 +1,810 @@
+"""Componentes visuales del chat: burbujas, pasos plegables, tarjeta de plan y sugerencias.
+
+Usa colores de la paleta de QGIS (palette(...)) para verse bien con tema claro y oscuro.
+"""
+
+import html
+import json
+
+from qgis.PyQt.QtCore import Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+from ..core.i18n import tr
+
+ACCENT = "#0f766e"
+MUTED = "#6b7280"
+ERROR = "#c62828"
+
+STEP_LABELS = {
+    "list_layers": tr("Consultar capas"), "inspect_layer": tr("Inspeccionar capa"), "find_features": tr("Buscar en las capas"),
+    "sample_distinct_values": tr("Leer valores de un campo"), "field_statistics": tr("Calcular estadísticas"),
+    "zoom_to_features": tr("Acercar el mapa"), "zoom_to_layer": tr("Acercar a la capa"), "select_features": tr("Seleccionar"),
+    "set_layer_visibility": tr("Cambiar visibilidad"), "color_features": tr("Pintar entidades"),
+    "set_layer_color": tr("Cambiar color de la capa"), "set_layer_style": tr("Cambiar estilo"),
+    "set_categorized_style": tr("Simbología categorizada"), "set_graduated_style": tr("Simbología graduada"),
+    "set_labels": tr("Etiquetas"), "set_layer_opacity": tr("Opacidad"), "set_raster_style": tr("Estilo ráster"),
+    "list_color_ramps": tr("Rampas de color"), "rename_layer": tr("Renombrar capa"), "remove_layer": tr("Quitar capa"),
+    "add_layer_from_file": tr("Cargar capa"), "add_basemap": tr("Mapa base"), "set_project_crs": tr("SRC del proyecto"),
+    "set_project_title": tr("Título del proyecto"), "set_layer_filter": tr("Filtrar capa"), "clear_layer_filter": tr("Quitar filtro"),
+    "extract_to_new_layer": tr("Crear capa nueva"), "list_layouts": tr("Consultar layouts"), "create_layout": tr("Crear layout"),
+    "rename_layout": tr("Renombrar layout"), "duplicate_layout": tr("Duplicar layout"), "delete_layout": tr("Eliminar layout"),
+    "open_layout": tr("Abrir layout"), "set_layout_page_size": tr("Tamaño de hoja"), "add_layout_guides": tr("Líneas guía"),
+    "list_layout_items": tr("Elementos del layout"), "add_layout_map": tr("Añadir mapa"), "set_layout_map": tr("Ajustar mapa"),
+    "add_layout_label": tr("Añadir texto"), "set_layout_label_text": tr("Cambiar texto"), "add_layout_legend": tr("Añadir leyenda"),
+    "add_layout_scalebar": tr("Añadir escala"), "add_layout_north_arrow": tr("Añadir norte"), "add_layout_picture": tr("Añadir imagen"),
+    "add_map_grid": tr("Cuadrícula"), "move_layout_item": tr("Mover elemento"), "remove_layout_item": tr("Quitar elemento"),
+    "export_layout": tr("Exportar layout"), "search_algorithms": tr("Buscar algoritmo"), "describe_algorithm": tr("Revisar algoritmo"),
+    "run_processing": tr("Ejecutar geoproceso"), "run_pyqgis": tr("Ejecutar código PyQGIS"), "describe_tools": tr("Consultar herramientas"),
+    "undo_last_change": tr("Deshacer"),
+    "count_features": tr("Contar entidades"), "query_features": tr("Consultar la tabla"), "summarize_by_field": tr("Resumir por categoría"),
+    "measure_features": tr("Medir"), "add_calculated_field": tr("Campo calculado"), "join_table": tr("Unir tabla"),
+    "add_csv_layer": tr("Cargar CSV"), "open_attribute_table": tr("Abrir tabla de atributos"),
+    "clear_selection": tr("Quitar selección"), "invert_selection": tr("Invertir selección"),
+    "zoom_to_selection": tr("Acercar a la selección"), "zoom_full": tr("Ver todo el mapa"),
+    "zoom_to_coordinates": tr("Ir a coordenadas"), "export_map_image": tr("Guardar imagen del mapa"),
+    "move_layer": tr("Reordenar capa"), "duplicate_layer": tr("Duplicar capa"), "set_layer_crs": tr("Definir SRC de la capa"),
+    "show_feature_count": tr("Conteo de entidades"), "save_project": tr("Guardar proyecto"),
+    "raster_statistics": tr("Estadísticas del ráster"), "raster_calculator": tr("Calculadora ráster"), "ndvi": tr("Calcular NDVI"),
+    "zonal_statistics": tr("Estadísticas zonales"), "sample_raster_values": tr("Muestrear ráster en puntos"),
+    "set_heatmap_style": tr("Mapa de calor"), "set_proportional_symbols": tr("Símbolos proporcionales"),
+    "select_by_location": tr("Seleccionar por ubicación"), "export_layer": tr("Guardar capa"),
+    "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
+    "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
+    "check_data_quality": tr("Revisar la calidad de los datos"), "edit_fields": tr("Cambiar campos"),
+    "open_algorithm": tr("Abrir algoritmo"), "suggest_next_tools": tr("Sugerir siguiente paso"),
+    "save_as_model": tr("Guardar como modelo"), "package_project": tr("Empaquetar proyecto"),
+    "geocode": tr("Buscar dirección"), "reverse_geocode": tr("Dirección de un punto"), "find_nearby": tr("Lugares cercanos"),
+    "make_chart": tr("Hacer gráfica"), "list_db_connections": tr("Conexiones a bases de datos"),
+    "db_tables": tr("Tablas de la base"), "preview_db_sql": tr("Probar SQL en la base"),
+    "create_query_layer": tr("Crear capa de consulta"),
+    "add_layout_shape": tr("Agregar forma al layout"),
+    "auto_style": tr("Dar estilo automático"),
+    "list_basemaps": tr("Consultar mapas base"),
+    "list_map_views": tr("Consultar vistas de mapa"),
+    "rename_map_view": tr("Renombrar vista de mapa"),
+    "set_map_view_scale": tr("Cambiar escala de la vista"),
+    "crs_report": tr("Revisar sistemas de coordenadas"),
+    "organize_layers": tr("Organizar capas"),
+    "drainage_density": tr("Densidad de drenaje"),
+    "landuse_stats": tr("Uso de suelo en la cuenca"),
+    "near_features": tr("Buscar entidades cercanas"),
+    "thematic_maps": tr("Crear mapas temáticos"),
+    "save_products": tr("Guardar productos"),
+    "buffer_layer": tr("Crear buffer"),
+    "clip_layer": tr("Recortar capa"),
+    "dissolve_layer": tr("Disolver capa"),
+    "intersect_layers": tr("Intersecar capas"),
+    "difference_layers": tr("Diferencia de capas"),
+    "merge_layers": tr("Juntar capas"),
+    "reproject_layer": tr("Reproyectar capa"),
+    "centroids": tr("Crear centroides"),
+    "count_points_in_polygons": tr("Contar puntos en polígonos"),
+    "spatial_join": tr("Unión espacial"),
+    "hillshade": tr("Relieve sombreado"),
+    "slope": tr("Calcular pendiente"),
+    "aspect": tr("Calcular orientación"),
+    "contours": tr("Curvas de nivel"),
+    "geoai_status": tr("Revisar IA geoespacial"),
+    "install_ai_package": tr("Instalar biblioteca de IA"),
+    "create_training_layer": tr("Crear capa de muestras"),
+    "classify_image": tr("Clasificar imagen"),
+    "water_mask": tr("Extraer agua"),
+    "detect_change": tr("Detectar cambios"),
+    "weighted_overlay": tr("Superposición ponderada"),
+    "download_ai_model": tr("Descargar modelo de IA"),
+    "run_ai_model": tr("Aplicar modelo de IA"),
+    "vectorize_image": tr("Vectorizar imagen"),
+    "import_map_pdf": tr("Importar carta en PDF"),
+    "list_app_actions": tr("Consultar menús"),
+    "run_app_action": tr("Abrir opción del menú"),
+    "read_open_window": tr("Leer la ventana abierta"),
+    "fill_open_window": tr("Llenar la ventana"),
+    "describe_plugin": tr("Describir complemento")
+}
+
+STYLE = """
+#owenBody, #owenChat, #owenChatInner { background: palette(base); }
+QLabel#assistantText { color: palette(text); }
+QFrame#userBubble { background: palette(alternate-base); border-radius: 14px; }
+QFrame#planCard { border: 1px solid palette(mid); border-radius: 12px; background: palette(base); }
+QFrame#inputBox { border: 1px solid palette(mid); border-radius: 16px; background: palette(base); }
+QPlainTextEdit#chatInput { border: none; background: transparent; }
+QToolButton#sendBtn { background: %(accent)s; color: white; border: none; border-radius: 15px;
+                      min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; font-weight: bold; }
+QToolButton#sendBtn:hover { background: #115e59; }
+QToolButton#iconBtn { border: none; padding: 3px; border-radius: 6px; }
+QToolButton#iconBtn:hover { background: palette(alternate-base); }
+QToolButton#stepBtn { border: none; text-align: left; color: %(muted)s; padding: 1px 0; }
+QToolButton#stepBtn:hover { color: palette(text); }
+QToolButton#chipBtn { border: 1px solid palette(mid); border-radius: 12px; padding: 3px 10px; color: %(muted)s; }
+QToolButton#chipBtn:hover { color: palette(text); }
+QPushButton#suggestion { border: 1px solid palette(mid); border-radius: 12px; padding: 7px 10px; text-align: left; }
+QPushButton#suggestion:hover { background: palette(alternate-base); }
+QPushButton#runBtn { background: %(accent)s; color: white; border: none; border-radius: 8px; padding: 5px 14px; }
+QPushButton#runBtn:disabled { background: palette(mid); }
+QPushButton#cancelBtn { border: 1px solid palette(mid); border-radius: 8px; padding: 5px 14px; }
+QPushButton#modeCard { border: 1px solid palette(mid); border-radius: 12px; padding: 9px 10px; text-align: left; }
+QPushButton#modeCard:hover { background: palette(alternate-base); border-color: %(accent)s; }
+QLabel#codeBox { font-family: Consolas, monospace; font-size: 11px; background: palette(alternate-base);
+                 padding: 8px; border-radius: 6px; }
+QToolButton#micBtn { border: 1px solid palette(mid); border-radius: 15px; min-width: 28px; max-width: 28px;
+                     min-height: 28px; max-height: 28px; }
+QToolButton#micBtn:checked { background: #c62828; color: white; border: none; }
+""" % {"accent": ACCENT, "muted": MUTED}
+
+
+def _enum(owner, scoped, name):
+    value = getattr(owner, name, None)
+    return value if value is not None else getattr(getattr(owner, scoped), name)
+
+
+def _selectable(label):
+    label.setTextInteractionFlags(_enum(Qt, "TextInteractionFlag", "TextSelectableByMouse"))
+    label.setWordWrap(True)
+    return label
+
+
+def _markdown(label, text):
+    fmt = getattr(Qt, "MarkdownText", None)
+    if fmt is None:
+        fmt = getattr(getattr(Qt, "TextFormat", Qt), "MarkdownText", None)
+    if fmt is not None:
+        label.setTextFormat(fmt)
+        label.setText(text)
+    else:
+        label.setText(html.escape(text).replace("\n", "<br>"))
+
+
+ARG_LABELS = {
+    "layer": "capa", "field": "campo", "values": "valores", "expression": tr("expresión"), "color": "color",
+    "new_name": tr("nuevo nombre"), "name": "nombre", "size": tr("tamaño"), "orientation": tr("orientación"),
+    "offsets_mm": tr("guías (mm)"), "edges": "bordes", "text": "texto", "format": "formato", "scale": "escala",
+    "algorithm": "algoritmo", "parameters": tr("parámetros"), "output_name": "resultado", "opacity": "opacidad",
+    "fill_color": "relleno", "stroke_color": "borde", "stroke_width": "grosor", "classes": "clases",
+    "method": tr("método"), "ramp": "rampa", "visible": "visible", "enabled": "activar", "crs": "SRC",
+    "query": tr("búsqueda"), "path": "ruta", "position": tr("posición"), "item": "elemento", "title": tr("título"),
+    "order_by": tr("ordenar por"), "descending": tr("de mayor a menor"), "limit": tr("máximo"), "fields": "campos",
+    "group_field": tr("agrupar por"), "value_field": tr("campo de valores"), "stat": tr("estadística"),
+    "only_selected": tr("sólo seleccionadas"), "table": "tabla", "layer_field": tr("clave en la capa"),
+    "table_field": tr("clave en la tabla"), "reference": "referencia", "lat": "latitud", "lon": "longitud",
+    "raster": tr("ráster"), "polygons": tr("polígonos"), "points": "puntos", "stats": tr("estadísticas"), "band": "banda",
+    "nir": "NIR", "red": "rojo", "nir_band": tr("banda NIR"), "red_band": tr("banda roja"), "weight_field": "peso",
+    "radius_mm": tr("radio (mm)"), "show": "mostrar", "prefix": "prefijo", "sql": "SQL",
+}
+_LAYER_NAME = [lambda ref: None]
+
+
+def set_layer_name_resolver(func):
+    """El panel registra cómo convertir ids de capa en nombres legibles."""
+    _LAYER_NAME[0] = func
+
+
+def _value(key, v):
+    if key in ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
+               "points", "nir", "red", "other_layer") and isinstance(v, str):
+        return _LAYER_NAME[0](v) or v
+    if isinstance(v, bool):
+        return tr("sí") if v else "no"
+    if isinstance(v, list):
+        return ", ".join(str(x) for x in v)
+    if isinstance(v, dict):
+        return ", ".join("%s=%s" % (k, _value(k, x)) for k, x in v.items())
+    return str(v)
+
+
+def step_title(tool, args=None):
+    """Nombre corto de un paso para el progreso («Ejecutar geoproceso: native:slope»)."""
+    label = tr(STEP_LABELS.get(tool, tool))
+    alg = (args or {}).get("algorithm") if tool == "run_processing" else None
+    return "%s: %s" % (label, alg) if alg else label
+
+
+def describe_args(args, limit=160):
+    parts = ["%s: %s" % (tr(ARG_LABELS.get(k, k)), _value(k, v)) for k, v in args.items()
+             if k not in ("code", "item_id")]
+    text = " · ".join(parts)
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _code_label(code):
+    label = _selectable(QLabel())
+    label.setObjectName("codeBox")
+    label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+    label.setText(code)
+    return label
+
+
+def _copy_button(text, caption=tr("Copiar")):
+    b = QPushButton(caption)
+    b.setObjectName("cancelBtn")
+    b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+
+    def copy():
+        from qgis.PyQt.QtWidgets import QApplication
+        QApplication.clipboard().setText(text)
+        b.setText(tr("✓ Copiado"))
+        QTimer.singleShot(1500, lambda: b.setText(caption))
+    b.clicked.connect(copy)
+    row = QWidget()
+    h = QHBoxLayout(row)
+    h.setContentsMargins(0, 0, 0, 0)
+    h.addStretch(1)
+    h.addWidget(b)
+    return row
+
+
+class CodeCard(QFrame):
+    """Código PyQGIS propuesto (modo Código): se revisa y se ejecuta con un botón, como en ArcGIS Pro."""
+
+    run = pyqtSignal(str, str)      # código, explicación
+    fix = pyqtSignal(str)           # error a corregir
+
+    def __init__(self, code, explanation, parent=None):
+        super().__init__(parent)
+        self.setObjectName("planCard")
+        self.code = code
+        self.explanation = explanation
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 10)
+        lay.addWidget(QLabel(tr("<b>Código PyQGIS</b> <span style='color:%s'>— revísalo y ejecútalo si te sirve</span>")
+                             % MUTED))
+        if explanation:
+            lay.addWidget(_selectable(QLabel(html.escape(explanation))))
+        lay.addWidget(_code_label(code))
+        row = QHBoxLayout()
+        self.b_copy = QPushButton(tr("Copiar"))
+        self.b_copy.setObjectName("cancelBtn")
+        self.b_save = QPushButton(tr("Guardar .py"))
+        self.b_save.setObjectName("cancelBtn")
+        self.b_run = QPushButton(tr("Ejecutar"))
+        self.b_run.setObjectName("runBtn")
+        for b in (self.b_copy, self.b_save, self.b_run):
+            b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+        self.b_copy.clicked.connect(self._copy)
+        self.b_save.clicked.connect(self._save)
+        self.b_run.clicked.connect(lambda: self.run.emit(self.code, self.explanation))
+        row.addWidget(self.b_copy)
+        row.addWidget(self.b_save)
+        row.addStretch(1)
+        row.addWidget(self.b_run)
+        lay.addLayout(row)
+        self.out = _selectable(QLabel())
+        self.out.setObjectName("codeBox")
+        self.out.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+        self.out.hide()
+        lay.addWidget(self.out)
+        self.b_fix = QPushButton(tr("Pedir a Owen que lo corrija"))
+        self.b_fix.setObjectName("suggestion")
+        self.b_fix.hide()
+        self.b_fix.clicked.connect(self._ask_fix)
+        lay.addWidget(self.b_fix)
+        self._error = ""
+
+    def _copy(self):
+        from qgis.PyQt.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.code)
+        self.b_copy.setText(tr("✓ Copiado"))
+        QTimer.singleShot(1500, lambda: self.b_copy.setText(tr("Copiar")))
+
+    def _save(self):
+        from qgis.PyQt.QtWidgets import QFileDialog
+        path, _f = QFileDialog.getSaveFileName(self, tr("Guardar script"), "script_owen.py", tr("Python (*.py)"))
+        if path:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(self.code)
+            self.b_save.setText(tr("✓ Guardado"))
+
+    def show_result(self, ok, text):
+        self.out.setText(("✓ " if ok else "✕ ") + (text or ""))
+        self.out.setStyleSheet("" if ok else "color:%s;" % ERROR)
+        self.out.show()
+        self._error = "" if ok else text
+        self.b_fix.setVisible(not ok)
+
+    def _ask_fix(self):
+        self.b_fix.setEnabled(False)
+        self.fix.emit(self._error)
+
+
+class ModeCards(QWidget):
+    """Tarjetas de modo de la bienvenida (Acciones, Ayuda, Código PyQGIS, Consulta SQL)."""
+
+    chosen = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from ..core.modes import CARD_ORDER, MODES
+        from qgis.PyQt.QtWidgets import QGridLayout
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 6, 0, 0)
+        grid.setSpacing(6)
+        for i, key in enumerate(CARD_ORDER):
+            m = MODES[key]
+            b = QPushButton("%s  %s\n%s" % (m["icon"], m["label"], m["card"]))
+            b.setObjectName("modeCard")
+            b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+            b.setSizePolicy(_enum(QSizePolicy, "Policy", "Expanding"), _enum(QSizePolicy, "Policy", "Preferred"))
+            b.setStyleSheet("QPushButton { text-align: left; }")
+            b.clicked.connect(lambda _=False, k=key: self.chosen.emit(k))
+            grid.addWidget(b, i // 2, i % 2)
+
+
+class StepRow(QWidget):
+    """«✓ Pintar entidades · 0.3 s ⌄» que se despliega para mostrar el detalle."""
+
+    def __init__(self, label, detail, ok=True, secs=None, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        self.ok = ok
+        self._label = label
+        self._secs = secs
+        self.btn = QToolButton()
+        self.btn.setObjectName("stepBtn")
+        self.btn.setCheckable(True)
+        self.btn.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+        self.btn.toggled.connect(self._toggle)
+        self.detail = _selectable(QLabel())
+        self.detail.setStyleSheet("color:%s; font-family: monospace; font-size: 11px; padding-left: 18px;" % MUTED)
+        self.detail.setText(html.escape(detail or "").replace("\n", "<br>"))
+        self.detail.hide()
+        lay.addWidget(self.btn)
+        lay.addWidget(self.detail)
+        if not ok:
+            self.btn.setStyleSheet("color:%s;" % ERROR)
+        self._refresh()
+
+    def _refresh(self):
+        mark = "✓" if self.ok else "✕"
+        secs = " · %.1f s" % self._secs if self._secs is not None and self._secs >= 0.1 else ""
+        arrow = "⌃" if self.btn.isChecked() else "⌄"
+        self.btn.setText("%s  %s%s  %s" % (mark, self._label, secs, arrow))
+
+    def _toggle(self, checked):
+        self.detail.setVisible(checked)
+        self._refresh()
+
+
+class PlanCard(QFrame):
+    run = pyqtSignal()
+    cancel = pyqtSignal()
+
+    def __init__(self, message, steps, parent=None):
+        super().__init__(parent)
+        self.setObjectName("planCard")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 10)
+        title = QLabel(tr("<b>Plan propuesto</b> <span style='color:%s'>— revisa antes de aplicar</span>") % MUTED)
+        lay.addWidget(title)
+        if message:
+            lay.addWidget(_selectable(QLabel(html.escape(message))))
+        for step in steps:
+            name = tr(STEP_LABELS.get(step.tool, step.tool))
+            if step.tool == "run_pyqgis":
+                warn = QLabel(tr("<b style='color:%s'>⚠ Código PyQGIS</b> — %s<br><span style='color:%s'>"
+                              "No se puede deshacer automáticamente.</span>")
+                              % (ERROR, html.escape(str(step.args.get("explanation", ""))), MUTED))
+                warn.setWordWrap(True)
+                lay.addWidget(warn)
+                code = _selectable(QLabel(html.escape(str(step.args.get("code", "")))))
+                code.setStyleSheet("font-family: monospace; font-size: 11px; background: palette(alternate-base);"
+                                   "padding: 6px; border-radius: 6px;")
+                code.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+                code.setText(str(step.args.get("code", "")))
+                lay.addWidget(code)
+            elif step.tool in ("create_virtual_layer", "preview_sql"):
+                line = QLabel(tr("• <b>%s</b> <span style='color:%s'>%s</span>")
+                              % (html.escape(name), MUTED, html.escape(str(step.args.get("name", "")))))
+                line.setWordWrap(True)
+                lay.addWidget(line)
+                lay.addWidget(_code_label(str(step.args.get("sql", ""))))
+                lay.addWidget(_copy_button(str(step.args.get("sql", "")), tr("Copiar SQL")))
+            else:
+                line = QLabel(tr("• <b>%s</b> <span style='color:%s'>%s</span>")
+                              % (html.escape(name), MUTED, html.escape(describe_args(step.args))))
+                line.setWordWrap(True)
+                lay.addWidget(line)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.b_cancel = QPushButton(tr("Cancelar"))
+        self.b_cancel.setObjectName("cancelBtn")
+        self.b_run = QPushButton(tr("Aplicar"))
+        self.b_run.setObjectName("runBtn")
+        self.b_run.setDefault(True)
+        self.b_cancel.clicked.connect(lambda: self._decide(False))
+        self.b_run.clicked.connect(lambda: self._decide(True))
+        row.addWidget(self.b_cancel)
+        row.addWidget(self.b_run)
+        lay.addLayout(row)
+        self.state = QLabel()
+        self.state.setStyleSheet("color:%s;" % MUTED)
+        self.state.hide()
+        lay.addWidget(self.state)
+
+    def _decide(self, ok):
+        self.b_run.setEnabled(False)
+        self.b_cancel.setEnabled(False)
+        self.b_run.hide()
+        self.b_cancel.hide()
+        self.state.setText(tr("✓ Aplicado") if ok else tr("Cancelado: no se cambió nada."))
+        self.state.show()
+        (self.run if ok else self.cancel).emit()
+
+
+class GeoAICard(QFrame):
+    """Tarjeta de bienvenida: instala con un botón los modelos de IA geoespacial y las bibliotecas que usan
+    (onnxruntime, pymupdf para cartas en PDF, rapidocr para leer leyendas)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("planCard")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 10, 12, 10)
+        v.setSpacing(6)
+        title = QLabel(tr("<b>Modelos de IA geoespacial</b>"))
+        self.info = QLabel(tr("Detecta árboles, autos, barcos y más, delimita edificios o caminos en tus imágenes y "
+                           "convierte cartas en PDF a capas. Se instala una sola vez (unos 700 MB) y funciona sin "
+                           "internet."))
+        self.info.setWordWrap(True)
+        self.info.setStyleSheet("color:%s;" % MUTED)
+        self.btn = QPushButton(tr("Instalar modelos de IA geoespacial"))
+        self.btn.setObjectName("runBtn")
+        self.btn.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+        self.btn.clicked.connect(self._start)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(True)
+        self.bar.hide()
+        v.addWidget(title)
+        v.addWidget(self.info)
+        v.addWidget(self.btn)
+        v.addWidget(self.bar)
+        self._timer = QTimer(self)
+        self._timer.setInterval(500)
+        self._timer.timeout.connect(self._poll)
+        if self._running():
+            self._show_progress()
+
+    @staticmethod
+    def _missing():
+        from ..core import geoai_models as gm
+        have = gm.installed()
+        return [k for k in gm.CATALOG if k not in have and k not in gm.EXPERIMENTAL]
+
+    def needed(self):
+        from ..core import geoai_models as gm
+        try:
+            return bool(self._missing()) or bool(gm.missing_packages()) or self._running()
+        except Exception:  # noqa: BLE001
+            return False
+
+    @staticmethod
+    def _running():
+        from .setup_dialog import _AI_STATE
+        return _AI_STATE.get("task") is not None and not _AI_STATE.get("done")
+
+    def _start(self):
+        from .setup_dialog import start_ai_download
+        start_ai_download(self._missing())
+        self._show_progress()
+
+    def _show_progress(self):
+        self.btn.hide()
+        self.bar.show()
+        self.bar.setValue(0)
+        self.info.setText(tr("Descargando en segundo plano: puedes seguir trabajando. Primero se busca en el respaldo "
+                          "de Owen y, si no está, en el sitio original de cada modelo."))
+        self._timer.start()
+
+    def _poll(self):
+        from .setup_dialog import _AI_STATE
+        task = _AI_STATE.get("task")
+        if _AI_STATE.get("done"):
+            self._timer.stop()
+            from ..core import geoai_models as gm
+            if self._missing() or gm.missing_packages():
+                self.bar.hide()
+                self.btn.setText(tr("Reintentar la descarga"))
+                self.btn.show()
+                self.info.setText(tr("Algunos modelos no se pudieron descargar. Revisa tu conexión y reintenta."))
+            else:
+                self.bar.hide()
+                self.info.setText(tr("✓ Listo: ya puedes pedir, por ejemplo, «detecta los edificios en la ortofoto»."))
+            return
+        try:
+            self.bar.setValue(int(task.progress()))
+            self.bar.setFormat("%s… %%p%%" % (task.label or "preparando"))
+        except (RuntimeError, AttributeError):
+            pass
+
+
+class ChatView(QScrollArea):
+    suggestion = pyqtSignal(str)
+    feedback = pyqtSignal(bool)
+    speak = pyqtSignal(str)          # 🔊 leer una respuesta
+    mode_chosen = pyqtSignal(str)    # tarjeta de modo
+    explain_error = pyqtSignal(str)  # «¿Por qué falló?» en un paso
+
+    SUGGESTIONS = [tr("¿Qué capas hay en el proyecto?"), tr("Pinta México de verde"),
+                   tr("Colorea los estados por región"), tr("Crea un layout carta con título, leyenda, escala y norte"),
+                   tr("Haz un buffer de 500 m a las escuelas"), tr("¿Cuáles son los 5 municipios más poblados?"),
+                   tr("Calcula el área en km² de cada municipio")]
+
+    LAYOUT_SUGGESTIONS = [tr("Pon la hoja tamaño carta horizontal"), tr("Agrega título, leyenda, escala y norte"),
+                          tr("Ponle guías a 5 mm de todos los bordes"), tr("Exporta el layout a PDF")]
+
+    def __init__(self, parent=None, suggestions=None):
+        super().__init__(parent)
+        if suggestions:
+            self.SUGGESTIONS = suggestions
+        self.setObjectName("owenChat")
+        self.setWidgetResizable(True)
+        self.setFrameShape(_enum(QFrame, "Shape", "NoFrame"))
+        self.setHorizontalScrollBarPolicy(_enum(Qt, "ScrollBarPolicy", "ScrollBarAlwaysOff"))
+        inner = QWidget()
+        inner.setObjectName("owenChatInner")
+        self.box = QVBoxLayout(inner)
+        self.box.setContentsMargins(12, 10, 12, 10)
+        self.box.setSpacing(8)
+        self.box.addStretch(1)
+        self.setWidget(inner)
+        self._thinking = None
+        self._dots = 0
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+        self._texts = []
+        self.show_welcome()
+
+    # ------------------------------------------------------------ básico
+    def _add(self, widget):
+        self.box.insertWidget(self.box.count() - 1, widget)
+        QTimer.singleShot(30, self._scroll_bottom)
+        return widget
+
+    def _scroll_bottom(self):
+        bar = self.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def clear(self):
+        self.stop_thinking()
+        while self.box.count() > 1:
+            item = self.box.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self._texts = []
+
+    def text(self):
+        return "\n".join(self._texts)
+
+    # ------------------------------------------------------------ mensajes
+    def show_welcome(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 18, 0, 0)
+        in_layout = self.SUGGESTIONS is self.LAYOUT_SUGGESTIONS
+        heading = tr("¿Qué quieres hacer en este layout?") if in_layout else tr("¿Qué quieres hacer hoy?")
+        title = QLabel(tr("<span style='font-size:16px'><b>%s</b></span>") % heading)
+        sub = QLabel(tr("Cuéntame qué necesitas con tus palabras y lo hacemos juntos. Antes de cambiar algo te "
+                     "muestro lo que voy a hacer, y si no te gusta solo dime «deshaz»."))
+        sub.setWordWrap(True)
+        sub.setStyleSheet("color:%s;" % MUTED)
+        lay.addWidget(title)
+        lay.addWidget(sub)
+        if not in_layout:
+            cards = ModeCards()
+            cards.chosen.connect(self.mode_chosen.emit)
+            lay.addWidget(cards)
+            card = GeoAICard()
+            if card.needed():
+                lay.addSpacing(10)
+                lay.addWidget(card)
+        self._welcome = self._add(w)
+
+    def _hide_welcome(self):
+        if getattr(self, "_welcome", None) is not None:
+            self._welcome.hide()
+            self._welcome = None
+
+    def _x(self, text):
+        """Mensajes de herramientas y reglas (en español) traducidos al idioma del usuario, si se conocen."""
+        from ..core import i18n
+        return i18n.translate_text(text, getattr(self, "reply_lang", None) or i18n.lang())
+
+    def add_user(self, text):
+        self._hide_welcome()
+        self._texts.append(tr("Tú: ") + text)
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(40, 4, 0, 4)
+        h.addStretch(1)
+        bubble = QFrame()
+        bubble.setObjectName("userBubble")
+        bl = QVBoxLayout(bubble)
+        bl.setContentsMargins(12, 8, 12, 8)
+        label = _selectable(QLabel())
+        label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+        label.setText(text)
+        bl.addWidget(label)
+        bubble.setSizePolicy(_enum(QSizePolicy, "Policy", "Maximum"), _enum(QSizePolicy, "Policy", "Preferred"))
+        h.addWidget(bubble)
+        return self._add(row)
+
+    def add_assistant(self, text, feedback=True):
+        text = self._x(text)
+        self._texts.append(tr("Owen: ") + text)
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 2, 0, 2)
+        lay.setSpacing(2)
+        label = _selectable(QLabel())
+        label.setObjectName("assistantText")
+        _markdown(label, text)
+        label.setOpenExternalLinks(True)
+        lay.addWidget(label)
+        if feedback:
+            row = QHBoxLayout()
+            row.setSpacing(2)
+            for symbol, good, tip in (("👍", True, tr("Respuesta útil")), ("👎", False, tr("Salió mal: guardarlo para mejorar"))):
+                b = QToolButton()
+                b.setObjectName("iconBtn")
+                b.setText(symbol)
+                b.setToolTip(tip)
+                b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+                b.clicked.connect(lambda _=False, g=good, r=row: self._feedback(g, r))
+                row.addWidget(b)
+            sp = QToolButton()
+            sp.setObjectName("iconBtn")
+            sp.setText("🔊")
+            sp.setToolTip(tr("Leer en voz alta (clic otra vez para detener)"))
+            sp.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+            sp.clicked.connect(lambda _=False, t=text: self.speak.emit(t))
+            row.addWidget(sp)
+            cp = QToolButton()
+            cp.setObjectName("iconBtn")
+            cp.setText("⧉")
+            cp.setToolTip(tr("Copiar la respuesta"))
+            cp.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+
+            def _copy(_=False, t=text):
+                from qgis.PyQt.QtWidgets import QApplication
+                QApplication.clipboard().setText(t)
+            cp.clicked.connect(_copy)
+            row.addWidget(cp)
+            row.addStretch(1)
+            lay.addLayout(row)
+        return self._add(w)
+
+    def add_options(self, options):
+        """Botones con las interpretaciones de una pregunta aclaratoria: al pulsar uno se envía como petición."""
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 4)
+        lay.setSpacing(4)
+        buttons = []
+        for text in options:
+            b = QPushButton(text)
+            b.setObjectName("suggestion")
+            b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+            buttons.append(b)
+            lay.addWidget(b)
+
+        def pick(t):
+            for btn in buttons:
+                btn.setEnabled(False)
+            self.suggestion.emit(t)
+        for b, text in zip(buttons, options):
+            b.clicked.connect(lambda _=False, t=text: pick(t))
+        return self._add(w)
+
+    def _feedback(self, good, row):
+        for i in range(row.count()):
+            widget = row.itemAt(i).widget()
+            if widget is not None:
+                widget.setEnabled(False)
+        self.feedback.emit(good)
+
+    def add_narration(self, text):
+        """Texto intermedio del asistente («Busco Jalisco en las capas…»)."""
+        if not text:
+            return None
+        text = self._x(text)
+        self._texts.append(text)
+        label = _selectable(QLabel())
+        label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+        label.setText(text)
+        label.setStyleSheet("color: palette(text);")
+        return self._add(label)
+
+    def add_step(self, tool, detail, ok=True, secs=None):
+        label = tr(STEP_LABELS.get(tool, tool))
+        detail = self._x(detail) if detail else detail
+        self._texts.append("%s %s: %s" % ("✓" if ok else "✕", tool, detail or ""))
+        row = self._add(StepRow(label, detail, ok, secs))
+        if not ok:
+            b = QPushButton(tr("¿Por qué falló? Pregúntale a Owen"))
+            b.setObjectName("suggestion")
+            b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+
+            def ask(_=False, t="%s: %s" % (label, detail or "")):
+                b.setEnabled(False)
+                self.explain_error.emit(t)
+            b.clicked.connect(ask)
+            self._add(b)
+        return row
+
+    def add_image(self, path, max_width=360):
+        """Imagen en el chat (gráficas); clic para abrirla."""
+        from qgis.PyQt.QtGui import QPixmap
+        pix = QPixmap(path)
+        if pix.isNull():
+            return None
+        label = QLabel()
+        smooth = getattr(Qt, "SmoothTransformation", None) or Qt.TransformationMode.SmoothTransformation
+        label.setPixmap(pix.scaledToWidth(min(max_width, pix.width()), smooth))
+        label.setToolTip(tr("Clic para abrir: %s") % path)
+        label.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+
+        def open_it(_e=None, p=path):
+            from qgis.PyQt.QtCore import QUrl
+            from qgis.PyQt.QtGui import QDesktopServices
+            QDesktopServices.openUrl(QUrl.fromLocalFile(p))
+        label.mousePressEvent = open_it
+        self._texts.append(tr("Imagen: %s") % path)
+        return self._add(label)
+
+    def add_code(self, code, explanation):
+        self._texts.append(tr("Código: %s") % explanation)
+        return self._add(CodeCard(code, explanation))
+
+    def add_note(self, text, error=False):
+        text = self._x(text)
+        self._texts.append(text)
+        label = _selectable(QLabel())
+        label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+        label.setText(text)
+        label.setStyleSheet("color:%s; font-size: 11px;" % (ERROR if error else MUTED))
+        return self._add(label)
+
+    def add_plan(self, message, steps):
+        message = self._x(message)
+        self._texts.append(tr("Plan: %s %s") % (message, " ".join(s.tool for s in steps)))
+        return self._add(PlanCard(message, steps))
+
+    # ------------------------------------------------------------ pensando
+    def start_thinking(self, text=tr("Pensando")):
+        self.stop_thinking()
+        self._thinking_text = text
+        self._thinking = QLabel()
+        self._thinking.setStyleSheet("color:%s;" % MUTED)
+        self._dots = 0
+        self._tick()
+        self._add(self._thinking)
+        self._timer.start(400)
+
+    def set_thinking_text(self, text):
+        """Cambia el texto del indicador «pensando» (progreso de un paso largo)."""
+        self._thinking_text = text
+        if self._thinking is not None:
+            self._thinking.setText("✦ %s%s" % (text, "." * self._dots))
+
+    def _tick(self):
+        if self._thinking is not None:
+            self._dots = (self._dots + 1) % 4
+            self._thinking.setText("✦ %s%s" % (self._thinking_text, "." * self._dots))
+
+    def stop_thinking(self):
+        self._timer.stop()
+        if self._thinking is not None:
+            self._thinking.hide()
+            self._thinking.deleteLater()
+            self._thinking = None

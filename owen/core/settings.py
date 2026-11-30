@@ -1,0 +1,179 @@
+"""Preferencias, rutas de datos y construcción del proveedor."""
+
+import os
+
+from qgis.core import QgsApplication, QgsSettings
+
+from ..installer.manager import Installer
+from ..installer.system import recommend_model, total_ram_gb
+from ..providers.hybrid import HybridProvider
+from ..providers.llamacpp import LlamaCppProvider
+from ..providers.ollama import DEFAULT_URL, OllamaProvider
+from ..providers.rules import RulesProvider
+from .feedback import FailureLog
+from .memory import ExampleMemory
+
+_PREFIX = "owen/"
+_OLD_PREFIX = "copiloto/"   # versiones anteriores (nombre interno «copiloto»)
+PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+MODE_LOCAL = "local"     # motor integrado llama.cpp (recomendado)
+MODE_RULES = "rules"     # sólo reglas, 0 MB
+MODE_OLLAMA = "ollama"   # avanzado: Ollama ya instalado por el usuario
+
+
+def get(key, default=None):
+    return QgsSettings().value(_PREFIX + key, default)
+
+
+def set_(key, value):
+    QgsSettings().setValue(_PREFIX + key, value)
+
+
+def data_dir():
+    """<perfil>/owen. Si existe la carpeta de versiones anteriores (<perfil>/copiloto), se renombra una vez."""
+    base = QgsApplication.qgisSettingsDirPath()
+    new, old = os.path.join(base, "owen"), os.path.join(base, "copiloto")
+    if not os.path.exists(new) and os.path.isdir(old):
+        try:
+            os.rename(old, new)
+            _fix_paths(new, old)
+        except OSError:          # en uso (p. ej. el complemento viejo sigue cargado): se sigue usando la vieja
+            return old
+    return new
+
+
+def _fix_paths(new, old):
+    """Corrige rutas absolutas guardadas que apuntaban a la carpeta vieja."""
+    olds = {old, old.replace("\\", "/"), old.replace("/", "\\")}
+    news = {old: new, old.replace("\\", "/"): new.replace("\\", "/"), old.replace("/", "\\"): new.replace("/", "\\")}
+    for name in os.listdir(new):
+        p = os.path.join(new, name)
+        if not (os.path.isfile(p) and name.lower().endswith((".json", ".ini", ".txt"))):
+            continue
+        try:
+            with open(p, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        fixed = text
+        for o in olds:
+            fixed = fixed.replace(o, news[o])
+            fixed = fixed.replace(o.replace("\\", "\\\\"), news[o].replace("\\", "\\\\"))   # dentro de JSON
+        if fixed != text:
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(fixed)
+
+
+def migrate_settings():
+    """Copia una vez las preferencias guardadas con el prefijo viejo «copiloto/» al nuevo «owen/»."""
+    s = QgsSettings()
+    if s.value(_PREFIX + "migrated", "") == "1":
+        return
+    old_dir = os.path.join(QgsApplication.qgisSettingsDirPath(), "copiloto")
+    new_dir = os.path.join(QgsApplication.qgisSettingsDirPath(), "owen")
+    s.beginGroup(_OLD_PREFIX.rstrip("/"))
+    keys = s.allKeys()
+    values = {k: s.value(k) for k in keys}
+    s.endGroup()
+    for k, v in values.items():
+        if s.value(_PREFIX + k) is None:
+            if isinstance(v, str):
+                for o, n in ((old_dir, new_dir), (old_dir.replace("\\", "/"), new_dir.replace("\\", "/"))):
+                    v = v.replace(o, n)
+            s.setValue(_PREFIX + k, v)
+    s.setValue(_PREFIX + "migrated", "1")
+
+
+def installer():
+    return Installer(data_dir(), os.path.join(PLUGIN_DIR, "resources", "catalog.json"),
+                     os.path.join(PLUGIN_DIR, "bundled"))
+
+
+def memory():
+    return ExampleMemory(os.path.join(data_dir(), "memoria.jsonl"))
+
+
+def failures():
+    return FailureLog(os.path.join(data_dir(), "fallos.jsonl"))
+
+
+def selftest_path():
+    return os.path.join(PLUGIN_DIR, "resources", "autoexamen.jsonl")
+
+
+def mode():
+    m = get("mode", MODE_LOCAL) or MODE_LOCAL
+    if OFFICIAL_ONLY and m == MODE_OLLAMA:
+        return MODE_LOCAL
+    return m
+
+
+# Por ahora sólo se usa el modelo entrenado de Owen: sin lista de modelos, «Desde archivo…» ni Ollama.
+OFFICIAL_ONLY = True
+
+
+def model_id(inst=None):
+    inst = inst or installer()
+    if OFFICIAL_ONLY:
+        return inst.official_id()
+    chosen = get("model_id", "")
+    ids = [m["id"] for m in inst.models()]
+    if chosen in ids:
+        return chosen
+    return recommend_model(inst.models(), total_ram_gb(), inst.default_model_id()) or inst.default_model_id()
+
+
+def ollama_url():
+    return get("ollama_url", DEFAULT_URL) or DEFAULT_URL
+
+
+def ollama_model():
+    return get("ollama_model", "qwen3:1.7b") or "qwen3:1.7b"
+
+
+def learning_enabled():
+    return str(get("learning", "true")).lower() == "true"
+
+
+def code_enabled():
+    return True   # siempre activo: Owen puede escribir PyQGIS cuando no hay herramienta para algo
+
+
+def first_run_done():
+    return str(get("first_run_done", "false")).lower() == "true"
+
+
+def make_provider():
+    rules = RulesProvider()
+    m = mode()
+    if m == MODE_RULES:
+        return HybridProvider(rules, None)
+    if m == MODE_OLLAMA:
+        return HybridProvider(rules, OllamaProvider(ollama_model(), ollama_url()))
+    inst = installer()
+    return HybridProvider(rules, LlamaCppProvider(inst, model_id(inst), os.path.join(data_dir(), "logs")))
+
+
+# ------------------------------------------------------------------ Enfoque y voz
+def disabled_tools():
+    from .focus import parse
+    return parse(get("disabled_tools", "") or "")
+
+
+def set_disabled_tools(names):
+    from .focus import dump
+    set_("disabled_tools", dump(names))
+
+
+def voice_value(key, default=None):
+    v = get("voice/" + key, None)
+    return default if v is None or v == "" else v
+
+
+def voice_bool(key, default=False):
+    return str(voice_value(key, "true" if default else "false")).lower() == "true"
+
+
+def set_voice(key, value):
+    set_("voice/" + key, str(value).lower() if isinstance(value, bool) else value)

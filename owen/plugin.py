@@ -1,0 +1,258 @@
+"""Punto de entrada: pestaña lateral «Owen» en la ventana principal Y en cada diseñador de layouts."""
+
+import os
+
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QIcon
+from .core.i18n import tr
+try:
+    from qgis.PyQt.QtGui import QAction  # Qt6 / QGIS 4
+except ImportError:
+    from qgis.PyQt.QtWidgets import QAction  # Qt5 / QGIS 3
+
+from .core import settings
+
+_HERE = os.path.dirname(__file__)
+
+
+def _right_area():
+    value = getattr(Qt, "RightDockWidgetArea", None)
+    return value if value is not None else Qt.DockWidgetArea.RightDockWidgetArea
+
+
+class _Surface:
+    """Una ventana con su pestaña lateral y su panel de chat (lienzo principal o un diseñador)."""
+
+    def __init__(self, plugin, window, add_dock, remove_dock, layout=None):
+        from .ui.side_tab import SideTabBar
+        self.plugin = plugin
+        self.window = window
+        self.add_dock = add_dock
+        self.remove_dock = remove_dock
+        self.layout = layout
+        self.dock = None
+        self.tab = SideTabBar(window, self.toggle)
+
+    def visible(self):
+        return self.dock is not None and self.dock.isVisible()
+
+    def ensure_dock(self):
+        if self.dock is None:
+            from .ui.chat_dock import ChatDock
+            self.dock = ChatDock(self.plugin.iface, self.plugin.get_tools(), self.plugin.open_settings, self.window,
+                                 layout=self.layout)
+            self.dock.setAllowedAreas(_right_area())
+            self.add_dock(_right_area(), self.dock)
+            self.dock.visibilityChanged.connect(self.tab.set_checked)
+        return self.dock
+
+    def toggle(self, show):
+        dock = self.ensure_dock()
+        dock.setVisible(bool(show))
+        if show:
+            dock.raise_()
+            dock.input.setFocus()
+            if not settings.first_run_done():
+                self.plugin.open_settings()
+        self.tab.set_checked(bool(show))
+
+    def remove(self):
+        if self.dock is not None:
+            try:
+                self.remove_dock(self.dock)
+            except Exception:  # noqa: BLE001 - la ventana puede estar cerrándose
+                pass
+            self.dock.deleteLater()
+            self.dock = None
+        try:
+            self.window.removeToolBar(self.tab)
+        except Exception:  # noqa: BLE001
+            pass
+        self.tab.deleteLater()
+
+
+class OwenPlugin:
+    def __init__(self, iface):
+        self.iface = iface
+        self.action = None
+        self.tools = None
+        self.main = None
+        self.designers = {}  # id(designer) -> _Surface
+
+    # Compatibilidad con código anterior.
+    @property
+    def dock(self):
+        return self.main.dock if self.main else None
+
+    @property
+    def side_tab(self):
+        return self.main.tab if self.main else None
+
+    def get_tools(self):
+        if self.tools is None:
+            from .tools.qgis_tools import QgisTools
+            self.tools = QgisTools(self.iface)
+            try:   # acciones que otros complementos le dan a Owen
+                from . import api
+                api.attach(self.tools.registry)
+            except Exception:  # noqa: BLE001
+                pass
+        return self.tools
+
+    def initGui(self):
+        try:                       # preferencias y datos de cuando el complemento se llamaba «copiloto»
+            settings.migrate_settings()
+            settings.data_dir()
+        except Exception:  # noqa: BLE001 - nunca impedir que cargue
+            pass
+        old = os.path.join(os.path.dirname(_HERE), "copiloto")
+        if os.path.isdir(old):
+            self.iface.messageBar().pushWarning(
+                "Owen", tr("Sigue instalada la versión anterior de Owen (carpeta «copiloto»). Desinstálala en "
+                        "Complementos → Administrar complementos y reinicia QGIS para no tener dos Owen."))
+        icon = QIcon(os.path.join(_HERE, "resources", "owen.svg"))
+        self.action = QAction(icon, tr("Mostrar/ocultar Owen"), self.iface.mainWindow())
+        self.action.triggered.connect(lambda: self.toggle(not self.main.visible()))
+        self.iface.addPluginToMenu(tr("&Owen"), self.action)
+        self.settings_action = QAction(tr("Modelo y configuración…"), self.iface.mainWindow())
+        self.settings_action.triggered.connect(self.open_settings)
+        self.iface.addPluginToMenu(tr("&Owen"), self.settings_action)
+        self.main = _Surface(self, self.iface.mainWindow(), self.iface.addDockWidget, self.iface.removeDockWidget)
+        # También en los diseñadores de layout (los ya abiertos y los que se abran).
+        for signal, slot in (("layoutDesignerOpened", self.on_designer_opened),
+                             ("layoutDesignerWillBeClosed", self.on_designer_closed)):
+            sig = getattr(self.iface, signal, None)
+            if sig is not None:
+                sig.connect(slot)
+        for designer in getattr(self.iface, "openLayoutDesigners", lambda: [])():
+            self.on_designer_opened(designer)
+        # Revisa en segundo plano si se publicó una versión nueva del modelo entrenado (una vez al día).
+        try:
+            from qgis.PyQt.QtCore import QTimer
+            QTimer.singleShot(20000, self._check_model_update)
+        except Exception:  # noqa: BLE001
+            pass
+        # Asistente de errores: botón «Preguntar a Owen» cuando falla un geoproceso o un script.
+        self.error_watcher = None
+        try:
+            from .ui.error_watch import ErrorWatcher
+            self.error_watcher = ErrorWatcher(self.iface, self.ask_about_error, self.iface.mainWindow())
+        except Exception:  # noqa: BLE001 - nunca impedir que cargue
+            self.error_watcher = None
+
+    def _check_model_update(self):
+        import time
+        if self.main is None or settings.mode() != settings.MODE_LOCAL:
+            return
+        try:
+            last = float(settings.get("last_model_check", "0") or 0)
+        except (TypeError, ValueError):
+            last = 0.0
+        inst = settings.installer()
+        if inst.update_pending():          # ya se sabía de una versión nueva: avisar sin volver a consultar
+            self._offer_model_update()
+            return
+        if time.time() - last < 20 * 3600:
+            return
+        from .ui.workers import FuncWorker
+        self._update_worker = FuncWorker(inst.update_catalog, self.iface.mainWindow())
+
+        def done(_newer):
+            settings.set_("last_model_check", str(time.time()))
+            if settings.installer().update_pending():
+                self._offer_model_update()
+        self._update_worker.done.connect(done)
+        self._update_worker.failed.connect(lambda _e: None)   # sin Internet: se intenta otro día
+        self._update_worker.start()
+
+    def _offer_model_update(self):
+        from qgis.PyQt.QtWidgets import QPushButton
+        inst = settings.installer()
+        size = inst.model(inst.official_id()).get("size_gb", 0)
+        bar = self.iface.messageBar()
+        item = bar.createMessage("Owen", tr("Hay una versión nueva del modelo de Owen (%.1f GB). Al actualizar se "
+                                            "instala la nueva y se borra la anterior.") % size)
+        button = QPushButton(tr("Actualizar"))
+
+        def go():
+            bar.popWidget(item)
+            from .ui.setup_dialog import SetupDialog
+            dlg = SetupDialog(self.iface.mainWindow())
+            dlg.install()
+            dlg.exec()
+            for surface in [self.main] + list(self.designers.values()):
+                if surface is not None and surface.dock is not None:
+                    surface.dock.reload_provider()
+        button.clicked.connect(go)
+        item.layout().addWidget(button)
+        try:
+            from qgis.core import Qgis
+            level = Qgis.Info if hasattr(Qgis, "Info") else Qgis.MessageLevel.Info
+        except Exception:  # noqa: BLE001
+            level = 0
+        bar.pushWidget(item, level, 0)
+
+    def ask_about_error(self, text):
+        self.toggle(True)
+        dock = self.main.ensure_dock()
+        dock.ask_about_error(text)
+
+    def on_designer_opened(self, designer):
+        key = id(designer)
+        if key in self.designers:
+            return
+        window = designer.window()
+        self.designers[key] = _Surface(self, window, window.addDockWidget, window.removeDockWidget,
+                                       layout=designer.layout())
+
+    def on_designer_closed(self, designer):
+        surface = self.designers.pop(id(designer), None)
+        if surface is not None:
+            surface.remove()
+
+    def unload(self):
+        if getattr(self, "error_watcher", None) is not None:
+            self.error_watcher.stop()
+            self.error_watcher = None
+        try:
+            from .core import voice
+            voice.SPEAKER.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        for signal, slot in (("layoutDesignerOpened", self.on_designer_opened),
+                             ("layoutDesignerWillBeClosed", self.on_designer_closed)):
+            sig = getattr(self.iface, signal, None)
+            if sig is not None:
+                try:
+                    sig.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    pass
+        for surface in list(self.designers.values()):
+            surface.remove()
+        self.designers.clear()
+        if self.main is not None:
+            if self.main.dock is not None:
+                try:
+                    self.main.dock.provider.shutdown()
+                except Exception:  # noqa: BLE001
+                    pass
+            self.main.remove()
+            self.main = None
+        for act in (self.action, getattr(self, "settings_action", None)):
+            if act:
+                self.iface.removePluginMenu(tr("&Owen"), act)
+        self.action = None
+        from .providers.llamacpp import SERVER, VISION_SERVER
+        SERVER.stop()
+        VISION_SERVER.stop()
+
+    def toggle(self, show):
+        self.main.toggle(show)
+
+    def open_settings(self):
+        from .ui.setup_dialog import SetupDialog
+        dlg = SetupDialog(self.iface.mainWindow())
+        dlg.exec()
+        for surface in [self.main] + list(self.designers.values()):
+            if surface is not None and surface.dock is not None:
+                surface.dock.reload_provider()

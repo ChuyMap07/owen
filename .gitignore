@@ -1,6 +1,5 @@
+dist/
 __pycache__/
 *.pyc
-dist/
 .venv/
-copiloto/bundled/
-training/data/*.jsonl
+training/data/

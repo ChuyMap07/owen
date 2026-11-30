@@ -679,7 +679,7 @@
  },
  {
   "name": "set_layout_map",
-  "description": "Ajusta un mapa del layout: escala, extent de una capa o del lienzo actual.",
+  "description": "Ajusta un mapa del layout: escala, extent de una capa (o de algunas de sus entidades: field+values o expression, como en find_features) o del lienzo actual.",
   "risk": "edit",
   "params": [
    {
@@ -710,6 +710,30 @@
     "name": "extent_layer",
     "type": "string",
     "description": "ajustar a esta capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo para elegir entidades de extent_layer",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores de ese campo (p. ej. [\"Jalisco\"])",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "o una expresión QGIS",
     "required": false,
     "default": null,
     "enum": null
@@ -984,6 +1008,125 @@
   ]
  },
  {
+  "name": "add_layout_shape",
+  "description": "Dibuja una forma en el layout: rectángulo, elipse/círculo, triángulo, línea o flecha. Con around_item dibuja un recuadro alrededor de un elemento (p. ej. la leyenda). Por defecto sin relleno y borde negro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "shape",
+    "type": "string",
+    "description": "rectangulo | elipse | circulo | triangulo | linea | flecha",
+    "required": false,
+    "default": "rectangulo",
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "ancho",
+    "required": false,
+    "default": 40,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "alto (en línea/flecha: 0 = horizontal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fill_color",
+    "type": "string",
+    "description": "relleno (nombre o #hex); vacío = sin relleno",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_color",
+    "type": "string",
+    "description": "color del borde o de la línea",
+    "required": false,
+    "default": "negro",
+    "enum": null
+   },
+   {
+    "name": "stroke_width_mm",
+    "type": "number",
+    "description": "grosor del borde",
+    "required": false,
+    "default": 0.5,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "opacidad del relleno 0–1",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "around_item",
+    "type": "string",
+    "description": "elemento a enmarcar: leyenda, mapa, título…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "margin_mm",
+    "type": "number",
+    "description": "separación del recuadro con around_item",
+    "required": false,
+    "default": 2,
+    "enum": null
+   },
+   {
+    "name": "item_id",
+    "type": "string",
+    "description": "nombre del elemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "add_layout_picture",
   "description": "Añade una imagen o logo (png, jpg, svg) al layout.",
   "risk": "edit",
@@ -1095,7 +1238,7 @@
  },
  {
   "name": "move_layout_item",
-  "description": "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…).",
+  "description": "Mueve o cambia de tamaño un elemento del layout (mapa, leyenda, escala, texto…). Para «más grande/más chico» usa scale_percent; para «en toda la hoja» usa fill_page.",
   "risk": "edit",
   "params": [
    {
@@ -1128,6 +1271,30 @@
     "description": "nuevo alto",
     "required": false,
     "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale_percent",
+    "type": "number",
+    "description": "tamaño relativo: 150 = 50% más grande, 75 = más chico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fill_page",
+    "type": "boolean",
+    "description": "ocupar toda la hoja dejando un margen",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "margin_mm",
+    "type": "number",
+    "description": "margen para fill_page",
+    "required": false,
+    "default": 10,
     "enum": null
    },
    {
@@ -2072,6 +2239,1723 @@
   ]
  },
  {
+  "name": "count_features",
+  "description": "Cuenta las entidades de una capa, opcionalmente sólo las que cumplen un filtro (field+values o expression). Úsala para «¿cuántos/cuántas…?».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS, p. ej. \"POB\" > 100000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_selected",
+    "type": "boolean",
+    "description": "contar sólo las seleccionadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "query_features",
+  "description": "Devuelve filas de la tabla de atributos: filtradas, ordenadas por un campo y limitadas. Úsala para «los 5 municipios más poblados» (order_by + descending + limit), «el río más largo», «cuáles tienen…» o «qué valor tiene X en…».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos a mostrar (por defecto el nombre y el de orden)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "filtro QGIS, p. ej. \"TIPO\" = 'Primaria'",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "order_by",
+    "type": "string",
+    "description": "campo para ordenar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "descending",
+    "type": "boolean",
+    "description": "de mayor a menor",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "máximo de filas (1 a 50)",
+    "required": false,
+    "default": 10,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "summarize_by_field",
+  "description": "Resumen por categoría (como una tabla dinámica): agrupa por un campo y cuenta las entidades, o suma/promedia/mínimo/máximo de otro campo numérico. Úsala para «¿cuántas escuelas hay por tipo?» o «población total por estado».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "group_field",
+    "type": "string",
+    "description": "campo de categorías",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "value_field",
+    "type": "string",
+    "description": "campo numérico a resumir (vacío = contar entidades)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stat",
+    "type": "string",
+    "description": "conteo | suma | media | minimo | maximo",
+    "required": false,
+    "default": "conteo",
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "filtro QGIS opcional",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "máximo de categorías a mostrar",
+    "required": false,
+    "default": 20,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "measure_features",
+  "description": "Mide entidades con precisión (sobre el elipsoide, sin importar el SRC): superficie y perímetro de polígonos, longitud de líneas. De toda la capa, de lo seleccionado o de las que cumplen un filtro. Úsala para «¿cuánto mide…?», «¿qué superficie tiene…?», «¿cuántos km de carreteras hay?».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a comparar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores exactos del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS, p. ej. \"POB\" > 100000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_selected",
+    "type": "boolean",
+    "description": "medir sólo las seleccionadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_calculated_field",
+  "description": "Agrega a la capa un campo calculado (virtual: no modifica el archivo de origen y se puede deshacer). 'expression' es una fórmula QGIS (p. ej. \"POB\" / \"AREA_KM2\") o un atajo: area_km2, area_ha, area_m2, perimetro_km, longitud_km, longitud_m, x, y, lon, lat. El campo sirve luego para etiquetas, simbología graduada y estadísticas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "nombre o id de la capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre del campo nuevo, p. ej. AREA_KM2",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "fórmula QGIS o atajo (area_km2, area_ha, longitud_km, lon, lat…)",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "join_table",
+  "description": "Une a una capa los atributos de otra capa o tabla (CSV, Excel…) mediante un campo en común (clave). La unión vive en el proyecto: no modifica archivos y se puede deshacer.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa que recibe los datos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "table",
+    "type": "string",
+    "description": "capa o tabla con los datos a unir (ya cargada)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer_field",
+    "type": "string",
+    "description": "campo clave en la capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "table_field",
+    "type": "string",
+    "description": "campo clave en la tabla (por defecto el mismo nombre)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos de la tabla a traer (por defecto todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "prefix",
+    "type": "string",
+    "description": "prefijo de los campos unidos",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_csv_layer",
+  "description": "Carga un archivo de texto delimitado (CSV/TXT). Si tiene columnas de coordenadas (lon/lat, x/y…) lo carga como capa de PUNTOS; si no, como tabla (útil para join_table).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta del archivo .csv o .txt",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_field",
+    "type": "string",
+    "description": "columna de X/longitud (se detecta sola)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_field",
+    "type": "string",
+    "description": "columna de Y/latitud (se detecta sola)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC de las coordenadas",
+    "required": false,
+    "default": "EPSG:4326",
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_attribute_table",
+  "description": "Abre la tabla de atributos de una capa (opcionalmente filtrada).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "filtro QGIS opcional",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "clear_selection",
+  "description": "Quita la selección (deselecciona) de una capa o de todas.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa (por defecto todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "invert_selection",
+  "description": "Invierte la selección de una capa (selecciona las que no lo estaban).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "zoom_to_selection",
+  "description": "Acerca el mapa a las entidades seleccionadas.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa (por defecto la que tenga selección)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "zoom_full",
+  "description": "Muestra todo el mapa: zoom a la extensión completa de todas las capas.",
+  "risk": "view",
+  "params": []
+ },
+ {
+  "name": "zoom_to_coordinates",
+  "description": "Centra el mapa en unas coordenadas. Por defecto latitud/longitud en grados (EPSG:4326); con otro 'crs', lat es Y y lon es X.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "lat",
+    "type": "number",
+    "description": "latitud (o Y)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lon",
+    "type": "number",
+    "description": "longitud (o X)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC de las coordenadas",
+    "required": false,
+    "default": "EPSG:4326",
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "denominador de escala, p. ej. 25000",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_map_image",
+  "description": "Guarda lo que se ve en el lienzo del mapa como imagen PNG (con archivo de georreferencia). Para mapas con título, leyenda y escala usa un layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta de salida (por defecto la carpeta del proyecto o Documentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "move_layer",
+  "description": "Cambia el orden de dibujo de una capa en el panel de capas: hasta arriba, hasta abajo (al fondo), o justo encima/debajo de otra capa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a mover",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba (hasta arriba) | abajo (al fondo) | encima | debajo (de 'reference')",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "reference",
+    "type": "string",
+    "description": "capa de referencia para encima/debajo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "duplicate_layer",
+  "description": "Duplica una capa en el proyecto (misma fuente de datos, estilo independiente).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a duplicar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nombre de la copia",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layer_crs",
+  "description": "Asigna (define) el SRC de una capa cuando falta o está mal declarado. NO transforma las coordenadas: para convertirlas usa reproject_layer.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC correcto, p. ej. EPSG:6372",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "show_feature_count",
+  "description": "Muestra u oculta el número de entidades junto al nombre de la capa en el panel de capas (y en la leyenda).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial (por defecto todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "show",
+    "type": "boolean",
+    "description": "mostrar (true) u ocultar (false)",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "save_project",
+  "description": "Guarda el proyecto de QGIS (o lo guarda con otro nombre si se indica una ruta).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta .qgz para «guardar como» (vacío = guardar el actual)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "raster_statistics",
+  "description": "Estadísticas de una banda ráster: mínimo, máximo, media y desviación estándar. Úsala para «¿cuál es la altitud máxima/mínima/media del DEM?» o el rango de valores de un ráster.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "band",
+    "type": "integer",
+    "description": "banda",
+    "required": false,
+    "default": 1,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "raster_calculator",
+  "description": "Calculadora ráster: crea un ráster nuevo con una fórmula. Las bandas se escriben \"NombreCapa@banda\" (con comillas dobles), p. ej. \"DEM@1\" > 2000, \"DEM@1\" * 3.28 o (\"B5@1\" - \"B4@1\") / (\"B5@1\" + \"B4@1\"). El resultado es una capa temporal.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "fórmula con referencias \"capa@banda\"",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del ráster resultante",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "ndvi",
+  "description": "Calcula el NDVI = (NIR - Rojo) / (NIR + Rojo) como ráster nuevo con colores de vegetación. Con una imagen multibanda indica las bandas (Sentinel-2: nir_band 8, red_band 4; Landsat 8/9: 5 y 4); con bandas en archivos separados indica las dos capas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "nir",
+    "type": "string",
+    "description": "capa con la banda infrarroja cercana (NIR)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "red",
+    "type": "string",
+    "description": "capa con la banda roja (por defecto la misma que nir)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "nir_band",
+    "type": "integer",
+    "description": "número de banda NIR",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "red_band",
+    "type": "integer",
+    "description": "número de banda roja",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": "NDVI",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "zonal_statistics",
+  "description": "Estadísticas zonales: resume los valores de un ráster dentro de cada polígono (p. ej. altitud media por municipio, pendiente máxima por cuenca). Crea una capa nueva de polígonos con los campos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "raster",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "polygons",
+    "type": "string",
+    "description": "capa de polígonos (zonas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stats",
+    "type": "array",
+    "description": "media, minimo, maximo, suma, conteo, mediana, desviacion, rango",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "prefix",
+    "type": "string",
+    "description": "prefijo de los campos nuevos",
+    "required": false,
+    "default": "z_",
+    "enum": null
+   },
+   {
+    "name": "band",
+    "type": "integer",
+    "description": "banda",
+    "required": false,
+    "default": 1,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "sample_raster_values",
+  "description": "Extrae el valor del ráster en cada punto (p. ej. la altitud de cada localidad o estación). Crea una capa nueva de puntos con el campo del valor.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "raster",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "points",
+    "type": "string",
+    "description": "capa de puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "prefix",
+    "type": "string",
+    "description": "prefijo del campo nuevo",
+    "required": false,
+    "default": "valor_",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "buffer_layer",
+  "description": "Área de influencia (buffer) alrededor de las entidades de una capa, a una distancia en metros o kilómetros. Si la capa está en grados la mide sobre una copia en UTM. Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de entrada",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "distance",
+    "type": "number",
+    "description": "distancia",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "m, km o millas",
+    "required": false,
+    "default": "m",
+    "enum": null
+   },
+   {
+    "name": "dissolve",
+    "type": "boolean",
+    "description": "unir todas las áreas en una",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "clip_layer",
+  "description": "Recorta una capa vectorial o un ráster (MDE, imagen) con el contorno de una capa de polígonos, o con la vista actual del mapa (mask='vista'). Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a recortar (vectorial o ráster)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "mask",
+    "type": "string",
+    "description": "capa de polígonos que recorta, o 'vista' para la extensión actual del mapa",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "dissolve_layer",
+  "description": "Disuelve una capa: une sus polígonos o líneas en uno solo, o en uno por cada valor de un campo (p. ej. municipios → estados con el campo de la clave estatal). Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de entrada",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo para agrupar (vacío = todo en una sola entidad)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "intersect_layers",
+  "description": "Intersección de dos capas: conserva solo las partes donde se superponen, con los atributos de ambas. Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de entrada",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "overlay",
+    "type": "string",
+    "description": "capa con la que se intersecta",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "difference_layers",
+  "description": "Diferencia: quita de una capa las partes que caen dentro de otra (p. ej. el área del municipio fuera de las zonas protegidas). Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de la que se quita",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "overlay",
+    "type": "string",
+    "description": "capa que se quita",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "merge_layers",
+  "description": "Junta dos o más capas vectoriales del mismo tipo de geometría en una sola capa nueva (p. ej. las localidades de varios estados).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas a juntar (dos o más)",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "reproject_layer",
+  "description": "Reproyecta (transforma) una capa vectorial o ráster a otro SRC y crea una copia: EPSG:6372, 'UTM 14N', 'utm' (zona automática), 'wgs84'. Para corregir un SRC mal definido usa set_layer_crs.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC de destino",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "centroids",
+  "description": "Un punto por entidad: el centroide de cada polígono o línea. Con inside=true el punto cae siempre dentro del polígono (útil para formas en U o con huecos). Crea una capa de puntos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos o líneas",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inside",
+    "type": "boolean",
+    "description": "punto garantizado dentro del polígono",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "count_points_in_polygons",
+  "description": "Cuenta cuántos puntos caen en cada polígono (p. ej. escuelas por municipio) y crea una copia de los polígonos con el campo del conteo.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "points",
+    "type": "string",
+    "description": "capa de puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "polygons",
+    "type": "string",
+    "description": "capa de polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "nombre del campo nuevo",
+    "required": false,
+    "default": "conteo",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "spatial_join",
+  "description": "Unión espacial: copia a cada entidad de una capa los atributos de la entidad de otra capa donde cae o que toca (p. ej. a cada escuela, el municipio donde está). Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa que recibe los atributos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "join",
+    "type": "string",
+    "description": "capa de la que se toman los atributos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "predicate",
+    "type": "string",
+    "description": "intersecta, dentro, contiene, toca, cruza",
+    "required": false,
+    "default": "intersecta",
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos a copiar (vacío = todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "hillshade",
+  "description": "Relieve sombreado de un MDE (sol en azimut y altitud). multidirectional=true da un sombreado más legible en zonas montañosas. Crea un ráster nuevo.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE (ráster de elevación)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "azimuth",
+    "type": "number",
+    "description": "dirección del sol en grados",
+    "required": false,
+    "default": 315,
+    "enum": null
+   },
+   {
+    "name": "altitude",
+    "type": "number",
+    "description": "altura del sol en grados",
+    "required": false,
+    "default": 45,
+    "enum": null
+   },
+   {
+    "name": "z_factor",
+    "type": "number",
+    "description": "exageración vertical",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "multidirectional",
+    "type": "boolean",
+    "description": "sombreado multidireccional",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "slope",
+  "description": "Pendiente del terreno a partir de un MDE, en grados o en porcentaje. Crea un ráster nuevo con colores de baja (amarillo) a alta (rojo).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE (ráster de elevación)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "grados o porcentaje",
+    "required": false,
+    "default": "grados",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "aspect",
+  "description": "Orientación de las laderas a partir de un MDE, en grados desde el norte (0-360). Crea un ráster nuevo.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE (ráster de elevación)",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "contours",
+  "description": "Curvas de nivel a partir de un MDE, cada cierto intervalo (en las unidades de elevación del MDE, normalmente metros). Crea una capa de líneas con el campo ELEV.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE (ráster de elevación)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "interval",
+    "type": "number",
+    "description": "equidistancia entre curvas",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "geoai_status",
+  "description": "Diagnóstico de IA geoespacial: bibliotecas instaladas (scikit-learn, onnxruntime…), si hay GPU, complementos de IA instalados (GeoAI, Deepness, AI Segmentation, SamGeo), modelos descargados y qué herramienta conviene para cada tarea (clasificar cobertura, agua/inundación, detectar árboles, autos o edificios, segmentar con texto). Úsala para «¿qué puedo hacer con IA?», «¿cómo detecto…?» o antes de una tarea de IA si no sabes si hay dependencias.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "install_ai_package",
+  "description": "Instala una biblioteca de IA en el Python de QGIS (para tu usuario, sin permisos de administrador): onnxruntime (modelos preentrenados), scikit-learn, scipy, pymupdf (leer cartas en PDF) o rapidocr-onnxruntime (leer texto de leyendas y márgenes). Solo esas. Descarga de internet.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "package",
+    "type": "string",
+    "description": "biblioteca",
+    "required": true,
+    "default": null,
+    "enum": [
+     "onnxruntime",
+     "pymupdf",
+     "rapidocr-onnxruntime",
+     "scikit-learn",
+     "scipy"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "create_training_layer",
+  "description": "Crea una capa de polígonos vacía para dibujar muestras de entrenamiento (campo 'clase' con una lista desplegable de las clases) y la deja en edición. Úsala cuando quieran clasificar una imagen y aún no tienen muestras.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "classes",
+    "type": "array",
+    "description": "nombres de las clases, p. ej. ['agua', 'bosque', 'urbano']",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa",
+    "required": false,
+    "default": "Muestras de entrenamiento",
+    "enum": null
+   },
+   {
+    "name": "crs_from",
+    "type": "string",
+    "description": "capa de la que se toma el SRC (normalmente la imagen)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "classify_image",
+  "description": "Clasificación supervisada de una imagen (cobertura/uso de suelo, manglares, cultivos, áreas quemadas…) con Random Forest a partir de muestras (polígonos o puntos con un campo de clase). model 'auto' prueba varios modelos y se queda con el mejor (AutoML ligero). Crea un ráster de clases con colores e informa la exactitud (con muestras que el modelo no vio), kappa y la superficie de cada clase.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "image",
+    "type": "string",
+    "description": "capa ráster (imagen multibanda)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "samples",
+    "type": "string",
+    "description": "capa de muestras (polígonos o puntos)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "class_field",
+    "type": "string",
+    "description": "campo con el nombre o código de la clase",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "model",
+    "type": "string",
+    "description": "modelo",
+    "required": false,
+    "default": "random_forest",
+    "enum": [
+     "random_forest",
+     "auto"
+    ]
+   },
+   {
+    "name": "bands",
+    "type": "array",
+    "description": "bandas a usar (por defecto todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "water_mask",
+  "description": "Extrae el agua de una imagen y mide su superficie. Óptica: NDWI (bandas verde e infrarrojo cercano) o MNDWI (verde e infrarrojo de onda corta). Radar SAR (una banda, retrodispersión): el agua es oscura. El umbral se calcula solo (Otsu) salvo que se indique. Para inundaciones: hazla antes y después y compáralas con detect_change.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "image",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "método",
+    "required": false,
+    "default": "auto",
+    "enum": [
+     "auto",
+     "ndwi",
+     "mndwi",
+     "sar"
+    ]
+   },
+   {
+    "name": "green_band",
+    "type": "integer",
+    "description": "banda verde",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "nir_band",
+    "type": "integer",
+    "description": "banda infrarrojo cercano",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "swir_band",
+    "type": "integer",
+    "description": "banda infrarrojo de onda corta (MNDWI)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "band",
+    "type": "integer",
+    "description": "banda SAR",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold",
+    "type": "number",
+    "description": "umbral manual",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "detect_change",
+  "description": "Compara dos rásters de clases de fechas distintas (máscaras de agua, clasificaciones) y mide qué cambió: para inundaciones, agua nueva (inundado) / agua que desapareció / agua permanente; para clasificaciones, las transiciones principales (p. ej. manglar → urbano) con su superficie. class_name enfoca una sola clase (ganancia/pérdida de 'manglar').",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "ráster de la fecha anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "ráster de la fecha posterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "class_name",
+    "type": "string",
+    "description": "clase a seguir (opcional)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "weighted_overlay",
+  "description": "Superposición ponderada (análisis multicriterio) para mapas de susceptibilidad o aptitud: deslizamientos (pendiente, litología, distancia a ríos…), inundación, incendios. Cada ráster se reclasifica en niveles 1..n por cuantiles; 'invert' indica las capas donde un valor BAJO significa más susceptibilidad (p. ej. distancia a ríos, altitud para inundación). Resultado: niveles Muy baja… Muy alta con la superficie de cada uno.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas ráster (criterios)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "weights",
+    "type": "array",
+    "description": "pesos en el mismo orden (por defecto iguales)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "invert",
+    "type": "array",
+    "description": "capas donde menos valor = más susceptible",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de niveles (3 a 5)",
+    "required": false,
+    "default": 5,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_ai_model",
+  "description": "Descarga un modelo de IA preentrenado (ONNX, del catálogo de Deepness) para usarlo con run_ai_model: arboles, autos, aviones, tanques, barcos, edificios, cobertura, cobertura_sentinel2, caminos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "modelo del catálogo",
+    "required": true,
+    "default": null,
+    "enum": [
+     "arboles",
+     "autos",
+     "aviones",
+     "barcos",
+     "caminos",
+     "cobertura",
+     "cobertura_sentinel2",
+     "edificios",
+     "tanques"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "run_ai_model",
+  "description": "Aplica un modelo de IA preentrenado ONNX (formato Deepness) a una imagen por teselas: segmentación (edificios, caminos, cobertura → ráster de clases) o detección de objetos (árboles, autos, aviones, barcos → polígonos con clase y confianza). Remuestrea la imagen a la resolución del modelo. area 'vista' procesa solo lo que se ve en pantalla (recomendado en imágenes grandes).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "image",
+    "type": "string",
+    "description": "capa ráster (ortofoto o imagen de satélite, RGB)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "model",
+    "type": "string",
+    "description": "modelo del catálogo (arboles, autos, edificios…) o ruta a un .onnx",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "'vista', una capa de polígonos o vacío para toda la imagen",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "confidence",
+    "type": "number",
+    "description": "confianza mínima 0-1 (detección)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "vectorize_image",
+  "description": "Vectoriza una imagen al estilo Vector Magic: mapa o plano escaneado, dibujo, imagen clasificada (p. ej. el resultado de classify_image o run_ai_model) o lo que se ve de un mapa base. Detecta sus colores sola, limpia el ruido del escaneo y crea POLÍGONOS para las áreas y LÍNEAS (ejes) para los trazos delgados como curvas de nivel, ríos o caminos; los polígonos comparten bordes, sin huecos ni encimados. Úsala para «vectoriza este mapa», «digitaliza las curvas», «pasa esta imagen a vector», «convierte la clasificación en polígonos». Entiende las partes de una carta topográfica por su color (convenciones INEGI): «solo las curvas de nivel» → features ['curvas']; «los ríos y las presas» → ['rios', 'cuerpos_agua']; «las manzanas» → ['urbano'] con right_angles.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "image",
+    "type": "string",
+    "description": "capa ráster o mapa base",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "qué crear: auto (áreas y trazos), polygons o lines",
+    "required": false,
+    "default": "auto",
+    "enum": [
+     "auto",
+     "polygons",
+     "lines"
+    ]
+   },
+   {
+    "name": "colors",
+    "type": "integer",
+    "description": "número de colores; vacío = automático",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "detail",
+    "type": "string",
+    "description": "nivel de detalle",
+    "required": false,
+    "default": "medio",
+    "enum": [
+     "bajo",
+     "medio",
+     "alto"
+    ]
+   },
+   {
+    "name": "smooth",
+    "type": "boolean",
+    "description": "suavizar curvas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "right_angles",
+    "type": "boolean",
+    "description": "escuadrar esquinas (edificios, manzanas)",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "keep_background",
+    "type": "boolean",
+    "description": "vectorizar también el fondo (papel)",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "features",
+    "type": "array",
+    "description": "solo estas partes de la carta: curvas, rios, cuerpos_agua, agua, vegetacion, urbano, caminos, limites, o colores («café», «azul 2»); vacío = todo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "solo esta zona: 'vista' o capa de polígonos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre del resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "import_map_pdf",
+  "description": "Convierte una carta en PDF VECTORIAL (p. ej. las geológico-mineras del SGM o las del INEGI exportadas de ArcInfo) en capas georreferenciadas SIN vectorizar píxeles: toma los polígonos rellenos que trae el PDF solo dentro del marco del mapa (sin leyenda ni márgenes), les pone la clave de la unidad escrita en el mapa (Qal, TomPR…) y la descripción y edad de la leyenda, se georreferencia con la cuadrícula UTM rotulada, detecta el datum escrito en la carta (NAD27…) y reproyecta al SRC actual (ITRF2008) con el desplazamiento oficial que trae la carta. Además saca una capa de estructuras: fallas normales, inversas y laterales, fracturas (ciertas e inferidas), anticlinales y sinclinales, con su simbología guardada en el GeoPackage (no rumbos y echados, líneas de sección, curvas, ríos, caminos ni poblados). Si la carta no trae los números de la cuadrícula como texto, se georreferencia con las esquinas de la hoja (clave INEGI). Úsala para «importa/vectoriza esta carta geológica en PDF», «pasa el PDF de la carta a shape». Si el mensaje trae «Archivo adjunto: «ruta.pdf»» (arrastrado al chat), usa esa ruta.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "pdf",
+    "type": "string",
+    "description": "ruta del PDF (o capa cargada desde un PDF)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "target_crs",
+    "type": "string",
+    "description": "SRC de salida",
+    "required": false,
+    "default": "ITRF2008",
+    "enum": [
+     "ITRF2008",
+     "WGS84",
+     "NAD27",
+     "original"
+    ]
+   },
+   {
+    "name": "datum",
+    "type": "string",
+    "description": "datum de la carta si ya lo sabes (si no, se lee del margen)",
+    "required": false,
+    "default": null,
+    "enum": [
+     "NAD27",
+     "ITRF92",
+     "ITRF2008",
+     "WGS84"
+    ]
+   },
+   {
+    "name": "merge",
+    "type": "boolean",
+    "description": "unir los pedazos vecinos de la misma unidad",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "output_name",
+    "type": "string",
+    "description": "nombre de la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "structures",
+    "type": "boolean",
+    "description": "extraer también fallas y pliegues",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_heatmap_style",
+  "description": "Muestra una capa de PUNTOS como mapa de calor (densidad): zonas con más puntos se ven más intensas. Es sólo simbología (no crea capas). Opcionalmente pondera por un campo numérico.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "radius_mm",
+    "type": "number",
+    "description": "radio de influencia en mm",
+    "required": false,
+    "default": 10,
+    "enum": null
+   },
+   {
+    "name": "weight_field",
+    "type": "string",
+    "description": "campo numérico de peso (p. ej. población)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ramp",
+    "type": "string",
+    "description": "rampa de color (Reds, Viridis, Magma, Spectral…)",
+    "required": false,
+    "default": "Reds",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_proportional_symbols",
+  "description": "Símbolos proporcionales: el tamaño de cada punto (o el grosor de cada línea) depende de un campo numérico, p. ej. ciudades más grandes según su población.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos o líneas",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo numérico",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_size",
+    "type": "number",
+    "description": "tamaño mínimo en mm (por defecto 1.5; líneas 0.3)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_size",
+    "type": "number",
+    "description": "tamaño máximo en mm (por defecto 10; líneas 3)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "color del símbolo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "run_pyqgis",
   "description": "ÚLTIMO RECURSO si ninguna otra herramienta sirve: ejecuta código Python/PyQGIS en QGIS. Disponibles: iface, project (QgsProject), canvas, processing y todo qgis.core. Usa print() para devolver información. No borres ni sobrescribas archivos.",
   "risk": "code",
@@ -2088,6 +3972,596 @@
     "name": "explanation",
     "type": "string",
     "description": "qué hace el código, en una frase",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "search_help",
+  "description": "Busca en la ayuda de QGIS incluida en Owen y en la de los algoritmos de Processing. Devuelve los temas más parecidos con sus pasos y enlace.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "query",
+    "type": "string",
+    "description": "qué buscar, con palabras clave",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "preview_sql",
+  "description": "Prueba una consulta SQL de capa virtual (SQLite/SpatiaLite; las capas del proyecto se usan por su nombre entre comillas dobles) y devuelve si es válida, cuántas filas da, sus campos y las primeras filas. No cambia nada.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "sql",
+    "type": "string",
+    "description": "consulta SELECT",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_virtual_layer",
+  "description": "Agrega al proyecto una capa virtual con el resultado de una consulta SQL (se actualiza sola si cambian las capas de origen).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "sql",
+    "type": "string",
+    "description": "consulta SELECT",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "analyze_project",
+  "description": "Revisa el proyecto como el Map Analyzer de ArcGIS Pro: capas rotas, SRC mezclados o en grados, capas pesadas sin índice espacial o sin pirámides, capas temporales sin guardar, etiquetas y escalas de visibilidad que hacen lento el mapa, y rutas absolutas. Devuelve problemas con su arreglo.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "check_data_quality",
+  "description": "Revisa la calidad de una capa vectorial: geometrías inválidas, vacías o nulas, geometrías duplicadas, polígonos diminutos (astillas), traslapes entre polígonos, valores nulos por campo y claves repetidas. No cambia nada; dice cómo arreglar cada problema.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key_field",
+    "type": "string",
+    "description": "campo que debería ser único (clave)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_fields",
+  "description": "Cambia el esquema (campos) de una capa vectorial editable: agrega campos, renombra o borra. Tipos: texto, entero, decimal, fecha. Borrar un campo no se puede deshacer.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "add",
+    "type": "array",
+    "description": "campos nuevos [{\"name\": \"\", \"type\": \"texto|entero|decimal|fecha\"}]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "rename",
+    "type": "object",
+    "description": "{\"nombre_actual\": \"nombre_nuevo\"}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "delete",
+    "type": "array",
+    "description": "nombres de campos a borrar",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_algorithm",
+  "description": "Abre la ventana de un algoritmo de Processing con los parámetros ya llenados, para que el usuario los revise y lo ejecute él (como «abrir herramienta» de ArcGIS Pro).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "algorithm",
+    "type": "string",
+    "description": "id del algoritmo, p. ej. native:buffer",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "parameters",
+    "type": "object",
+    "description": "parámetros a prellenar {NOMBRE: valor}",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "suggest_next_tools",
+  "description": "Sugiere qué hacer después con la capa que se acaba de crear (siguiente herramienta habitual).",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "save_as_model",
+  "description": "Guarda como modelo de Processing (.model3) los geoprocesos que Owen ejecutó en esta conversación, encadenados: las capas de partida quedan como entradas del modelo. Aparece en la caja de herramientas › Modelos, para repetir el flujo con otras capas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre del modelo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "last",
+    "type": "integer",
+    "description": "cuántos geoprocesos recientes incluir (por defecto todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "group",
+    "type": "string",
+    "description": "grupo en la caja de herramientas",
+    "required": false,
+    "default": "Owen",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "package_project",
+  "description": "Empaqueta el proyecto para compartirlo: copia todas las capas a un GeoPackage (los rásteres a GeoTIFF) junto al proyecto con rutas relativas, y lo comprime en un .zip. No cambia el proyecto abierto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta donde dejar el paquete",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre del paquete",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zip",
+    "type": "boolean",
+    "description": "comprimir en .zip",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "geocode",
+  "description": "Busca una dirección, lugar o código postal en OpenStreetMap (Nominatim) y pone el resultado como punto en una capa nueva, con zoom. Necesita Internet.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "query",
+    "type": "string",
+    "description": "dirección o lugar, p. ej. «Av. Insurgentes Sur 1000, CDMX»",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "cuántos resultados (1-10)",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "country",
+    "type": "string",
+    "description": "código de país para acotar (mx)",
+    "required": false,
+    "default": "mx",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "reverse_geocode",
+  "description": "Dirección o lugar de unas coordenadas (o del centro del mapa si no se dan), con OpenStreetMap. Necesita Internet.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "lat",
+    "type": "number",
+    "description": "latitud",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lon",
+    "type": "number",
+    "description": "longitud",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "find_nearby",
+  "description": "Lugares cercanos de un tipo (hospitales, escuelas, farmacias, gasolineras, bancos, parques…) desde OpenStreetMap, alrededor de unas coordenadas, una dirección o el centro del mapa. Los pone en una capa nueva con su distancia. Necesita Internet.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "category",
+    "type": "string",
+    "description": "tipo de lugar, p. ej. hospitales",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "radius_m",
+    "type": "number",
+    "description": "radio de búsqueda en metros",
+    "required": false,
+    "default": 1000,
+    "enum": null
+   },
+   {
+    "name": "near",
+    "type": "string",
+    "description": "dirección o lugar de referencia (si no, el centro del mapa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lat",
+    "type": "number",
+    "description": "latitud",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lon",
+    "type": "number",
+    "description": "longitud",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "make_chart",
+  "description": "Hace una gráfica con los datos de una capa y la muestra en el chat (PNG): barras o pastel de un valor por categoría (suma, promedio, conteo…), histograma de un campo numérico, dispersión entre dos campos, o líneas (p. ej. por año).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "barras, pastel, histograma, dispersion o lineas",
+    "required": false,
+    "default": "barras",
+    "enum": null
+   },
+   {
+    "name": "category_field",
+    "type": "string",
+    "description": "campo de categorías / eje X (barras, pastel, líneas, dispersión)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "value_field",
+    "type": "string",
+    "description": "campo numérico (si no se da, se cuentan entidades)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "aggregate",
+    "type": "string",
+    "description": "suma, promedio, conteo, maximo o minimo",
+    "required": false,
+    "default": "suma",
+    "enum": null
+   },
+   {
+    "name": "top",
+    "type": "integer",
+    "description": "mostrar solo las N categorías mayores",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_selected",
+    "type": "boolean",
+    "description": "solo las entidades seleccionadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_db_connections",
+  "description": "Lista las conexiones a bases de datos guardadas en QGIS (PostGIS, GeoPackage, SpatiaLite, SQL Server…) y los GeoPackage de las capas cargadas.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "db_tables",
+  "description": "Tablas de una conexión de base de datos con sus columnas, tipo de geometría y SRC (para escribir el SQL). En PostGIS se puede indicar el esquema.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "connection",
+    "type": "string",
+    "description": "nombre de la conexión o ruta del GeoPackage",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "schema",
+    "type": "string",
+    "description": "esquema (PostGIS); por defecto todos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "table",
+    "type": "string",
+    "description": "solo esta tabla (para ver sus columnas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "preview_db_sql",
+  "description": "Prueba una consulta SELECT en una base de datos (en su propio dialecto: PostgreSQL/PostGIS o SQLite/GeoPackage) y devuelve las columnas y las primeras filas. No cambia nada.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "connection",
+    "type": "string",
+    "description": "nombre de la conexión o ruta del GeoPackage",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "sql",
+    "type": "string",
+    "description": "consulta SELECT",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_query_layer",
+  "description": "Agrega al mapa una capa de consulta con el resultado de un SELECT en una base de datos (PostGIS, GeoPackage, SpatiaLite…). Se lee de la base cada vez, no copia datos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "connection",
+    "type": "string",
+    "description": "nombre de la conexión o ruta del GeoPackage",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "sql",
+    "type": "string",
+    "description": "consulta SELECT",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "geometry_column",
+    "type": "string",
+    "description": "columna de geometría (si hay)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key_column",
+    "type": "string",
+    "description": "columna con valores únicos (id)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_app_actions",
+  "description": "Lista las entradas de los menús y barras de herramientas de QGIS, incluidas las de TODOS los complementos instalados (no necesitan estar adaptados a Owen). Filtra por texto o complemento.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "contains",
+    "type": "string",
+    "description": "texto a buscar en el nombre o la ruta del menú",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "nombre del complemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "máximo de resultados",
+    "required": false,
+    "default": 30,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "run_app_action",
+  "description": "Lanza una entrada de menú o botón de QGIS o de CUALQUIER complemento instalado (abre su ventana o ejecuta su acción), por su ruta o su nombre. Úsala para complementos que no tienen herramienta propia en Owen. Después, read_open_window lee la ventana que se abrió.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "action",
+    "type": "string",
+    "description": "ruta del menú (p. ej. «Web › QuickMapServices › Settings») o nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "read_open_window",
+  "description": "Lee la ventana o panel que se abrió (por ejemplo, el de un complemento lanzado con run_app_action): su título, campos con su tipo y valor actual, opciones de las listas, pestañas y botones.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "window",
+    "type": "string",
+    "description": "título de la ventana (opcional; por defecto la última que se abrió)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "fill_open_window",
+  "description": "Llena campos de la ventana abierta (la que leyó read_open_window): textos, números, listas, capas, campos, archivos, SRC, casillas y pestañas. NO presiona Aceptar/Ejecutar: el usuario revisa y lo presiona.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "values",
+    "type": "object",
+    "description": "{nombre del campo: valor}, con los nombres que dio read_open_window",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "tab",
+    "type": "string",
+    "description": "pestaña que se debe mostrar (opcional)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "describe_plugin",
+  "description": "Describe un complemento instalado: para qué sirve, sus entradas de menú, sus algoritmos de Processing y sus funciones de Python públicas (para escribir código que lo use).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "nombre del complemento",
     "required": true,
     "default": null,
     "enum": null
