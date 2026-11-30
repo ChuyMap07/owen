@@ -1,5 +1,5 @@
 {
- "catalog_version": 3,
+ "catalog_version": 5,
  "runtime": {
   "name": "llama.cpp (llama-server)",
   "license": "MIT",
@@ -14,19 +14,19 @@
    "linux-arm64": "bin-ubuntu-arm64\\.(tar\\.gz|zip)$"
   }
  },
- "default_model": "copiloto-qgis-1.7b",
+ "default_model": "owen-1.7b-v5",
  "models": [
   {
-   "id": "copiloto-qgis-1.7b",
-   "name": "Owen 1.7B — especializado en QGIS (recomendado)",
-   "url": "https://github.com/ChuyMap07/owen-modelos/releases/download/modelo-v1/copiloto-qgis-1.7b-Q4_K_M.gguf",
-   "file": "copiloto-qgis-1.7b-Q4_K_M.gguf",
-   "sha256": "68098f9ed94bd039a86d4a9bef88d53f5c7ab63ee351a383c1a82948603c9997",
+   "id": "owen-1.7b-v5",
+   "name": "Owen 1.7B v5 — especializado en QGIS (recomendado)",
+   "url": "https://github.com/ChuyMap07/owen-modelos/releases/download/modelo-v5/owen-1.7b-v5-Q4_K_M.gguf",
+   "file": "owen-1.7b-v5-Q4_K_M.gguf",
+   "sha256": "d0d6ef8549badaf039f4fed88421a69b637bd90f2bd8b5604443a63fefdaa116",
    "size_gb": 1.11,
    "ram_gb": 6,
    "ctx": 8192,
    "license": "Apache-2.0",
-   "desc": "Qwen3 1.7B entrenado con ejemplos de Owen: en la prueba pasó de 46.7% a 95% de respuestas correctas."
+   "desc": "Qwen3 1.7B entrenado con ejemplos de Owen en español, inglés, portugués y francés: en la prueba pasó de 52% a 92% de herramientas correctas."
   },
   {
    "id": "qwen3-0.6b",
