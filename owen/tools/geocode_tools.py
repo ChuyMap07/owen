@@ -148,6 +148,15 @@ def register(qtools):
             feats.append(f)
         lyr.dataProvider().addFeatures(feats)
         lyr.updateExtents()
+        try:                     # atribución que piden OpenStreetMap y Nominatim (ODbL)
+            md = lyr.metadata()
+            md.setRights(["Datos © colaboradores de OpenStreetMap, licencia ODbL "
+                          "(https://www.openstreetmap.org/copyright)"])
+            lyr.setMetadata(md)
+            lyr.setAttribution("© OpenStreetMap contributors (ODbL)")
+            lyr.setAttributionUrl("https://www.openstreetmap.org/copyright")
+        except Exception:  # noqa: BLE001 - versiones antiguas de QGIS
+            pass
         QgsProject.instance().addMapLayer(lyr)
         qtools.mark_result(lyr)
         lid = lyr.id()

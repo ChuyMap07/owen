@@ -19,7 +19,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - La sesión no puede crear releases ni cambiar ajustes de repositorios: eso lo hace el usuario en la web.
 
 ## Estado (noviembre de 2026)
-- Complemento **2.11.1**: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
+- Complemento **2.11.2**: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
 - Modelo publicado: **v5** (`owen-1.7b-v5-Q4_K_M.gguf`, release `modelo-v5`, SHA-256 `d0d6ef85…aa116`; autoexamen: herramientas 52% → 92%). Entrenamiento

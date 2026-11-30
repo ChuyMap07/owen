@@ -77,8 +77,29 @@ Other plugins can give Owen their own actions with `owen.api.register_tool(...)`
 
 ### License
 
-GNU GPL v2 or later. llama.cpp is MIT. Qwen3 models and Owen's models derived from them are Apache-2.0. The QGIS
-User Manual included for the Help mode is CC BY-SA 3.0.
+GNU GPL v2 or later. Author: **Jesús Mora**.
+
+### Credits
+
+Owen is built on the work of these projects and authors (thank you!). Nothing is bundled in the ZIP except
+the texts marked *(included)*; everything else is downloaded only when you turn it on.
+
+| Component | Authors | License |
+|---|---|---|
+| Owen's language model (`owen-1.7b-v5`) | Fine-tuned by Jesús Mora from [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (Qwen team, Alibaba Cloud) with [Unsloth](https://github.com/unslothai/unsloth) | Apache-2.0 |
+| Training translations (en/pt/fr) | [M2M100](https://huggingface.co/facebook/m2m100_1.2B) (Meta AI) | MIT |
+| Local engine | [llama.cpp](https://github.com/ggml-org/llama.cpp) (ggml-org) | MIT |
+| Image understanding | [Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct) (Qwen team), GGUF by ggml-org | Qwen Research License (non-commercial) |
+| Voice dictation | [Whisper](https://github.com/openai/whisper) (OpenAI) via [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (SYSTRAN) | MIT |
+| GeoAI models: trees, cars, planes, oil tanks, buildings, land cover, roads | [PUT Vision – Deepness Model Zoo](https://qgis-plugin-deepness.readthedocs.io/en/latest/main/main_model_zoo.html), Poznan University of Technology; redistributed with their permission | see Model Zoo |
+| GeoAI model: ships | [Artur Woźniak](https://github.com/ArturWoz/ship-detection) (YOLOv8) | AGPL-3.0 |
+| OCR and PDF reading | [RapidOCR](https://github.com/RapidAI/RapidOCR) (PaddleOCR models), [PyMuPDF](https://github.com/pymupdf/PyMuPDF) (Artifex) | Apache-2.0, AGPL-3.0 |
+| Model runtime | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft), [OpenCV](https://github.com/opencv/opencv-python) | MIT, Apache-2.0 |
+| Geocoding and nearby places | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, via Nominatim and Overpass | ODbL |
+| QGIS User Manual *(included)* | [QGIS documentation contributors](https://github.com/qgis/QGIS-Documentation) | CC BY-SA 3.0 |
+| Spanish word list *(included)* | [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | CC BY-SA 4.0 |
+
+Full licence texts and checksums of the hosted copies: [owen-modelos](https://github.com/ChuyMap07/owen-modelos).
 
 Author: **Jesús Mora** — [issues](https://github.com/ChuyMap07/owen/issues)
 
@@ -142,3 +163,25 @@ las rutas de tus archivos ni correos. Detalles en [PRIVACIDAD.md](PRIVACIDAD.md)
 ### Licencia
 
 GNU GPL v2 o posterior. Autor: **Jesús Mora**.
+
+### Créditos
+
+Owen se apoya en el trabajo de estos proyectos y personas (¡gracias!). El ZIP no incluye nada de ellos salvo
+los textos marcados *(incluido)*; lo demás se descarga solo cuando activas esa función.
+
+| Componente | Autores | Licencia |
+|---|---|---|
+| Modelo de lenguaje de Owen (`owen-1.7b-v5`) | Afinado por Jesús Mora a partir de [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (equipo Qwen, Alibaba Cloud) con [Unsloth](https://github.com/unslothai/unsloth) | Apache-2.0 |
+| Traducción de los ejemplos (en/pt/fr) | [M2M100](https://huggingface.co/facebook/m2m100_1.2B) (Meta AI) | MIT |
+| Motor local | [llama.cpp](https://github.com/ggml-org/llama.cpp) (ggml-org) | MIT |
+| Entender imágenes | [Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct) (equipo Qwen), GGUF de ggml-org | Qwen Research License (no comercial) |
+| Dictado por voz | [Whisper](https://github.com/openai/whisper) (OpenAI) con [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (SYSTRAN) | MIT |
+| Modelos de IA: árboles, autos, aviones, tanques, edificios, cobertura, caminos | [PUT Vision – Deepness Model Zoo](https://qgis-plugin-deepness.readthedocs.io/en/latest/main/main_model_zoo.html), Universidad Tecnológica de Poznan; redistribuidos con su permiso | ver Model Zoo |
+| Modelo de IA: barcos | [Artur Woźniak](https://github.com/ArturWoz/ship-detection) (YOLOv8) | AGPL-3.0 |
+| OCR y lectura de PDF | [RapidOCR](https://github.com/RapidAI/RapidOCR) (modelos de PaddleOCR), [PyMuPDF](https://github.com/pymupdf/PyMuPDF) (Artifex) | Apache-2.0, AGPL-3.0 |
+| Ejecución de modelos | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft), [OpenCV](https://github.com/opencv/opencv-python) | MIT, Apache-2.0 |
+| Geocodificación y lugares cercanos | Colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), vía Nominatim y Overpass | ODbL |
+| Manual de usuario de QGIS *(incluido)* | [Colaboradores de la documentación de QGIS](https://github.com/qgis/QGIS-Documentation) | CC BY-SA 3.0 |
+| Lista de palabras en español *(incluido)* | [wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) | CC BY-SA 4.0 |
+
+Textos completos de las licencias y sumas SHA-256 de las copias publicadas: [owen-modelos](https://github.com/ChuyMap07/owen-modelos).
