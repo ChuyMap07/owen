@@ -1,5 +1,7 @@
 """Simbología y etiquetas: símbolo único, categorizado, graduado, etiquetas, opacidad y ráster."""
 
+import re
+
 from qgis.core import (
     QgsCategorizedSymbolRenderer,
     QgsGraduatedSymbolRenderer,
@@ -218,6 +220,9 @@ def register(qtools):
         names = lyr.fields().names()
         if normalize(field) in [normalize(n) for n in names]:
             settings.fieldName = qtools._field(lyr, field)
+            settings.isExpression = False
+        elif re.fullmatch(r"[^\W\d]\w*", field):      # una palabra sola: un campo dicho a medias («elevación»)
+            settings.fieldName = qtools._field(lyr, field)   # → ELEV, o error con la lista de campos
             settings.isExpression = False
         else:
             settings.fieldName = field

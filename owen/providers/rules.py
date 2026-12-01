@@ -29,7 +29,7 @@ _PATTERNS = [
     ("remove_labels", re.compile(r"\b(?:quita|elimina|borra|desactiva|apaga)\s+(?:las\s+)?etiquetas\s+(?:de\s+)?"
                                  + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
     ("labels", re.compile(r"\b(?:etiqueta|rotula)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)\s+(?:con|por|usando)\s+"
-                          r"(?:el\s+)?(?:campo\s+|columna\s+)?(?P<field>[\w]+)" + _END)),
+                          r"(?:el\s+|la\s+|su\s+|sus\s+)?(?:campo\s+|columna\s+)?(?P<field>[\w]+)" + _END)),
     ("labels", re.compile(r"\b(?:pon|ponle|agrega|anade|activa)\s+(?:las\s+)?etiquetas\s+(?:de|con)\s+(?:el\s+)?"
                           r"(?:campo\s+|columna\s+)?(?P<field>[\w]+)\s+(?:a|en)\s+" + _ART + r"(?:capa\s+)?(?P<layer>.+?)" + _END)),
     ("graduated", re.compile(r"\b(?:graduad[ao]|coropletas?|gradua)\b.*?\b(?:de|a|en|para)\s+" + _ART
@@ -68,12 +68,14 @@ _PATTERNS = [
                         r"(?:\s+(?:el mapa (?:a|en|hacia|al)|a|en|al))?\s+" + _ART + r"(?P<what>.+?)" + _END)),
 ]
 
+_EARLIER_VERB = re.compile(r"^(?:%s|etiqueta|rotula|simboliza|clasifica|recorta|cuenta|calcula|interpola)\w*\b"
+                           % _VERBS)
 _WHAT_INTENTS = ("paint", "filter", "select", "zoom", "extract")
 _LAYER_PREFIX = re.compile(r"^(?:de|en|para|desde)\s+(?:mi|la|mis|las|esta)?\s*capa\s+(?:de\s+)?(?P<layer>.+?)"
                            r"\s*(?:,\s*|\s+(?=(?:%s)\b))" % _VERBS)
 _LAYER_SUFFIX = re.compile(r"^(?P<what>.+?)\s+(?:en|de|del|desde)\s+(?:mi|la|esta)\s+capa\s+(?:de\s+)?(?P<layer>.+)$")
 _TAIL = re.compile(r"[,;]?\s*(?:y\s+)?(?:manten|mantener|conserva|conservar|deja|dejando)\b.*$")
-_COMPLEX = re.compile(r",|;|\b(?:y|luego|despues|ademas|tambien|pero)\s+(?:%s)\b|\b(?:donde|cuyo|cuya|mayor|menor|"
+_COMPLEX = re.compile(r",|;|\b(?:y|luego|despues|ademas|tambien|pero)\s+(?:%s)\b|\b(?:donde|cuyo|cuya|mayor(?:es)?|menor(?:es)?|"
                       r"mas de|menos de|entre|que tengan|que tenga)\b|\b(?:mas|menos)\s+(?:poblad\w*|grandes?|"
                       r"extens\w*|pequen\w*|chic\w*|larg\w*|cort\w*|alt[oa]s?|baj[oa]s?|cercan\w*|lejan\w*)\b" % _VERBS)
 
@@ -152,7 +154,9 @@ _TITLE_TEXT = re.compile(r"t[ií]tulo\s+(?:que\s+diga\s+|con\s+el\s+texto\s+|de\
 
 
 def _elements_intent(text, n, designer=False):
-    if not _ADD_VERB.search(n):
+    if not _ADD_VERB.search(n) and not re.search(
+            r"\b(?:crea|creame|haz|hazme|genera|arma|armame|prepara)\b.*\b(?:layout|composicion|lamina|plancha)\b"
+            r".*\b(?:con|que tenga|incluyendo)\b", n):
         return None
     found = [k for k, rx in _ELEMENTS.items() if re.search(rx, n)]
     if not found or (found == ["map"] and not designer and not _LAYOUT_WORDS.search(n)):
@@ -247,6 +251,9 @@ def _knowledge_intent(text, n, context):
     if _COMPLEX.search(n) or re.search(r"\b(?:y|luego|despues|ademas)\s+(?:\w+(?:la|lo|le|las|los)|luego|despues|"
                                        r"tambien|ponle|pintala|clasifica\w*)\b", n):
         return None
+    if re.match(r"(?:etiquet|rotul|simboliz|estiliz|filtr|ocult|renombr|elimin|borr|quit|exporta|zoom|acerc|"
+                r"selecciona|pinta|colorea)\w*\b", n):
+        return None     # «etiqueta las curvas de nivel…» actúa sobre una capa, no crea curvas nuevas
     alg, label, kind, num, roles = hit
     if _CHAINED.search(n) or (alg == "native:dissolve" and (_BUFFER_WORD.search(n) or _AROUND.search(n))):
         return None
@@ -451,6 +458,10 @@ def parse_intent(text, context=None):
         m = rx.search(n)
         if not m:
             continue
+        if intent not in ("extract", "undo") and m.start() > 0 and \
+                _EARLIER_VERB.search(n[:m.start()]) and re.search(r"\b(?:y|luego|despues)\s*$|,\s*$",
+                                                                  n[:m.start()].rstrip() + " "):
+            return None, None   # «etiqueta las curvas… y muestra solo…»: dos órdenes, mejor el modelo
         groups = {k: (v or "").strip() for k, v in m.groupdict().items()}
         if "color" in groups and not parse_color(groups["color"]):
             continue
@@ -524,6 +535,10 @@ def turn_request(messages):
     return next((m["content"] for m in reversed(messages) if _is_plain_user(m)), "")
 
 
+def turn_request_text(provider):
+    return getattr(provider, "_request", "") or ""
+
+
 class RulesProvider(ModelProvider):
     name = "rules"
     label = "Sólo reglas (sin modelo, 0 MB)"
@@ -546,6 +561,7 @@ class RulesProvider(ModelProvider):
 
     # ---------------------------------------------------------------- paso 1
     def _first_step(self, text):
+        self._request = text
         intent, g = parse_intent(text, getattr(self, "_context", None))
         if intent is None:
             return _dump("answer", "No entendí la petición con las reglas básicas. Prueba órdenes como "
@@ -653,14 +669,16 @@ class RulesProvider(ModelProvider):
             lay = g.get("layout") or {}
             if lay.get("create") or lay.get("size"):
                 first = json.loads(self._layout_steps(dict(lay, offsets=None)))["steps"]
+                if lay.get("create") and g.get("title_text") and first and first[0]["tool"] == "create_layout":
+                    first[0]["args"]["name"] = g["title_text"][:60]     # el layout se llama como su título
                 steps.extend(first)
                 names.append("layout nuevo" if lay.get("create") else "hoja")
             tool_for = {"map": ("add_layout_map", "mapa"), "title": ("add_layout_label", "título"),
                         "legend": ("add_layout_legend", "leyenda"), "scalebar": ("add_layout_scalebar", "escala"),
                         "north": ("add_layout_north_arrow", "norte")}
             for el in ("map", "title", "legend", "scalebar", "north"):
-                if el not in g["elements"]:
-                    continue
+                if el not in g["elements"] or (el == "map" and lay.get("create")):
+                    continue        # create_layout ya pone el mapa
                 if el == "title":
                     # sin texto dicho, un título provisional que el usuario cambia después
                     steps.append({"tool": "add_layout_label",
@@ -674,6 +692,16 @@ class RulesProvider(ModelProvider):
                     args["edges"] = lay["edges"]
                 steps.append({"tool": "add_layout_guides", "args": args})
                 names.append("guías a %s mm" % " y ".join("%g" % o for o in lay["offsets"]))
+            if not lay.get("create"):
+                # «agrega una leyenda al layout Relieve de prueba»: el layout nombrado, aunque haya varios
+                ctx = getattr(self, "_context", "") or ""
+                named = [nm for nm in re.findall(r"^- layout '(.+?)'", ctx, re.M)
+                         if normalize(nm) and normalize(nm) in normalize(turn_request_text(self))]
+                if named:
+                    target = max(named, key=len)
+                    for st in steps:
+                        if st["tool"].startswith(("add_layout_", "set_layout_page_size")):
+                            st["args"].setdefault("layout", target)
             if lay.get("create"):
                 return _dump("tools", "Creo un layout con: %s." % ", ".join(names[1:]), steps)
             return _dump("tools", "Agrego al layout: %s." % ", ".join(names), steps)

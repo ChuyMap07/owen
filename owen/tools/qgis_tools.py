@@ -52,6 +52,7 @@ class QgisTools:
         self.iface = iface
         self._undo = []  # [(descripción, función de restauración)]
         self.result_ids = set()  # capas creadas por Owen (resultados)
+        self.result_order = []   # los mismos ids, del más viejo al más nuevo
         from .view_tools import CanvasTracker
         self.canvases = CanvasTracker(iface)
         self.registry = ToolRegistry()
@@ -81,6 +82,8 @@ class QgisTools:
     def project(self):
         return QgsProject.instance()
 
+    LAST_REFS = ("ultimo resultado", "el ultimo resultado", "resultado anterior", "el resultado anterior",
+                 "el resultado", "resultado", "la capa resultante", "capa resultante", "ultima capa creada")
     ACTIVE_REFS = ("activa", "capa activa", "la capa activa", "mi capa", "esta capa", "la capa", "capa actual",
                    "la capa seleccionada", "capa de este lienzo", "la capa de este lienzo", "este lienzo")
 
@@ -95,6 +98,14 @@ class QgisTools:
         layers = list(self.project.mapLayers().values())
         if vector:
             layers = [l for l in layers if _is_vector(l)]
+        if normalize(ref) in self.LAST_REFS or normalize(ref) in ("mde interpolado", "el mde interpolado"):
+            dem_only = normalize(ref).endswith("mde interpolado")
+            for lid in reversed(self.result_order):
+                last = self.project.mapLayer(lid)
+                if last is not None and last in layers and (
+                        not dem_only or re.match(r"(?:TIN|IDW) ", last.name())):
+                    return last
+            raise ToolError("Todavía no he creado ninguna capa en esta sesión; dime su nombre.")
         by_id = self.project.mapLayer(ref)
         if by_id is not None and by_id in layers:
             return by_id
@@ -102,6 +113,9 @@ class QgisTools:
         if len(exact) == 1:
             return exact[0]
         if len(exact) > 1:
+            newest = [lid for lid in reversed(self.result_order) if lid in [l.id() for l in exact]]
+            if newest:      # varios resultados con el mismo nombre: el más reciente
+                return self.project.mapLayer(newest[0])
             raise ToolError("Varias capas se llaman '%s': %s. Usa el id."
                             % (ref, ", ".join("%s (%s)" % (l.name(), l.id()) for l in exact)))
         from ..core.text import best_layer
@@ -141,6 +155,17 @@ class QgisTools:
         for n in names:
             if normalize(n) == normalize(name):
                 return n
+        # «elevación» → ELEV, «población» → POB: un solo campo que empiece igual (al menos 3 letras)
+        want = normalize(name)
+        close = [n for n in names if len(normalize(n)) >= 3 and len(want) >= 3 and
+                 (want.startswith(normalize(n)) or normalize(n).startswith(want[:5]))]
+        if len(close) == 1:
+            return close[0]
+        heights = ("elev", "cota", "altura", "altitud", "z", "elevacion", "height")
+        if want in heights + ("elevaciones", "alturas", "cotas"):
+            tall = [n for n in names if normalize(n).startswith(heights)]
+            if len(tall) == 1:
+                return tall[0]
         raise ToolError("La capa '%s' no tiene el campo '%s'. Campos: %s"
                         % (layer.name(), name, ", ".join(names[:40])))
 
@@ -493,6 +518,7 @@ class QgisTools:
 
     def mark_result(self, layer):
         self.result_ids.add(layer.id())
+        self.result_order.append(layer.id())
 
     def _push_undo(self, desc, restore):
         self._undo.append((desc, restore))

@@ -182,6 +182,9 @@ ARG_LABELS = {
     "raster": tr("ráster"), "polygons": tr("polígonos"), "points": "puntos", "stats": tr("estadísticas"), "band": "banda",
     "nir": "NIR", "red": "rojo", "nir_band": tr("banda NIR"), "red_band": tr("banda roja"), "weight_field": "peso",
     "radius_mm": tr("radio (mm)"), "show": "mostrar", "prefix": "prefijo", "sql": "SQL",
+    "pixel_size": tr("resolución"), "break_lines": tr("líneas extra"), "break_type": "tipo", "dem": "MDE",
+    "interval": "intervalo", "multidirectional": "multidireccional", "z_factor": tr("exageración"),
+    "azimuth": "azimut", "unit": "unidad", "mask": tr("máscara"), "where": tr("sólo"),
 }
 _LAYER_NAME = [lambda ref: None]
 
@@ -193,7 +196,9 @@ def set_layer_name_resolver(func):
 
 def _value(key, v):
     if key in ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
-               "points", "nir", "red", "other_layer") and isinstance(v, str):
+               "points", "nir", "red", "other_layer", "break_lines", "dem", "mask") and isinstance(v, str):
+        if v == "mde interpolado":
+            return tr("el MDE recién interpolado")
         return _LAYER_NAME[0](v) or v
     if isinstance(v, bool):
         return tr("sí") if v else "no"

@@ -59,6 +59,7 @@ def layout_names():
 
 
 _PREFERRED = [None]  # layout del diseñador desde el que se está chateando
+_LAST_CREATED = [None]   # nombre del último layout que creó Owen (los pasos siguientes del plan van ahí)
 
 
 def set_preferred(layout):
@@ -74,6 +75,9 @@ def resolve_layout(name=None):
     if not name:
         if len(layouts) == 1:
             return layouts[0]
+        last = [l for l in layouts if _LAST_CREATED[0] and l.name() == _LAST_CREATED[0]]
+        if last:
+            return last[0]
         raise ToolError("Hay varios layouts: %s. ¿Cuál?" % ", ".join(l.name() for l in layouts))
     for l in layouts:
         if normalize(l.name()) == normalize(name):
@@ -320,8 +324,13 @@ def register(qtools):
               risk=RISK_EDIT)
     def create_layout(name, size="carta", orientation="horizontal", margin_mm=10):
         project = QgsProject.instance()
-        if name in layout_names():
-            raise ToolError("Ya existe un layout llamado '%s'." % name)
+        note = ""
+        if name in layout_names():      # no se pisa el que ya existe: «Mapa» → «Mapa 2»
+            base, i = name, 2
+            while "%s %d" % (base, i) in layout_names():
+                i += 1
+            name = "%s %d" % (base, i)
+            note = " (ya había uno llamado '%s')" % base
         parsed = parse_paper(size)
         if not parsed:
             raise ToolError("No conozco el tamaño '%s'. Usa: %s." % (size, sizes))
@@ -349,12 +358,14 @@ def register(qtools):
             map_item.setExtent(extent)
         lay.addLayoutItem(map_item)
         _manager().addLayout(lay)
+        _LAST_CREATED[0] = name
         qtools._push_undo("layout '%s'" % name, lambda: _manager().removeLayout(lay))
         try:
             qtools.iface.openLayoutDesigner(lay)
         except Exception:  # noqa: BLE001
             pass
-        return {"message": "Creé el layout '%s' (%s %.1f x %.1f mm) con el mapa actual." % (name, parsed[0], w, h)}
+        return {"message": "Creé el layout '%s'%s (%s %.1f x %.1f mm) con el mapa actual." % (
+            name, note, parsed[0], w, h)}
 
     @reg.tool("open_layout", "Abre un layout en el diseñador de impresión.",
               [Param("layout", "string", "nombre del layout", required=False)], risk=RISK_VIEW)
@@ -538,12 +549,16 @@ def register(qtools):
             legend.setLinkedMap(_map_of(lay))
         except ToolError:
             pass
+        legend.setAutoUpdateModel(False)
+        root = legend.model().rootGroup()
+        root.removeAllChildren()
         if layers:
-            legend.setAutoUpdateModel(False)
-            root = legend.model().rootGroup()
-            root.removeAllChildren()
             for ref in layers:
                 root.addLayer(qtools.resolve_layer(ref))
+        else:   # como en cartografía: sólo lo que se ve en el mapa (capas encendidas), en el orden del panel
+            for node in QgsProject.instance().layerTreeRoot().findLayers():
+                if node.isVisible() and node.layer() is not None:
+                    root.addLayer(node.layer())
         lay.addLayoutItem(legend)
         _fit_legend(lay, legend)
         size = legend.sizeWithUnits()

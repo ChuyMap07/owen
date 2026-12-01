@@ -684,6 +684,7 @@ class ChatDock(QDockWidget):
                     context += "\n" + designer_context(self.layout_target.name())
             except RuntimeError:  # el layout se borró
                 self.layout_target = None
+        self.provider.full_context = context     # las reglas leen el contexto sin recortar
         examples = ""
         if settings.learning_enabled():
             from ..core.memory import format_examples

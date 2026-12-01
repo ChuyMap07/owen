@@ -108,7 +108,9 @@ def _pattern(template, greedy=False):
     if len(parts) == 1:
         return None
     grp = "(.+)" if greedy else "(.+?)"
-    rx = "".join(re.escape(p.replace(_PCT, "%")) + (grp if i < len(parts) - 1 else "")
+    # un %s pegado a una palabra («de altura%s») es un añadido opcional: puede venir vacío
+    opt = "(.*)" if greedy else "(.*?)"
+    rx = "".join(re.escape(p.replace(_PCT, "%")) + ((opt if p[-1:].isalpha() else grp) if i < len(parts) - 1 else "")
                  for i, p in enumerate(parts))
     return re.compile("^" + rx + "$", re.S)
 
@@ -184,10 +186,14 @@ def translate_text(text, code=None):
         return text
     if "\n" in text:
         return "\n".join(translate_text(line, code) for line in text.split("\n"))
+    parts = _SENT.split(text)
+    if len(parts) > 1:      # si cada oración tiene su plantilla, mejor por oraciones (una plantilla con '%s' al
+        each = [_one(p.strip(), code) for p in parts]          # final se tragaría las oraciones siguientes)
+        if all(t is not None for t in each):
+            return " ".join(each)
     whole = _one(text.strip(), code)
     if whole is not None:
         return whole
-    parts = _SENT.split(text)
     if len(parts) == 1:
         return text
     out = []

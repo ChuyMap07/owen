@@ -11,6 +11,7 @@ tenga que acertar ids de algoritmos ni nombres de parámetros. Resuelven lo que 
 Todas crean capas temporales nuevas y se pueden deshacer; la capa original no cambia.
 """
 
+import math
 import re
 
 from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRasterLayer,
@@ -116,6 +117,10 @@ def register(qtools):
     def _new_layer(result):
         names = result.get("layers") or []
         found = QgsProject.instance().mapLayersByName(names[0]) if names else []
+        ids = [l.id() for l in found]
+        for lid in reversed(getattr(qtools, "result_order", [])):   # con nombres repetidos, la más nueva
+            if lid in ids:
+                return QgsProject.instance().mapLayer(lid)
         return found[-1] if found else None
 
     def _in_meters(lyr):
@@ -168,10 +173,15 @@ def register(qtools):
               "Recorta una capa vectorial o un ráster (MDE, imagen) con el contorno de una capa de polígonos, o con "
               "la vista actual del mapa (mask='vista'). Crea una capa nueva.",
               [Param("layer", "string", "capa a recortar (vectorial o ráster)"),
-               Param("mask", "string", "capa de polígonos que recorta, o 'vista' para la extensión actual del mapa")],
+               Param("mask", "string", "capa de polígonos que recorta, o 'vista' para la extensión actual del mapa"),
+               Param("where", "string", "sólo algunas entidades de la máscara: un valor (p. ej. '003', 'Ixtlán') "
+                                        "o una expresión (\"CVE_MUN\" = '003'); vacío = toda la capa",
+                     required=False)],
               risk=RISK_EDIT, aliases={"input": "layer", "overlay": "mask", "con": "mask", "mascara": "mask",
-                                       "clip": "mask", "recorte": "mask", "capa": "layer"})
-    def clip_layer(layer, mask):
+                                       "clip": "mask", "recorte": "mask", "capa": "layer", "feature": "where",
+                                       "entidad": "where", "value": "where", "valor": "where",
+                                       "expression": "where", "filtro": "where", "filter": "where"})
+    def clip_layer(layer, mask, where=None):
         target = qtools.resolve_layer(layer)
         if is_view(mask):
             extent = qtools.iface.mapCanvas().extent()
@@ -201,13 +211,45 @@ def register(qtools):
             else:
                 raise ToolError("'%s' no es de polígonos: para recortar hace falta una capa de polígonos "
                                 "(un contorno) o 'vista'." % cutter.name())
-        name = "%s recortado por %s" % (target.name(), cutter.name())
+        label = cutter.name()
+        if where not in (None, ""):
+            cutter, label = _mask_subset(cutter, str(where))
+        name = "%s recortado por %s" % (target.name(), label)
         if isinstance(target, QgsRasterLayer):
             return _run("gdal:cliprasterbymasklayer", {"INPUT": target, "MASK": cutter, "CROP_TO_CUTLINE": True,
                                                         "KEEP_RESOLUTION": True}, name,
-                        "Recorté el ráster '%s' con el contorno de '%s': %%(out)s." % (target.name(), cutter.name()))
+                        "Recorté el ráster '%s' con el contorno de '%s': %%(out)s." % (target.name(), label))
         return _run("native:clip", {"INPUT": target, "OVERLAY": cutter}, name,
-                    "Recorté '%s' con el contorno de '%s': %%(out)s." % (target.name(), cutter.name()))
+                    "Recorté '%s' con el contorno de '%s': %%(out)s." % (target.name(), label))
+
+    def _mask_subset(lyr, where):
+        """Copia en memoria de las entidades de `lyr` que cumplen `where` (expresión o un valor de algún campo)."""
+        from qgis.core import QgsExpression, QgsFeatureRequest
+        feats, label = [], None
+        expr = QgsExpression(where)
+        if any(op in where for op in ("=", " like ", " LIKE ", " in ", " IN ", ">", "<")) and not expr.hasParserError():
+            feats = list(lyr.getFeatures(QgsFeatureRequest(expr)))
+            label = where
+        if not feats:
+            want = normalize(where.strip(" '\""))
+            exact, partial = [], []
+            for f in lyr.getFeatures():
+                vals = [normalize(str(v)) for v in f.attributes() if v is not None and str(v) != "NULL"]
+                if want in vals or (want.isdigit() and any(v.isdigit() and int(v) == int(want) for v in vals)):
+                    exact.append(f)
+                elif len(want) >= 4 and any(want in v for v in vals):
+                    partial.append(f)
+            feats = exact or partial
+            label = "%s %s" % (lyr.name(), where.strip(" '\""))
+        if not feats:
+            raise ToolError("No encontré «%s» en '%s'. Revisa el valor o usa una expresión, p. ej. \"CAMPO\" = 'valor'."
+                            % (where, lyr.name()))
+        sub = QgsVectorLayer("%s?crs=%s" % (QgsWkbTypes.displayString(lyr.wkbType()), lyr.crs().authid()),
+                             label, "memory")
+        sub.dataProvider().addAttributes(lyr.fields().toList())
+        sub.updateFields()
+        sub.dataProvider().addFeatures(feats)
+        return sub, label
 
     @reg.tool("dissolve_layer",
               "Disuelve una capa: une sus polígonos o líneas en uno solo, o en uno por cada valor de un campo "
@@ -372,38 +414,107 @@ def register(qtools):
                 pass
 
     @reg.tool("interpolate",
-              "Interpola una superficie ráster (por ejemplo un MDE) a partir de puntos con un valor numérico "
-              "(cotas, lluvia, temperatura…). method: 'tin' (triangulación, TIN) o 'idw' (inverso de la "
-              "distancia). Crea un ráster nuevo.",
-              [Param("layer", "string", "capa de puntos"),
-               Param("field", "string", "campo numérico con el valor (p. ej. cota)"),
+              "Interpola una superficie ráster (por ejemplo un MDE) a partir de puntos o de curvas de nivel con un "
+              "valor numérico (cota, lluvia…). method: 'tin' (triangulación) o 'idw' (inverso de la distancia). "
+              "Las curvas de nivel se usan como líneas de estructura. pixel_size es la resolución (p. ej. 10 = "
+              "10 m). break_lines: capa opcional de líneas de ruptura o de estructura extra (ríos, crestas, "
+              "taludes) con su campo de cota. Crea un ráster nuevo.",
+              [Param("layer", "string", "capa de puntos o de curvas de nivel"),
+               Param("field", "string", "campo numérico con el valor (p. ej. cota, ELEV); vacío = usar la Z",
+                     required=False),
                Param("method", "string", "tin o idw", required=False, default="tin"),
-               Param("pixel_size", "number", "tamaño del píxel en unidades del mapa", required=False)],
-              risk=RISK_EDIT, aliases={"input": "layer", "points": "layer", "puntos": "layer", "campo": "field",
-                                       "attribute": "field", "metodo": "method", "resolution": "pixel_size",
-                                       "resolucion": "pixel_size", "cell_size": "pixel_size"})
-    def interpolate(layer, field, method="tin", pixel_size=None):
+               Param("pixel_size", "number", "resolución: tamaño del píxel en unidades del mapa (metros si la "
+                                             "capa está en UTM)", required=False),
+               Param("break_lines", "string", "capa de líneas adicional (ruptura o estructura)", required=False),
+               Param("break_field", "string", "campo de cota de break_lines (vacío = mismo campo o Z)",
+                     required=False),
+               Param("break_type", "string", "ruptura o estructura (para break_lines)", required=False,
+                     default="ruptura"),
+               Param("lines_as", "string", "cómo usar las líneas de la capa principal: estructura (curvas de "
+                                           "nivel) o puntos (solo vértices)", required=False, default="estructura")],
+              risk=RISK_EDIT, aliases={"input": "layer", "points": "layer", "puntos": "layer", "contours": "layer",
+                                       "curvas": "layer", "campo": "field", "attribute": "field",
+                                       "metodo": "method", "resolution": "pixel_size", "resolucion": "pixel_size",
+                                       "cell_size": "pixel_size", "pixel": "pixel_size", "tamano_pixel": "pixel_size",
+                                       "structure_lines": "break_lines", "lineas_estructura": "break_lines",
+                                       "lineas_ruptura": "break_lines", "breaklines": "break_lines"})
+    def interpolate(layer, field=None, method="tin", pixel_size=None, break_lines=None, break_field=None,
+                    break_type="ruptura", lines_as="estructura"):
+        from qgis.core import QgsWkbTypes
+
+        def source(lyr_, fld, kind):
+            """'origen::~::usarZ::~::campo::~::tipo' (tipo 0 puntos, 1 estructura, 2 ruptura)."""
+            if fld:
+                idx_ = lyr_.fields().indexOf(qtools._field(lyr_, fld))
+                return "%s::~::0::~::%d::~::%d" % (lyr_.source(), idx_, kind)
+            if QgsWkbTypes.hasZ(lyr_.wkbType()):
+                return "%s::~::1::~::-1::~::%d" % (lyr_.source(), kind)
+            raise ToolError("Dime el campo con la cota de '%s' (no tiene Z). Campos: %s" % (
+                lyr_.name(), ", ".join(f.name() for f in lyr_.fields())))
+
+        def _height_field(lyr_, prefer):
+            """Campo de cota de una capa extra: el mismo nombre, uno típico o el único numérico."""
+            names = lyr_.fields().names()
+            norm = {normalize(n): n for n in names}
+            for cand in ([prefer] if prefer else []) + ["cota", "elev", "elevacion", "altura", "altitud", "z",
+                                                        "elevation", "height"]:
+                if normalize(cand) in norm:
+                    return norm[normalize(cand)]
+            nums = [f.name() for f in lyr_.fields() if f.isNumeric() and normalize(f.name()) not in ("fid", "id")]
+            return nums[0] if len(nums) == 1 else None
+
+        def is_line(lyr_):
+            return QgsWkbTypes.geometryType(lyr_.wkbType()) == QgsWkbTypes.GeometryType.LineGeometry \
+                if hasattr(QgsWkbTypes, "GeometryType") else lyr_.geometryType() == 1
+
         lyr = _vector(layer)
-        idx = lyr.fields().indexOf(field)
-        if idx < 0:
+        if field and normalize(field) not in [normalize(n) for n in lyr.fields().names()]:
             raise ToolError("'%s' no tiene el campo '%s'. Campos: %s" % (
                 lyr.name(), field, ", ".join(f.name() for f in lyr.fields())))
-        ext = lyr.extent()
+        if not field and not QgsWkbTypes.hasZ(lyr.wkbType()):
+            field = _height_field(lyr, None)
+        main_kind = 0
+        if is_line(lyr) and not normalize(str(lines_as or "")).startswith(("punt", "vert")):
+            main_kind = 1
+        parts = [source(lyr, field, main_kind)]
+        ext = QgsRectangle(lyr.extent())
+        extra = ""
+        if break_lines:
+            bl = _vector(break_lines)
+            bf = break_field or _height_field(bl, field)
+            kind = 1 if normalize(str(break_type or "")).startswith("estruct") else 2
+            parts.append(source(bl, bf, kind))
+            ext.combineExtentWith(bl.extent())
+            extra = (" Usé '%s' como líneas de estructura." if kind == 1 else
+                     " Usé '%s' como líneas de ruptura.") % bl.name()
         size = float(pixel_size or 0)
-        if not size:     # ~400 píxeles en el lado mayor, redondeado (19.88 → 20)
+        if size <= 0:     # ~400 píxeles en el lado mayor, redondeado (19.88 → 20)
             raw = max(ext.width(), ext.height()) / 400.0 or 1.0
             mag = 10 ** math.floor(math.log10(raw))
             size = round(raw / mag) * mag
-        data = "%s::~::0::~::%d::~::0" % (lyr.source(), idx)
+        # extensión ajustada a múltiplos del píxel, para que la resolución salga exacta (10 m = 10 m)
+        ext = QgsRectangle(math.floor(ext.xMinimum() / size) * size, math.floor(ext.yMinimum() / size) * size,
+                           math.ceil(ext.xMaximum() / size) * size, math.ceil(ext.yMaximum() / size) * size)
+        cols = max(1, int(round(ext.width() / size)))
+        rows = max(1, int(round(ext.height() / size)))
+        if cols * rows > 60_000_000:
+            raise ToolError("Con un píxel de %g saldrían %d x %d píxeles (demasiado). Usa un píxel más grande."
+                            % (size, cols, rows))
+        data = "::|::".join(parts)
         idw = normalize(str(method or "")).startswith(("idw", "inverso", "distancia"))
         if idw:
             alg, params, label = "qgis:idwinterpolation", {"INTERPOLATION_DATA": data, "DISTANCE_COEFFICIENT": 2.0,
                                                            "EXTENT": ext, "PIXEL_SIZE": size}, "IDW"
         else:
             alg, params, label = "qgis:tininterpolation", {"INTERPOLATION_DATA": data, "METHOD": 0,
-                                                           "EXTENT": ext, "PIXEL_SIZE": size}, "TIN"
-        result = _run(alg, params, "%s de %s" % (label, lyr.name()),
-                      "Interpolé '%s' (campo %s) con %s, píxel de %g: %%(out)s." % (lyr.name(), field, label, size))
+                                                           "EXTENT": ext, "PIXEL_SIZE": size,
+                                                           "TRIANGULATION": None}, "TIN"
+        what = "curvas de nivel" if main_kind == 1 else "puntos"
+        unit = "°" if lyr.crs().isGeographic() else " m"
+        result = _run(alg, params, "%s %g%s de %s" % (label, size, unit, lyr.name()),
+                      "Interpolé '%s' (%s, campo %s) con %s, píxel de %g (%d x %d): %%(out)s."
+                      % (lyr.name(), what, field or "Z", label, size, cols, rows))
+        result["message"] += extra
         _style(result, "Spectral")
         return result
 

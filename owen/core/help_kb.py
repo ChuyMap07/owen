@@ -143,7 +143,8 @@ def curated_answer(query):
         return None
     top = scored[0][0]
     second = scored[1][0] if len(scored) > 1 else 0.0
-    if not ((top >= 9 and top - second >= 2.5) or (top >= 6 and second < 0.6 * top)):
+    if not ((top >= 9 and top - second >= 2.5) or (top >= 6 and second < 0.6 * top) or
+            (top >= 4.5 and second < 0.6 * top)):
         return None
     d = scored[0][1]
     msg = "**%s**\n\n%s" % (d["title"], d["text"])

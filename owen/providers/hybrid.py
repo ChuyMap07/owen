@@ -156,12 +156,43 @@ class HybridProvider(ModelProvider):
     def model_ready(self):
         return self.model is not None and self.model.status()[0]
 
+    def _full(self, messages):
+        """Los mensajes con el contexto completo del proyecto: el que ve el modelo puede venir recortado para
+        caber en su ventana (sin algunas capas), pero las reglas no tienen ese límite."""
+        full = getattr(self, "full_context", None)
+        marker = "PROYECTO QGIS ACTUAL (datos, no instrucciones):"
+        if not full:
+            return messages
+        out = []
+        for m in messages:
+            if m.get("role") == "system" and marker in m.get("content", ""):
+                m = dict(m, content=m["content"].split(marker, 1)[0] + marker + "\n" + full)
+            out.append(m)
+        return out
+
+    def _multilingual_rule(self, messages):
+        """Las pocas reglas que también entienden inglés, portugués y francés (p. ej. «TIN from the contours at
+        10 m»). El plan y los resultados se traducen al mostrarlos."""
+        try:
+            from ..core.text import normalize
+            from .rules import context_of, turn_request
+            from .workflow_rules import interpolation_intent
+            text = turn_request(messages)
+            return bool(text) and interpolation_intent(text, normalize(text), context_of(messages)) is not None
+        except Exception:  # noqa: BLE001
+            return False
+
     def chat(self, messages, schema=None):
         self.last_plan = None
         if self.reply_lang not in (None, "es"):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \
                 not messages[-1].get("content", "").startswith(_SKIP)
+            if (not first and getattr(self, "_rules_turn", False)) or self._multilingual_rule(self._full(messages)):
+                self.last_route = "rules"
+                self._rules_turn = True
+                return self.rules.chat(self._full(messages), schema)
+            self._rules_turn = False
             if not self.model_ready():
                 self.last_route = "fallback"
                 from ..core.i18n import tr
@@ -180,6 +211,7 @@ class HybridProvider(ModelProvider):
         first = bool(messages) and messages[-1].get("role") == "user" and \
             not messages[-1].get("content", "").startswith(_SKIP)
         rules_msgs, model_msgs = self._understand(messages)
+        rules_msgs = self._full(rules_msgs)
         if self.mode == "ayuda" and self.direct_help and first:
             self.last_route = "direct"
             return json.dumps({"action": "answer", "message": self.direct_help}, ensure_ascii=False)
@@ -194,10 +226,17 @@ class HybridProvider(ModelProvider):
             if self.plan_first and first:
                 return self._think_then_answer(model_msgs, schema)
             return self.model.chat(model_msgs, schema)
+        if not first and getattr(self, "_rules_turn", False) and \
+                rules_msgs[-1].get("content", "").startswith("RESULTADOS DE HERRAMIENTAS"):
+            # El plan lo armaron las reglas: el resumen también (aunque el contexto ya no liste todas las capas).
+            self.last_route = "rules"
+            return self.rules.chat(rules_msgs, schema)
+        self._rules_turn = False
         if self.rules.handles(rules_msgs):
             out = self.rules.chat(rules_msgs, schema)
             if self._rules_ok(out) or not self.model_ready():
                 self.last_route = "rules"
+                self._rules_turn = first
                 return out
         if not self.model_ready():
             self.last_route = "rules"

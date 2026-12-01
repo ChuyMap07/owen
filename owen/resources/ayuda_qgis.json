@@ -162,12 +162,6 @@
   "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/rasteranalysis.html"
  },
  {
-  "title": "Interpolar puntos (IDW, TIN)",
-  "keywords": "interpolar interpolacion idw tin superficie puntos",
-  "text": "Processing › Interpolación › Interpolación IDW (qgis:idwinterpolation) o TIN. Elige la capa de puntos y el campo con el valor, el tamaño de píxel y la extensión.",
-  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/interpolation.html"
- },
- {
   "title": "Reparar geometrías inválidas",
   "keywords": "reparar geometrias invalidas error geometria auto interseccion validar",
   "text": "Vectorial › Herramientas de geometría › Reparar geometrías (native:fixgeometries). Para ver cuáles están mal: Vectorial › Herramientas de geometría › Comprobar validez.",
@@ -228,12 +222,6 @@
   "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_vector/vector_properties.html"
  },
  {
-  "title": "Cambiar el SRC del proyecto",
-  "keywords": "src del proyecto crs proyecto reproyeccion al vuelo",
-  "text": "Proyecto › Propiedades › SRC, o el botón de SRC abajo a la derecha. Las capas se reproyectan al vuelo para verse juntas, pero sus archivos no cambian.",
-  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
- },
- {
   "title": "Vectorizar un ráster (ráster a polígonos)",
   "keywords": "vectorizar raster a poligonos poligonizar convertir raster a vector",
   "text": "Ráster › Conversión › Poligonizar (ráster a vectorial) (gdal:polygonize). Para clasificaciones con mucho ruido, primero aplica Ráster › Análisis › Tamizar (sieve). Owen puede vectorizar imágenes y cartas en PDF con IA en el modo Acciones.",
@@ -271,12 +259,19 @@
  },
  {
   "title": "Cambiar el SRC (sistema de coordenadas) del proyecto",
-  "keywords": "src del proyecto sistema de referencia de coordenadas del proyecto cambiar src proyeccion del proyecto epsg del mapa crs project",
-  "text": "1. Haz clic en el botón del SRC en la esquina inferior derecha de QGIS (dice, por ejemplo, «EPSG:4326»), o ve a Proyecto › Propiedades › SRC.\n2. Escribe el código o el nombre en «Filtro» (por ejemplo 6372 para México en metros, o la UTM de tu zona, como 32614).\n3. Selecciónalo y pulsa Aceptar.\n\nEl mapa se reproyecta al vuelo: las capas no cambian. Si quieres que una capa quede en otro SRC, usa Vectorial › Herramientas de gestión de datos › Reproyectar capa.\nPara que los proyectos nuevos empiecen con ese SRC: Configuración › Opciones › SRC y transformaciones."
+  "keywords": "src del proyecto sistema de referencia de coordenadas del proyecto cambiar src proyeccion del proyecto epsg del mapa crs project reproyeccion al vuelo",
+  "text": "1. Haz clic en el botón del SRC en la esquina inferior derecha de QGIS (dice, por ejemplo, «EPSG:4326»), o ve a Proyecto › Propiedades › SRC.\n2. Escribe el código o el nombre en «Filtro» (por ejemplo 6372 para México en metros, o la UTM de tu zona, como 32614).\n3. Selecciónalo y pulsa Aceptar.\n\nEl mapa se reproyecta al vuelo: las capas no cambian. Si quieres que una capa quede en otro SRC, usa Vectorial › Herramientas de gestión de datos › Reproyectar capa.\nPara que los proyectos nuevos empiecen con ese SRC: Configuración › Opciones › SRC y transformaciones.",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/working_with_projections/working_with_projections.html"
  },
  {
-  "title": "Interpolar una superficie (TIN o IDW) a partir de puntos",
-  "keywords": "tin interpolacion interpolar triangulacion idw mde a partir de puntos cotas superficie delaunay",
-  "text": "1. Ve a la caja de herramientas de Processing › Interpolación › Interpolación TIN (o Interpolación IDW).\n2. En «Capa vectorial» elige los puntos y en «Atributo de interpolación» el campo con el valor (por ejemplo la cota); pulsa el botón «+».\n3. Define la extensión y el tamaño del píxel, y ejecuta.\n\nPara una red de triángulos vectorial usa Vectorial › Herramientas de geometría › Triangulación de Delaunay.\nOwen también lo hace: «interpola un MDE con TIN con la capa puntos usando el campo cota»."
+  "title": "Interpolar una superficie (TIN o IDW) a partir de puntos o curvas de nivel",
+  "keywords": "tin interpolacion interpolar triangulacion idw mde a partir de puntos cotas superficie delaunay curvas de nivel lineas de estructura lineas de ruptura resolucion tamano de pixel",
+  "text": "1. Ve a la caja de herramientas de Processing › Interpolación › Interpolación TIN (o Interpolación IDW).\n2. En «Capa vectorial» elige los puntos o las curvas de nivel y en «Atributo de interpolación» el campo con la cota (o marca «Usar coordenada Z»); pulsa «+».\n3. En la columna «Tipo» deja «Puntos» para puntos y elige «Líneas de estructura» para curvas de nivel; agrega ríos o crestas como «Líneas de ruptura» o de estructura.\n4. Define la extensión y el «Tamaño de píxel» (la resolución: 10 = 10 m si la capa está en UTM) y ejecuta.\n\nPara el relieve sombreado del resultado: Ráster › Análisis › Sombreado.\nOwen también lo hace: «crea un TIN con las curvas de nivel a 10 m con el río como líneas de estructura y luego un sombreado».",
+  "url": "https://docs.qgis.org/latest/es/docs/user_manual/processing_algs/qgis/interpolation.html"
+ },
+ {
+  "title": "Exportar el mapa a GeoTIFF o imagen georreferenciada",
+  "keywords": "geotiff tif tiff imagen georreferenciada world file tfw exportar mapa lienzo raster guardar como",
+  "text": "Mapa (lo que se ve en el lienzo):\n1. Proyecto › Importar/Exportar › Exportar mapa a imagen…\n2. Elige la extensión, la escala y la resolución (ppp); deja marcada la opción de agregar información de georreferenciación.\n3. Guarda como .tif para un GeoTIFF (o .png/.jpg, que se acompañan de un archivo world).\n\nUna capa ráster (MDE, TIN, sombreado): clic derecho en la capa › Exportar › Guardar como… y elige el formato GeoTIFF; ahí puedes cambiar el SRC y la resolución.\n\nDesde un layout: Diseño › Exportar como imagen; en las propiedades del mapa del layout activa que se genere el archivo world."
  }
 ]
