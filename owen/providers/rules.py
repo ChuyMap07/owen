@@ -182,8 +182,9 @@ _FILLER = re.compile(r"\b(?:por favor|porfa|oye|owen|gracias|crea(?:le|me)?|haz(
 _BUFFER_WORD = re.compile(r"\b(?:buffers?|bufers?|bufer|area de influencia|zona de influencia|zona buffer)\b")
 _DIST = re.compile(r"(?P<dist>\d+(?:[.,]\d+)?)\s*(?P<unit>kilometros?|kms?|metros?|mts?|m)\b")
 _VIEWS = re.compile(r"\b(?:lienzos?|vistas? de mapa|vistas? del mapa|canvas)\b")
-_BASEMAP = re.compile(r"\b(?:mapa base|mapas base|basemap|quick ?map ?services?|quickmapservices|qms|openstreetmap|osm|"
-                      r"satelit\w*|ortofoto|mapa mundial|mapa del mundo|google maps|esri|carto)\b")
+_BASEMAP = re.compile(r"\b(?:mapa base|mapas base|mapa de fondo|basemap|quick ?map ?services?|quickmapservices|qms|"
+                      r"openstreetmap|osm|satelit\w*|ortofoto|mapa mundial|google(?: maps)?|esri|carto|opentopomap|"
+                      r"open ?topo ?map|bing|national geographic)\b")
 _LOAD = re.compile(r"\b(?:carga|cargar|cargame|agrega|anade|abre|pon|ponme|trae|muestra|quiero)\b")
 _PRETTY = re.compile(r"\b(?:bonit\w*|lind\w*|atractiv\w*|profesional|buen diseno|buen estilo|mejor diseno|"
                      r"que se vea bien|se vea mejor|elegante|estetic\w*)\b")
@@ -254,6 +255,8 @@ def _knowledge_intent(text, n, context):
     if re.match(r"(?:etiquet|rotul|simboliz|estiliz|filtr|ocult|renombr|elimin|borr|quit|exporta|zoom|acerc|"
                 r"selecciona|pinta|colorea)\w*\b", n):
         return None     # «etiqueta las curvas de nivel…» actúa sobre una capa, no crea curvas nuevas
+    if re.search(r"\b(?:mapa base|mapas base|basemap|mapa de fondo)\b", n):
+        return None     # «mapa base de relieve sombreado de Esri» no es un sombreado del MDE
     alg, label, kind, num, roles = hit
     if _CHAINED.search(n) or (alg == "native:dissolve" and (_BUFFER_WORD.search(n) or _AROUND.search(n))):
         return None
@@ -385,9 +388,20 @@ def _special_intent(text, n, context=None):
         return "grid", {"style": "cruces" if "cruz" in n else "lineas"}
     if _BASEMAP.search(n) and (_LOAD.search(n) or n.startswith(("mapa base", "basemap"))):
         name = "openstreetmap"
+        m = re.search(r"\b(?:mapa base|mapa de fondo|basemap|mapa|fondo)\s+(?:de\s+|del\s+|tipo\s+|con\s+)?"
+                      r"(?:(?:la|el|las|los)\s+)?(?P<n>[a-z0-9][a-z0-9 ]{1,40}?)\s*(?:al fondo|de fondo|como fondo|"
+                      r"por favor|en el mapa)?\s*[.!]*$", n)
+        if m and m.group("n") not in ("base", "mapa", "fondo"):
+            return "basemap", {"name": m.group("n").strip()}
+        m = re.search(r"\b(google|bing|esri|carto|stamen|here|yandex|opentopo\w*)\s+([a-z ]{0,30}?)\s*"
+                      r"(?:al fondo|de fondo|como fondo)?\s*[.!]*$", n)
+        if m:       # «agrega google satélite»: el nombre tal cual (QuickMapServices lo puede tener)
+            return "basemap", {"name": (m.group(1) + " " + m.group(2)).strip()}
         for word, key in (("satelit", "satelite"), ("ortofoto", "satelite"), ("topograf", "topografico"),
                           ("relieve", "topografico"), ("calles", "calles"), ("oscuro", "oscuro"), ("claro", "claro"),
-                          ("gris", "claro"), ("mapa mundial", "mapa mundial"), ("mapa del mundo", "mapa mundial")):
+                          ("gris", "gris"), ("mapa mundial", "mapa mundial"), ("opentopo", "opentopomap"),
+                          ("open topo", "opentopomap"), ("national geographic", "national geographic"),
+                          ("google", "google"), ("bing", "bing")):
             if word in n:
                 name = key
                 break
@@ -458,6 +472,8 @@ def parse_intent(text, context=None):
         m = rx.search(n)
         if not m:
             continue
+        if intent in ("labels", "categorized", "graduated") and context and g_layer_unknown(m, context):
+            return None, None   # «pon las etiquetas de municipios en negritas…»: no es «campo en capa»
         if intent not in ("extract", "undo") and m.start() > 0 and \
                 _EARLIER_VERB.search(n[:m.start()]) and re.search(r"\b(?:y|luego|despues)\s*$|,\s*$",
                                                                   n[:m.start()].rstrip() + " "):
@@ -533,6 +549,17 @@ def context_of(messages):
 def turn_request(messages):
     """Último mensaje escrito por el usuario (no resultados de herramientas)."""
     return next((m["content"] for m in reversed(messages) if _is_plain_user(m)), "")
+
+
+def g_layer_unknown(m, context):
+    """¿La «capa» que capturó el patrón no es ninguna capa del proyecto?"""
+    from ..core import gis_knowledge as gk
+    try:
+        layer = normalize(m.group("layer") or "")
+    except IndexError:
+        return False
+    layers = gk.context_layers(context)
+    return bool(layers) and not gk.mentioned_layers(layer, layers)
 
 
 def turn_request_text(provider):

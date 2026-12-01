@@ -79,7 +79,12 @@ def _as_layer(value, context, name):
 _TOOL_HINTS = (("triang", "triangulate (red de triángulos) o interpolate con method='tin' (ráster TIN)"),
                ("tin", "interpolate con method='tin'"), ("interpol", "interpolate (tin o idw)"),
                ("idw", "interpolate con method='idw'"), ("buffer", "buffer_layer"), ("clip", "clip_layer"),
-               ("contour", "contours"), ("slope", "slope"), ("hillshade", "hillshade"))
+               ("contour", "contours"), ("slope", "slope"), ("hillshade", "hillshade"),
+               ("basin", "delineate_watersheds"), ("watershed", "delineate_watersheds"),
+               ("catchment", "delineate_watersheds"), ("cuenca", "delineate_watersheds"),
+               ("stream", "delineate_watersheds (red de drenaje)"), ("topolog", "fix_topology"),
+               ("fixgeom", "fix_topology (o native:fixgeometries)"), ("excel", "add_points_from_table"),
+               ("xlsx", "add_points_from_table"), ("join", "join_table / spatial_join"))
 
 
 def _unknown(algorithm):

@@ -684,7 +684,16 @@ class ChatDock(QDockWidget):
                     context += "\n" + designer_context(self.layout_target.name())
             except RuntimeError:  # el layout se borró
                 self.layout_target = None
-        self.provider.full_context = context     # las reglas leen el contexto sin recortar
+        full = context
+        try:      # las reglas leen TODAS las capas (el modelo sólo ve las primeras 30, por su ventana)
+            if len(self.tools.project.mapLayers()) > 30:
+                base = self.tools.project_context()
+                if context.startswith(base):
+                    full = self.tools.project_context(max_layers=1000) + context[len(base):]
+        except Exception:  # noqa: BLE001
+            full = context
+        self.provider.full_context = full
+        self.agent.full_context = full           # las protecciones también conocen todas las capas
         examples = ""
         if settings.learning_enabled():
             from ..core.memory import format_examples

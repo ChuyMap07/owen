@@ -111,6 +111,8 @@ _MAP_IMAGE = re.compile(r"\b(?:guarda\w*|exporta\w*|saca\w*|toma\w*|haz\w*)\b.*\
                         r".*\b(?:del mapa|del lienzo|de la vista|de pantalla|de lo que (?:veo|se ve))\b|"
                         r"\bcaptura (?:del mapa|de pantalla|del lienzo)\b")
 _PATH = re.compile(r"([a-zA-Z]:[\\/][^\n\"']+|(?:/|~/)[^\s\"']+)")
+_TABLE_PATH = re.compile(r"([a-zA-Z]:[\\/][^\n\"'«»]*?\.(?:xlsx|xls|ods|csv|txt)|(?:/|~/)[^\s\"'«»]+\.(?:xlsx|xls|ods|"
+                         r"csv|txt))", re.I)
 _ART = re.compile(r"^(?:de\s+|del\s+|en\s+)?(?:el\s+|la\s+|los\s+|las\s+|mi\s+|mis\s+)?(?:capa\s+(?:de\s+)?)?")
 
 
@@ -257,6 +259,19 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
         return _plan("Guardo el proyecto.", "save_project", {"path": path.group(1).strip()} if path else {})
     if _MAP_IMAGE.search(n) and not designer and not re.search(r"\b(?:layout|composicion|pdf)\b", n):
         return _plan("Guardo la vista del mapa como imagen.", "export_map_image", {})
+    tab = _TABLE_PATH.search(text)
+    if tab and (_LOAD.search(n) or re.search(r"\b(?:puntos|coordenadas|ubica|ubicaciones)\b", n)) and (
+            not tab.group(1).lower().endswith((".csv", ".txt", ".tsv")) or
+            re.search(r"\b(?:puntos|coordenadas|utm|nad ?27|itrf|lambert|geografic|grados|epsg)\w*", n)):
+        args = {"path": tab.group(1).strip()}
+        sysm = re.search(r"\b((?:utm|nad ?27|itrf ?2008|itrf|wgs ?84|epsg|lambert|cono\w*|geografic\w*|grados|"
+                         r"inegi)[\w :./-]{0,30})", normalize(text[:tab.start()] + " " + text[tab.end():]))
+        if sysm:
+            args["crs"] = sysm.group(1).strip(" .")
+        sh = re.search(r"\bhoja\s+[«\"']?([^«»\"',.]+?)[»\"']?(?:\s|,|\.|$)", text[tab.end():])
+        if sh:
+            args["sheet"] = sh.group(1).strip()
+        return _plan("Cargo los puntos de la tabla.", "add_points_from_table", args)
     csv = _CSV_PATH.search(text)
     if csv and _LOAD.search(n):
         return _plan("Cargo el archivo de texto delimitado.", "add_csv_layer", {"path": csv.group(1).strip()})

@@ -205,7 +205,8 @@ class Agent:
         if resp.action == "answer":
             return Decision(ANSWER, resp.message)
 
-        problem = check_steps(self.current_request(), resp.steps, getattr(self, "_context", None),
+        problem = check_steps(self.current_request(), resp.steps,
+                              getattr(self, "full_context", None) or getattr(self, "_context", None),
                               "xx" if self.lang_text else "es")
         if problem:
             self._retries += 1

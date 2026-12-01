@@ -217,6 +217,13 @@ def active_layer(context):
     return m.group("id") if m else None
 
 
+# Palabras que Owen pone en los nombres de sus resultados («X recortado por Y»): no identifican a la capa.
+_RESULT_WORDS = {"recortado", "recortada", "cortado", "cortada", "dividido", "dividida", "reproyectado",
+                 "reproyectada", "combinadas", "combinado", "corregida", "corregido", "topologia", "extraido",
+                 "extraida", "seleccion", "copia", "temporal", "resultado", "datos", "extension", "capa", "capas",
+                 "layer", "layers"}
+
+
 def mentioned_layers(text, layers):
     """Capas nombradas en la petición, en orden de aparición (por nombre o por palabra típica).
 
@@ -239,7 +246,7 @@ def mentioned_layers(text, layers):
             cands.append((m.start(), m.end(), 2.0 + len(name) / 1000.0, order, layer))
             continue
         # palabras significativas del nombre (p. ej. «estados» en «Estados de Mexico»)
-        tokens = re.findall(r"[a-z]{4,}", name)
+        tokens = [t for t in re.findall(r"[a-z]{4,}", name) if t not in _RESULT_WORDS]
         spans = []
         for token in tokens:
             stem = token[:-1] if token.endswith("s") else token
@@ -249,6 +256,10 @@ def mentioned_layers(text, layers):
         if spans:
             cands.append((min(s for s, _e in spans), max(e for _s, e in spans),
                           len(spans) / float(len(tokens)), order, layer))
+    full = [normalize(c[4]["name"]) for c in cands if c[2] >= 2.0]
+    if full:   # con un nombre completo escrito, las coincidencias flojas y sus derivados («Pendiente de X») sobran
+        cands = [c for c in cands if c[2] >= 2.0 or
+                 (c[2] >= 0.5 and not any(f in normalize(c[4]["name"]) for f in full))]
     kept = []
     for cand in sorted(cands, key=lambda c: (-c[2], c[3])):
         # una coincidencia peor que pisa el mismo texto que otra mejor no es una capa distinta

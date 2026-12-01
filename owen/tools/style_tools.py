@@ -214,6 +214,12 @@ def register(qtools):
             lyr.triggerRepaint()
             qtools._push_undo("etiquetas de '%s'" % lyr.name(), undo)
             return {"message": "Etiquetas desactivadas en '%s'." % lyr.name()}
+        if not field and prev_enabled and prev_labeling is not None and hasattr(prev_labeling, "settings"):
+            old = prev_labeling.settings()      # sólo cambia el estilo: se queda el mismo campo
+            field = old.fieldName
+        if not field:   # sin campo ni etiquetas previas: el de nombre, si hay uno claro
+            noms = [f.name() for f in lyr.fields() if normalize(f.name()).startswith(("nom", "name"))]
+            field = noms[0] if len(noms) == 1 else None
         if not field:
             raise ToolError("Indica el campo a etiquetar. Campos: %s" % ", ".join(lyr.fields().names()[:30]))
         settings = QgsPalLayerSettings()

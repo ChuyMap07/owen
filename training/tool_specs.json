@@ -1765,6 +1765,37 @@
   ]
  },
  {
+  "name": "add_world_map",
+  "description": "Carga el mapa del mundo que trae QGIS (sin Internet): países, estados/provincias o fronteras en disputa. Puede quedarse sólo con un país (p. ej. México) o un continente.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "which",
+    "type": "string",
+    "description": "paises, estados (estados y provincias), fronteras o todo",
+    "required": false,
+    "default": "paises",
+    "enum": null
+   },
+   {
+    "name": "country",
+    "type": "string",
+    "description": "sólo este país (nombre en inglés o español, o código ISO como MX)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "continent",
+    "type": "string",
+    "description": "sólo este continente (sólo para países)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_basemaps",
   "description": "Lista los mapas base disponibles (integrados y de QuickMapServices si está instalado).",
   "risk": "read",
@@ -1781,7 +1812,7 @@
  },
  {
   "name": "add_basemap",
-  "description": "Añade un mapa base en línea al fondo (requiere Internet). Integrados: openstreetmap, esri satelite, esri topografico, esri calles, carto claro, carto oscuro; también los de QuickMapServices (usa list_basemaps). Sinónimos: mapa mundial, satélite, topográfico, claro, oscuro.",
+  "description": "Añade un mapa base en línea al fondo (requiere Internet). Integrados: openstreetmap, esri satelite, esri topografico, esri calles, carto claro, carto oscuro, carto voyager, opentopomap, esri gris, esri relieve sombreado, esri national geographic, esri oceanos; también los de QuickMapServices (usa list_basemaps). Sinónimos: mapa mundial, satélite, topográfico, claro, oscuro.",
   "risk": "edit",
   "params": [
    {
@@ -2489,7 +2520,7 @@
    {
     "name": "table",
     "type": "string",
-    "description": "capa o tabla con los datos a unir (ya cargada)",
+    "description": "capa o tabla con los datos a unir (cargada, o la ruta de un CSV/Excel)",
     "required": true,
     "default": null,
     "enum": null
@@ -2497,8 +2528,8 @@
    {
     "name": "layer_field",
     "type": "string",
-    "description": "campo clave en la capa",
-    "required": true,
+    "description": "campo clave en la capa (vacío = lo busco por los valores)",
+    "required": false,
     "default": null,
     "enum": null
    },
@@ -3048,6 +3079,22 @@
     "required": true,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "where",
+    "type": "string",
+    "description": "sólo algunas entidades de la máscara: un valor (p. ej. '003', 'Ixtlán'), una expresión (\"CVE_MUN\" = '003') o 'seleccion' (las seleccionadas); vacío = toda la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "by_extent",
+    "type": "boolean",
+    "description": "recortar con el rectángulo (extensión) de la máscara en vez de su contorno; sirve con cualquier capa, también ráster",
+    "required": false,
+    "default": null,
+    "enum": null
    }
   ]
  },
@@ -3093,6 +3140,60 @@
     "description": "capa con la que se intersecta",
     "required": true,
     "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "split_by_lines",
+  "description": "Corta (divide) polígonos o líneas con otra capa de líneas (p. ej. parcelas con ríos o caminos). Crea una capa nueva con las partes.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a cortar (polígonos o líneas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lines",
+    "type": "string",
+    "description": "capa de líneas que corta",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "extract_by_location",
+  "description": "Crea una capa NUEVA con las entidades de una capa según su relación espacial con otra: dentro de, que intersectan, que tocan, fuera de… (p. ej. las escuelas dentro de la cuenca).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de la que se extrae",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "other",
+    "type": "string",
+    "description": "capa de referencia",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "predicate",
+    "type": "string",
+    "description": "dentro, intersecta, toca, cruza, contiene, fuera",
+    "required": false,
+    "default": "intersecta",
     "enum": null
    }
   ]
@@ -3245,6 +3346,100 @@
     "name": "fields",
     "type": "array",
     "description": "campos a copiar (vacío = todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "interpolate",
+  "description": "Interpola una superficie ráster (por ejemplo un MDE) a partir de puntos o de curvas de nivel con un valor numérico (cota, lluvia…). method: 'tin' (triangulación) o 'idw' (inverso de la distancia). Las curvas de nivel se usan como líneas de estructura. pixel_size es la resolución (p. ej. 10 = 10 m). break_lines: capa opcional de líneas de ruptura o de estructura extra (ríos, crestas, taludes) con su campo de cota. Crea un ráster nuevo.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos o de curvas de nivel",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo numérico con el valor (p. ej. cota, ELEV); vacío = usar la Z",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "tin o idw",
+    "required": false,
+    "default": "tin",
+    "enum": null
+   },
+   {
+    "name": "pixel_size",
+    "type": "number",
+    "description": "resolución: tamaño del píxel en unidades del mapa (metros si la capa está en UTM)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "break_lines",
+    "type": "string",
+    "description": "capa de líneas adicional (ruptura o estructura)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "break_field",
+    "type": "string",
+    "description": "campo de cota de break_lines (vacío = mismo campo o Z)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "break_type",
+    "type": "string",
+    "description": "ruptura o estructura (para break_lines)",
+    "required": false,
+    "default": "ruptura",
+    "enum": null
+   },
+   {
+    "name": "lines_as",
+    "type": "string",
+    "description": "cómo usar las líneas de la capa principal: estructura (curvas de nivel) o puntos (solo vértices)",
+    "required": false,
+    "default": "estructura",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "triangulate",
+  "description": "Triangulación de Delaunay (red de triángulos, TIN vectorial) a partir de una capa de puntos. Crea una capa de polígonos nueva. Para una superficie ráster (MDE) usa interpolate.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo de valores (opcional; los triángulos conservan los atributos)",
     "required": false,
     "default": null,
     "enum": null
@@ -4564,6 +4759,147 @@
     "description": "nombre del complemento",
     "required": true,
     "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_points_from_table",
+  "description": "Crea una capa de PUNTOS desde una tabla Excel (.xlsx/.xls), LibreOffice (.ods) o CSV con columnas de coordenadas en cualquier sistema: grados decimales, grados-minutos-segundos, UTM (WGS84, ITRF2008, NAD27) o Lambert de INEGI. Detecta solo las columnas y, si puede, el sistema.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta del archivo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "sistema de las coordenadas si no se detecta (p. ej. 'UTM 14N', 'EPSG:6372', 'geográficas', 'NAD27 UTM 13')",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_field",
+    "type": "string",
+    "description": "columna de X/longitud/Este (se detecta sola)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_field",
+    "type": "string",
+    "description": "columna de Y/latitud/Norte (se detecta sola)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "sheet",
+    "type": "string",
+    "description": "hoja del Excel (por defecto la primera)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "fix_topology",
+  "description": "Corrige la topología de una capa vectorial y crea una capa nueva: repara geometrías inválidas (moños, autointersecciones), quita duplicadas, ajusta vértices que casi se tocan (tolerancia), y en polígonos quita los traslapes y rellena los huecos pequeños entre vecinos. Usa check_data_quality para sólo revisar.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "tolerance",
+    "type": "number",
+    "description": "distancia de ajuste en unidades de la capa (p. ej. 1 = 1 m en UTM); 0 = sin ajuste",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "overlaps",
+    "type": "boolean",
+    "description": "quitar traslapes entre polígonos",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "gaps",
+    "type": "number",
+    "description": "rellenar huecos entre polígonos de hasta esta área (m²); 0 = no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "duplicates",
+    "type": "boolean",
+    "description": "quitar geometrías duplicadas",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "delineate_watersheds",
+  "description": "Delimita cuencas con el MDE (GRASS r.watershed). Sin punto de salida: todas las subcuencas y la red de drenaje. Con outlet (una capa de puntos o coordenadas «x,y» / «lat,lon»): la cuenca que drena a ese punto, con su área. threshold_km2 = área mínima de las subcuencas y de los cauces.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "ráster MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "outlet",
+    "type": "string",
+    "description": "punto de salida: capa de puntos o coordenadas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_km2",
+    "type": "number",
+    "description": "área mínima de subcuenca/cauce en km² (por defecto ~1/200 del MDE)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "streams",
+    "type": "boolean",
+    "description": "también la red de drenaje",
+    "required": false,
+    "default": true,
     "enum": null
    }
   ]

@@ -108,10 +108,30 @@ def register(qtools):
         return _geom(lyr) == QgsWkbTypes.PolygonGeometry
 
     def _run(algorithm, parameters, output_name, message):
-        result = reg.execute("run_processing", {"algorithm": algorithm, "parameters": parameters,
-                                                "output_name": output_name})
+        note = ""
+        try:
+            result = reg.execute("run_processing", {"algorithm": algorithm, "parameters": parameters,
+                                                    "output_name": output_name})
+        except ToolError as exc:
+            # Geometrías inválidas (moños, autointersecciones): se reparan en memoria y se reintenta.
+            if not re.search(r"GEOS|inv[aá]lid|invalid|TopologyException|self-intersection", str(exc), re.I):
+                raise
+            import processing
+            fixed = dict(parameters)
+            for key in ("INPUT", "OVERLAY", "JOIN", "INTERSECT", "MASK", "LINES"):
+                v = fixed.get(key)
+                if isinstance(v, QgsVectorLayer) or (isinstance(v, str) and v):
+                    try:
+                        fixed[key] = processing.run("native:fixgeometries", {"INPUT": v,
+                                                                             "OUTPUT": "memory:"})["OUTPUT"]
+                    except Exception:  # noqa: BLE001
+                        pass
+            result = reg.execute("run_processing", {"algorithm": algorithm, "parameters": fixed,
+                                                    "output_name": output_name})
+            note = (" Nota: había geometrías inválidas; las reparé en una copia temporal (las capas originales no "
+                    "cambiaron). Para corregirlas de fondo: «corrige la topología de …».")
         names = result.get("layers") or []
-        result["message"] = message % {"out": ", ".join("'%s'" % n for n in names) or "una capa temporal"}
+        result["message"] = message % {"out": ", ".join("'%s'" % n for n in names) or "una capa temporal"} + note
         return result
 
     def _new_layer(result):
@@ -174,15 +194,39 @@ def register(qtools):
               "la vista actual del mapa (mask='vista'). Crea una capa nueva.",
               [Param("layer", "string", "capa a recortar (vectorial o ráster)"),
                Param("mask", "string", "capa de polígonos que recorta, o 'vista' para la extensión actual del mapa"),
-               Param("where", "string", "sólo algunas entidades de la máscara: un valor (p. ej. '003', 'Ixtlán') "
-                                        "o una expresión (\"CVE_MUN\" = '003'); vacío = toda la capa",
-                     required=False)],
+               Param("where", "string", "sólo algunas entidades de la máscara: un valor (p. ej. '003', 'Ixtlán'), "
+                                        "una expresión (\"CVE_MUN\" = '003') o 'seleccion' (las seleccionadas); "
+                                        "vacío = toda la capa", required=False),
+               Param("by_extent", "boolean", "recortar con el rectángulo (extensión) de la máscara en vez de su "
+                                             "contorno; sirve con cualquier capa, también ráster", required=False)],
               risk=RISK_EDIT, aliases={"input": "layer", "overlay": "mask", "con": "mask", "mascara": "mask",
                                        "clip": "mask", "recorte": "mask", "capa": "layer", "feature": "where",
                                        "entidad": "where", "value": "where", "valor": "where",
-                                       "expression": "where", "filtro": "where", "filter": "where"})
-    def clip_layer(layer, mask, where=None):
+                                       "expression": "where", "filtro": "where", "filter": "where",
+                                       "extension": "by_extent", "extent": "by_extent", "rectangulo": "by_extent",
+                                       "only_selected": "where"})
+    def clip_layer(layer, mask, where=None, by_extent=False):
         target = qtools.resolve_layer(layer)
+        if where is True or normalize(str(where or "")) in ("true", "seleccion", "seleccionadas", "seleccionados",
+                                                             "selected", "la seleccion"):
+            where = "__seleccion__"
+        if by_extent and not is_view(mask):
+            other = qtools.resolve_layer(mask)
+            if where == "__seleccion__" and isinstance(other, QgsVectorLayer) and other.selectedFeatureCount():
+                rect = other.boundingBoxOfSelected()
+            else:
+                rect = other.extent()
+            ext = QgsCoordinateTransform(other.crs(), target.crs(), QgsProject.instance()).transformBoundingBox(rect)
+            ext = ext.intersect(target.extent())
+            if ext.isEmpty():
+                raise ToolError("'%s' y '%s' no se traslapan." % (target.name(), other.name()))
+            box = "%f,%f,%f,%f [%s]" % (ext.xMinimum(), ext.xMaximum(), ext.yMinimum(), ext.yMaximum(),
+                                         target.crs().authid())
+            name = "%s recortado a la extensión de %s" % (target.name(), other.name())
+            msg = "Recorté '%s' al rectángulo (extensión) de '%s': %%(out)s." % (target.name(), other.name())
+            if isinstance(target, QgsRasterLayer):
+                return _run("gdal:cliprasterbyextent", {"INPUT": target, "PROJWIN": box}, name, msg)
+            return _run("native:extractbyextent", {"INPUT": target, "EXTENT": box, "CLIP": True}, name, msg)
         if is_view(mask):
             extent = qtools.iface.mapCanvas().extent()
             canvas_crs = qtools.iface.mapCanvas().mapSettings().destinationCrs()
@@ -212,7 +256,17 @@ def register(qtools):
                 raise ToolError("'%s' no es de polígonos: para recortar hace falta una capa de polígonos "
                                 "(un contorno) o 'vista'." % cutter.name())
         label = cutter.name()
-        if where not in (None, ""):
+        if where == "__seleccion__":
+            sel = list(cutter.getSelectedFeatures())
+            if not sel:
+                raise ToolError("No hay entidades seleccionadas en '%s'." % cutter.name())
+            sub = QgsVectorLayer("%s?crs=%s" % (QgsWkbTypes.displayString(cutter.wkbType()), cutter.crs().authid()),
+                                 "%s (selección)" % cutter.name(), "memory")
+            sub.dataProvider().addAttributes(cutter.fields().toList())
+            sub.updateFields()
+            sub.dataProvider().addFeatures(sel)
+            cutter, label = sub, "%d seleccionada(s) de %s" % (len(sel), cutter.name())
+        elif where not in (None, ""):
             cutter, label = _mask_subset(cutter, str(where))
         name = "%s recortado por %s" % (target.name(), label)
         if isinstance(target, QgsRasterLayer):
@@ -280,6 +334,54 @@ def register(qtools):
         a, b = _vector(layer), _vector(overlay)
         return _run("native:intersection", {"INPUT": a, "OVERLAY": b}, "%s ∩ %s" % (a.name(), b.name()),
                     "Intersequé '%s' con '%s': %%(out)s." % (a.name(), b.name()))
+
+    @reg.tool("split_by_lines",
+              "Corta (divide) polígonos o líneas con otra capa de líneas (p. ej. parcelas con ríos o caminos). "
+              "Crea una capa nueva con las partes.",
+              [Param("layer", "string", "capa a cortar (polígonos o líneas)"),
+               Param("lines", "string", "capa de líneas que corta")],
+              risk=RISK_EDIT, aliases={"input": "layer", "con": "lines", "cutter": "lines", "overlay": "lines",
+                                       "lineas": "lines"})
+    def split_by_lines(layer, lines):
+        a, b = _vector(layer), _vector(lines)
+        if _geom(b) != QgsWkbTypes.LineGeometry:
+            if _geom(a) == QgsWkbTypes.LineGeometry:
+                a, b = b, a
+            else:
+                raise ToolError("'%s' no es de líneas: para cortar hace falta una capa de líneas." % b.name())
+        before = a.featureCount()
+        res = _run("native:splitwithlines", {"INPUT": a, "LINES": b}, "%s cortado por %s" % (a.name(), b.name()),
+                   "Corté '%s' con las líneas de '%s': %%(out)s." % (a.name(), b.name()))
+        out = _new_layer(res)
+        if out is not None:
+            res["message"] += " (%d entidades → %d partes)" % (before, out.featureCount())
+        return res
+
+    @reg.tool("extract_by_location",
+              "Crea una capa NUEVA con las entidades de una capa según su relación espacial con otra: dentro de, "
+              "que intersectan, que tocan, fuera de… (p. ej. las escuelas dentro de la cuenca).",
+              [Param("layer", "string", "capa de la que se extrae"),
+               Param("other", "string", "capa de referencia"),
+               Param("predicate", "string", "dentro, intersecta, toca, cruza, contiene, fuera", required=False,
+                     default="intersecta")],
+              risk=RISK_EDIT, aliases={"input": "layer", "other_layer": "other", "intersect": "other",
+                                       "overlay": "other", "relacion": "predicate"})
+    def extract_by_location(layer, other, predicate="intersecta"):
+        a, b = _vector(layer), _vector(other)
+        word = normalize(predicate or "intersecta").split()[0]
+        outside = word.startswith(("fuera", "disjo", "afuera", "lejos"))
+        # extractbylocation usa otra numeración que joinattributesbylocation
+        sel = {"intersecta": 0, "intersects": 0, "contiene": 1, "contains": 1, "igual": 3, "equals": 3,
+               "toca": 4, "touches": 4, "superpone": 5, "overlaps": 5, "dentro": 6, "within": 6, "cruza": 7,
+               "crosses": 7}
+        code = 2 if outside else sel.get(word, sel.get(word[:6]))
+        if code is None:
+            raise ToolError("Relación desconocida '%s'. Usa dentro, intersecta, toca, cruza, contiene o fuera."
+                            % predicate)
+        rel = "fuera de" if outside else {"dentro": "dentro de", "intersecta": "que tocan o cruzan"}.get(word, word)
+        return _run("native:extractbylocation", {"INPUT": a, "INTERSECT": b, "PREDICATE": [code]},
+                    "%s %s %s" % (a.name(), "fuera de" if outside else "en", b.name()),
+                    "Extraje las entidades de '%s' %s '%s': %%(out)s." % (a.name(), rel, b.name()))
 
     @reg.tool("difference_layers",
               "Diferencia: quita de una capa las partes que caen dentro de otra (p. ej. el área del municipio fuera "

@@ -232,7 +232,8 @@ class HybridProvider(ModelProvider):
             self.last_route = "rules"
             return self.rules.chat(rules_msgs, schema)
         self._rules_turn = False
-        if self.rules.handles(rules_msgs):
+        rejected = rules_msgs[-1].get("content", "").startswith(("PLAN RECHAZADO", "ERROR DE FORMATO"))
+        if not rejected and self.rules.handles(rules_msgs):   # tras un rechazo, las reglas no repiten su plan
             out = self.rules.chat(rules_msgs, schema)
             if self._rules_ok(out) or not self.model_ready():
                 self.last_route = "rules"

@@ -81,8 +81,11 @@ def _geo_intent(text, n, context=None):
 
 
 def workflow_intent(text, n, context):
-    interp = interpolation_intent(text, n, context) or clip_one_intent(text, n, context) or \
-        compare_filter_intent(text, n, context) or raster_stats_intent(text, n, context)
+    interp = interpolation_intent(text, n, context) or cut_intent(text, n, context) or \
+        clip_one_intent(text, n, context) or \
+        compare_filter_intent(text, n, context) or raster_stats_intent(text, n, context) or \
+        label_style_intent(text, n, context) or world_map_intent(text, n) or topology_intent(text, n, context) or \
+        watershed_intent(text, n, context) or join_intent(text, n, context)
     if interp:
         return interp
     geo = _geo_intent(text, n, context)
@@ -182,7 +185,8 @@ def interpolation_intent(text, n, context):
         return None     # «genera curvas de nivel cada 20 m del IDW»: son curvas, no una interpolación
     layers = [l for l in every if l["kind"] in ("point", "line")]
     if not layers:
-        return None
+        return ("ask_info", {"message": "Para interpolar necesito una capa de puntos con cota o de curvas de nivel "
+                                        "y no hay ninguna en el proyecto. Cárgala y lo vuelvo a intentar."})
     named = gk.mentioned_layers(n, layers)
     brk = _BREAK.search(n)
     break_layer = None
@@ -195,15 +199,23 @@ def interpolation_intent(text, n, context):
             after = [l for l in named if brk.end() <= _pos(n, l) < brk.end() + 25]
             break_layer = min(after, key=lambda l: _pos(n, l)) if after else None
     mains = [l for l in named if l is not break_layer]
+    if len(mains) > 1 and not any(normalize(l["name"]) in n for l in mains):
+        return ("ask_info", {"message": "¿Con cuál capa interpolo? Encontré varias: %s." % ", ".join(
+            "«%s»" % l["name"] for l in mains[:6])})
     if not mains:
         hint = "line" if re.search(r"\b(?:curvas?|contours?|courbes?)\b", n) else \
             "point" if re.search(r"\b(?:puntos|cotas|points|pontos)\b", n) else None
         pool = [l for l in layers if l is not break_layer and (hint is None or l["kind"] == hint)]
         if hint == "line":
-            curvy = [l for l in pool if re.search(r"curva|contour|isolinea", normalize(l["name"]))]
-            pool = curvy or pool
-        if len(pool) != 1:
-            return None     # capas dudosas: que decida el modelo (o pregunte)
+            pool = [l for l in pool if re.search(r"curva|contour|isolinea|cota|nivel", normalize(l["name"]))]
+        if not pool:
+            what = "curvas de nivel" if hint == "line" else "puntos con cota" if hint == "point" else \
+                "puntos o curvas de nivel"
+            return ("ask_info", {"message": "Para interpolar necesito una capa de %s y no encontré ninguna en el "
+                                            "proyecto. Cárgala (o dime cuál es) y lo vuelvo a intentar." % what})
+        if len(pool) > 1:
+            return ("ask_info", {"message": "¿Con cuál capa interpolo? Encontré varias: %s." % ", ".join(
+                "«%s»" % l["name"] for l in pool[:6])})
         mains = pool
     if brk and break_layer is None:
         others = [l for l in layers if l["kind"] == "line" and l is not mains[0]]
@@ -279,8 +291,9 @@ def clip_one_intent(text, n, context):
         polys = best if len(best) == 1 else polys
     if not targets or len(polys) != 1 or not val or val in ("vista", "la vista", "actual"):
         return None
-    if gk.mentioned_layers(val, layers):
-        return None          # «con la capa X»: recorte normal, no una entidad
+    if gk.mentioned_layers(val, layers) or any(normalize(l["name"]) in "%s %s" % (noun, val) or
+                                               normalize(l["name"]) in "%s de %s" % (noun, val) for l in layers):
+        return None          # «con la capa X» o «con la cuenca de 504200, 2100300» (otra capa): recorte normal
     raw = re.search(re.escape(val).replace("\\ ", "\\s+"), normalize(text))
     # el valor tal como lo escribió el usuario (con acentos y mayúsculas)
     orig = text[raw.start():raw.end()] if raw and len(normalize(text)) == len(text) else val
@@ -378,3 +391,303 @@ def raster_stats_intent(text, n, context):
         return None
     return _plan("Calculo las estadísticas de «%s»." % pick["name"],
                  [{"tool": "raster_statistics", "args": {"layer": pick["id"]}}])
+
+
+_LBL_STYLE = re.compile(r"\b(?:negrit\w*|tamano|halo|contorno blanco|sin halo|letra|fuente|\d+\s*(?:pt|puntos)\b|"
+                        r"de color|en (?:rojo|azul|verde|negro|blanco|gris|amarillo|naranja|morado|cafe))")
+_COLORS = ("rojo", "azul", "verde", "negro", "blanco", "gris", "amarillo", "naranja", "morado", "cafe", "rosa")
+
+
+def label_style_intent(text, n, context):
+    """«Pon las etiquetas de municipios en negritas, tamaño 12 y con halo blanco», «etiqueta escuelas con nombre
+    en rojo tamaño 8»."""
+    if not re.search(r"\betiquet\w*|\brotul\w*", n) or not _LBL_STYLE.search(n) or not context:
+        return None
+    if re.search(r"\b(?:quita|elimina|borra|desactiva|apaga)\b", n):
+        return None
+    layers = [l for l in gk.context_layers(context) if l["kind"] in ("point", "line", "polygon")]
+    named = gk.mentioned_layers(n, layers)
+    if len(named) != 1:
+        return None
+    lyr = named[0]
+    args = {"layer": lyr["id"]}
+    fm = re.search(r"\b(?:con|por|usando)\s+(?:el\s+|la\s+|su\s+|sus\s+)?(?:campo\s+|columna\s+)?([a-z_]\w*)", n)
+    if fm and fm.group(1) not in ("halo", "negritas", "negrita", "tamano", "letra", "color", "contorno", "fuente"):
+        args["field"] = fm.group(1)
+    sz = re.search(r"\btamano\s*(?:de\s*)?(\d+(?:[.,]\d+)?)|\b(\d+(?:[.,]\d+)?)\s*(?:pt|puntos)\b", n)
+    if sz:
+        args["size"] = float((sz.group(1) or sz.group(2)).replace(",", "."))
+    if re.search(r"\bnegrit", n):
+        args["bold"] = True
+    if re.search(r"\bsin (?:halo|contorno)", n):
+        args["buffer"] = False
+    elif re.search(r"\b(?:halo|contorno)", n):
+        args["buffer"] = True
+    col = re.search(r"\b(?:de color|color|en)\s+(%s)\b" % "|".join(_COLORS), n)
+    if col:
+        args["color"] = col.group(1)
+    return _plan("Ajusto las etiquetas de «%s»." % lyr["name"], [{"tool": "set_labels", "args": args}])
+
+
+_WORLD = re.compile(r"\b(?:capa|mapa|limites|division|paises|estados|provincias)\b.*\b(?:del mundo|mundial(?:es)?|"
+                    r"world(?: map)?)\b|\bworld map\b|\bmapa del mundo\b|\bpaises del mundo\b|"
+                    r"\b(?:capa|mapa) (?:del mundo )?(?:que trae|de|incluid[ao] en|integrad[ao] en) qgis\b")
+
+
+def world_map_intent(text, n):
+    """«Carga la capa del mundo que trae QGIS», «agrega los estados del mundo sólo de México»."""
+    if not _WORLD.search(n) or not re.search(r"\b(?:carga|cargar|agrega|anade|pon|abre|mete|trae|añade|quiero|"
+                                             r"dame|muestra)\w*\b", n):
+        return None
+    if re.search(r"\bmapa base\b|\bsatelit|\bosm\b|openstreetmap|google|esri", n):
+        return None
+    which = "estados" if re.search(r"\b(?:estados|provincias|entidades)\b", n) else \
+        "fronteras" if re.search(r"\bfronteras?\b|\bdisputa", n) else \
+        "todo" if re.search(r"\b(?:todas las capas|todo)\b", n) else "paises"
+    args = {"which": which}
+    m = re.search(r"\b(?:solo|solamente|nada mas|unicamente)\s+(?:de\s+|el\s+|la\s+)?([a-z][a-z ]+?)\s*$", n) or \
+        re.search(r"\bde\s+(mexico|estados unidos|canada|espana|brasil|guatemala|belice|colombia|argentina|"
+                  r"chile|peru)\b", n)
+    if m:
+        place = m.group(1).strip()
+        conts = ("america", "america del norte", "norteamerica", "sudamerica", "america del sur", "europa",
+                 "africa", "asia", "oceania", "antartida")
+        args["continent" if place in conts else "country"] = place
+    return _plan("Cargo el mapa del mundo que trae QGIS.", [{"tool": "add_world_map", "args": args}])
+
+
+_TOPO = re.compile(r"\b(?:corrige|corregir|corrigeme|repara|reparar|arregla|arreglar|limpia|limpiar|depura|depurar|"
+                   r"quita|quitar|elimina|eliminar|rellena|rellenar|cierra|cerrar)\w*\b.*\b(?:topolog\w*|traslap\w*|"
+                   r"huecos?|geometr\w* (?:invalid\w*|mal\w*|rot\w*)|errores (?:topologicos|de geometria)|"
+                   r"sobreposicion\w*|encimad\w*)")
+
+
+def topology_intent(text, n, context):
+    """«Corrige la topología de parcelas», «quita los traslapes y rellena huecos de hasta 5000 m² en parcelas»."""
+    if not _TOPO.search(n) or not context or re.search(r"\b(?:revisa|revisar|checa|verifica|dime si)\b", n):
+        return None
+    layers = [l for l in gk.context_layers(context) if l["kind"] in ("point", "line", "polygon")]
+    named = gk.mentioned_layers(n, layers)
+    if len(named) != 1:
+        return None
+    args = {"layer": named[0]["id"]}
+    t = re.search(r"\btolerancia\s*(?:de\s*)?(\d+(?:[.,]\d+)?)\s*(cm|m|metros?|km)?", n)
+    if t:
+        v = float(t.group(1).replace(",", "."))
+        args["tolerance"] = v / 100 if t.group(2) == "cm" else v * 1000 if t.group(2) == "km" else v
+    g = re.search(r"\bhuecos?\b.*?(\d+(?:[.,]\d+)?)\s*(m2|m²|metros cuadrados|ha|hectareas?)?", n)
+    if g:
+        v = float(g.group(1).replace(",", "."))
+        args["gaps"] = v * 10000 if (g.group(2) or "").startswith(("ha", "hect")) else v
+    elif re.search(r"\bhuecos?\b", n):
+        args["gaps"] = 1000.0
+    if re.search(r"\bsin quitar (?:los )?traslapes|\bdeja (?:los )?traslapes", n):
+        args["overlaps"] = False
+    return _plan("Corrijo la topología de «%s» en una capa nueva." % named[0]["name"],
+                 [{"tool": "fix_topology", "args": args}])
+
+
+_BASIN = re.compile(r"\b(?:delimita\w*|traza\w*|saca\w*|calcula\w*|genera\w*|obten\w*|haz\w*|crea\w*|dame)\b.*"
+                    r"\b(?:cuencas?|subcuencas?|microcuencas?|parteaguas|watersheds?)\b")
+
+
+def watershed_intent(text, n, context):
+    """«Delimita las cuencas del MDE», «delimita la cuenca con salida en el punto 504000, 2100500»,
+    «saca la cuenca que drena a los pozos con un área mínima de 0.5 km²»."""
+    if not _BASIN.search(n) or not context:
+        return None
+    if re.search(r"\b(?:densidad de drenaje|uso de suelo|analisis de (?:la )?cuenca)\b", n):
+        return None       # eso lo arma el planificador
+    every = gk.context_layers(context)
+    rasters = [l for l in every if l["kind"] == "raster"]
+    # sólo nombres completos: «cuenca» o «drenaje» en la petición no señalan a «X recortado por Cuenca…»
+    named = [l for l in rasters if normalize(l["name"]) in n]
+    named = [max(named, key=lambda l: len(l["name"]))] if named else []
+    derived = r"^(?:pendiente|sombreado|orientacion|aspect|slope|hillshade|curvatura|rugosidad|ndvi|clasif)"
+    dems = named or [l for l in rasters if re.search(r"mde|mdt|dem|elev|srtm|alos|lidar|tin|idw|cem",
+                                                     normalize(l["name"]))
+                     and not re.search(derived, normalize(l["name"]))]
+    if len(dems) > 1 and not named:      # el original antes que sus recortes o reproyecciones
+        plain = [l for l in dems if not re.search(r"recortad|cortad|\(epsg|reproyect|copia", normalize(l["name"]))]
+        dems = plain if len(plain) == 1 else sorted(dems, key=lambda l: len(l["name"]))[:1]
+    if len(dems) != 1:
+        dems = rasters[:1] if len(rasters) == 1 else dems
+    if len(dems) != 1:
+        return None
+    args = {"dem": dems[0]["id"]}
+    xy = re.search(r"(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)", n)
+    if xy:
+        args["outlet"] = "%s,%s" % (xy.group(1), xy.group(2))
+    else:
+        points = [l for l in every if l["kind"] == "point"]
+        pts = [l for l in points if normalize(l["name"]) in n]
+        pts = [max(pts, key=lambda l: len(l["name"]))] if pts else gk.mentioned_layers(
+            re.sub(r"\b(?:cuencas?|subcuencas?|drenaje|salida)\b", " ", n), points)
+        if pts and re.search(r"\b(?:salida|desemboca\w*|drena\w*|punto|pour|aforo|estacion)", n):
+            args["outlet"] = pts[0]["id"]
+    t = re.search(r"\b(?:area minima|umbral|minimo|de al menos|mayores? (?:a|de))\s*(?:de\s*)?(\d+(?:[.,]\d+)?)\s*"
+                  r"(km2|km²|kilometros cuadrados|ha|hectareas?)?", n)
+    if t:
+        v = float(t.group(1).replace(",", "."))
+        args["threshold_km2"] = v / 100.0 if (t.group(2) or "").startswith(("ha", "hect")) else v
+    if re.search(r"\bsin (?:la )?red|\bsin (?:los )?(?:cauces|rios|drenaje)", n):
+        args["streams"] = False
+    what = "la cuenca que drena a ese punto" if "outlet" in args else "las subcuencas y la red de drenaje"
+    return _plan("Delimito %s con «%s»." % (what, dems[0]["name"]),
+                 [{"tool": "delineate_watersheds", "args": args}])
+
+
+_JOIN_VERB = re.compile(r"\b(?:une|unir|uneme|junta|juntar|vincula|vincular|enlaza|enlazar|pega|pegar|join|relaciona|"
+                        r"relacionar|cruza|cruzar|pasa|pasale|pasar|copia|copiale|agrega|agregale|anade)\b")
+_SPATIAL = re.compile(r"\b(?:union espacial|join espacial|spatial join|por (?:ubicacion|localizacion|posicion)|"
+                      r"donde (?:esta|estan|cae|caen|se ubica\w*|queda\w*)|en (?:el|la) que (?:esta|estan|cae|caen)|"
+                      r"al que pertenece\w*|a la que pertenece\w*|que (?:le|les) toca|que (?:lo|los|la|las) contiene)\b")
+_FILE = re.compile(r"([a-zA-Z]:[\\/][^\n\"'«»]*?\.(?:csv|txt|xlsx|xls|ods|dbf)|(?:/|~/)[^\s\"'«»]+\.(?:csv|txt|"
+                   r"xlsx|xls|ods|dbf))", re.I)
+
+
+def join_intent(text, n, context):
+    """Uniones: por atributos («une la tabla población.csv a municipios por CVE_MUN y clave») y espacial
+    («une a las escuelas los datos del municipio donde están»)."""
+    if not _JOIN_VERB.search(n) or not context:
+        return None
+    if re.search(r"\b(?:en una sola|en una capa|fusiona\w*|combina\w*|merge|juntas? (?:las|los) capas)\b", n):
+        return None       # eso es combinar capas, no una unión de atributos
+    if not _SPATIAL.search(n) and not re.search(
+            r"\b(?:tabla|datos|atributos|informacion|campos|csv|excel|union|join|une|unir|junta)\b", n):
+        return None
+    every = [l for l in gk.context_layers(context) if l["kind"] in ("point", "line", "polygon", "table")]
+    vec = [l for l in every if l["kind"] in ("point", "line", "polygon")]
+    if _SPATIAL.search(n):
+        named = gk.mentioned_layers(n, vec)
+        if len(named) < 2:
+            # «del municipio» → la capa «municipios»
+            for l in vec:
+                stem = re.findall(r"[a-z]{4,}", normalize(l["name"]))
+                if l not in named and stem and re.search(r"\b%s" % stem[0][:5], n):
+                    named.append(l)
+        if len(named) != 2:
+            return None
+        pos = {l["id"]: (n.find(normalize(l["name"])[:5])) for l in named}
+        # la que recibe: la que va tras «a las/a los» o la primera nombrada
+        recv = next((l for l in named if re.search(r"\ba (?:las |los |la |el )?%s" % re.escape(
+            normalize(l["name"])[:5]), n)), None) or min(named, key=lambda l: pos[l["id"]])
+        other = next(l for l in named if l is not recv)
+        return _plan("A cada entidad de «%s» le copio los datos de «%s» donde cae." % (recv["name"], other["name"]),
+                     [{"tool": "spatial_join", "args": {"layer": recv["id"], "join": other["id"]}}])
+    f = _FILE.search(text)
+    named = gk.mentioned_layers(n, every)
+    keys = re.search(r"\b(?:por|usando|con)\s+(?:el\s+)?(?:campo\s+|clave\s+)?([a-z_][\w]*)\s*(?:y|=|con|contra)\s*"
+                     r"(?:el\s+)?(?:campo\s+)?([a-z_][\w]*)\b", n) or \
+        re.search(r"\b(?:por|usando)\s+(?:el\s+)?(?:campo\s+|clave\s+)?([a-z_][\w]*)\b()", n)
+    if f:
+        targets = [l for l in named if l["kind"] != "table"]
+        if len(targets) != 1:
+            return None
+        args = {"layer": targets[0]["id"], "table": f.group(1).strip()}
+    else:
+        tables = [l for l in named if l["kind"] == "table"] or (named[1:] if keys else [])
+        targets = [l for l in named if l not in tables and l["kind"] != "table"]
+        if len(tables) != 1 or len(targets) != 1:
+            return None
+        args = {"layer": targets[0]["id"], "table": tables[0]["id"]}
+    if keys:
+        orig = {normalize(w): w for w in re.findall(r"[\w]+", text)}
+        args["layer_field"] = orig.get(keys.group(1), keys.group(1))
+        if keys.group(2):
+            args["table_field"] = orig.get(keys.group(2), keys.group(2))
+    return _plan("Uno la tabla a «%s»%s." % (targets[0]["name"], " por %s" % args["layer_field"]
+                                              if "layer_field" in args else " (busco la clave en común)"),
+                 [{"tool": "join_table", "args": args}])
+
+
+def _one(phrase, layers):
+    """La capa que nombra una frase («la cuenca de 504200.0, 2100300.0», «las escuelas»): la del nombre más
+    largo que aparezca completo; si no, la única que coincida."""
+    p = normalize(phrase)
+    full = [l for l in layers if normalize(l["name"]) in p]
+    if full:
+        return max(full, key=lambda l: len(l["name"]))
+    named = gk.mentioned_layers(p, layers)
+    if len(named) == 1:
+        return named[0]
+    stem = [w for w in re.findall(r"[a-z]{4,}", p) if w not in ("capa", "capas", "mascara", "area", "parte")]
+    hits = [l for l in layers if stem and any(t.startswith(stem[0][:5]) for t in
+                                              re.findall(r"[a-z]{4,}", normalize(l["name"])))]
+    return hits[0] if len(hits) == 1 else None
+
+
+_CUT_VERB = r"(?:recorta|recortame|recortar|corta|cortame|cortar|clip|enmascara|enmascarar|extrae|extraer|divide|" \
+            r"dividir|parte|partir|separa|separar|quita|quitale|quitar|borra|borrale|borrar|elimina|eliminale|" \
+            r"eliminar|resta|restale|restar|saca|sacame|deja)"
+
+
+def cut_intent(text, n, context):
+    """Todos los cortes: por máscara (contorno), por la extensión de otra capa, con la selección, con líneas
+    (dividir), diferencia (quitar lo que cae en otra) y extraer por ubicación."""
+    if not context or not re.match(r"^(?:por favor\s+)?%s\b" % _CUT_VERB, n):
+        return None
+    every = gk.context_layers(context)
+    vec = [l for l in every if l["kind"] in ("point", "line", "polygon")]
+    m = re.match(r"^(?:por favor\s+)?%s\w*\s+(?:a\s+)?(?P<a>.+?)\s+(?:a|al|con|por|segun|usando)\s+(?:la\s+|el\s+)?"
+                 r"(?:extension|rectangulo|caja|limites? rectangular\w*|bbox)\s+(?:de\s+|del\s+)?(?P<b>.+?)\s*[.!]*$"
+                 % _CUT_VERB, n)
+    if m:
+        a, b = _one(m.group("a"), every), _one(m.group("b"), every)
+        if a and b and a is not b:
+            return _plan("Recorto «%s» al rectángulo (extensión) de «%s»." % (a["name"], b["name"]),
+                         [{"tool": "clip_layer", "args": {"layer": a["id"], "mask": b["id"], "by_extent": True}}])
+    m = re.match(r"^(?:por favor\s+)?%s\w*\s+(?P<a>.+?)\s+(?:con|por|usando|segun)\s+(?:la\s+|el\s+|los\s+|las\s+)?"
+                 r"(?:seleccion|seleccionad[oa]s?|elementos seleccionados|entidades seleccionadas|poligonos "
+                 r"seleccionados)\s+(?:de\s+|del\s+|en\s+)?(?P<b>.+?)\s*[.!]*$" % _CUT_VERB, n)
+    if m:
+        a, b = _one(m.group("a"), every), _one(m.group("b"), vec)
+        if a and b and a is not b:
+            return _plan("Recorto «%s» con lo seleccionado en «%s»." % (a["name"], b["name"]),
+                         [{"tool": "clip_layer", "args": {"layer": a["id"], "mask": b["id"], "where": "seleccion"}}])
+    m = re.match(r"^(?:por favor\s+)?%s\w*\s+(?P<a>.+?)\s+(?:con|por|usando)\s+(?:la\s+|una\s+)?mascara\s+"
+                 r"(?:de\s+|del\s+)?(?:la capa\s+)?(?P<b>.+?)\s*[.!]*$" % _CUT_VERB, n)
+    if m:
+        a, b = _one(m.group("a"), every), _one(m.group("b"), vec)
+        if a and b and a is not b:
+            return _plan("Recorto «%s» con la máscara «%s»." % (a["name"], b["name"]),
+                         [{"tool": "clip_layer", "args": {"layer": a["id"], "mask": b["id"]}}])
+    # Diferencia: «quita a los municipios el área de las parcelas», «borra de X lo que cae en Y»
+    m = re.match(r"^(?:por favor\s+)?(?:quita|quitale|quitar|borra|borrale|borrar|elimina|eliminale|eliminar|resta|"
+                 r"restale|restar|saca|sacale)\w*\s+(?:a|de|del|al)\s+(?P<a>.+?)\s+(?:el area de|la parte de|las partes "
+                 r"de|lo que (?:cae|esta|queda|se encima|se traslapa) (?:en|dentro de|con|sobre)|la superficie de|"
+                 r"lo de|donde (?:hay|estan|esta))\s+(?P<b>.+?)\s*[.!]*$", n)
+    if m:
+        a, b = _one(m.group("a"), vec), _one(m.group("b"), vec)
+        if a and b and a is not b:
+            return _plan("Quito de «%s» lo que cae en «%s» (diferencia)." % (a["name"], b["name"]),
+                         [{"tool": "difference_layers", "args": {"layer": a["id"], "overlay": b["id"]}}])
+    # Dividir con líneas: «corta las parcelas con la red de drenaje»
+    m = re.match(r"^(?:por favor\s+)?(?:corta|cortame|cortar|divide|dividir|parte|partir|separa|separar)\w*\s+(?P<a>.+?)"
+                 r"\s+(?:con|por|usando|segun)\s+(?P<b>.+?)\s*[.!]*$", n)
+    if m:
+        a, b = _one(m.group("a"), vec), _one(m.group("b"), vec)
+        if a and b and a is not b and b["kind"] == "line" and a["kind"] in ("polygon", "line"):
+            return _plan("Corto «%s» con las líneas de «%s»." % (a["name"], b["name"]),
+                         [{"tool": "split_by_lines", "args": {"layer": a["id"], "lines": b["id"]}}])
+    # Máscara general: «recorta el MDE con la cuenca de 504200.0, 2100300.0»
+    m = re.match(r"^(?:por favor\s+)?(?:recorta|recortame|recortar|corta|cortame|cortar|clip|enmascara)\w*\s+(?P<a>.+?)\s+"
+                 r"(?:con|por|usando|a|al|dentro de)\s+(?P<b>.+?)\s*[.!]*$", n)
+    if m and not re.search(r"\b(?:vista|pantalla|lienzo|lo que se ve)\b", m.group("b")):
+        a, b = _one(m.group("a"), every), _one(m.group("b"), vec)
+        if a and b and a is not b and b["kind"] == "polygon" and normalize(b["name"]) in normalize(m.group("b")):
+            return _plan("Recorto «%s» con el contorno de «%s»." % (a["name"], b["name"]),
+                         [{"tool": "clip_layer", "args": {"layer": a["id"], "mask": b["id"]}}])
+    # Extraer por ubicación: «extrae las escuelas que están dentro de la cuenca»
+    m = re.match(r"^(?:por favor\s+)?(?:extrae|extraer|saca|sacame|deja|crea una capa con)\w*\s+(?:solo\s+)?(?P<a>.+?)\s+"
+                 r"que (?:estan|esten|caen|caigan|quedan|queden|estan ubicad\w+|se encuentran)\s+(?P<rel>dentro de|en|"
+                 r"fuera de|afuera de|sobre|cerca de)\s+(?:la\s+|el\s+|los\s+|las\s+)?(?P<b>.+?)\s*[.!]*$", n)
+    if m and m.group("rel") != "cerca de":
+        a, b = _one(m.group("a"), vec), _one(m.group("b"), vec)
+        if a and b and a is not b:
+            pred = "fuera" if m.group("rel").startswith(("fuera", "afuera")) else \
+                "dentro" if b["kind"] == "polygon" and a["kind"] != "polygon" else "intersecta"
+            return _plan("Extraigo de «%s» lo que está %s «%s»." % (
+                a["name"], "fuera de" if pred == "fuera" else "en", b["name"]),
+                [{"tool": "extract_by_location", "args": {"layer": a["id"], "other": b["id"], "predicate": pred}}])
+    return None

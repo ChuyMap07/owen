@@ -470,8 +470,9 @@ def register(qtools):  # noqa: C901 - una función por herramienta
               "Une a una capa los atributos de otra capa o tabla (CSV, Excel…) mediante un campo en común (clave). "
               "La unión vive en el proyecto: no modifica archivos y se puede deshacer.",
               [Param("layer", "string", "capa que recibe los datos"),
-               Param("table", "string", "capa o tabla con los datos a unir (ya cargada)"),
-               Param("layer_field", "string", "campo clave en la capa"),
+               Param("table", "string", "capa o tabla con los datos a unir (cargada, o la ruta de un CSV/Excel)"),
+               Param("layer_field", "string", "campo clave en la capa (vacío = lo busco por los valores)",
+                     required=False),
                Param("table_field", "string", "campo clave en la tabla (por defecto el mismo nombre)",
                      required=False),
                Param("fields", "array", "campos de la tabla a traer (por defecto todos)", required=False),
@@ -479,10 +480,18 @@ def register(qtools):  # noqa: C901 - una función por herramienta
               risk=RISK_EDIT,
               aliases={"join_layer": "table", "other_layer": "table", "field": "layer_field",
                        "target_field": "layer_field", "join_field": "table_field", "key": "layer_field"})
-    def join_table(layer, table, layer_field, table_field=None, fields=None, prefix=None):
+    def join_table(layer, table, layer_field=None, table_field=None, fields=None, prefix=None):
         from qgis.core import QgsVectorLayerJoinInfo
         lyr = qtools.resolve_layer(layer, vector=True)
-        tbl = qtools.resolve_layer(table, vector=True)
+        tpath = os.path.expanduser(str(table).strip().strip('"').strip("'"))
+        if os.path.splitext(tpath)[1].lower() in (".csv", ".txt", ".xlsx", ".xls", ".ods", ".dbf") \
+                and os.path.exists(tpath):
+            tbl = _load_table(tpath)     # la tabla se carga sola desde el archivo
+        else:
+            tbl = qtools.resolve_layer(table, vector=True)
+        if not layer_field:
+            layer_field, guess = _guess_keys(lyr, tbl, table_field)
+            table_field = table_field or guess
         if lyr.id() == tbl.id():
             raise ToolError("La capa y la tabla son la misma ('%s')." % lyr.name())
         if not lyr.isSpatial() and tbl.isSpatial():
@@ -562,6 +571,59 @@ def register(qtools):  # noqa: C901 - una función por herramienta
                            % (tbl.name(), lyr.name(), layer_field, table_field, matched, len(left),
                               ", ".join(added[:15]) or "ninguno", fix_note),
                 "matched": matched, "keys": len(left), "fields": added}
+
+    def _load_table(path):
+        name = os.path.splitext(os.path.basename(path))[0]
+        same = [l for l in project().mapLayersByName(name) if isinstance(l, QgsVectorLayer)]
+        if same:
+            return same[0]
+        if path.lower().endswith((".csv", ".txt")):
+            from qgis.PyQt.QtCore import QUrl
+            import csv
+            delim, text_cols = ",", set()
+            try:
+                with open(path, encoding="utf-8-sig", errors="replace") as fh:
+                    lines = [fh.readline() for _ in range(200)]
+                delim = max((",", ";", "\t", "|"), key=lines[0].count)
+                rows = list(csv.reader([l for l in lines if l], delimiter=delim))
+                for row in rows[1:]:       # claves con ceros a la izquierda («003») se quedan como texto
+                    for col, value in zip(rows[0], row):
+                        if len(value.strip()) > 1 and value.strip().isdigit() and value.strip().startswith("0"):
+                            text_cols.add(col.strip())
+            except (OSError, csv.Error, IndexError):
+                pass
+            uri = QUrl.fromLocalFile(path).toString() + "?type=csv&detectTypes=yes&geomType=none&delimiter=%s" % (
+                "%5Ct" if delim == "\t" else delim)
+            for col in sorted(text_cols):
+                uri += "&field=%s:text" % col
+            tbl = QgsVectorLayer(uri, name, "delimitedtext")
+        else:
+            tbl = QgsVectorLayer(path, name, "ogr")
+        if not tbl.isValid():
+            raise ToolError("QGIS no pudo leer la tabla '%s'." % path)
+        project().addMapLayer(tbl)
+        return tbl
+
+    def _guess_keys(lyr, tbl, table_field=None):
+        """El par de campos (capa, tabla) cuyos valores más coinciden (ignorando ceros a la izquierda)."""
+        def vals(layer, name):
+            idx = layer.fields().indexOf(name)
+            return {(str(v).strip().lstrip("0") or "0") for v in layer.uniqueValues(idx, 5000) if not _is_null(v)}
+        best, score = None, 0
+        tnames = [qtools._field(tbl, table_field)] if table_field else tbl.fields().names()
+        tv = {n: vals(tbl, n) for n in tnames}
+        for ln in lyr.fields().names():
+            lv = vals(lyr, ln)
+            if not lv:
+                continue
+            for tn, t in tv.items():
+                hit = len(lv & t)
+                if hit > score:
+                    best, score = (ln, tn), hit
+        if best is None:
+            raise ToolError("No encontré un campo en común entre '%s' y '%s'. Dime los campos clave." % (
+                lyr.name(), tbl.name()))
+        return best
 
     @reg.tool("add_csv_layer",
               "Carga un archivo de texto delimitado (CSV/TXT). Si tiene columnas de coordenadas (lon/lat, x/y…) "

@@ -34,7 +34,7 @@ STEP_LABELS = {
     "set_categorized_style": tr("Simbología categorizada"), "set_graduated_style": tr("Simbología graduada"),
     "set_labels": tr("Etiquetas"), "set_layer_opacity": tr("Opacidad"), "set_raster_style": tr("Estilo ráster"),
     "list_color_ramps": tr("Rampas de color"), "rename_layer": tr("Renombrar capa"), "remove_layer": tr("Quitar capa"),
-    "add_layer_from_file": tr("Cargar capa"), "add_basemap": tr("Mapa base"), "set_project_crs": tr("SRC del proyecto"),
+    "add_layer_from_file": tr("Cargar capa"), "add_basemap": tr("Mapa base"), "add_world_map": tr("Mapa del mundo"), "add_points_from_table": tr("Puntos desde tabla"), "set_project_crs": tr("SRC del proyecto"),
     "set_project_title": tr("Título del proyecto"), "set_layer_filter": tr("Filtrar capa"), "clear_layer_filter": tr("Quitar filtro"),
     "extract_to_new_layer": tr("Crear capa nueva"), "list_layouts": tr("Consultar layouts"), "create_layout": tr("Crear layout"),
     "rename_layout": tr("Renombrar layout"), "duplicate_layout": tr("Duplicar layout"), "delete_layout": tr("Eliminar layout"),
@@ -60,7 +60,7 @@ STEP_LABELS = {
     "select_by_location": tr("Seleccionar por ubicación"), "export_layer": tr("Guardar capa"),
     "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
     "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
-    "check_data_quality": tr("Revisar la calidad de los datos"), "edit_fields": tr("Cambiar campos"),
+    "check_data_quality": tr("Revisar la calidad de los datos"), "fix_topology": tr("Corregir topología"), "delineate_watersheds": tr("Delimitar cuencas"), "edit_fields": tr("Cambiar campos"),
     "open_algorithm": tr("Abrir algoritmo"), "suggest_next_tools": tr("Sugerir siguiente paso"),
     "save_as_model": tr("Guardar como modelo"), "package_project": tr("Empaquetar proyecto"),
     "geocode": tr("Buscar dirección"), "reverse_geocode": tr("Dirección de un punto"), "find_nearby": tr("Lugares cercanos"),
@@ -177,14 +177,16 @@ ARG_LABELS = {
     "query": tr("búsqueda"), "path": "ruta", "position": tr("posición"), "item": "elemento", "title": tr("título"),
     "order_by": tr("ordenar por"), "descending": tr("de mayor a menor"), "limit": tr("máximo"), "fields": "campos",
     "group_field": tr("agrupar por"), "value_field": tr("campo de valores"), "stat": tr("estadística"),
-    "only_selected": tr("sólo seleccionadas"), "table": "tabla", "layer_field": tr("clave en la capa"),
+    "only_selected": tr("sólo seleccionadas"), "table": "tabla", "join": tr("datos de"), "layer_field": tr("clave en la capa"),
     "table_field": tr("clave en la tabla"), "reference": "referencia", "lat": "latitud", "lon": "longitud",
     "raster": tr("ráster"), "polygons": tr("polígonos"), "points": "puntos", "stats": tr("estadísticas"), "band": "banda",
     "nir": "NIR", "red": "rojo", "nir_band": tr("banda NIR"), "red_band": tr("banda roja"), "weight_field": "peso",
     "radius_mm": tr("radio (mm)"), "show": "mostrar", "prefix": "prefijo", "sql": "SQL",
     "pixel_size": tr("resolución"), "break_lines": tr("líneas extra"), "break_type": "tipo", "dem": "MDE",
     "interval": "intervalo", "multidirectional": "multidireccional", "z_factor": tr("exageración"),
-    "azimuth": "azimut", "unit": "unidad", "mask": tr("máscara"), "where": tr("sólo"),
+    "azimuth": "azimut", "unit": "unidad", "mask": tr("máscara"), "where": tr("sólo"), "bold": tr("negrita"), "buffer": tr("halo"),
+    "which": tr("cuál"), "tolerance": tr("tolerancia"), "outlet": tr("salida"), "threshold_km2": tr("área mínima (km²)"),
+    "streams": tr("red de drenaje"), "gaps": tr("huecos hasta"), "overlaps": tr("traslapes"), "country": tr("país"), "continent": tr("continente"),
 }
 _LAYER_NAME = [lambda ref: None]
 
@@ -196,7 +198,7 @@ def set_layer_name_resolver(func):
 
 def _value(key, v):
     if key in ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
-               "points", "nir", "red", "other_layer", "break_lines", "dem", "mask") and isinstance(v, str):
+               "points", "nir", "red", "other_layer", "break_lines", "dem", "mask", "join", "table", "outlet") and isinstance(v, str):
         if v == "mde interpolado":
             return tr("el MDE recién interpolado")
         return _LAYER_NAME[0](v) or v

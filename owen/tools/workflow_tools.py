@@ -247,6 +247,8 @@ def register(qtools):
         scope = "" if n <= limit else " (revisé las primeras %d de %d)" % (limit, n)
         msg = ("Calidad de '%s'%s: " % (lyr.name(), scope)) + (
             "sin problemas." if not problems else "\n- " + "\n- ".join(problems))
+        if invalid or dup or overlaps:
+            msg += "\nOwen puede corregirlo en una capa nueva: «corrige la topología de %s»." % lyr.name()
         _ = QgsGeometry
         return {"message": msg, "invalid": invalid[:100], "empty": empty[:100], "duplicates": dup[:100],
                 "overlaps": overlaps, "tiny": tiny[:100], "null_counts": nulls,

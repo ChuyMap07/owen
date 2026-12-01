@@ -18,13 +18,29 @@ BASEMAPS = {
     "esri calles": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
     "carto claro": "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
     "carto oscuro": "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+    "carto voyager": "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "opentopomap": "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
+    "esri gris": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/"
+                 "tile/{z}/{y}/{x}",
+    "esri relieve sombreado": "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/"
+                              "MapServer/tile/{z}/{y}/{x}",
+    "esri national geographic": "https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/"
+                                "tile/{z}/{y}/{x}",
+    "esri oceanos": "https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/"
+                    "tile/{z}/{y}/{x}",
 }
 # Sinónimos habituales -> mapa base integrado.
 BASEMAP_ALIASES = {
-    "mapa mundial": "openstreetmap", "mapa del mundo": "openstreetmap", "osm": "openstreetmap",
+    "mapa mundial": "openstreetmap", "osm": "openstreetmap", "open street map": "openstreetmap",
     "calles": "esri calles", "satelite": "esri satelite", "satelital": "esri satelite", "imagen": "esri satelite",
     "ortofoto": "esri satelite", "topografico": "esri topografico", "relieve": "esri topografico",
-    "claro": "carto claro", "gris": "carto claro", "oscuro": "carto oscuro",
+    "claro": "carto claro", "gris": "esri gris", "oscuro": "carto oscuro", "voyager": "carto voyager",
+    "topografico abierto": "opentopomap", "open topo map": "opentopomap", "opentopo": "opentopomap",
+    "curvas de nivel": "opentopomap", "sombreado": "esri relieve sombreado", "hillshade": "esri relieve sombreado",
+    "relieve sombreado": "esri relieve sombreado", "national geographic": "esri national geographic",
+    "natgeo": "esri national geographic", "oceano": "esri oceanos", "oceanos": "esri oceanos",
+    "batimetria": "esri oceanos", "imagen satelital": "esri satelite", "esri imagery": "esri satelite",
+    "world imagery": "esri satelite", "gris claro": "esri gris", "lona gris": "esri gris",
 }
 
 
@@ -118,6 +134,76 @@ def register(qtools):
         qtools._push_undo("capa '%s'" % name, lambda: project().removeMapLayer(lid))
         return {"message": "Cargué '%s'." % name}
 
+    @reg.tool("add_world_map",
+              "Carga el mapa del mundo que trae QGIS (sin Internet): países, estados/provincias o fronteras en "
+              "disputa. Puede quedarse sólo con un país (p. ej. México) o un continente.",
+              [Param("which", "string", "paises, estados (estados y provincias), fronteras o todo", required=False,
+                     default="paises"),
+               Param("country", "string", "sólo este país (nombre en inglés o español, o código ISO como MX)",
+                     required=False),
+               Param("continent", "string", "sólo este continente (sólo para países)", required=False)],
+              risk=RISK_EDIT, aliases={"layer": "which", "capa": "which", "pais": "country", "nombre": "country",
+                                       "continente": "continent", "region": "continent"})
+    def add_world_map(which="paises", country=None, continent=None):
+        from qgis.core import QgsApplication
+        from ..core.text import normalize
+        gpkg = os.path.join(QgsApplication.pkgDataPath(), "resources", "data", "world_map.gpkg")
+        if not os.path.exists(gpkg):
+            raise ToolError("Esta instalación de QGIS no trae el mapa del mundo (world_map.gpkg).")
+        w = normalize(which or "paises")
+        pick = [("states_provinces", "Mundo - estados y provincias")] if w.startswith(("est", "prov", "state")) \
+            else [("disputed_borders", "Mundo - fronteras en disputa")] if w.startswith(("front", "disp", "limi")) \
+            else [("countries", "Mundo - países"), ("states_provinces", "Mundo - estados y provincias"),
+                  ("disputed_borders", "Mundo - fronteras en disputa")] if w.startswith(("todo", "all", "todas")) \
+            else [("countries", "Mundo - países")]
+        es_en = {"mexico": "Mexico", "estados unidos": "United States of America", "eua": "United States of America",
+                 "eeuu": "United States of America", "usa": "United States of America", "espana": "Spain",
+                 "brasil": "Brazil", "canada": "Canada", "alemania": "Germany", "francia": "France",
+                 "japon": "Japan", "reino unido": "United Kingdom", "peru": "Peru", "belice": "Belize",
+                 "colombia": "Colombia", "argentina": "Argentina", "chile": "Chile", "guatemala": "Guatemala",
+                 "italia": "Italy", "china": "China", "rusia": "Russia", "india": "India"}
+        cont = {"america": None, "america del norte": "North America", "norteamerica": "North America",
+                "sudamerica": "South America", "america del sur": "South America", "europa": "Europe",
+                "africa": "Africa", "asia": "Asia", "oceania": "Oceania", "antartida": "Antarctica"}
+        added, names = [], []
+        for table, label in pick:
+            lyr = QgsVectorLayer("%s|layername=%s" % (gpkg, table), label, "ogr")
+            if not lyr.isValid():
+                raise ToolError("No pude abrir la capa '%s' del mapa del mundo." % table)
+            fields = [f.lower() for f in lyr.fields().names()]
+            subset = []
+            if country:
+                c = es_en.get(normalize(country), country.strip())
+                cols = [col for col in ("admin", "name", "sovereignt", "geounit") if col in fields]
+                iso = [col for col in ("iso_a2", "adm0_a3", "iso_a3") if col in fields]
+                conds = ["\"%s\" LIKE '%s'" % (col, c.replace("'", "''")) for col in cols]
+                if len(c) in (2, 3) and c.isalpha():
+                    conds += ["\"%s\" = '%s'" % (col, c.upper()) for col in iso]
+                if conds:
+                    subset.append("(%s)" % " OR ".join(conds))
+                label += " (%s)" % country.strip()
+            if continent and "continent" in fields:
+                k = normalize(continent)
+                if k == "america":
+                    subset.append("\"continent\" IN ('North America', 'South America')")
+                else:
+                    subset.append("\"continent\" LIKE '%s'" % cont.get(k, continent.strip()).replace("'", "''"))
+                label += " (%s)" % continent.strip()
+            if subset:
+                lyr.setSubsetString(" AND ".join(subset))
+                if next(lyr.getFeatures(), None) is None:
+                    raise ToolError("No encontré «%s» en el mapa del mundo (los nombres vienen en inglés)."
+                                    % (country or continent))
+            lyr.setName(label)
+            lyr.loadDefaultStyle()
+            project().addMapLayer(lyr)
+            added.append(lyr.id())
+            names.append(label)
+        qtools._push_undo("mapa del mundo", lambda: project().removeMapLayers(added))
+        for lid in added:
+            qtools.mark_result(project().mapLayer(lid))
+        return {"message": "Cargué el mapa del mundo de QGIS: %s (sin Internet)." % ", ".join("'%s'" % n for n in names)}
+
     @reg.tool("list_basemaps", "Lista los mapas base disponibles (integrados y de QuickMapServices si está instalado).",
               [Param("contains", "string", "filtrar por texto", required=False)])
     def list_basemaps(contains=None):
@@ -135,11 +221,22 @@ def register(qtools):
     def add_basemap(name="openstreetmap"):
         from ..core.text import normalize, rank_candidates
         sources = all_basemaps()
+        swap = ""
         key = BASEMAP_ALIASES.get(normalize(name or ""))
         if key is None:
             plain = {normalize(k.replace("qms: ", "")): k for k in sources}
-            ranked = rank_candidates(name or "openstreetmap", list(plain), threshold=0.5, limit=1)
-            key = plain[ranked[0][0]] if ranked else "openstreetmap"
+            want = normalize(name or "openstreetmap")
+            exact = [k for k in plain if want == k or want in k.split(" ") or (len(want) >= 5 and want in k)]
+            ranked = [(exact[0], 1.0)] if len(exact) == 1 else \
+                rank_candidates(name or "openstreetmap", list(plain), threshold=0.5, limit=1)
+            if not ranked:
+                raise ToolError("No tengo el mapa base «%s». Integrados: %s%s." % (
+                    name, ", ".join(BASEMAPS),
+                    "; con QuickMapServices hay %d más (pide «lista los mapas base»)" % (len(sources) - len(BASEMAPS))
+                    if len(sources) > len(BASEMAPS) else ""))
+            key = plain[ranked[0][0]]
+            if len(exact) != 1 and normalize(key.replace("qms: ", "")) != want:
+                swap = " (no tengo «%s»; es lo más parecido)" % name
         from qgis.core import QgsDataSourceUri
         ds = QgsDataSourceUri()
         ds.setParam("type", "xyz")
@@ -154,7 +251,7 @@ def register(qtools):
         project().layerTreeRoot().addLayer(lyr)  # al fondo
         lid = lyr.id()
         qtools._push_undo("mapa base", lambda: project().removeMapLayer(lid))
-        return {"message": "Añadí el mapa base '%s' al fondo (necesita Internet para verse)." % key}
+        return {"message": "Añadí el mapa base '%s'%s al fondo (necesita Internet para verse)." % (key, swap)}
 
     @reg.tool("set_project_crs", "Cambia el SRC del proyecto/mapa (p. ej. EPSG:6372, EPSG:4326, EPSG:32614).",
               [Param("crs", "string", "código EPSG")], risk=RISK_EDIT)
