@@ -260,12 +260,16 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
     if _MAP_IMAGE.search(n) and not designer and not re.search(r"\b(?:layout|composicion|pdf)\b", n):
         return _plan("Guardo la vista del mapa como imagen.", "export_map_image", {})
     tab = _TABLE_PATH.search(text)
-    if tab and (_LOAD.search(n) or re.search(r"\b(?:puntos|coordenadas|ubica|ubicaciones)\b", n)) and (
+    attached = bool(tab) and "archivo adjunto" in n
+    if tab and (_LOAD.search(n) or re.search(r"\b(?:puntos|coordenadas|ubica|ubicaciones)\b", n) or (
+            attached and re.search(r"\b(?:carga|agrega|anade|pon|mete|abre|sube|muestra|dibuja|grafica)\w*\b|"
+                                   r"\b(?:mapa|capa)\b", n))) and (
             not tab.group(1).lower().endswith((".csv", ".txt", ".tsv")) or
-            re.search(r"\b(?:puntos|coordenadas|utm|nad ?27|itrf|lambert|geografic|grados|epsg)\w*", n)):
+            re.search(r"\b(?:puntos|coordenadas|utm|nad ?27|itrf|lambert|geografic|grados|epsg)\w*", n)) and \
+            not re.search(r"\b(?:une|unir|unelo|uneme|junta|join|vincula)\w*\b", n):
         args = {"path": tab.group(1).strip()}
         sysm = re.search(r"\b((?:utm|nad ?27|itrf ?2008|itrf|wgs ?84|epsg|lambert|cono\w*|geografic\w*|grados|"
-                         r"inegi)[\w :./-]{0,30})", normalize(text[:tab.start()] + " " + text[tab.end():]))
+                         r"inegi)[\w :./-]{0,30})", normalize(re.sub(r"Archivo adjunto:\s*«?", " ", text[:tab.start()] + " " + text[tab.end():])))
         if sysm:
             args["crs"] = sysm.group(1).strip(" .")
         sh = re.search(r"\bhoja\s+[«\"']?([^«»\"',.]+?)[»\"']?(?:\s|,|\.|$)", text[tab.end():])

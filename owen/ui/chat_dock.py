@@ -457,6 +457,12 @@ class ChatDock(QDockWidget):
             if not vision.ready():
                 self._note(tr("Para ver imágenes hace falta el modelo de visión (se descarga una vez, ~3 GB): ☰ › "
                            "Modelo de visión."))
+        elif any(p.lower().endswith((".xlsx", ".xls", ".ods", ".csv")) for p in new) and not pdfs:
+            name = os.path.basename(next(p for p in new if p.lower().endswith((".xlsx", ".xls", ".ods", ".csv"))))
+            self._note(tr("Recibí «%s». Si tiene coordenadas lo agrego como puntos (detecto el sistema), "
+                          "por ejemplo:") % name)
+            self.chat.add_options([tr("Agrégalo como puntos"), tr("Agrégalo como puntos, están en UTM 14N"),
+                                   tr("Agrégalo como puntos, están en grados")])
         elif pdfs:
             name = os.path.basename(pdfs[0])
             self._note(tr("Recibí «%s». Dime qué hago con ella, por ejemplo:") % name)

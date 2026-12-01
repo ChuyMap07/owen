@@ -537,7 +537,7 @@ def watershed_intent(text, n, context):
                  [{"tool": "delineate_watersheds", "args": args}])
 
 
-_JOIN_VERB = re.compile(r"\b(?:une|unir|uneme|junta|juntar|vincula|vincular|enlaza|enlazar|pega|pegar|join|relaciona|"
+_JOIN_VERB = re.compile(r"\b(?:une|unir|uneme|unelo|unela|juntalo|junta|juntar|vincula|vincular|enlaza|enlazar|pega|pegar|join|relaciona|"
                         r"relacionar|cruza|cruzar|pasa|pasale|pasar|copia|copiale|agrega|agregale|anade)\b")
 _SPATIAL = re.compile(r"\b(?:union espacial|join espacial|spatial join|por (?:ubicacion|localizacion|posicion)|"
                       r"donde (?:esta|estan|cae|caen|se ubica\w*|queda\w*)|en (?:el|la) que (?:esta|estan|cae|caen)|"
