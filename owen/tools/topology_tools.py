@@ -113,8 +113,9 @@ def register(qtools):
         lid = out.id()
         qtools._push_undo("capa '%s'" % out.name(), lambda: QgsProject.instance().removeMapLayer(lid))
         still = sum(1 for nf in feats if not nf.geometry().isGeosValid())
-        msg = "Corregí la topología de '%s': %s. Resultado: '%s' (%d entidades; la capa original no cambió)." % (
-            src.name(), "; ".join(report) if report else "no encontré nada que corregir", out.name(), len(feats))
+        msg = ("Corregí la topología de '%s': %s." % (
+            src.name(), "; ".join(report) if report else "no encontré nada que corregir") +
+            " Resultado: '%s' (%d entidades; la capa original no cambió)." % (out.name(), len(feats)))
         if still:
             msg += " Ojo: %d geometría(s) siguen inválidas." % still
         if poly and gaps in (None, "", 0, "0"):

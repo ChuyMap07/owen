@@ -180,6 +180,9 @@ def interpolation_intent(text, n, context):
     bare = n         # la frase sin nombres de capas («IDW 50 m de puntos» no pide un IDW)
     for l in sorted(every, key=lambda l: -len(l["name"])):
         bare = bare.replace(normalize(l["name"]), " capa ")
+    if re.match(r"^[¿?]?\s*(?:que|cual|cuales|como|para que|por que)\s+(?:es|son|significa|funciona|se hace|hago|"
+                r"sirve)\b", n) and not re.search(r"\b(?:elevacion|altura|resolucion|valor)\b", n):
+        return None     # «¿qué es un TIN?» es una duda, no una orden
     if not _INTERP.search(bare) or re.search(r"\bcurvas(?: de nivel)? cada\b|\b(?:genera|crea|saca|haz|traza)\w*\s+"
                                               r"(?:unas |las )?(?:curvas|isolineas|contornos)\b", bare):
         return None     # «genera curvas de nivel cada 20 m del IDW»: son curvas, no una interpolación
@@ -449,7 +452,7 @@ def world_map_intent(text, n):
         re.search(r"\bde\s+(mexico|estados unidos|canada|espana|brasil|guatemala|belice|colombia|argentina|"
                   r"chile|peru)\b", n)
     if m:
-        place = m.group(1).strip()
+        place = re.sub(r"^(?:de la|del|de|da|do|du)\s+", "", m.group(1).strip())
         conts = ("america", "america del norte", "norteamerica", "sudamerica", "america del sur", "europa",
                  "africa", "asia", "oceania", "antartida")
         args["continent" if place in conts else "country"] = place

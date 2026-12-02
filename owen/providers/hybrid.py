@@ -170,17 +170,37 @@ class HybridProvider(ModelProvider):
             out.append(m)
         return out
 
-    def _multilingual_rule(self, messages):
-        """Las pocas reglas que también entienden inglés, portugués y francés (p. ej. «TIN from the contours at
-        10 m»). El plan y los resultados se traducen al mostrarlos."""
+    def _in_spanish(self, messages):
+        """Los mensajes con la orden (inglés, portugués o francés) pasada a la forma de las reglas; None si no
+        hay forma de hacerlo."""
         try:
-            from ..core.text import normalize
             from .rules import context_of, turn_request
-            from .workflow_rules import interpolation_intent
+            from .translate_rules import to_spanish
             text = turn_request(messages)
-            return bool(text) and interpolation_intent(text, normalize(text), context_of(messages)) is not None
+            if not text:
+                return None
+            es = to_spanish(text, self.reply_lang, context_of(messages))
+            if not es:
+                return None
+            out, done = [], False
+            for m in reversed(messages):
+                if not done and m.get("role") == "user" and m.get("content") == text:
+                    m = dict(m, content=es)
+                    done = True
+                out.append(m)
+            return list(reversed(out))
         except Exception:  # noqa: BLE001
-            return False
+            return None
+
+    def _multilingual_rule(self, messages):
+        """¿Alguna regla entiende la orden una vez pasada a su forma? Devuelve esos mensajes o None."""
+        es = self._in_spanish(messages)
+        if es is None or es[-1].get("content", "").startswith(_SKIP):
+            return None
+        try:
+            return es if self.rules.handles(es) else None
+        except Exception:  # noqa: BLE001
+            return None
 
     def chat(self, messages, schema=None):
         self.last_plan = None
@@ -188,10 +208,16 @@ class HybridProvider(ModelProvider):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \
                 not messages[-1].get("content", "").startswith(_SKIP)
-            if (not first and getattr(self, "_rules_turn", False)) or self._multilingual_rule(self._full(messages)):
+            full = self._full(messages)
+            if not first and getattr(self, "_rules_turn", False):
+                if not messages[-1].get("content", "").startswith(("PLAN RECHAZADO", "ERROR DE FORMATO")):
+                    self.last_route = "rules"
+                    return self.rules.chat(self._in_spanish(full) or full, schema)
+            es = self._multilingual_rule(full) if first else None
+            if es is not None:
                 self.last_route = "rules"
                 self._rules_turn = True
-                return self.rules.chat(self._full(messages), schema)
+                return self.rules.chat(es, schema)
             self._rules_turn = False
             if not self.model_ready():
                 self.last_route = "fallback"

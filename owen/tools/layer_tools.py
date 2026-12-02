@@ -156,7 +156,10 @@ def register(qtools):
             else [("countries", "Mundo - países"), ("states_provinces", "Mundo - estados y provincias"),
                   ("disputed_borders", "Mundo - fronteras en disputa")] if w.startswith(("todo", "all", "todas")) \
             else [("countries", "Mundo - países")]
-        es_en = {"mexico": "Mexico", "estados unidos": "United States of America", "eua": "United States of America",
+        es_en = {"mexico": "Mexico", "mexique": "Mexico", "etats-unis": "United States of America",
+                 "etats unis": "United States of America", "espagne": "Spain", "allemagne": "Germany",
+                 "bresil": "Brazil", "japao": "Japan", "espanha": "Spain", "alemanha": "Germany",
+                 "franca": "France", "estados unidos": "United States of America", "eua": "United States of America",
                  "eeuu": "United States of America", "usa": "United States of America", "espana": "Spain",
                  "brasil": "Brazil", "canada": "Canada", "alemania": "Germany", "francia": "France",
                  "japon": "Japan", "reino unido": "United Kingdom", "peru": "Peru", "belice": "Belize",

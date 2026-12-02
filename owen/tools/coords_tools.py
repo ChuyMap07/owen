@@ -160,18 +160,18 @@ def register(qtools):
                 # Longitudes de México escritas sin signo («98.96» en vez de «-98.96»)
                 if all(85 <= x <= 120 for x in xs) and all(13 <= y <= 34 for y in ys):
                     pts = [(-x if x is not None else None, y) for x, y in pts]
-                    notes.append("las longitudes venían sin signo y las tomé como Oeste")
+                    notes.append("Las longitudes venían sin signo y las tomé como Oeste.")
             elif all(100000 <= x <= 900000 for x in xs) and all(0 <= y <= 10000000 for y in ys):
                 pc = project().crs()
                 if "UTM" in pc.description().upper() or pc.authid() in ["EPSG:%d" % c for c in range(6366, 6372)]:
                     target = pc
-                    notes.append("supuse %s, el SRC del proyecto; si no es esa zona dímelo" % pc.authid())
+                    notes.append("Supuse %s, el SRC del proyecto; si no es esa zona, dímelo." % pc.authid())
                 else:
                     raise ToolError("Las coordenadas parecen UTM, pero no sé la zona. Dime el sistema, por ejemplo "
                                     "«UTM 14N» (WGS84), «ITRF2008 UTM 14» o «NAD27 UTM 14».")
             elif all(900000 <= x <= 4500000 for x in xs) and all(200000 <= y <= 2600000 for y in ys):
                 target = QgsCoordinateReferenceSystem("EPSG:6372")
-                notes.append("parecen coordenadas Lambert de INEGI (EPSG:6372)")
+                notes.append("Parecen coordenadas Lambert de INEGI (EPSG:6372).")
             else:
                 raise ToolError("No pude adivinar el sistema de coordenadas (X de %.2f a %.2f; Y de %.2f a %.2f). "
                                 "Dime cuál es." % (min(xs), max(xs), min(ys), max(ys)))
@@ -193,14 +193,14 @@ def register(qtools):
         qtools.mark_result(typed)
         lid = typed.id()
         qtools._push_undo("capa '%s'" % name, lambda: project().removeMapLayer(lid))
-        msg = "Cargué %d punto(s) de '%s' (X=%s, Y=%s) en %s (%s)." % (
+        msg = "Cargué %d punto(s) de '%s' (X='%s', Y='%s') en %s (%s)." % (
             len(feats), os.path.basename(path), header[xi], header[yi], target.authid(), target.description())
         if swapped:
-            notes.append("las columnas de latitud y longitud venían al revés")
+            notes.append("Las columnas de latitud y longitud venían al revés.")
         if skipped:
-            notes.append("%d fila(s) sin coordenadas válidas se omitieron" % skipped)
+            notes.append("Se omitieron %d fila(s) sin coordenadas válidas." % skipped)
         if notes:
-            msg += " Nota: " + "; ".join(notes) + "."
+            msg += " " + " ".join(notes)
         return {"message": msg, "layer_id": lid}
 
     def _typed_fields(lyr, header, rows):

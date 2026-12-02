@@ -147,11 +147,16 @@ def _fill(template, values, code=None, depth=0):
         before = template[a - 1:a].strip() or template[a - 2:a - 1] if a else ""
         after = template[b:b + 1]
         quoted = before in _OPEN and after == _OPEN[before]
-        if code and depth < 2 and value and not quoted:
+        if code and depth < 3 and value and not quoted:
             sub = _one(value, code, depth + 1)
             if sub is not None:
                 done[0] += 1
                 return sub
+            if "; " in value:      # listas armadas por partes («reparé 1…; quité 2…»)
+                parts = [_one(v, code, depth + 1) for v in value.split("; ")]
+                if any(p is not None for p in parts):
+                    done[0] += 1
+                    return "; ".join(p if p is not None else v for p, v in zip(parts, value.split("; ")))
         return value
     return _PH.sub(put, template).replace(_PCT, "%"), done[0]
 
@@ -160,7 +165,7 @@ def _one(text, code, depth=0):
     cat = catalog(code)
     if text in cat:
         return cat[text]
-    if depth >= 2:
+    if depth >= 3:
         return None
     for pats, dst, _n in _templates(code):
         best = None
@@ -175,7 +180,8 @@ def _one(text, code, depth=0):
     return None
 
 
-_SENT = re.compile(r"(?<=[.!?:;)»])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«(\d])")
+_SENT = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][)»]))(?<!ej\.)(?<!p\.)(?<!etc\.)(?<!Ej\.)(?<!ex\.)\s+"
+                   r"(?=[A-ZÁÉÍÓÚÑ¿¡«(\d])")
 
 
 def translate_text(text, code=None):
