@@ -1696,7 +1696,8 @@ def register(qtools):
               "georreferencia con la cuadrícula UTM rotulada, detecta el datum escrito en la carta (NAD27…) y "
               "reproyecta al SRC actual (ITRF2008) con el desplazamiento oficial que trae la carta. Además saca una "
               "capa de estructuras: fallas normales, inversas y laterales, fracturas (ciertas e inferidas), "
-              "anticlinales y sinclinales, con su simbología guardada en el GeoPackage (no rumbos y echados, "
+              "anticlinales y sinclinales, con su simbología guardada en el GeoPackage, y deja de fondo la carta original "
+              "georreferenciada (GeoTIFF) para revisar y editar (no rumbos y echados, "
               "líneas de sección, curvas, ríos, caminos ni poblados). Si la carta no trae los números de la cuadrícula "
               "como texto, se georreferencia con las esquinas de la hoja (clave INEGI). Úsala para "
               "«importa/vectoriza esta carta geológica en PDF», «pasa el PDF de la carta a shape». Si el mensaje trae "
@@ -1709,12 +1710,15 @@ def register(qtools):
                Param("merge", "boolean", "unir los pedazos vecinos de la misma unidad", required=False,
                      default=True),
                Param("output_name", "string", "nombre de la capa", required=False),
-               Param("structures", "boolean", "extraer también fallas y pliegues", required=False, default=True)],
-              risk=RISK_EDIT, aliases={"path": "pdf", "archivo": "pdf", "layer": "pdf", "carta": "pdf",
+               Param("structures", "boolean", "extraer también fallas y pliegues", required=False, default=True),
+               Param("background", "boolean", "dejar de fondo la carta original georreferenciada para revisar y "
+                     "editar", required=False, default=True)],
+              risk=RISK_EDIT, aliases={"fondo": "background", "path": "pdf", "archivo": "pdf", "layer": "pdf", "carta": "pdf",
                                        "estructuras": "structures", "fallas": "structures",
                                        "image": "pdf", "src": "target_crs", "crs": "target_crs",
                                        "proyeccion": "target_crs", "disolver": "merge", "unir": "merge"})
-    def import_map_pdf(pdf, target_crs="ITRF2008", datum=None, merge=True, output_name=None, structures=True):
+    def import_map_pdf(pdf, target_crs="ITRF2008", datum=None, merge=True, output_name=None, structures=True,
+                       background=True):
         path = str(pdf or "").strip().strip('"').strip("'")
         if not os.path.exists(path) and path.lower().endswith(".pdf") and not os.path.isabs(path):
             home = os.path.expanduser("~")
@@ -1764,7 +1768,8 @@ def register(qtools):
             try:
                 return pdfmap.pdf_to_gis(path, out, target=target_crs, datum=datum, merge=merge,
                                          progress=progress, canceled=canceled, ocr=bool(pdfmap.ocr_backend()),
-                                         structures=bool(structures))
+                                         structures=bool(structures),
+                                         background=str(background).lower() not in ("false", "0", "no"))
             except ValueError as e:
                 raise ToolError(str(e))
 
@@ -1874,6 +1879,26 @@ def register(qtools):
             msg += (" En %d polígonos la etiqueta caía en el vecino y usé la clave que corresponde a su color "
                     "(campo fuente_clave)." % neighbor)
         msg += struct_msg
+        if res.get("raster") and os.path.exists(res["raster"]):
+            from qgis.core import QgsRasterLayer
+            bname = "Carta %s (fondo)" % base
+            rl = QgsRasterLayer(res["raster"], bname)
+            if rl.isValid():
+                proj = QgsProject.instance()
+                proj.addMapLayer(rl, False)
+                root = proj.layerTreeRoot()
+                node = root.findLayer(layer.id())
+                parent = node.parent() if node is not None else root
+                idx = parent.children().index(node) + 1 if node is not None else len(root.children())
+                parent.insertLayer(idx, rl)          # justo debajo de las unidades
+                layer.setOpacity(0.6)               # para ver la carta a través de las unidades
+                layer.triggerRepaint()
+                rid = rl.id()
+                qtools._push_undo("capa '%s'" % bname, lambda: QgsProject.instance().removeMapLayer(rid))
+                layers_out.append(bname)
+                msg += (" Dejé de fondo la carta original georreferenciada ('%s', con la misma transformación que "
+                        "los vectores) y puse las unidades al 60%% de opacidad para que compares las fallas y los "
+                        "contactos: si algo no coincide, edita la capa con la herramienta de vértices." % bname)
         return {"message": msg, "layers": layers_out, "count": res["n"]}
 
     def _dm(v, hemi="W"):

@@ -78,6 +78,13 @@ def catalog(code):
                     data = json.load(fh)
             except (OSError, ValueError):
                 data = {}
+        if code != "es":
+            try:
+                from .concepts import translations
+                for k, v in translations(code).items():
+                    data.setdefault(k, v)
+            except Exception:  # noqa: BLE001 - el catálogo nunca debe fallar
+                pass
         _CATALOG[code] = data
     return _CATALOG[code]
 

@@ -58,12 +58,14 @@ def _central(layer_obj):
 
 def _marker(shape, size, color, angle=0.0):
     from qgis.core import QgsMarkerSymbol
+    from qgis.PyQt.QtCore import QPointF  # noqa: F401
     return QgsMarkerSymbol.createSimple({"name": shape, "size": str(size), "color": color,
                                          "outline_color": color, "outline_width": "0.1", "angle": str(angle)})
 
 
 def structure_symbol(kind, inferred):
     from qgis.core import QgsLineSymbol, QgsMarkerLineSymbolLayer
+    from qgis.PyQt.QtCore import QPointF
     col = COLORS.get(kind, "#1a1a1a")
     props = {"line_color": col, "line_width": "0.3" if kind == "fractura" else "0.45", "capstyle": "round"}
     if inferred:
@@ -94,20 +96,26 @@ def structure_symbol(kind, inferred):
             ml.setSubSymbol(_marker("triangle", 1.6, col, 0))
             sym.appendSymbolLayer(ml)
         elif kind == "falla_lateral":
-            for off, ang in ((0.8, 0), (-0.8, 180)):
+            # medias flechas paralelas a la falla, una a cada lado y en sentido opuesto (movimiento relativo)
+            for off, ang, shift in ((1.0, 90, -1.6), (-1.0, -90, 1.6)):
                 ml = QgsMarkerLineSymbolLayer()
                 _central(ml)
                 ml.setOffset(off)
-                ml.setSubSymbol(_marker("arrowhead", 2.2, col, ang))
+                m = _marker("arrow", 3.2, col, ang)
+                m.symbolLayer(0).setOffset(QPointF(0, shift))
+                ml.setSubSymbol(m)
                 sym.appendSymbolLayer(ml)
         elif kind in ("anticlinal", "sinclinal"):
-            # dos puntas de flecha en el centro del eje: hacia afuera (anticlinal) o hacia el eje (sinclinal)
+            # flechas perpendiculares al eje: hacia afuera (anticlinal) o hacia el eje (sinclinal); en el centro
+            # y repetidas en ejes largos
             out = kind == "anticlinal"
-            for off, ang in ((1.4, -90 if out else 90), (-1.4, 90 if out else -90)):
+            for off, ang in ((1.9, 180 if out else 0), (-1.9, 0 if out else 180)):
                 ml = QgsMarkerLineSymbolLayer()
-                _central(ml)
+                _interval(ml)
+                ml.setInterval(45.0)
+                ml.setOffsetAlongLine(22.0)
                 ml.setOffset(off)
-                ml.setSubSymbol(_marker("arrowhead", 2.0, col, ang))
+                ml.setSubSymbol(_marker("arrow", 3.4, col, ang))
                 sym.appendSymbolLayer(ml)
     except Exception:  # noqa: BLE001 - si falla una decoración, queda la línea
         pass

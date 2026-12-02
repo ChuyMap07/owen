@@ -4001,7 +4001,7 @@
  },
  {
   "name": "import_map_pdf",
-  "description": "Convierte una carta en PDF VECTORIAL (p. ej. las geológico-mineras del SGM o las del INEGI exportadas de ArcInfo) en capas georreferenciadas SIN vectorizar píxeles: toma los polígonos rellenos que trae el PDF solo dentro del marco del mapa (sin leyenda ni márgenes), les pone la clave de la unidad escrita en el mapa (Qal, TomPR…) y la descripción y edad de la leyenda, se georreferencia con la cuadrícula UTM rotulada, detecta el datum escrito en la carta (NAD27…) y reproyecta al SRC actual (ITRF2008) con el desplazamiento oficial que trae la carta. Además saca una capa de estructuras: fallas normales, inversas y laterales, fracturas (ciertas e inferidas), anticlinales y sinclinales, con su simbología guardada en el GeoPackage (no rumbos y echados, líneas de sección, curvas, ríos, caminos ni poblados). Si la carta no trae los números de la cuadrícula como texto, se georreferencia con las esquinas de la hoja (clave INEGI). Úsala para «importa/vectoriza esta carta geológica en PDF», «pasa el PDF de la carta a shape». Si el mensaje trae «Archivo adjunto: «ruta.pdf»» (arrastrado al chat), usa esa ruta.",
+  "description": "Convierte una carta en PDF VECTORIAL (p. ej. las geológico-mineras del SGM o las del INEGI exportadas de ArcInfo) en capas georreferenciadas SIN vectorizar píxeles: toma los polígonos rellenos que trae el PDF solo dentro del marco del mapa (sin leyenda ni márgenes), les pone la clave de la unidad escrita en el mapa (Qal, TomPR…) y la descripción y edad de la leyenda, se georreferencia con la cuadrícula UTM rotulada, detecta el datum escrito en la carta (NAD27…) y reproyecta al SRC actual (ITRF2008) con el desplazamiento oficial que trae la carta. Además saca una capa de estructuras: fallas normales, inversas y laterales, fracturas (ciertas e inferidas), anticlinales y sinclinales, con su simbología guardada en el GeoPackage, y deja de fondo la carta original georreferenciada (GeoTIFF) para revisar y editar (no rumbos y echados, líneas de sección, curvas, ríos, caminos ni poblados). Si la carta no trae los números de la cuadrícula como texto, se georreferencia con las esquinas de la hoja (clave INEGI). Úsala para «importa/vectoriza esta carta geológica en PDF», «pasa el PDF de la carta a shape». Si el mensaje trae «Archivo adjunto: «ruta.pdf»» (arrastrado al chat), usa esa ruta.",
   "risk": "edit",
   "params": [
    {
@@ -4058,6 +4058,14 @@
     "name": "structures",
     "type": "boolean",
     "description": "extraer también fallas y pliegues",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "background",
+    "type": "boolean",
+    "description": "dejar de fondo la carta original georreferenciada para revisar y editar",
     "required": false,
     "default": true,
     "enum": null
@@ -4900,6 +4908,1205 @@
     "description": "también la red de drenaje",
     "required": false,
     "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "reclassify_slope",
+  "description": "Clasifica las pendientes en categorías (grados o porcentaje) y mide el área de cada una. Sirve con el MDE (calcula la pendiente) o con un ráster de pendiente. breaks: límites de clase, p. ej. '25' (≤25 / >25) o '0,5,15,25,45'; vacío = clases usuales (plano a muy escarpado).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE o ráster de pendiente",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "breaks",
+    "type": "string",
+    "description": "límites de clase separados por comas (vacío = usuales)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "grados o porcentaje",
+    "required": false,
+    "default": "grados",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "find_depressions",
+  "description": "Identifica depresiones (sumideros, zonas cerradas que acumulan agua) del MDE: rellena el MDE (GRASS r.fill.dir) y mide la profundidad de cada depresión. Crea un ráster de profundidad y polígonos de las depresiones.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_depth",
+    "type": "number",
+    "description": "profundidad mínima en metros (por defecto 0.5)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "flow_accumulation",
+  "description": "Calcula la dirección de flujo y la acumulación de flujo del MDE (GRASS r.watershed, D8/MFD). La acumulación muestra por dónde escurre el agua (los cauces tienen valores altos).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "stream_order",
+  "description": "Clasifica una red de ríos por el ORDEN DE STRAHLER y le pone simbología (grosor y azul según el orden). Sirve con una capa de ríos (líneas) —con el MDE se orienta aguas abajo— o, si no hay, extrae la red del MDE. Crea una capa nueva con el campo 'strahler'.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de ríos (líneas); vacío = la extraigo del MDE",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE para orientar los tramos o extraer la red",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_km2",
+    "type": "number",
+    "description": "área mínima de cauce al extraer del MDE",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "main_channel",
+  "description": "Identifica el CAUCE PRINCIPAL (el recorrido más largo desde la cabecera hasta la salida) de una red de ríos, opcionalmente dentro de una cuenca, con su longitud y pendiente media (con el MDE).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de ríos (líneas); vacío = la extraigo del MDE",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "basin",
+    "type": "string",
+    "description": "cuenca (polígono) para limitar la red",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "basin_morphometry",
+  "description": "Morfometría de una cuenca: área, perímetro, índice de compacidad de Gravelius (Kc), relación de circularidad, factor de forma (con el cauce principal), elevaciones y relieve (con el MDE) y densidad de drenaje (con la red de ríos). Solo lectura: responde con una tabla.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "basin",
+    "type": "string",
+    "description": "cuenca (polígono)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "streams",
+    "type": "string",
+    "description": "red de ríos (líneas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "hypsometric_curve",
+  "description": "Curva hipsométrica de una cuenca con el MDE: área entre curvas cada cierto intervalo (p. ej. 50 m), área acumulada sobre cada cota, la curva normalizada (h/H contra a/A), la integral hipsométrica y su interpretación (cuenca joven, madura o vieja). Crea una tabla y la gráfica.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "basin",
+    "type": "string",
+    "description": "cuenca (polígono)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "interval",
+    "type": "number",
+    "description": "intervalo entre curvas en metros (por defecto 50)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "normalize",
+    "type": "boolean",
+    "description": "también la curva normalizada",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "load_landsat",
+  "description": "Carga una escena Landsat (4/5/7/8/9) o Sentinel-2 desde la carpeta de bandas (archivos …_B1.TIF … _B7.TIF, …_SR_B4.TIF o …_B04.jp2) como UNA capa multibanda (VRT) donde la banda n es la banda n del sensor, en color natural, y recuerda qué banda es cada una para índices y composiciones. Con varias escenas en la carpeta carga cada una.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta con las bandas (o una de las bandas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "band_composite",
+  "description": "Composición de bandas en RGB de una imagen multibanda (Landsat, Sentinel-2…): por números de banda ('4,3,2', '5,4,3') o por nombre: natural, infrarrojo (falso color), agricultura, urbano, vegetacion, agua, geologia. Crea una capa nueva con esa combinación y un realce de 2–98 %.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "imagen multibanda",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bands",
+    "type": "string",
+    "description": "'R,G,B' con números de banda o el nombre de la combinación",
+    "required": false,
+    "default": "natural",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "spectral_index",
+  "description": "Índice espectral de una imagen multibanda: NDVI (vegetación), NDWI (agua, McFeeters: verde/NIR), MNDWI (agua: verde/SWIR), NDBI (zonas construidas: SWIR/NIR), SAVI, EVI, NBR (quemas), NDMI (humedad) o BSI (suelo desnudo). Reconoce las bandas de Landsat 4–9 y Sentinel-2 (o indícalas en bands, p. ej. 'nir=5, red=4') y convierte a reflectancia cuando hace falta. Ráster nuevo con colores e interpretación.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "imagen multibanda",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "index",
+    "type": "string",
+    "description": "índice",
+    "required": false,
+    "default": "ndvi",
+    "enum": [
+     "ndvi",
+     "ndwi",
+     "mndwi",
+     "ndbi",
+     "savi",
+     "evi",
+     "nbr",
+     "ndmi",
+     "bsi"
+    ]
+   },
+   {
+    "name": "bands",
+    "type": "string",
+    "description": "bandas si no son las usuales, p. ej. 'nir=5, red=4'",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "unsupervised_classification",
+  "description": "Clasificación NO supervisada (k-means, sin muestras) de una imagen multibanda en n clases espectrales. Da un ráster de clases con colores, la superficie de cada clase y una sugerencia de qué es cada una (agua, vegetación densa, suelo…) según su NDVI. Luego hay que nombrar las clases.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "imagen multibanda",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de clases",
+    "required": false,
+    "default": 6,
+    "enum": null
+   },
+   {
+    "name": "bands",
+    "type": "string",
+    "description": "bandas a usar, p. ej. '2,3,4,5,6,7' (vacío = todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "vegetation_change",
+  "description": "Compara la vegetación de dos fechas (imágenes multibanda o rásters de NDVI) para detectar deforestación, pérdida y ganancia de cobertura vegetal: NDVI de cada fecha, diferencia y clases (deforestación: era vegetación y ya no; pérdida de vigor; sin cambio; ganancia), superficie de cada una y polígonos de deforestación.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "imagen o NDVI de la fecha anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "imagen o NDVI de la fecha posterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold",
+    "type": "number",
+    "description": "cambio mínimo de NDVI que cuenta",
+    "required": false,
+    "default": 0.15,
+    "enum": null
+   },
+   {
+    "name": "min_area_ha",
+    "type": "number",
+    "description": "área mínima de un parche de deforestación",
+    "required": false,
+    "default": 0.5,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "vegetation_cover",
+  "description": "Cobertura vegetal dentro de un área (p. ej. la cuenca) a partir de una imagen multibanda o un NDVI: clases sin vegetación / escasa / moderada / densa, superficie y porcentaje de cada una. (Para una capa de polígonos de uso de suelo usa landuse_stats.)",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "imagen multibanda o ráster de NDVI",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "polígono del área (cuenca, municipio…)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "terrain_ruggedness",
+  "description": "Índice de rugosidad del terreno (TRI de Riley et al. 1999) del MDE: raíz de la suma de las diferencias de altura al cuadrado con las 8 celdas vecinas, en metros, con las clases de Riley (llano a extremadamente rugoso) y su superficie.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "flood_zones",
+  "description": "Zonas susceptibles a inundación con la elevación y la cercanía a los cauces: altura de cada celda sobre el cauce más cercano (tipo HAND) y distancia al cauce. Clases alta / media / baja, superficie, y polígonos para cruzar con localidades. Necesita el MDE y la red de ríos (si no hay, primero extrae la red de drenaje).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "streams",
+    "type": "string",
+    "description": "ríos o red de drenaje (líneas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_height",
+    "type": "number",
+    "description": "altura sobre el cauce para susceptibilidad media (m)",
+    "required": false,
+    "default": 5,
+    "enum": null
+   },
+   {
+    "name": "max_distance",
+    "type": "number",
+    "description": "distancia al cauce para susceptibilidad media (m)",
+    "required": false,
+    "default": 500,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "proximity_map",
+  "description": "Mapa de proximidad (distancia euclidiana) a una capa (carreteras, ríos, localidades…): ráster de distancia en metros con clases (por defecto 250, 500, 1000, 2000 y 5000 m) y superficie de cada franja.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de la que se mide la distancia",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "distances",
+    "type": "string",
+    "description": "límites de las franjas en metros, p. ej. '100,500,1000'",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "cell_size",
+    "type": "number",
+    "description": "tamaño de celda en metros (vacío = automático)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "extent_layer",
+    "type": "string",
+    "description": "capa que define el área (vacío = la capa más un margen)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "landslide_susceptibility",
+  "description": "Susceptibilidad a deslizamientos (remoción en masa) por superposición ponderada de pendiente (del MDE), geología (litología de los polígonos: lutitas, tobas, aluvión… más susceptibles; granito, basalto… menos) y cobertura vegetal (NDVI de una imagen o polígonos de uso de suelo). Pesos por defecto 0.5 / 0.3 / 0.2. Clases muy baja a muy alta con superficie.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "geology",
+    "type": "string",
+    "description": "polígonos de geología",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "geology_field",
+    "type": "string",
+    "description": "campo de litología",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "vegetation",
+    "type": "string",
+    "description": "imagen/NDVI o polígonos de uso de suelo y vegetación",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "vegetation_field",
+    "type": "string",
+    "description": "campo de uso de suelo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "weights",
+    "type": "string",
+    "description": "pesos pendiente, geología, vegetación, p. ej. '0.5,0.3,0.2'",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "landuse_change",
+  "description": "Cambio de uso de suelo entre dos fechas con capas de POLÍGONOS: cruza ambas, crea una capa de cambios (uso anterior → uso actual, área en ha) simbolizada y una matriz de transiciones con las superficies. (Para rásters de clases usa detect_change.)",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "uso de suelo de la fecha anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "uso de suelo de la fecha posterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo de la clase de uso (vacío = automático)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field_after",
+    "type": "string",
+    "description": "campo en la capa posterior si se llama distinto",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "make_output_folder",
+  "description": "Crea una carpeta de resultados (con subcarpetas opcionales, p. ej. 'vectores, rasters, mapas') junto al proyecto o en Documentos y hace que los resultados de Owen se guarden ahí.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la carpeta",
+    "required": false,
+    "default": "resultados",
+    "enum": null
+   },
+   {
+    "name": "subfolders",
+    "type": "string",
+    "description": "subcarpetas separadas por comas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "parent",
+    "type": "string",
+    "description": "carpeta donde crearla (vacío = la del proyecto o Documentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "convert_geometry",
+  "description": "Convierte el tipo de geometría de una capa: líneas o polígonos → puntos (vértices, puntos cada cierta distancia, centroides o extremos), polígonos ↔ líneas, y puntos → polígonos (envolvente convexa por grupo, envolvente cóncava, buffer o Voronoi). Crea una capa nueva.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de entrada",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "to",
+    "type": "string",
+    "description": "puntos | lineas | poligonos",
+    "required": true,
+    "default": null,
+    "enum": [
+     "puntos",
+     "lineas",
+     "poligonos"
+    ]
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "vertices | intervalo | centroides | extremos (a puntos); envolvente | concava | buffer | voronoi (puntos a polígonos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "distance",
+    "type": "number",
+    "description": "distancia del intervalo o del buffer (unidades de la capa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo para agrupar (un polígono por valor)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "voronoi_polygons",
+  "description": "Polígonos de Voronoi (Thiessen): el área de influencia de cada punto. Opcionalmente los recorta con un polígono (municipio, cuenca…).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "clip",
+    "type": "string",
+    "description": "polígono para recortar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "buffer",
+    "type": "number",
+    "description": "margen alrededor de los puntos (%)",
+    "required": false,
+    "default": 10,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "polygon_areas",
+  "description": "Calcula el área de los polígonos (elipsoidal, correcta aunque la capa esté en grados) en un campo nuevo (area_ha, area_km2 o area_m2) y da sus estadísticas: total, mínimo, máximo, media, mediana, desviación estándar y el polígono mayor y menor. layer 'todas' = todas las capas de polígonos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos o 'todas'",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "units",
+    "type": "string",
+    "description": "ha | km2 | m2",
+    "required": false,
+    "default": "ha",
+    "enum": [
+     "ha",
+     "km2",
+     "m2"
+    ]
+   },
+   {
+    "name": "perimeter",
+    "type": "boolean",
+    "description": "agregar también el perímetro en km",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "find_empty_values",
+  "description": "Busca campos vacíos (NULL, texto vacío o solo espacios) en una capa: cuántos hay por campo y selecciona los registros que tienen alguno.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos a revisar (vacío = todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "remove_duplicates",
+  "description": "Elimina registros duplicados: por los campos indicados (p. ej. la clave), por todos los atributos, o por geometría repetida. Crea una capa nueva sin duplicados y dice cuántos quitó.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos que definen un duplicado (vacío = todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "by_geometry",
+    "type": "boolean",
+    "description": "duplicados por geometría idéntica",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "stats_by_polygon",
+  "description": "Estadísticas de una capa (p. ej. localidades) dentro de cada polígono (p. ej. municipio): cuántas entidades hay y la suma, media, mínimo y máximo de los campos numéricos indicados (p. ej. POB). Crea una capa nueva de polígonos con esos campos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a resumir (puntos, líneas o polígonos)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "polygons",
+    "type": "string",
+    "description": "polígonos donde se resume",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos numéricos a resumir (vacío = solo el conteo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stats",
+    "type": "string",
+    "description": "suma, media, min, max, mediana (separadas por comas)",
+    "required": false,
+    "default": "suma,media",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "density_map",
+  "description": "Mapa de densidad (p. ej. densidad de población = habitantes / km²) de una capa de polígonos: calcula el área elipsoidal, crea el campo 'densidad' y aplica simbología graduada (Jenks, 5 clases).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con la cantidad (p. ej. POB)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de clases",
+    "required": false,
+    "default": 5,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "jenks | cuantiles | intervalos iguales",
+    "required": false,
+    "default": "jenks",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "bivariate_map",
+  "description": "Mapa bivariado (coroplético 3 × 3) que cruza dos variables de una capa de polígonos, p. ej. población y densidad: divide cada una en terciles (bajo, medio, alto) y combina los colores (paleta de Stevens). field2 'densidad' calcula la densidad de field1 por km². Crea el campo 'bivariado'.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field1",
+    "type": "string",
+    "description": "primera variable (campo o expresión)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field2",
+    "type": "string",
+    "description": "segunda variable (campo, expresión o 'densidad')",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "multivariate_map",
+  "description": "Mapa multivariado de una capa de polígonos con varias variables: 'indice' combina las variables estandarizadas (puntaje z promedio; las de invert restan) en un índice graduado; 'graficos' dibuja un gráfico de pastel por polígono con las variables.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "variables (campos numéricos)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "indice | graficos",
+    "required": false,
+    "default": "indice",
+    "enum": null
+   },
+   {
+    "name": "invert",
+    "type": "array",
+    "description": "variables donde un valor alto es 'peor' (restan en el índice)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_atlas",
+  "description": "Atlas cartográfico: un mapa por cada entidad de una capa (p. ej. cada municipio) con título del nombre, leyenda, escala y norte. Usa el layout indicado o crea uno tamaño carta. Con export=true exporta un PDF por entidad (o uno solo con todas las páginas si single_pdf=true) a 300 dpi.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de cobertura (una página por entidad)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con el nombre de cada página",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout a usar (vacío = crear uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "export",
+    "type": "boolean",
+    "description": "exportar los PDF",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida de los PDF",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "filter",
+    "type": "string",
+    "description": "expresión para limitar las páginas",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "load_folder",
+  "description": "Carga todas las capas de una carpeta (shp, gpkg con todas sus capas, geojson, kml, tif, img, asc…) en un grupo con el nombre de la carpeta. recursive incluye subcarpetas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "recursive",
+    "type": "boolean",
+    "description": "incluir subcarpetas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "types",
+    "type": "string",
+    "description": "todas | vectoriales | raster",
+    "required": false,
+    "default": "todas",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "batch_process",
+  "description": "Aplica una operación a VARIAS capas de una vez (por defecto todas las vectoriales del proyecto): buffer (distance), reproject (crs, p. ej. EPSG:32614; también rásters), export (a un GeoPackage o a una carpeta en shp/geojson/gpkg), areas (campo de área en ha), fix (reparar geometrías) o check (revisar geometrías inválidas). Los resultados nuevos quedan en un grupo.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "operation",
+    "type": "string",
+    "description": "buffer | reproject | export | areas | fix | check",
+    "required": true,
+    "default": null,
+    "enum": [
+     "buffer",
+     "reproject",
+     "export",
+     "areas",
+     "fix",
+     "check"
+    ]
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas (vacío o 'todas' = todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "distance",
+    "type": "number",
+    "description": "distancia del buffer (unidades de la capa; si está en grados se reproyecta a UTM)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC destino de reproject",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "GeoPackage o carpeta de salida de export",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "gpkg | shp | geojson para export",
+    "required": false,
+    "default": "gpkg",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "write_pyqgis_script",
+  "description": "Escribe un script de PyQGIS comentado, listo para la Consola de Python de QGIS, para automatizar una tarea: cargar todas las capas de una carpeta, buffers en lote, calcular áreas de todos los polígonos, reproyectar todas las capas, exportar todo a GeoPackage, buscar errores de geometría, PDF por entidad (atlas) o un análisis encadenado. Lo guarda en un .py y lo muestra.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "task",
+    "type": "string",
+    "description": "qué debe hacer el script",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de datos o de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "distance",
+    "type": "number",
+    "description": "distancia (buffers)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC destino",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas que usa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "import_to_postgis",
+  "description": "Importa una capa (shp, gpkg o del proyecto) a una base PostgreSQL/PostGIS de una conexión guardada en QGIS, con índice espacial, y la carga desde la base para verificarla.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa a importar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "connection",
+    "type": "string",
+    "description": "conexión de PostgreSQL (vacío = la única)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "schema",
+    "type": "string",
+    "description": "esquema",
+    "required": false,
+    "default": "public",
+    "enum": null
+   },
+   {
+    "name": "table",
+    "type": "string",
+    "description": "nombre de la tabla (vacío = el de la capa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "overwrite",
+    "type": "boolean",
+    "description": "reemplazar si existe",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "run_postgis_sql",
+  "description": "Ejecuta SQL en una base PostgreSQL/PostGIS de una conexión guardada: CREATE TABLE con geometría, CREATE INDEX … USING GIST, UPDATE, ALTER, consultas con ST_Intersects, ST_Area, ST_Buffer, ST_IsValid, ST_MakeValid… Si es un SELECT con geometría, lo carga como capa; si no, da las primeras filas o cuántas cambiaron. Siempre pide confirmación antes de modificar la base.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "sql",
+    "type": "string",
+    "description": "sentencia SQL",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "connection",
+    "type": "string",
+    "description": "conexión (vacío = la única)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa si el resultado tiene geometría",
+    "required": false,
+    "default": null,
     "enum": null
    }
   ]

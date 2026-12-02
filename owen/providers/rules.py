@@ -425,6 +425,10 @@ def parse_intent(text, context=None):
     n = re.sub(r"[,;]?\s*\b(?:por favor|porfa|porfis|plis|please|gracias|muchas gracias)\b[,;]?", " ", n)
     n = re.sub(r"^(?:oye|hola|hey)\b[,\s]*", "", n.strip())
     n = re.sub(r"[,;\s]+$", "", " ".join(n.split()))
+    from ..core.concepts import match as _concept
+    concept = _concept(text)
+    if concept:
+        return "concept", {"message": concept}
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename
@@ -643,6 +647,8 @@ class RulesProvider(ModelProvider):
                                                                "output_name": g["label"]}}])
         if intent == "ask_info":
             return _dump("ask", g["message"])
+        if intent == "concept":
+            return _dump("answer", g["message"])
         if intent == "select_location":
             return _dump("tools", "Selecciono por ubicación.", [{"tool": "select_by_location", "args": dict(g)}])
         if intent == "export_layer":

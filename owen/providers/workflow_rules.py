@@ -81,7 +81,9 @@ def _geo_intent(text, n, context=None):
 
 
 def workflow_intent(text, n, context):
-    interp = interpolation_intent(text, n, context) or cut_intent(text, n, context) or \
+    from .course_rules import course_intent
+    interp = course_intent(text, n, context) or interpolation_intent(text, n, context) or \
+        cut_intent(text, n, context) or \
         clip_one_intent(text, n, context) or \
         compare_filter_intent(text, n, context) or raster_stats_intent(text, n, context) or \
         label_style_intent(text, n, context) or world_map_intent(text, n) or topology_intent(text, n, context) or \

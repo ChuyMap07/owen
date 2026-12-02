@@ -1323,8 +1323,65 @@ def structure_lines(drawings, geo, page=None):
     return out
 
 
+def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200, margin=8):
+    """Renderiza el marco del mapa de la página y lo guarda como GeoTIFF georreferenciado con la misma afín que
+    los vectores (página -> UTM de la carta), ya en el SRC de salida. -> ruta del GeoTIFF o None."""
+    import os
+    import pymupdf as fitz
+    from osgeo import gdal, osr
+    import numpy as np
+    x0, y0, x1, y1 = geo["frame"]
+    x0, y0 = max(page.rect.x0, x0 - margin), max(page.rect.y0, y0 - margin)
+    x1, y1 = min(page.rect.x1, x1 + margin), min(page.rect.y1, y1 + margin)
+    s = dpi / 72.0
+    # Que el ráster no pase de ~12 000 px por lado (memoria en equipos de 8 GB).
+    s = min(s, 12000.0 / max(1.0, (x1 - x0)), 12000.0 / max(1.0, (y1 - y0)))
+    pm = page.get_pixmap(matrix=fitz.Matrix(s, s), clip=fitz.Rect(x0, y0, x1, y1), alpha=False)
+    arr = np.frombuffer(pm.samples, dtype=np.uint8).reshape(pm.height, pm.width, pm.n)
+    a, b, c, d, e, f = geo["T"]
+    # píxel (col, fila) -> página (x0 + col/s, y0 + fila/s) -> UTM con T
+    gt = [a * x0 + b * y0 + c, a / s, b / s, d * x0 + e * y0 + f, d / s, e / s]
+    if shift:
+        gt[0] += shift[0]
+        gt[3] += shift[1]
+    sr = osr.SpatialReference()
+    sr.ImportFromEPSG(epsg_out if shift else epsg_src)
+    reproject = bool(epsg_out and epsg_out != epsg_src and not shift)
+    tmp = out_tif + (".tmp.tif" if reproject else "")
+    for q in (out_tif, tmp):
+        if os.path.exists(q):
+            os.remove(q)
+    drv = gdal.GetDriverByName("GTiff")
+    ds = drv.Create(tmp, pm.width, pm.height, 3, gdal.GDT_Byte,
+                    ["COMPRESS=DEFLATE", "TILED=YES", "PHOTOMETRIC=RGB"] + ([] if reproject else ["BIGTIFF=IF_SAFER"]))
+    ds.SetGeoTransform(gt)
+    ds.SetProjection(sr.ExportToWkt())
+    for i in range(3):
+        ds.GetRasterBand(i + 1).WriteArray(arr[:, :, i])
+    ds.FlushCache()
+    ds = None
+    if reproject:
+        dst = osr.SpatialReference()
+        dst.ImportFromEPSG(epsg_out)
+        w = gdal.Warp(out_tif, tmp, dstSRS=dst.ExportToWkt(), resampleAlg="bilinear",
+                      creationOptions=["COMPRESS=DEFLATE", "TILED=YES", "PHOTOMETRIC=RGB"], dstAlpha=True)
+        w = None
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    try:
+        gdal.SetConfigOption("COMPRESS_OVERVIEW", "DEFLATE")
+        ov = gdal.Open(out_tif, gdal.GA_Update)
+        ov.BuildOverviews("AVERAGE", [2, 4, 8, 16])
+        ov = None
+    except Exception:
+        pass
+    return out_tif
+
+
 def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, merge=True, progress=None,
-               canceled=None, ocr=True, structures=True):
+               canceled=None, ocr=True, structures=True, background=True):
     """Carta en PDF vectorial -> GeoPackage con la capa 'unidades' (clave, descripción, edad, color).
 
     target: SRC de salida (ITRF2008 = el oficial actual de México, NAD27, WGS84… u «original»).
@@ -1511,6 +1568,13 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
     ds = None
+    raster = None
+    if background:
+        say(95, "Guardando la carta de fondo georreferenciada")
+        try:
+            raster = page_raster(page, geo, os.path.splitext(out_path)[0] + "_carta.tif", epsg_src, epsg_out, shift)
+        except Exception as e:  # el fondo es un extra: no tumba la importación
+            notes.append("No pude guardar la carta de fondo (%s)." % e)
     src_count = Counter(u[5] for u in units)
     return {
         "path": out_path, "layer": "unidades", "n": len(units), "codes": len({u[1] for u in units}),
@@ -1525,5 +1589,5 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "structures": dict(Counter((k, bool(i)) for k, i, _g, _s in lines)),
         "structures_by_label": sum(1 for _k, _i, _g, s in lines if s == "rotulo"),
         "fractures": sum(1 for k, _i, _g, _s in lines if k == "fractura"),
-        "structures_layer": "estructuras" if lines else None,
+        "structures_layer": "estructuras" if lines else None, "raster": raster,
     }
