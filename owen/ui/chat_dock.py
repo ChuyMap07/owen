@@ -229,6 +229,8 @@ class ChatDock(QDockWidget):
 
         set_layer_name_resolver(_layer_name)
         self.refresh_status()
+        self._warm_started = False
+        QTimer.singleShot(2500, self._prewarm)
 
     def _tools_text(self, request, context=None):
         from ..core.router import tools_text
@@ -533,6 +535,40 @@ class ChatDock(QDockWidget):
         ctx = getattr(model, "ctx", None) or getattr(model, "num_ctx", None)
         self.agent.budget_chars = budget_for(ctx, getattr(model, "max_tokens", 700)) if ctx else budget_for(8192)
 
+    def _prewarm(self):
+        """Arranca el modelo en segundo plano al abrir QGIS, para que la primera pregunta no espere a que lea
+        todas sus instrucciones. Sin bloquear la interfaz; si algo falla, se intenta normalmente al preguntar."""
+        if self._warm_started or self.layout_target is not None:
+            return
+        from ..providers.llamacpp import LlamaCppProvider
+        model = getattr(self.provider, "model", None)
+        if not isinstance(model, LlamaCppProvider) or not settings.prewarm_enabled():
+            return
+        try:
+            if not self.provider.model_ready():
+                return
+            saved = list(self.agent.messages)
+            self.agent.messages = [{"role": "user", "content": "hola"}]
+            try:
+                self._configure_turn()
+                messages = self.agent.build_request(self.tools.project_context(), "")
+            finally:
+                self.agent.messages = saved
+        except Exception as exc:  # noqa: BLE001
+            _log("No se pudo preparar el precalentado: %s" % exc)
+            return
+        self._warm_started = True
+        import threading
+
+        def run():
+            t0 = time.time()
+            try:
+                n = model.prewarm(messages)
+                _log("Modelo listo en %.0f s (%d palabras nuevas leídas)." % (time.time() - t0, n or 0))
+            except Exception as exc:  # noqa: BLE001
+                _log("Precalentado del modelo omitido: %s" % exc)
+        threading.Thread(target=run, name="owen-prewarm", daemon=True).start()
+
     def reload_provider(self):
         try:
             self.provider.shutdown()
@@ -541,6 +577,8 @@ class ChatDock(QDockWidget):
         self.provider = settings.make_provider()
         self._apply_budget()
         self.refresh_status()
+        self._warm_started = False
+        QTimer.singleShot(500, self._prewarm)
 
     def new_conversation(self):
         if self._exec is not None:

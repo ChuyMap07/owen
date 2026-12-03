@@ -126,16 +126,69 @@ def collect_actions():
             if act.isSeparator():
                 continue
             text = _clean(act.text()) or _clean(act.toolTip())
-            if act.menu() is not None:
-                walk(act.menu(), [title, text])
+            menu = act.menu() or _button_menu(tb, act)
+            if menu is not None:
+                walk(menu, [title, text or title])
             elif text:
                 add(act, [title, text], "barra")
     return out
 
 
+def _button_menu(toolbar, act):
+    """Menú de un botón desplegable puesto en la barra con addWidget (p. ej. Índices INEGI): su acción no tiene
+    menu(), pero el QToolButton sí. Sin esto, las opciones de esos complementos no se encontraban."""
+    try:
+        from qgis.PyQt.QtWidgets import QToolButton
+        w = toolbar.widgetForAction(act)
+        if isinstance(w, QToolButton) and w.menu() is not None:
+            return w.menu()
+        if w is not None:
+            for b in w.findChildren(QToolButton):
+                if b.menu() is not None:
+                    return b.menu()
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+_VERBS = re.compile(r"^(?:cargar?|carga|abrir?|abre|agregar?|agrega|anadir|anade|anade|mostrar?|muestra|ejecutar?|"
+                    r"ejecuta|lanzar?|lanza|load|open|add|show|run|carregar|abrir|adicionar|charger|ouvrir|"
+                    r"ajouter)\s+(?:el |la |los |las |the |o |a |os |as |le |les |l )?(?:capa |layer |couche )?(?:de )?")
+
+
+def plugin_actions(plugin, actions=None):
+    """Entradas de menú del complemento `plugin` (por nombre visible o clave, tolerante a faltas)."""
+    actions = collect_actions() if actions is None else actions
+    p = normalize(plugin)
+    p = re.sub(r"^(?:el |la )?(?:complemento|plugin)s? (?:de |del )?", "", p).strip()
+    if not p:
+        return []
+    out = [a for a in actions if a["complemento"] and (p in normalize(a["complemento"]) or
+                                                      similarity(p, a["complemento"]) > 0.8)]
+    return out
+
+
+def _is_generic_open(action, plugin):
+    a = normalize(action or "")
+    a = re.sub(r"^(?:abrir?|abre|lanzar?|lanza|iniciar?|inicia|open|launch|start|ouvrir)\s*", "", a)
+    a = re.sub(r"^(?:el |la |the |o |le )?(?:complemento|plugin)?\s*(?:de |del |of )?", "", a).strip()
+    p = normalize(plugin or "")
+    return not a or a in p or p in a
+
+
 def find_action(query, actions=None):
     """La acción que mejor coincide con `query` (ruta completa o parte de ella): (acción, puntuación)."""
     actions = collect_actions() if actions is None else actions
+    best, score = _find_action(query, actions)
+    stripped = _VERBS.sub("", normalize(query)).strip()
+    if score < 0.9 and stripped and stripped != normalize(query):   # «cargar zonas utm» → «zonas utm»
+        b2, s2 = _find_action(stripped, actions)
+        if s2 > score:
+            best, score = b2, s2
+    return best, score
+
+
+def _find_action(query, actions):
     q = normalize(query).replace(">", "›")
     best, score = None, 0.0
     for a in actions:
@@ -546,11 +599,29 @@ def register(qtools):
               "Lanza una entrada de menú o botón de QGIS o de CUALQUIER complemento instalado (abre su ventana o "
               "ejecuta su acción), por su ruta o su nombre. Úsala para complementos que no tienen herramienta "
               "propia en Owen. Después, read_open_window lee la ventana que se abrió.",
-              [Param("action", "string", "ruta del menú (p. ej. «Web › QuickMapServices › Settings») o nombre")],
-              risk=RISK_EDIT, aliases={"ruta": "action", "name": "action", "menu": "action", "path": "action"})
-    def run_app_action(action):
+              [Param("action", "string", "ruta del menú (p. ej. «Web › QuickMapServices › Settings») o nombre"),
+               Param("plugin", "string", "complemento donde buscar la opción (opcional)", required=False)],
+              risk=RISK_EDIT, aliases={"ruta": "action", "name": "action", "menu": "action", "path": "action",
+                                       "opcion": "action", "complemento": "plugin", "accion": "action"})
+    def run_app_action(action, plugin=None):
         from qgis.PyQt.QtCore import QTimer
         acts = collect_actions()
+        if plugin:
+            mine = plugin_actions(plugin, acts)
+            if mine:
+                if _is_generic_open(action, plugin):
+                    name = normalize(mine[0]["complemento"])
+                    opts = list(dict.fromkeys(a["texto"] for a in mine if normalize(a["texto"]) != name))
+                    mine = [{"texto": t, "complemento": mine[0]["complemento"]} for t in opts] or mine
+                    # «Abrir el complemento»: no hace falta lanzar nada (abriría sólo su menú); las opciones
+                    # se lanzan en el paso siguiente.
+                    return {"message": "El complemento %s está listo. Opciones: %s." % (
+                        mine[0]["complemento"], "; ".join(a["texto"] for a in mine[:12])),
+                        "complemento": mine[0]["complemento"], "opciones": [a["texto"] for a in mine[:30]]}
+                cand, sc = find_action(action, mine)
+                if cand is not None and sc >= 0.6:
+                    acts = [cand]
+                    action = cand["ruta"]
         found, score = find_action(action, acts)
         if found is None or score < 0.72:
             close = sorted(acts, key=lambda a: -similarity(action, a["texto"]))[:5]

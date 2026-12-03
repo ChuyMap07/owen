@@ -29,6 +29,55 @@ _COMMON = [(r"\bbu?f+er\b|area de influencia", "native:buffer", "Buffer"),
            (r"\bpoligonizar|raster a vector", "gdal:polygonize", "Poligonizar")]
 _LAUNCH = re.compile(r"^(?:abre|abreme|abrir|lanza|inicia|ejecuta|arranca)\s+(?:el |la |los )?(?:complemento |plugin |"
                      r"menu (?:de )?|ventana (?:de |del )?)?(?P<what>[^,.;]{3,60})$")
+# «desde el complemento de índices, carga las zonas utm» / «carga las zonas utm con el complemento índices»
+_PLUG_WORD = r"(?:el |la |the |o |le )?(?:complemento|plugin|extension)s? (?:de |del |of |d )?"
+_VIA_PLUGIN = re.compile(r"^(?:desde|con|en|usando|mediante|from|with|using|in|com|avec|depuis|dans) " + _PLUG_WORD +
+                         r"(?P<rest>[^.;]{5,120})$")
+_VIA_PLUGIN_END = re.compile(r"^(?P<what>[^,.;]{3,80}?)\s*,?\s+(?:desde|con|en|usando|mediante|del|from|with|"
+                             r"using|in|com|avec|depuis|dans|du) " + _PLUG_WORD + r"(?P<plugin>[^,.;]{2,40})$")
+_JOIN = re.compile(r"^(?:,|:|y|and|et|e)\s+")
+
+
+def _plugin_splits(n):
+    m = _VIA_PLUGIN.search(n)
+    if m:
+        rest = m.group("rest").strip().replace(":", ",", 1)
+        if "," in rest:
+            a, b = rest.split(",", 1)
+            yield a.strip(), _JOIN.sub("", b.strip())
+        else:
+            words = rest.split()
+            for k in range(1, min(4, len(words) - 1) + 1):   # «indices inegi carga …»: el nombre puede tener varias palabras
+                yield " ".join(words[:k]), _JOIN.sub("", " ".join(words[k:]))
+    m = _VIA_PLUGIN_END.search(n)
+    if m:
+        yield m.group("plugin").strip(), m.group("what").strip()
+
+
+def plugin_option_intent(text, n, context):
+    """Una opción concreta de un complemento cualquiera, nombrando el complemento en la frase."""
+    if not _VIA_PLUGIN.search(n) and not _VIA_PLUGIN_END.search(n):
+        return None
+    try:
+        from ..tools import app_tools
+        acts = app_tools.collect_actions()
+    except Exception:  # noqa: BLE001 - fuera de QGIS
+        return None
+    best = None
+    for plugin, what in _plugin_splits(n):
+        mine = app_tools.plugin_actions(plugin, acts)
+        if not mine or not what:
+            continue
+        act, score = app_tools.find_action(what, mine)
+        if act is not None and (best is None or score > best[1]):
+            best = (act, score)
+    if best is None or best[1] < 0.75 or not best[0]["activa"]:
+        return None
+    act = best[0]
+    return _plan("Abro «%s» del complemento %s." % (act["texto"], act["complemento"]),
+                 [{"tool": "run_app_action", "args": {"action": act["ruta"]}}])
+
+
 _NEXT = re.compile(r"\bque (?:sigue|hago (?:despues|ahora)|mas (?:puedo|podria) hacer)\b|\bsiguiente paso\b")
 
 
@@ -82,6 +131,9 @@ def _geo_intent(text, n, context=None):
 
 def workflow_intent(text, n, context):
     from .course_rules import course_intent
+    via = plugin_option_intent(text, n, context)
+    if via:
+        return via
     interp = course_intent(text, n, context) or interpolation_intent(text, n, context) or \
         cut_intent(text, n, context) or \
         clip_one_intent(text, n, context) or \

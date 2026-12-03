@@ -310,7 +310,24 @@ def category_scores(request):
 def categories_for(request):
     scores = category_scores(request)
     found = sorted(scores, key=lambda c: -scores[c])
+    if found:
+        top = scores[found[0]]
+        # Una palabra suelta no arrastra una categoría entera cuando otra domina claramente («calcula el NDVI de
+        # la imagen» no necesita las 24 herramientas de layout por la palabra «imagen»). Siguen en el índice.
+        if top >= 6:
+            found = [c for c in found if scores[c] > 1 or scores[c] * 5 > top]
     return found or list(DEFAULT_CATEGORIES)
+
+
+def _canonical(names):
+    """Orden fijo (el de CATEGORIES), sin importar el puntaje: así dos peticiones distintas comparten trozos
+    idénticos del prompt y el motor reaprovecha lo ya leído en vez de volver a leerlo todo."""
+    pos = {}
+    for i, (cat, members) in enumerate(CATEGORIES.items()):
+        for j, nm in enumerate(members):
+            pos.setdefault(nm, (i, j))
+    tail = (len(CATEGORIES) + 1, 0)
+    return sorted(names, key=lambda n: (n == "run_pyqgis",) + pos.get(n, tail))
 
 
 def select_tools(request, available, code_enabled=False, designer=False, wide=False):
@@ -345,9 +362,15 @@ def tools_text(registry, request, code_enabled=False, context=None, available=No
     names = registry.names() if available is None else [n for n in registry.names() if n in set(available)]
     if available is not None and len(names) <= 14:   # modos con pocas herramientas: todas en detalle
         return registry.describe_some(names)
-    chosen, rest = select_tools(request, names, code_enabled, designer=in_designer(context), wide=wide)
-    text = registry.describe_some(chosen)
-    if rest:
-        text += ("\nOTRAS HERRAMIENTAS (pide sus parámetros con describe_tools antes de usarlas): "
-                 + ", ".join(rest))
-    return text
+    designer = in_designer(context)
+    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide)
+    if not designer:              # en el diseñador las de layout van primero a propósito
+        chosen = _canonical(chosen)
+    if not rest:
+        return registry.describe_some(chosen)
+    # Primero lo que casi no cambia entre preguntas (el índice completo, siempre igual, y las herramientas
+    # base); al final lo que depende de la petición. El motor reaprovecha la parte fija ya leída y sólo lee
+    # lo nuevo: varios segundos menos por pregunta en CPU.
+    return ("ÍNDICE DE TODAS (si una no aparece detallada abajo, pide sus parámetros con describe_tools antes "
+            "de usarla): " + ", ".join(names) + "\n\nDETALLADAS PARA ESTA PETICIÓN:\n"
+            + registry.describe_some(chosen))

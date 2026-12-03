@@ -143,6 +143,11 @@ def code_enabled():
     return True   # siempre activo: Owen puede escribir PyQGIS cuando no hay herramienta para algo
 
 
+def prewarm_enabled():
+    """Arrancar el modelo en segundo plano al abrir QGIS (más rápido al preguntar; usa ~2 GB de RAM)."""
+    return str(get("prewarm", "true")).lower() == "true"
+
+
 def first_run_done():
     return str(get("first_run_done", "false")).lower() == "true"
 

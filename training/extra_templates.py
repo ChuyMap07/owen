@@ -1082,6 +1082,53 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             title, "; ".join(done), buttons[0]))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    # Complementos cuyas opciones son entradas directas de un menú desplegable (p. ej. Índices INEGI): «desde el
+    # complemento X, carga Y» = listar las opciones de ESE complemento y lanzar la que pide (sin «abrir» antes).
+    OPTION_APPS = [
+        {"name": "Índices INEGI", "menu": "Indices INEGI › Indices INEGI", "asks": ["indices", "índices inegi",
+                                                                                  "indices inegi"],
+         "options": [("Zonas UTM Mexico", ["las zonas utm", "las zonas UTM de México", "zonas utm"]),
+                     ("Municipios de Mexico", ["los municipios", "los municipios de méxico"]),
+                     ("Estados de Mexico", ["los estados", "la división estatal"]),
+                     ("Indice de Cartas 1:50,000 - cartas en ITRF", ["el índice de cartas 1:50,000 en ITRF",
+                                                                      "el índice 50k en itrf"]),
+                     ("Indice de Cartas 1:250,000 - cartas en NAD27", ["el índice de cartas 1:250,000 en NAD27"]),
+                     ("Provincias Fisiograficas 1:1,000,000", ["las provincias fisiográficas"]),
+                     ("Unidades Climaticas 1:1,000,000", ["las unidades climáticas", "los climas"]),
+                     ("Indice Path/Row Landsat (WRS-2)", ["el índice path/row de landsat", "las escenas WRS-2"])]},
+        {"name": "Capas Base MX", "menu": "Capas Base MX", "asks": ["capas base mx", "capas base"],
+         "options": [("Red hidrográfica", ["la red hidrográfica", "los ríos"]),
+                     ("Localidades urbanas", ["las localidades urbanas", "las localidades"]),
+                     ("Carreteras federales", ["las carreteras", "las carreteras federales"])]},
+        {"name": "Geo Catálogos", "menu": "Web › Geo Catálogos", "asks": ["geo catalogos", "geocatálogos"],
+         "options": [("Áreas naturales protegidas", ["las áreas naturales protegidas", "las ANP"]),
+                     ("Regiones hidrológicas", ["las regiones hidrológicas"]),
+                     ("Cuencas hidrológicas", ["las cuencas hidrológicas", "las cuencas"])]},
+    ]
+
+    def t_plugin_option(rng):
+        app = rng.choice(OPTION_APPS)
+        proj = Project(rng, kinds=["estados", "municipios"])
+        conv = Conv(proj, "course_plugin_option", rng)
+        label, says = rng.choice(app["options"])
+        ask = rng.choice(app["asks"])
+        verb = rng.choice(["carga", "cárgame", "agrega", "pon", "abre", "añade"])
+        text = rng.choice(["desde el complemento de {a}, {v} {o}", "con el complemento {a} {v} {o}",
+                           "{v} {o} desde el complemento de {a}", "{v} {o} con el plugin {a}",
+                           "usa el complemento {a} para cargar {o}"])
+        conv.user(vary(text.format(a=ask, v=verb, o=rng.choice(says)), rng))
+        actions = [{"ruta": "%s › %s" % (app["menu"], o), "complemento": app["name"], "atajo": None,
+                    "activa": True} for o, _ in app["options"]]
+        path = "%s › %s" % (app["menu"], label)
+        act(conv, "Busco las opciones de %s." % app["name"], [{"tool": "list_app_actions",
+                                                              "args": {"plugin": ask}}])
+        conv.results(("list_app_actions", True, {"message": "%d entrada(s)." % len(actions), "acciones": actions}))
+        act(conv, "Cargo «%s»." % label, [{"tool": "run_app_action", "args": {"action": path}}])
+        conv.results(("run_app_action", True, {"message": "Lancé «%s» (complemento %s)." % (path, app["name"]),
+                                                "ruta": path, "complemento": app["name"]}))
+        conv.assistant("answer", "Listo: cargué «%s» con el complemento %s." % (label, app["name"]))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

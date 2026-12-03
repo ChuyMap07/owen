@@ -30,6 +30,16 @@ def _opener():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}))  # siempre local
 
 
+def _fast_args():
+    """Lectura de instrucciones más rápida: todos los hilos del procesador para leer el prompt (-tb), y
+    reaprovechar trozos ya leídos aunque cambie lo de en medio (--cache-reuse). La caché de prompts en RAM
+    se limita a 1 GB (por defecto llama-server permite 8 GB, demasiado en equipos de 8 GB de RAM)."""
+    return ["-tb", str(max(cpu_threads(), os.cpu_count() or 1)), "--cache-reuse", "256", "--cache-ram", "1024"]
+
+
+FAST_ARGS = _fast_args()
+
+
 class LlamaServer:
     """Proceso llama-server compartido (uno por sesión de QGIS)."""
 
@@ -39,6 +49,8 @@ class LlamaServer:
         self.port = None
         self._lock = threading.Lock()
         self.log_path = None
+        self.cache_dir = None
+        self.restored = None
 
     def running(self):
         return self._proc is not None and self._proc.poll() is None
@@ -62,7 +74,10 @@ class LlamaServer:
                                                  "-c", str(ctx), "-t", str(cpu_threads()), "--no-webui",
                                                  "--parallel", "1"]
             if not (mmproj or hf):
-                args += ["--reasoning-budget", "0"]
+                args += ["--reasoning-budget", "0"] + FAST_ARGS
+                self.cache_dir = os.path.join(log_dir, "kv")
+                os.makedirs(self.cache_dir, exist_ok=True)
+                args += ["--slot-save-path", self.cache_dir]
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             log = open(self.log_path, "w", encoding="utf-8", errors="replace")
             full_env = dict(os.environ)
@@ -189,6 +204,53 @@ class LlamaCppProvider(ModelProvider):
             raise ProviderError("Se perdió la conexión con el motor local: %s" % exc)
         content = data["choices"][0]["message"].get("content") or ""
         return _THINK.sub("", content).strip()
+
+    # ---------------------------------------------------------------- precalentado
+    def _cache_name(self):
+        base = os.path.basename(self.installer.model_path(self.model_id) or self.model_id)
+        return re.sub(r"[^A-Za-z0-9_.-]", "_", base) + ".prefijo.bin"
+
+    def _slot(self, port, action, name):
+        req = urllib.request.Request("http://127.0.0.1:%d/slots/0?action=%s" % (port, action),
+                                     data=json.dumps({"filename": name}).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        with _opener().open(req, timeout=120) as resp:
+            return json.loads(resp.read().decode("utf-8") or "{}")
+
+    def prewarm(self, messages):
+        """Arranca el motor y deja leídas las instrucciones fijas de Owen antes de la primera pregunta.
+
+        La primera vez las lee (≈1 min en CPU) y guarda el resultado en disco; en las siguientes sesiones de
+        QGIS sólo lo recupera (unos segundos). Se llama en segundo plano: si falla, no pasa nada."""
+        port = SERVER.ensure(self.installer.server_path(), self.installer.model_path(self.model_id),
+                             self.ctx, self.log_dir)
+        name = self._cache_name()
+        path = os.path.join(SERVER.cache_dir or "", name)
+        if SERVER.cache_dir and os.path.exists(path) and SERVER.restored != (port, name):
+            SERVER.restored = (port, name)       # una sola vez por arranque del motor
+            try:
+                self._slot(port, "restore", name)
+            except Exception:  # noqa: BLE001 - archivo viejo o de otra versión del motor: se rehace
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+        if not messages:            # sólo arrancar y recuperar lo guardado
+            return 0
+        payload = {"messages": messages, "max_tokens": 1, "temperature": 0.1,
+                   "chat_template_kwargs": {"enable_thinking": False}}
+        req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
+                                     data=json.dumps(payload).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        with _opener().open(req, timeout=600) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        new = (data.get("timings") or {}).get("prompt_n", 0)
+        if SERVER.cache_dir and (new > 64 or not os.path.exists(path)):
+            try:
+                self._slot(port, "save", name)
+            except Exception:  # noqa: BLE001
+                pass
+        return new
 
     def shutdown(self):
         SERVER.stop()

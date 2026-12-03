@@ -130,6 +130,7 @@ class OwenPlugin:
         try:
             from qgis.PyQt.QtCore import QTimer
             QTimer.singleShot(20000, self._check_model_update)
+            QTimer.singleShot(5000, self._prewarm_engine)
         except Exception:  # noqa: BLE001
             pass
         # Asistente de errores: botón «Preguntar a Owen» cuando falla un geoproceso o un script.
@@ -139,6 +140,30 @@ class OwenPlugin:
             self.error_watcher = ErrorWatcher(self.iface, self.ask_about_error, self.iface.mainWindow())
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             self.error_watcher = None
+
+    def _prewarm_engine(self):
+        """Al abrir QGIS: arranca el motor del modelo en segundo plano y recupera de disco lo que ya había leído
+        de sus instrucciones, para que la primera pregunta no tarde. El panel completa el resto al abrirse."""
+        try:
+            if not settings.prewarm_enabled() or settings.mode() != settings.MODE_LOCAL:
+                return
+            if self.main is not None and self.main.dock is not None:
+                return                      # el panel ya se encarga
+            provider = settings.make_provider()
+            model = getattr(provider, "model", None)
+            from .providers.llamacpp import LlamaCppProvider
+            if not isinstance(model, LlamaCppProvider) or not model.status()[0]:
+                return
+        except Exception:  # noqa: BLE001
+            return
+        import threading
+
+        def run():
+            try:
+                model.prewarm(None)
+            except Exception:  # noqa: BLE001 - se intentará al preguntar
+                pass
+        threading.Thread(target=run, name="owen-engine", daemon=True).start()
 
     def _check_model_update(self):
         import time

@@ -148,6 +148,14 @@ class Tool:
             raise ToolError("Los argumentos de '%s' deben ser un objeto." % self.name)
         known = {p.name for p in self.params}
         args = dict(args)
+        # El modelo a veces anida los argumentos: {"action": …, "parameters": {"complemento": …}}. Si la
+        # herramienta no tiene un parámetro con ese nombre, se aplanan (sin pisar lo que ya venía arriba).
+        for wrap in ("parameters", "params", "parametros", "args", "arguments"):
+            inner = args.get(wrap)
+            if wrap not in known and isinstance(inner, dict):
+                del args[wrap]
+                for k, v in inner.items():
+                    args.setdefault(k, v)
         for alias, real in list(self.aliases.items()) + list(GLOBAL_ALIASES.items()):
             if alias in args and alias not in known and real in known and real not in args:
                 args[real] = args.pop(alias)
