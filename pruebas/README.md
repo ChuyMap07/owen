@@ -11,6 +11,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/cov.py` | 80 frases del curso de Chuy (`bateria.py`, lista B). Cada una se resuelve por REGLA o se manda al MODELO. Las preguntas de concepto (lista Q) se marcan como curadas o no. | reglas 79, modelo 1 |
 | `python3 pruebas/cov_ml.py` | Las mismas tareas en en/pt/fr (`bateria_ml.py`). Revisa que la traducción y las reglas lleguen a la herramienta esperada. | OK 237, BAD 0 |
 | `PYTHONPATH=. python3 pruebas/ml_t.py` | Batería multilingüe más antigua, de 84 casos de reglas generales. | OK 83, BAD 1 (`add_world_map` estados, conocido) |
+| `python3 pruebas/plugin_ml.py` | «Desde el complemento X, carga Y» en es/en/pt/fr con el menú de Índices INEGI simulado: cada frase debe llegar a `run_app_action` con la opción correcta. | 11/11 (2.15.3) |
 
 `bateria.py` trae el contexto de proyecto simulado (`CTX`), que incluye mde, ríos, cuenca, localidades, municipios, Landsat 2015/2023, uso de suelo y otras capas. Si añades ejercicios nuevos del curso, agrégalos a `B` con la herramienta esperada y vuelve a correr las baterías. Ninguna debe empeorar.
 

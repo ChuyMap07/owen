@@ -11,6 +11,13 @@ from ..core.text import normalize
 # Orden: frases largas antes que palabras sueltas; los artículos se quitan primero.
 _EN = [
     (r"\b(?:add|insert|put|place) (?:a|the) map\b", "agrega un mapa"),
+    # complementos: «the Indices INEGI plugin» → «el complemento indices inegi» (opciones de complementos)
+    (r"\b(?:from|via|through) (?:the )?(?=(?:[\w-]+ ){1,2}(?:plugin|add-?on)\b)", "desde "),
+    (r"\b(?:the )?((?!(?:with|using|from|via|through|load|open|add|in|of)\b)[a-z0-9_-]+(?: (?!(?:with|using|from|"
+     r"via|through|load|open|add)\b)[a-z0-9_-]+)?) (?:plugin|add-?on)\b", r"el complemento \1"),
+    (r"\butm zones\b|\bzones utm\b", "zonas utm"), (r"\bclimate units\b|\bclimatic units\b", "unidades climaticas"),
+    (r"\bphysiographic (sub)?provinces\b", r"\1provincias fisiograficas"), (r"\bstates\b(?! of)", "estados"),
+    (r"\bmap sheets? index\b|\bsheet index\b|\bindex of (?:map )?sheets\b", "indice de cartas"),
     # artículos y frases hechas
     (r"\b(?:please|can you|could you|would you|i want you to|i want to|i need to|i would like to|let's|lets)\b", ""),
     (r"\b(?:the|a|an)\b", ""),
@@ -228,6 +235,11 @@ _EN = [
 
 # --------------------------------------------------------------------------------------------- portugués
 _PT = [
+    # complementos: «pelo complemento de índices» → «desde el complemento de indices»
+    (r"\b(?:pel[oa]|atraves d[oa]|por meio d[oa]|a partir d[oa]|d[oa]) ((?:complemento|plugin)\b|extensao\b(?! d[eoa]s?\b))",
+     r"desde el \1"),
+    (r"\bzonas utm\b", "zonas utm"), (r"\bunidades climaticas\b", "unidades climaticas"),
+    (r"\b(sub)?provincias fisiograficas\b", r"\1provincias fisiograficas"),
     (r"\b(?:por favor|voce pode|pode|quero que voce|eu quero|preciso)\b", ""),
     (r"\borientacao (?:das|de) (?:vertentes|encostas)\b", "orientacion de laderas"),
     (r"\bdensidade de drenagem\b", "densidad de drenaje"),
@@ -415,6 +427,14 @@ _PT = [
 
 # --------------------------------------------------------------------------------------------- francés
 _FR = [
+    # complementos: «depuis l'extension indices» → «desde el complemento indices»
+    (r"\b(?:depuis|a partir de|via|par|avec|en utilisant) (?:l'|le |la )?(?:extension|plugin|module)\b"
+     r"(?! de\b| du\b| des\b| d')", "desde el complemento"),
+    (r"\b(?:l'|le |la )?(?:extension|plugin)\b(?! de\b| du\b| des\b| d')(?= [\w-])", "el complemento"),
+    (r"\bzones utm\b", "zonas utm"), (r"\bunites climatiques\b", "unidades climaticas"),
+    (r"\bsous-?provinces physiographiques\b", "subprovincias fisiograficas"),
+    (r"\bprovinces physiographiques\b", "provincias fisiograficas"),
+    (r"\betats\b(?! du monde)", "estados"),
     (r"\b(?:s'il te plait|s'il vous plait|peux-tu|pouvez-vous|je veux que tu|je voudrais|j'ai besoin de)\b", ""),
     (r"\blocalites\b", "localidades"), (r"\blocalite\b", "localidad"), (r"\brivieres\b", "rios"),
     (r"\briviere\b", "rio"), (r"\broutes\b", "carreteras"),

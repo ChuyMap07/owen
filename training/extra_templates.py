@@ -14,7 +14,7 @@ import contextlib
 import json
 import re
 
-from owen.core import errors, help_kb, router
+from owen.core import errors, help_kb, i18n, router
 from owen.core.agent import _IMAGE_NOTE
 from owen.core.text import normalize
 from owen.tools.registry import Param, Tool
@@ -1106,27 +1106,54 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                      ("Cuencas hidrológicas", ["las cuencas hidrológicas", "las cuencas"])]},
     ]
 
+    PLUGIN_ASK = {
+        "es": ["desde el complemento de {a}, {v} {o}", "con el complemento {a} {v} {o}",
+               "{v} {o} desde el complemento de {a}", "{v} {o} con el plugin {a}",
+               "usa el complemento {a} para cargar {o}"],
+        "en": ["from the {a} plugin, load {o}", "load {o} with the {a} plugin", "using the {a} plugin, add {o}"],
+        "pt": ["pelo complemento {a}, carregue {o}", "carregue {o} com o plugin {a}",
+               "com o complemento {a}, adicione {o}"],
+        "fr": ["depuis l'extension {a}, charge {o}", "charge {o} avec le plugin {a}",
+               "avec l'extension {a}, ajoute {o}"]}
+    OPTION_WORDS = {   # cómo se nombra cada opción en otros idiomas
+        "Zonas UTM Mexico": {"en": "the UTM zones", "pt": "as zonas UTM", "fr": "les zones UTM"},
+        "Municipios de Mexico": {"en": "the municipalities", "pt": "os municípios", "fr": "les communes"},
+        "Estados de Mexico": {"en": "the states", "pt": "os estados", "fr": "les états"},
+        "Provincias Fisiograficas 1:1,000,000": {"en": "the physiographic provinces",
+                                                 "pt": "as províncias fisiográficas",
+                                                 "fr": "les provinces physiographiques"},
+        "Unidades Climaticas 1:1,000,000": {"en": "the climate units", "pt": "as unidades climáticas",
+                                            "fr": "les unités climatiques"}}
+
     def t_plugin_option(rng):
+        from course_templates import _pick_lang
         app = rng.choice(OPTION_APPS)
         proj = Project(rng, kinds=["estados", "municipios"])
         conv = Conv(proj, "course_plugin_option", rng)
         label, says = rng.choice(app["options"])
+        lang = _pick_lang(rng)
+        if lang != "es" and label not in OPTION_WORDS:
+            lang = "es"
+        conv.lang = lang
         ask = rng.choice(app["asks"])
-        verb = rng.choice(["carga", "cárgame", "agrega", "pon", "abre", "añade"])
-        text = rng.choice(["desde el complemento de {a}, {v} {o}", "con el complemento {a} {v} {o}",
-                           "{v} {o} desde el complemento de {a}", "{v} {o} con el plugin {a}",
-                           "usa el complemento {a} para cargar {o}"])
-        conv.user(vary(text.format(a=ask, v=verb, o=rng.choice(says)), rng))
+        if lang == "es":
+            verb = rng.choice(["carga", "cárgame", "agrega", "pon", "abre", "añade"])
+            conv.user(vary(rng.choice(PLUGIN_ASK["es"]).format(a=ask, v=verb, o=rng.choice(says)), rng))
+        else:
+            conv.user(rng.choice(PLUGIN_ASK[lang]).format(a=ask, o=OPTION_WORDS[label][lang]))
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
         actions = [{"ruta": "%s › %s" % (app["menu"], o), "complemento": app["name"], "atajo": None,
                     "activa": True} for o, _ in app["options"]]
         path = "%s › %s" % (app["menu"], label)
-        act(conv, "Busco las opciones de %s." % app["name"], [{"tool": "list_app_actions",
-                                                              "args": {"plugin": ask}}])
+        act(conv, say("Busco las opciones de %s." % app["name"]), [{"tool": "list_app_actions",
+                                                                    "args": {"plugin": ask}}])
         conv.results(("list_app_actions", True, {"message": "%d entrada(s)." % len(actions), "acciones": actions}))
-        act(conv, "Cargo «%s»." % label, [{"tool": "run_app_action", "args": {"action": path}}])
+        act(conv, say("Cargo «%s»." % label), [{"tool": "run_app_action", "args": {"action": path}}])
         conv.results(("run_app_action", True, {"message": "Lancé «%s» (complemento %s)." % (path, app["name"]),
                                                 "ruta": path, "complemento": app["name"]}))
-        conv.assistant("answer", "Listo: cargué «%s» con el complemento %s." % (label, app["name"]))
+        conv.assistant("answer", say("Listo: cargué «%s» con el complemento %s." % (label, app["name"])))
         return conv
 
     EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
