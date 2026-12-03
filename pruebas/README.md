@@ -1,0 +1,69 @@
+# Pruebas de Owen
+
+No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Todas se corren desde la raíz del repositorio.
+
+## 1. Baterías de reglas (sin QGIS, segundos)
+
+Estas baterías comprueban qué frases resuelven las reglas sin pasar por el modelo.
+
+| Script | Qué mide | Último resultado (2.15.2) |
+| --- | --- | --- |
+| `python3 pruebas/cov.py` | 80 frases del curso de Chuy (`bateria.py`, lista B). Cada una se resuelve por REGLA o se manda al MODELO. Las preguntas de concepto (lista Q) se marcan como curadas o no. | reglas 79, modelo 1 |
+| `python3 pruebas/cov_ml.py` | Las mismas tareas en en/pt/fr (`bateria_ml.py`). Revisa que la traducción y las reglas lleguen a la herramienta esperada. | OK 237, BAD 0 |
+| `PYTHONPATH=. python3 pruebas/ml_t.py` | Batería multilingüe más antigua, de 84 casos de reglas generales. | OK 83, BAD 1 (`add_world_map` estados, conocido) |
+
+`bateria.py` trae el contexto de proyecto simulado (`CTX`), que incluye mde, ríos, cuenca, localidades, municipios, Landsat 2015/2023, uso de suelo y otras capas. Si añades ejercicios nuevos del curso, agrégalos a `B` con la herramienta esperada y vuelve a correr las baterías. Ninguna debe empeorar.
+
+## 2. Herramientas en QGIS real, en el contenedor
+
+Necesita QGIS 4.4 instalado en `/tmp/q44` (conda/micromamba), con el complemento copiado a `$OWEN_PLUGINS/owen`.
+
+```bash
+source pruebas/qgis_local/q44env.sh
+export OWEN_PLUGINS=/tmp/qt44/plugins      # carpeta que contiene owen/
+rm -f /tmp/allmsgs.txt
+/tmp/q44/bin/python pruebas/qgis_local/ter2_t.py   # terreno e hidrología
+/tmp/q44/bin/python pruebas/qgis_local/rs_t.py     # percepción remota y análisis (crea Landsat sintético)
+/tmp/q44/bin/python pruebas/qgis_local/wk_t.py     # vectorial, datos, cartografía, atlas, lotes
+```
+
+Cada script crea datos sintéticos en `/tmp` y ejecuta las herramientas. Imprime `OK nombre mensaje` o el error, y guarda los mensajes en `/tmp/allmsgs.txt`.
+
+Después se revisa que esos mensajes se traduzcan completos:
+
+```bash
+PYTHONPATH=. python3 pruebas/chk_tr.py en   # luego pt y fr
+```
+
+El script señala las frases que quedaron en español. Para corregirlas, agrega su plantilla en `scripts/tr_curso_N.py` y ejecuta `scripts/merge_tr.py`.
+
+## 3. Prueba final en el QGIS de Chuy (MCP `qgis4`)
+
+Antes de cada entrega importante se prueba en su QGIS 4.0.2 (Windows) con las herramientas `qgis4__*`.
+
+1. `qgis4__ping`. Si no responde, se le pide que instale el ZIP a mano y reinicie QGIS.
+2. Instalar el ZIP nuevo con `qgis4__execute_code`:
+   1. descargar el complemento;
+   2. renombrar la carpeta a `owen_respaldo_anterior`;
+   3. extraer el ZIP;
+   4. purgar `owen.*` de `sys.modules`;
+   5. cargar e iniciar;
+   6. borrar el respaldo, o restaurarlo si algo falló.
+3. Cargar sus datos de prueba: su `municipios.gpkg` y un MDE.
+4. Mandar frases al chat de Owen desde el código, igual que si él las escribiera, y comprobar la capa o el mensaje que resulta. `qgis4__render_map` sirve para ver el mapa.
+5. Al terminar, **borrar las capas y campos de prueba**. Antes de borrar nada de sus archivos, pedirle permiso.
+
+Con 2.15.0 se verificó en su QGIS lo siguiente:
+
+- Herramientas GRASS: depresiones, flujo y Strahler desde el MDE (orden máximo 4, bifurcación 2.73).
+- Cuencas.
+- Chat en los 4 idiomas: Gravelius (es), curva hipsométrica (en), cauce principal (pt) y zonas inundables (fr).
+- Áreas, proximidad, pregunta de concepto en inglés y campos vacíos.
+
+Al final se limpiaron 17 capas de prueba y el campo `area_ha`.
+
+Las versiones 2.15.1 y 2.15.2 **no** se probaron en su QGIS, porque el MCP no respondía.
+
+## 4. PostGIS (opcional)
+
+`import_to_postgis` y `run_postgis_sql` se probaron contra PostgreSQL 16 + PostGIS 3.4 instalado en el contenedor: base `clase`, conexión de QGIS con usuario y contraseña guardados. Hay que recrearlo si se necesita.
