@@ -445,7 +445,7 @@
    {
     "name": "offsets_mm",
     "type": "array",
-    "description": "distancias desde el borde, p. ej. [2, 6]",
+    "description": "distancias desde el borde EN MILÍMETROS, p. ej. [2, 6]; convierte centímetros: 1 cm = 10 mm",
     "required": true,
     "default": null,
     "enum": null
