@@ -61,6 +61,7 @@ CATEGORIES = {
     "graficas": ["make_chart", "summarize_by_field", "export_layout", "add_layout_picture"],
     "ayuda": ["search_help"],
     "menus": ["list_app_actions", "run_app_action", "read_open_window", "fill_open_window", "describe_plugin"],
+    "notas": ["remember_note", "list_notes", "forget_note"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -171,6 +172,10 @@ KEYWORDS = {
 
 # Palabras clave en inglés, portugués y francés (sin acentos, como las deja normalize).
 KEYWORDS_I18N = {
+    "notas": ["recuerda que", "recuerdalo", "anota que", "toma nota", "tus notas", "mis notas", "olvida la nota",
+              "que recuerdas", "remember that", "your notes", "my notes", "forget the note", "what do you remember",
+              "lembre que", "lembre-se", "anote que", "suas notas", "esqueca a nota", "souviens-toi", "rappelle-toi",
+              "retiens que", "tes notes", "mes notes", "oublie la note"],
     "vista": ["zoom to", "zoom in", "zoom out", "select ", "selection", "hide", "show ", "center on", "centre sur",
               "go to", "turn on", "turn off", "visible", "map view", "full extent", "coordinate", "latitude",
               "seleciona", "selecao", "esconde", "mostra", "centraliza", "liga a", "desliga", "extensao total",

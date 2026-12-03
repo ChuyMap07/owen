@@ -143,6 +143,47 @@ def code_enabled():
     return True   # siempre activo: Owen puede escribir PyQGIS cuando no hay herramienta para algo
 
 
+def glide_enabled():
+    """Zoom suave del lienzo cuando Owen acerca o aleja."""
+    return str(get("glide", "true")).lower() == "true"
+
+
+def notes():
+    """Notas fijas del usuario («trabajo en EPSG:6372») que Owen toma en cuenta en cada petición."""
+    import json
+    try:
+        data = json.loads(get("notes", "[]") or "[]")
+    except ValueError:
+        data = []
+    return [str(n) for n in data if str(n).strip()][:30]
+
+
+def _save_notes(items):
+    import json
+    set_("notes", json.dumps(items[:30], ensure_ascii=False))
+
+
+def add_note(text):
+    text = " ".join(str(text).split())[:240]
+    items = notes()
+    if text and text.lower() not in [n.lower() for n in items]:
+        items.append(text)
+        _save_notes(items)
+    return text
+
+
+def remove_note(index):
+    items = notes()
+    if 0 <= index < len(items):
+        items.pop(index)
+        _save_notes(items)
+
+
+def mascot_enabled():
+    """Búho animado (mira el cursor, parpadea, reacciona). Apagado = búho quieto."""
+    return str(get("mascot", "true")).lower() == "true"
+
+
 def prewarm_enabled():
     """Arrancar el modelo en segundo plano al abrir QGIS (más rápido al preguntar; usa ~2 GB de RAM)."""
     return str(get("prewarm", "true")).lower() == "true"

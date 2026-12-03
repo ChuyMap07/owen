@@ -173,8 +173,10 @@ def register(qtools):
                                              else 0.003))
         else:
             ext.scale(1.15)
-        canvas.setExtent(ext)
-        canvas.refresh()
+        from ..core.glide import gliding
+        with gliding(canvas):
+            canvas.setExtent(ext)
+            canvas.refresh()
 
     @reg.tool("geocode",
               "Busca una dirección, lugar o código postal en OpenStreetMap (Nominatim) y pone el resultado como "

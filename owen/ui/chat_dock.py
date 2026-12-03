@@ -84,6 +84,23 @@ def _shift():
     return value if value is not None else Qt.KeyboardModifier.ShiftModifier
 
 
+def _ctrl():
+    value = getattr(Qt, "ControlModifier", None)
+    return value if value is not None else Qt.KeyboardModifier.ControlModifier
+
+
+def _end():
+    from qgis.PyQt.QtGui import QTextCursor
+    value = getattr(QTextCursor, "End", None)
+    return value if value is not None else QTextCursor.MoveOperation.End
+
+
+def _keep_anchor():
+    from qgis.PyQt.QtGui import QTextCursor
+    value = getattr(QTextCursor, "KeepAnchor", None)
+    return value if value is not None else QTextCursor.MoveMode.KeepAnchor
+
+
 def _enum_dock(owner, scoped, name):
     value = getattr(owner, name, None)
     return value if value is not None else getattr(getattr(owner, scoped), name)
@@ -172,12 +189,102 @@ class ChatInput(_DropTarget, QPlainTextEdit):
                 return
         super().insertFromMimeData(source)
 
+    # Atajos de la caja: ↑/↓ recorren tus mensajes anteriores, Esc detiene, Ctrl+Z (vacía) deshace, @ menciona.
+    history = None        # lista de mensajes enviados (la llena el panel)
+    on_escape = None
+    on_undo = None
+    layer_names = None    # función → nombres de las capas del proyecto
+
     def keyPressEvent(self, event):
-        if event.key() in (_key("Key_Return"), _key("Key_Enter")) and not (event.modifiers() & _shift()):
+        key, mods = event.key(), event.modifiers()
+        popup = self._completer.popup() if getattr(self, "_completer", None) is not None else None
+        if popup is not None and popup.isVisible() and key in (
+                _key("Key_Return"), _key("Key_Enter"), _key("Key_Tab"), _key("Key_Escape"), _key("Key_Up"),
+                _key("Key_Down")):
+            event.ignore()          # las maneja la lista de capas
+            return
+        if key in (_key("Key_Return"), _key("Key_Enter")) and not (mods & _shift()):
             event.accept()
+            self._recall_i = None
             self.submitted.emit()
             return
+        if key == _key("Key_Escape") and self.on_escape:
+            event.accept()
+            self.on_escape()
+            return
+        if key == _key("Key_Z") and (mods & _ctrl()) and not (mods & _shift()) and \
+                not self.toPlainText().strip() and self.on_undo:
+            event.accept()
+            self.on_undo()
+            return
+        if key in (_key("Key_Up"), _key("Key_Down")) and self.history and not (mods & _shift()):
+            text = self.toPlainText()
+            recalling = getattr(self, "_recall_i", None) is not None
+            if (not text.strip() and key == _key("Key_Up")) or \
+                    (recalling and text == self.history[self._recall_i]):
+                i = len(self.history) if not recalling else self._recall_i
+                i += -1 if key == _key("Key_Up") else 1
+                event.accept()
+                if 0 <= i < len(self.history):
+                    self._recall_i = i
+                    self.setPlainText(self.history[i])
+                    self.moveCursor(_end())
+                else:
+                    self._recall_i = None
+                    self.clear()
+                return
         super().keyPressEvent(event)
+        if event.text() == "@" or getattr(self, "_mention_from", None) is not None:
+            self._update_mention()
+
+    # ------------------------------------------------------------ @capa
+    def _update_mention(self):
+        """Si justo antes del cursor hay «@algo», muestra las capas que coinciden."""
+        if not self.layer_names:
+            return
+        cur = self.textCursor()
+        before = self.toPlainText()[:cur.position()]
+        m = re.search(r"(?:^|\s)@([^@\n]{0,40})$", before)
+        if not m:
+            self._mention_from = None
+            if getattr(self, "_completer", None) is not None:
+                self._completer.popup().hide()
+            return
+        self._mention_from = cur.position() - len(m.group(1)) - 1
+        names = self.layer_names() or []
+        if not names:
+            return
+        from qgis.PyQt.QtCore import QStringListModel
+        from qgis.PyQt.QtWidgets import QCompleter
+        if getattr(self, "_completer", None) is None:
+            self._completer = QCompleter(self)
+            self._completer.setWidget(self)
+            self._completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive if hasattr(Qt, "CaseSensitivity")
+                                               else Qt.CaseInsensitive)
+            mf = getattr(Qt, "MatchContains", None)
+            self._completer.setFilterMode(mf if mf is not None else Qt.MatchFlag.MatchContains)
+            self._completer.activated.connect(self._insert_mention)
+            self._model = QStringListModel(self._completer)
+            self._completer.setModel(self._model)
+        self._model.setStringList(sorted(set(names), key=str.lower))
+        self._completer.setCompletionPrefix(m.group(1))
+        if self._completer.completionCount() == 0:
+            self._completer.popup().hide()
+            return
+        rect = self.cursorRect()
+        rect.setWidth(max(220, self._completer.popup().sizeHintForColumn(0) + 30))
+        self._completer.complete(rect)
+
+    def _insert_mention(self, name):
+        if getattr(self, "_mention_from", None) is None:
+            return
+        cur = self.textCursor()
+        end = cur.position()
+        cur.setPosition(self._mention_from)
+        cur.setPosition(end, _keep_anchor())
+        cur.insertText(name + " ")
+        self.setTextCursor(cur)
+        self._mention_from = None
 
 
 _HOWTO = re.compile(r"^\s*[¿¡]?\s*(?:c[oó]mo|d[oó]nde|qu[eé] es|qu[eé] significa|para qu[eé]|cu[aá]l es la diferencia|"
@@ -263,12 +370,11 @@ class ChatDock(QDockWidget):
         header.setStyleSheet(STYLE)
         hl = QHBoxLayout(header)
         hl.setContentsMargins(10, 6, 6, 6)
-        import os
-        from qgis.PyQt.QtGui import QIcon
-        logo = QLabel()
-        logo.setPixmap(QIcon(os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "owen.svg"))
-                       .pixmap(22, 22))
-        hl.addWidget(logo)
+        from .mascot import OwlMascot
+        self.owl = OwlMascot(26, lively=settings.mascot_enabled())
+        self.owl.setToolTip(tr("Owen"))
+        self.owl.poked.connect(lambda: self.input.setFocus())
+        hl.addWidget(self.owl)
         title = QLabel(tr("<b>Owen</b>") + (tr("  <span style='color:#6b7280'>· Layout</span>")
                                             if self.layout_target is not None else ""))
         title.setStyleSheet("font-size: 14px;")
@@ -311,6 +417,7 @@ class ChatDock(QDockWidget):
         self.input.setPlaceholderText(tr("Pide algo para este layout…") if self.layout_target is not None
                                       else tr("Pide una tarea en QGIS…"))
         self.input.submitted.connect(self._on_send_clicked)
+        self.input.textChanged.connect(lambda: getattr(self, "owl", None) and self.owl.touch())
         self.input.setMaximumHeight(80)
         self.input.setMinimumHeight(40)
         self.input.on_files = self.attach_files
@@ -397,6 +504,18 @@ class ChatDock(QDockWidget):
         sc = QShortcut(QKeySequence(tr("Ctrl+Shift+Space")), self)
         sc.setContext(_enum_dock(Qt, "ShortcutContext", "WidgetWithChildrenShortcut"))
         sc.activated.connect(self.toggle_dictation)
+        from .shortcuts import NEW_CHAT_KEY
+        sc_new = QShortcut(QKeySequence(NEW_CHAT_KEY), self)
+        sc_new.setContext(_enum_dock(Qt, "ShortcutContext", "WidgetWithChildrenShortcut"))
+        sc_new.activated.connect(self.new_conversation)
+        sc_esc = QShortcut(QKeySequence("Esc"), self)
+        sc_esc.setContext(_enum_dock(Qt, "ShortcutContext", "WidgetWithChildrenShortcut"))
+        sc_esc.activated.connect(self._escape)
+        self._sent = []
+        self.input.history = self._sent
+        self.input.on_escape = self._escape
+        self.input.on_undo = self._undo_shortcut
+        self.input.layer_names = self._layer_names
         self._update_chips()
         # Arrastrar archivos a cualquier parte del panel (historial o caja de texto) los adjunta.
         self.setAcceptDrops(True)
@@ -498,7 +617,21 @@ class ChatDock(QDockWidget):
     def _note(self, text, color=None):
         self.chat.add_note(text, error=(color == "#c62828"))
 
+    def _owl(self, state=None, react=None):
+        """Avisa al búho (encabezado y bienvenida) de lo que está pasando."""
+        for owl in (getattr(self, "owl", None), getattr(self.chat, "welcome_owl", None)):
+            if owl is None:
+                continue
+            try:
+                if state:
+                    owl.set_state(state)
+                if react:
+                    owl.react(react)
+            except RuntimeError:        # el de la bienvenida ya se borró
+                pass
+
     def _set_busy(self, busy, label=None):
+        self._owl("think" if busy else "idle")
         self.btn_send.setText("■" if busy else "↑")
         self.btn_send.setToolTip(tr("Detener") if busy else tr("Enviar (Enter)"))
         if busy:
@@ -643,6 +776,9 @@ class ChatDock(QDockWidget):
         if not text:
             return
         self.input.clear()
+        if not self._sent or self._sent[-1] != text:
+            self._sent.append(text)
+            del self._sent[:-50]
         self._set_reply_lang(text)
         self.chat.add_user(text)
         ok, msg = self.provider.status()
@@ -728,6 +864,13 @@ class ChatDock(QDockWidget):
                     context += "\n" + designer_context(self.layout_target.name())
             except RuntimeError:  # el layout se borró
                 self.layout_target = None
+        try:      # notas fijas del usuario («trabajo en EPSG:6372»): al final, para no romper la caché del prompt
+            from ..tools.notes_tools import notes_context
+            notes = notes_context()
+            if notes:
+                context += "\n" + notes
+        except Exception:  # noqa: BLE001
+            pass
         full = context
         try:      # las reglas leen TODAS las capas (el modelo sólo ve las primeras 30, por su ventana)
             if len(self.tools.project.mapLayers()) > 30:
@@ -800,12 +943,15 @@ class ChatDock(QDockWidget):
                 self.chat.add_options(options)
                 self._clarify_request = self.agent.current_request()
             if decision.kind == ANSWER:
+                if self._turn_steps and not any(st.get("failed") for st in self._turn_steps):
+                    self._owl(react="done")
                 self._suggest_next()
                 self._remember_turn()
                 from ..core.feedback import says_cannot
                 if says_cannot(decision.message):
                     self._log_failure("no_puede", detail={"respuesta": decision.message, "ruta": route})
         elif decision.kind == ERROR:
+            self._owl(react="error")
             self._log_failure("respuesta_invalida", detail={"problema": decision.message, "salida": text[:2000],
                                                             "ruta": route})
             self._set_busy(False)
@@ -1050,6 +1196,7 @@ class ChatDock(QDockWidget):
             detail = describe_args(step.args, 400) + ("\n" + msg if msg else "")
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, detail, True, time.time() - t0)
+            self._owl(react="step")
             if isinstance(result, dict) and result.get("image"):
                 self.chat.add_image(result["image"])
         except ToolError as exc:
@@ -1061,12 +1208,14 @@ class ChatDock(QDockWidget):
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, "%s\n%s" % (describe_args(step.args, 400), exc), False,
                                time.time() - t0)
+            self._owl(react="error")
         except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
             self._turn_steps.append({"tool": step.tool, "failed": True})
             _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
             results.append({"tool": step.tool, "ok": False, "error": tr("Error interno: %s") % exc})
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, tr("Error interno: %s") % exc, False, time.time() - t0)
+            self._owl(react="error")
         finally:
             layout_tools.set_preferred(None)
         if self._exec is ex:
@@ -1304,6 +1453,7 @@ class ChatDock(QDockWidget):
             self._note(tr("No pude usar el micrófono: %s") % exc, "#c62828")
             return
         self._recorder = rec
+        self._owl("listen")
         self.btn_mic.setChecked(True)
         self._placeholder = self.input.placeholderText()
         self.input.setPlaceholderText(tr("Escuchando… (Enter o 🎤 para terminar)"))
@@ -1313,6 +1463,7 @@ class ChatDock(QDockWidget):
         if self._recorder is None:
             return
         rec, self._recorder = self._recorder, None
+        self._owl("idle")
         audio = rec.stop()
         self.btn_mic.setChecked(False)
         self.input.setPlaceholderText(getattr(self, "_placeholder", "") or modes.MODES[self.mode]["placeholder"])
@@ -1339,6 +1490,23 @@ class ChatDock(QDockWidget):
             self._on_send_clicked()
         else:
             self.input.setFocus()
+
+    def _escape(self):
+        """Esc: detiene lo que Owen está haciendo; si hay un plan esperando, lo cancela."""
+        if self.stop():
+            return
+        if self._pending is not None:
+            self._reject_plan()
+
+    def _undo_shortcut(self):
+        """Ctrl+Z con la caja vacía: deshace el último cambio de Owen (como escribir «deshaz»)."""
+        if self.busy:
+            return
+        self._send_text(tr("Deshaz el último cambio"))
+
+    def _layer_names(self):
+        from qgis.core import QgsProject
+        return [lyr.name() for lyr in QgsProject.instance().mapLayers().values()]
 
     def stop(self):
         """Botón ■: detiene el modelo o el plan en curso."""

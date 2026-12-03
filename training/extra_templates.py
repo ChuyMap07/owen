@@ -1156,6 +1156,74 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", say("Listo: cargué «%s» con el complemento %s." % (label, app["name"])))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    NOTE_CRS = [("EPSG:6372", "Trabajo en EPSG:6372 (ITRF2008 / LCC)", ["trabajo en EPSG:6372",
+                                                                          "mi SRC de trabajo es EPSG:6372"]),
+                ("EPSG:32614", "Mi SRC es UTM zona 14N (EPSG:32614)", ["mi sistema es UTM 14N, EPSG:32614"]),
+                ("EPSG:4326", "Uso WGS84 geográficas (EPSG:4326)", ["uso coordenadas geográficas WGS84"])]
+    NOTE_ASK = {"es": ["recuerda que {n}", "anota que {n}", "Owen, recuerda que {n}", "toma nota: {n}"],
+                "en": ["remember that {n}", "keep in mind that {n}", "please remember that {n}"],
+                "pt": ["lembre que {n}", "lembre-se de que {n}", "anote que {n}"],
+                "fr": ["souviens-toi que {n}", "retiens que {n}", "rappelle-toi que {n}"]}
+    NOTE_TEXT = {"en": ["I work in EPSG:6372", "my maps are letter size, landscape", "I save results as GeoPackage"],
+                 "pt": ["eu trabalho em EPSG:6372", "meus mapas são tamanho carta, paisagem",
+                        "salvo os resultados em GeoPackage"],
+                 "fr": ["je travaille en EPSG:6372", "mes cartes sont au format lettre, paysage",
+                        "j'enregistre les résultats en GeoPackage"],
+                 "es": ["trabajo en EPSG:6372", "mis mapas van en tamaño carta horizontal",
+                        "guardo los resultados en GeoPackage", "mi carpeta de resultados es D:/proyectos/salidas"]}
+
+    def t_notes(rng):
+        """Notas fijas: guardarlas (remember_note), consultarlas y RESPETARLAS cuando aparecen en el contexto."""
+        from course_templates import _pick_lang
+        kind = rng.choice(["save", "save", "crs", "crs", "layout", "list"])
+        proj = Project(rng, kinds=["estados", "municipios", "rios"])
+        conv = Conv(proj, "course_notes", rng)
+        lang = _pick_lang(rng) if kind == "save" else "es"
+        conv.lang = lang
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+        if kind == "save":
+            note = rng.choice(NOTE_TEXT[lang])
+            conv.user(rng.choice(NOTE_ASK[lang]).format(n=note))
+            act(conv, say("Lo anoto."), [{"tool": "remember_note", "args": {"text": note}}])
+            conv.results(("remember_note", True, {"message": "Anotado: «%s». Lo tomaré en cuenta en cada petición."
+                                                             % note, "notas": [note]}))
+            conv.assistant("answer", say("Anotado: «%s». Lo tomaré en cuenta en cada petición." % note))
+            return conv
+        if kind == "list":
+            proj.notes = [rng.choice(NOTE_CRS)[1], "Mis mapas van en tamaño carta"]
+            conv.user(vary(rng.choice(["¿qué notas tienes?", "¿qué recuerdas de mí?", "muéstrame mis notas"]), rng))
+            act(conv, "Reviso mis notas.", [{"tool": "list_notes", "args": {}}])
+            msg = "Tus notas: %s." % "; ".join("«%s»" % n for n in proj.notes)
+            conv.results(("list_notes", True, {"message": msg, "notas": proj.notes}))
+            conv.assistant("answer", msg)
+            return conv
+        if kind == "crs":
+            code, note, _ = rng.choice(NOTE_CRS)
+            proj.notes = [note] + (["Mis mapas van en tamaño carta"] if rng.random() < 0.4 else [])
+            lyr = rng.choice(proj.vector())
+            conv.user(vary(rng.choice(["reproyecta {l} a mi SRC de trabajo", "pasa {l} a mi sistema de siempre",
+                                       "pon {l} en mi proyección", "reproyecta la capa {l} como siempre"])
+                           .format(l=lyr.name.lower()), rng))
+            act(conv, "Reproyecto %s a %s, tu SRC de trabajo." % (lyr.name, code),
+                [{"tool": "reproject_layer", "args": {"layer": lyr.id, "crs": code}}])
+            out = "%s (%s)" % (lyr.name, code)
+            conv.results(("reproject_layer", True, {"message": "Creé '%s'." % out, "layers": [out]}))
+            conv.assistant("answer", "Listo: creé «%s» en %s, el SRC de tus notas." % (out, code))
+            return conv
+        orient = rng.choice(["horizontal", "vertical"])
+        proj.notes = ["Mis mapas van en tamaño carta, %s" % orient]
+        name = rng.choice(["Mapa de ríos", "Municipios", "Mapa base"])
+        conv.user(vary(rng.choice(["crea un layout llamado {n}", "hazme un layout «{n}»", "arma un layout {n}"])
+                       .format(n=name), rng))
+        act(conv, "Creo el layout «%s» en tamaño carta %s, como en tus notas." % (name, orient),
+            [{"tool": "create_layout", "args": {"name": name, "size": "carta", "orientation": orient}}])
+        conv.results(("create_layout", True, {"message": "Creé el layout '%s' (carta, %s)." % (name, orient)}))
+        conv.assistant("answer", "Listo: el layout «%s» quedó en tamaño carta %s, como pediste en tus notas."
+                       % (name, orient))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

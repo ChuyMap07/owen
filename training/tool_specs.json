@@ -4715,6 +4715,14 @@
     "required": true,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "complemento donde buscar la opción (opcional)",
+    "required": false,
+    "default": null,
+    "enum": null
    }
   ]
  },
@@ -6106,6 +6114,42 @@
     "type": "string",
     "description": "nombre de la capa si el resultado tiene geometría",
     "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "remember_note",
+  "description": "Guarda una nota fija del usuario que Owen tomará en cuenta en todas las peticiones (su SRC de trabajo, tamaño de hoja, carpeta de resultados, estilo de sus mapas…).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "text",
+    "type": "string",
+    "description": "la nota, tal como la dijo el usuario",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_notes",
+  "description": "Muestra las notas fijas que Owen recuerda del usuario.",
+  "risk": "view",
+  "params": []
+ },
+ {
+  "name": "forget_note",
+  "description": "Borra una nota fija (la que más se parezca al texto) o todas con «todas».",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "text",
+    "type": "string",
+    "description": "parte del texto de la nota, o «todas»",
+    "required": true,
     "default": null,
     "enum": null
    }

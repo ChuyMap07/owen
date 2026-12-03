@@ -607,9 +607,14 @@ class ChatView(QScrollArea):
                      "muestro lo que voy a hacer, y si no te gusta solo dime «deshaz»."))
         sub.setWordWrap(True)
         sub.setStyleSheet("color:%s;" % MUTED)
+        from ..core import settings as _settings
+        from .mascot import OwlMascot
+        self.welcome_owl = OwlMascot(72, lively=_settings.mascot_enabled())
+        lay.addWidget(self.welcome_owl, 0, Qt.AlignmentFlag.AlignHCenter if hasattr(Qt, "AlignmentFlag")
+                      else Qt.AlignHCenter)
+        lay.addSpacing(6)
         lay.addWidget(title)
         lay.addWidget(sub)
-        from ..core import settings as _settings
         if not in_layout and not _settings.SIMPLE_UI:
             cards = ModeCards()
             cards.chosen.connect(self.mode_chosen.emit)
@@ -621,6 +626,7 @@ class ChatView(QScrollArea):
         self._welcome = self._add(w)
 
     def _hide_welcome(self):
+        self.welcome_owl = None
         if getattr(self, "_welcome", None) is not None:
             self._welcome.hide()
             self._welcome = None

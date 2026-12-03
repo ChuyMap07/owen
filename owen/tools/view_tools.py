@@ -125,7 +125,9 @@ def register(qtools):
               risk=RISK_VIEW)
     def set_map_view_scale(scale, view=None):
         canvas = tracker.resolve(view)
-        canvas.zoomScale(float(scale))
+        from ..core.glide import gliding
+        with gliding(canvas):
+            canvas.zoomScale(float(scale))
         return {"message": "Lienzo '%s' a escala 1:%s." % (tracker.name(canvas), "{:,}".format(int(scale)))}
 
     return reg

@@ -29,6 +29,36 @@ _COMMON = [(r"\bbu?f+er\b|area de influencia", "native:buffer", "Buffer"),
            (r"\bpoligonizar|raster a vector", "gdal:polygonize", "Poligonizar")]
 _LAUNCH = re.compile(r"^(?:abre|abreme|abrir|lanza|inicia|ejecuta|arranca)\s+(?:el |la |los )?(?:complemento |plugin |"
                      r"menu (?:de )?|ventana (?:de |del )?)?(?P<what>[^,.;]{3,60})$")
+# Notas fijas: «recuerda que trabajo en EPSG:6372», «¿qué notas tienes?», «olvida la nota del SRC»
+_NOTE_ADD = re.compile(r"^(?:owen,?\s+)?(?:por favor,?\s+)?(?:recuerda|recuerdalo|anota|apunta|toma nota(?: de)?|"
+                       r"guarda (?:en tu memoria|como nota))\s*(?:que\b|:|(?<=nota) de\b)\s*(?P<note>\S.{2,239})$")
+_NOTE_LIST = re.compile(r"^[¿]?(?:que|cuales)\s+(?:notas tienes|son tus notas|recuerdas(?: de mi)?)\b|"
+                        r"^(?:muestra|ensena|dime|lista)(?:me)?\s+(?:tus|mis|las)\s+notas\b")
+_NOTE_DEL = re.compile(r"^(?:olvida|borra|elimina|quita)(?:\s+de tus notas|\s+(?P<all>todas )?(?:las|la|mis|tus) "
+                       r"notas?)\s*(?:del|de la|de los|de|sobre|que dice|:)?\s*(?P<q>.*)$")
+
+
+def note_intent(text, n):
+    m = _NOTE_DEL.search(n)
+    if m:
+        q = m.group("q").strip(" ?.!«»\"'")
+        if not q or m.group("all"):
+            q = "todas"
+        return _plan("Borro la nota.", [{"tool": "forget_note", "args": {"text": q}}])
+    if _NOTE_LIST.search(n):
+        return _plan("Reviso mis notas.", [{"tool": "list_notes", "args": {}}])
+    m = _NOTE_ADD.search(n)
+    if not m:
+        return None
+    note = m.group("note").strip()
+    flat = re.sub(r"\s+", " ", text or "").strip()
+    at = normalize(flat).rfind(note)
+    if at >= 0 and len(normalize(flat)) == len(flat):   # el texto original, con sus mayúsculas y acentos
+        note = flat[at:at + len(note)]
+    note = note.strip(" .«»\"'")
+    return _plan("Lo anoto.", [{"tool": "remember_note", "args": {"text": note}}])
+
+
 # «desde el complemento de índices, carga las zonas utm» / «carga las zonas utm con el complemento índices»
 _PLUG_WORD = r"(?:el |la |the |o |le )?(?:complemento|plugin|extension)s? (?:de |del |of |d )?"
 _VIA_PLUGIN = re.compile(r"^(?:desde|con|en|usando|mediante|from|with|using|in|com|avec|depuis|dans) " + _PLUG_WORD +
@@ -131,6 +161,9 @@ def _geo_intent(text, n, context=None):
 
 def workflow_intent(text, n, context):
     from .course_rules import course_intent
+    note = note_intent(text, n)
+    if note:
+        return note
     via = plugin_option_intent(text, n, context)
     if via:
         return via

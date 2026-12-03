@@ -758,8 +758,10 @@ def register(qtools):  # noqa: C901 - una función por herramienta
               risk=RISK_VIEW)
     def zoom_full():
         canvas = qtools.active_canvas()
-        canvas.zoomToFullExtent()
-        canvas.refresh()
+        from ..core.glide import gliding
+        with gliding(canvas):
+            canvas.zoomToFullExtent()
+            canvas.refresh()
         return {"message": "Mapa a extensión completa."}
 
     @reg.tool("zoom_to_coordinates",
@@ -789,12 +791,14 @@ def register(qtools):  # noqa: C901 - una función por herramienta
             point = QgsCoordinateTransform(src, dest, project()).transform(QgsPointXY(lon, lat))
         except Exception as exc:  # noqa: BLE001
             raise ToolError("No pude convertir las coordenadas a %s: %s" % (dest.authid(), exc))
-        canvas.setCenter(point)
-        if scale:
-            canvas.zoomScale(float(scale))
-        elif canvas.scale() > 100000:
-            canvas.zoomScale(25000.0)
-        canvas.refresh()
+        from ..core.glide import gliding
+        with gliding(canvas):
+            canvas.setCenter(point)
+            if scale:
+                canvas.zoomScale(float(scale))
+            elif canvas.scale() > 100000:
+                canvas.zoomScale(25000.0)
+            canvas.refresh()
         try:
             from qgis.core import QgsGeometry
             canvas.flashGeometries([QgsGeometry.fromPointXY(point)], dest)

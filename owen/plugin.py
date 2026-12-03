@@ -113,6 +113,11 @@ class OwenPlugin:
         icon = QIcon(os.path.join(_HERE, "resources", "owen.svg"))
         self.action = QAction(icon, tr("Mostrar/ocultar Owen"), self.iface.mainWindow())
         self.action.triggered.connect(lambda: self.toggle(not self.main.visible()))
+        try:   # Ctrl+Alt+O desde cualquier parte de QGIS (el usuario lo puede cambiar en Atajos de teclado)
+            from .ui.shortcuts import TOGGLE_KEY
+            self.iface.registerMainWindowAction(self.action, TOGGLE_KEY)
+        except Exception:  # noqa: BLE001
+            pass
         self.iface.addPluginToMenu(tr("&Owen"), self.action)
         self.settings_action = QAction(tr("Modelo y configuración…"), self.iface.mainWindow())
         self.settings_action.triggered.connect(self.open_settings)
@@ -263,6 +268,10 @@ class OwenPlugin:
                     pass
             self.main.remove()
             self.main = None
+        try:
+            self.iface.unregisterMainWindowAction(self.action)
+        except Exception:  # noqa: BLE001
+            pass
         for act in (self.action, getattr(self, "settings_action", None)):
             if act:
                 self.iface.removePluginMenu(tr("&Owen"), act)

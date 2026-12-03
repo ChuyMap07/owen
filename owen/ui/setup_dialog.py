@@ -74,6 +74,23 @@ def start_ai_download(keys, with_runtime=True):
 
 
 
+def _user_role():
+    return Qt.ItemDataRole.UserRole if hasattr(Qt, "ItemDataRole") else Qt.UserRole
+
+
+def _version():
+    """Versión leída del metadata.txt instalado (QGIS guarda en caché la de cuando arrancó)."""
+    import os
+    import re
+    try:
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "metadata.txt")
+        with open(path, encoding="utf-8") as fh:
+            m = re.search(r"^version=(.+)$", fh.read(), re.M)
+        return tr("Versión %s") % m.group(1).strip() if m else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _wait_cursor():
     from qgis.PyQt.QtCore import Qt
     from qgis.PyQt.QtGui import QCursor
@@ -94,18 +111,80 @@ class SetupDialog(QDialog):
         self._load()
 
     # ------------------------------------------------------------------ UI
-    def _build_ui(self):
-        from qgis.PyQt.QtWidgets import QScrollArea, QWidget
-        outer = QVBoxLayout(self)
-        scroll = QScrollArea(self)      # en pantallas bajas (laptops) el contenido se desplaza en vez de encimarse
+    def _page(self, key, title, subtitle=""):
+        """Una sección del menú lateral: devuelve el layout donde van sus controles."""
+        from qgis.PyQt.QtWidgets import QListWidgetItem, QScrollArea
+        scroll = QScrollArea()          # en pantallas bajas (laptops) la sección se desplaza
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(getattr(QFrame, "NoFrame", None) or QFrame.Shape.NoFrame)
         content = QWidget()
         lay = QVBoxLayout(content)
-        lay.setContentsMargins(0, 0, 6, 0)
+        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setSpacing(10)
+        head = QLabel("<span style='font-size:17px'><b>%s</b></span>" % html.escape(title))
+        lay.addWidget(head)
+        if subtitle:
+            sub = QLabel(subtitle)
+            sub.setWordWrap(True)
+            sub.setStyleSheet("color: gray;")
+            lay.addWidget(sub)
         scroll.setWidget(content)
-        outer.addWidget(scroll)
-        self._outer = outer
+        self.pages.addWidget(scroll)
+        item = QListWidgetItem("  " + title)
+        item.setData(_user_role(), key)
+        self.nav.addItem(item)
+        self._page_layouts[key] = lay
+        return lay
+
+    def show_page(self, key):
+        for i in range(self.nav.count()):
+            if self.nav.item(i).data(_user_role()) == key:
+                self.nav.setCurrentRow(i)
+                return
+
+    def _build_ui(self):
+        from qgis.PyQt.QtWidgets import QListWidget, QStackedWidget
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 10)
+        body = QHBoxLayout()
+        body.setSpacing(0)
+        side = QWidget()
+        side.setObjectName("owenSide")
+        side.setStyleSheet("#owenSide { background: rgba(127, 127, 127, 0.10); "
+                           "border-right: 1px solid rgba(127, 127, 127, 0.30); }")
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(10, 14, 10, 10)
+        top = QHBoxLayout()
+        from .mascot import OwlMascot
+        owl = OwlMascot(34, lively=settings.mascot_enabled())
+        top.addWidget(owl)
+        top.addWidget(QLabel("<span style='font-size:15px'><b>Owen</b></span><br>"
+                             "<span style='color:gray; font-size:11px'>%s</span>" % html.escape(_version())))
+        top.addStretch(1)
+        sv.addLayout(top)
+        sv.addSpacing(8)
+        self.nav = QListWidget()
+        self.nav.setFrameShape(getattr(QFrame, "NoFrame", None) or QFrame.Shape.NoFrame)
+        self.nav.setStyleSheet("QListWidget { background: transparent; border: none; font-size: 13px; outline: 0; }"
+                               "QListWidget::item { padding: 7px 4px; border-radius: 6px; }"
+                               "QListWidget::item:selected { background: #0d9488; color: white; }"
+                               "QListWidget::item:hover:!selected { background: palette(midlight); }")
+        self.nav.setFixedWidth(190)
+        sv.addWidget(self.nav, 1)
+        free_note = QLabel(tr("Gratis, local y de código abierto"))
+        free_note.setWordWrap(True)
+        free_note.setStyleSheet("color: gray; font-size: 11px;")
+        sv.addWidget(free_note)
+        body.addWidget(side)
+        self.pages = QStackedWidget()
+        body.addWidget(self.pages, 1)
+        outer.addLayout(body, 1)
+        self._page_layouts = {}
+        self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
+
+        gen = self._page("general", tr("General"), tr("Idioma y comportamiento de Owen."))
+        lay = self._page("modelo", tr("Modelo"), tr("El cerebro de Owen. Es un modelo abierto (Qwen3 1.7B afinado "
+                                                     "para QGIS) que corre en tu computadora."))
         intro = QLabel(tr("Owen funciona <b>en tu computadora</b>: sin claves de API, sin cuentas y sin "
                        "programas aparte. Sólo la primera instalación descarga el motor y el modelo; "
                        "después funciona sin Internet y tus datos no salen del equipo."))
@@ -189,9 +268,8 @@ class SetupDialog(QDialog):
             self.b_catalog.setToolTip(tr("Revisa si hay una versión nueva del modelo de Owen. Al instalarla se "
                                          "borra la anterior."))
 
-        # --- aprendizaje
-        learn = QGroupBox(tr("Opciones"))
-        lv = QVBoxLayout(learn)
+        # --- general
+        lv = gen
         from ..core import i18n
         lang_row = QHBoxLayout()
         lang_row.addWidget(QLabel(tr("Idioma de Owen:")))
@@ -207,6 +285,18 @@ class SetupDialog(QDialog):
         lang_note.setWordWrap(True)
         lang_note.setStyleSheet("color: gray; font-size: 11px;")
         lv.addWidget(lang_note)
+        self.chk_mascot = QCheckBox(tr("Búho animado (mira el cursor, parpadea y reacciona a lo que hace Owen)"))
+        lv.addWidget(self.chk_mascot)
+        self.chk_prewarm = QCheckBox(tr("Preparar el modelo al abrir QGIS (responde más rápido; usa unos 2 GB de "
+                                        "RAM aunque no uses Owen)"))
+        lv.addWidget(self.chk_prewarm)
+        self.chk_glide = QCheckBox(tr("Zoom suave del mapa cuando Owen acerca o aleja"))
+        lv.addWidget(self.chk_glide)
+        lv.addStretch(1)
+
+        # --- memoria
+        lv = self._page("memoria", tr("Memoria"), tr("Lo que Owen recuerda entre conversaciones. Todo se guarda "
+                                                      "sólo en esta computadora."))
         ll = QHBoxLayout()
         self.chk_learn = QCheckBox(tr("Recordar las peticiones que funcionaron para mejorar (sólo en este equipo)"))
         ll.addWidget(self.chk_learn, 1)
@@ -214,6 +304,12 @@ class SetupDialog(QDialog):
         self.b_forget.clicked.connect(self.clear_memory)
         ll.addWidget(self.b_forget)
         lv.addLayout(ll)
+        self._build_notes(lv)
+        lv.addStretch(1)
+
+        # --- privacidad
+        lv = self._page("privacidad", tr("Privacidad"), tr("Owen funciona en tu equipo: tus capas, archivos y "
+                                                            "peticiones no salen de él."))
         from ..core import share
         self.chk_share = QCheckBox(tr("Compartir mis fallos con el autor de Owen para mejorarlo"))
         self.chk_share.setToolTip(
@@ -243,11 +339,10 @@ class SetupDialog(QDialog):
         legal.setOpenExternalLinks(True)
         legal.setWordWrap(True)
         lv.addWidget(legal)
-        lay.addWidget(learn)
+        lv.addStretch(1)
 
         # --- modelos de IA geoespacial (ONNX)
-        ai = QGroupBox(tr("Modelos de IA geoespacial (opcional)"))
-        av = QVBoxLayout(ai)
+        av = self._page("geoia", tr("IA geoespacial"), tr("Modelos de IA geoespacial (opcional)"))
         ai_info = QLabel(tr("Modelos preentrenados para detectar árboles, autos, aviones, barcos o tanques y segmentar "
                          "edificios, caminos o cobertura. Se guardan en tu equipo y no se borran al actualizar "
                          "Owen; puedes respaldarlos en un .zip."))
@@ -255,7 +350,7 @@ class SetupDialog(QDialog):
         av.addWidget(ai_info)
         from qgis.PyQt.QtWidgets import QListWidget
         self.lst_ai = QListWidget()
-        self.lst_ai.setMaximumHeight(150)
+        self.lst_ai.setMaximumHeight(260)
         av.addWidget(self.lst_ai)
         self.lbl_ai = QLabel()
         self.lbl_ai.setWordWrap(True)
@@ -281,15 +376,15 @@ class SetupDialog(QDialog):
             row_ai.addWidget(b)
         row_ai.addStretch(1)
         av.addLayout(row_ai)
-        lay.addWidget(ai)
+        av.addStretch(1)
         from qgis.PyQt.QtCore import QTimer
         self._ai_timer = QTimer(self)
         self._ai_timer.setInterval(500)
         self._ai_timer.timeout.connect(self._ai_poll)
         self._ai_timer.start()
 
-        improve = QGroupBox(tr("Mejorar el modelo"))
-        iv = QVBoxLayout(improve)
+        iv = self._page("mejorar", tr("Mejorar el modelo"), tr("Pon a prueba el modelo y revisa sus fallos para "
+                                                                "entrenar la siguiente versión."))
         self.lbl_fail = QLabel()
         self.lbl_fail.setWordWrap(True)
         iv.addWidget(self.lbl_fail)
@@ -305,9 +400,16 @@ class SetupDialog(QDialog):
             row3.addWidget(b)
         row3.addStretch(1)
         iv.addLayout(row3)
-        lay.addWidget(improve)
+        iv.addStretch(1)
+        lay.addStretch(1)
+        self._build_shortcuts(self._page("atajos", tr("Atajos de teclado"),
+                                         tr("Todo lo que puedes hacer en el panel sin soltar el teclado.")))
+        self._build_learn(self._page("aprender", tr("Aprender"), tr("Ideas de lo que puedes pedirle a Owen. "
+                                                                     "Haz clic en una para copiarla.")))
+        self._build_about(self._page("acerca", tr("Acerca de")))
 
         btns = QHBoxLayout()
+        btns.setContentsMargins(0, 0, 12, 0)
         btns.addStretch(1)
         b_save = QPushButton(tr("Guardar"))
         b_save.setDefault(True)
@@ -317,14 +419,123 @@ class SetupDialog(QDialog):
         btns.addWidget(b_save)
         btns.addWidget(b_close)
         outer.addLayout(btns)
+        self.nav.setCurrentRow(0 if settings.first_run_done() else 1)
+        self.resize(860, 600)
+
+    # ------------------------------------------------------------------ secciones nuevas
+    def _build_notes(self, lv):
+        """Notas fijas que Owen toma en cuenta en cada petición («trabajo en EPSG:6372»)."""
+        from qgis.PyQt.QtWidgets import QListWidget
+        box = QGroupBox(tr("Notas que Owen recuerda"))
+        nv = QVBoxLayout(box)
+        info = QLabel(tr("Reglas tuyas que Owen respeta siempre. También puedes decírselo en el chat: "
+                         "«recuerda que trabajo en EPSG:6372»."))
+        info.setWordWrap(True)
+        info.setStyleSheet("color: gray;")
+        nv.addWidget(info)
+        self.lst_notes = QListWidget()
+        self.lst_notes.setMinimumHeight(140)
+        nv.addWidget(self.lst_notes)
+        row = QHBoxLayout()
+        self.ed_note = QLineEdit()
+        self.ed_note.setPlaceholderText(tr("p. ej. Trabajo en EPSG:6372 (ITRF2008 / LCC)"))
+        self.ed_note.returnPressed.connect(self._add_note)
+        row.addWidget(self.ed_note, 1)
+        b_add = QPushButton(tr("Agregar"))
+        b_add.clicked.connect(self._add_note)
+        row.addWidget(b_add)
+        b_del = QPushButton(tr("Borrar la seleccionada"))
+        b_del.clicked.connect(self._del_note)
+        row.addWidget(b_del)
+        nv.addLayout(row)
+        lv.addWidget(box)
+        self._fill_notes()
+
+    def _fill_notes(self):
+        self.lst_notes.clear()
+        for note in settings.notes():
+            self.lst_notes.addItem(note)
+
+    def _add_note(self):
+        text = self.ed_note.text().strip()
+        if text:
+            settings.add_note(text)
+            self.ed_note.clear()
+            self._fill_notes()
+
+    def _del_note(self):
+        row = self.lst_notes.currentRow()
+        if row < 0:
+            return
+        if QMessageBox.question(self, "Owen", tr("¿Borrar esta nota? Owen dejará de tomarla en cuenta.")) != _yes():
+            return
+        settings.remove_note(row)
+        self._fill_notes()
+
+    def _build_shortcuts(self, lv):
+        from .shortcuts import SHORTCUTS
+        from qgis.PyQt.QtWidgets import QGridLayout
+        for group, rows in SHORTCUTS:
+            box = QGroupBox(tr(group))
+            grid = QGridLayout(box)
+            grid.setColumnStretch(1, 1)
+            for i, (keys, what, note) in enumerate(rows):
+                k = QLabel(" + ".join("<span style='background: rgba(127,127,127,0.25)'>&nbsp;%s&nbsp;</span>"
+                                      % html.escape(tr(x)) for x in keys.split("+")))
+                k.setMinimumWidth(190)
+                grid.addWidget(k, i, 0)
+                d = QLabel(tr(what) + ("<br><span style='color:gray; font-size:11px'>%s</span>" % tr(note)
+                                       if note else ""))
+                d.setWordWrap(True)
+                grid.addWidget(d, i, 1)
+            lv.addWidget(box)
+        lv.addStretch(1)
+
+    def _build_learn(self, lv):
+        from .shortcuts import EXAMPLES
+        for group, phrases in EXAMPLES:
+            box = QGroupBox(tr(group))
+            bv = QVBoxLayout(box)
+            for ph in phrases:
+                b = QPushButton(tr(ph))
+                b.setStyleSheet("text-align: left; padding: 6px 10px;")
+                b.setToolTip(tr("Copiar al portapapeles"))
+                b.clicked.connect(lambda _=False, t=tr(ph): self._copy(t))
+                bv.addWidget(b)
+            lv.addWidget(box)
+        guide = QLabel(tr('Guía completa y novedades: <a href="%s">github.com/ChuyMap07/owen</a>')
+                       % "https://github.com/ChuyMap07/owen")
+        guide.setOpenExternalLinks(True)
+        lv.addWidget(guide)
+        lv.addStretch(1)
+
+    def _copy(self, text):
+        QApplication.clipboard().setText(text)
         try:
-            screen = self.screen().availableGeometry() if hasattr(self, "screen") and self.screen() else None
-            want = content.sizeHint().height() + 70
-            wide = content.sizeHint().width() + 30
-            self.resize(max(560, min(wide, screen.width() - 60) if screen is not None else wide),
-                        min(want, screen.height() - 60) if screen is not None else want)
+            from qgis.utils import iface
+            iface.messageBar().pushInfo("Owen", tr("Copiado: pégalo en el chat de Owen."))
         except Exception:  # noqa: BLE001
             pass
+
+    def _build_about(self, lv):
+        from .mascot import OwlMascot
+        owl = OwlMascot(96, lively=settings.mascot_enabled())
+        lv.addWidget(owl, 0, Qt.AlignmentFlag.AlignHCenter if hasattr(Qt, "AlignmentFlag") else Qt.AlignHCenter)
+        text = QLabel(tr(
+            "<p><b>Owen</b> · %s</p>"
+            "<p>Asistente de IA para QGIS, <b>gratuito, local y de código abierto</b>: el complemento es software "
+            "libre (GPL v2 o posterior) y el modelo también es abierto. Sin cuentas, sin claves y sin límite de "
+            "tareas; después de la primera descarga funciona sin Internet.</p>"
+            "<p><b>Modelo:</b> Qwen3 1.7B (Apache 2.0) afinado para QGIS con un LoRA propio; corre con llama.cpp "
+            "(MIT). Los pesos de cada versión se publican en "
+            "<a href='https://github.com/ChuyMap07/owen-modelos'>github.com/ChuyMap07/owen-modelos</a>.</p>"
+            "<p><b>Código:</b> <a href='https://github.com/ChuyMap07/owen'>github.com/ChuyMap07/owen</a></p>"
+            "<p><b>Autor:</b> Jesús Mora · geógrafo (UNAM)</p>") % html.escape(_version()))
+        text.setWordWrap(True)
+        text.setOpenExternalLinks(True)
+        text.setTextFormat(Qt.TextFormat.RichText if hasattr(Qt, "TextFormat") else Qt.RichText)
+        lv.addWidget(text)
+        lv.addStretch(1)
 
     # ------------------------------------------------------------------ modelos de IA geoespacial
     def _refresh_ai(self):
@@ -452,6 +663,9 @@ class SetupDialog(QDialog):
         self.ed_url.setText(settings.ollama_url())
         self.ed_omodel.setText(settings.ollama_model())
         self.chk_learn.setChecked(settings.learning_enabled())
+        self.chk_mascot.setChecked(settings.mascot_enabled())
+        self.chk_prewarm.setChecked(settings.prewarm_enabled())
+        self.chk_glide.setChecked(settings.glide_enabled())
         from ..core import i18n
         idx = self.cb_lang.findData(i18n.preference())
         self.cb_lang.setCurrentIndex(max(0, idx))
@@ -770,6 +984,8 @@ class SetupDialog(QDialog):
         settings.set_("ollama_url", self.ed_url.text().strip())
         settings.set_("ollama_model", self.ed_omodel.text().strip())
         settings.set_("learning", "true" if self.chk_learn.isChecked() else "false")
+        for key, chk in (("mascot", self.chk_mascot), ("prewarm", self.chk_prewarm), ("glide", self.chk_glide)):
+            settings.set_(key, "true" if chk.isChecked() else "false")
         from ..core import i18n
         new_lang = self.cb_lang.currentData()
         if new_lang != i18n.preference():

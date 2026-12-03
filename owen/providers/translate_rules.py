@@ -10,6 +10,12 @@ from ..core.text import normalize
 # --------------------------------------------------------------------------------------------- inglés
 # Orden: frases largas antes que palabras sueltas; los artículos se quitan primero.
 _EN = [
+    (r"^(?:what notes do you have|what do you remember(?: about me)?|show (?:me )?(?:your|my) notes|"
+     r"list (?:your|my) notes)\b", "que notas tienes"),
+    (r"^(?:forget|delete|remove) (?:all )?(?:my|your|the) notes\b", "olvida todas las notas"),
+    (r"^(?:forget|delete|remove) (?:the|my) note(?: about| that says| on)?\b", "olvida la nota"),
+    (r"^(?:please )?(?:undo|revert)(?=$| (?:it|that|this|everything|all|the last|last|your last|what you did)\b)",
+     "deshaz"),
     (r"\b(?:add|insert|put|place) (?:a|the) map\b", "agrega un mapa"),
     # complementos: «the Indices INEGI plugin» → «el complemento indices inegi» (opciones de complementos)
     (r"\b(?:from|via|through) (?:the )?(?=(?:[\w-]+ ){1,2}(?:plugin|add-?on)\b)", "desde "),
@@ -235,6 +241,12 @@ _EN = [
 
 # --------------------------------------------------------------------------------------------- portugués
 _PT = [
+    (r"^(?:que notas (?:voce )?tem|o que (?:voce )?lembra(?: de mim)?|mostre (?:suas|minhas) notas|"
+     r"liste (?:suas|minhas) notas)\b", "que notas tienes"),
+    (r"^(?:esqueca|apague|remova) (?:todas )?(?:as|minhas|suas) notas\b", "olvida todas las notas"),
+    (r"^(?:esqueca|apague|remova) a nota(?: sobre| que diz| de)?\b", "olvida la nota"),
+    (r"^(?:por favor,? )?(?:desfaca|desfaz|desfazer|reverta|reverte)(?=$| (?:isso|isto|tudo|o ultimo|a ultima|"
+     r"o que (?:voce )?fez)\b)", "deshaz"),
     # complementos: «pelo complemento de índices» → «desde el complemento de indices»
     (r"\b(?:pel[oa]|atraves d[oa]|por meio d[oa]|a partir d[oa]|d[oa]) ((?:complemento|plugin)\b|extensao\b(?! d[eoa]s?\b))",
      r"desde el \1"),
@@ -400,6 +412,7 @@ _PT = [
     (r"\bbanco de dados\b|\bbase de dados\b", "base de datos"), (r"\bconecte-se\b|\bconecte\b", "conectate"),
     (r"\btabela espacial\b", "tabla espacial"), (r"\bindice espacial\b", "indice espacial"),
     (r"\bidentifique\b|\bencontre\b|\blocalize\b|\bdetecte\b", "identifica"),
+    (r"\bimagens\b", "imagenes"), (r"\bimagem\b", "imagen"),
     (r"\bclassifique\b", "clasifica"), (r"\bcategorias\b", "categorias"), (r"\bpor exemplo\b", "por ejemplo"),
     (r"\bgraus\b", "grados"), (r"\bfaca\b|\brealize\b|\bfazer\b", "haz"), (r"\bcompare\b", "compara"),
     (r"\borganize\b", "organiza"), (r"\bdissolva\b", "disuelve"), (r"\bagrupe\b", "agrupa"),
@@ -427,6 +440,12 @@ _PT = [
 
 # --------------------------------------------------------------------------------------------- francés
 _FR = [
+    (r"^(?:quelles notes as-tu|de quoi te souviens-tu(?: sur moi)?|montre(?:-moi)? (?:tes|mes) notes|"
+     r"liste (?:tes|mes) notes)\b", "que notas tienes"),
+    (r"^(?:oublie|supprime|efface) (?:toutes )?(?:les|mes|tes) notes\b", "olvida todas las notas"),
+    (r"^(?:oublie|supprime|efface) la note(?: sur| qui dit| de)?\b", "olvida la nota"),
+    (r"^(?:s'il te plait,? |s'il vous plait,? )?(?:annule|annuler|defais|defaire|reviens en arriere)(?=$| (?:ca|cela|"
+     r"tout|le dernier|la derniere|ce que tu as fait)\b)", "deshaz"),
     # complementos: «depuis l'extension indices» → «desde el complemento indices»
     (r"\b(?:depuis|a partir de|via|par|avec|en utilisant) (?:l'|le |la )?(?:extension|plugin|module)\b"
      r"(?! de\b| du\b| des\b| d')", "desde el complemento"),
@@ -605,6 +624,8 @@ _FR = [
     (r"\bbase de donnees\b", "base de datos"), (r"\bconnecte-toi\b|\bconnectez-vous\b|\bconnecte\b", "conectate"),
     (r"\btable spatiale\b", "tabla espacial"), (r"\bindex spatial\b", "indice espacial"),
     (r"\bidentifie\b|\btrouve\b|\blocalise\b|\bdetecte\b", "identifica"),
+    (r"\bimages\b", "imagenes"), (r"\bimage\b", "imagen"),
+    (r"\b(?:une )?zone tampon\b|\btampon\b", "buffer"),
     (r"\bclasse\b|\bclassifie\b", "clasifica"), (r"\bcategories\b", "categorias"),
     (r"\bpar exemple\b", "por ejemplo"), (r"\bdegres\b", "grados"),
     (r"\bfais\b|\bfaites\b|\brealise\b|\beffectue\b", "haz"), (r"\bcompare\b", "compara"),
@@ -649,10 +670,24 @@ _KEEP_UPPER = {"TIN", "IDW", "DEM", "DTM", "MDE", "MNT", "MDT", "UTM", "EPSG", "
                "XLSX", "PDF", "SHP", "KM", "LCC", "INEGI", "OSM", "QGIS"}
 
 
+# «remember that …»: la nota se guarda tal cual la escribió el usuario, sin traducirla
+_REMEMBER = {
+    "en": re.compile(r"^\s*(?:owen,?\s+)?(?:please,?\s+)?(?:remember|keep in mind|take note|make a note)\s*(?:that\b|:)?\s*"
+                     r"(?P<note>\S.{2,239})$", re.I),
+    "pt": re.compile(r"^\s*(?:owen,?\s+)?(?:por favor,?\s+)?(?:lembre(?:-se)?|anote|guarde)\s+(?:de\s+)?(?:que\b|:)?\s*"
+                     r"(?P<note>\S.{2,239})$", re.I),
+    "fr": re.compile(r"^\s*(?:owen,?\s+)?(?:s'il te pla[iî]t,?\s+)?(?:souviens-toi|rappelle-toi|retiens|note)\s+(?:bien\s+)?"
+                     r"(?:que\s+|qu'|:\s*)(?P<note>\S.{2,239})$", re.I),
+}
+
+
 def to_spanish(text, lang, context=None):
     """La orden en la forma de las reglas, o None si el idioma no tiene vocabulario."""
     if lang not in _LEX or not text:
         return None
+    m = _REMEMBER.get(lang) and _REMEMBER[lang].match(text.strip())
+    if m:
+        return "recuerda que " + m.group("note").strip()
     keep = []
 
     def hold(s):

@@ -274,6 +274,7 @@ class Project:
         if self.views:
             rng.choice(self.views)["active"] = True
         self.designer = None  # (layout, elementos) si el chat está en el diseñador de un layout
+        self.notes = []       # notas fijas del usuario («trabajo en EPSG:6372»)
 
     def vector(self, kind=None):
         layers = [l for l in self.layers if isinstance(l, Layer)]  # las tablas no cuentan como capas de mapa
@@ -307,6 +308,9 @@ class Project:
             from owen.core.designer import designer_context
             lay, items = self.designer
             lines.append(designer_context(lay.name, lay.w, lay.h, items))
+        if self.notes:
+            from owen.tools.notes_tools import format_notes
+            lines.append(format_notes(self.notes))
         return "\n".join(lines)
 
 
