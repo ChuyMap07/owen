@@ -26,7 +26,7 @@ OUT = os.path.join(os.path.dirname(HERE), "owen", "resources", "autoexamen.jsonl
 EXTRA = {"designer": 7, "layer_by_name": 3,
          "data_count": 2, "data_query": 3, "data_summary": 2, "data_measure": 2, "calc_field": 3, "join_csv": 2,
          "view_project": 5, "raster_new": 4, "theme_new": 2, "superlative_action": 2,
-         "geo_new": 10, "geoai": 10}
+         "geo_new": 10, "geoai": 10, "course": 20}
 
 
 def _extra_cases(seed):

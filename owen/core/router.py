@@ -286,11 +286,30 @@ DEFAULT_CATEGORIES = ("vista", "estilo", "capas")
 _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
-def categories_for(request):
+# Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
+_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia"}
+# Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
+# siguen en el índice (con su nombre), así que se pueden usar igual.
+MAX_DETAILED = 46
+
+
+def category_scores(request):
+    """{categoría: puntaje} — cuántas palabras clave distintas aparecen (las largas y las especializadas pesan más)."""
     n = normalize(request)
-    found = [cat for cat, words in KEYWORDS.items() if any(w in n for w in words)]
-    if "estilo" not in found and any(c in n for c in _COLOR_WORDS):
-        found.append("estilo")
+    scores = {}
+    for cat, words in KEYWORDS.items():
+        hits = {w for w in words if w in n}
+        if hits:
+            sc = sum(2 if len(w) >= 7 else 1 for w in hits)
+            scores[cat] = sc * (2 if cat in _SPECIAL else 1)
+    if "estilo" not in scores and any(c in n for c in _COLOR_WORDS):
+        scores["estilo"] = 1
+    return scores
+
+
+def categories_for(request):
+    scores = category_scores(request)
+    found = sorted(scores, key=lambda c: -scores[c])
     return found or list(DEFAULT_CATEGORIES)
 
 
@@ -306,10 +325,12 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     if code_enabled:
         cats.append("codigo")
     chosen = []
-    for cat in cats:
-        for name in CATEGORIES.get(cat, []):
-            if name in available and name not in chosen:
-                chosen.append(name)
+    fixed = 1 + (1 if designer else 0)          # base (y layout en el diseñador) siempre completas
+    for i, cat in enumerate(cats):
+        names = [nm for nm in CATEGORIES.get(cat, []) if nm in available and nm not in chosen]
+        if i > fixed and len(chosen) + len(names) > MAX_DETAILED and cat != "codigo":
+            continue                            # categoría secundaria que ya no cabe: queda en el índice
+        chosen += names
     # Herramientas nuevas sin categoría: siempre detalladas.
     known = {n for names in CATEGORIES.values() for n in names}
     chosen += [n for n in available if n not in known and n not in chosen]

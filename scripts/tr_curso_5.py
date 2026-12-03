@@ -14,3 +14,8 @@ T = [
 ("Hago el mapa multivariado de «%s» con %s.", "I'll make the multivariate map of «%s» with %s.", "Faço o mapa multivariado de «%s» com %s.", "Je fais la carte multivariée de «%s» avec %s."),
 ("Hago el mapa multivariado de «%s» con sus variables numéricas.", "I'll make the multivariate map of «%s» with its numeric variables.", "Faço o mapa multivariado de «%s» com suas variáveis numéricas.", "Je fais la carte multivariée de «%s» avec ses variables numériques."),
 ]
+T += [
+("Calculo la rugosidad del terreno de «%s» (TRI de Riley).", "I'll compute the terrain ruggedness of «%s» (Riley's TRI).", "Calculo a rugosidade do terreno de «%s» (TRI de Riley).", "Je calcule la rugosité du terrain de «%s» (TRI de Riley)."),
+("Lo hago en %d pasos.", "I'll do it in %d steps.", "Faço isso em %d passos.", "Je le fais en %d étapes."),
+("Conexiones a bases de datos: %s.", "Database connections: %s.", "Conexões a bancos de dados: %s.", "Connexions aux bases de données : %s."),
+]

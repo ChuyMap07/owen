@@ -221,7 +221,7 @@ class Conv:
         self.samples.append({"template": self.template, "context": self.project.context(),
                              "history": [dict(m) for m in self.messages], "target": content,
                              "mode": getattr(self, "mode", None), "extra": getattr(self, "extra", ""),
-                             "plugins": getattr(self, "plugins", None)})
+                             "plugins": getattr(self, "plugins", None), "lang": getattr(self, "lang", None)})
         self.messages.append({"role": "assistant", "content": content})
         if steps:
             for s in steps:
@@ -3097,6 +3097,8 @@ from mode_templates import setup as _setup_modes  # noqa: E402
 TEMPLATES += _setup_modes(Conv, Project, vary, REGISTRY)
 from extra_templates import plugin_tools as _plugin_tools, setup as _setup_extra  # noqa: E402
 TEMPLATES += _setup_extra(Conv, Project, vary, REGISTRY)
+from course_templates import setup as _setup_course  # noqa: E402
+TEMPLATES += _setup_course(Conv, Project, vary, REGISTRY)
 
 
 # ================================================================== salida
@@ -3118,6 +3120,9 @@ def _to_messages(sample):
     else:
         agent = Agent(REGISTRY.names(), REGISTRY.risk_of,
                       lambda req, ctx=None: tools_text(REGISTRY, req, True, context=ctx))
+    if sample.get("lang") not in (None, "es"):
+        from owen.core.i18n import reply_line
+        agent.lang_text = reply_line(sample["lang"])
     agent.messages = [dict(m) for m in sample["history"]]
     messages = agent.build_request(sample["context"])
     return messages + [{"role": "assistant", "content": sample["target"]}]
@@ -3147,7 +3152,8 @@ def write_split(samples, path):
         for s in samples:
             fh.write(dumps({"messages": to_messages(s), "meta": {"template": s["template"],
                                                                  "conversation": s["conversation"],
-                                                                 "turn": s["turn"]}}) + "\n")
+                                                                 "turn": s["turn"],
+                                                                 "lang": s.get("lang") or "es"}}) + "\n")
 
 
 REAL_CASES = os.path.join(HERE, "casos_reales.jsonl")
