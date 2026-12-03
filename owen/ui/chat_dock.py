@@ -413,6 +413,7 @@ class ChatDock(QDockWidget):
         self.chat.feedback.connect(self._on_feedback)
         self.chat.speak.connect(self._speak_toggle)
         self.chat.mode_chosen.connect(self.set_mode)
+        self.chat.model_installed.connect(self.reload_provider)
         self.chat.explain_error.connect(self.ask_about_error)
         lay.addWidget(self.chat, 1)
 

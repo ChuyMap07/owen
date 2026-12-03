@@ -51,9 +51,7 @@ class _Surface:
         dock.setVisible(bool(show))
         if show:
             dock.raise_()
-            dock.input.setFocus()
-            if not settings.first_run_done():
-                self.plugin.open_settings()
+            dock.input.setFocus()   # la primera vez, la instalación aparece como tarjeta dentro del chat
         self.tab.set_checked(bool(show))
 
     def remove(self):

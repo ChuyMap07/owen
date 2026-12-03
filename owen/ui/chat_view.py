@@ -537,11 +537,178 @@ class GeoAICard(QFrame):
             pass
 
 
+class StartCard(QFrame):
+    """Primera vez: instala el modelo de Owen (y, si se marca, los de IA geoespacial) desde el propio chat, sin abrir
+    otra ventana. Muestra el avance ahí mismo; si se cierra con «Ahora no», vuelve a aparecer la próxima vez."""
+
+    installed = pyqtSignal()
+    dismissed_session = False        # «Ahora no»: no volver a mostrarla hasta reiniciar QGIS
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from ..core import settings
+        self.setObjectName("planCard")
+        self.installer = settings.installer()
+        self.model_id = self.installer.official_id()
+        try:
+            size = float(self.installer.model(self.model_id).get("size_gb") or 1.1)
+        except Exception:  # noqa: BLE001
+            size = 1.1
+        self.size_gb = size
+        self._worker = None
+        v = QVBoxLayout(self)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(8)
+        title = QLabel(tr("<span style='font-size:14px'><b>Para empezar, instala el cerebro de Owen</b></span>"))
+        title.setWordWrap(True)
+        self.info = QLabel((tr("Es un modelo abierto de %.1f GB que se descarga una sola vez.") % size) + " " +
+                           tr("Después Owen funciona sin Internet y tus datos no salen de tu computadora."))
+        self.info.setWordWrap(True)
+        self.info.setStyleSheet("color:%s;" % MUTED)
+        from qgis.PyQt.QtWidgets import QCheckBox
+        self.chk_ai = QCheckBox()          # el texto va en una etiqueta aparte para que se parta en líneas
+        ai_text = QLabel(tr("También los modelos de IA geoespacial (opcional, unos 700 MB): detectar edificios, "
+                            "árboles o barcos y convertir cartas en PDF a capas."))
+        ai_text.setWordWrap(True)
+        ai_text.mousePressEvent = lambda _e: self.chk_ai.toggle() if self.chk_ai.isEnabled() else None
+        self.ai_row = QWidget()
+        ar = QHBoxLayout(self.ai_row)
+        ar.setContentsMargins(0, 0, 0, 0)
+        ar.addWidget(self.chk_ai, 0, _enum(Qt, "AlignmentFlag", "AlignTop"))
+        ar.addWidget(ai_text, 1)
+        self.ai_row.setVisible(GeoAICard().needed())
+        row = QHBoxLayout()
+        self.btn = QPushButton(tr("Instalar"))
+        self.btn.setObjectName("runBtn")
+        self.btn.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+        self.btn.clicked.connect(self._start)
+        self.btn_later = QPushButton(tr("Ahora no"))
+        self.btn_later.setFlat(True)
+        self.btn_later.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+        self.btn_later.setStyleSheet("color:%s; border:none; text-decoration: underline;" % MUTED)
+        self.btn_later.clicked.connect(self._later)
+        self.btn_cancel = QPushButton(tr("Cancelar"))
+        self.btn_cancel.clicked.connect(self._cancel)
+        self.btn_cancel.hide()
+        row.addWidget(self.btn)
+        row.addWidget(self.btn_cancel)
+        row.addStretch(1)
+        row.addWidget(self.btn_later)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(True)
+        self.bar.hide()
+        self.note = QLabel(tr("Sin el modelo, Owen sólo entiende órdenes comunes (reglas)."))
+        self.note.setWordWrap(True)
+        self.note.setStyleSheet("color:%s; font-size:11px;" % MUTED)
+        for wdg in (title, self.info, self.ai_row):
+            v.addWidget(wdg)
+        v.addLayout(row)
+        v.addWidget(self.bar)
+        v.addWidget(self.note)
+
+    def _with_ai(self):
+        return self.chk_ai.isChecked() and not self.ai_row.isHidden()
+
+    @staticmethod
+    def needed():
+        """Se muestra si Owen usa el modelo local y todavía falta el motor o el modelo."""
+        from ..core import settings
+        if StartCard.dismissed_session:
+            return False
+        try:
+            if settings.mode() != settings.MODE_LOCAL:
+                return False
+            inst = settings.installer()
+            return not (inst.runtime_installed() and inst.model_installed(inst.official_id()))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _later(self):
+        from ..core import settings
+        StartCard.dismissed_session = True
+        settings.set_("first_run_done", "true")
+        self.hide()
+
+    def _start(self):
+        from ..core import settings
+        from ..installer.system import free_disk_gb
+        from .workers import InstallWorker
+        need = self.size_gb * 1.2 + 0.2 + (0.8 if self._with_ai() else 0)
+        free = free_disk_gb(settings.data_dir())
+        if free is not None and free < need:
+            self._error(tr("No hay espacio suficiente: se necesitan unos %.1f GB y hay %.1f GB.") % (need, free))
+            return
+        self.btn.hide()
+        self.btn_later.hide()
+        self.chk_ai.setEnabled(False)
+        self.btn_cancel.show()
+        self.bar.show()
+        self.bar.setRange(0, 0)
+        self.note.setText(tr("Puedes seguir usando QGIS mientras se descarga."))
+        self._worker = InstallWorker(self.installer, self.model_id, self)
+        self._worker.progress.connect(self._progress)
+        self._worker.finished_ok.connect(self._done)
+        self._worker.failed.connect(self._error)
+        self._worker.start()
+
+    def _progress(self, label, done, total):
+        if total > 0:
+            self.bar.setRange(0, 1000)
+            self.bar.setValue(int(1000 * done / total))
+            self.bar.setFormat(tr("%s — %.0f / %.0f MB") % (label, done / 1e6, total / 1e6))
+        else:
+            self.bar.setRange(0, 0)
+            self.bar.setFormat(label)
+
+    def _cancel(self):
+        if self._worker is not None:
+            self._worker.cancel()
+
+    def _reset_buttons(self):
+        self._worker = None
+        self.btn_cancel.hide()
+        self.bar.hide()
+        self.btn.show()
+        self.btn_later.show()
+        self.chk_ai.setEnabled(True)
+
+    def _error(self, message):
+        self._reset_buttons()
+        self.btn.setText(tr("Reintentar"))
+        self.note.setText("<span style='color:%s'>%s</span>" % (ERROR, html.escape(str(message))))
+
+    def _done(self):
+        from ..core import settings
+        self._reset_buttons()
+        if settings.OFFICIAL_ONLY:
+            try:
+                from ..providers.llamacpp import SERVER
+                SERVER.stop()
+                self.installer.remove_others(self.model_id)
+            except Exception:  # noqa: BLE001
+                pass
+        settings.set_("model_id", self.model_id)
+        settings.set_("first_run_done", "true")
+        extra = ""
+        if self._with_ai():
+            from .setup_dialog import start_ai_download
+            start_ai_download(GeoAICard._missing())
+            extra = " " + tr("Los modelos de IA geoespacial se siguen descargando en segundo plano.")
+        self.btn.hide()
+        self.btn_later.hide()
+        self.ai_row.hide()
+        self.info.setText(tr("¡Listo! Owen ya funciona sin Internet.") + extra)
+        self.note.hide()
+        self.installed.emit()
+        QTimer.singleShot(6000, self.hide)
+
+
 class ChatView(QScrollArea):
     suggestion = pyqtSignal(str)
     feedback = pyqtSignal(bool)
     speak = pyqtSignal(str)          # 🔊 leer una respuesta
     mode_chosen = pyqtSignal(str)    # tarjeta de modo
+    model_installed = pyqtSignal()   # la tarjeta de inicio terminó de instalar el modelo
     explain_error = pyqtSignal(str)  # «¿Por qué falló?» en un paso
 
     SUGGESTIONS = [tr("¿Qué capas hay en el proyecto?"), tr("Pinta México de verde"),
@@ -615,6 +782,11 @@ class ChatView(QScrollArea):
         lay.addSpacing(6)
         lay.addWidget(title)
         lay.addWidget(sub)
+        if not in_layout and StartCard.needed():
+            lay.addSpacing(10)
+            self.start_card = StartCard()
+            self.start_card.installed.connect(self.model_installed.emit)
+            lay.addWidget(self.start_card)
         if not in_layout and not _settings.SIMPLE_UI:
             cards = ModeCards()
             cards.chosen.connect(self.mode_chosen.emit)
