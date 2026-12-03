@@ -346,10 +346,15 @@ class ChatDock(QDockWidget):
                           available=self._available, wide=wide)
 
     # ------------------------------------------------------------------ UI
-    def _icon_button(self, text, tip, slot):
+    def _icon_button(self, text, tip, slot, icon=None):
         b = QToolButton()
         b.setObjectName("iconBtn")
-        b.setText(text)
+        if icon is not None:        # icono de línea dibujado (ver ui/icons.py)
+            from qgis.PyQt.QtCore import QSize
+            b.setIcon(icon)
+            b.setIconSize(QSize(18, 18))
+        else:
+            b.setText(text)
         b.setToolTip(tip)
         b.setAutoRaise(True)
         b.clicked.connect(slot)
@@ -382,21 +387,25 @@ class ChatDock(QDockWidget):
         hl.addWidget(self.status_dot)
         hl.addWidget(title)
         hl.addStretch(1)
-        hl.addWidget(self._icon_button("✎", tr("Nueva conversación"), self.new_conversation))
-        menu_btn = self._icon_button("☰", tr("Menú: voz y modelo"), lambda: None)
+        from . import icons
+        ink = icons.text_color(self)
+        hl.addWidget(self._icon_button("✎", tr("Nueva conversación"), self.new_conversation,
+                                       icons.new_chat_icon(ink)))
+        menu_btn = self._icon_button("⚙", tr("Configuración"), lambda: None, icons.gear_icon(ink))
         menu = QMenu(menu_btn)
+        menu.addAction(tr("Modelo y configuración…"), self.open_settings)
+        menu.addSeparator()
         if not settings.SIMPLE_UI:
             menu.addAction(tr("Enfoque (qué herramientas usa Owen)…"), self.open_focus)
         menu.addAction(tr("Voz (leer y dictar)…"), self.open_voice)
         menu.addAction(tr("Modelo de visión (imágenes)…"), self.open_vision)
         menu.addSeparator()
-        menu.addAction(tr("Modelo y configuración…"), self.open_settings)
         menu.addAction(tr("Reportar un fallo…"), self.report_failure)
         menu_btn.setMenu(menu)
         menu_btn.setPopupMode(_enum_dock(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
         menu_btn.setStyleSheet(menu_btn.styleSheet() + _NO_ARROW)
         hl.addWidget(menu_btn)
-        hl.addWidget(self._icon_button("✕", tr("Ocultar Owen"), self.hide))
+        hl.addWidget(self._icon_button("✕", tr("Ocultar Owen"), self.hide, icons.close_icon(ink)))
         self.setTitleBarWidget(header)
 
         self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
@@ -479,7 +488,10 @@ class ChatDock(QDockWidget):
         row.addStretch(1)
         self.btn_mic = QToolButton()
         self.btn_mic.setObjectName("micBtn")
-        self.btn_mic.setText("🎤")
+        from . import icons as _icons
+        from qgis.PyQt.QtCore import QSize as _QSize
+        self.btn_mic.setIcon(_icons.mic_icon(_icons.text_color(self)))
+        self.btn_mic.setIconSize(_QSize(18, 18))
         self.btn_mic.setCheckable(True)
         self.btn_mic.setToolTip(tr("Dictar (Ctrl+Shift+Espacio). Enter o clic para terminar."))
         self.btn_mic.clicked.connect(lambda _=False: self.toggle_dictation())
@@ -850,7 +862,7 @@ class ChatDock(QDockWidget):
     def _ask_model(self):
         self._configure_turn()
         try:
-            context = self.tools.project_context()
+            context = self.tools.project_context(request=self.agent.current_request())
         except Exception as exc:  # noqa: BLE001
             context = tr("(no se pudo leer el proyecto: %s)") % exc
         if self.layout_target is not None:
@@ -874,7 +886,7 @@ class ChatDock(QDockWidget):
         full = context
         try:      # las reglas leen TODAS las capas (el modelo sólo ve las primeras 30, por su ventana)
             if len(self.tools.project.mapLayers()) > 30:
-                base = self.tools.project_context()
+                base = self.tools.project_context(request=self.agent.current_request())
                 if context.startswith(base):
                     full = self.tools.project_context(max_layers=1000) + context[len(base):]
         except Exception:  # noqa: BLE001
@@ -1187,7 +1199,15 @@ class ChatDock(QDockWidget):
         layout_tools.set_preferred(self.layout_target)
         t0 = time.time()
         try:
+            from ..core import checks
+            problem = checks.pre_check(step, self.tools)
+            if problem:                 # saldría mal con seguridad: no se ejecuta y el modelo recibe el motivo
+                raise ToolError(problem)
+            before = len(self.tools.result_order)
             result = self.tools.registry.execute(step.tool, step.args)
+            warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:])
+            if warn and isinstance(result, dict):
+                result["message"] = ((result.get("message") or "") + " " + warn).strip()
             results.append({"tool": step.tool, "ok": True, "result": result})
             self._turn_steps.append(step.to_dict())
             created = result.get("layers") if isinstance(result, dict) else None

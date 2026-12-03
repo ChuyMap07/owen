@@ -1224,6 +1224,46 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (name, orient))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_checks(rng):
+        """Reaccionar a las revisiones de Owen (core/checks.py): geoproceso con distancia en una capa en grados →
+        usar buffer_layer; resultado vacío → explicarlo al usuario en vez de decir que salió bien."""
+        kind = rng.choice(["degrees", "degrees", "empty"])
+        proj = Project(rng, kinds=["rios", "escuelas", "municipios"])
+        conv = Conv(proj, "course_checks", rng)
+        if kind == "degrees":
+            lyr = rng.choice(proj.vector())
+            lyr.crs = "EPSG:4326"
+            d = rng.choice([100, 250, 500, 1000, 2000])
+            conv.user(vary(rng.choice(["corre native:buffer de {d} sobre {l}", "usa el algoritmo buffer de processing "
+                                       "con {d} en {l}", "haz el geoproceso buffer a {l} con distancia {d}"])
+                           .format(d=d, l=lyr.name.lower()), rng))
+            act(conv, "Ejecuto el buffer de Processing.", [{"tool": "run_processing", "args": {
+                "algorithm": "native:buffer", "parameters": {"INPUT": lyr.id, "DISTANCE": d}}}])
+            conv.results(("run_processing", False,
+                          "La capa '%s' está en EPSG:4326 (grados): DISTANCE=%d serían %d grados, no metros. Para un "
+                          "buffer usa buffer_layer (mide en metros) o reproyecta antes la capa a metros "
+                          "(reproject_layer)." % (lyr.name, d, d)))
+            act(conv, "La capa está en grados: hago el buffer de %d m con buffer_layer, que mide en metros." % d,
+                [{"tool": "buffer_layer", "args": {"layer": lyr.id, "distance": d, "unit": "m"}}])
+            out = "Buffer %d m de %s" % (d, lyr.name)
+            conv.results(("buffer_layer", True, {"message": "Creé '%s'." % out}))
+            conv.assistant("answer", "Listo: creé «%s». Como '%s' está en grados, medí la distancia en metros con "
+                                     "buffer_layer en vez de native:buffer." % (out, lyr.name))
+            return conv
+        a, b = rng.sample(proj.vector(), 2)
+        conv.user(vary(rng.choice(["recorta {a} con {b}", "corta {a} usando {b}", "deja solo {a} dentro de {b}"])
+                       .format(a=a.name.lower(), b=b.name.lower()), rng))
+        act(conv, "Recorto %s con %s." % (a.name, b.name), [{"tool": "clip_layer",
+                                                             "args": {"layer": a.id, "mask": b.id}}])
+        out = "%s recortada" % a.name
+        conv.results(("clip_layer", True, {"message": "Creé '%s'. Atención: la capa nueva '%s' quedó vacía (0 "
+                                                      "entidades). Revisa que las capas se traslapen y estén en el "
+                                                      "mismo SRC, o el filtro usado." % (out, out)}))
+        conv.assistant("answer", "Hice el recorte, pero «%s» quedó vacía: %s y %s no se traslapan. Revisa que "
+                                 "cubran la misma zona y que estén en el SRC correcto (%s y %s)."
+                       % (out, a.name, b.name, a.crs, b.crs))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

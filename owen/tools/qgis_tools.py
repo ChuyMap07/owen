@@ -45,6 +45,22 @@ def _layer_type(layer):
     return "raster" if isinstance(layer, QgsRasterLayer) else "otro"
 
 
+def _rank_layers(layers, request, active, root):
+    """Con muchas capas el modelo sólo ve las primeras: van primero las que nombra la petición, luego la activa y
+    las visibles (el resto conserva su orden)."""
+    from ..core.text import layer_score
+    words = normalize(request or "").split()
+    phrases = words + [" ".join(words[i:i + n]) for n in (2, 3) for i in range(len(words) - n + 1)]
+
+    def rank(item):
+        i, layer = item
+        named = bool(phrases) and any(layer_score(ph, layer.name()) >= 0.85 for ph in phrases)
+        node = root.findLayer(layer.id())
+        visible = bool(node and node.isVisible())
+        return (0 if named else 1 if layer is active else 2 if visible else 3, i)
+    return [l for _, l in sorted(enumerate(layers), key=rank)]
+
+
 class QgisTools:
     """Implementa las herramientas y guarda el historial para deshacer."""
 
@@ -231,7 +247,7 @@ class QgisTools:
             canvas.refresh()
 
     # ---------------------------------------------------------- contexto
-    def project_context(self, max_layers=30, max_fields=25):
+    def project_context(self, max_layers=30, max_fields=25, request=None):
         lines = []
         canvas = self.active_canvas()
         lines.append("SRC del mapa: %s" % canvas.mapSettings().destinationCrs().authid())
@@ -246,6 +262,8 @@ class QgisTools:
         if not layers:
             lines.append("El proyecto no tiene capas.")
         root = self.project.layerTreeRoot()
+        if len(layers) > max_layers:
+            layers = _rank_layers(layers, request, active, root)
         for layer in layers[:max_layers]:
             node = root.findLayer(layer.id())
             vis = "visible" if node and node.isVisible() else "oculta"

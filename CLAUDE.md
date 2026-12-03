@@ -22,7 +22,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - Complemento **2.16.0** (dic-2026): búho animado (`ui/mascot.py`, diseño propio de `owen.svg`), configuración con
   menú lateral (`ui/setup_dialog.py`), atajos (`ui/shortcuts.py`), notas fijas del usuario (`tools/notes_tools.py`,
   van al final del contexto), @capa en la caja de texto, zoom suave (`core/glide.py`, `with gliding(canvas):`),
-  precalentado del modelo con caché en disco (`providers/llamacpp.py`). Ideas tomadas de AI Agent de TerraLab
+  precalentado del modelo con caché en disco (`providers/llamacpp.py`). 2.16.1: revisiones de cada paso
+  (`core/checks.py`: pre_check detiene grados/SRC mal asignado, post_check avisa resultados vacíos o nulos),
+  capas ordenadas por relevancia si hay más de 30, iconos de línea (`ui/icons.py`). Ideas tomadas de AI Agent de TerraLab
   (GPL), pero su mascota, logo y nombre son marcas suyas: nunca copiarlos. Pruebas en `pruebas/` (ver su README).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
