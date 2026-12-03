@@ -102,6 +102,37 @@ def gpu_profile():
     return "CPU", 0.0
 
 
+def forgetting_report(before, after, min_n=3, drop=10.0):
+    """Plantillas en las que el modelo nuevo acierta claramente menos que el anterior (posible olvido)."""
+    if not (before and after and before.get("by_template") and after.get("by_template")):
+        return None
+    rows = []
+    for t, b in before["by_template"].items():
+        a = after["by_template"].get(t)
+        if a and b["n"] >= min_n and b["args"] - a["args"] >= drop:
+            rows.append({"plantilla": t, "n": b["n"], "antes": round(b["args"], 1), "despues": round(a["args"], 1)})
+    old = [(t, d) for t, d in after["by_template"].items() if not t.startswith("course")]
+    new = [(t, d) for t, d in after["by_template"].items() if t.startswith("course")]
+
+    def avg(items, src):
+        n = sum(src["by_template"][t]["n"] for t, _ in items if t in src["by_template"])
+        ok = sum(src["by_template"][t]["n"] * src["by_template"][t]["args"] for t, _ in items
+                 if t in src["by_template"])
+        return round(ok / n, 1) if n else None
+    rep = {"lo_anterior": {"antes": avg(old, before), "despues": avg(old, after)},
+           "lo_nuevo": {"antes": avg(new, before), "despues": avg(new, after)}, "bajaron": rows}
+    print("\n===== ¿OLVIDÓ ALGO? =====")
+    print("Lo que ya sabía: %s%% → %s%%" % (rep["lo_anterior"]["antes"], rep["lo_anterior"]["despues"]))
+    print("Lo nuevo (clases): %s%% → %s%%" % (rep["lo_nuevo"]["antes"], rep["lo_nuevo"]["despues"]))
+    if rows:
+        print("Plantillas que bajaron 10 puntos o más (revisarlas antes de publicar):")
+        for r in rows:
+            print("  %-24s n=%d  %.1f%% → %.1f%%" % (r["plantilla"], r["n"], r["antes"], r["despues"]))
+    else:
+        print("Ninguna plantilla bajó 10 puntos o más.")
+    return rep
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="unsloth/Qwen3-1.7B")
@@ -122,6 +153,9 @@ def main():
     ap.add_argument("--val-max", type=int, default=None,
                     help="máximo de ejemplos de validación (por defecto 200 en GPU pequeñas, todos en A100)")
     ap.add_argument("--save-steps", type=int, default=50, help="cada cuántos pasos guardar un punto de control")
+    ap.add_argument("--init-adapter", default=None,
+                    help="carpeta del LoRA del modelo anterior (p. ej. owen-1.7b-v5-lora): se sigue entrenando ese "
+                         "LoRA en vez de crear uno nuevo sobre el modelo base (entrenamiento incremental)")
     args = ap.parse_args()
 
     from unsloth import FastLanguageModel  # importar antes que transformers/trl
@@ -136,8 +170,21 @@ def main():
     four_bit = args.precision == "4bit" or (args.precision == "auto" and mem < 38)
     print("GPU: %s (%.0f GB) → lote %d × %d, %s" % (gpu, mem, args.batch, args.grad_accum,
                                                      "4 bits" if four_bit else "16 bits (bf16)"), flush=True)
-    model, tokenizer = FastLanguageModel.from_pretrained(args.base, max_seq_length=args.max_seq,
-                                                         load_in_4bit=four_bit, dtype=None)
+    incremental = bool(args.init_adapter)
+    if incremental:
+        if not os.path.exists(os.path.join(args.init_adapter, "adapter_config.json")):
+            raise SystemExit("No encuentro el LoRA anterior en %s (falta adapter_config.json)." % args.init_adapter)
+        print("Entrenamiento INCREMENTAL: parto del LoRA %s" % args.init_adapter, flush=True)
+        kw = dict(max_seq_length=args.max_seq, load_in_4bit=four_bit, dtype=None)
+        try:
+            model, tokenizer = FastLanguageModel.from_pretrained(args.init_adapter, use_gradient_checkpointing="unsloth",
+                                                                 **kw)
+        except TypeError:
+            model, tokenizer = FastLanguageModel.from_pretrained(args.init_adapter, **kw)
+    else:
+        model, tokenizer = FastLanguageModel.from_pretrained(args.base, max_seq_length=args.max_seq,
+                                                             load_in_4bit=four_bit, dtype=None)
+    base_label = "MODELO ANTERIOR" if incremental else "MODELO BASE"
     test_rows = load_rows(os.path.join(args.data, "test.jsonl"), args.eval) if args.eval else []
 
     # La evaluación del modelo base se guarda: al retomar tras un corte no se repite (en T4 son ~10 min).
@@ -149,7 +196,7 @@ def main():
             print("Evaluación del modelo base: la reutilizo de %s" % base_file)
         else:
             FastLanguageModel.for_inference(model)
-            base_summary = evaluate(model, tokenizer, test_rows, "MODELO BASE")
+            base_summary = evaluate(model, tokenizer, test_rows, base_label)
             try:
                 text = json.dumps(base_summary, ensure_ascii=False)
                 with open(base_file, "w", encoding="utf-8") as fh:
@@ -159,10 +206,25 @@ def main():
 
     if hasattr(FastLanguageModel, "for_training"):
         FastLanguageModel.for_training(model)
-    model = FastLanguageModel.get_peft_model(
-        model, r=args.rank, lora_alpha=args.rank, lora_dropout=0, bias="none",
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-        use_gradient_checkpointing="unsloth", random_state=3407)
+    if incremental:
+        # El LoRA cargado sigue siendo el que se entrena (mismo rango y capas que el modelo anterior).
+        for n, p in model.named_parameters():
+            if "lora_" in n:
+                p.requires_grad_(True)
+        for fn in ("enable_input_require_grads", "gradient_checkpointing_enable"):
+            try:
+                getattr(model, fn)()
+            except Exception:  # noqa: BLE001
+                pass
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        print("Parámetros entrenables del LoRA anterior: %.1f M" % (trainable / 1e6), flush=True)
+        if not trainable:
+            raise SystemExit("El LoRA anterior quedó congelado: no hay parámetros entrenables.")
+    else:
+        model = FastLanguageModel.get_peft_model(
+            model, r=args.rank, lora_alpha=args.rank, lora_dropout=0, bias="none",
+            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            use_gradient_checkpointing="unsloth", random_state=3407)
 
     max_chars = args.max_seq * 3  # filtro rápido; el corte real se mide en tokens
     train_ds = to_dataset(load_rows(os.path.join(args.data, "train.jsonl")), tokenizer, max_chars, args.max_seq)
@@ -198,7 +260,8 @@ def main():
     if test_rows:
         FastLanguageModel.for_inference(model)
         tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO")
-    write_result(args.out, args.name, final, base_summary, tuned_summary)
+    forgetting = forgetting_report(base_summary, tuned_summary) if incremental else None
+    write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
 
 if __name__ == "__main__":
     main()

@@ -39,7 +39,7 @@ def export(model, tokenizer, out, name, quant):
     return final
 
 
-def write_result(out, name, final, base_summary, tuned_summary):
+def write_result(out, name, final, base_summary, tuned_summary, forgetting=None):
     from train import sha256
     entry = {
         "id": name, "name": "Owen QGIS 1.7B (especializado)",
@@ -50,10 +50,12 @@ def write_result(out, name, final, base_summary, tuned_summary):
     report = {"base": base_summary and base_summary["overall"], "tuned": tuned_summary and tuned_summary["overall"],
               "base_report": base_summary and base_summary["report"],
               "tuned_report": tuned_summary and tuned_summary["report"], "catalog_entry": entry}
+    if forgetting:
+        report["olvido"] = forgetting
     with open(os.path.join(out, "resultado.json"), "w", encoding="utf-8") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=2)
     if base_summary and tuned_summary:
-        print("Argumentos correctos: base %.1f%% → entrenado %.1f%%" % (base_summary["overall"]["args"],
+        print("Argumentos correctos: antes %.1f%% → entrenado %.1f%%" % (base_summary["overall"]["args"],
                                                                       tuned_summary["overall"]["args"]))
     print("Entrada para catalog.json:\n" + json.dumps(entry, ensure_ascii=False, indent=2))
 

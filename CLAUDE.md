@@ -19,15 +19,19 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - La sesión no puede crear releases ni cambiar ajustes de repositorios: eso lo hace el usuario en la web.
 
 ## Estado (noviembre de 2026)
-- Complemento **2.12.3**: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
+- Complemento **2.15.2**: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
 - Modelo publicado: **v5** (`owen-1.7b-v5-Q4_K_M.gguf`, release `modelo-v5`, SHA-256 `d0d6ef85…aa116`; autoexamen: herramientas 52% → 92%). Entrenamiento
   (multilingüe; `training/train_colab.ipynb`, celdas 1→2→3→4→4b→5, carpeta de Drive `owen-entrenamiento-v5`).
 - Para publicar un modelo nuevo: release `modelo-vN` con un **nombre de archivo nuevo**, entrada nueva en
   `catalog.json`, subir `catalog_version` y poner su id en `default_model`.
+- Entrenamiento **v6 INCREMENTAL** (acordado con el usuario): parte del LoRA de v5 (`owen-entrenamiento-v5/owen-1.7b-v5-lora`
+  en su Drive) con `train.py --init-adapter … --lr 1e-4`; datos = todo lo nuevo (plantillas `course*`) + repaso 1.5× de
+  todas las plantillas anteriores y los casos reales (`make_incremental.py`); al final compara v5 vs v6 e imprime
+  «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
 - Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
-  Geología MX (repositorio `geologia-mx`), entrenamiento incremental desde v6.
+  Geología MX (repositorio `geologia-mx`).
 
 ## Al terminar un cambio
 1. Sube versión y changelog en `owen/metadata.txt`.

@@ -124,4 +124,5 @@ def summarize(rows):
     for tpl in sorted(by_tpl, key=lambda t: pct(by_tpl[t], "args")):
         lines.append("%-22s %5d %7.1f%%" % (tpl, by_tpl[tpl]["n"], pct(by_tpl[tpl], "args")))
     return {"overall": {k: pct(total, k) for k in ("valid", "action", "tools", "args")}, "n": total["n"],
+            "by_template": {t: {"n": d["n"], "args": pct(d, "args")} for t, d in by_tpl.items()},
             "report": "\n".join(lines)}

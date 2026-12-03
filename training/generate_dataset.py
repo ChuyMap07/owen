@@ -3179,6 +3179,9 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "data"))
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
+    flag = os.path.join(args.out, ".incremental")   # datos nuevos: make_incremental vuelve a mezclar desde cero
+    if os.path.exists(flag):
+        os.remove(flag)
     train = generate(args.conversations, args.seed)
     val = generate(max(20, args.conversations // 15), args.seed + 1)
     test = generate(max(30, args.conversations // 10), args.seed + 2)
