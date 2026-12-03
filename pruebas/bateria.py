@@ -54,6 +54,7 @@ B = [
  ("a7","realiza una evaluación multicriterio para identificar zonas prioritarias de conservación", "weighted_overlay"),
  ("a8","identifica cambios en el uso de suelo entre uso_suelo_2015 y uso_suelo_2023", "landuse_change"),
  # vectorial y datos
+ ("l_cm","agrega lineas guias de 1cm por lado", "add_layout_guides"),
  ("v1","carga el shapefile C:/datos/escuelas.shp", "add_layer_from_file"),
  ("v2","organiza las capas en grupos", "organize_layers"),
  ("v3","exporta municipios a geopackage", "export_layer"),

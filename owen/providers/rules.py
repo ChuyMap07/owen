@@ -83,7 +83,22 @@ _LAYOUT_WORDS = re.compile(r"\b(?:layout|layouts|diseno|composicion|composicione
                            r"guias?|lineas? guias?)\b")
 _PAPER = re.compile(r"\b(?P<paper>%s)\b" % "|".join(
     re.escape(k) for k in sorted(set(ALIASES) | set(PAPER_SIZES), key=len, reverse=True)))
-_GUIDES = re.compile(r"\bguias?\b(?P<seg>.*?)(?:mm|milimetros?)\b")
+_GUIDES = re.compile(r"\bguias?\b(?P<seg>.*(?:mm|milimetros?|cm|centimetros?))\b"
+                     r"|(?P<pre>\d+(?:[.,]\d+)?\s*(?:mm|milimetros?|cm|centimetros?))\s+(?:de\s+)?guias?\b")
+_NUM_UNIT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(mm|milimetros?|cm|centimetros?)?\b")
+
+
+def _guide_offsets(seg):
+    """Medidas de «guías de 1 cm», «2 y 6 mm», «1.5 cm y 5 mm» → lista en mm.
+    Un número sin unidad toma la siguiente unidad escrita («2 y 6 mm» = 2 mm y 6 mm)."""
+    out, pending = [], []
+    for num, unit in _NUM_UNIT.findall(seg):
+        pending.append(float(num.replace(",", ".")))
+        if unit:
+            k = 10.0 if unit.startswith("c") else 1.0
+            out += [v * k for v in pending]
+            pending = []
+    return out
 _EDGE_WORDS = {"top": ("arriba", "superior"), "bottom": ("abajo", "inferior"),
                "left": ("izquierd",), "right": ("derech",)}
 
@@ -100,7 +115,7 @@ def _layout_intent(n):
         groups["orientation"] = orient
     g = _GUIDES.search(n)
     if g:
-        nums = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", g.group("seg"))]
+        nums = _guide_offsets(g.group("seg") or g.group("pre"))
         if nums:
             groups["offsets"] = nums
             if not re.search(r"\b(?:todas?|todos|cada)\b", n):

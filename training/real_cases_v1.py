@@ -194,6 +194,18 @@ def build():
                 [{"tool": "set_graduated_style", "args": {"layer": "00mun_69d4e8ad", "field": "POBTOT", "classes": 3,
                                                           "method": "jenks", "ramp": "YlOrRd"}}])
     convs.append(c)
+
+    # Fallo real (2 dic 2026): pidió guías de 1 cm y el modelo puso 1 mm. offsets_mm va SIEMPRE en mm: 1 cm = 10 mm.
+    con_layout = ctx("EPSG:6372", ["- 00mun [id=00mun_69d4e8ad] vector/MultiPolygon, SRC EPSG:6372, visible"],
+                     layouts=["- layout 'Mapa': 1 página(s), 279.4 x 215.9 mm, 0 guías"])
+    for pedido, mm, texto in [("agrega lineas guias de 1cm por lado", [10], "10 mm (1 cm)"),
+                              ("ponle guías a 1.5 cm de los bordes", [15], "15 mm (1.5 cm)"),
+                              ("guias de 2 cm y 5 mm en el layout", [20, 5], "20 mm (2 cm) y 5 mm")]:
+        c = gen.Conv(con_layout, "real", rng)
+        c.user(pedido)
+        c.assistant("tools", "Añado guías a %s de cada borde del layout 'Mapa'." % texto,
+                    [{"tool": "add_layout_guides", "args": {"layout": "Mapa", "offsets_mm": mm}}])
+        convs.append(c)
     return convs
 
 

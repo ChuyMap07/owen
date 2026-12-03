@@ -273,7 +273,8 @@ def register(qtools):
 
     @reg.tool("add_layout_guides",
               "Añade líneas guía a un layout a ciertas distancias (mm) de los bordes de cada página.",
-              [Param("offsets_mm", "array", "distancias desde el borde, p. ej. [2, 6]"),
+              [Param("offsets_mm", "array", "distancias desde el borde EN MILÍMETROS, p. ej. [2, 6]; "
+                                                "convierte centímetros: 1 cm = 10 mm"),
                Param("layout", "string", "nombre del layout (opcional si sólo hay uno)", required=False),
                Param("edges", "array", "bordes: top, bottom, left, right (por defecto todos)", required=False),
                Param("clear_existing", "boolean", "borrar guías previas", required=False, default=False)],
