@@ -292,6 +292,16 @@ class SetupDialog(QDialog):
         lv.addWidget(self.chk_prewarm)
         self.chk_glide = QCheckBox(tr("Zoom suave del mapa cuando Owen acerca o aleja"))
         lv.addWidget(self.chk_glide)
+        extras = QHBoxLayout()           # antes estaban en el menú de la tuerca
+        b_voice = QPushButton(tr("Voz (leer y dictar)…"))
+        b_voice.clicked.connect(lambda: self._sub_dialog("VoiceDialog"))
+        b_vision = QPushButton(tr("Modelo de visión (imágenes)…"))
+        b_vision.clicked.connect(lambda: self._sub_dialog("VisionDialog"))
+        extras.addWidget(b_voice)
+        extras.addWidget(b_vision)
+        extras.addStretch(1)
+        lv.addSpacing(8)
+        lv.addLayout(extras)
         lv.addStretch(1)
 
         # --- memoria
@@ -421,6 +431,11 @@ class SetupDialog(QDialog):
         outer.addLayout(btns)
         self.nav.setCurrentRow(0 if settings.first_run_done() else 1)
         self.resize(860, 600)
+
+    def _sub_dialog(self, name):
+        from . import assist_dialogs
+        d = getattr(assist_dialogs, name)(self)
+        (getattr(d, "exec", None) or d.exec_)()
 
     # ------------------------------------------------------------------ secciones nuevas
     def _build_notes(self, lv):
