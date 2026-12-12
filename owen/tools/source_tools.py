@@ -57,6 +57,8 @@ def ask_download_dir(parent=None, force=False):
         return None
     path = os.path.normpath(path)
     settings.set_download_dir(path)
+    INDEX_WATCH.rearm()
+    refresh_index_style()
     return path
 
 
@@ -361,6 +363,94 @@ def selected_index_codes(layer=None):
             codes = [inegi.valid_code(f[field]) for f in lyr.selectedFeatures()]
             return [c for c in dict.fromkeys(codes) if c]
     return []
+
+
+class _IndexWatch:
+    """Vigila la carpeta de descargas: si se borra, mueve, renombra o baja una carta, vuelve a pintar el índice
+    del mapa (en menos de un segundo). También al abrir un proyecto que ya tenía el índice."""
+
+    def __init__(self):
+        self.watcher = None
+        self.timer = None
+        self.root = None
+
+    def start(self):
+        from qgis.core import QgsProject
+        from qgis.PyQt.QtCore import QFileSystemWatcher, QTimer
+        if self.watcher is None:
+            self.watcher = QFileSystemWatcher()
+            self.watcher.directoryChanged.connect(self._changed)
+            self.timer = QTimer()
+            self.timer.setSingleShot(True)
+            self.timer.setInterval(800)          # varios cambios seguidos (mover una carpeta) = un repintado
+            self.timer.timeout.connect(self._refresh)
+            try:
+                QgsProject.instance().readProject.connect(self._project_opened)
+            except Exception:  # noqa: BLE001
+                pass
+        self.rearm()
+
+    def rearm(self):
+        """Vigila la carpeta de descargas y sus subcarpetas directas (ahí puede haber cartas movidas)."""
+        from ..core import settings
+        if self.watcher is None:
+            return
+        root = settings.download_dir()
+        old = self.watcher.directories()
+        if old:
+            self.watcher.removePaths(old)
+        self.root = root
+        if not root or not os.path.isdir(root):
+            return
+        paths = [root]
+        try:
+            paths += sorted(e.path for e in os.scandir(root)
+                            if e.is_dir(follow_symlinks=False) and not e.name.startswith((".", "$")))[:300]
+        except OSError:
+            pass
+        self.watcher.addPaths(paths)
+
+    def _changed(self, _path):
+        self.timer.start()
+
+    def _project_opened(self, *_a):
+        self.timer.start()
+
+    def _refresh(self):
+        self.rearm()                 # carpetas nuevas o movidas: también se vigilan
+        refresh_index_style()
+
+    def stop(self):
+        from qgis.core import QgsProject
+        try:
+            QgsProject.instance().readProject.disconnect(self._project_opened)
+        except Exception:  # noqa: BLE001
+            pass
+        if self.timer is not None:
+            self.timer.stop()
+        if self.watcher is not None:
+            try:
+                self.watcher.removePaths(self.watcher.directories())
+            except Exception:  # noqa: BLE001
+                pass
+        self.watcher = self.timer = None
+
+
+INDEX_WATCH = _IndexWatch()
+
+
+def start_index_watch():
+    try:
+        INDEX_WATCH.start()
+    except Exception:  # noqa: BLE001 - vigilar es una ayuda; nunca debe impedir que cargue Owen
+        pass
+
+
+def stop_index_watch():
+    try:
+        INDEX_WATCH.stop()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def find_index_in_project():

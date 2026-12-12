@@ -9,7 +9,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | Script | Qué mide | Último resultado (2.15.2) |
 | --- | --- | --- |
 | `python3 pruebas/cov.py` | 80 frases del curso de Chuy (`bateria.py`, lista B). Cada una se resuelve por REGLA o se manda al MODELO. Las preguntas de concepto (lista Q) se marcan como curadas o no. | reglas 79, modelo 1 |
-| `PYTHONPATH=. python3 pruebas/inegi_t.py` | Descargador de INEGI sin Internet (claves, elección del SHP más reciente, carpeta con la clave, LEEME, ZIP seguro) y sus reglas. | 50/50 |
+| `PYTHONPATH=. python3 pruebas/inegi_t.py` | Descargador de INEGI sin Internet (claves, elección del SHP más reciente, carpeta con la clave, LEEME, ZIP seguro) y sus reglas. | 52/52 |
 | `python3 pruebas/descargas_ml.py` | «descarga las cartas …» en es/en/pt/fr por el camino completo (traducción + reglas). | 42/42 |
 | `python3 pruebas/cov_ml.py` | Las mismas tareas en en/pt/fr (`bateria_ml.py`). Revisa que la traducción y las reglas lleguen a la herramienta esperada. | OK 237, BAD 0 |
 | `PYTHONPATH=. python3 pruebas/ml_t.py` | Batería multilingüe más antigua, de 84 casos de reglas generales. | OK 83, BAD 1 (`add_world_map` estados, conocido) |

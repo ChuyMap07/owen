@@ -409,19 +409,53 @@ def themes_in(text):
     return found
 
 
-def downloaded(root):
-    """Cartas ya descargadas en `root` (carpetas con LEEME_Owen.txt): [{code, folder, shapefiles}], por clave."""
+_README_CODE = re.compile(r"^Carta ([A-I]\d{2}[A-D]\d{2})\b")
+
+
+def _code_of(folder):
+    """Clave de una carpeta descargada: la del LEEME_Owen.txt (aunque la carpeta se haya renombrado) o, si no se
+    puede leer, la del nombre de la carpeta."""
+    try:
+        with open(os.path.join(folder, README), encoding="utf-8") as fh:
+            m = _README_CODE.match(fh.readline().strip())
+            if m:
+                return m.group(1)
+    except OSError:
+        pass
+    return valid_code(os.path.basename(folder).split(" (")[0])
+
+
+def chart_folders(root, depth=2):
+    """Carpetas con LEEME_Owen.txt dentro de `root`, hasta `depth` niveles (p. ej. Descargas/Proyecto/H13A11)."""
     out = []
-    if not root or not os.path.isdir(root):
-        return out
-    for name in sorted(os.listdir(root)):
-        folder = os.path.join(root, name)
-        if not os.path.isfile(os.path.join(folder, README)):
-            continue
-        code = valid_code(name.split(" (")[0])
-        if code:
-            out.append({"code": code, "folder": folder, "shapefiles": shapefiles(folder)})
+
+    def walk(path, level):
+        try:
+            entries = sorted(os.scandir(path), key=lambda e: e.name.lower())
+        except OSError:
+            return
+        for e in entries:
+            if not e.is_dir(follow_symlinks=False) or e.name.startswith((".", "$")):
+                continue
+            if os.path.isfile(os.path.join(e.path, README)):
+                out.append(e.path)
+            elif level < depth:
+                walk(e.path, level + 1)
+    if root and os.path.isdir(root):
+        walk(root, 1)
     return out
+
+
+def downloaded(root):
+    """Cartas ya descargadas en `root` o en sus subcarpetas: [{code, folder, shapefiles}], una por clave (si hay
+    dos copias, la que esté más arriba)."""
+    out, seen = [], set()
+    for folder in sorted(chart_folders(root), key=lambda f: (f.count(os.sep), f.lower())):
+        code = _code_of(folder)
+        if code and code not in seen:
+            seen.add(code)
+            out.append({"code": code, "folder": folder, "shapefiles": shapefiles(folder)})
+    return sorted(out, key=lambda c: c["code"])
 
 
 def layers_for(charts, what, codes=None):

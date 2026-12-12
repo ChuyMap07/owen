@@ -129,6 +129,13 @@ class OwenPlugin:
                 sig.connect(slot)
         for designer in getattr(self.iface, "openLayoutDesigners", lambda: [])():
             self.on_designer_opened(designer)
+        # El índice de cartas de INEGI del mapa se mantiene al día con la carpeta de descargas.
+        try:
+            from qgis.PyQt.QtCore import QTimer
+            from .tools.source_tools import start_index_watch
+            QTimer.singleShot(3000, start_index_watch)
+        except Exception:  # noqa: BLE001
+            pass
         # Revisa en segundo plano si se publicó una versión nueva del modelo entrenado (una vez al día).
         try:
             from qgis.PyQt.QtCore import QTimer
@@ -239,6 +246,11 @@ class OwenPlugin:
             surface.remove()
 
     def unload(self):
+        try:
+            from .tools.source_tools import stop_index_watch
+            stop_index_watch()
+        except Exception:  # noqa: BLE001
+            pass
         if getattr(self, "error_watcher", None) is not None:
             self.error_watcher.stop()
             self.error_watcher = None

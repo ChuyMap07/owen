@@ -39,7 +39,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   logo original de INEGI en `owen/resources/sources/inegi.svg` (sólo para identificar la fuente).
   2.19.0: índice 1:50k dentro del complemento (`owen/resources/indices/indice_50k_inegi.gpkg`, copia de `datos/indices`),
   `show_inegi_index` (cartas descargadas rellenas), `inegi_charts_for_area` y `download_inegi_charts(area=…)`
-  (`codes_in_area`: selección o todas, ignora cartas que sólo comparten el borde); ventana Fuentes de datos no modal.
+  (`codes_in_area`: selección o todas, ignora cartas que sólo comparten el borde); ventana Fuentes de datos no modal; el índice se copia a la carpeta de datos (un GPKG abierto en la carpeta del
+  complemento la bloquea en Windows). 2.19.1: `_IndexWatch` (QFileSystemWatcher) repinta el índice al cambiar la carpeta;
+  `inegi.downloaded` busca hasta 2 niveles y toma la clave del LEEME.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

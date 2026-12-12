@@ -171,5 +171,16 @@ found, _m, _w = inegi.layers_for(charts, "dunas")
 check("zona arenosa", [f["code"] for f in found] == ["I12C83"])
 found, _m, _w = inegi.layers_for(charts, "rasgo raro")
 check("tema desconocido por su archivo", [inegi.layer_name(f, found) for f in found] == ["Rasgo raro I12C83"])
-check("línea de contexto", inegi.context_line(charts).endswith("H13A11, I12C83"))
+# carpeta renombrada y movida a una subcarpeta: se reconoce por su LEEME
+ren = os.path.join(root2, "Proyecto Chihuahua", "H13A12 copia")
+os.makedirs(os.path.join(ren, "conjunto_de_datos"))
+open(os.path.join(ren, "conjunto_de_datos", "curva_nivel_l.shp"), "w").close()
+with open(os.path.join(ren, inegi.README), "w", encoding="utf-8") as fh:
+    fh.write("Carta H13A12 — descargada por Owen (complemento de QGIS)\n")
+check("subcarpeta y nombre cambiado", [c["code"] for c in inegi.downloaded(root2)] == ["H13A11", "H13A12", "I12C83"])
+import shutil  # noqa: E402
+shutil.rmtree(os.path.join(root2, "I12C83"))
+check("carpeta borrada ya no cuenta", [c["code"] for c in inegi.downloaded(root2)] == ["H13A11", "H13A12"])
+charts = inegi.downloaded(root2)
+check("línea de contexto", inegi.context_line(charts).endswith("H13A11, H13A12"))
 print("%d/%d" % (ok, ok + fail))
