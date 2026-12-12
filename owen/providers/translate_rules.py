@@ -691,6 +691,16 @@ def _download_phrase(text, context=None):
     n = normalize(text).replace("’", "'")
     if sr._LIST.search(n):
         return "que cartas tengo descargadas"
+    if sr._INDEX.search(n) and not sr._PLUGIN.search(n) and not sr._AREA.search(n):
+        return "muestra el indice de cartas"
+    if re.search(r"\b(?:charts?|sheets?|cartas?|cartes?|folhas?|feuilles?)\b", n) and sr._AREA.search(n) \
+            and not inegi.codes_in(text) and not sr._SELECTED.search(n):
+        area, name = sr.area_layer(text, context)
+        where = ("«%s»" % name) if name else "este poligono"
+        if sr._VERB.search(n):
+            return "descarga las cartas que caen en %s" % where
+        if sr._WHICH.search(n) or re.search(r"\b(?:tell me|list|show|diga|liste|dis-moi|mostre)\b", n):
+            return "que cartas caen en %s" % where
     codes = inegi.codes_in(text)
     themes = inegi.themes_in(text)
     have = "Cartas de INEGI descargadas" in (context or "")

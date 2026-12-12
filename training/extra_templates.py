@@ -1385,6 +1385,85 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", _inegi_short(res, errors, root, False, say))
         return conv
 
+    def t_inegi_area(rng):
+        """Índice de cartas (show_inegi_index) y cartas que caen en un área (inegi_charts_for_area /
+        download_inegi_charts con area)."""
+        from course_templates import _pick_lang
+        from owen.core import inegi as I
+        kind = rng.choice(["index", "index", "which", "which", "down", "down", "down_active"])
+        proj = Project(rng, kinds=rng.choice([["municipios", "rios"], ["cuenca", "rios"], ["estados"],
+                                              ["cuenca"], ["municipios"]]))
+        conv = Conv(proj, "course_inegi", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+        if kind == "index":
+            ask = {"es": ["muestra el índice de cartas", "quiero ver el índice de cartas 1:50 000",
+                          "carga el índice de cartas de inegi", "pon el índice de cartas topográficas"],
+                   "en": ["show the chart index", "load the INEGI chart index"],
+                   "pt": ["mostre o índice de cartas"], "fr": ["affiche l'index des cartes"]}[lang]
+            q = rng.choice(ask)
+            conv.user(vary(q, rng) if lang == "es" else q)
+            act(conv, say("Muestro el índice de cartas 1:50 000 de INEGI."),
+                [{"tool": "show_inegi_index", "args": {}}])
+            msg = ("Agregué «%s» al mapa (2367 cartas). Selecciona cartas y pídeme «descarga las cartas "
+                   "seleccionadas»." % I.INDEX_NAME)
+            conv.results(("show_inegi_index", True, {"message": msg, "layers": ["indice"]}))
+            conv.assistant("answer", say(msg))
+            return conv
+        polys = [l for l in proj.vector() if l.geometry in ("MultiPolygon", "Polygon")]
+        lyr = rng.choice(polys or proj.vector())
+        codes = sorted(rng.sample(INEGI_CODES, rng.randint(1, 6)))
+        if kind == "down_active":
+            proj.active = lyr
+            ask = {"es": ["descarga las cartas que caen en ese polígono", "bájame las cartas de mi área de estudio",
+                          "descarga las cartas que cubren este polígono"],
+                   "en": ["download the charts inside this polygon"],
+                   "pt": ["baixe as cartas que caem no polígono"],
+                   "fr": ["télécharge les cartes qui tombent dans ce polygone"]}[lang]
+            area = lyr.id
+        else:
+            name = lyr.name.lower()
+            ask = {"es": ["descarga las cartas que caen en {l}", "bájame las cartas que cubren {l}",
+                          "descarga de inegi las cartas de {l}"] if kind == "down" else
+                         ["¿qué cartas caen en {l}?", "¿qué cartas cubren {l}?", "dime qué cartas tocan {l}"],
+                   "en": ["download the charts that fall within {l}"] if kind == "down" else
+                         ["which charts cover {l}?"],
+                   "pt": ["baixe as cartas que caem em {l}"] if kind == "down" else ["quais cartas cobrem {l}?"],
+                   "fr": ["télécharge les cartes qui tombent dans {l}"] if kind == "down" else
+                         ["quelles cartes couvrent {l} ?"]}[lang]
+            ask = [a.format(l=name) for a in ask]
+            area = lyr.id
+        q = rng.choice(ask)
+        conv.user(vary(q, rng) if lang == "es" else q)
+        if kind == "which":
+            act(conv, say("Busco qué cartas caen en esa área."),
+                [{"tool": "inegi_charts_for_area", "args": {"area": area}}])
+            msg = "En «%s» caen %d carta(s): %s." % (lyr.name, len(codes), ", ".join(codes))
+            conv.results(("inegi_charts_for_area", True, {"message": msg, "codes": codes, "downloaded": []}))
+            conv.assistant("answer", say(msg) + " " + say("Si quieres, pídeme «descarga las cartas que caen en "
+                                                          "esa área»."))
+            return conv
+        act(conv, say("Descargo de INEGI las cartas que caen en «%s»." % lyr.name),
+            [{"tool": "download_inegi_charts", "args": {"area": area}}])
+        root = rng.choice(["C:\\Users\\ana\\Downloads", "D:\\Descargas"])
+        res = []
+        for c in codes:
+            upc = "889463%06d" % rng.randint(0, 999999)
+            res.append({"code": c, "upc": upc, "edition": str(rng.choice([2020, 2021, 2022, 2023])),
+                        "title": "Conjunto de Datos Vectoriales de Información Topográfica %s Escala 1:50 000" % c,
+                        "page_url": I.FICHA_PAGE % upc, "folder": root + "\\" + c, "shapefiles": [],
+                        "download_url": I.SITE + "/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/"
+                                        "productos/geografia/imagen_cartografica/1_50_000/%s_s.zip" % upc})
+        text = ("En «%s» caen %d carta(s): %s." % (lyr.name, len(codes), ", ".join(codes)) + "\n\n" +
+                I.summary(res, [], root))
+        conv.results(("download_inegi_charts", True, {"message": text, "folder": root}))
+        conv.assistant("answer", say("En «%s» caen %d carta(s): %s." % (lyr.name, len(codes), ", ".join(codes)))
+                       + " " + _inegi_short(res, [], root, False, say))
+        return conv
+
     def _inegi_short(res, errors, root, loaded, say):
         """Respuesta breve del modelo (el resumen completo ya se ve en el paso): qué bajó, dónde y las fichas."""
         parts = []
@@ -1440,6 +1519,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

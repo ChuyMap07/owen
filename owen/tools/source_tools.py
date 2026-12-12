@@ -144,6 +144,8 @@ def download_charts(codes, root, qtools=None, notify=None, cancelled=None):
         except Exception as exc:  # noqa: BLE001
             errors.append((code, "error inesperado: %s" % exc))
     message = inegi.summary(results, errors, root)
+    if results:
+        refresh_index_style()
     if cancelled and cancelled() and len(results) + len(errors) < total:
         message += "\nDetenido: faltaron %d carta(s)." % (total - len(results) - len(errors))
     if not results and errors and not (cancelled and cancelled()):
@@ -193,6 +195,182 @@ def load_layers(items, add_field=True):
     return loaded, bad
 
 
+def index_copy():
+    """Copia del índice en la carpeta de datos de Owen. Se abre desde ahí y no desde el complemento: en Windows un
+    GeoPackage abierto queda bloqueado y entonces no se podría actualizar ni desinstalar Owen; además el proyecto
+    guarda una ruta que no cambia con cada versión."""
+    import shutil
+    from ..core import inegi, settings
+    folder = os.path.join(settings.data_dir(), "indices")
+    dest = os.path.join(folder, os.path.basename(inegi.INDEX_PATH))
+    try:
+        if not os.path.isfile(dest) or os.path.getsize(dest) != os.path.getsize(inegi.INDEX_PATH):
+            os.makedirs(folder, exist_ok=True)
+            tmp = dest + ".tmp"
+            shutil.copyfile(inegi.INDEX_PATH, tmp)
+            os.replace(tmp, dest)
+        return dest
+    except OSError:          # la copia vieja está abierta en el mapa: se sigue usando
+        return dest if os.path.isfile(dest) else inegi.INDEX_PATH
+
+
+def index_layer():
+    """El índice de cartas 1:50 000 (en ITRF, 2,367 cartas) que viene con Owen, sin agregarlo al proyecto."""
+    from qgis.core import QgsVectorLayer
+    from ..core import inegi
+    lyr = QgsVectorLayer("%s|layername=%s" % (index_copy(), inegi.INDEX_LAYER), inegi.INDEX_NAME, "ogr")
+    if not lyr.isValid():
+        raise ToolError("No pude abrir el índice de cartas que viene con Owen (%s)." % inegi.INDEX_PATH)
+    return lyr
+
+
+def codes_in_area(area_layer, selected_only=True, index=None):
+    """Claves de las cartas que tocan el área (polígonos, líneas o puntos): las entidades seleccionadas o, si no
+    hay selección, todas. Para polígonos no cuenta la carta que sólo comparte el borde. Si el «área» es un índice
+    de cartas, devuelve las claves de sus cartas seleccionadas."""
+    from qgis.core import QgsCoordinateTransform, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRectangle
+    if area_layer.customProperty("owen/inegi_index") or (
+            area_layer.fields().indexOf("CLAVE") >= 0 and area_layer.featureCount() > 1000):
+        codes = selected_index_codes(area_layer)
+        if not codes:
+            raise ToolError("«%s» es el índice de cartas: selecciona en él las cartas que quieres, o dime la capa "
+                            "de tu área (un polígono)." % area_layer.name())
+        return sorted(codes)
+    index = index or index_layer()
+    feats = list(area_layer.selectedFeatures()) if selected_only and area_layer.selectedFeatureCount() else \
+        list(area_layer.getFeatures())
+    if not feats:
+        raise ToolError("La capa «%s» no tiene entidades." % area_layer.name())
+    xform = QgsCoordinateTransform(area_layer.crs(), index.crs(), QgsProject.instance())
+    codes, used = set(), 0
+    for f in feats:
+        g = QgsGeometry(f.geometry())
+        if g.isNull() or g.isEmpty():
+            continue
+        g.transform(xform)
+        used += 1
+        poly = g.type() == 2 if isinstance(g.type(), int) else "Polygon" in str(g.type())
+        box = g.boundingBox()
+        box.grow(1.0)
+        engine = QgsGeometry.createGeometryEngine(g.constGet())
+        engine.prepareGeometry()
+        for cell in index.getFeatures(QgsFeatureRequest().setFilterRect(QgsRectangle(box))):
+            cg = cell.geometry()
+            if not engine.intersects(cg.constGet()):
+                continue
+            if poly and g.intersection(cg).area() < 1.0:      # sólo comparten el borde (menos de 1 m²)
+                continue
+            codes.add(str(cell["CLAVE"]))
+    if not used:
+        raise ToolError("Las entidades de «%s» no tienen geometría." % area_layer.name())
+    return sorted(codes)
+
+
+def style_index(lyr, downloaded_codes):
+    """Contorno gris con la clave; las cartas ya descargadas, rellenas en verde azulado."""
+    from qgis.core import (QgsFillSymbol, QgsPalLayerSettings, QgsRuleBasedRenderer, QgsTextFormat,
+                           QgsVectorLayerSimpleLabeling)
+    from qgis.PyQt.QtGui import QColor
+    done = QgsFillSymbol.createSimple({"color": "13,148,136,90", "outline_color": "13,148,136,255",
+                                       "outline_width": "0.5"})
+    other = QgsFillSymbol.createSimple({"color": "0,0,0,0", "outline_color": "110,110,110,255",
+                                        "outline_width": "0.2"})
+    root = QgsRuleBasedRenderer.Rule(None)
+    if downloaded_codes:
+        quoted = ", ".join("'%s'" % c for c in downloaded_codes)
+        r1 = QgsRuleBasedRenderer.Rule(done, 0, 0, '"CLAVE" IN (%s)' % quoted, "Descargadas")
+        r2 = QgsRuleBasedRenderer.Rule(other, 0, 0, "ELSE", "Sin descargar")
+        root.appendChild(r1)
+        root.appendChild(r2)
+    else:
+        root.appendChild(QgsRuleBasedRenderer.Rule(other, 0, 0, "", "Cartas"))
+    lyr.setRenderer(QgsRuleBasedRenderer(root))
+    pal = QgsPalLayerSettings()
+    pal.fieldName = "CLAVE"
+    fmt = QgsTextFormat()
+    fmt.setSize(8)
+    fmt.setColor(QColor(60, 60, 60))
+    pal.setFormat(fmt)
+    pal.maximumScale = 0
+    pal.minimumScale = 3000000          # las claves se ven al acercarse (a menos de 1:3 000 000)
+    pal.scaleVisibility = True
+    lyr.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+    lyr.setLabelsEnabled(True)
+    lyr.triggerRepaint()
+
+
+def refresh_index_style():
+    """Si el índice está en el mapa, vuelve a pintar las cartas descargadas."""
+    try:
+        from ..core import inegi, settings
+        lyr = find_index_in_project()
+        if lyr is not None:
+            style_index(lyr, [c["code"] for c in inegi.downloaded(settings.download_dir())])
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def show_index(zoom=False, qtools=None):
+    """Agrega (o actualiza) el índice de cartas en el mapa; devuelve el dict de resultado de la herramienta."""
+    from qgis.core import QgsCoordinateTransform, QgsProject
+    from qgis.utils import iface
+    from ..core import inegi, settings
+    done = [c["code"] for c in inegi.downloaded(settings.download_dir())]
+    lyr = find_index_in_project()
+    fresh = lyr is None
+    if fresh:
+        lyr = index_layer()
+        lyr.setCustomProperty("owen/inegi_index", True)
+        proj = QgsProject.instance()
+        proj.addMapLayer(lyr, False)
+        proj.layerTreeRoot().insertLayer(0, lyr)
+        if qtools is not None:
+            lid = lyr.id()
+            qtools._push_undo("índice de cartas", lambda: QgsProject.instance().removeMapLayer(lid))
+    else:
+        node = QgsProject.instance().layerTreeRoot().findLayer(lyr.id())
+        if node:
+            node.setItemVisibilityChecked(True)
+    style_index(lyr, done)
+    canvas = qtools.active_canvas() if qtools is not None else iface.mapCanvas()
+    if zoom or (fresh and len(QgsProject.instance().mapLayers()) == 1):
+        from ..core.glide import gliding
+        ext = QgsCoordinateTransform(lyr.crs(), canvas.mapSettings().destinationCrs(),
+                                     QgsProject.instance()).transformBoundingBox(lyr.extent())
+        with gliding(canvas):
+            canvas.setExtent(ext)
+            canvas.refresh()
+    msg = ("Agregué «%s» al mapa (%d cartas)." % (inegi.INDEX_NAME, lyr.featureCount())) if fresh else \
+        ("«%s» ya estaba en el mapa; lo actualicé." % inegi.INDEX_NAME)
+    if done:
+        msg += " Las %d descargadas se ven rellenas." % len(done)
+    msg += " Selecciona cartas y pídeme «descarga las cartas seleccionadas»."
+    return {"message": msg, "layers": [lyr.id()] if fresh else []}
+
+
+def selected_index_codes(layer=None):
+    """Claves de las cartas seleccionadas en el índice del mapa (o en la capa activa si es un índice)."""
+    from qgis.utils import iface
+    from ..core import inegi
+    for lyr in ((layer,) if layer is not None else (find_index_in_project(), iface.activeLayer())):
+        if lyr is None or not hasattr(lyr, "selectedFeatures") or not lyr.selectedFeatureCount():
+            continue
+        names = [f.name() for f in lyr.fields()]
+        field = next((n for n in names if n.upper() in ("CLAVE", "CVE_CARTA", "CVE", "CLAVE_CART", "CARTA")), None)
+        if field:
+            codes = [inegi.valid_code(f[field]) for f in lyr.selectedFeatures()]
+            return [c for c in dict.fromkeys(codes) if c]
+    return []
+
+
+def find_index_in_project():
+    from qgis.core import QgsProject
+    for lyr in QgsProject.instance().mapLayers().values():
+        if lyr.customProperty("owen/inegi_index"):
+            return lyr
+    return None
+
+
 def register(qtools):
     reg = qtools.registry
 
@@ -202,11 +380,15 @@ def register(qtools):
               "claves o una capa índice con sus cartas seleccionadas. Al final da un resumen con las ligas de INEGI. "
               "Necesita Internet.",
               [Param("codes", "array", "claves de las cartas, p. ej. [\"H13A11\", \"G14C15\"]", required=False),
-               Param("layer", "string", "capa índice de cartas (usa sus entidades seleccionadas)", required=False)],
+               Param("layer", "string", "capa índice de cartas (usa sus entidades seleccionadas)", required=False),
+               Param("area", "string", "capa de área (polígono, línea o puntos): baja las cartas que caen en ella "
+                                      "(sus entidades seleccionadas o todas)", required=False)],
               risk=RISK_READ,
               aliases={"cartas": "codes", "claves": "codes", "carta": "codes", "clave": "codes", "code": "codes",
-                       "charts": "codes", "sheets": "codes", "indice": "layer", "index_layer": "layer"})
-    def download_inegi_charts(codes=None, layer=None):
+                       "charts": "codes", "sheets": "codes", "indice": "layer", "index_layer": "layer",
+                       "poligono": "area", "polygon": "area", "zona": "area", "area_layer": "area",
+                       "area_de_estudio": "area", "study_area": "area"})
+    def download_inegi_charts(codes=None, layer=None, area=None):
         from ..core import inegi
         from . import background
         if isinstance(codes, str):
@@ -219,13 +401,22 @@ def register(qtools):
                     wanted.append(v)
             else:
                 bad.append(str(c))
+        from_area = None
+        if area and not wanted:
+            lyr = qtools.resolve_layer(area, vector=True)
+            from_area = lyr.name()
+            wanted = codes_in_area(lyr)
+            if not wanted:
+                raise ToolError("Ninguna carta 1:50 000 cae en «%s» (¿está en México y con el SRC correcto?)."
+                                % lyr.name())
         if layer and not wanted:
             wanted = _codes_from_layer(qtools, layer)
         if bad and not wanted:
             raise ToolError("«%s» no parece clave de carta 1:50 000 de INEGI (son como H13A11: letra, dos "
                             "números, letra A-D y dos números)." % ", ".join(bad))
         if not wanted:
-            raise ToolError("Dime las claves de las cartas (p. ej. H13A11) o selecciónalas en una capa índice.")
+            raise ToolError("Dime las claves de las cartas (p. ej. H13A11), selecciónalas en el índice o dime una "
+                            "capa de área para bajar las cartas que caen en ella.")
         if len(wanted) > inegi.MAX_CHARTS:
             raise ToolError("Son %d cartas; bájalas de %d en %d como máximo." % (len(wanted), inegi.MAX_CHARTS,
                                                                                 inegi.MAX_CHARTS))
@@ -237,6 +428,9 @@ def register(qtools):
                               cancelled=background.cancel_requested)
         if bad:
             out["message"] += "\nIgnoré %s: no tiene forma de clave." % ", ".join(bad)
+        if from_area:
+            out["message"] = ("En «%s» caen %d carta(s): %s." % (from_area, len(wanted), ", ".join(wanted))
+                              + "\n\n" + out["message"])
         out["seconds"] = round(time.time() - t0, 1)
         return out
 
@@ -328,4 +522,36 @@ def register(qtools):
         if bad:
             msg += " QGIS no pudo abrir: %s." % ", ".join(bad)
         return {"message": msg, "layers": new, "loaded": names}
+
+    @reg.tool("show_inegi_index",
+              "Muestra en el mapa el índice de cartas topográficas 1:50 000 de INEGI (viene con Owen, en ITRF): "
+              "contorno con la clave de cada carta y las ya descargadas en verde azulado. Sirve para ver qué "
+              "cartas hay y seleccionar las que se quieren bajar.",
+              [Param("zoom", "boolean", "acercar el mapa a todo el índice", required=False, default=False)],
+              risk="view", aliases={"acercar": "zoom", "zoom_to": "zoom"})
+    def show_inegi_index(zoom=False):
+        return show_index(zoom, qtools)
+
+    @reg.tool("inegi_charts_for_area",
+              "Qué cartas 1:50 000 de INEGI caen en una capa de área (polígono, línea o puntos; usa sus entidades "
+              "seleccionadas o todas). Sólo las lista, no descarga.",
+              [Param("area", "string", "capa de área")],
+              risk=RISK_READ, aliases={"layer": "area", "capa": "area", "poligono": "area", "polygon": "area"})
+    def inegi_charts_for_area(area):
+        from ..core import inegi
+        lyr = qtools.resolve_layer(area, vector=True)
+        codes = codes_in_area(lyr)
+        if not codes:
+            raise ToolError("Ninguna carta 1:50 000 cae en «%s» (¿está en México y con el SRC correcto?)."
+                            % lyr.name())
+        _root, charts = _charts()
+        have = [c for c in codes if c in [x["code"] for x in charts]]
+        msg = "En «%s» caen %d carta(s): %s." % (lyr.name(), len(codes), ", ".join(codes))
+        if lyr.selectedFeatureCount():
+            msg += " Usé sus %d entidades seleccionadas." % lyr.selectedFeatureCount()
+        if have:
+            msg += " Ya descargadas: %s." % ", ".join(have)
+        if len(codes) > inegi.MAX_CHARTS:
+            msg += " Son muchas para una sola descarga (máximo %d)." % inegi.MAX_CHARTS
+        return {"message": msg, "codes": codes, "downloaded": have}
 

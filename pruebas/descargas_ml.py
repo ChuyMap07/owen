@@ -6,6 +6,7 @@ from owen.providers.rules import parse_intent
 from owen.providers.translate_rules import to_spanish
 CTX = BASE + "\nCartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): H13A11, I12C83"
 D, L, S = "download_inegi_charts", "load_inegi_layers", "list_inegi_downloads"
+I, A = "show_inegi_index", "inegi_charts_for_area"
 CASES=[("es","descarga las cartas H13A11 y G14C15",D,{"codes":["H13A11","G14C15"]}),
 ("es","bájame de INEGI la carta h13a11",D,{"codes":["H13A11"]}),
 ("es","Owen, descarga las cartas topográficas F13C77, E14D71",D,{"codes":["F13C77","E14D71"]}),
@@ -30,7 +31,24 @@ CASES=[("es","descarga las cartas H13A11 y G14C15",D,{"codes":["H13A11","G14C15"
 ("es","¿qué cartas tengo descargadas?",S,{}),
 ("en","which charts have I downloaded?",S,{}),
 ("pt","quais cartas eu tenho baixadas?",S,{}),
-("fr","quelles cartes j'ai téléchargées ?",S,{})]
+("fr","quelles cartes j'ai téléchargées ?",S,{}),
+("es","muestra el índice de cartas",I,{}),
+("es","quiero ver el índice de cartas 1:50 000 de inegi",I,{}),
+("en","show the chart index",I,{}),
+("pt","mostre o índice de cartas",I,{}),
+("fr","affiche l'index des cartes",I,{}),
+("es","descarga las cartas que caen en la cuenca",D,{"area":"cuenca"}),
+("es","descarga las cartas que caen en ese polígono",D,{"area":"capa activa"}),
+("es","bájame las cartas que cubren municipios",D,{"area":"mun"}),
+("es","¿qué cartas caen en la cuenca?",A,{"area":"cuenca"}),
+("es","¿qué cartas cubren mi área de estudio?",A,{"area":"capa activa"}),
+("en","download the charts that fall within the cuenca",D,{"area":"cuenca"}),
+("en","download the charts inside this polygon",D,{"area":"capa activa"}),
+("en","which charts cover municipios?",A,{"area":"mun"}),
+("pt","baixe as cartas que caem no polígono",D,{"area":"capa activa"}),
+("pt","quais cartas cobrem a cuenca?",A,{"area":"cuenca"}),
+("fr","télécharge les cartes qui tombent dans la cuenca",D,{"area":"cuenca"}),
+("fr","quelles cartes couvrent municipios ?",A,{"area":"mun"})]
 ok=0
 for lang,t,tool,args in CASES:
     sp = t if lang=="es" else to_spanish(t,lang,CTX)

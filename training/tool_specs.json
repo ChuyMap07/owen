@@ -6175,6 +6175,14 @@
     "required": false,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de área (polígono, línea o puntos): baja las cartas que caen en ella (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
    }
   ]
  },
@@ -6211,6 +6219,36 @@
     "type": "array",
     "description": "claves de las cartas (si no, todas las descargadas)",
     "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "show_inegi_index",
+  "description": "Muestra en el mapa el índice de cartas topográficas 1:50 000 de INEGI (viene con Owen, en ITRF): contorno con la clave de cada carta y las ya descargadas en verde azulado. Sirve para ver qué cartas hay y seleccionar las que se quieren bajar.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "zoom",
+    "type": "boolean",
+    "description": "acercar el mapa a todo el índice",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "inegi_charts_for_area",
+  "description": "Qué cartas 1:50 000 de INEGI caen en una capa de área (polígono, línea o puntos; usa sus entidades seleccionadas o todas). Sólo las lista, no descarga.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de área",
+    "required": true,
     "default": null,
     "enum": null
    }

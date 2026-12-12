@@ -466,3 +466,10 @@ def context_line(charts, limit=20):
     more = " (+%d)" % (len(codes) - limit) if len(codes) > limit else ""
     return "Cartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): %s%s" % (
         ", ".join(codes[:limit]), more)
+
+
+# ------------------------------------------------------------------------------- índice de cartas
+INDEX_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "indices",
+                          "indice_50k_inegi.gpkg")
+INDEX_LAYER = "indice_50k_itrf"
+INDEX_NAME = "Índice de cartas 1:50 000 (INEGI)"

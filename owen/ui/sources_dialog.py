@@ -132,6 +132,22 @@ class SourcesDialog(QDialog):
         self.btn.clicked.connect(self.download)
         row.addWidget(self.btn)
         cl.addLayout(row)
+        tools_row = QHBoxLayout()
+        b_index = QPushButton(tr("Ver el índice en el mapa"))
+        b_index.setToolTip(tr("Agrega el índice de cartas 1:50 000 con sus claves; las descargadas se ven rellenas."))
+        b_index.clicked.connect(self._show_index)
+        tools_row.addWidget(b_index)
+        b_sel = QPushButton(tr("Usar las seleccionadas"))
+        b_sel.setToolTip(tr("Pone las claves de las cartas que seleccionaste en el índice."))
+        b_sel.clicked.connect(self._use_selected)
+        tools_row.addWidget(b_sel)
+        b_area = QPushButton(tr("Cartas de la capa activa"))
+        b_area.setToolTip(tr("Pone las claves de las cartas que caen en la capa activa (un polígono, tu área de "
+                             "estudio…), o en sus entidades seleccionadas."))
+        b_area.clicked.connect(self._use_area)
+        tools_row.addWidget(b_area)
+        tools_row.addStretch(1)
+        cl.addLayout(tools_row)
         tip = QLabel(tr("Se quedan en tu carpeta de descargas. Después pídele a Owen en el chat lo que quieras "
                         "cargar: «agrega las curvas de nivel de todas las cartas» o «carga los ríos y caminos de "
                         "H13A11»."))
@@ -194,6 +210,42 @@ class SourcesDialog(QDialog):
             QDesktopServices.openUrl(QUrl.fromLocalFile(target))
         else:
             QDesktopServices.openUrl(QUrl(target))
+
+    def _show_index(self):
+        from ..tools.source_tools import show_index
+        try:
+            res = show_index(False, self.qtools)
+            self.status.setText(res["message"])
+        except Exception as exc:  # noqa: BLE001
+            self.status.setText(str(exc))
+
+    def _use_selected(self):
+        from ..tools.source_tools import selected_index_codes
+        codes = selected_index_codes()
+        if codes:
+            self.codes.setText(", ".join(codes))
+            self.status.setText(tr("%d carta(s) seleccionada(s) en el índice.") % len(codes))
+        else:
+            self.status.setText(tr("No hay cartas seleccionadas: abre el índice en el mapa y selecciona las que "
+                                   "quieras."))
+
+    def _use_area(self):
+        from qgis.utils import iface
+        from ..tools.source_tools import codes_in_area
+        lyr = iface.activeLayer()
+        if lyr is None or not hasattr(lyr, "selectedFeatures"):
+            self.status.setText(tr("Activa en el panel de capas la capa de tu área (un polígono, p. ej.)."))
+            return
+        try:
+            codes = codes_in_area(lyr)
+        except Exception as exc:  # noqa: BLE001
+            self.status.setText(str(exc))
+            return
+        if not codes:
+            self.status.setText(tr("Ninguna carta 1:50 000 cae en «%s».") % lyr.name())
+            return
+        self.codes.setText(", ".join(codes))
+        self.status.setText(tr("En «%s» caen %d carta(s).") % (lyr.name(), len(codes)))
 
     def _request_stop(self):
         self._stop = True

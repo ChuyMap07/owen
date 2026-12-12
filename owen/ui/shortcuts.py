@@ -37,6 +37,8 @@ EXAMPLES = [
         "Descarga las cartas H13A11 y G14C15",
         "Agrega las curvas de nivel de todas las cartas",
         "Carga los ríos y caminos de H13A11",
+        "Muestra el índice de cartas",
+        "Descarga las cartas que caen en la capa activa",
     ]),
     ("Percepción remota", [
         "Carga las imágenes Landsat de la carpeta C:\\landsat",

@@ -37,6 +37,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `inegi.THEMES`, capas «<Tema> <CLAVE>» con campo virtual «carta», grupo «INEGI › tema»), `list_inegi_downloads`,
   línea «Cartas de INEGI descargadas…» en el contexto (`inegi.context_line`; también en `training/scenarios.py`),
   logo original de INEGI en `owen/resources/sources/inegi.svg` (sólo para identificar la fuente).
+  2.19.0: índice 1:50k dentro del complemento (`owen/resources/indices/indice_50k_inegi.gpkg`, copia de `datos/indices`),
+  `show_inegi_index` (cartas descargadas rellenas), `inegi_charts_for_area` y `download_inegi_charts(area=…)`
+  (`codes_in_area`: selección o todas, ignora cartas que sólo comparten el borde); ventana Fuentes de datos no modal.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

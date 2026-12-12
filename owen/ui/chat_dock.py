@@ -1281,9 +1281,21 @@ class ChatDock(QDockWidget):
         (getattr(d, "exec", None) or d.exec_)()
 
     def open_sources(self):
+        """Ventana sin bloquear el mapa: se puede seleccionar cartas en el índice con ella abierta."""
         from .sources_dialog import SourcesDialog
-        d = SourcesDialog(self.tools, self)
-        (getattr(d, "exec", None) or d.exec_)()
+        d = getattr(self, "_sources_dlg", None)
+        try:
+            if d is not None and d.isVisible():
+                d.raise_()
+                d.activateWindow()
+                return
+        except RuntimeError:        # la ventana ya se destruyó
+            pass
+        from qgis.utils import iface
+        d = SourcesDialog(self.tools, iface.mainWindow())
+        d.setModal(False)
+        d.show()
+        self._sources_dlg = d
 
     def open_voice(self):
         from .assist_dialogs import VoiceDialog
