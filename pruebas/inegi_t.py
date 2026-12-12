@@ -1,0 +1,124 @@
+"""Pruebas sin Internet del descargador de INEGI y de sus reglas (PYTHONPATH=. python3 pruebas/inegi_t.py)."""
+import io, json, os, sys, tempfile, types, zipfile
+
+sys.modules.setdefault("qgis", types.ModuleType("qgis"))
+from owen.core import inegi  # noqa: E402
+
+ok = fail = 0
+
+
+def check(name, cond):
+    global ok, fail
+    ok, fail = ok + bool(cond), fail + (not cond)
+    print(("OK  " if cond else "FALLA ") + name)
+
+
+check("clave válida", inegi.valid_code(" h13a11 ") == "H13A11" and inegi.valid_code("H13 A11") == "H13A11")
+check("fila 9 no existe", inegi.valid_code("H13A91") is None and inegi.valid_code("Z13A11") is None)
+check("claves en texto", inegi.codes_in("descarga h13a11, G14C15 y h13a11") == ["H13A11", "G14C15"])
+check("título ampliado", inegi.title_codes("Información Topográfica H13A21-11 Guadalupe") == ["H13A21", "H13A11"])
+check("título con letra", inegi.title_codes("Carta E13B88-D18 Playa Azul") == ["E13B88", "E13D18"])
+check("título doble", inegi.title_codes("H12A13-I12C83 El Papalote") == ["H12A13", "I12C83"])
+
+ROWS = [
+    {"TITULO": "Información Topográfica H13A21-11 Guadalupe Victoria escala 1:50 000", "CVE_UNICA": "889463868545",
+     "EDICION": "2023", "FECHA_PUBLICACION": "2023-07-31T00:00:00"},
+    {"TITULO": "Conjunto de Datos Vectoriales de Información Topográfica H13A11 (Guadalupe Victoria) Escala 1:50 000, 2021",
+     "CVE_UNICA": "889463855897", "EDICION": "2021", "FECHA_PUBLICACION": "2022-03-25T00:00:00"},
+    {"TITULO": "Conjunto de datos vectoriales de información topográfica H13A11 Guadalupe Victoria escala 1:50 000 serie III",
+     "CVE_UNICA": "889463492887", "EDICION": "2017", "FECHA_PUBLICACION": "2021-03-23T00:00:00"},
+    {"TITULO": "Modelo digital de elevación tipo terreno H13A11e3", "CVE_UNICA": "1", "EDICION": "2017"},
+    {"TITULO": "Datos Vectoriales para la generación de Espaciomapas escala 1:20 000 H13A11d", "CVE_UNICA": "2",
+     "EDICION": "2017"},
+]
+FICHAS = {
+    "889463868545": {"clave_carta": "H13A21, H13A11", "edicion": "2023", "titulo": "Información Topográfica H13A21-11",
+                     "formatos": [{"extension": "GIF", "url": {"valor": "/x_g.zip"}}]},
+    "889463855897": {"clave_carta": "H13A11", "edicion": "2021", "datum": "ITRF08",
+                     "titulo": "Conjunto de Datos Vectoriales H13A11 (Guadalupe Victoria) 2021<img src='x'>",
+                     "formatos": [{"extension": "SHP", "peso": 4.85, "url": {"valor":
+                         "/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/geografia/"
+                         "imagen_cartografica/1_50_000/889463855897_s.zip"}}]},
+}
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w") as z:
+    for ext in ("shp", "shx", "dbf", "prj"):
+        z.writestr("conjunto_de_datos/curva_nivel_l." + ext, "x")
+    z.writestr("metadatos/h13a11.xml", "<x/>")
+ZIP = buf.getvalue()
+
+
+def opener(url, data):
+    if url == inegi.SEARCH_API:
+        return [r for r in ROWS if data["busqueda"] in inegi.title_codes(r["TITULO"]) or "H13A11" in r["TITULO"]]
+    if "ficha/datos" in url:
+        upc = url.split("upc=")[1].split("&")[0]
+        return {"success": True, "info": {"generales": FICHAS.get(upc, {"formatos": []})}}
+    if url.endswith(".zip"):
+        return ZIP
+    raise AssertionError(url)
+
+
+c = inegi.candidates("H13A11", ROWS)
+check("candidatos: sin DEM ni espaciomapas, del más nuevo", [x["upc"] for x in c] ==
+      ["889463868545", "889463855897", "889463492887"])
+info = inegi.find_chart("h13a11", opener)
+check("elige el SHP más reciente (2021, no la imagen 2023)", info["upc"] == "889463855897" and info["edition"] == "2021")
+check("liga completa", info["download_url"].startswith("https://www.inegi.org.mx/contenidos/productos/prod_serv/"))
+check("título sin html", "<img" not in info["title"])
+try:
+    inegi.find_chart("H13A1", opener)
+    check("clave mala avisa", False)
+except inegi.InegiError as e:
+    check("clave mala avisa", "no parece" in str(e))
+try:
+    inegi.find_chart("A01A11", opener)
+    check("sin cartas avisa", False)
+except inegi.InegiError as e:
+    check("sin cartas avisa", "no tiene" in str(e))
+
+root = tempfile.mkdtemp()
+out = inegi.download_chart(info, root, opener=opener)
+check("carpeta con la clave", os.path.basename(out["folder"]) == "H13A11" and not out["already"])
+check("descomprimida", os.path.isfile(os.path.join(root, "H13A11", "conjunto_de_datos", "curva_nivel_l.shp")))
+check("sin zip temporal", not [f for f in os.listdir(root) if f.endswith(".part")])
+txt = open(os.path.join(out["folder"], inegi.README), encoding="utf-8").read()
+check("leeme con ligas", "ficha.html?upc=889463855897" in txt and "UPC: 889463855897" in txt and "curva_nivel_l.shp" in txt)
+again = inegi.download_chart(info, root, opener=opener)
+check("no repite la misma descarga", again["already"] and again["folder"] == out["folder"])
+other = dict(info, upc="999")
+third = inegi.download_chart(other, root, opener=opener)
+check("otra edición va a «H13A11 (2)»", os.path.basename(third["folder"]) == "H13A11 (2)")
+s = inegi.summary([dict(info, **out)], [("G14C15", "INEGI no tiene la carta G14C15 en SHP.")], root)
+check("resumen", "H13A11" in s and "Ficha:" in s and "Descarga:" in s and "✗ **G14C15**" in s)
+
+bad = io.BytesIO()
+with zipfile.ZipFile(bad, "w") as z:
+    z.writestr("../fuera.txt", "x")
+try:
+    inegi._safe_extract(zipfile.ZipFile(io.BytesIO(bad.getvalue())), os.path.join(root, "z"))
+    check("zip con ruta rara", False)
+except inegi.InegiError:
+    check("zip con ruta rara", True)
+
+# reglas (4 idiomas)
+from owen.core.text import normalize  # noqa: E402
+from owen.providers.source_rules import download_intent  # noqa: E402
+CASES = [
+    ("descarga las cartas H13A11 y G14C15", ["H13A11", "G14C15"], False),
+    ("bájame la carta h13a11 de inegi y cárgala al mapa", ["H13A11"], True),
+    ("Owen, descarga de INEGI la carta E14C21", ["E14C21"], False),
+    ("download charts H13A11 and G14C15", ["H13A11", "G14C15"], False),
+    ("baixe a carta H13A11 do INEGI", ["H13A11"], False),
+    ("télécharge la carte H13A11 et ajoute-la à la carte", ["H13A11"], True),
+    ("descarga h13a11", ["H13A11"], False),
+]
+for text, codes, load in CASES:
+    r = download_intent(text, normalize(text))
+    args = r and r[1]["steps"][0]["args"]
+    check("regla: " + text, bool(args) and args.get("codes") == codes and bool(args.get("add_to_map")) == load)
+r = download_intent("descarga las cartas seleccionadas", normalize("descarga las cartas seleccionadas"))
+check("regla: seleccionadas", r and r[1]["steps"][0]["args"] == {"layer": "capa activa"})
+for text in ("pinta la capa de rojo", "descarga el proyecto", "haz un buffer de 100 m", "get the layer list"):
+    check("no aplica: " + text, download_intent(text, normalize(text)) is None)
+print("%d/%d" % (ok, ok + fail))

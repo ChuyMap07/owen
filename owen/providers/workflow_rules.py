@@ -164,6 +164,10 @@ def workflow_intent(text, n, context):
     note = note_intent(text, n)
     if note:
         return note
+    from .source_rules import download_intent
+    down = download_intent(text, n, context)
+    if down:
+        return down
     via = plugin_option_intent(text, n, context)
     if via:
         return via

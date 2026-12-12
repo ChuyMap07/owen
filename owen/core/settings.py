@@ -189,6 +189,29 @@ def prewarm_enabled():
     return str(get("prewarm", "true")).lower() == "true"
 
 
+def system_downloads():
+    """La carpeta Descargas del sistema (C:\\Users\\<usuario>\\Downloads en Windows)."""
+    try:
+        from qgis.PyQt.QtCore import QStandardPaths
+        loc = getattr(QStandardPaths, "StandardLocation", QStandardPaths).DownloadLocation
+        path = QStandardPaths.writableLocation(loc)
+        if path:
+            return path
+    except Exception:  # noqa: BLE001
+        pass
+    import os
+    return os.path.join(os.path.expanduser("~"), "Downloads")
+
+
+def download_dir():
+    """Carpeta para lo que Owen descarga de fuentes de datos (INEGI…); "" = todavía no se le preguntó al usuario."""
+    return str(get("download_dir", "") or "")
+
+
+def set_download_dir(path):
+    set_("download_dir", str(path or ""))
+
+
 def first_run_done():
     return str(get("first_run_done", "false")).lower() == "true"
 

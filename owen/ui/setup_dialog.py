@@ -412,6 +412,8 @@ class SetupDialog(QDialog):
         iv.addLayout(row3)
         iv.addStretch(1)
         lay.addStretch(1)
+        self._build_sources(self._page("fuentes", tr("Fuentes de datos"),
+                                       tr("Información oficial que Owen descarga a tu computadora (por ahora INEGI).")))
         self._build_shortcuts(self._page("atajos", tr("Atajos de teclado"),
                                          tr("Todo lo que puedes hacer en el panel sin soltar el teclado.")))
         self._build_learn(self._page("aprender", tr("Aprender"), tr("Ideas de lo que puedes pedirle a Owen. "
@@ -438,6 +440,45 @@ class SetupDialog(QDialog):
         (getattr(d, "exec", None) or d.exec_)()
 
     # ------------------------------------------------------------------ secciones nuevas
+    def _build_sources(self, lv):
+        self.lbl_downloads = QLabel()
+        self.lbl_downloads.setWordWrap(True)
+        lv.addWidget(self.lbl_downloads)
+        row = QHBoxLayout()
+        b_change = QPushButton(tr("Cambiar carpeta…"))
+        b_change.clicked.connect(self._change_downloads)
+        row.addWidget(b_change)
+        b_open = QPushButton(tr("Abrir Fuentes de datos…"))
+        b_open.clicked.connect(self._open_sources)
+        row.addWidget(b_open)
+        row.addStretch(1)
+        lv.addLayout(row)
+        info = QLabel(tr("INEGI: cartas topográficas 1:50 000 en SHP (la edición más reciente). Cada carta llega "
+                         "descomprimida a una carpeta con su clave. En el chat: «descarga las cartas H13A11 y "
+                         "G14C15»."))
+        info.setWordWrap(True)
+        info.setStyleSheet("color: gray;")
+        lv.addWidget(info)
+        lv.addStretch(1)
+        self._show_downloads()
+
+    def _show_downloads(self):
+        import os
+        path = os.path.normpath(settings.download_dir()) if settings.download_dir() else ""
+        self.lbl_downloads.setText(tr("Carpeta de descargas: <b>%s</b>") % html.escape(path) if path else
+                                   tr("Carpeta de descargas: te preguntaré la primera vez (por omisión, Descargas)."))
+
+    def _change_downloads(self):
+        from ..tools.source_tools import ask_download_dir
+        ask_download_dir(self, force=True)
+        self._show_downloads()
+
+    def _open_sources(self):
+        from .sources_dialog import SourcesDialog
+        d = SourcesDialog(None, self)
+        (getattr(d, "exec", None) or d.exec_)()
+        self._show_downloads()
+
     def _build_notes(self, lv):
         """Notas fijas que Owen toma en cuenta en cada petición («trabajo en EPSG:6372»)."""
         from qgis.PyQt.QtWidgets import QListWidget

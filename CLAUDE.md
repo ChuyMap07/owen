@@ -26,6 +26,13 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   (`core/checks.py`: pre_check detiene grados/SRC mal asignado, post_check avisa resultados vacíos o nulos),
   capas ordenadas por relevancia si hay más de 30, iconos de línea (`ui/icons.py`). Ideas tomadas de AI Agent de TerraLab
   (GPL), pero su mascota, logo y nombre son marcas suyas: nunca copiarlos. Pruebas en `pruebas/` (ver su README).
+- **2.17.0 Fuentes de datos** (dic-2026): `core/inegi.py` (busca la clave en el buscador de INEGI `busquedaMapas`, revisa
+  la ficha `interna_v2/ficha/datos?upc=` y baja la edición más reciente con SHP; descomprime en `<carpeta>/<CLAVE>` con
+  `LEEME_Owen.txt`), herramienta `download_inegi_charts` (`tools/source_tools.py`, red en otro hilo, la primera vez
+  pregunta la carpeta: ajuste `download_dir`, el usuario eligió D:/Descargas), reglas `providers/source_rules.py`
+  (+ `translate_rules._download_phrase`), ventana `ui/sources_dialog.py` (botón del globo) y página «Fuentes de datos»
+  en Configuración, plantilla de entrenamiento `t_inegi` (course_inegi). Pruebas: `pruebas/inegi_t.py`,
+  `pruebas/descargas_ml.py`. Índice 1:50k corregido (2,367 cartas) en `datos/indices/` para usarlo después.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

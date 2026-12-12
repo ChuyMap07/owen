@@ -58,6 +58,7 @@ def detect(text, default=None, prefer=None):
     raw = text.lower()
     # Quita nombres entre comillas, rutas, ids y código: no dicen el idioma.
     raw = re.sub(r"['\"«“].*?['\"»”]|\[[^\]]*\]|`[^`]*`|[a-zA-Z]:[\\/]\S*|/\S+", " ", raw)
+    raw = re.sub(r"\b\w*\d\w*\b", " ", raw)     # claves y códigos (H13A11, EPSG:6372, 2x3): tampoco
     words = re.findall(r"[a-záéíóúüñãõâêôçàèùœ]+", raw)
     if len(words) < 2:
         return default

@@ -681,6 +681,23 @@ _REMEMBER = {
 }
 
 
+def _download_phrase(text):
+    """«download charts H13A11, G14C15 and add them to the map» → «descarga las cartas H13A11 G14C15 y cargalas al
+    mapa» (las claves se conservan tal cual; no pasan por el vocabulario)."""
+    from . import source_rules as sr
+    from ..core import inegi
+    n = normalize(text).replace("’", "'")
+    if not sr._VERB.search(n):
+        return None
+    codes = inegi.codes_in(text)
+    load = " y cargalas al mapa" if sr._LOAD.search(n) else ""
+    if codes:
+        return "descarga las cartas %s%s" % (" ".join(codes), load)
+    if sr._WHAT.search(n) and sr._SELECTED.search(n):
+        return "descarga las cartas seleccionadas" + load
+    return None
+
+
 def to_spanish(text, lang, context=None):
     """La orden en la forma de las reglas, o None si el idioma no tiene vocabulario."""
     if lang not in _LEX or not text:
@@ -688,6 +705,9 @@ def to_spanish(text, lang, context=None):
     m = _REMEMBER.get(lang) and _REMEMBER[lang].match(text.strip())
     if m:
         return "recuerda que " + m.group("note").strip()
+    down = _download_phrase(text)
+    if down:
+        return down
     keep = []
 
     def hold(s):

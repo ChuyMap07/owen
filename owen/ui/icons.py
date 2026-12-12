@@ -92,6 +92,21 @@ def new_chat_icon(color, size=20):
     return _icon(draw, color, size)
 
 
+def globe_icon(color, size=20):
+    """Fuentes de datos: globo con meridiano y paralelos, y una flecha de descarga."""
+    def draw(p):
+        p.drawEllipse(QPointF(11, 11), 8, 8)
+        p.drawEllipse(QRectF(7.6, 3, 6.8, 16))
+        p.drawLine(QPointF(3, 11), QPointF(19, 11))
+        p.drawLine(QPointF(4.2, 7), QPointF(17.8, 7))
+        p.drawLine(QPointF(4.2, 15), QPointF(17.8, 15))
+        p.setBrush(QColor(0, 0, 0, 0))
+        p.drawLine(QPointF(19, 15.5), QPointF(19, 21.5))
+        p.drawLine(QPointF(16.6, 19.2), QPointF(19, 21.5))
+        p.drawLine(QPointF(21.4, 19.2), QPointF(19, 21.5))
+    return _icon(draw, color, size)
+
+
 def close_icon(color, size=20):
     def draw(p):
         p.drawLine(QPointF(6.5, 6.5), QPointF(17.5, 17.5))

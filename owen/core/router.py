@@ -62,6 +62,7 @@ CATEGORIES = {
     "ayuda": ["search_help"],
     "menus": ["list_app_actions", "run_app_action", "read_open_window", "fill_open_window", "describe_plugin"],
     "notas": ["remember_note", "list_notes", "forget_note"],
+    "fuentes": ["download_inegi_charts"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -172,6 +173,10 @@ KEYWORDS = {
 
 # Palabras clave en inglés, portugués y francés (sin acentos, como las deja normalize).
 KEYWORDS_I18N = {
+    "fuentes": ["descarga", "descargar", "descargame", "bajame", "baja la carta", "baja las cartas", "inegi",
+                "fuentes de datos", "carta topografica", "cartas topograficas", "download", "fetch the chart",
+                "data sources", "baixe", "baixar", "fontes de dados", "telecharge", "telecharger",
+                "sources de donnees"],
     "notas": ["recuerda que", "recuerdalo", "anota que", "toma nota", "tus notas", "mis notas", "olvida la nota",
               "que recuerdas", "remember that", "your notes", "my notes", "forget the note", "what do you remember",
               "lembre que", "lembre-se", "anote que", "suas notas", "esqueca a nota", "souviens-toi", "rappelle-toi",
@@ -292,7 +297,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia"}
+_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

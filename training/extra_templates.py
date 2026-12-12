@@ -1224,6 +1224,105 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (name, orient))
         return conv
 
+    INEGI_CODES = ["F13B37", "G13A15", "F14C41", "H11B84", "H13C17", "E15C49", "H12D41", "F13D16", "E14B84",
+                   "G13B79", "H12B51", "E14B17", "E16A12", "G13C28", "E14C58", "H14C63", "G14A84", "H13A81",
+                   "D15B51", "F16C76", "E14D65", "G14C79", "F14C77", "E14D47", "D15A17", "F14A14", "E15C75",
+                   "H14C43", "G12B56", "F14C29", "E14D59", "H13A11", "E14C21", "G14C15", "I12C83", "F14C14"]
+    INEGI_ASK = {
+        "es": ["descarga la carta {c}", "descarga las cartas {c}", "bájame de INEGI la carta {c}",
+               "descarga de inegi las cartas {c}", "necesito las cartas topográficas {c}, descárgalas",
+               "baja las cartas {c} a mi compu", "Owen, descarga la carta {c} del INEGI"],
+        "en": ["download chart {c}", "download the charts {c} from INEGI", "get me the INEGI sheets {c}"],
+        "pt": ["baixe a carta {c}", "baixe do INEGI as cartas {c}"],
+        "fr": ["télécharge la carte {c}", "télécharge les cartes {c} de l'INEGI"],
+    }
+    INEGI_LOAD = {"es": " y cárgalas al mapa", "en": " and add them to the map", "pt": " e adicione no mapa",
+                  "fr": " et ajoute-les à la carte"}
+
+    def t_inegi(rng):
+        """Fuentes de datos: descargar cartas 1:50 000 de INEGI (download_inegi_charts) y resumir con las ligas."""
+        from course_templates import _pick_lang
+        from owen.core import inegi as I
+        kind = rng.choice(["codes", "codes", "codes", "load", "selected", "missing", "nocode"])
+        proj = Project(rng, kinds=["cartas", "municipios"] if kind == "selected" else
+                       rng.choice([["municipios"], ["rios", "estados"], ["cartas"]]))
+        conv = Conv(proj, "course_inegi", rng)
+        lang = _pick_lang(rng) if kind in ("codes", "load") else "es"
+        conv.lang = lang
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+        root = rng.choice(["C:\\Users\\ana\\Downloads", "D:/Descargas", "C:\\Users\\luis\\Downloads"])
+
+        def chart(code):
+            upc = "889463%06d" % rng.randint(0, 999999)
+            return {"code": code, "upc": upc, "edition": str(rng.choice([2020, 2021, 2022, 2023])),
+                    "title": "Conjunto de Datos Vectoriales de Información Topográfica %s Escala 1:50 000" % code,
+                    "page_url": I.FICHA_PAGE % upc, "folder": root.rstrip("/\\") + "\\" + code,
+                    "download_url": I.SITE + "/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/"
+                                    "geografia/imagen_cartografica/1_50_000/%s_s.zip" % upc, "shapefiles": []}
+        if kind == "nocode":
+            conv.user(vary(rng.choice(["descarga cartas de inegi", "bájame unas cartas topográficas",
+                                       "quiero descargar cartas del inegi"]), rng))
+            conv.assistant("answer", "Claro. Dime las claves de las cartas 1:50 000 (p. ej. H13A11, G14C15) o "
+                                     "selecciónalas en el índice de cartas y pídeme «descarga las cartas "
+                                     "seleccionadas».")
+            return conv
+        if kind == "selected":
+            idx = proj.layer("cartas")
+            conv.user(vary(rng.choice(["descarga las cartas seleccionadas", "baja de inegi las cartas que "
+                                       "seleccioné en {l}", "descarga las cartas seleccionadas de {l}"])
+                           .format(l=idx.name.lower()), rng))
+            codes = rng.sample(INEGI_CODES, rng.randint(1, 3))
+            act(conv, "Descargo de INEGI las cartas seleccionadas de «%s»." % idx.name,
+                [{"tool": "download_inegi_charts", "args": {"layer": idx.id}}])
+        else:
+            codes = rng.sample(INEGI_CODES, rng.randint(1, 3))
+            shown = [rng.choice([c, c.lower()]) for c in codes]
+            sep = {"es": " y ", "en": " and ", "pt": " e ", "fr": " et "}[lang]
+            ctext = ", ".join(shown[:-1]) + sep + shown[-1] if len(shown) > 1 else shown[0]
+            ask = rng.choice(INEGI_ASK[lang]).format(c=ctext)
+            if kind == "load":
+                ask += INEGI_LOAD[lang]
+            conv.user(vary(ask, rng) if lang == "es" else ask)
+            args = {"codes": codes}
+            if kind == "load":
+                args["add_to_map"] = True
+            msg = ("Descargo de INEGI la carta %s en SHP, la edición más reciente." % codes[0]) if len(codes) == 1 \
+                else "Descargo de INEGI %d cartas (%s) en SHP, la edición más reciente." % (len(codes), ", ".join(codes))
+            act(conv, say(msg), [{"tool": "download_inegi_charts", "args": args}])
+        errors = []
+        if kind == "missing":
+            bad = rng.choice(["D14D87", "F13C67", "G12D35"])
+            codes = codes[:1]
+            errors = [(bad, "INEGI no tiene cartas topográficas 1:50 000 con la clave %s." % bad)]
+        res = [chart(c) for c in codes]
+        text = I.summary(res, errors, root)
+        if kind == "load":
+            text += "\nAgregué %d capa(s) al mapa en el grupo «INEGI»." % (22 * len(res))
+        conv.results(("download_inegi_charts", True, {"message": text, "folder": root,
+                                                      "charts": [{k: r[k] for k in ("code", "title", "edition",
+                                                                                    "folder", "page_url",
+                                                                                    "download_url")} for r in res],
+                                                      "errors": [{"code": c, "error": e} for c, e in errors]}))
+        conv.assistant("answer", _inegi_short(res, errors, root, kind == "load", say))
+        return conv
+
+    def _inegi_short(res, errors, root, loaded, say):
+        """Respuesta breve del modelo (el resumen completo ya se ve en el paso): qué bajó, dónde y las fichas."""
+        parts = []
+        if res:
+            items = ", ".join(say("%s (edición %s)" % (r["code"], r["edition"])) for r in res)
+            parts.append(say("Listo: descargué %s en «%s», ya descomprimidas." % (items, root)))
+            parts.append(say("Fichas en INEGI: %s." % " · ".join(r["page_url"] for r in res)))
+        for code, msg in errors:
+            parts.append("%s: %s" % (code, say(msg)))
+        if loaded:
+            parts.append(say("Las capas quedaron en el grupo «INEGI» del mapa."))
+        if res:
+            parts.append(say("En cada carpeta está LEEME_Owen.txt con la liga de descarga y la lista de capas."))
+        return " ".join(parts)
+
     def t_checks(rng):
         """Reaccionar a las revisiones de Owen (core/checks.py): geoproceso con distancia en una capa en grados →
         usar buffer_layer; resultado vacío → explicarlo al usuario en vez de decir que salió bien."""
@@ -1264,6 +1363,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

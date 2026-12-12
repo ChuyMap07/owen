@@ -33,6 +33,10 @@ EXAMPLES = [
         "¿Cuántas localidades hay dentro de cada municipio?",
         "Delimita las cuencas del MDE",
     ]),
+    ("Fuentes de datos", [
+        "Descarga las cartas H13A11 y G14C15",
+        "Descarga las cartas seleccionadas y cárgalas al mapa",
+    ]),
     ("Percepción remota", [
         "Carga las imágenes Landsat de la carpeta C:\\landsat",
         "Calcula el NDVI de la imagen",

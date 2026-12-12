@@ -191,6 +191,9 @@ _SENT = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][)»]))(?<!ej\.)(?<!p\.)(?<!etc\.)(?
                    r"(?=[A-ZÁÉÍÓÚÑ¿¡«(\d])")
 
 
+_BULLET = re.compile(r"^(\s*(?:[-*•]\s+|\d+\.\s+)?)(.*)$", re.S)
+
+
 def translate_text(text, code=None):
     """Traduce un mensaje ya armado (con nombres y números) si coincide con alguna plantilla conocida; si no,
     lo deja igual. Prueba el texto completo y después oración por oración."""
@@ -199,6 +202,9 @@ def translate_text(text, code=None):
         return text
     if "\n" in text:
         return "\n".join(translate_text(line, code) for line in text.split("\n"))
+    m = _BULLET.match(text)     # «- », «  - », «1. »: se traduce lo de adentro y se conserva la viñeta
+    if m and m.group(1) and m.group(2):
+        return m.group(1) + translate_text(m.group(2), code)
     parts = _SENT.split(text)
     if len(parts) > 1:      # si cada oración tiene su plantilla, mejor por oraciones (una plantilla con '%s' al
         each = [_one(p.strip(), code) for p in parts]          # final se tragaría las oraciones siguientes)

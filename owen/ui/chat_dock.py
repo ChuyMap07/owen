@@ -391,6 +391,7 @@ class ChatDock(QDockWidget):
         ink = icons.text_color(self)
         hl.addWidget(self._icon_button("✎", tr("Nueva conversación"), self.new_conversation,
                                        icons.new_chat_icon(ink)))
+        hl.addWidget(self._icon_button("🌐", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink)))
         menu_btn = self._icon_button("⚙", tr("Configuración"), lambda: self.open_settings(), icons.gear_icon(ink))
         hl.addWidget(menu_btn)
         hl.addWidget(self._icon_button("✕", tr("Ocultar Owen"), self.hide, icons.close_icon(ink)))
@@ -1277,6 +1278,11 @@ class ChatDock(QDockWidget):
     def open_focus(self):
         from .assist_dialogs import FocusDialog
         d = FocusDialog(self.tools.registry, self)
+        (getattr(d, "exec", None) or d.exec_)()
+
+    def open_sources(self):
+        from .sources_dialog import SourcesDialog
+        d = SourcesDialog(self.tools, self)
         (getattr(d, "exec", None) or d.exec_)()
 
     def open_voice(self):
