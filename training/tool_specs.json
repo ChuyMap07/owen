@@ -6175,13 +6175,43 @@
     "required": false,
     "default": null,
     "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_inegi_downloads",
+  "description": "Cartas de INEGI ya descargadas en la computadora y las capas (temas) que trae cada una: curvas de nivel, corrientes de agua, caminos, localidades…",
+  "risk": "read",
+  "params": [
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "sólo estas claves (si no, todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "load_inegi_layers",
+  "description": "Carga al mapa capas de las cartas de INEGI YA DESCARGADAS: un tema (curvas de nivel, corrientes de agua/ríos, caminos, vialidades, localidades, cuerpos de agua, escuelas…) de todas las cartas o de las claves indicadas. Cada capa lleva el nombre de su carta («Curvas de nivel H13A11»), un campo «carta» y va en el grupo «INEGI › <tema>». No descarga nada.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "what",
+    "type": "string",
+    "description": "qué cargar: tema(s), p. ej. «curvas de nivel» o «ríos y caminos»; «todo» = todas las capas",
+    "required": true,
+    "default": null,
+    "enum": null
    },
    {
-    "name": "add_to_map",
-    "type": "boolean",
-    "description": "agregar las capas al mapa al terminar",
+    "name": "codes",
+    "type": "array",
+    "description": "claves de las cartas (si no, todas las descargadas)",
     "required": false,
-    "default": false,
+    "default": null,
     "enum": null
    }
   ]

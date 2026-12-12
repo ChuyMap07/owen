@@ -275,6 +275,7 @@ class Project:
             rng.choice(self.views)["active"] = True
         self.designer = None  # (layout, elementos) si el chat está en el diseñador de un layout
         self.notes = []       # notas fijas del usuario («trabajo en EPSG:6372»)
+        self.inegi = []       # claves de cartas de INEGI ya descargadas (como lo ve qgis_tools.project_context)
 
     def vector(self, kind=None):
         layers = [l for l in self.layers if isinstance(l, Layer)]  # las tablas no cuentan como capas de mapa
@@ -304,6 +305,9 @@ class Project:
             lines.append("Layouts:\n" + "\n".join(l.describe() for l in self.layouts))
         else:
             lines.append("Layouts: ninguno")
+        if self.inegi:
+            from owen.core.inegi import context_line
+            lines.append(context_line([{"code": c} for c in self.inegi]))
         if self.designer:
             from owen.core.designer import designer_context
             lay, items = self.designer

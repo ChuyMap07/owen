@@ -35,7 +35,8 @@ EXAMPLES = [
     ]),
     ("Fuentes de datos", [
         "Descarga las cartas H13A11 y G14C15",
-        "Descarga las cartas seleccionadas y cárgalas al mapa",
+        "Agrega las curvas de nivel de todas las cartas",
+        "Carga los ríos y caminos de H13A11",
     ]),
     ("Percepción remota", [
         "Carga las imágenes Landsat de la carpeta C:\\landsat",

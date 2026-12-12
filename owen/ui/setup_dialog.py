@@ -455,7 +455,7 @@ class SetupDialog(QDialog):
         lv.addLayout(row)
         info = QLabel(tr("INEGI: cartas topográficas 1:50 000 en SHP (la edición más reciente). Cada carta llega "
                          "descomprimida a una carpeta con su clave. En el chat: «descarga las cartas H13A11 y "
-                         "G14C15»."))
+                         "G14C15» y después «agrega las curvas de nivel de todas las cartas»."))
         info.setWordWrap(True)
         info.setStyleSheet("color: gray;")
         lv.addWidget(info)

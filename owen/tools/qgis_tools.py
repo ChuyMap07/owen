@@ -293,6 +293,13 @@ class QgisTools:
             lines.append("Layouts:\n" + layouts if layouts else "Layouts: ninguno")
         except Exception:  # noqa: BLE001
             pass
+        try:   # lo descargado de INEGI: Owen sabe qué cartas hay para cargarlas (load_inegi_layers)
+            from ..core import inegi, settings
+            line = inegi.context_line(inegi.downloaded(settings.download_dir()))
+            if line:
+                lines.append(line)
+        except Exception:  # noqa: BLE001
+            pass
         return "\n".join(lines)
 
     # ---------------------------------------------------------- herramientas

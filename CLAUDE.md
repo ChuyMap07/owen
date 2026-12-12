@@ -33,6 +33,10 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   (+ `translate_rules._download_phrase`), ventana `ui/sources_dialog.py` (botón del globo) y página «Fuentes de datos»
   en Configuración, plantilla de entrenamiento `t_inegi` (course_inegi). Pruebas: `pruebas/inegi_t.py`,
   `pruebas/descargas_ml.py`. Índice 1:50k corregido (2,367 cartas) en `datos/indices/` para usarlo después.
+  2.18.0: lo descargado se queda en la carpeta (sin casilla de cargar); `load_inegi_layers` (temas por sinónimos en
+  `inegi.THEMES`, capas «<Tema> <CLAVE>» con campo virtual «carta», grupo «INEGI › tema»), `list_inegi_downloads`,
+  línea «Cartas de INEGI descargadas…» en el contexto (`inegi.context_line`; también en `training/scenarios.py`),
+  logo original de INEGI en `owen/resources/sources/inegi.svg` (sólo para identificar la fuente).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

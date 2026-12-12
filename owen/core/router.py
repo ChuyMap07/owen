@@ -5,6 +5,8 @@ contexto. Por eso se describen en detalle sólo las de las categorías relevante
 aparece como índice de nombres; el modelo puede pedir detalles con describe_tools.
 """
 
+import re
+
 from .text import COLORS, normalize
 
 CATEGORIES = {
@@ -62,7 +64,7 @@ CATEGORIES = {
     "ayuda": ["search_help"],
     "menus": ["list_app_actions", "run_app_action", "read_open_window", "fill_open_window", "describe_plugin"],
     "notas": ["remember_note", "list_notes", "forget_note"],
-    "fuentes": ["download_inegi_charts"],
+    "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -176,7 +178,10 @@ KEYWORDS_I18N = {
     "fuentes": ["descarga", "descargar", "descargame", "bajame", "baja la carta", "baja las cartas", "inegi",
                 "fuentes de datos", "carta topografica", "cartas topograficas", "download", "fetch the chart",
                 "data sources", "baixe", "baixar", "fontes de dados", "telecharge", "telecharger",
-                "sources de donnees"],
+                "sources de donnees", "de todas las cartas", "de las cartas", "cartas descargadas",
+                "de cada carta", "all charts", "downloaded charts", "todas as cartas", "cartas baixadas",
+                "toutes les cartes", "cartes telechargees", "cartas", "charts", "les cartes", "the chart",
+                "a carta h", "la carta h"],
     "notas": ["recuerda que", "recuerdalo", "anota que", "toma nota", "tus notas", "mis notas", "olvida la nota",
               "que recuerdas", "remember that", "your notes", "my notes", "forget the note", "what do you remember",
               "lembre que", "lembre-se", "anote que", "suas notas", "esqueca a nota", "souviens-toi", "rappelle-toi",
@@ -314,6 +319,8 @@ def category_scores(request):
             scores[cat] = sc * (2 if cat in _SPECIAL else 1)
     if "estilo" not in scores and any(c in n for c in _COLOR_WORDS):
         scores["estilo"] = 1
+    if re.search(r"\b[a-i]\s?\d{2}\s?[a-d]\s?\d{2}\b", n):   # una clave de carta 1:50 000 (H13A11)
+        scores["fuentes"] = scores.get("fuentes", 0) + 6
     return scores
 
 

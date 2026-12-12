@@ -321,3 +321,148 @@ def summary(results, errors, root):
     if results:
         lines += ["", "En cada carpeta está %s con estos datos y la lista de capas." % README]
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------------------- lo ya descargado
+# Capas de la información topográfica 1:50 000 (nombre de archivo sin «_l/_a/_p» → nombre y sinónimos en es/en/pt/fr,
+# sin acentos y en minúsculas, como los deja normalize). Lo que no esté aquí se encuentra por su nombre de archivo.
+THEMES = [
+    ("curva_nivel", "Curvas de nivel", ["curvas de nivel", "curva de nivel", "curvas", "isohipsas", "contour",
+                                        "contours", "curvas de nivel", "courbes de niveau", "relieve"]),
+    ("corriente_ag", "Corrientes de agua", ["corrientes", "corriente", "rios", "rio", "arroyos", "arroyo",
+                                            "hidrografia", "drenaje", "rivers", "river", "streams", "riachos",
+                                            "rivieres", "cours d'eau", "cours d eau"]),
+    ("cuerpo_agua", "Cuerpos de agua", ["cuerpos de agua", "cuerpo de agua", "lagos", "lagunas", "water bodies",
+                                        "lakes", "corpos d'agua", "corpos d agua", "lagoas", "plans d'eau",
+                                        "plans d eau", "lacs"]),
+    ("presa", "Presas", ["presas", "presa", "dams", "barragens", "barrages"]),
+    ("canal", "Canales", ["canales", "canal", "canals", "canais", "canaux"]),
+    ("bordo", "Bordos", ["bordos", "bordo", "levees", "diques"]),
+    ("tanque", "Tanques", ["tanques", "tanque", "tanks", "reservatorios", "reservoirs"]),
+    ("camino", "Caminos", ["caminos", "camino", "brechas", "veredas", "terracerias", "tracks", "trails",
+                           "dirt roads", "estradas de terra", "chemins", "pistes"]),
+    ("vialidad", "Vialidades", ["vialidades", "vialidad", "calles", "carreteras", "roads", "streets", "estradas",
+                                "ruas", "routes", "rues", "vias de comunicacion"]),
+    ("via_ferrea", "Vías férreas", ["vias ferreas", "via ferrea", "ferrocarril", "tren", "railways", "railroad",
+                                    "ferrovias", "voies ferrees", "chemin de fer"]),
+    ("localidad", "Localidades", ["localidades", "localidad", "poblados", "pueblos", "ciudades", "localities",
+                                  "towns", "settlements", "localites", "villes"]),
+    ("manzana", "Manzanas", ["manzanas", "manzana", "blocks", "quarteiroes", "ilots"]),
+    ("edificacion", "Edificaciones", ["edificaciones", "edificacion", "construcciones", "edificios", "buildings",
+                                      "edificacoes", "batiments"]),
+    ("edifica_cult", "Edificaciones culturales", ["edificaciones culturales", "templos", "iglesias",
+                                                  "cultural buildings", "churches", "igrejas", "eglises"]),
+    ("escuela", "Escuelas", ["escuelas", "escuela", "schools", "escolas", "ecoles"]),
+    ("cementerio", "Cementerios", ["cementerios", "cementerio", "panteones", "cemeteries", "cemiterios",
+                                   "cimetieres"]),
+    ("terreno_suje", "Terreno sujeto a inundación", ["terreno sujeto a inundacion", "zonas inundables",
+                                                     "inundacion", "flood", "inundacao", "inondable"]),
+    ("limite", "Límites", ["limites", "limite", "fronteras", "boundaries", "borders", "frontieres"]),
+    ("mojonera", "Mojoneras", ["mojoneras", "mojonera", "monuments", "marcos", "bornes"]),
+    ("est_geo", "Estaciones geodésicas", ["estaciones geodesicas", "vertices geodesicos", "geodesic",
+                                          "geodesicas", "geodesiques"]),
+    ("referencia_g", "Puntos de referencia", ["puntos de referencia", "referencia", "landmarks",
+                                              "pontos de referencia", "points de repere"]),
+    ("malpais", "Malpaís", ["malpais", "lava", "badlands"]),
+    ("linea_trans", "Líneas de transmisión", ["lineas de transmision", "lineas electricas", "power lines",
+                                              "linhas de transmissao", "lignes electriques"]),
+    ("aeropuerto", "Aeropuertos", ["aeropuertos", "aeropuerto", "airports", "aeroportos", "aeroports"]),
+    ("pista_aviacion", "Pistas de aviación", ["pistas de aviacion", "pistas", "airstrips"]),
+    ("puente", "Puentes", ["puentes", "puente", "bridges", "pontes", "ponts"]),
+    ("zona", "Zonas arenosas", ["zonas arenosas", "zona arenosa", "arenales", "arenal", "dunas", "sand", "dunes",
+                                "areais", "areias", "sable"]),
+]
+_GEOM = {"l": "líneas", "a": "áreas", "p": "puntos"}
+ALL_WORDS = ("todo", "todas las capas", "todas sus capas", "everything", "all layers", "tudo", "toutes les couches")
+
+
+def _norm(text):
+    return re.sub(r"\s+", " ", re.sub(r"[^\w']+", " ", _plain(text))).strip()
+
+
+def layer_key(shp):
+    """«…/curva_nivel_l.shp» → («curva_nivel», «l»)."""
+    base = os.path.splitext(os.path.basename(shp))[0].lower()
+    m = re.match(r"^(.*?)_([lap])$", base)
+    return (m.group(1), m.group(2)) if m else (base, "")
+
+
+def theme_of(key):
+    """Tema de una capa por su nombre de archivo: (prefijo, nombre bonito, sinónimos)."""
+    for prefix, label, words in THEMES:
+        if key == prefix or key.startswith(prefix + "_") or (prefix in ("limite", "est_geo") and
+                                                            key.startswith(prefix)):
+            return prefix, label, words
+    nice = key.replace("_", " ").strip().capitalize()
+    return key, nice, [key.replace("_", " ")]
+
+
+def themes_in(text):
+    """Prefijos de los temas que nombra un texto («curvas de nivel y ríos» → curva_nivel, corriente_ag)."""
+    n = " %s " % _norm(text)
+    found = []
+    for prefix, _label, words in sorted(THEMES, key=lambda t: -max(len(w) for w in t[2])):
+        if any((" %s " % w) in n for w in words) and prefix not in found:
+            if prefix == "edificacion" and "edifica_cult" in found and not re.search(r"\bedificaciones?\b(?! cult)", n):
+                continue
+            found.append(prefix)
+    return found
+
+
+def downloaded(root):
+    """Cartas ya descargadas en `root` (carpetas con LEEME_Owen.txt): [{code, folder, shapefiles}], por clave."""
+    out = []
+    if not root or not os.path.isdir(root):
+        return out
+    for name in sorted(os.listdir(root)):
+        folder = os.path.join(root, name)
+        if not os.path.isfile(os.path.join(folder, README)):
+            continue
+        code = valid_code(name.split(" (")[0])
+        if code:
+            out.append({"code": code, "folder": folder, "shapefiles": shapefiles(folder)})
+    return out
+
+
+def layers_for(charts, what, codes=None):
+    """Capas que coinciden con `what` (texto o lista de temas) en las cartas descargadas.
+
+    Devuelve (encontradas, cartas_sin_ese_tema, temas_pedidos): encontradas = [{code, shp, theme, label}]."""
+    words = what if isinstance(what, (list, tuple)) else [what]
+    text = " ".join(str(w) for w in words)
+    wanted = themes_in(text)
+    whole = not wanted and _norm(text) in [_norm(w) for w in ALL_WORDS]
+    loose = [t for t in re.findall(r"[a-z]{4,}", _norm(text))] if not wanted and not whole else []
+    pick = [c for c in charts if not codes or c["code"] in codes]
+    found, missing = [], []
+    for c in pick:
+        mine = []
+        for shp in c["shapefiles"]:
+            key, geom = layer_key(shp)
+            prefix, label, syn = theme_of(key)
+            ok = whole or prefix in wanted or (loose and any(w.rstrip("s") in key or w.rstrip("s") in " ".join(syn)
+                                                           for w in loose))
+            if ok:
+                mine.append({"code": c["code"], "shp": shp, "theme": prefix, "label": label, "geom": geom})
+        if mine:
+            found += mine
+        else:
+            missing.append(c["code"])
+    return found, missing, wanted
+
+
+def layer_name(item, all_items):
+    """«Curvas de nivel H13A11»; si la carta tiene el tema en puntos y en áreas: «Localidades (puntos) H13A11»."""
+    twins = [i for i in all_items if i["code"] == item["code"] and i["theme"] == item["theme"]]
+    geom = (" (%s)" % _GEOM.get(item["geom"], item["geom"])) if len(twins) > 1 and item["geom"] else ""
+    return "%s%s %s" % (item["label"], geom, item["code"])
+
+
+def context_line(charts, limit=20):
+    """Línea para el contexto del modelo: «Cartas de INEGI descargadas (usa load_inegi_layers): H13A11, I12C83»."""
+    if not charts:
+        return ""
+    codes = [c["code"] for c in charts]
+    more = " (+%d)" % (len(codes) - limit) if len(codes) > limit else ""
+    return "Cartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): %s%s" % (
+        ", ".join(codes[:limit]), more)

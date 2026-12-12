@@ -9,7 +9,7 @@ import os
 
 from qgis.PyQt.QtCore import Qt, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
-from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from qgis.PyQt.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                  QListWidgetItem, QProgressBar, QPushButton, QStackedWidget, QTextBrowser,
                                  QVBoxLayout, QWidget)
 
@@ -26,11 +26,24 @@ def _no_frame():
     return getattr(QFrame, "NoFrame", None) or QFrame.Shape.NoFrame
 
 
-def _badge(text):
-    lab = QLabel(text)
+LOGOS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "sources")
+
+
+def _logo(key, text, height=34):
+    """Logo original de la fuente sobre una tarjeta blanca (se ve igual en tema claro u oscuro); si no hay
+    archivo, una insignia con el nombre."""
+    from qgis.PyQt.QtGui import QIcon
+    path = os.path.join(LOGOS, key + ".svg")
+    lab = QLabel()
     lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lab.setFixedSize(46, 46)
-    lab.setStyleSheet("background:%s; color:white; border-radius:10px; font-weight:bold; font-size:12px;" % TEAL)
+    pix = QIcon(path).pixmap(int(height * 82 / 28.0), height) if os.path.isfile(path) else None
+    if pix is not None and not pix.isNull():
+        lab.setPixmap(pix)
+        lab.setStyleSheet("background: white; border-radius: 10px; padding: 8px 12px;")
+    else:
+        lab.setText(text)
+        lab.setFixedSize(46, 46)
+        lab.setStyleSheet("background:%s; color:white; border-radius:10px; font-weight:bold; font-size:12px;" % TEAL)
     return lab
 
 
@@ -70,6 +83,10 @@ class SourcesDialog(QDialog):
                                "QListWidget::item:hover:!selected { background: palette(midlight); }" % TEAL)
         for s in SOURCES:
             it = QListWidgetItem("  %s\n  %s" % (s["name"], tr(s["tag"])))
+            icon_path = os.path.join(LOGOS, s["key"] + "_icon.png")
+            if os.path.isfile(icon_path):
+                from qgis.PyQt.QtGui import QIcon
+                it.setIcon(QIcon(icon_path))
             self.nav.addItem(it)
         sv.addWidget(self.nav, 1)
         soon = QLabel(tr("Más fuentes muy pronto."))
@@ -88,8 +105,8 @@ class SourcesDialog(QDialog):
         lay.setContentsMargins(18, 14, 18, 14)
         lay.setSpacing(10)
         head = QHBoxLayout()
-        head.addWidget(_badge("INEGI"))
-        title = QLabel("<span style='font-size:17px'><b>INEGI</b></span><br><span style='color:gray'>%s</span>"
+        head.addWidget(_logo("inegi", "INEGI"))
+        title = QLabel("<span style='font-size:15px'><b>INEGI</b></span><br><span style='color:gray'>%s</span>"
                        % html.escape(tr("Instituto Nacional de Estadística y Geografía")))
         head.addWidget(title, 1)
         lay.addLayout(head)
@@ -115,10 +132,9 @@ class SourcesDialog(QDialog):
         self.btn.clicked.connect(self.download)
         row.addWidget(self.btn)
         cl.addLayout(row)
-        self.add_map = QCheckBox(tr("Agregar las capas al mapa al terminar"))
-        cl.addWidget(self.add_map)
-        tip = QLabel(tr("También puedes pedirlo en el chat: «descarga las cartas H13A11 y G14C15» o «descarga las "
-                        "cartas seleccionadas» (con el índice de cartas)."))
+        tip = QLabel(tr("Se quedan en tu carpeta de descargas. Después pídele a Owen en el chat lo que quieras "
+                        "cargar: «agrega las curvas de nivel de todas las cartas» o «carga los ríos y caminos de "
+                        "H13A11»."))
         tip.setWordWrap(True)
         tip.setStyleSheet("color: gray; font-size: 11px;")
         cl.addWidget(tip)
@@ -210,8 +226,8 @@ class SourcesDialog(QDialog):
         self.bar.show()
         self.stop_btn.show()
         try:
-            res = download_charts(codes, root, add_to_map=self.add_map.isChecked(), qtools=self.qtools,
-                                  notify=self._progress, cancelled=lambda: self._stop)
+            res = download_charts(codes, root, qtools=self.qtools, notify=self._progress,
+                                  cancelled=lambda: self._stop)
             self._show_result(res)
         except Exception as exc:  # noqa: BLE001 - ToolError trae el resumen con los motivos
             self.out.setPlainText(str(exc))

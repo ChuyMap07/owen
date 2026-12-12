@@ -681,20 +681,31 @@ _REMEMBER = {
 }
 
 
-def _download_phrase(text):
-    """«download charts H13A11, G14C15 and add them to the map» → «descarga las cartas H13A11 G14C15 y cargalas al
-    mapa» (las claves se conservan tal cual; no pasan por el vocabulario)."""
+def _download_phrase(text, context=None):
+    """Fuentes de datos en en/pt/fr, a la forma de las reglas (las claves se conservan tal cual):
+    «download charts H13A11, G14C15» → «descarga las cartas H13A11 G14C15»; «add the contour lines of all charts»
+    → «carga las curvas de nivel de todas las cartas»; «which charts have I downloaded?» → «que cartas tengo
+    descargadas»."""
     from . import source_rules as sr
     from ..core import inegi
     n = normalize(text).replace("’", "'")
+    if sr._LIST.search(n):
+        return "que cartas tengo descargadas"
+    codes = inegi.codes_in(text)
+    themes = inegi.themes_in(text)
+    have = "Cartas de INEGI descargadas" in (context or "")
+    if sr._LOADV.search(n) and not sr._VERB.search(n) and themes and not sr._FILE.search(text) and \
+            (codes or sr._SOURCE.search(n) or have):
+        if not codes and not sr._SOURCE.search(n) and gk.mentioned_layers(text, gk.context_layers(context or "")):
+            return None          # «add the rivers»: si «rivers» es una capa del proyecto, sigue el camino normal
+        where = ("de las cartas %s" % " ".join(codes)) if codes else "de todas las cartas"
+        return "carga las %s %s" % (sr._labels(themes), where)
     if not sr._VERB.search(n):
         return None
-    codes = inegi.codes_in(text)
-    load = " y cargalas al mapa" if sr._LOAD.search(n) else ""
     if codes:
-        return "descarga las cartas %s%s" % (" ".join(codes), load)
+        return "descarga las cartas %s" % " ".join(codes)
     if sr._WHAT.search(n) and sr._SELECTED.search(n):
-        return "descarga las cartas seleccionadas" + load
+        return "descarga las cartas seleccionadas"
     return None
 
 
@@ -705,7 +716,7 @@ def to_spanish(text, lang, context=None):
     m = _REMEMBER.get(lang) and _REMEMBER[lang].match(text.strip())
     if m:
         return "recuerda que " + m.group("note").strip()
-    down = _download_phrase(text)
+    down = _download_phrase(text, context)
     if down:
         return down
     keep = []

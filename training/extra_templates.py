@@ -1236,18 +1236,101 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         "pt": ["baixe a carta {c}", "baixe do INEGI as cartas {c}"],
         "fr": ["télécharge la carte {c}", "télécharge les cartes {c} de l'INEGI"],
     }
-    INEGI_LOAD = {"es": " y cárgalas al mapa", "en": " and add them to the map", "pt": " e adicione no mapa",
-                  "fr": " et ajoute-les à la carte"}
+    LOAD_ASK = {
+        "es": ["agrega {a} {t} de todas las cartas", "carga {a} {t} de las cartas", "pon {a} {t} de {c}",
+               "carga {a} {t} de {c}", "agrega {a} {t} de la carta {c}", "quiero ver {a} {t} de todas las cartas"],
+        "en": ["add the {t} of all the charts", "load the {t} of {c}"],
+        "pt": ["adicione {a} {t} de todas as cartas", "carregue {a} {t} da carta {c}"],
+        "fr": ["ajoute les {t} de toutes les cartes", "charge les {t} de la carte {c}"],
+    }
+    LOAD_THEMES = {   # tema → (forma de pedirlo por idioma, nombre de la capa, archivos que trae)
+        "curva_nivel": ({"es": "curvas de nivel", "en": "contour lines", "pt": "curvas de nível",
+                         "fr": "courbes de niveau"}, "Curvas de nivel"),
+        "corriente_ag": ({"es": "corrientes de agua", "en": "rivers", "pt": "rios", "fr": "cours d'eau"},
+                         "Corrientes de agua"),
+        "camino": ({"es": "caminos", "en": "tracks", "pt": "estradas de terra", "fr": "chemins"}, "Caminos"),
+        "localidad": ({"es": "localidades", "en": "localities", "pt": "localidades", "fr": "localités"},
+                      "Localidades"),
+        "cuerpo_agua": ({"es": "cuerpos de agua", "en": "water bodies", "pt": "corpos d'água",
+                         "fr": "plans d'eau"}, "Cuerpos de agua"),
+        "escuela": ({"es": "escuelas", "en": "schools", "pt": "escolas", "fr": "écoles"}, "Escuelas"),
+    }
+
+    def t_inegi_load(rng):
+        """Cargar capas de cartas YA DESCARGADAS (load_inegi_layers) y listar lo descargado."""
+        from course_templates import _pick_lang
+        kind = rng.choice(["all", "all", "codes", "codes", "list", "notyet", "nodownloads"])
+        proj = Project(rng, kinds=rng.choice([["municipios"], ["rios", "estados"], ["cartas"], ["localidades"]]))
+        conv = Conv(proj, "course_inegi", rng)
+        lang = _pick_lang(rng) if kind in ("all", "codes") else "es"
+        conv.lang = lang
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+        proj.inegi = sorted(rng.sample(INEGI_CODES, rng.randint(1, 5))) if kind != "nodownloads" else []
+        root = rng.choice(["C:\\Users\\ana\\Downloads", "D:\\Descargas"])
+        if kind == "list":
+            conv.user(vary(rng.choice(["¿qué cartas tengo descargadas?", "¿cuáles cartas de inegi tengo?",
+                                       "muéstrame las cartas descargadas"]), rng))
+            act(conv, "Reviso las cartas de INEGI descargadas.", [{"tool": "list_inegi_downloads", "args": {}}])
+            lines = ["- **%s**: Curvas de nivel, Corrientes de agua, Caminos, Localidades" % c for c in proj.inegi]
+            msg = "Cartas de INEGI descargadas en «%s» (%d):\n\n%s" % (root, len(proj.inegi), "\n".join(lines))
+            conv.results(("list_inegi_downloads", True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        theme = rng.choice(list(LOAD_THEMES))
+        words, label = LOAD_THEMES[theme]
+        if kind == "nodownloads":
+            conv.user(vary("agrega %s %s de todas las cartas" % ("los" if theme in ("camino", "cuerpo_agua") else "las",
+                                                                 words["es"]), rng))
+            conv.assistant("answer", "Todavía no tienes cartas de INEGI descargadas. Dime sus claves (p. ej. "
+                                     "«descarga las cartas H13A11 y G14C15») y después cargo las %s." % words["es"])
+            return conv
+        if kind == "notyet":
+            other = rng.choice([c for c in INEGI_CODES if c not in proj.inegi])
+            conv.user(vary("carga %s %s de la carta %s" % ("los" if theme in ("camino", "cuerpo_agua") else "las",
+                                                         words["es"], other.lower()), rng))
+            act(conv, "Cargo %s de %s de INEGI." % (label.lower(), other),
+                [{"tool": "load_inegi_layers", "args": {"what": label.lower(), "codes": [other]}}])
+            err = "No tengo descargadas %s. Descargadas: %s. ¿Las descargo?" % (other, ", ".join(proj.inegi))
+            conv.results(("load_inegi_layers", False, err))
+            conv.assistant("answer", "La carta %s no está descargada (tienes %s). Si quieres, pídeme «descarga la "
+                                     "carta %s» y luego cargo %s." % (other, ", ".join(proj.inegi), other,
+                                                                         words["es"]))
+            return conv
+        codes = proj.inegi if kind == "all" else rng.sample(proj.inegi, rng.randint(1, len(proj.inegi)))
+        sep = {"es": " y ", "en": " and ", "pt": " e ", "fr": " et "}[lang]
+        ctext = sep.join(codes) if len(codes) <= 2 else ", ".join(codes[:-1]) + sep + codes[-1]
+        pattern = rng.choice([p for p in LOAD_ASK[lang] if ("{c}" in p) == (kind == "codes")])
+        masc = theme in ("corriente_ag", "camino", "cuerpo_agua")
+        art = {"es": "los" if theme in ("camino", "cuerpo_agua") else "las",
+               "pt": "os" if masc and theme != "camino" or theme == "corriente_ag" else "as"}.get(lang, "")
+        if lang == "pt" and theme == "camino":
+            art = "as"
+        ask = pattern.format(t=words[lang], c=ctext, a=art)
+        conv.user(vary(ask, rng) if lang == "es" else ask)
+        args = {"what": label.lower()}
+        if kind == "codes":
+            args["codes"] = codes
+        msg0 = ("Cargo %s de %s de INEGI." % (label.lower(), ", ".join(codes))) if kind == "codes" else \
+            ("Cargo %s de todas las cartas descargadas de INEGI." % label.lower())
+        act(conv, say(msg0),
+            [{"tool": "load_inegi_layers", "args": args}])
+        names = ["%s %s" % (label, c) for c in codes]
+        msg = "Cargué %d capa(s) en el grupo «INEGI»: %s." % (len(names), ", ".join("«%s»" % n for n in names))
+        conv.results(("load_inegi_layers", True, {"message": msg, "layers": ["L%d" % i for i in range(len(names))]}))
+        conv.assistant("answer", say(msg + " Cada una lleva el nombre de su carta y un campo «carta»."))
+        return conv
 
     def t_inegi(rng):
         """Fuentes de datos: descargar cartas 1:50 000 de INEGI (download_inegi_charts) y resumir con las ligas."""
         from course_templates import _pick_lang
         from owen.core import inegi as I
-        kind = rng.choice(["codes", "codes", "codes", "load", "selected", "missing", "nocode"])
+        kind = rng.choice(["codes", "codes", "codes", "selected", "missing", "nocode"])
         proj = Project(rng, kinds=["cartas", "municipios"] if kind == "selected" else
                        rng.choice([["municipios"], ["rios", "estados"], ["cartas"]]))
         conv = Conv(proj, "course_inegi", rng)
-        lang = _pick_lang(rng) if kind in ("codes", "load") else "es"
+        lang = _pick_lang(rng) if kind == "codes" else "es"
         conv.lang = lang
 
         def say(text):
@@ -1282,12 +1365,8 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             sep = {"es": " y ", "en": " and ", "pt": " e ", "fr": " et "}[lang]
             ctext = ", ".join(shown[:-1]) + sep + shown[-1] if len(shown) > 1 else shown[0]
             ask = rng.choice(INEGI_ASK[lang]).format(c=ctext)
-            if kind == "load":
-                ask += INEGI_LOAD[lang]
             conv.user(vary(ask, rng) if lang == "es" else ask)
             args = {"codes": codes}
-            if kind == "load":
-                args["add_to_map"] = True
             msg = ("Descargo de INEGI la carta %s en SHP, la edición más reciente." % codes[0]) if len(codes) == 1 \
                 else "Descargo de INEGI %d cartas (%s) en SHP, la edición más reciente." % (len(codes), ", ".join(codes))
             act(conv, say(msg), [{"tool": "download_inegi_charts", "args": args}])
@@ -1298,14 +1377,12 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             errors = [(bad, "INEGI no tiene cartas topográficas 1:50 000 con la clave %s." % bad)]
         res = [chart(c) for c in codes]
         text = I.summary(res, errors, root)
-        if kind == "load":
-            text += "\nAgregué %d capa(s) al mapa en el grupo «INEGI»." % (22 * len(res))
         conv.results(("download_inegi_charts", True, {"message": text, "folder": root,
                                                       "charts": [{k: r[k] for k in ("code", "title", "edition",
                                                                                     "folder", "page_url",
                                                                                     "download_url")} for r in res],
                                                       "errors": [{"code": c, "error": e} for c, e in errors]}))
-        conv.assistant("answer", _inegi_short(res, errors, root, kind == "load", say))
+        conv.assistant("answer", _inegi_short(res, errors, root, False, say))
         return conv
 
     def _inegi_short(res, errors, root, loaded, say):
@@ -1363,6 +1440,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

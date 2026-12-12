@@ -105,20 +105,71 @@ except inegi.InegiError:
 from owen.core.text import normalize  # noqa: E402
 from owen.providers.source_rules import download_intent  # noqa: E402
 CASES = [
-    ("descarga las cartas H13A11 y G14C15", ["H13A11", "G14C15"], False),
-    ("bájame la carta h13a11 de inegi y cárgala al mapa", ["H13A11"], True),
-    ("Owen, descarga de INEGI la carta E14C21", ["E14C21"], False),
-    ("download charts H13A11 and G14C15", ["H13A11", "G14C15"], False),
-    ("baixe a carta H13A11 do INEGI", ["H13A11"], False),
-    ("télécharge la carte H13A11 et ajoute-la à la carte", ["H13A11"], True),
-    ("descarga h13a11", ["H13A11"], False),
+    ("descarga las cartas H13A11 y G14C15", ["H13A11", "G14C15"]),
+    ("bájame la carta h13a11 de inegi", ["H13A11"]),
+    ("Owen, descarga de INEGI la carta E14C21", ["E14C21"]),
+    ("download charts H13A11 and G14C15", ["H13A11", "G14C15"]),
+    ("baixe a carta H13A11 do INEGI", ["H13A11"]),
+    ("télécharge la carte H13A11", ["H13A11"]),
+    ("descarga h13a11", ["H13A11"]),
 ]
-for text, codes, load in CASES:
+for text, codes in CASES:
     r = download_intent(text, normalize(text))
-    args = r and r[1]["steps"][0]["args"]
-    check("regla: " + text, bool(args) and args.get("codes") == codes and bool(args.get("add_to_map")) == load)
+    step = r and r[1]["steps"][0]
+    check("regla: " + text, bool(step) and step["tool"] == "download_inegi_charts" and step["args"].get("codes") == codes)
 r = download_intent("descarga las cartas seleccionadas", normalize("descarga las cartas seleccionadas"))
 check("regla: seleccionadas", r and r[1]["steps"][0]["args"] == {"layer": "capa activa"})
-for text in ("pinta la capa de rojo", "descarga el proyecto", "haz un buffer de 100 m", "get the layer list"):
+for text in ("pinta la capa de rojo", "descarga el proyecto", "haz un buffer de 100 m", "get the layer list",
+             "carga las curvas", "agrega una capa de puntos"):
     check("no aplica: " + text, download_intent(text, normalize(text)) is None)
+
+# cargar lo ya descargado
+CTX = "SRC del mapa: EPSG:6372\nCartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): H13A11, I12C83"
+LOADS = [
+    ("agrega todas las curvas de nivel de todas las cartas", "curvas de nivel", None),
+    ("carga los ríos y caminos de H13A11 y I12C83", "caminos, corrientes de agua", ["H13A11", "I12C83"]),
+    ("carga las curvas de nivel", "curvas de nivel", None),
+    ("pon las localidades de la carta H13A11", "localidades", ["H13A11"]),
+]
+for text, what, codes in LOADS:
+    r = download_intent(text, normalize(text), CTX)
+    step = r and r[1]["steps"][0]
+    check("cargar: " + text, bool(step) and step["tool"] == "load_inegi_layers" and step["args"]["what"] == what
+          and step["args"].get("codes") == codes)
+r = download_intent("¿qué cartas tengo descargadas?", normalize("¿qué cartas tengo descargadas?"))
+check("lista", r and r[1]["steps"][0]["tool"] == "list_inegi_downloads")
+CTX2 = CTX + "\n- curvas [id=c1] vector/LineString, campos: alt:Real"
+check("«carga las curvas» con una capa «curvas» en el proyecto no es INEGI",
+      download_intent("muestra las curvas", normalize("muestra las curvas"), CTX2) is None)
+
+# temas y capas
+check("temas", inegi.themes_in("los ríos y las curvas de nivel") == ["curva_nivel", "corriente_ag"] or
+      set(inegi.themes_in("los ríos y las curvas de nivel")) == {"curva_nivel", "corriente_ag"})
+root2 = tempfile.mkdtemp()
+for code, layers in (("H13A11", ["curva_nivel_l", "corriente_ag_l", "localidad_p", "localidad_a"]),
+                     ("I12C83", ["curva_nivel_l", "zona_a", "rasgo_raro_p"])):
+    d = os.path.join(root2, code, "conjunto_de_datos")
+    os.makedirs(d)
+    for l in layers:
+        open(os.path.join(d, l + ".shp"), "w").close()
+    open(os.path.join(root2, code, inegi.README), "w").close()
+os.makedirs(os.path.join(root2, "otra_cosa"))
+charts = inegi.downloaded(root2)
+check("descargadas", [c["code"] for c in charts] == ["H13A11", "I12C83"])
+found, missing, _w = inegi.layers_for(charts, "curvas de nivel")
+check("curvas de todas", sorted(f["code"] for f in found) == ["H13A11", "I12C83"] and not missing)
+check("nombre con la carta", inegi.layer_name(found[0], found) in ("Curvas de nivel H13A11", "Curvas de nivel I12C83"))
+found, missing, _w = inegi.layers_for(charts, "localidades")
+check("sin el tema avisa", missing == ["I12C83"] and len(found) == 2)
+check("puntos y áreas se distinguen", sorted(inegi.layer_name(f, found) for f in found) ==
+      ["Localidades (puntos) H13A11", "Localidades (áreas) H13A11"] or
+      sorted(inegi.layer_name(f, found) for f in found) == sorted(["Localidades (puntos) H13A11",
+                                                                   "Localidades (áreas) H13A11"]))
+found, _m, _w = inegi.layers_for(charts, "ríos", ["I12C83"])
+check("sólo de una carta", found == [])
+found, _m, _w = inegi.layers_for(charts, "dunas")
+check("zona arenosa", [f["code"] for f in found] == ["I12C83"])
+found, _m, _w = inegi.layers_for(charts, "rasgo raro")
+check("tema desconocido por su archivo", [inegi.layer_name(f, found) for f in found] == ["Rasgo raro I12C83"])
+check("línea de contexto", inegi.context_line(charts).endswith("H13A11, I12C83"))
 print("%d/%d" % (ok, ok + fail))
