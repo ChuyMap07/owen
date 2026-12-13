@@ -413,7 +413,7 @@ class SetupDialog(QDialog):
         iv.addStretch(1)
         lay.addStretch(1)
         self._build_sources(self._page("fuentes", tr("Fuentes de datos"),
-                                       tr("Información oficial que Owen descarga a tu computadora (por ahora INEGI).")))
+                                       tr("Información oficial que Owen descarga a tu computadora: INEGI, SMN y SGM.")))
         self._build_shortcuts(self._page("atajos", tr("Atajos de teclado"),
                                          tr("Todo lo que puedes hacer en el panel sin soltar el teclado.")))
         self._build_learn(self._page("aprender", tr("Aprender"), tr("Ideas de lo que puedes pedirle a Owen. "
@@ -455,7 +455,11 @@ class SetupDialog(QDialog):
         lv.addLayout(row)
         info = QLabel(tr("INEGI: cartas topográficas 1:50 000 en SHP (la edición más reciente). Cada carta llega "
                          "descomprimida a una carpeta con su clave. En el chat: «descarga las cartas H13A11 y "
-                         "G14C15» y después «agrega las curvas de nivel de todas las cartas»."))
+                         "G14C15» y después «agrega las curvas de nivel de todas las cartas».\n"
+                         "SMN-CONAGUA: estaciones climatológicas y sus datos («descarga los datos de la estación "
+                         "28001»), climogramas y mapas de climas.\n"
+                         "SGM: cartas geológico-mineras en PDF, ya vectorizadas («descarga la carta geológica "
+                         "G14-A61»)."))
         info.setWordWrap(True)
         info.setStyleSheet("color: gray;")
         lv.addWidget(info)

@@ -277,6 +277,7 @@ class Project:
         self.notes = []       # notas fijas del usuario («trabajo en EPSG:6372»)
         self.inegi = []       # claves de cartas de INEGI ya descargadas (como lo ve qgis_tools.project_context)
         self.smn = ""         # línea «Estaciones del SMN: …» (smn.context_line)
+        self.sgm = ""         # línea «Cartas geológicas del SGM descargadas: …» (sgm.context_line)
 
     def vector(self, kind=None):
         layers = [l for l in self.layers if isinstance(l, Layer)]  # las tablas no cuentan como capas de mapa
@@ -311,6 +312,8 @@ class Project:
             lines.append(context_line([{"code": c} for c in self.inegi]))
         if self.smn:
             lines.append(self.smn)
+        if self.sgm:
+            lines.append(self.sgm)
         if self.designer:
             from owen.core.designer import designer_context
             lay, items = self.designer

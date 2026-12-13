@@ -7,7 +7,7 @@ NAMES = {"falla_normal": "Falla normal", "falla_inversa": "Falla inversa o cabal
          "fractura": "Fractura"}
 
 
-def style_units(layer, styles):
+def style_units(layer, styles, labels=False):
     from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory,
                            QgsPalLayerSettings, QgsVectorLayerSimpleLabeling, QgsTextFormat)
     cats, seen = [], set()
@@ -24,7 +24,7 @@ def style_units(layer, styles):
     fmt.setSize(7)
     pal.setFormat(fmt)
     layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
-    layer.setLabelsEnabled(True)
+    layer.setLabelsEnabled(bool(labels))     # configuradas pero apagadas: el usuario las enciende si las quiere
 
 
 def _interval(layer_obj):

@@ -20,6 +20,7 @@ TEAL = "#0d9488"
 SOURCES = [
     {"key": "inegi", "name": "INEGI", "tag": "México · cartografía oficial"},
     {"key": "smn", "name": "SMN · CONAGUA", "tag": "Estaciones climatológicas"},
+    {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
 ]
 
 
@@ -51,6 +52,20 @@ def _logo(key, text, height=34, background="white"):
         lab.setFixedSize(46, 46)
         lab.setStyleSheet("background:%s; color:white; border-radius:10px; font-weight:bold; font-size:12px;" % TEAL)
     return lab
+
+
+def _md_html(text):
+    """Mensaje de Owen (markdown sencillo) → HTML con las rutas y ligas que se pueden abrir."""
+    import re
+    out = []
+    for line in str(text).splitlines():
+        h = html.escape(line)
+        h = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", h)
+        h = re.sub(r"(https?://[^\s<]+)", r"<a href='\1'>\1</a>", h)
+        h = re.sub(r"(?<![\w/'])([A-Za-z]:\\[^\s<(]+)", lambda m: "<a href='%s'>%s</a>" % (
+            QUrl.fromLocalFile(m.group(1).rstrip(".,")).toString(), m.group(1)), h)
+        out.append(("&nbsp;&nbsp;• " + h[2:]) if line.startswith("- ") else h)
+    return "<br>".join(out)
 
 
 class SourcesDialog(QDialog):
@@ -102,6 +117,7 @@ class SourcesDialog(QDialog):
         self.pages = QStackedWidget()
         self.pages.addWidget(self._inegi_page())
         self.pages.addWidget(self._smn_page())
+        self.pages.addWidget(self._sgm_page())
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
@@ -575,3 +591,208 @@ class SourcesDialog(QDialog):
             self._smn_busy(False)
             self._smn_info()
 
+    # ------------------------------------------------------------------------------------ SGM
+    def _sgm_page(self):
+        from qgis.PyQt.QtWidgets import QCheckBox, QComboBox
+        from ..core import sgm
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setSpacing(10)
+        head = QHBoxLayout()
+        head.addWidget(_logo("sgm", "SGM", height=40, background="white"))
+        head.addWidget(QLabel("<span style='font-size:15px'><b>SGM</b></span><br><span style='color:gray'>"
+                              "%s</span>" % html.escape(tr("Servicio Geológico Mexicano"))), 1)
+        lay.addLayout(head)
+
+        idx = QFrame()
+        idx.setObjectName("owenSgmIdx")
+        idx.setStyleSheet("#owenSgmIdx { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        il = QVBoxLayout(idx)
+        il.setContentsMargins(14, 12, 14, 12)
+        il.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Índice de cartas geológico-mineras"))))
+        n50 = sum(1 for r in sgm.index().values() if r["escala"] == 50000)
+        info = QLabel(tr("%d cartas 1:50 000 y %d cartas 1:250 000 disponibles en PDF (índice del SGM, %s). "
+                         "No necesita Internet.") % (n50, len(sgm.index()) - n50, sgm.index_date()))
+        info.setWordWrap(True)
+        info.setStyleSheet("color: gray;")
+        il.addWidget(info)
+        row = QHBoxLayout()
+        self.sgm_scale = QComboBox()
+        self.sgm_scale.addItem("1:50 000", 50000)
+        self.sgm_scale.addItem("1:250 000", 250000)
+        row.addWidget(self.sgm_scale)
+        b_idx = QPushButton(tr("Ver el índice en el mapa"))
+        b_idx.clicked.connect(self._sgm_index)
+        row.addWidget(b_idx)
+        row.addStretch(1)
+        il.addLayout(row)
+        lay.addWidget(idx)
+
+        dw = QFrame()
+        dw.setObjectName("owenSgmDw")
+        dw.setStyleSheet("#owenSgmDw { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        dl = QVBoxLayout(dw)
+        dl.setContentsMargins(14, 12, 14, 12)
+        dl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Descargar y vectorizar"))))
+        r1 = QHBoxLayout()
+        self.sgm_codes = QLineEdit()
+        self.sgm_codes.setPlaceholderText(tr("Claves de carta, p. ej. G14-A61, G14-C67 o G14-8"))
+        self.sgm_codes.returnPressed.connect(self._sgm_download)
+        r1.addWidget(self.sgm_codes, 1)
+        self.sgm_btn = QPushButton(tr("Descargar"))
+        self.sgm_btn.clicked.connect(self._sgm_download)
+        r1.addWidget(self.sgm_btn)
+        dl.addLayout(r1)
+        r2 = QHBoxLayout()
+        self.sgm_vec = QCheckBox(tr("Vectorizar (contactos, estructuras y carta de fondo)"))
+        self.sgm_vec.setChecked(True)
+        r2.addWidget(self.sgm_vec)
+        self.sgm_lab = QCheckBox(tr("Etiquetas de las unidades"))
+        self.sgm_lab.setChecked(False)
+        r2.addWidget(self.sgm_lab)
+        r2.addStretch(1)
+        dl.addLayout(r2)
+        r3 = QHBoxLayout()
+        b_sel = QPushButton(tr("Usar las seleccionadas"))
+        b_sel.setToolTip(tr("Pone las claves de las cartas que seleccionaste en el índice del SGM."))
+        b_sel.clicked.connect(self._sgm_selected)
+        r3.addWidget(b_sel)
+        b_area = QPushButton(tr("Cartas de la capa activa"))
+        b_area.setToolTip(tr("Pone las claves de las cartas que caen en el polígono activo (o en sus entidades "
+                             "seleccionadas)."))
+        b_area.clicked.connect(self._sgm_area)
+        r3.addWidget(b_area)
+        r3.addStretch(1)
+        dl.addLayout(r3)
+        tip = QLabel(tr("Cada carta queda en «SGM_Cartas/<clave>» dentro de tu carpeta de descargas, con el PDF, lo "
+                        "vectorizado y un LEEME con las ligas a sus otros productos (geofísica, geoquímica, "
+                        "informe). En el chat: «descarga la carta geológica G14-A61»."))
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color: gray; font-size: 11px;")
+        dl.addWidget(tip)
+        lay.addWidget(dw)
+
+        prow = QHBoxLayout()
+        self.sgm_bar = QProgressBar()
+        self.sgm_bar.setRange(0, 100)
+        self.sgm_bar.hide()
+        prow.addWidget(self.sgm_bar, 1)
+        self.sgm_stop = QPushButton(tr("Detener"))
+        self.sgm_stop.clicked.connect(self._sgm_request_stop)
+        self.sgm_stop.hide()
+        prow.addWidget(self.sgm_stop)
+        lay.addLayout(prow)
+        self.sgm_status = QLabel()
+        self.sgm_status.setWordWrap(True)
+        self.sgm_status.setStyleSheet("color: gray;")
+        lay.addWidget(self.sgm_status)
+        self.sgm_out = QTextBrowser()
+        self.sgm_out.setOpenLinks(False)
+        self.sgm_out.anchorClicked.connect(lambda url: self._open(url.toLocalFile() if url.isLocalFile()
+                                                                   else url.toString()))
+        lay.addWidget(self.sgm_out, 1)
+        src = QLabel(tr("Fuente: Servicio Geológico Mexicano (SGM), cartas geológico-mineras en PDF."))
+        src.setStyleSheet("color: gray; font-size: 11px;")
+        lay.addWidget(src)
+        return page
+
+    def _sgm_root(self):
+        from ..tools.source_tools import ask_download_dir
+        root = ask_download_dir(self)
+        self._show_folder()
+        return os.path.normpath(root) if root else None
+
+    def _sgm_index(self):
+        from ..tools.sgm_tools import show_index
+        root = self._sgm_root()
+        if not root:
+            return
+        try:
+            self.sgm_status.setText(show_index(root, self.sgm_scale.currentData())["message"])
+        except Exception as exc:  # noqa: BLE001
+            self.sgm_status.setText(str(exc))
+
+    def _sgm_selected(self):
+        from qgis.utils import iface
+        from ..tools.sgm_tools import find_index_layers
+        for lyr in find_index_layers() + [iface.activeLayer()]:
+            if lyr is not None and hasattr(lyr, "selectedFeatures") and lyr.selectedFeatureCount() and \
+                    lyr.fields().indexOf("clave") >= 0 and lyr.fields().indexOf("id_sgm") >= 0:
+                codes = [str(f["clave"]) for f in lyr.selectedFeatures()]
+                self.sgm_codes.setText(", ".join(codes))
+                self.sgm_status.setText(tr("%d carta(s) seleccionada(s) en el índice.") % len(codes))
+                return
+        self.sgm_status.setText(tr("No hay cartas seleccionadas: abre el índice del SGM en el mapa y selecciona las "
+                                   "que quieras."))
+
+    def _sgm_area(self):
+        from qgis.utils import iface
+        from ..tools.sgm_tools import charts_in_area
+        lyr = iface.activeLayer()
+        if lyr is None or not hasattr(lyr, "selectedFeatures"):
+            self.sgm_status.setText(tr("Activa en el panel de capas la capa de tu área (un polígono, p. ej.)."))
+            return
+        try:
+            rows = charts_in_area(lyr, self.sgm_scale.currentData())
+        except Exception as exc:  # noqa: BLE001
+            self.sgm_status.setText(str(exc))
+            return
+        if not rows:
+            self.sgm_status.setText(tr("Ninguna carta geológica del SGM cae en «%s».") % lyr.name())
+            return
+        self.sgm_codes.setText(", ".join(r["clave"] for r in rows))
+        self.sgm_status.setText(tr("En «%s» caen %d carta(s).") % (lyr.name(), len(rows)))
+
+    def _sgm_request_stop(self):
+        from ..tools import background
+        background.cancel_current()
+        self.sgm_status.setText(tr("Deteniendo…"))
+
+    def _sgm_download(self):
+        if self._busy:
+            return
+        from ..core import sgm
+        from ..tools import background
+        codes = sgm.codes_in(self.sgm_codes.text())
+        if not codes:
+            self.sgm_status.setText(tr("Escribe claves de carta como G14-A61 o G14-8."))
+            return
+        if self.qtools is None:
+            self.sgm_status.setText(tr("Abre Owen primero (el botón del búho) y vuelve a intentarlo."))
+            return
+        if not self._sgm_root():
+            return
+        self._busy = True
+        self.sgm_btn.setEnabled(False)
+        self.sgm_bar.setValue(0)
+        self.sgm_bar.show()
+        self.sgm_stop.show()
+        background.reset_cancel()
+        old = getattr(background, "_listener", None)
+
+        def listen(pct, text):
+            self.sgm_bar.setValue(int(max(0, min(100, pct))))
+            if text:
+                self.sgm_status.setText(text)
+            if old is not None:
+                try:
+                    old(pct, text)
+                except Exception:  # noqa: BLE001
+                    pass
+        background.set_progress_listener(listen)
+        try:
+            res = self.qtools.registry.get("download_sgm_charts").func(
+                codes=codes, vectorize=self.sgm_vec.isChecked(), labels=self.sgm_lab.isChecked())
+            self.sgm_out.setHtml(_md_html(res["message"]))
+            self.sgm_status.setText(tr("Listo: %d carta(s) en %s") % (len(res["charts"]), res["folder"]))
+        except Exception as exc:  # noqa: BLE001
+            self.sgm_out.setHtml(_md_html(str(exc)))
+            self.sgm_status.setText(tr("No se pudo completar."))
+        finally:
+            background.set_progress_listener(old)
+            background.reset_cancel()
+            self._busy = False
+            self.sgm_btn.setEnabled(True)
+            self.sgm_bar.hide()
+            self.sgm_stop.hide()

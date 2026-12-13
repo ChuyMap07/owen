@@ -1,0 +1,128 @@
+"""Reglas para la fuente SGM (cartas geológico-mineras del Servicio Geológico Mexicano), en es/en/pt/fr:
+
+- «descarga la carta geológica G14-A61» / «baja y vectoriza la carta del SGM g14c67»  → download_sgm_charts(codes)
+- «… sin vectorizar» / «sólo el PDF»                                                   → vectorize=False
+- «… con etiquetas»                                                                     → labels=True
+- «descarga las cartas geológicas que caen en ese polígono / en la cuenca»              → download_sgm_charts(area)
+- «muestra el índice de cartas geológicas (1:250 000)»                                  → show_sgm_index
+- «¿qué cartas geológicas caen en la cuenca?»                                           → sgm_charts_for_area
+- «¿qué cartas geológicas tengo descargadas?»                                           → list_sgm_downloads
+
+Una frase con la ruta de un PDF («vectoriza C:\\cartas\\G14-A61.pdf») se queda en import_map_pdf.
+"""
+
+import re
+
+from ..core import sgm
+
+_GEO = re.compile(r"\b(?:geologic\w*|geologico[- ]miner\w*|geological|geologique\w*|sgm|servicio geologico)\b")
+_CHART = re.compile(r"\b(?:cartas?|charts?|maps?|mapas?|sheets?|hojas?|cartes?|folhas?|feuilles?)\b")
+_DOWN = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alas|ala)|obten\w*|consigue\w*|traeme|trae|vectoriz\w*|"
+                   r"digitaliz\w*|importa\w*|download\w*|fetch|get|grab|baix\w*|telecharg\w*|vectoris\w*|"
+                   r"dame|quiero|necesito|want|need|preciso|veux)\b")
+_SHOW = re.compile(r"\b(?:muestra\w*|ensena\w*|carga\w*|agrega\w*|anade\w*|pon|ponme|abre|ver|show|load|add|open|"
+                   r"display|mostre|carregue|adicione|abra|affiche|charge|ajoute|montre|voir)\b")
+_INDEX = re.compile(r"\b(?:indices?|index|indexes|indice|mosaico|cuadricula|grid)\b")
+_NOVEC = re.compile(r"\b(?:sin vectorizar|solo (?:el )?pdf|nada mas (?:el )?pdf|unicamente (?:el )?pdf|sin importar|"
+                    r"without vectoriz\w*|only the pdf|just the pdf|sem vetoriz\w*|so o pdf|apenas o pdf|"
+                    r"sans vectoris\w*|seulement le pdf)\b")
+_LABELS = re.compile(r"\b(?:con (?:las )?etiquetas|etiquetad\w*|with labels|com (?:os )?rotulos|com etiquetas|"
+                     r"avec (?:les )?etiquettes)\b")
+_SCALE250 = re.compile(r"\b(?:1\s*:\s*)?250[ ,.]?000\b|\b250\s?k\b")
+_WHICH = re.compile(r"^[¿]?(?:que|cuales|cuantas|which|what|how many|quais|quantas|quelles?|combien)\b")
+_MINE = re.compile(r"\b(?:tengo|descargad\w*|downloaded|have|tenho|baixad\w*|j ai|telechargee?s)\b")
+
+
+_GEO_TXT = re.compile(r"(?i)\bgeol[oó]gic\w*(?:[- ]miner\w*)?|\bgeological\b|\bg[ée]ologiques?\b|\bSGM\b|"
+                      r"servicio geol[oó]gico mexicano")
+
+
+def _area(text, context):
+    """La capa del área, sin dejar que «geológicas» nombre a una capa «geología»."""
+    from .source_rules import area_layer
+    return area_layer(_GEO_TXT.sub(" ", str(text)), context)
+
+
+def _area_words(n):
+    from .source_rules import _AREA
+    return bool(_AREA.search(n))
+
+
+def is_sgm(text, n):
+    if re.search(r"\.pdf\b", str(text), re.I):
+        return False
+    return bool(_GEO.search(n) and (_CHART.search(n) or sgm.codes_in(text)))
+
+
+def sgm_intent(text, n, context=None):
+    if not is_sgm(text, n):
+        return None
+    scale = "250000" if _SCALE250.search(n) else None
+    codes = sgm.codes_in(text)
+    if _WHICH.search(n) and _MINE.search(n) and not codes:
+        return "plan", {"message": "Reviso las cartas geológicas del SGM descargadas.",
+                        "steps": [{"tool": "list_sgm_downloads", "args": {}}]}
+    if _INDEX.search(n) and not codes and (_SHOW.search(n) or not _DOWN.search(n)):
+        args = {"scale": scale} if scale else {}
+        return "plan", {"message": "Pongo en el mapa el índice de cartas geológicas del SGM.",
+                        "steps": [{"tool": "show_sgm_index", "args": args}]}
+    if codes:
+        if not _DOWN.search(n) and not re.match(r"^\s*(?:la )?carta", n):
+            return None
+        args = {"codes": codes}
+        if _NOVEC.search(n):
+            args["vectorize"] = False
+        if _LABELS.search(n):
+            args["labels"] = True
+        rows = [sgm.lookup(c) for c in codes]
+        if len(codes) == 1:
+            msg = "Descargo del SGM la carta geológica %s%s%s." % (
+                codes[0], (" (%s)" % rows[0]["nombre"]) if rows[0] else "",
+                "" if args.get("vectorize") is False else " y la vectorizo: contactos, estructuras y fondo")
+        else:
+            msg = "Descargo del SGM %d cartas geológicas (%s)%s." % (
+                len(codes), ", ".join(codes),
+                "" if args.get("vectorize") is False else " y las vectorizo")
+        return "plan", {"message": msg, "steps": [{"tool": "download_sgm_charts", "args": args}]}
+    if _area_words(n) or re.search(r"\b(?:seleccionad\w*|selected)\b", n):
+        area, name = _area(text, context)
+        where = ("«%s»" % name) if name else "la capa activa"
+        args = {"area": area}
+        if scale:
+            args["scale"] = scale
+        if _WHICH.search(n) and not re.search(r"\b(?:descarg\w*|baj\w*|download\w*|baix\w*|telecharg\w*)\b", n):
+            return "plan", {"message": "Busco las cartas geológicas del SGM que caen en %s." % where,
+                            "steps": [{"tool": "sgm_charts_for_area", "args": args}]}
+        if _DOWN.search(n):
+            if _NOVEC.search(n):
+                args["vectorize"] = False
+            if _LABELS.search(n):
+                args["labels"] = True
+            return "plan", {"message": "Descargo del SGM las cartas geológicas que caen en %s%s." % (
+                where, "" if args.get("vectorize") is False else " y las vectorizo"),
+                "steps": [{"tool": "download_sgm_charts", "args": args}]}
+    return None
+
+
+def to_spanish_phrase(text, context=None):
+    """en/pt/fr → frase en español que las reglas entienden (claves y capas intactas)."""
+    from ..core.text import normalize
+    n = normalize(text).replace("’", "'")
+    found = sgm_intent(text, n, context)
+    if not found:
+        return None
+    step = found[1]["steps"][0]
+    tool, args = step["tool"], step["args"]
+    if tool == "list_sgm_downloads":
+        return "que cartas geologicas tengo descargadas"
+    if tool == "show_sgm_index":
+        return "muestra el indice de cartas geologicas" + (" 1:250 000" if args.get("scale") else "")
+    tail = (" sin vectorizar" if args.get("vectorize") is False else "") + \
+        (" con etiquetas" if args.get("labels") else "")
+    if args.get("codes"):
+        return "descarga la carta geologica %s%s" % (" y ".join(args["codes"]), tail)
+    _id, name = _area(text, context)
+    where = ("«%s»" % name) if name else "este poligono"
+    if tool == "sgm_charts_for_area":
+        return "que cartas geologicas caen en %s" % where
+    return "descarga las cartas geologicas que caen en %s%s" % (where, tail)

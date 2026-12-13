@@ -119,7 +119,9 @@ def load_intent(text, n, context=None):
 def download_intent(text, n, context=None):
     from .climate_rules import climate_intent
     from .smn_rules import smn_intent
-    found = climate_intent(text, n, context) or smn_intent(text, n, context) or index_intent(text, n, context) or area_intent(text, n, context)
+    from .sgm_rules import sgm_intent
+    found = climate_intent(text, n, context) or smn_intent(text, n, context) or sgm_intent(text, n, context) or \
+        index_intent(text, n, context) or area_intent(text, n, context)
     if found:
         return found
     if _LIST.search(n):

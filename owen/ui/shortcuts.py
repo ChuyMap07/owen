@@ -46,6 +46,9 @@ EXAMPLES = [
         "Clasifica el clima de las estaciones que caen en la capa activa",
         "Haz el climograma de la estación 28001 en Excel",
         "Haz el mapa de climas de la capa activa",
+        "Descarga la carta geológica G14-A61",
+        "Muestra el índice de cartas geológicas",
+        "Descarga las cartas geológicas que caen en la capa activa",
     ]),
     ("Percepción remota", [
         "Carga las imágenes Landsat de la carpeta C:\\landsat",

@@ -68,6 +68,8 @@ CATEGORIES = {
                 "inegi_charts_for_area"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
+    "geologia": ["download_sgm_charts", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
+                 "import_map_pdf"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -191,6 +193,9 @@ KEYWORDS_I18N = {
               "climograph", "ombrotermico", "koppen", "garcia", "clima de la estacion", "climate of station",
               "climogramme", "climat de la station", "mapa de climas", "mapa de clima", "isoyetas", "isotermas",
               "climate map", "isohyets", "isotherms", "carte des climats", "rasters de clima"],
+    "geologia": ["geologic", "geologica", "geologicas", "geologico", "geological", "geologique", "sgm",
+                 "servicio geologico", "carta geologica", "cartas geologicas", "geologico-minera", "contactos",
+                 "fallas", "estructuras geologicas"],
     "notas": ["recuerda que", "recuerdalo", "anota que", "toma nota", "tus notas", "mis notas", "olvida la nota",
               "que recuerdas", "remember that", "your notes", "my notes", "forget the note", "what do you remember",
               "lembre que", "lembre-se", "anote que", "suas notas", "esqueca a nota", "souviens-toi", "rappelle-toi",
@@ -311,7 +316,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima"}
+_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

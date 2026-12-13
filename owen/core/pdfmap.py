@@ -16,6 +16,8 @@ las líneas y las etiquetas como texto. Aquí:
 Solo depende de PyMuPDF (se instala con pip) y de GDAL/OGR (viene con QGIS).
 """
 
+import logging as _logging
+_logging.getLogger("PIL").setLevel(_logging.WARNING)
 import math
 import re
 

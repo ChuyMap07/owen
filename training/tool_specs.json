@@ -4069,6 +4069,22 @@
     "required": false,
     "default": true,
     "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta donde guardar los resultados (si no, la del proyecto)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "boolean",
+    "description": "mostrar la clave de cada unidad como etiqueta (vienen apagadas)",
+    "required": false,
+    "default": false,
+    "enum": null
    }
   ]
  },
@@ -6508,6 +6524,105 @@
     "enum": null
    }
   ]
+ },
+ {
+  "name": "download_sgm_charts",
+  "description": "Descarga del Servicio Geológico Mexicano (SGM) la carta geológico-minera en PDF por su clave (1:50 000 como G14-A61 o 1:250 000 como G14-8), o las que caen en un polígono, a «SGM_Cartas/<CLAVE>» en la carpeta de descargas con un LEEME (ligas a la página de la carta y a sus otros productos: geofísica, geoquímica, informe). Por omisión también la vectoriza como import_map_pdf: contactos (polígonos de las unidades con clave, descripción y edad), estructuras (fallas, fracturas, pliegues) y la carta georreferenciada de fondo, en ITRF2008, en un grupo «SGM · <CLAVE>».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de carta del SGM, p. ej. [\"G14-A61\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos: baja las cartas que caen en ella (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "vectorize",
+    "type": "boolean",
+    "description": "vectorizar (contactos, estructuras y fondo); si es falso sólo baja el PDF",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "escala de las cartas por área: 50000 (por omisión) o 250000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "boolean",
+    "description": "mostrar las claves de las unidades como etiqueta (vienen apagadas)",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "show_sgm_index",
+  "description": "Muestra en el mapa el índice de cartas geológico-mineras del SGM disponibles en PDF (1:50 000 o 1:250 000), con las que ya bajaste rellenas. No necesita Internet.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "50000 (por omisión) o 250000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zoom",
+    "type": "boolean",
+    "description": "acercar el mapa al índice",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "sgm_charts_for_area",
+  "description": "Dice qué cartas geológico-mineras del SGM (1:50 000 o 1:250 000) caen en un polígono, sin bajarlas.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos (sus entidades seleccionadas o todas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "50000 (por omisión) o 250000",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_sgm_downloads",
+  "description": "Lista las cartas geológicas del SGM que ya están en la carpeta de descargas y si ya están vectorizadas.",
+  "risk": "read",
+  "params": []
  },
  {
   "name": "describe_tools",

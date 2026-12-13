@@ -1712,13 +1712,19 @@ def register(qtools):
                Param("output_name", "string", "nombre de la capa", required=False),
                Param("structures", "boolean", "extraer también fallas y pliegues", required=False, default=True),
                Param("background", "boolean", "dejar de fondo la carta original georreferenciada para revisar y "
-                     "editar", required=False, default=True)],
-              risk=RISK_EDIT, aliases={"fondo": "background", "path": "pdf", "archivo": "pdf", "layer": "pdf", "carta": "pdf",
+                     "editar", required=False, default=True),
+               Param("folder", "string", "carpeta donde guardar los resultados (si no, la del proyecto)",
+                     required=False),
+               Param("labels", "boolean", "mostrar la clave de cada unidad como etiqueta (vienen apagadas)",
+                     required=False, default=False)],
+              risk=RISK_EDIT, aliases={"fondo": "background", "carpeta": "folder", "etiquetas": "labels",
+                                       "path": "pdf", "archivo": "pdf", "layer": "pdf", "carta": "pdf",
                                        "estructuras": "structures", "fallas": "structures",
                                        "image": "pdf", "src": "target_crs", "crs": "target_crs",
                                        "proyeccion": "target_crs", "disolver": "merge", "unir": "merge"})
     def import_map_pdf(pdf, target_crs="ITRF2008", datum=None, merge=True, output_name=None, structures=True,
-                       background=True):
+                       background=True, folder=None, labels=False):
+        labels = str(labels).lower() in ("true", "1", "si", "sí", "yes")
         path = str(pdf or "").strip().strip('"').strip("'")
         if not os.path.exists(path) and path.lower().endswith(".pdf") and not os.path.isabs(path):
             home = os.path.expanduser("~")
@@ -1756,7 +1762,8 @@ def register(qtools):
                         "las descripciones.")
         base = os.path.splitext(os.path.basename(path))[0]
         name = output_name or "Geología %s" % base
-        folder = QgsProject.instance().homePath() or settings.data_dir()
+        folder = folder or QgsProject.instance().homePath() or settings.data_dir()
+        os.makedirs(folder, exist_ok=True)
         slug = re.sub(r"[^\w\-]+", "_", normalize(name)).strip("_") or "carta"
         out = os.path.join(folder, slug + ".gpkg")
         i = 2
@@ -1804,7 +1811,7 @@ def register(qtools):
         fmt.setSize(7)
         pal.setFormat(fmt)
         layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
-        layer.setLabelsEnabled(True)
+        layer.setLabelsEnabled(labels)        # las claves quedan configuradas pero apagadas: se encienden en Etiquetas
         from ..core import geo_style as _gs
         _gs.save_default(layer, "unidades")
         styled = layer
@@ -1812,7 +1819,7 @@ def register(qtools):
         if not isinstance(layer.renderer(), QgsCategorizedSymbolRenderer):
             layer.setRenderer(styled.renderer().clone())
             layer.setLabeling(styled.labeling().clone())
-            layer.setLabelsEnabled(True)
+        layer.setLabelsEnabled(labels)
         del styled
         QgsProject.instance().addMapLayer(layer)
         qtools.mark_result(layer)

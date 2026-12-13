@@ -65,6 +65,22 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   «Clima — <área> (<periodo>)», colores INEGI en `COLORS`, metodo.txt y leyenda_climas.csv en
   `SMN_Estaciones/mapas/<área>_<periodo>`). Reglas `climate_rules.map_intent`; traducciones `scripts/tr_curso_15.py`.
   Probado en su QGIS: centro de Tamaulipas (83 estaciones, 22 s) y zona de Michoacán con su CEM de 30 m.
+- **2.23.0 SGM** (cartas geológico-mineras): `core/sgm.py` (índice dentro del complemento
+  `resources/indices/sgm_cartas.json`: 2,400 cartas 1:50k + 122 1:250k con su ID, sacado del servicio
+  `portal.sgm.gob.mx/arcgis/rest/services/CartasPDF/CartasDisponibles/MapServer` capas 0 y 2 —las de 1:250k venían en
+  EPSG:6372 y se pasaron a grados—; PDF en `mapserver.sgm.gob.mx/Cartas_Online/geologia/<ID>_<CLAVE>_GM.pdf`; página de
+  productos `www.sgm.gob.mx/CartasDisPDF/Descarga50?CLV50=<ID>&C250=0&edo=T` (1:250k: `?C250=<ID>`); el SGM pide
+  encabezados de navegador o da 403; `own_products` quita los productos de otro estado que mete su página).
+  `tools/sgm_tools.py`: download_sgm_charts (baja a `<descargas>/SGM_Cartas/<CLAVE>` y llama a import_map_pdf con
+  `folder=` esa carpeta; capas renombradas «Contactos/Estructuras/Carta <CLAVE> (fondo)» en grupo «SGM · <CLAVE>»;
+  máx. 10), show_sgm_index (GPKG `SGM_Cartas/indice_cartas_sgm.gpkg`, descargadas rellenas; si el área es el índice
+  se usan sus cartas seleccionadas), sgm_charts_for_area, list_sgm_downloads; categoría «geologia» del router; reglas
+  `providers/sgm_rules.py` (antes que INEGI: «carta geológica»/«SGM» + clave; sin «geológica» sigue siendo INEGI; una
+  ruta .pdf sigue en import_map_pdf); página SGM en Fuentes de datos (logo `resources/sources/sgm.png`, tomado de la
+  propia carta en PDF); plantilla `t_sgm` (course_sgm); traducciones `scripts/tr_curso_16.py`. import_map_pdf ganó
+  `folder` y `labels` (los contactos llegan con etiquetas configuradas pero APAGADAS, pedido del usuario).
+  Pruebas `pruebas/sgm_t.py` (sin Internet) y `pruebas/sgm_ml.py`. Probado en su QGIS: G14-C67 (2 min 15 s, 220
+  polígonos, error 0.4 m) y G14-A61.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

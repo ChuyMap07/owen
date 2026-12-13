@@ -1745,6 +1745,131 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        + " " + say("Por grupo: %s." % ("(A)C %d, BS1 %d" % (n // 2, n - n // 2))))
         return conv
 
+    def t_sgm(rng):
+        """Fuente SGM: bajar (y vectorizar) cartas geológico-mineras por clave o por área, índice y lista."""
+        from course_templates import _pick_lang
+        from owen.core import sgm as G
+        kind = rng.choice(["codes", "codes", "codes", "codes", "pdfonly", "area", "area", "which", "index", "list"])
+        proj = Project(rng, kinds=rng.choice([["municipios", "rios"], ["cuenca", "rios"], ["estados"], ["cuenca"],
+                                              ["municipios"]]))
+        conv = Conv(proj, "course_sgm", rng)
+        lang = _pick_lang(rng) if kind in ("codes", "area", "index") else "es"
+        conv.lang = lang
+        rows50 = [r for r in G.index().values() if r["escala"] == 50000]
+        have = sorted(r["clave"] for r in rng.sample(rows50, rng.randint(1, 3))) if rng.random() < 0.4 else []
+        proj.sgm = ("Cartas geológicas del SGM descargadas: %s" % ", ".join(have)) if have else ""
+        root = rng.choice(["C:\\Users\\ana\\Downloads", "D:\\Descargas"])
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+
+        def ask(table):
+            q = rng.choice(table[lang])
+            conv.user(vary(q, rng) if lang == "es" else q)
+
+        def done(row, vector=True):
+            folder = "%s\\SGM_Cartas\\%s" % (root, row["clave"])
+            lines = ["**%s — %s** (%s, SGM)" % (row["clave"], row["nombre"], G.scale_label(row)),
+                     "- PDF: %s\\%d_%s_GM.pdf (%.1f MB)" % (folder, row["id"], row["clave"], rng.uniform(3, 9))]
+            if vector:
+                n, u = rng.randint(60, 400), rng.randint(6, 25)
+                lines += ["- Vectorizada: Importé '%d_%s_GM': %d polígonos de %d unidades en 'Contactos %s' (campos "
+                          "clave, descripcion, edad, color)." % (row["id"], row["clave"], n, u, row["clave"]),
+                          "- Capas: Contactos %s, Estructuras %s, Carta %s (fondo) (etiquetas de los contactos "
+                          "apagadas)" % (row["clave"], row["clave"], row["clave"])]
+            lines += ["- Carpeta: %s (LEEME_Owen.txt con las ligas y %d productos más del SGM: geofísica, "
+                      "geoquímica…)" % (folder, rng.randint(6, 20)),
+                      "- Página de la carta en el SGM: %s" % G.page_url(row), ""]
+            return lines
+        if kind in ("codes", "pdfonly"):
+            rows = rng.sample(rows50, 1 if rng.random() < 0.75 else 2)
+            if rng.random() < 0.15:
+                rows = [rng.choice([r for r in G.index().values() if r["escala"] == 250000 and r["clave"].count("-") == 1])]
+            codes = [r["clave"] for r in rows]
+            shown = [c.replace("-", "") if rng.random() < 0.3 else c for c in codes]
+            sep = {"es": " y ", "en": " and ", "pt": " e ", "fr": " et "}[lang]
+            cl = sep.join(shown)
+            labels = kind == "codes" and rng.random() < 0.12
+            tail_es = " sin vectorizar" if kind == "pdfonly" else (" con etiquetas" if labels else "")
+            if kind == "pdfonly":
+                ask({"es": ["descarga la carta geológica %s sin vectorizar" % cl,
+                            "bájame solo el pdf de la carta geológica %s" % cl]})
+            else:
+                ask({"es": ["descarga la carta geológica %s%s" % (cl, tail_es), "baja y vectoriza la carta del SGM %s%s" % (cl, tail_es),
+                            "vectoriza la carta geológica %s%s" % (cl, tail_es), "quiero la carta geológico-minera %s%s" % (cl, tail_es),
+                            "descárgame la geología de la carta %s del SGM%s" % (cl, tail_es)],
+                     "en": ["download the geological map %s" % cl, "get the SGM geological map %s" % cl],
+                     "pt": ["baixe a carta geológica %s" % cl], "fr": ["télécharge la carte géologique %s" % cl]})
+            args = {"codes": codes}
+            if kind == "pdfonly":
+                args["vectorize"] = False
+            if labels and lang == "es":
+                args["labels"] = True
+            vec = kind != "pdfonly"
+            if len(codes) == 1:
+                msg = "Descargo del SGM la carta geológica %s%s%s." % (codes[0], " (%s)" % rows[0]["nombre"],
+                                                                      " y la vectorizo: contactos, estructuras y fondo" if vec else "")
+            else:
+                msg = "Descargo del SGM %d cartas geológicas (%s)%s." % (len(codes), ", ".join(codes),
+                                                                        " y las vectorizo" if vec else "")
+            act(conv, say(msg), [{"tool": "download_sgm_charts", "args": args}])
+            res = []
+            for r in rows:
+                res += done(r, vec)
+            res = "\n".join(res).strip()
+            conv.results(("download_sgm_charts", True, {"message": res, "charts": codes}))
+            conv.assistant("answer", say(res))
+            return conv
+        polys = [l for l in proj.vector() if l.geometry in ("MultiPolygon", "Polygon")] or proj.vector()
+        lyr = rng.choice(polys)
+        nm = lyr.name.lower()
+        if kind == "index":
+            big = rng.random() < 0.3
+            sc = " 1:250 000" if big else ""
+            ask({"es": ["muestra el índice de cartas geológicas%s" % sc, "pon el índice de cartas del SGM%s" % sc],
+                 "en": ["show the index of geological maps"], "pt": ["mostre o índice de cartas geológicas"],
+                 "fr": ["affiche l'index des cartes géologiques"]})
+            args = {"scale": "250000"} if big and lang == "es" else {}
+            act(conv, say("Pongo en el mapa el índice de cartas geológicas del SGM."),
+                [{"tool": "show_sgm_index", "args": args}])
+            res = ("Puse en el mapa el índice de cartas geológico-mineras del SGM %s: %d cartas disponibles en PDF. "
+                   "Pídeme «descarga la carta geológica <clave>» o «…las que caen en ese polígono»." % (
+                       "1:250 000" if args else "1:50 000", 122 if args else 2400))
+            conv.results(("show_sgm_index", True, {"message": res, "layers": ["sgm"]}))
+            conv.assistant("answer", say(res))
+            return conv
+        if kind == "list":
+            ask({"es": ["¿qué cartas geológicas tengo descargadas?", "¿qué cartas del SGM ya bajé?"]})
+            act(conv, "Reviso las cartas geológicas del SGM descargadas.", [{"tool": "list_sgm_downloads", "args": {}}])
+            got = have or [rng.choice(rows50)["clave"]]
+            res = "\n".join(["Cartas geológicas del SGM descargadas (%s\\SGM_Cartas):" % root, ""] +
+                            ["- **%s** — %s: vectorizada" % (c, G.lookup(c)["nombre"]) for c in got])
+            conv.results(("list_sgm_downloads", True, {"message": res, "charts": got}))
+            conv.assistant("answer", res)
+            return conv
+        rows = sorted(rng.sample(rows50, rng.randint(1, 6)), key=lambda r: r["clave"])
+        if kind == "which":
+            ask({"es": ["¿qué cartas geológicas caen en %s?" % nm, "¿qué cartas del SGM cubren %s?" % nm]})
+            act(conv, "Busco las cartas geológicas del SGM que caen en «%s»." % lyr.name,
+                [{"tool": "sgm_charts_for_area", "args": {"area": lyr.id}}])
+            res = "\n".join(["En «%s» caen %d carta(s) geológicas del SGM:" % (lyr.name, len(rows)), ""] +
+                            ["- **%s** — %s" % (r["clave"], r["nombre"]) for r in rows])
+            conv.results(("sgm_charts_for_area", True, {"message": res, "charts": [r["clave"] for r in rows]}))
+            conv.assistant("answer", res)
+            return conv
+        ask({"es": ["descarga las cartas geológicas que caen en %s" % nm, "baja y vectoriza las cartas del SGM de %s" % nm],
+             "en": ["download the geological maps inside %s" % nm], "pt": ["baixe as cartas geológicas que caem em %s" % nm],
+             "fr": ["télécharge les cartes géologiques qui tombent dans %s" % nm]})
+        act(conv, say("Descargo del SGM las cartas geológicas que caen en %s%s." % ("«%s»" % lyr.name, " y las vectorizo")),
+            [{"tool": "download_sgm_charts", "args": {"area": lyr.id}}])
+        res = ["En «%s» caen %d carta(s) geológicas del SGM." % (lyr.name, len(rows)), ""]
+        for r in rows:
+            res += done(r)
+        res = "\n".join(res).strip()
+        conv.results(("download_sgm_charts", True, {"message": res, "charts": [r["clave"] for r in rows]}))
+        conv.assistant("answer", say(res))
+        return conv
+
     def _inegi_short(res, errors, root, loaded, say):
         """Respuesta breve del modelo (el resumen completo ya se ve en el paso): qué bajó, dónde y las fichas."""
         parts = []
@@ -1800,6 +1925,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES
