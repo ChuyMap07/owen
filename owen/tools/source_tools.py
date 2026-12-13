@@ -302,7 +302,12 @@ def style_index(lyr, downloaded_codes):
 
 
 def refresh_index_style():
-    """Si el índice está en el mapa, vuelve a pintar las cartas descargadas."""
+    """Si el índice (o la capa de estaciones del SMN) está en el mapa, vuelve a pintar lo descargado."""
+    try:
+        from .smn_tools import refresh_stations_style
+        refresh_stations_style()
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from ..core import inegi, settings
         lyr = find_index_in_project()

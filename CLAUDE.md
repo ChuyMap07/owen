@@ -42,6 +42,13 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   (`codes_in_area`: selección o todas, ignora cartas que sólo comparten el borde); ventana Fuentes de datos no modal; el índice se copia a la carpeta de datos (un GPKG abierto en la carpeta del
   complemento la bloquea en Windows). 2.19.1: `_IndexWatch` (QFileSystemWatcher) repinta el índice al cambiar la carpeta;
   `inegi.downloaded` busca hasta 2 niveles y toma la clave del LEEME.
+- **2.20.0 SMN-CONAGUA**: `core/smn.py` (KMZ semanal `…/estaciones-climatologicas/data/EstacionesClimatologicas.kmz`,
+  datos por estación en `…/Normales_Climatologicas/{Diarios,Mensuales,Med-Extr,Normales9120…}`; SSL verificado funciona),
+  `tools/smn_tools.py` (download_smn_stations, show_smn_stations, download_smn_data, smn_stations_for_area,
+  list_smn_downloads; todo en `<descargas>/SMN_Estaciones`, una carpeta por estación, diarios también en CSV),
+  `providers/smn_rules.py`, página SMN en `ui/sources_dialog.py` (logo `resources/sources/smn.png`, blanco, del KMZ),
+  plantilla `t_smn` (course_smn). Pruebas `pruebas/smn_t.py` y `pruebas/smn_ml.py`. El usuario también tiene una copia
+  manual en `C:\Users\jesus\Documents\SMN_Estaciones` (semana 50-2026).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

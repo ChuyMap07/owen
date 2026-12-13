@@ -689,6 +689,10 @@ def _download_phrase(text, context=None):
     from . import source_rules as sr
     from ..core import inegi
     n = normalize(text).replace("’", "'")
+    from .smn_rules import to_spanish_phrase
+    smn_phrase = to_spanish_phrase(text, context)
+    if smn_phrase:
+        return smn_phrase
     if sr._LIST.search(n):
         return "que cartas tengo descargadas"
     if sr._INDEX.search(n) and not sr._PLUGIN.search(n) and not sr._AREA.search(n):

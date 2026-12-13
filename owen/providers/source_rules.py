@@ -49,7 +49,8 @@ def area_layer(text, context):
     """Capa de área que nombra la frase; «este/ese polígono» o «mi área» sin nombre → la capa activa."""
     from ..core import gis_knowledge as gk
     layers = [l for l in gk.context_layers(context or "") if l["kind"] not in ("raster", "table")
-              and "indice de cartas" not in normalize_name(l["name"])]
+              and "indice de cartas" not in normalize_name(l["name"])
+              and "estaciones climatologicas smn" not in normalize_name(l["name"])]
     named = gk.mentioned_layers(text, layers) if layers else []
     if named:
         return named[0]["id"], named[0]["name"]
@@ -116,7 +117,8 @@ def load_intent(text, n, context=None):
 
 
 def download_intent(text, n, context=None):
-    found = index_intent(text, n, context) or area_intent(text, n, context)
+    from .smn_rules import smn_intent
+    found = smn_intent(text, n, context) or index_intent(text, n, context) or area_intent(text, n, context)
     if found:
         return found
     if _LIST.search(n):

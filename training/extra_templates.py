@@ -1464,6 +1464,146 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        + " " + _inegi_short(res, [], root, False, say))
         return conv
 
+    SMN_CODES = ["28001", "28041", "28165", "19049", "14066", "9020", "30070", "1001", "5034", "26040", "31019",
+                 "20079", "15062", "11025", "25015", "24070", "16080", "21035", "7202", "8038"]
+    SMN_STATES = ["Tamaulipas", "Nuevo León", "Jalisco", "Veracruz", "Oaxaca", "Sonora", "Chihuahua", "Yucatán"]
+
+    def t_smn(rng):
+        """Fuente SMN-CONAGUA: catálogo de estaciones, mostrarlas, datos por clave o por área y listar."""
+        from course_templates import _pick_lang
+        from owen.core import smn as M
+        from owen.providers.smn_rules import KIND_ES
+        kind = rng.choice(["show", "show", "catalog", "codes", "codes", "codes", "area", "area", "which", "list"])
+        proj = Project(rng, kinds=rng.choice([["municipios", "rios"], ["cuenca", "rios"], ["estados"], ["cuenca"],
+                                              ["municipios"]]))
+        conv = Conv(proj, "course_smn", rng)
+        lang = _pick_lang(rng) if kind in ("show", "codes", "area") else "es"
+        conv.lang = lang
+        have = sorted(rng.sample(SMN_CODES, rng.randint(1, 4)), key=int) if rng.random() < 0.5 else []
+        proj.smn = ("Estaciones del SMN: catálogo descargado" + ("; con datos: %s" % ", ".join(have) if have else "")) \
+            if rng.random() < 0.7 else ""
+        root = rng.choice(["C:\\Users\\ana\\Downloads", "D:\\Descargas"])
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+
+        def ask(table):
+            q = rng.choice(table[lang])
+            conv.user(vary(q, rng) if lang == "es" else q)
+        week = "Estaciones climatológicas semana: %d de 2026" % rng.randint(1, 52)
+        if kind == "show":
+            sit = rng.choice([None, None, "operando", "suspendida"])
+            st = rng.choice([None, None] + SMN_STATES)
+            sit_w = {"operando": {"es": " operando", "en": " operating", "pt": " ativas", "fr": " en service"},
+                     "suspendida": {"es": " suspendidas", "en": " suspended", "pt": " suspensas", "fr": " suspendues"}}
+            sw = sit_w[sit][lang] if sit else ""
+            de = {"es": " de %s", "en": " of %s", "pt": " de %s", "fr": " de %s"}[lang] % st if st else ""
+            ask({"es": ["muestra las estaciones climatológicas%s%s" % (sw, de),
+                        "carga las estaciones del SMN%s%s" % (sw, de)],
+                 "en": ["show the climate stations%s%s" % (sw, de)], "pt": ["mostre as estações climatológicas%s%s" % (sw, de)],
+                 "fr": ["affiche les stations climatologiques%s%s" % (sw, de)]})
+            args = {}
+            if sit:
+                args["situacion"] = sit
+            if st:
+                args["estado"] = M.state_in(st).title()
+            msg = "Muestro las estaciones climatológicas del SMN%s%s." % ((" (%s)" % sit) if sit else "",
+                                                                        (" de %s" % args["estado"]) if st else "")
+            act(conv, say(msg), [{"tool": "show_smn_stations", "args": args}])
+            n = rng.randint(40, 300) if st else rng.randint(2500, 5526)
+            res = "Agregué al mapa %d estaciones climatológicas del SMN (%s). Verde azulado: operando; rojo: " \
+                  "suspendidas; grandes con borde: con datos descargados." % (n, week)
+            conv.results(("show_smn_stations", True, {"message": res, "layers": ["smn"]}))
+            conv.assistant("answer", say(res))
+            return conv
+        if kind == "catalog":
+            ask({"es": ["descarga las estaciones climatológicas del SMN", "actualiza las estaciones del smn",
+                        "baja el catálogo de estaciones de conagua"]})
+            act(conv, "Bajo el catálogo de estaciones climatológicas del SMN.",
+                [{"tool": "download_smn_stations", "args": {}}])
+            res = ("Bajé el catálogo de estaciones del SMN (%s): 5526 estaciones, 2786 operando y 2740 suspendidas.\n\n"
+                   "- Carpeta: %s\\SMN_Estaciones\n- Página del SMN: %s\n- Liga del KMZ: %s" % (
+                       week, root, M.PAGE_URL, M.CATALOG_URL))
+            conv.results(("download_smn_stations", True, {"message": res}))
+            conv.assistant("answer", res)
+            return conv
+        if kind == "list":
+            ask({"es": ["¿qué estaciones del SMN tengo descargadas?", "¿qué estaciones climatológicas tengo?"]})
+            act(conv, "Reviso lo que hay descargado del SMN.", [{"tool": "list_smn_downloads", "args": {}}])
+            res = "Catálogo de estaciones del SMN: %s." % week + (
+                (" Estaciones con datos (%d): %s." % (len(have), ", ".join(have))) if have else
+                " Todavía no hay datos de estaciones.")
+            conv.results(("list_smn_downloads", True, {"message": res}))
+            conv.assistant("answer", res)
+            return conv
+        polys = [l for l in proj.vector() if l.geometry in ("MultiPolygon", "Polygon")] or proj.vector()
+        lyr = rng.choice(polys)
+        kinds = rng.choice([[], [], ["diarios"], ["diarios", "normales_9120"], ["mensuales"], ["normales_9120",
+                            "normales_8110", "normales_7100", "normales_6190"]])
+        kw = {"es": {(): "los datos", ("diarios",): "los datos diarios",
+                     ("diarios", "normales_9120"): "los datos diarios y las normales 1991-2020",
+                     ("mensuales",): "los datos mensuales", ("normales_9120", "normales_8110", "normales_7100",
+                                                              "normales_6190"): "las normales"},
+              "en": {(): "the data", ("diarios",): "the daily data", ("diarios", "normales_9120"):
+                     "the daily data and the 1991-2020 normals", ("mensuales",): "the monthly data",
+                     ("normales_9120", "normales_8110", "normales_7100", "normales_6190"): "the normals"},
+              "pt": {(): "os dados", ("diarios",): "os dados diários", ("diarios", "normales_9120"):
+                     "os dados diários e as normais 1991-2020", ("mensuales",): "os dados mensais",
+                     ("normales_9120", "normales_8110", "normales_7100", "normales_6190"): "as normais"},
+              "fr": {(): "les données", ("diarios",): "les données quotidiennes", ("diarios", "normales_9120"):
+                     "les données quotidiennes et les normales 1991-2020", ("mensuales",): "les données mensuelles",
+                     ("normales_9120", "normales_8110", "normales_7100", "normales_6190"): "les normales"}}
+        what = kw[lang][tuple(kinds)]
+        if kind == "which":
+            ask({"es": ["¿qué estaciones climatológicas caen en %s?" % lyr.name.lower(),
+                        "¿cuántas estaciones del SMN caen en %s?" % lyr.name.lower()]})
+            act(conv, "Busco qué estaciones del SMN caen en esa área.",
+                [{"tool": "smn_stations_for_area", "args": {"area": lyr.id}}])
+            codes = sorted(rng.sample(SMN_CODES, rng.randint(1, 8)), key=int)
+            ope = rng.randint(0, len(codes))
+            res = ("En «%s» caen %d estación(es) del SMN (%d operando): %s. Para bajar sus datos pídeme «descarga "
+                   "los datos de las estaciones de esa área»." % (lyr.name, len(codes), ope, ", ".join(codes)))
+            conv.results(("smn_stations_for_area", True, {"message": res, "stations": codes}))
+            conv.assistant("answer", res)
+            return conv
+        if kind == "codes":
+            codes = sorted(rng.sample(SMN_CODES, rng.randint(1, 3)), key=int)
+            sep = {"es": " y ", "en": " and ", "pt": " e ", "fr": " et "}[lang]
+            noun = {"es": ("de la estación", "de las estaciones"), "en": ("of station", "of stations"),
+                    "pt": ("da estação", "das estações"), "fr": ("de la station", "des stations")}[lang]
+            verb = {"es": rng.choice(["descarga", "bájame"]), "en": "download", "pt": "baixe", "fr": "télécharge"}[lang]
+            ask({lang: ["%s %s %s %s" % (verb, what, noun[len(codes) > 1], sep.join(codes))]})
+            args = {"stations": codes}
+            msg = ("Descargo del SMN los datos de la estación %s." % codes[0]) if len(codes) == 1 else \
+                "Descargo del SMN los datos de %d estaciones (%s)." % (len(codes), ", ".join(codes))
+        else:
+            noun = {"es": "de las estaciones que caen en %s", "en": "of the weather stations inside %s",
+                    "pt": "das estações que caem em %s", "fr": "des stations qui tombent dans %s"}[lang]
+            verb = {"es": "descarga", "en": "download", "pt": "baixe", "fr": "télécharge"}[lang]
+            ask({lang: ["%s %s %s" % (verb, what, noun % lyr.name.lower())]})
+            args = {"area": lyr.id}
+            codes = sorted(rng.sample(SMN_CODES, rng.randint(1, 5)), key=int)
+            msg = "Descargo del SMN los datos de las estaciones que caen en «%s»." % lyr.name
+        if kinds:
+            args["kinds"] = [KIND_ES[k] for k in kinds]
+        act(conv, say(msg), [{"tool": "download_smn_data", "args": args}])
+        results = []
+        for c in codes:
+            st = {"CLAVE": c, "NOMBRE": "ESTACION %s" % c, "MUNICIPIO": "MUNICIPIO", "ESTADO": "ESTADO"}
+            results.append({"station": st, "folder": root + "\\SMN_Estaciones\\" + c,
+                            "saved": [("dia%s.txt" % c.zfill(5), "Datos diarios",
+                                       M.SITE + "/tools/RESOURCES/Normales_Climatologicas/Diarios/x/dia%s.txt" %
+                                       c.zfill(5))], "missing": []})
+        res = M.summary(results, [], root)
+        if kind == "area":
+            res = ("En «%s» caen %d estación(es) del SMN." % (lyr.name, len(codes))) + "\n\n" + res
+        conv.results(("download_smn_data", True, {"message": res}))
+        short = say("Descargué datos de %d estación(es) del SMN en «%s»:" % (len(codes), root + "\\SMN_Estaciones")) \
+            + " " + ", ".join(codes) + ". " + say("En cada carpeta está LEEME_Owen.txt con las ligas del SMN y las "
+                                                 "fechas de los datos; los diarios también vienen en CSV.")
+        conv.assistant("answer", short)
+        return conv
+
     def _inegi_short(res, errors, root, loaded, say):
         """Respuesta breve del modelo (el resumen completo ya se ve en el paso): qué bajó, dónde y las fichas."""
         parts = []
@@ -1519,6 +1659,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

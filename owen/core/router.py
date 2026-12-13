@@ -64,7 +64,10 @@ CATEGORIES = {
     "ayuda": ["search_help"],
     "menus": ["list_app_actions", "run_app_action", "read_open_window", "fill_open_window", "describe_plugin"],
     "notas": ["remember_note", "list_notes", "forget_note"],
-    "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads"],
+    "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
+                "inegi_charts_for_area"],
+    "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
+              "list_smn_downloads"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -181,7 +184,10 @@ KEYWORDS_I18N = {
                 "sources de donnees", "de todas las cartas", "de las cartas", "cartas descargadas",
                 "de cada carta", "all charts", "downloaded charts", "todas as cartas", "cartas baixadas",
                 "toutes les cartes", "cartes telechargees", "cartas", "charts", "les cartes", "the chart",
-                "a carta h", "la carta h"],
+                "a carta h", "la carta h", "indice de cartas", "chart index"],
+    "clima": ["estacion", "estaciones", "smn", "conagua", "climatologic", "weather station", "climate station",
+              "estacao", "estacoes", "stations climatolog", "station meteo", "normales climatologicas",
+              "datos diarios", "estaciones meteorologicas", "station", "stations"],
     "notas": ["recuerda que", "recuerdalo", "anota que", "toma nota", "tus notas", "mis notas", "olvida la nota",
               "que recuerdas", "remember that", "your notes", "my notes", "forget the note", "what do you remember",
               "lembre que", "lembre-se", "anote que", "suas notas", "esqueca a nota", "souviens-toi", "rappelle-toi",
@@ -302,7 +308,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes"}
+_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

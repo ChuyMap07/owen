@@ -6255,6 +6255,120 @@
   ]
  },
  {
+  "name": "download_smn_stations",
+  "description": "Baja (o actualiza) el catálogo semanal de estaciones climatológicas del SMN-CONAGUA (~5,500, con clave, nombre, estado, municipio, situación y ligas a sus datos) y lo deja en SHP con su estilo en la carpeta de descargas (SMN_Estaciones). Necesita Internet.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "force",
+    "type": "boolean",
+    "description": "volver a bajarlo aunque ya esté al día",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "show_smn_stations",
+  "description": "Muestra en el mapa las estaciones climatológicas del SMN (baja el catálogo si hace falta): operando en verde azulado, suspendidas en rojo y resaltadas las que ya tienen datos descargados. Se puede filtrar por situación (operando/suspendida) y por estado.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "situacion",
+    "type": "string",
+    "description": "«operando» o «suspendida» (si no, todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "estado",
+    "type": "string",
+    "description": "estado de México, p. ej. «Tamaulipas»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zoom",
+    "type": "boolean",
+    "description": "acercar el mapa a las estaciones",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_smn_data",
+  "description": "Baja de SMN-CONAGUA los datos de estaciones climatológicas: diarios (también en CSV), mensuales, medias y extremos y normales (1961-1990 a 1991-2020). Por clave, por las estaciones seleccionadas en la capa de estaciones o por las que caen en un polígono (área). Cada estación queda en «SMN_Estaciones/<clave>» con un LEEME_Owen.txt; al final da un resumen con las ligas.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "stations",
+    "type": "array",
+    "description": "claves de estación, p. ej. [\"28001\", \"28165\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos (sus entidades seleccionadas o todas) o la capa de estaciones con estaciones seleccionadas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kinds",
+    "type": "array",
+    "description": "datos: diarios, mensuales, extremos, normales, normales 1991-2020… (si no, todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "situacion",
+    "type": "string",
+    "description": "sólo «operando» o «suspendida» (con área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "smn_stations_for_area",
+  "description": "Qué estaciones climatológicas del SMN caen en un polígono (sus entidades seleccionadas o todas): cuántas operan y sus claves. Sólo informa, no descarga.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "situacion",
+    "type": "string",
+    "description": "sólo «operando» o «suspendida»",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_smn_downloads",
+  "description": "Estaciones del SMN con datos ya descargados en la computadora (y fecha del catálogo).",
+  "risk": "read",
+  "params": []
+ },
+ {
   "name": "describe_tools",
   "description": "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
   "risk": "read",

@@ -19,6 +19,7 @@ from ..core.i18n import tr
 TEAL = "#0d9488"
 SOURCES = [
     {"key": "inegi", "name": "INEGI", "tag": "México · cartografía oficial"},
+    {"key": "smn", "name": "SMN · CONAGUA", "tag": "Estaciones climatológicas"},
 ]
 
 
@@ -29,17 +30,22 @@ def _no_frame():
 LOGOS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "sources")
 
 
-def _logo(key, text, height=34):
-    """Logo original de la fuente sobre una tarjeta blanca (se ve igual en tema claro u oscuro); si no hay
-    archivo, una insignia con el nombre."""
-    from qgis.PyQt.QtGui import QIcon
+def _logo(key, text, height=34, background="white"):
+    """Logo original de la fuente sobre una tarjeta (blanca para INEGI; verde oscuro para el SMN, cuyo logo es
+    blanco); si no hay archivo, una insignia con el nombre."""
+    from qgis.PyQt.QtGui import QIcon, QPixmap
     path = os.path.join(LOGOS, key + ".svg")
+    pix = None
+    if os.path.isfile(path):
+        pix = QIcon(path).pixmap(int(height * 82 / 28.0), height)
+    elif os.path.isfile(os.path.join(LOGOS, key + ".png")):
+        pix = QPixmap(os.path.join(LOGOS, key + ".png"))
+        pix = pix.scaledToHeight(height, Qt.TransformationMode.SmoothTransformation)
     lab = QLabel()
     lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    pix = QIcon(path).pixmap(int(height * 82 / 28.0), height) if os.path.isfile(path) else None
     if pix is not None and not pix.isNull():
         lab.setPixmap(pix)
-        lab.setStyleSheet("background: white; border-radius: 10px; padding: 8px 12px;")
+        lab.setStyleSheet("background: %s; border-radius: 10px; padding: 8px 12px;" % background)
     else:
         lab.setText(text)
         lab.setFixedSize(46, 46)
@@ -95,6 +101,7 @@ class SourcesDialog(QDialog):
         outer.addWidget(side)
         self.pages = QStackedWidget()
         self.pages.addWidget(self._inegi_page())
+        self.pages.addWidget(self._smn_page())
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
@@ -310,3 +317,261 @@ class SourcesDialog(QDialog):
         self.out.setHtml("".join(parts) or html.escape(res.get("message", "")))
         n = len(res.get("charts", []))
         self.status.setText(tr("Listo: %d carta(s) en %s") % (n, res.get("folder", "")))
+
+    # ------------------------------------------------------------------------------------ SMN
+    def _smn_page(self):
+        from qgis.PyQt.QtWidgets import QCheckBox, QComboBox, QGridLayout
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setSpacing(10)
+        head = QHBoxLayout()
+        head.addWidget(_logo("smn", "SMN", height=26, background="#13322B"))
+        head.addWidget(QLabel("<span style='font-size:15px'><b>SMN · CONAGUA</b></span><br><span style='color:gray'>"
+                              "%s</span>" % html.escape(tr("Servicio Meteorológico Nacional"))), 1)
+        lay.addLayout(head)
+
+        cat = QFrame()
+        cat.setObjectName("owenSmnCat")
+        cat.setStyleSheet("#owenSmnCat { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        cl = QVBoxLayout(cat)
+        cl.setContentsMargins(14, 12, 14, 12)
+        cl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Catálogo de estaciones climatológicas"))))
+        self.smn_cat = QLabel()
+        self.smn_cat.setWordWrap(True)
+        self.smn_cat.setStyleSheet("color: gray;")
+        cl.addWidget(self.smn_cat)
+        row = QHBoxLayout()
+        b_up = QPushButton(tr("Bajar / actualizar catálogo"))
+        b_up.clicked.connect(self._smn_update)
+        row.addWidget(b_up)
+        self.smn_sit = QComboBox()
+        for label, value in ((tr("Todas"), None), (tr("Operando"), "operando"), (tr("Suspendidas"), "suspendida")):
+            self.smn_sit.addItem(label, value)
+        row.addWidget(self.smn_sit)
+        b_show = QPushButton(tr("Ver estaciones en el mapa"))
+        b_show.clicked.connect(self._smn_show)
+        row.addWidget(b_show)
+        row.addStretch(1)
+        cl.addLayout(row)
+        lay.addWidget(cat)
+
+        dat = QFrame()
+        dat.setObjectName("owenSmnDat")
+        dat.setStyleSheet("#owenSmnDat { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        dl = QVBoxLayout(dat)
+        dl.setContentsMargins(14, 12, 14, 12)
+        dl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Datos por estación"))))
+        r1 = QHBoxLayout()
+        self.smn_codes = QLineEdit()
+        self.smn_codes.setPlaceholderText(tr("Claves de estación, p. ej. 28001, 28165"))
+        self.smn_codes.returnPressed.connect(self._smn_download)
+        r1.addWidget(self.smn_codes, 1)
+        self.smn_btn = QPushButton(tr("Descargar"))
+        self.smn_btn.clicked.connect(self._smn_download)
+        r1.addWidget(self.smn_btn)
+        dl.addLayout(r1)
+        grid = QGridLayout()
+        self.smn_kinds = {}
+        from ..core import smn
+        for i, (key, _field, label) in enumerate(smn.KINDS):
+            box = QCheckBox(tr(label))
+            box.setChecked(key in ("diarios", "mensuales", "extremos", "normales_9120"))
+            grid.addWidget(box, i // 3, i % 3)
+            self.smn_kinds[key] = box
+        dl.addLayout(grid)
+        r2 = QHBoxLayout()
+        b_sel = QPushButton(tr("Usar las seleccionadas"))
+        b_sel.setToolTip(tr("Pone las claves de las estaciones que seleccionaste en la capa de estaciones."))
+        b_sel.clicked.connect(self._smn_selected)
+        r2.addWidget(b_sel)
+        b_area = QPushButton(tr("Estaciones de la capa activa"))
+        b_area.setToolTip(tr("Pone las claves de las estaciones que caen en el polígono activo (o en sus "
+                             "entidades seleccionadas)."))
+        b_area.clicked.connect(self._smn_area)
+        r2.addWidget(b_area)
+        r2.addStretch(1)
+        dl.addLayout(r2)
+        tip = QLabel(tr("Cada estación queda en «SMN_Estaciones/<clave>» dentro de tu carpeta de descargas; los "
+                        "diarios también en CSV. En el chat: «descarga los datos de las estaciones que caen en "
+                        "ese polígono»."))
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color: gray; font-size: 11px;")
+        dl.addWidget(tip)
+        lay.addWidget(dat)
+
+        prow = QHBoxLayout()
+        self.smn_bar = QProgressBar()
+        self.smn_bar.setRange(0, 100)
+        self.smn_bar.hide()
+        prow.addWidget(self.smn_bar, 1)
+        self.smn_stop = QPushButton(tr("Detener"))
+        self.smn_stop.clicked.connect(self._request_stop)
+        self.smn_stop.hide()
+        prow.addWidget(self.smn_stop)
+        lay.addLayout(prow)
+        self.smn_status = QLabel()
+        self.smn_status.setWordWrap(True)
+        self.smn_status.setStyleSheet("color: gray;")
+        lay.addWidget(self.smn_status)
+        self.smn_out = QTextBrowser()
+        self.smn_out.setOpenLinks(False)
+        self.smn_out.anchorClicked.connect(lambda url: self._open(url.toLocalFile() if url.isLocalFile()
+                                                                   else url.toString()))
+        lay.addWidget(self.smn_out, 1)
+        src = QLabel(tr("Fuente: Servicio Meteorológico Nacional (SMN), CONAGUA. El catálogo se actualiza cada "
+                        "semana."))
+        src.setStyleSheet("color: gray; font-size: 11px;")
+        lay.addWidget(src)
+        self._smn_info()
+        return page
+
+    def _smn_root(self):
+        from ..tools.source_tools import ask_download_dir
+        root = ask_download_dir(self)
+        self._show_folder()
+        return os.path.normpath(root) if root else None
+
+    def _smn_info(self):
+        from ..tools.smn_tools import _readme_value, catalog_dir
+        root = settings.download_dir()
+        week = _readme_value(root, "Catálogo") if root else ""
+        if week:
+            self.smn_cat.setText(tr("Descargado: %s, en %s") % (week, os.path.normpath(catalog_dir(root))))
+        else:
+            self.smn_cat.setText(tr("Todavía no lo bajas. Son unas 5,500 estaciones (≈1 MB); Owen lo convierte "
+                                    "en SHP con su estilo."))
+
+    def _smn_busy(self, on):
+        self._busy = on
+        self.smn_btn.setEnabled(not on)
+        self.smn_bar.setVisible(on)
+        self.smn_stop.setVisible(on)
+        if on:
+            self._stop = False
+            self.smn_bar.setValue(0)
+
+    def _smn_progress(self, pct, text):
+        self.smn_bar.setValue(int(max(0, min(100, pct))))
+        self.smn_status.setText(text)
+
+    def _smn_update(self):
+        if self._busy:
+            return
+        from ..tools.smn_tools import update_catalog, refresh_stations_style
+        root = self._smn_root()
+        if not root:
+            return
+        self._smn_busy(True)
+        try:
+            out = update_catalog(root, force=False, notify=self._smn_progress, cancelled=lambda: self._stop)
+            refresh_stations_style()
+            self.smn_status.setText(tr("Catálogo actualizado: %s") % out["title"] if out["updated"] else
+                                    tr("El catálogo ya estaba al día: %s") % out["title"])
+        except Exception as exc:  # noqa: BLE001
+            self.smn_status.setText(str(exc))
+        finally:
+            self._smn_busy(False)
+            self._smn_info()
+
+    def _smn_show(self):
+        from ..tools.smn_tools import show_stations
+        try:
+            res = show_stations(self.qtools, self.smn_sit.currentData(), None, False)
+            self.smn_status.setText(res["message"])
+        except Exception as exc:  # noqa: BLE001
+            self.smn_status.setText(str(exc))
+        self._smn_info()
+
+    def _smn_selected(self):
+        from ..tools.smn_tools import find_stations_layer
+        from qgis.utils import iface
+        for lyr in (find_stations_layer(), iface.activeLayer()):
+            if lyr is not None and hasattr(lyr, "selectedFeatures") and lyr.selectedFeatureCount() and \
+                    lyr.fields().indexOf("CLAVE") >= 0:
+                codes = [str(f["CLAVE"]) for f in lyr.selectedFeatures()]
+                self.smn_codes.setText(", ".join(codes))
+                self.smn_status.setText(tr("%d estación(es) seleccionada(s).") % len(codes))
+                return
+        self.smn_status.setText(tr("No hay estaciones seleccionadas: abre las estaciones en el mapa y selecciona "
+                                   "las que quieras."))
+
+    def _smn_area(self):
+        from qgis.utils import iface
+        from ..tools.smn_tools import ensure_catalog, stations_in_area
+        lyr = iface.activeLayer()
+        if lyr is None or not hasattr(lyr, "selectedFeatures"):
+            self.smn_status.setText(tr("Activa en el panel de capas la capa de tu área (un polígono, p. ej.)."))
+            return
+        root = self._smn_root()
+        if not root:
+            return
+        try:
+            cat = ensure_catalog(root, notify=self._smn_progress)
+            sts = stations_in_area(lyr, cat, self.smn_sit.currentData())
+        except Exception as exc:  # noqa: BLE001
+            self.smn_status.setText(str(exc))
+            return
+        if not sts:
+            self.smn_status.setText(tr("Ninguna estación del SMN cae en «%s».") % lyr.name())
+            return
+        self.smn_codes.setText(", ".join(s["CLAVE"] for s in sts))
+        ope = sum(1 for s in sts if s.get("SITUACION") == "OPERANDO")
+        self.smn_status.setText(tr("En «%s» caen %d estación(es) (%d operando).") % (lyr.name(), len(sts), ope))
+
+    def _smn_download(self):
+        if self._busy:
+            return
+        from ..core import smn
+        from ..tools.smn_tools import _attrs, _download_many, ensure_catalog, refresh_stations_style
+        codes = smn.stations_in(self.smn_codes.text())
+        kinds = [k for k, box in self.smn_kinds.items() if box.isChecked()]
+        if not codes:
+            self.smn_status.setText(tr("Escribe claves de estación como 28001."))
+            return
+        if not kinds:
+            self.smn_status.setText(tr("Marca qué datos quieres."))
+            return
+        if len(codes) > smn.MAX_STATIONS:
+            self.smn_status.setText(tr("Son %d estaciones; bájalas de %d en %d como máximo.") % (
+                len(codes), smn.MAX_STATIONS, smn.MAX_STATIONS))
+            return
+        root = self._smn_root()
+        if not root:
+            return
+        self._smn_busy(True)
+        try:
+            cat = ensure_catalog(root, notify=self._smn_progress, cancelled=lambda: self._stop)
+            by_code = {str(f["CLAVE"]): f for f in cat.getFeatures()}
+            sts = [_attrs(by_code[c]) for c in codes if c in by_code]
+            unknown = [c for c in codes if c not in by_code]
+            results, errors = _download_many(sts, root, kinds, notify=self._smn_progress,
+                                             cancelled=lambda: self._stop)
+            refresh_stations_style()
+            parts = []
+            for r in results:
+                st = r["station"]
+                folder = r["folder"]
+                parts.append("<p><b>%s</b> — %s (%s, %s)<br>📁 <a href='%s'>%s</a><br>%s%s</p>" % (
+                    html.escape(st["CLAVE"]), html.escape(st.get("NOMBRE") or ""),
+                    html.escape(st.get("MUNICIPIO") or ""), html.escape(st.get("ESTADO") or ""),
+                    QUrl.fromLocalFile(folder).toString(), html.escape(folder),
+                    " · ".join("<a href='%s'>%s</a>" % (html.escape(u), html.escape(n)) for n, _l, u in r["saved"]
+                               if not n.endswith(".csv")),
+                    ("<br><span style='color:gray'>%s: %s</span>" % (html.escape(tr("Sin")),
+                                                                    html.escape(", ".join(r["missing"]))))
+                    if r["missing"] else ""))
+            for c, e in errors:
+                parts.append("<p style='color:#c62828'>✗ <b>%s</b>: %s</p>" % (html.escape(c), html.escape(e)))
+            if unknown:
+                parts.append("<p style='color:#c62828'>%s: %s</p>" % (html.escape(tr("No están en el catálogo")),
+                                                                     html.escape(", ".join(unknown))))
+            self.smn_out.setHtml("".join(parts))
+            self.smn_status.setText(tr("Listo: %d estación(es) en %s") % (len(results),
+                                                                          os.path.join(root, smn.FOLDER)))
+        except Exception as exc:  # noqa: BLE001
+            self.smn_status.setText(str(exc))
+        finally:
+            self._smn_busy(False)
+            self._smn_info()
+
