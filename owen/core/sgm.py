@@ -141,7 +141,7 @@ def _request(url, timeout=60):
     return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout)
 
 
-def fetch(url, progress=None, cancelled=None, opener=None, tries=3):
+def fetch(url, progress=None, cancelled=None, opener=None, tries=4):
     if opener is not None:
         return opener(url)
     last = None
@@ -171,7 +171,7 @@ def fetch(url, progress=None, cancelled=None, opener=None, tries=3):
                 last = "el servidor del SGM rechazó la petición (403)"
             else:
                 last = exc
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(min(2 ** (attempt + 1), 10))   # cortes cortos de Internet o DNS: ~30 s en total
     raise SgmError("No pude consultar al SGM (¿hay Internet?): %s" % last)
 
 

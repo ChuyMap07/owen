@@ -585,6 +585,46 @@ def turn_request_text(provider):
     return getattr(provider, "_request", "") or ""
 
 
+_RETRY = re.compile(r"^\W*(?:owen\W+)?(?:re-?intenta(?:lo|r)?|vuelve a intentar(?:lo)?|vu[eé]lvelo a intentar|int[eé]nta(?:lo)? (?:de nuevo|otra vez)|"
+                    r"otra vez|de nuevo|hazlo de nuevo|repite(?:lo)?|retry|try again|try it again|tente de novo|"
+                    r"tenta de novo|tente novamente|repete|reessaie|r[eé]essaie|r[eé]essaye|essaie encore|"
+                    r"recommence)\b[\w\s,.!?¡¿]{0,25}$", re.I)
+
+
+def retry_plan(messages):
+    """«reintenta» después de un plan que falló: repite desde el paso que falló hasta el final (no sólo ese
+    paso), para que «descarga la carta X y carga sus curvas» siga con las curvas. None si no aplica."""
+    history = [m for m in messages if m.get("role") != "system"]
+    if len(history) < 3 or history[-1].get("role") != "user" or not _RETRY.search(history[-1].get("content", "")):
+        return None
+    results = None
+    for m in reversed(history[:-1]):
+        c = m.get("content", "")
+        if m.get("role") == "user" and c.startswith("RESULTADOS DE HERRAMIENTAS") and results is None:
+            try:
+                results = json.loads(c.split("\n", 1)[1])
+            except (IndexError, ValueError):
+                return None
+            continue
+        if m.get("role") == "assistant" and results is not None:
+            try:
+                plan = json.loads(c)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(plan, dict) or plan.get("action") != "tools" or not plan.get("steps"):
+                continue
+            failed = [i for i, r in enumerate(results) if isinstance(r, dict) and not r.get("ok")]
+            if not failed:
+                return None
+            steps = plan["steps"][failed[0]:]
+            if not steps:
+                return None
+            return "plan", {"message": plan.get("message", ""), "steps": steps}
+        if m.get("role") == "user" and not c.startswith(("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO")):
+            return None            # entre medio hubo otra petición: «reintenta» ya no se refiere a ese plan
+    return None
+
+
 class RulesProvider(ModelProvider):
     name = "rules"
     label = "Sólo reglas (sin modelo, 0 MB)"

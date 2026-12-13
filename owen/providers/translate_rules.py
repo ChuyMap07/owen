@@ -720,9 +720,11 @@ def _download_phrase(text, context=None):
             where = "de las cartas %s" % " ".join(codes)
         elif latest:
             where = "de la carta que acabas de descargar"
-        else:
+        elif sr._ALL.search(n):
             where = "de todas las cartas"
-        return "carga las %s %s" % (sr._labels(themes, n), where)
+        else:
+            where = ""                     # sin clave: las reglas toman la carta más reciente
+        return ("carga las %s %s" % (sr._labels(themes, n), where)).strip()
     if not sr._VERB.search(n):
         return None
     if codes:

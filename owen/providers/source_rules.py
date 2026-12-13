@@ -58,6 +58,12 @@ _WANT = re.compile(r"\b(?:quiero|dame|necesito|me (?:cargas|pones|agregas|anades
                    r"preciso|me de|je veux|donne\w*)\b")
 
 
+_ALL = re.compile(r"\b(?:tod[ao]s (?:las |mis |los |as )?(?:cartas|hojas|descargad\w*)|cada carta|"
+                  r"(?:las|mis) cartas(?! que acabas| que descargue)|todas|all (?:the |my )?(?:charts|sheets|maps|"
+                  r"downloaded)|every (?:chart|sheet)|each chart|toutes les cartes|chaque carte|"
+                  r"todas as cartas|(?:as|minhas) cartas|cada carta)\b")
+
+
 def latest_in(context, prefix):
     """La clave «más reciente» de la línea de contexto que empieza con `prefix` (p. ej. «Cartas de INEGI descargadas»)."""
     for line in str(context or "").splitlines():
@@ -134,6 +140,7 @@ def load_intent(text, n, context=None):
     """«agrega todas las curvas de nivel de todas las cartas» → load_inegi_layers."""
     latest = bool(_LATEST.search(n))
     nn = strip_latest(n)                    # «la que acabas de descargar» no es pedir otra descarga
+    nn = re.sub(r"\b(?:descargad[ao]s?|downloaded|baixad[ao]s|telecharge[e]?s)\b", " ", nn)   # «las cartas descargadas»
     # Sin verbo vale si señala la carta recién bajada: «(quiero) las curvas de nivel de la carta que acabas de
     # descargar» (la limpieza del chat quita «quiero»). Con «haz/calcula…» o un DEM serían curvas de un ráster.
     bare = latest and not re.search(r"\b(?:haz\w*|calcul\w*|genera\w*|crea\w*|extrae\w*|dem|mde|raster|"
@@ -144,15 +151,19 @@ def load_intent(text, n, context=None):
     if not themes:
         return None
     codes = inegi.codes_in(text)
-    if not codes and latest:
+    guessed = False
+    if not codes and (latest or not _ALL.search(n)):
+        # «agrega las curvas de nivel» (sin clave): la carta más reciente, no las de días anteriores; todas sólo
+        # si lo pide («de todas las cartas», «de las cartas descargadas»)
         last = latest_in(context, "Cartas de INEGI descargadas")
         if last:
             codes = [last]
+            guessed = not latest
     have = "Cartas de INEGI descargadas" in (context or "")
     if not (codes or _SOURCE.search(n) or have):
         return None
-    if not codes and not _SOURCE.search(n) and context:     # «carga las curvas»: si es una capa del proyecto, no
-        from ..core import gis_knowledge as gk
+    if (not codes or guessed) and not _SOURCE.search(n) and context:     # «carga los ríos»: si es una capa del
+        from ..core import gis_knowledge as gk                             # proyecto, no es INEGI
         if gk.mentioned_layers(text, gk.context_layers(context)):
             return None
     args = {"what": _labels(themes, n)}
@@ -160,6 +171,9 @@ def load_intent(text, n, context=None):
         args["codes"] = codes
     msg = ("Cargo %s de %s de INEGI." % (args["what"], ", ".join(codes))) if codes else \
         ("Cargo %s de todas las cartas descargadas de INEGI." % args["what"])
+    if guessed and "la más reciente" in (context or ""):
+        msg = ("Cargo %s de %s, la carta más reciente (para todas, pide «de todas las cartas»)." %
+               (args["what"], codes[0]))
     return "plan", {"message": msg,
                     "steps": [{"tool": "load_inegi_layers", "args": args}]}
 

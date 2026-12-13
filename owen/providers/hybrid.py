@@ -204,6 +204,14 @@ class HybridProvider(ModelProvider):
 
     def chat(self, messages, schema=None):
         self.last_plan = None
+        from .rules import retry_plan
+        again = retry_plan(messages)
+        if again is not None:                       # «reintenta»: el resto del plan que falló, sin el modelo
+            self.last_route = "rules"
+            self._rules_turn = True
+            from ..core.i18n import tr
+            msg = tr("Lo intento de nuevo:", self.reply_lang or "es") + " " + again[1]["message"]
+            return json.dumps({"action": "tools", "message": msg, "steps": again[1]["steps"]}, ensure_ascii=False)
         if self.reply_lang not in (None, "es"):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \

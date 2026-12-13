@@ -104,6 +104,11 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   [download_inegi_charts, load_inegi_layers]. `sgm_rules` y `climate_rules` usan la más reciente; `climate_rules._with_download`
   (descarga la estación y clasifica/climograma). Traducción en `translate_rules._download_phrase` y `climate_rules.to_spanish_phrase`.
   Pruebas `pruebas/conexiones_ml.py` (33) y serie III en `inegi_t.py`. Plantilla `t_connections` (course_inegi/sgm/smn) para v7.
+- **2.24.2**: `rules.retry_plan` (`_RETRY` es/en/pt/fr) — «reintenta» devuelve los pasos del último plan desde el que falló;
+  lo llama `hybrid.chat` al inicio (sin modelo; prefijo traducido «Lo intento de nuevo:», `scripts/tr_curso_18.py`).
+  `source_rules.load_intent` sin clave usa la carta más reciente (todas sólo con `_ALL`: «de todas las cartas», «las cartas
+  descargadas»…); si el nombre es una capa del proyecto, no es INEGI. Descargas: 4 intentos con espera 2-4-8 s.
+  `conexiones_ml.py` (52, incluye reintentos).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

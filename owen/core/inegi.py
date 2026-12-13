@@ -94,13 +94,13 @@ def _json(url, data=None, opener=None):
     if opener is not None:
         return opener(url, data)
     last = None
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             with _request(url, data) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except (OSError, ValueError) as exc:   # incluye URLError y tiempos de espera
             last = exc
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(min(2 ** (attempt + 1), 10))   # cortes cortos de Internet o DNS: ~30 s en total
     raise InegiError("No pude consultar INEGI (¿hay Internet?): %s" % last)
 
 

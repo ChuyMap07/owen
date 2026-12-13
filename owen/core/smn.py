@@ -144,7 +144,7 @@ def _request(url, timeout=60):
                                   timeout=timeout)
 
 
-def fetch(url, progress=None, cancelled=None, opener=None, tries=3):
+def fetch(url, progress=None, cancelled=None, opener=None, tries=4):
     if opener is not None:
         return opener(url)
     last = None
@@ -170,7 +170,7 @@ def fetch(url, progress=None, cancelled=None, opener=None, tries=3):
             if getattr(exc, "code", None) == 404:
                 raise SmnError("El SMN no tiene ese archivo (404): %s" % url)
             last = exc
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(min(2 ** (attempt + 1), 10))   # cortes cortos de Internet o DNS: ~30 s en total
     raise SmnError("No pude consultar al SMN (¿hay Internet?): %s" % last)
 
 
