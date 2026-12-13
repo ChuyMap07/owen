@@ -9,10 +9,13 @@ from qgis.PyQt.QtCore import Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMenu,
     QPlainTextEdit,
+    QPushButton,
+    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -346,6 +349,18 @@ class ChatDock(QDockWidget):
                           available=self._available, wide=wide)
 
     # ------------------------------------------------------------------ UI
+    QUICK_PROMPTS = ["Descarga las cartas topográficas de INEGI que caen en la capa activa",
+                     "Haz un buffer de 500 m a la capa activa",
+                     "Aplica una simbología categorizada a la capa activa",
+                     "Haz el mapa de climas de la capa activa"]
+
+    def _send_icon(self, busy):
+        """Flecha para enviar o cuadro para detener, sobre el círculo verde."""
+        from . import icons
+        ink = getattr(self, "_t", {}).get("on_accent", "#052e16")
+        self.btn_send.setIcon(icons.stop_icon(ink, 16) if busy else icons.arrow_up_icon(ink, 16))
+        self.btn_send.setText("")
+
     def _icon_button(self, text, tip, slot, icon=None):
         b = QToolButton()
         b.setObjectName("iconBtn")
@@ -361,7 +376,10 @@ class ChatDock(QDockWidget):
         return b
 
     def _build_ui(self):
-        from .chat_view import STYLE, ChatView
+        from . import theme
+        from .chat_view import ChatView, style
+        self._t = theme.tokens(self)
+        STYLE = style(self._t)
         body = QWidget()
         body.setObjectName("owenBody")
         body.setStyleSheet(STYLE)
@@ -380,21 +398,22 @@ class ChatDock(QDockWidget):
         self.owl.setToolTip(tr("Owen"))
         self.owl.poked.connect(lambda: self.input.setFocus())
         hl.addWidget(self.owl)
-        title = QLabel(tr("<b>Owen</b>") + (tr("  <span style='color:#6b7280'>· Layout</span>")
-                                            if self.layout_target is not None else ""))
+        title = QLabel(tr("<b>Owen</b>") + (("  <span style='color:%s'>" % self._t["text_secondary"]) + tr("· Layout")
+                                            + "</span>" if self.layout_target is not None else ""))
         title.setStyleSheet("font-size: 14px;")
         self.status_dot = QLabel("●")
         hl.addWidget(self.status_dot)
         hl.addWidget(title)
         hl.addStretch(1)
         from . import icons
-        ink = icons.text_color(self)
-        hl.addWidget(self._icon_button("✎", tr("Nueva conversación"), self.new_conversation,
-                                       icons.new_chat_icon(ink)))
-        hl.addWidget(self._icon_button("🌐", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink)))
-        menu_btn = self._icon_button("⚙", tr("Configuración"), lambda: self.open_settings(), icons.gear_icon(ink))
+        ink, hot = self._t["text_secondary"], self._t["text_primary"]
+        hl.addWidget(self._icon_button("", tr("Nueva conversación"), self.new_conversation,
+                                       icons.new_chat_icon(ink, 20, hot)))
+        hl.addWidget(self._icon_button("", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink, 20, hot)))
+        menu_btn = self._icon_button("", tr("Configuración"), lambda: self.open_settings(),
+                                     icons.gear_icon(ink, 20, hot))
         hl.addWidget(menu_btn)
-        hl.addWidget(self._icon_button("✕", tr("Ocultar Owen"), self.hide, icons.close_icon(ink)))
+        hl.addWidget(self._icon_button("", tr("Ocultar Owen"), self.hide, icons.close_icon(ink, 20, hot)))
         self.setTitleBarWidget(header)
 
         self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
@@ -405,6 +424,22 @@ class ChatDock(QDockWidget):
         self.chat.model_installed.connect(self.reload_provider)
         self.chat.explain_error.connect(self.ask_about_error)
         lay.addWidget(self.chat, 1)
+        # Sugerencias rápidas: sólo con el chat vacío, justo encima de la caja de texto.
+        self.prompt_row = QWidget()
+        pg = QGridLayout(self.prompt_row)
+        pg.setContentsMargins(10, 0, 10, 6)
+        pg.setSpacing(4)
+        prompts = (ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else self.QUICK_PROMPTS)
+        for i, text in enumerate(prompts[:4]):
+            b = QPushButton(tr(text))
+            b.setObjectName("promptChip")
+            b.setCursor(_enum_dock(Qt, "CursorShape", "PointingHandCursor"))
+            b.setSizePolicy(_enum_dock(QSizePolicy, "Policy", "Ignored"), _enum_dock(QSizePolicy, "Policy", "Fixed"))
+            b.setToolTip(tr(text))
+            b.clicked.connect(lambda _=False, t=tr(text): self._send_text(t))
+            pg.addWidget(b, i, 0)          # una columna: las frases se leen completas
+        lay.addWidget(self.prompt_row)
+        self.chat.on_empty = self.prompt_row.setVisible
 
         box = QFrame()
         box.setObjectName("inputBox")
@@ -419,18 +454,24 @@ class ChatDock(QDockWidget):
         self.input.textChanged.connect(lambda: getattr(self, "owl", None) and self.owl.touch())
         self.input.setMaximumHeight(80)
         self.input.setMinimumHeight(40)
+        self._input_box = box
+        self.input.installEventFilter(self)
         self.input.on_files = self.attach_files
         self.attachments = []
         self.attach_row = QWidget()
         al = QHBoxLayout(self.attach_row)
         al.setContentsMargins(0, 0, 0, 0)
         al.setSpacing(4)
+        self.attach_icon = QLabel()
+        self.attach_icon.setPixmap(icons.clip_icon(self._t["text_secondary"], 14).pixmap(14, 14))
+        al.addWidget(self.attach_icon)
         self.attach_label = QLabel()
-        self.attach_label.setStyleSheet("color:#374151; font-size: 11px;")
+        self.attach_label.setStyleSheet("color:%s; font-size: 11px;" % self._t["text_secondary"])
         self.attach_label.setWordWrap(True)
         al.addWidget(self.attach_label, 1)
         clear = QToolButton()
-        clear.setText("✕")
+        clear.setObjectName("iconBtn")
+        clear.setIcon(icons.close_icon(ink, 14, hot))
         clear.setToolTip(tr("Quitar los archivos adjuntos"))
         clear.setAutoRaise(True)
         clear.clicked.connect(self.clear_attachments)
@@ -444,7 +485,7 @@ class ChatDock(QDockWidget):
         self.mode_chip.setToolTip(tr("Modo de Owen"))
         mmenu = QMenu(self.mode_chip)
         for key, m in modes.MODES.items():
-            act = mmenu.addAction("%s  %s" % (m["icon"], m["label"]))
+            act = mmenu.addAction(icons.mode_icon(m["icon"], self._t["text_secondary"], 16), m["label"])
             act.setToolTip(m["card"])
             act.triggered.connect(lambda _=False, k=key: self.set_mode(k))
         self.mode_chip.setMenu(mmenu)
@@ -473,6 +514,8 @@ class ChatDock(QDockWidget):
         self.model_chip = QToolButton()
         self.model_chip.setObjectName("chipBtn")
         self.model_chip.setToolTip(tr("Modelo en uso (clic para configurar)"))
+        self.model_chip.setIcon(icons.sparkle_icon(self._t["accent"], 14))
+        self.model_chip.setToolButtonStyle(_enum_dock(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
         self.model_chip.clicked.connect(self.open_settings)
         row.addWidget(self.model_chip)
         row.addStretch(1)
@@ -480,15 +523,16 @@ class ChatDock(QDockWidget):
         self.btn_mic.setObjectName("micBtn")
         from . import icons as _icons
         from qgis.PyQt.QtCore import QSize as _QSize
-        self.btn_mic.setIcon(_icons.mic_icon(_icons.text_color(self)))
-        self.btn_mic.setIconSize(_QSize(18, 18))
+        self.btn_mic.setIcon(_icons.mic_icon(self._t["text_chip"], 16, self._t["text_primary"]))
+        self.btn_mic.setIconSize(_QSize(16, 16))
         self.btn_mic.setCheckable(True)
         self.btn_mic.setToolTip(tr("Dictar (Ctrl+Shift+Espacio). Enter o clic para terminar."))
         self.btn_mic.clicked.connect(lambda _=False: self.toggle_dictation())
         row.addWidget(self.btn_mic)
         self.btn_send = QToolButton()
         self.btn_send.setObjectName("sendBtn")
-        self.btn_send.setText("↑")
+        self.btn_send.setIconSize(_QSize(16, 16))
+        self._send_icon(False)
         self.btn_send.setToolTip(tr("Enviar (Enter)"))
         self.btn_send.clicked.connect(self._on_send_clicked)
         row.addWidget(self.btn_send)
@@ -548,6 +592,14 @@ class ChatDock(QDockWidget):
         de = getattr(QEvent, "DragEnter", None) or QEvent.Type.DragEnter
         dm = getattr(QEvent, "DragMove", None) or QEvent.Type.DragMove
         dr = getattr(QEvent, "Drop", None) or QEvent.Type.Drop
+        if obj is getattr(self, "input", None):
+            fi = getattr(QEvent, "FocusIn", None) or QEvent.Type.FocusIn
+            fo = getattr(QEvent, "FocusOut", None) or QEvent.Type.FocusOut
+            if t in (fi, fo) and getattr(self, "_input_box", None) is not None:
+                box = self._input_box               # borde verde mientras se escribe
+                box.setProperty("focus", "true" if t == fi else "false")
+                box.style().unpolish(box)
+                box.style().polish(box)
         if t in (de, dm) and _dropped_files(event):
             event.acceptProposedAction()
             return True
@@ -566,7 +618,7 @@ class ChatDock(QDockWidget):
         if not new:
             return
         self.attachments += new
-        self.attach_label.setText("📎 " + ", ".join(os.path.basename(p) for p in self.attachments))
+        self.attach_label.setText(", ".join(os.path.basename(p) for p in self.attachments))
         self.attach_label.setToolTip("\n".join(self.attachments))
         self.attach_row.show()
         from ..core import vision
@@ -578,7 +630,7 @@ class ChatDock(QDockWidget):
                 else "ellas"))
             self.chat.add_options([tr("¿Qué es esto?"), tr("Describe esta imagen"), tr("¿Qué error es este y cómo lo arreglo?")])
             if not vision.ready():
-                self._note(tr("Para ver imágenes hace falta el modelo de visión (se descarga una vez, ~3 GB): ☰ › "
+                self._note(tr("Para ver imágenes hace falta el modelo de visión (se descarga una vez, ~3 GB): Configuración › General › "
                            "Modelo de visión."))
         elif any(p.lower().endswith((".xlsx", ".xls", ".ods", ".csv")) for p in new) and not pdfs:
             name = os.path.basename(next(p for p in new if p.lower().endswith((".xlsx", ".xls", ".ods", ".csv"))))
@@ -634,7 +686,7 @@ class ChatDock(QDockWidget):
 
     def _set_busy(self, busy, label=None):
         self._owl("think" if busy else "idle")
-        self.btn_send.setText("■" if busy else "↑")
+        self._send_icon(busy)
         self.btn_send.setToolTip(tr("Detener") if busy else tr("Enviar (Enter)"))
         if busy:
             self.chat.start_thinking(label or tr("Pensando"))
@@ -649,7 +701,8 @@ class ChatDock(QDockWidget):
     # ------------------------------------------------------------ acciones
     def refresh_status(self):
         ok, msg = self.provider.status()
-        self.status_dot.setStyleSheet("color: %s;" % ("#2e7d32" if ok else "#c62828"))
+        t = getattr(self, "_t", None) or {"accent": "#10b981", "danger": "#c62828"}
+        self.status_dot.setStyleSheet("color: %s; font-size: 10px;" % (t["accent"] if ok else t["danger"]))
         self.status_dot.setToolTip(msg)
         model = getattr(self.provider, "model", None)
         if not ok:
@@ -660,7 +713,7 @@ class ChatDock(QDockWidget):
             chip = getattr(model, "label", "Modelo local").split(" — ")[0].split(" (")[0]
         if len(chip) > 30:
             chip = chip[:29] + "…"
-        self.model_chip.setText("◆ " + chip)
+        self.model_chip.setText(chip + "  ▾")
         self.model_chip.setToolTip(msg)
 
     def _apply_budget(self):
@@ -975,7 +1028,7 @@ class ChatDock(QDockWidget):
         self._pending = decision.steps
         self.chat.stop_thinking()
         self._plan_card = self.chat.add_plan(decision.message, decision.steps)
-        self.btn_send.setText("↑")
+        self._send_icon(False)
         self.btn_send.setToolTip(tr("Primero aplica o cancela el plan"))
         self._plan_card.run.connect(self._confirm_plan)
         self._plan_card.cancel.connect(self._reject_plan)
@@ -1154,7 +1207,7 @@ class ChatDock(QDockWidget):
         from ..tools import background
         background.reset_cancel()
         self._exec = {"steps": list(steps), "i": 0, "results": [], "label": ""}
-        self.btn_send.setText("■")
+        self._send_icon(True)
         self.btn_send.setToolTip(tr("Detener"))
         background.set_progress_listener(self._on_step_progress)
         QTimer.singleShot(0, self._next_step)
@@ -1252,10 +1305,13 @@ class ChatDock(QDockWidget):
     # ------------------------------------------------------------ modos
     def _update_chips(self):
         m = modes.MODES[self.mode]
-        self.mode_chip.setText("%s %s ▾" % (m["icon"], m["label"]))
+        from . import icons
+        self.mode_chip.setIcon(icons.mode_icon(m["icon"], self._t["text_chip"], 14))
+        self.mode_chip.setToolButtonStyle(_enum_dock(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
+        self.mode_chip.setText("%s  ▾" % m["label"])
         self.mode_chip.setToolTip(m["card"])
         r = modes.REASONING[self.reasoning]
-        self.reason_chip.setText("⚡ %s ▾" % r["label"])
+        self.reason_chip.setText("%s  ▾" % r["label"])
         self.reason_chip.setToolTip(tr("Razonamiento: %s") % r["tip"])
         if self.layout_target is None:
             self.input.setPlaceholderText(m["placeholder"])
@@ -1325,7 +1381,7 @@ class ChatDock(QDockWidget):
             self._note(tr("Para ver imágenes falta el modelo de visión (una sola vez, ~3 GB). Te abro la descarga."))
             self.attachments = list(images) + self.attachments
             import os
-            self.attach_label.setText("📎 " + ", ".join(os.path.basename(p) for p in self.attachments))
+            self.attach_label.setText(", ".join(os.path.basename(p) for p in self.attachments))
             self.attach_row.show()
             self.open_vision()
             return
@@ -1459,7 +1515,7 @@ class ChatDock(QDockWidget):
             return
         self.btn_mic.setChecked(False)
         if not settings.voice_bool("input", True):
-            self._note(tr("El dictado está apagado. Actívalo en ☰ › Voz."))
+            self._note(tr("El dictado está apagado. Actívalo en Configuración › General › Voz."))
             return
         size = settings.voice_value("size", "base")
         if not voice.dictation_ready() or not voice.model_downloaded(size):
@@ -1483,7 +1539,7 @@ class ChatDock(QDockWidget):
         self._owl("listen")
         self.btn_mic.setChecked(True)
         self._placeholder = self.input.placeholderText()
-        self.input.setPlaceholderText(tr("Escuchando… (Enter o 🎤 para terminar)"))
+        self.input.setPlaceholderText(tr("Escuchando… (Enter o el micrófono para terminar)"))
         self.input.setFocus()
 
     def _stop_recording(self, auto=False):

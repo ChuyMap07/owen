@@ -4,6 +4,7 @@ Usa colores de la paleta de QGIS (palette(...)) para verse bien con tema claro y
 """
 
 import html
+import re
 import json
 
 from qgis.PyQt.QtCore import Qt, QTimer, pyqtSignal
@@ -21,9 +22,12 @@ from qgis.PyQt.QtWidgets import (
 )
 from ..core.i18n import tr
 
-ACCENT = "#0f766e"
-MUTED = "#6b7280"
-ERROR = "#c62828"
+from . import theme as _theme
+
+T = _theme.tokens()
+ACCENT = T["accent"]
+MUTED = T["text_secondary"]
+ERROR = T["danger"]
 
 STEP_LABELS = {
     "list_layers": tr("Consultar capas"), "inspect_layer": tr("Inspeccionar capa"), "find_features": tr("Buscar en las capas"),
@@ -114,35 +118,62 @@ STEP_LABELS = {
     "triangulate": tr("Triangulación de Delaunay"),
 }
 
-STYLE = """
-#owenBody, #owenChat, #owenChatInner { background: palette(base); }
-QLabel#assistantText { color: palette(text); }
-QFrame#userBubble { background: palette(alternate-base); border-radius: 14px; }
-QFrame#planCard { border: 1px solid palette(mid); border-radius: 12px; background: palette(base); }
-QFrame#inputBox { border: 1px solid palette(mid); border-radius: 16px; background: palette(base); }
-QPlainTextEdit#chatInput { border: none; background: transparent; }
-QToolButton#sendBtn { background: %(accent)s; color: white; border: none; border-radius: 15px;
-                      min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; font-weight: bold; }
-QToolButton#sendBtn:hover { background: #115e59; }
-QToolButton#iconBtn { border: none; padding: 3px; border-radius: 6px; }
-QToolButton#iconBtn:hover { background: palette(alternate-base); }
-QToolButton#stepBtn { border: none; text-align: left; color: %(muted)s; padding: 1px 0; }
-QToolButton#stepBtn:hover { color: palette(text); }
-QToolButton#chipBtn { border: 1px solid palette(mid); border-radius: 12px; padding: 3px 10px; color: %(muted)s; }
-QToolButton#chipBtn:hover { color: palette(text); }
-QPushButton#suggestion { border: 1px solid palette(mid); border-radius: 12px; padding: 7px 10px; text-align: left; }
-QPushButton#suggestion:hover { background: palette(alternate-base); }
-QPushButton#runBtn { background: %(accent)s; color: white; border: none; border-radius: 8px; padding: 5px 14px; }
-QPushButton#runBtn:disabled { background: palette(mid); }
-QPushButton#cancelBtn { border: 1px solid palette(mid); border-radius: 8px; padding: 5px 14px; }
-QPushButton#modeCard { border: 1px solid palette(mid); border-radius: 12px; padding: 9px 10px; text-align: left; }
-QPushButton#modeCard:hover { background: palette(alternate-base); border-color: %(accent)s; }
-QLabel#codeBox { font-family: Consolas, monospace; font-size: 11px; background: palette(alternate-base);
-                 padding: 8px; border-radius: 6px; }
-QToolButton#micBtn { border: 1px solid palette(mid); border-radius: 15px; min-width: 28px; max-width: 28px;
-                     min-height: 28px; max-height: 28px; }
-QToolButton#micBtn:checked { background: #c62828; color: white; border: none; }
-""" % {"accent": ACCENT, "muted": MUTED}
+def style(t=None):
+    """Hoja de estilos del panel del chat con los colores del tema (ver ui/theme.py)."""
+    t = t or T
+    return """
+#owenBody, #owenChat, #owenChatInner { background-color: %(bg_base)s; color: %(text_primary)s; }
+QLabel { color: %(text_primary)s; }
+QLabel#assistantText { color: %(text_primary)s; }
+QFrame#userBubble { background-color: %(bg_elevated)s; border: 1px solid %(border_bubble)s; border-radius: 14px;
+                    border-bottom-right-radius: 4px; }
+QFrame#planCard { border: 1px solid %(border_subtle)s; border-radius: 12px; background-color: %(bg_surface)s; }
+QFrame#inputBox { border: 1px solid %(border_subtle)s; border-radius: 12px; background-color: %(bg_surface)s; }
+QFrame#inputBox[focus="true"] { border: 1px solid %(accent)s; }
+QPlainTextEdit#chatInput { border: none; background: transparent; color: %(text_primary)s;
+                           selection-background-color: %(accent)s; }
+QToolButton#sendBtn { background-color: %(accent)s; border: none; border-radius: 14px;
+                      min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; }
+QToolButton#sendBtn:hover { background-color: %(accent_hover)s; }
+QToolButton#micBtn { background-color: %(bg_elevated)s; border: 1px solid transparent; border-radius: 14px;
+                     min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; }
+QToolButton#micBtn:hover { border: 1px solid %(border_strong)s; }
+QToolButton#micBtn:checked { background-color: %(danger)s; border: none; }
+QToolButton#iconBtn { border: none; padding: 4px; border-radius: 6px; background: transparent; }
+QToolButton#iconBtn:hover { background-color: %(bg_elevated)s; }
+QToolButton#actBtn { border: none; border-radius: 6px; background: transparent;
+                     min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; }
+QToolButton#actBtn:hover { background-color: %(bg_elevated)s; }
+QToolButton#actBtn:disabled { background: transparent; }
+QToolButton#stepBtn { border: none; text-align: left; color: %(text_secondary)s; padding: 1px 0; background: transparent; }
+QToolButton#stepBtn:hover { color: %(text_primary)s; }
+QToolButton#chipBtn { background-color: %(bg_elevated)s; color: %(text_chip)s; border: 1px solid %(border_subtle)s;
+                      border-radius: 12px; padding: 3px 10px 3px 8px; }
+QToolButton#chipBtn:hover { border-color: %(accent)s; }
+QPushButton#suggestion, QPushButton#promptChip {
+    background-color: %(bg_surface)s; color: %(text_chip)s; border: 1px solid %(border_subtle)s;
+    border-radius: 10px; padding: 7px 10px; text-align: left; font-weight: normal; }
+QPushButton#promptChip { font-size: 11px; padding: 6px 9px; }
+QPushButton#suggestion:hover, QPushButton#promptChip:hover { background-color: %(bg_elevated)s; border-color: %(accent)s; }
+QPushButton#runBtn { background-color: %(accent)s; color: %(on_accent)s; border: none; border-radius: 8px;
+                     padding: 5px 14px; font-weight: 600; }
+QPushButton#runBtn:hover { background-color: %(accent_hover)s; }
+QPushButton#runBtn:disabled { background-color: %(border_subtle)s; color: %(text_muted)s; }
+QPushButton#cancelBtn { background-color: %(bg_surface)s; color: %(text_chip)s; border: 1px solid %(border_strong)s;
+                        border-radius: 8px; padding: 5px 14px; }
+QPushButton#cancelBtn:hover { border-color: %(accent)s; }
+QPushButton#modeCard { background-color: %(bg_surface)s; border: 1px solid %(border_subtle)s; border-radius: 12px;
+                       padding: 9px 10px; text-align: left; color: %(text_primary)s; }
+QPushButton#modeCard:hover { background-color: %(bg_elevated)s; border-color: %(accent)s; }
+QLabel#codeBox { font-family: Consolas, monospace; font-size: 11px; background-color: %(bg_field)s;
+                 padding: 8px; border-radius: 6px; border: 1px solid %(border_subtle)s; }
+QMenu { background-color: %(bg_surface)s; color: %(text_primary)s; border: 1px solid %(border_subtle)s; padding: 4px; }
+QMenu::item { padding: 6px 14px 6px 10px; border-radius: 6px; }
+QMenu::item:selected { background-color: %(accent_soft)s; color: %(accent_text)s; }
+""" % t + _theme.base_qss(t)
+
+
+STYLE = style()
 
 
 def _enum(owner, scoped, name):
@@ -156,13 +187,37 @@ def _selectable(label):
     return label
 
 
+_TAGLIKE = re.compile(r"<(?=[A-Za-zÁÉÍÓÚáéíóúñÑ/!?])")
+
+
+def _escape_tags(text):
+    """«<clave>» en una respuesta no es HTML: se escapa «<» (fuera del código) para que el lector de Markdown no lo
+    tome como etiqueta y se coma el resto del texto."""
+    out, fence = [], False
+    for line in str(text).split("\n"):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            out.append(line)
+            continue
+        if fence:
+            out.append(line)
+            continue
+        parts = line.split("`")
+        for i in range(0, len(parts), 2):          # fuera de `código en línea`
+            parts[i] = _TAGLIKE.sub(r"\\<", parts[i])
+        out.append("`".join(parts))
+    return "\n".join(out)
+
+
 def _markdown(label, text):
+    """Markdown → texto enriquecido. (Sin interlineado extra: con line-height, QLabel calcula mal su alto y corta
+    el final de las respuestas largas.)"""
     fmt = getattr(Qt, "MarkdownText", None)
     if fmt is None:
         fmt = getattr(getattr(Qt, "TextFormat", Qt), "MarkdownText", None)
     if fmt is not None:
         label.setTextFormat(fmt)
-        label.setText(text)
+        label.setText(_escape_tags(text))
     else:
         label.setText(html.escape(text).replace("\n", "<br>"))
 
@@ -796,8 +851,12 @@ class ChatView(QScrollArea):
                 lay.addSpacing(10)
                 lay.addWidget(card)
         self._welcome = self._add(w)
+        if callable(getattr(self, "on_empty", None)):
+            self.on_empty(True)
 
     def _hide_welcome(self):
+        if getattr(self, "_welcome", None) is not None and callable(getattr(self, "on_empty", None)):
+            self.on_empty(False)
         self.welcome_owl = None
         if getattr(self, "_welcome", None) is not None:
             self._welcome.hide()
@@ -820,6 +879,7 @@ class ChatView(QScrollArea):
         bl = QVBoxLayout(bubble)
         bl.setContentsMargins(12, 8, 12, 8)
         label = _selectable(QLabel())
+        label.setObjectName("userText")
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
         label.setText(text)
         bl.addWidget(label)
@@ -840,34 +900,39 @@ class ChatView(QScrollArea):
         label.setOpenExternalLinks(True)
         lay.addWidget(label)
         if feedback:
+            from qgis.PyQt.QtCore import QSize
+            from . import icons
+            ink, hot = T["text_secondary"], T["text_primary"]
             row = QHBoxLayout()
             row.setSpacing(2)
-            for symbol, good, tip in (("👍", True, tr("Respuesta útil")), ("👎", False, tr("Salió mal: guardarlo para mejorar"))):
-                b = QToolButton()
-                b.setObjectName("iconBtn")
-                b.setText(symbol)
-                b.setToolTip(tip)
-                b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
-                b.clicked.connect(lambda _=False, g=good, r=row: self._feedback(g, r))
-                row.addWidget(b)
-            sp = QToolButton()
-            sp.setObjectName("iconBtn")
-            sp.setText("🔊")
-            sp.setToolTip(tr("Leer en voz alta (clic otra vez para detener)"))
-            sp.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
-            sp.clicked.connect(lambda _=False, t=text: self.speak.emit(t))
-            row.addWidget(sp)
-            cp = QToolButton()
-            cp.setObjectName("iconBtn")
-            cp.setText("⧉")
-            cp.setToolTip(tr("Copiar la respuesta"))
-            cp.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
 
-            def _copy(_=False, t=text):
+            def act(icon, tip):
+                b = QToolButton()
+                b.setObjectName("actBtn")
+                b.setIcon(icon)
+                b.setIconSize(QSize(15, 15))
+                b.setToolTip(tip)
+                b.setAutoRaise(True)
+                b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
+                row.addWidget(b)
+                return b
+            for icon, good, tip in ((icons.thumbs_up_icon(ink, 15, hot), True, tr("Respuesta útil")),
+                                    (icons.thumbs_down_icon(ink, 15, hot), False,
+                                     tr("Salió mal: guardarlo para mejorar"))):
+                b = act(icon, tip)
+                b.clicked.connect(lambda _=False, g=good, r=row, btn=b: self._feedback(g, r, btn))
+            sp = act(icons.speaker_icon(ink, 15, hot), tr("Leer en voz alta (clic otra vez para detener)"))
+            sp.clicked.connect(lambda _=False, t=text: self.speak.emit(t))
+            cp = act(icons.copy_icon(ink, 15, hot), tr("Copiar la respuesta"))
+
+            def _copy(_=False, t=text, btn=cp):
                 from qgis.PyQt.QtWidgets import QApplication
                 QApplication.clipboard().setText(t)
+                btn.setIcon(icons.check_icon(T["accent"], 15))
+                btn.setToolTip(tr("Copiado"))
+                QTimer.singleShot(1600, lambda: (btn.setIcon(icons.copy_icon(ink, 15, hot)),
+                                                 btn.setToolTip(tr("Copiar la respuesta"))))
             cp.clicked.connect(_copy)
-            row.addWidget(cp)
             row.addStretch(1)
             lay.addLayout(row)
         return self._add(w)
@@ -894,11 +959,21 @@ class ChatView(QScrollArea):
             b.clicked.connect(lambda _=False, t=text: pick(t))
         return self._add(w)
 
-    def _feedback(self, good, row):
+    def _feedback(self, good, row, chosen=None):
+        from . import icons
         for i in range(row.count()):
             widget = row.itemAt(i).widget()
-            if widget is not None:
+            if widget is not None and widget.objectName() == "actBtn" and i < 2:
                 widget.setEnabled(False)
+        if chosen is not None:          # la elegida queda marcada en el color de acento
+            maker = icons.thumbs_up_icon if good else icons.thumbs_down_icon
+            ink = T["accent"] if good else T["danger"]
+            from qgis.PyQt.QtGui import QIcon
+            ic = maker(ink, 15)
+            pix = ic.pixmap(15, 15)
+            mode = getattr(getattr(QIcon, "Mode", QIcon), "Disabled")
+            ic.addPixmap(pix, mode)
+            chosen.setIcon(ic)
         self.feedback.emit(good)
 
     def add_narration(self, text):

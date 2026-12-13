@@ -87,6 +87,16 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `smn.svg` (símbolo + «SMN» trazados con potrace del banner, color #235B4E, sin escudo ni CONAGUA), `sgm.png` (sólo el
   logotipo SGM, renderizado a 14× de la carta en PDF). `ui/sources_dialog.py`: `_head` (tarjeta 130×52 + título 17 px),
   menú lateral con logo 64×30 y selección en tinte, `CARD_QSS`/`DIALOG_QSS` (radio 12/8, botón `owenPrimary`).
+- **2.24.0 rediseño de la interfaz** (especificación UI/UX que el usuario armó con Gemini Canvas): `ui/theme.py`
+  (tokens DARK = los de la especificación, LIGHT equivalente; `tokens(widget)` según la luminosidad del tema de QGIS;
+  `base_qss` con botones `class=primary|secondary|row|ghost`, casillas con check SVG `resources/ui/check_*.svg`,
+  barras de desplazamiento; `dialog_qss`, `nav_qss`, `set_class`). `ui/icons.py`: trazo 1.75, modo Activo (hover) en
+  otro color; nuevos thumbs_up/down, speaker, copy, check, clip, arrow_up, stop, chevrons, sparkle, help, code, table,
+  alert, eye, wave, folder y `mode_icon`. `chat_view.style(t)` (STYLE se conserva), barra de acciones `actBtn` 26 px,
+  `chat.on_empty` muestra/oculta las sugerencias `ChatDock.QUICK_PROMPTS` (una columna), `inputBox[focus=true]`.
+  `_escape_tags` escapa «<» fuera del código antes del Markdown (un «<clave>» se comía el resto de la respuesta). Configuración: `_row_button`.
+  Recargar el complemento en caliente cerró QGIS una vez (al descargar la versión vieja): para instalar, reemplazar la
+  carpeta y reiniciar QGIS.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
