@@ -109,6 +109,8 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `source_rules.load_intent` sin clave usa la carta más reciente (todas sólo con `_ALL`: «de todas las cartas», «las cartas
   descargadas»…); si el nombre es una capa del proyecto, no es INEGI. Descargas: 4 intentos con espera 2-4-8 s.
   `conexiones_ml.py` (52, incluye reintentos).
+- **2.24.3**: `source_tools.load_layers` mete las capas de INEGI sueltas arriba de la lista (`root.insertLayer`), sin grupos
+  (pedido del usuario); duplicado = mismo nombre y misma fuente. SGM y clima siguen con su grupo.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

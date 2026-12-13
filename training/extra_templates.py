@@ -1317,7 +1317,7 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         act(conv, say(msg0),
             [{"tool": "load_inegi_layers", "args": args}])
         names = ["%s %s" % (label, c) for c in codes]
-        msg = "Cargué %d capa(s) en el grupo «INEGI»: %s." % (len(names), ", ".join("«%s»" % n for n in names))
+        msg = "Cargué %d capa(s) de INEGI: %s." % (len(names), ", ".join("«%s»" % n for n in names))
         conv.results(("load_inegi_layers", True, {"message": msg, "layers": ["L%d" % i for i in range(len(names))]}))
         conv.assistant("answer", say(msg + " Cada una lleva el nombre de su carta y un campo «carta»."))
         return conv
@@ -1880,7 +1880,7 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         for code, msg in errors:
             parts.append("%s: %s" % (code, say(msg)))
         if loaded:
-            parts.append(say("Las capas quedaron en el grupo «INEGI» del mapa."))
+            parts.append(say("Las capas quedaron directo en la lista de capas, sin grupos."))
         if res:
             parts.append(say("En cada carpeta está LEEME_Owen.txt con la liga de descarga y la lista de capas."))
         return " ".join(parts)
@@ -2028,8 +2028,8 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         for s_ in steps:
             a = s_["args"]
             msg = {"download_inegi_charts": "Descargué %s." % ", ".join(a.get("codes", [])),
-                   "load_inegi_layers": "Cargué «%s %s» en el grupo «INEGI › %s»." % (
-                       label, ", ".join(a.get("codes", [])), label),
+                   "load_inegi_layers": "Cargué 1 capa(s) de INEGI: «%s %s»." % (
+                       label, ", ".join(a.get("codes", []))),
                    "download_sgm_charts": "Bajé y vectoricé %s (contactos con etiquetas apagadas)." % ", ".join(
                        a.get("codes", [])),
                    "download_smn_data": "Descargué los datos de la estación %s." % ", ".join(a.get("stations", [])),

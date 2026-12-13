@@ -161,7 +161,7 @@ def download_charts(codes, root, qtools=None, notify=None, cancelled=None):
 
 
 def load_layers(items, add_field=True):
-    """Agrega al mapa las capas de las cartas: grupo «INEGI › <tema>» y cada capa con el nombre de su carta
+    """Agrega al mapa las capas de las cartas, sueltas arriba de la lista (sin grupos), cada una con el nombre de su carta
     («Curvas de nivel H13A11») y un campo virtual «carta» para distinguirlas aunque después se unan."""
     from qgis.core import QgsField, QgsProject, QgsVectorLayer
     from ..core import inegi
@@ -173,12 +173,13 @@ def load_layers(items, add_field=True):
         string_type = QVariant.String
     proj = QgsProject.instance()
     root = proj.layerTreeRoot()
-    group = root.findGroup("INEGI") or root.insertGroup(0, "INEGI")
     loaded, bad = [], []
+    pos = 0
     for it in items:
         name = inegi.layer_name(it, items)
-        sub = group.findGroup(it["label"]) or group.addGroup(it["label"])
-        old = [l for l in sub.findLayers() if l.name() == name]
+        # directo en la lista de capas, sin grupos (pedido del usuario); arriba, en el orden pedido
+        old = [l for l in root.findLayers() if l.name() == name and l.layer() is not None and
+               os.path.normcase(l.layer().source().split("|")[0]) == os.path.normcase(it["shp"])]
         if old:                                   # ya estaba cargada: no se duplica
             loaded.append((old[0].layerId(), name, False))
             continue
@@ -192,7 +193,8 @@ def load_layers(items, add_field=True):
             except Exception:  # noqa: BLE001 - el campo es una ayuda, no debe impedir cargar la capa
                 pass
         proj.addMapLayer(lyr, False)
-        sub.addLayer(lyr)
+        root.insertLayer(pos, lyr)
+        pos += 1
         loaded.append((lyr.id(), name, True))
     return loaded, bad
 
@@ -574,7 +576,7 @@ def register(qtools):
               "Carga al mapa capas de las cartas de INEGI YA DESCARGADAS: un tema (curvas de nivel, corrientes de "
               "agua/ríos, caminos, vialidades, localidades, cuerpos de agua, escuelas…) de todas las cartas o de "
               "las claves indicadas. Cada capa lleva el nombre de su carta («Curvas de nivel H13A11»), un campo "
-              "«carta» y va en el grupo «INEGI › <tema>». No descarga nada.",
+              "«carta» y va directo en la lista de capas, sin grupos. No descarga nada.",
               [Param("what", "string", "qué cargar: tema(s), p. ej. «curvas de nivel» o «ríos y caminos»; "
                                        "«todo» = todas las capas"),
                Param("codes", "array", "claves de las cartas (si no, todas las descargadas)", required=False)],
@@ -607,7 +609,7 @@ def register(qtools):
             if it["label"] not in labels:
                 labels.append(it["label"])
         names = [n for _lid, n, _f in loaded]
-        msg = "Cargué %d capa(s) en el grupo «INEGI»: %s." % (len(names), ", ".join("«%s»" % n for n in names))
+        msg = "Cargué %d capa(s) de INEGI: %s." % (len(names), ", ".join("«%s»" % n for n in names))
         if len(new) < len(loaded):
             msg += " %d ya estaban en el mapa." % (len(loaded) - len(new))
         if missing:
