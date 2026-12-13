@@ -1604,6 +1604,92 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", short)
         return conv
 
+    CLIMA_EX = [("(A)Ca(w0)(e)w''", "Semicálido subhúmedo (el más seco de los subhúmedos), con lluvias en verano, "
+                 "verano cálido, extremoso, con canícula"),
+                ("BS1(h')hw(e)w''", "Semiseco cálido, con lluvias en verano, extremoso, con canícula"),
+                ("Aw1(w)(i')w''", "Cálido subhúmedo (de humedad media), con lluvias en verano, con poca oscilación, "
+                 "con canícula"),
+                ("C(w2)(w)b(i')g", "Templado subhúmedo (el más húmedo de los subhúmedos), con lluvias en verano, "
+                 "verano fresco largo, con poca oscilación, marcha tipo Ganges"),
+                ("BW(h')hw(e)", "Muy seco cálido, con lluvias en verano, extremoso")]
+
+    def t_climate(rng):
+        """Climogramas (make_climograph) y clima de Köppen-García (classify_climate)."""
+        from course_templates import _pick_lang
+        kind = rng.choice(["graph", "graph", "graph", "explain", "explain", "area", "area"])
+        proj = Project(rng, kinds=rng.choice([["municipios", "rios"], ["cuenca", "rios"], ["estados"], ["cuenca"]]))
+        conv = Conv(proj, "course_climate", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        proj.smn = "Estaciones del SMN: catálogo descargado" if rng.random() < 0.6 else ""
+        root = rng.choice(["C:\\Users\\ana\\Downloads", "D:\\Descargas"])
+
+        def say(text):
+            return text if lang == "es" else i18n.translate_text(text, lang)
+        codes = sorted(rng.sample(SMN_CODES, rng.randint(1, 2 if kind == "graph" else 1)), key=int)
+        sep = {"es": " y ", "en": " and ", "pt": " e ", "fr": " et "}[lang]
+        cl = sep.join(codes)
+        formula, name = rng.choice(CLIMA_EX)
+        if kind == "graph":
+            clasico = rng.random() < 0.3
+            q = {"es": ["haz el climograma%s de la estación %s" % (" clásico" if clasico else "", cl),
+                        "hazme el climograma%s de %s" % (" clásico" if clasico else "", cl),
+                        "quiero el diagrama ombrotérmico de la estación %s" % cl],
+                 "en": ["make the%s climograph of station %s" % (" classic" if clasico else "", cl)],
+                 "pt": ["faça o climograma%s da estação %s" % (" clássico" if clasico else "", cl)],
+                 "fr": ["fais le climogramme%s de la station %s" % (" classique" if clasico else "", cl)]}[lang]
+            if lang == "es" and "ombrotérmico" in q[-1] and clasico:
+                q = q[:2]
+            ask = rng.choice(q)
+            conv.user(vary(ask, rng) if lang == "es" else ask)
+            args = {"stations": codes}
+            if clasico:
+                args["style"] = "clasico"
+            msg = ("Hago el climograma de la estación %s con sus normales del SMN." % codes[0]) if len(codes) == 1 \
+                else "Hago el climograma de %d estaciones (%s) con sus normales del SMN." % (len(codes), ", ".join(codes))
+            act(conv, say(msg), [{"tool": "make_climograph", "args": args}])
+            lines = ["Hice %d climograma(s) (%s):" % (len(codes), "estilo clásico" if clasico else
+                                                       "estilo Gaussen, P = 2T"), ""]
+            for c in codes:
+                lines += ["- **%s** — ESTACION %s: clima **%s** (normales 1991-2020)" % (c, c, formula),
+                          "  - Imagen: %s\\SMN_Estaciones\\%s\\climograma_%s_1991_2020.png" % (root, c, c)]
+            res = "\n".join(lines)
+            conv.results(("make_climograph", True, {"message": res}))
+            conv.assistant("answer", say(res))
+            return conv
+        if kind == "explain":
+            q = {"es": ["explícame el clima de la estación %s paso a paso" % cl, "¿qué clima tiene la estación %s?" % cl,
+                        "clasifica el clima de la estación %s con Köppen García" % cl],
+                 "en": ["what climate does station %s have?" % cl, "explain the climate of station %s step by step" % cl],
+                 "pt": ["qual é o clima da estação %s?" % cl], "fr": ["quel est le climat de la station %s ?" % cl]}[lang]
+            ask = rng.choice(q)
+            conv.user(vary(ask, rng) if lang == "es" else ask)
+            act(conv, say("Clasifico el clima de la estación %s con Köppen-García y te explico cada paso." % codes[0]),
+                [{"tool": "classify_climate", "args": {"stations": codes}}])
+            res = ("Clima de la estación %s — ESTACION %s (normales 1991-2020)\n\n**1. Datos de la estación.** …\n\n"
+                   "**Resultado: %s — %s.**" % (codes[0], codes[0], formula, name))
+            conv.results(("classify_climate", True, {"message": res, "formula": formula, "name": name}))
+            conv.assistant("answer", "%s — %s." % (formula, name))
+            return conv
+        polys = [l for l in proj.vector() if l.geometry in ("MultiPolygon", "Polygon")] or proj.vector()
+        lyr = rng.choice(polys)
+        q = {"es": ["clasifica el clima de las estaciones que caen en %s" % lyr.name.lower()],
+             "en": ["classify the climate of the stations inside %s" % lyr.name.lower()],
+             "pt": ["classifique o clima das estações que caem em %s" % lyr.name.lower()],
+             "fr": ["classe le climat des stations qui tombent dans %s" % lyr.name.lower()]}[lang]
+        ask = rng.choice(q)
+        conv.user(vary(ask, rng) if lang == "es" else ask)
+        act(conv, say("Clasifico con Köppen-García el clima de esas estaciones."),
+            [{"tool": "classify_climate", "args": {"area": lyr.id}}])
+        n = rng.randint(3, 30)
+        res = ("Clasifiqué %d estación(es) de «%s» con Köppen-García (normales 1991-2020):\n\n- …\n\nPor grupo: "
+               "(A)C %d, BS1 %d.\nAgregué la capa «Climas Köppen-García (normales 1991-2020)», coloreada por grupo "
+               "y con la fórmula como etiqueta." % (n, lyr.name, n // 2, n - n // 2))
+        conv.results(("classify_climate", True, {"message": res, "layers": ["climas"]}))
+        conv.assistant("answer", say("Clasifiqué %d estación(es) con Köppen-García (normales %s):" % (n, "1991-2020"))
+                       + " " + say("Por grupo: %s." % ("(A)C %d, BS1 %d" % (n // 2, n - n // 2))))
+        return conv
+
     def _inegi_short(res, errors, root, loaded, say):
         """Respuesta breve del modelo (el resumen completo ya se ve en el paso): qué bajó, dónde y las fichas."""
         parts = []
@@ -1659,6 +1745,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 9), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

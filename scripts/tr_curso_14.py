@@ -1,0 +1,20 @@
+# Traducciones (en, pt, fr) de 2.21.0: climogramas y clasificación de Köppen-García.
+T = [
+("Hago el climograma de la estación %s con sus normales del SMN.", "I'm making the climograph of station %s with its SMN normals.", "Faço o climograma da estação %s com as normais do SMN.", "Je fais le climogramme de la station %s avec ses normales du SMN."),
+("Hago el climograma de %d estaciones (%s) con sus normales del SMN.", "I'm making the climographs of %d stations (%s) with their SMN normals.", "Faço os climogramas de %d estações (%s) com as normais do SMN.", "Je fais les climogrammes de %d stations (%s) avec leurs normales du SMN."),
+("Hago el climograma de esas estaciones con sus normales del SMN.", "I'm making the climographs of those stations with their SMN normals.", "Faço os climogramas dessas estações com as normais do SMN.", "Je fais les climogrammes de ces stations avec leurs normales du SMN."),
+("Clasifico el clima de la estación %s con Köppen-García y te explico cada paso.", "I'm classifying the climate of station %s with Köppen-García and explaining each step (in Spanish).", "Classifico o clima da estação %s com Köppen-García e explico cada passo (em espanhol).", "Je classe le climat de la station %s avec Köppen-García et j'explique chaque étape (en espagnol)."),
+("Clasifico con Köppen-García el clima de esas estaciones.", "I'm classifying the climate of those stations with Köppen-García.", "Classifico com Köppen-García o clima dessas estações.", "Je classe le climat de ces stations avec Köppen-García."),
+("Hice %d climograma(s) (%s):", "I made %d climograph(s) (%s):", "Fiz %d climograma(s) (%s):", "J'ai fait %d climogramme(s) (%s) :"),
+("estilo Gaussen, P = 2T", "Gaussen style, P = 2T", "estilo Gaussen, P = 2T", "style Gaussen, P = 2T"),
+("estilo clásico", "classic style", "estilo clássico", "style classique"),
+("Imagen: %s", "Image: %s", "Imagem: %s", "Image : %s"),
+("Junto a cada imagen dejé el CSV con las normales mensuales y la explicación del clima. Pídeme «explícame el clima de la estación %s» para verla aquí.", "Next to each image I left the CSV with the monthly normals and the climate explanation. Ask me “explain the climate of station %s” to see it here.", "Junto a cada imagem deixei o CSV com as normais mensais e a explicação do clima. Peça “explique o clima da estação %s” para vê-la aqui.", "À côté de chaque image j'ai laissé le CSV des normales mensuelles et l'explication du climat. Demande-moi « explique le climat de la station %s » pour la voir ici."),
+("Clasifiqué %d estación(es) con Köppen-García (normales %s):", "I classified %d station(s) with Köppen-García (normals %s):", "Classifiquei %d estação(ões) com Köppen-García (normais %s):", "J'ai classé %d station(s) avec Köppen-García (normales %s) :"),
+("Por grupo: %s.", "By group: %s.", "Por grupo: %s.", "Par groupe : %s."),
+("La estación %s no tiene normales climatológicas en el SMN.", "Station %s has no climate normals in the SMN.", "A estação %s não tem normais climatológicas no SMN.", "La station %s n'a pas de normales climatologiques au SMN."),
+("Sus normales no traen temperatura media y precipitación (sólo otras variables).", "Its normals lack mean temperature and precipitation (only other variables).", "As normais não trazem temperatura média e precipitação (só outras variáveis).", "Ses normales n'ont ni température moyenne ni précipitations (seulement d'autres variables)."),
+("Haz el climograma de la estación 28001", "Make the climograph of station 28001", "Faça o climograma da estação 28001", "Fais le climogramme de la station 28001"),
+("Explícame el clima de la estación 28001 paso a paso", "Explain the climate of station 28001 step by step", "Explique o clima da estação 28001 passo a passo", "Explique le climat de la station 28001 étape par étape"),
+("Clasifica el clima de las estaciones que caen en la capa activa", "Classify the climate of the stations inside the active layer", "Classifique o clima das estações que caem na camada ativa", "Classe le climat des stations qui tombent dans la couche active"),
+]

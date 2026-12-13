@@ -12,7 +12,9 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `PYTHONPATH=. python3 pruebas/inegi_t.py` | Descargador de INEGI sin Internet (claves, elección del SHP más reciente, carpeta con la clave, LEEME, ZIP seguro) y sus reglas. | 52/52 |
 | `python3 pruebas/descargas_ml.py` | «descarga las cartas …» en es/en/pt/fr por el camino completo (traducción + reglas). | 42/42 |
 | `PYTHONPATH=. python3 pruebas/smn_t.py` | Fuente SMN sin Internet: claves de estación, tipos de datos, estados, catálogo KMZ, CSV de diarios, LEEME. | 18/18 |
-| `python3 pruebas/smn_ml.py` | Estaciones del SMN en es/en/pt/fr por el camino completo; no confunde «estaciones de bomberos». | 40/40 |
+| `python3 pruebas/smn_ml.py` | Estaciones del SMN en es/en/pt/fr por el camino completo; no confunde «estaciones de bomberos». | 41/41 |
+| `PYTHONPATH=. python3 pruebas/clima_t.py` | Köppen-García: reproduce las 17 fórmulas publicadas de Bahía de Banderas y la estación 28001 real. | 28/28 |
+| `python3 pruebas/clima_ml.py` | Climogramas y clima en es/en/pt/fr; «capa activa» no es «estaciones activas». | 25/25 |
 | `python3 pruebas/cov_ml.py` | Las mismas tareas en en/pt/fr (`bateria_ml.py`). Revisa que la traducción y las reglas lleguen a la herramienta esperada. | OK 237, BAD 0 |
 | `PYTHONPATH=. python3 pruebas/ml_t.py` | Batería multilingüe más antigua, de 84 casos de reglas generales. | OK 83, BAD 1 (`add_world_map` estados, conocido) |
 | `python3 pruebas/plugin_ml.py` | «Desde el complemento X, carga Y» en es/en/pt/fr con el menú de Índices INEGI simulado: cada frase debe llegar a `run_app_action` con la opción correcta. | 11/11 (2.15.3) |

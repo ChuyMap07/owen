@@ -6369,6 +6369,100 @@
   "params": []
  },
  {
+  "name": "make_climograph",
+  "description": "Hace el climograma de estaciones del SMN con sus normales (las baja si faltan): barras de precipitación y línea de temperatura media; estilo «gaussen» (P = 2T, sombrea los meses secos) o «clasico» (escalas libres, con máximas y mínimas). Guarda un PNG listo para un layout, el CSV mensual y la explicación del clima de Köppen-García en la carpeta de la estación.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "stations",
+    "type": "array",
+    "description": "claves de estación, p. ej. [\"28001\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "polígono o «seleccionadas» (estaciones seleccionadas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "«gaussen» (por omisión) o «clasico»",
+    "required": false,
+    "default": "gaussen",
+    "enum": null
+   },
+   {
+    "name": "period",
+    "type": "string",
+    "description": "normales: 1991-2020 (por omisión, la más reciente), 1981-2010…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "open",
+    "type": "boolean",
+    "description": "abrir la imagen al terminar",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "classify_climate",
+  "description": "Clasifica el clima con el sistema de Köppen modificado por Enriqueta García a partir de las normales del SMN (las baja si faltan). Una estación: fórmula y explicación paso a paso con sus números (régimen de lluvias, límite de los secos, grupo térmico, P/T, lluvia invernal, oscilación, Ganges, canícula). Varias (por clave, seleccionadas o las que caen en un polígono): capa de puntos con el clima de cada una.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "stations",
+    "type": "array",
+    "description": "claves de estación",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "polígono o «seleccionadas»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "explain",
+    "type": "boolean",
+    "description": "explicar paso a paso (una estación)",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "period",
+    "type": "string",
+    "description": "normales 1991-2020 (por omisión), 1981-2010…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "situacion",
+    "type": "string",
+    "description": "sólo «operando» (con área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "describe_tools",
   "description": "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
   "risk": "read",

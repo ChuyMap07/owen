@@ -37,6 +37,7 @@ CASES = [
 ("fr","quelles stations climatologiques tombent dans la cuenca ?",AR,{"area":"cuenca"}),
 ("es","¿qué estaciones del SMN tengo descargadas?",LI,{}),
 ("es","¿qué estaciones caen en la cuenca?",AR,{"area":"cuenca"}),
+("es","descarga los datos de las estaciones que caen en la capa activa",DA,{"area":"capa activa"}),
 ("es","muestra las estaciones",SH,{}),
 ("en","which SMN stations have I downloaded?",LI,{}),
 ]

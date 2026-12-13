@@ -689,8 +689,9 @@ def _download_phrase(text, context=None):
     from . import source_rules as sr
     from ..core import inegi
     n = normalize(text).replace("’", "'")
+    from .climate_rules import to_spanish_phrase as climate_phrase
     from .smn_rules import to_spanish_phrase
-    smn_phrase = to_spanish_phrase(text, context)
+    smn_phrase = climate_phrase(text, context) or to_spanish_phrase(text, context)
     if smn_phrase:
         return smn_phrase
     if sr._LIST.search(n):

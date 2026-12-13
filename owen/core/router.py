@@ -67,7 +67,7 @@ CATEGORIES = {
     "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
                 "inegi_charts_for_area"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
-              "list_smn_downloads"],
+              "list_smn_downloads", "make_climograph", "classify_climate"],
     "codigo": ["run_pyqgis"],
 }
 
@@ -187,7 +187,9 @@ KEYWORDS_I18N = {
                 "a carta h", "la carta h", "indice de cartas", "chart index"],
     "clima": ["estacion", "estaciones", "smn", "conagua", "climatologic", "weather station", "climate station",
               "estacao", "estacoes", "stations climatolog", "station meteo", "normales climatologicas",
-              "datos diarios", "estaciones meteorologicas", "station", "stations"],
+              "datos diarios", "estaciones meteorologicas", "station", "stations", "climograma", "climogram",
+              "climograph", "ombrotermico", "koppen", "garcia", "clima de la estacion", "climate of station",
+              "climogramme", "climat de la station"],
     "notas": ["recuerda que", "recuerdalo", "anota que", "toma nota", "tus notas", "mis notas", "olvida la nota",
               "que recuerdas", "remember that", "your notes", "my notes", "forget the note", "what do you remember",
               "lembre que", "lembre-se", "anote que", "suas notas", "esqueca a nota", "souviens-toi", "rappelle-toi",

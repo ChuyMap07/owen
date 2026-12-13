@@ -1,0 +1,97 @@
+"""Reglas de climogramas y clasificación de Köppen-García (es/en/pt/fr; normalize quita acentos):
+
+- «haz el climograma de la estación 28001», «climograma tipo clásico de 28001 y 28041» → make_climograph
+- «¿qué clima tiene la estación 28001?», «explícame el clima de 28001 paso a paso»       → classify_climate
+- «clasifica el clima de las estaciones que caen en la cuenca / seleccionadas»          → classify_climate(area)
+"""
+
+import re
+
+from ..core import smn
+
+_GRAPH = re.compile(r"\b(?:climogram\w*|climatogram\w*|climograph\w*|diagramas? ombrotermic\w*|"
+                    r"diagrammes? ombrothermiques?|climate (?:diagram|graph|chart)s?|grafic[ao]s? (?:de )?clim\w*)\b")
+_CLASS = re.compile(r"\b(?:koppen|garcia|formula climatica|tipo de clima|clasific\w* (?:el |del |de )?clim\w*|"
+                    r"clasificacion climatica|que clima|cual es el clima|el clima de|clima de la|clima de las|"
+                    r"climate classification|classify the climate|what climate|climate of|climate type|"
+                    r"classifi\w* o clima|qual (?:e )?o clima|o clima d|classe\w* le climat|classifi\w* le climat|"
+                    r"quel (?:est le )?climat|le climat d|explica\w* (?:el )?clima|explain the climate)\b")
+_EXPLAIN = re.compile(r"\b(?:explica\w*|paso a paso|como se (?:calcula|obtiene|hace)|ensena\w*|explain\w*|"
+                      r"step by step|how (?:is it|it is) calculated|passo a passo|expliqu\w*|etape par etape)\b")
+_CLASSIC = re.compile(r"\b(?:clasico|classic\w*|classique|simple|con maximas|with max\w*)\b")
+_SELECTED = re.compile(r"\b(?:seleccionad\w*|selected|selecionad\w*|selectionnee?s?)\b")
+_AREA = re.compile(r"\b(?:caen?|caigan|cubren?|dentro|fall\w*|inside|within|caem|tombent)\b|\b(?:de|en|of|in|da|"
+                   r"do|na|no|dans|du) (?:el |la |mi |ese |este |esa |esta |the |this |that |ce |cette )?"
+                   r"(?:poligono|polygon|area de estudio|study area|area|zona|zone|cuenca|municipio)\b")
+_OPER = re.compile(r"\b(?:operando|activas?|operating|active|ativas?|en service)\b")
+
+
+def _period(n):
+    for key, words in (("1991-2020", ("1991", "9120")), ("1981-2010", ("1981", "8110")),
+                       ("1971-2000", ("1971", "7100")), ("1961-1990", ("1961", "6190"))):
+        if any(w in n for w in words):
+            return key
+    return None
+
+
+def climate_intent(text, n, context=None):
+    graph = bool(_GRAPH.search(n))
+    klass = bool(_CLASS.search(n)) and not graph
+    if not (graph or klass):
+        return None
+    codes = smn.stations_in(text)
+    args = {}
+    if codes:
+        args["stations"] = codes
+    elif _SELECTED.search(n):
+        from .smn_rules import stations_layer
+        args["area"] = stations_layer(context)[0] if stations_layer(context)[1] else "seleccionadas"
+    elif _AREA.search(n):
+        from .source_rules import area_layer
+        args["area"] = area_layer(text, context)[0]
+    elif klass and not re.search(r"\b(?:estacion\w*|stations?|estac\w*)\b", n):
+        return None                       # «¿qué clima hace hoy?»: no es de estaciones del SMN
+    else:
+        return None
+    per = _period(n)
+    if per:
+        args["period"] = per
+    if graph:
+        if _CLASSIC.search(n):
+            args["style"] = "clasico"
+        what = ("de la estación %s" % codes[0]) if len(codes) == 1 else (
+            ("de %d estaciones (%s)" % (len(codes), ", ".join(codes))) if codes else "de esas estaciones")
+        return "plan", {"message": "Hago el climograma %s con sus normales del SMN." % what,
+                        "steps": [{"tool": "make_climograph", "args": args}]}
+    if not codes and _OPER.search(re.sub(r"\b(?:capa|layer|camada|couche) ac?tiv\w*", " ", n)):
+        args["situacion"] = "operando"
+    msg = ("Clasifico el clima de la estación %s con Köppen-García y te explico cada paso." % codes[0]) \
+        if len(codes) == 1 else "Clasifico con Köppen-García el clima de esas estaciones."
+    return "plan", {"message": msg, "steps": [{"tool": "classify_climate", "args": args}]}
+
+
+def to_spanish_phrase(text, context=None):
+    from ..core.text import normalize
+    n = normalize(text).replace("’", "'")
+    found = climate_intent(text, n, context)
+    if not found:
+        return None
+    step = found[1]["steps"][0]
+    args = step["args"]
+    where = ""
+    if args.get("stations"):
+        where = "de la estacion " + " y ".join(args["stations"]) if len(args["stations"]) == 1 else \
+            "de las estaciones " + " y ".join(args["stations"])
+    elif args.get("area"):
+        if _SELECTED.search(n):
+            where = "de las estaciones seleccionadas"
+        else:
+            from .source_rules import area_layer
+            _id, name = area_layer(text, context)
+            where = "de las estaciones que caen en %s" % (("«%s»" % name) if name else "este poligono")
+    per = (" normales " + args["period"]) if args.get("period") else ""
+    if step["tool"] == "make_climograph":
+        return ("haz el climograma%s %s%s" % (" clasico" if args.get("style") == "clasico" else "", where, per)).strip()
+    sit = " operando" if args.get("situacion") else ""
+    return ("clasifica el clima %s%s%s" % (where.replace("estaciones que", "estaciones%s que" % sit), per,
+                                          " paso a paso" if _EXPLAIN.search(n) else "")).strip()

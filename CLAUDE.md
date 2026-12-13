@@ -49,6 +49,13 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `providers/smn_rules.py`, página SMN en `ui/sources_dialog.py` (logo `resources/sources/smn.png`, blanco, del KMZ),
   plantilla `t_smn` (course_smn). Pruebas `pruebas/smn_t.py` y `pruebas/smn_ml.py`. El usuario también tiene una copia
   manual en `C:\Users\jesus\Documents\SMN_Estaciones` (semana 50-2026).
+- **2.21.0 Clima**: `core/climate.py` (lee normales del SMN; `classify` = Köppen-García con pasos explicados y nota de caso
+  de frontera; criterios García 1964/2004 + INEGI 2021; formato INEGI p. ej. «(A)Ca(w0)(x')(e)w''»), `tools/climate_tools.py`
+  (make_climograph con QPainter, estilos gaussen/clasico; classify_climate → explicación o capa GPKG
+  `SMN_Estaciones/climas_koppen_garcia.gpkg`), `providers/climate_rules.py`, plantilla `t_climate`. Pruebas
+  `pruebas/clima_t.py` (17 estaciones de Bahía de Banderas, Velázquez-Ruiz et al. 2012, + 28001 real) y `pruebas/clima_ml.py`.
+  Plan acordado con el usuario: 1) climogramas, 2) García con explicación (hechos), 3) mapas (isoyetas/isotermas con
+  corrección por altitud, mapa de climas) — pendiente.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

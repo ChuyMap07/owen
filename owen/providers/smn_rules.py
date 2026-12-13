@@ -76,6 +76,7 @@ def area_of(text, context):
 
 
 def _situacion(n):
+    n = re.sub(r"\b(?:capa|layer|camada|couche) ac?tiv\w*", " ", n)      # «la capa activa» no es «activas»
     if _SUSP.search(n):
         return "suspendida"
     if _OPER.search(n):
