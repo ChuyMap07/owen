@@ -81,6 +81,12 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `folder` y `labels` (los contactos llegan con etiquetas configuradas pero APAGADAS, pedido del usuario).
   Pruebas `pruebas/sgm_t.py` (sin Internet) y `pruebas/sgm_ml.py`. Probado en su QGIS: G14-C67 (2 min 15 s, 220
   polígonos, error 0.4 m) y G14-A61.
+- **2.23.1 estética de Fuentes de datos** (idea de las «logo tiles» de TerraLab, código propio): `ui/logo_tile.py`
+  (`logo_card(key, w, h, ratio)`: tarjeta clara redondeada, SVG como vector o PNG recortado a su tinta, dibujada con
+  devicePixelRatio — la pantalla del usuario está al 150 %, por eso antes se veía borroso). Logos: `inegi.svg`,
+  `smn.svg` (símbolo + «SMN» trazados con potrace del banner, color #235B4E, sin escudo ni CONAGUA), `sgm.png` (sólo el
+  logotipo SGM, renderizado a 14× de la carta en PDF). `ui/sources_dialog.py`: `_head` (tarjeta 130×52 + título 17 px),
+  menú lateral con logo 64×30 y selección en tinte, `CARD_QSS`/`DIALOG_QSS` (radio 12/8, botón `owenPrimary`).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

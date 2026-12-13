@@ -17,8 +17,29 @@ from ..core import settings
 from ..core.i18n import tr
 
 TEAL = "#0d9488"
+MUTED = "rgba(128,128,128,0.95)"
+CARD_QSS = ("#%s { border: 1px solid rgba(128,128,128,0.22); border-radius: 12px; "
+            "background: rgba(128,128,128,0.06); }")
+DIALOG_QSS = (
+    "QPushButton { border: 1px solid rgba(128,128,128,0.30); border-radius: 8px; padding: 5px 12px; "
+    "background: rgba(128,128,128,0.10); min-height: 20px; }"
+    "QPushButton:hover { background: rgba(128,128,128,0.18); }"
+    "QPushButton:pressed { background: rgba(128,128,128,0.26); }"
+    "QPushButton:disabled { color: rgba(128,128,128,0.7); }"
+    "QPushButton#owenPrimary { background: %s; color: white; border: 1px solid %s; font-weight: 600; }"
+    "QPushButton#owenPrimary:hover { background: #0f766e; }"
+    "QLineEdit, QComboBox { border: 1px solid rgba(128,128,128,0.35); border-radius: 8px; padding: 5px 8px; "
+    "min-height: 20px; }"
+    "QLineEdit:focus { border: 1px solid %s; }"
+    "QProgressBar { border: none; border-radius: 3px; background: rgba(128,128,128,0.20); max-height: 6px; "
+    "text-align: center; color: transparent; }"
+    "QProgressBar::chunk { border-radius: 3px; background: %s; }"
+    "QTextBrowser { border: 1px solid rgba(128,128,128,0.22); border-radius: 12px; padding: 6px; "
+    "background: rgba(128,128,128,0.05); }"
+    "QCheckBox { spacing: 6px; }"
+) % ("#0d9488", "#0d9488", "#0d9488", "#0d9488")
 SOURCES = [
-    {"key": "inegi", "name": "INEGI", "tag": "México · cartografía oficial"},
+    {"key": "inegi", "name": "INEGI", "tag": "Cartografía oficial"},
     {"key": "smn", "name": "SMN · CONAGUA", "tag": "Estaciones climatológicas"},
     {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
 ]
@@ -31,27 +52,39 @@ def _no_frame():
 LOGOS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "sources")
 
 
-def _logo(key, text, height=34, background="white"):
-    """Logo original de la fuente sobre una tarjeta (blanca para INEGI; verde oscuro para el SMN, cuyo logo es
-    blanco); si no hay archivo, una insignia con el nombre."""
-    from qgis.PyQt.QtGui import QIcon, QPixmap
-    path = os.path.join(LOGOS, key + ".svg")
-    pix = None
-    if os.path.isfile(path):
-        pix = QIcon(path).pixmap(int(height * 82 / 28.0), height)
-    elif os.path.isfile(os.path.join(LOGOS, key + ".png")):
-        pix = QPixmap(os.path.join(LOGOS, key + ".png"))
-        pix = pix.scaledToHeight(height, Qt.TransformationMode.SmoothTransformation)
+def _logo(key, text, height=52, background=None):
+    """Logo de la fuente en una tarjeta clara y redondeada, dibujada a la resolución real de la pantalla
+    (nítida con el escalado de Windows); si no hay archivo, una insignia con el nombre."""
+    from .logo_tile import logo_card, screen_ratio
+    width = int(height * 2.5)
+    pix = logo_card(key, width, height, screen_ratio())
     lab = QLabel()
     lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    if pix is not None and not pix.isNull():
+    lab.setFixedSize(width, height)
+    if pix is not None:
         lab.setPixmap(pix)
-        lab.setStyleSheet("background: %s; border-radius: 10px; padding: 8px 12px;" % background)
+        lab.setStyleSheet("background: transparent;")
     else:
         lab.setText(text)
-        lab.setFixedSize(46, 46)
-        lab.setStyleSheet("background:%s; color:white; border-radius:10px; font-weight:bold; font-size:12px;" % TEAL)
+        lab.setStyleSheet("background:%s; color:white; border-radius:12px; font-weight:600; font-size:13px;" % TEAL)
     return lab
+
+
+def _title(name, subtitle):
+    """Encabezado de la página: nombre grande y descripción en gris."""
+    lab = QLabel("<div style='font-size:17px; font-weight:600'>%s</div>"
+                 "<div style='color:%s; font-size:12px; margin-top:2px'>%s</div>" % (
+                     html.escape(name), MUTED, html.escape(subtitle)))
+    lab.setWordWrap(True)
+    return lab
+
+
+def _head(key, name, subtitle):
+    row = QHBoxLayout()
+    row.setSpacing(14)
+    row.addWidget(_logo(key, name))
+    row.addWidget(_title(name, subtitle), 1)
+    return row
 
 
 def _md_html(text):
@@ -75,7 +108,8 @@ class SourcesDialog(QDialog):
         self._busy = False
         self._stop = False
         self.setWindowTitle(tr("Owen · Fuentes de datos"))
-        self.setMinimumSize(720, 520)
+        self.setMinimumSize(780, 560)
+        self.setStyleSheet(DIALOG_QSS)
         self._build()
 
     # ---------------------------------------------------------------- UI
@@ -97,17 +131,24 @@ class SourcesDialog(QDialog):
         sv.addSpacing(6)
         self.nav = QListWidget()
         self.nav.setFrameShape(_no_frame())
-        self.nav.setFixedWidth(190)
-        self.nav.setStyleSheet("QListWidget { background: transparent; border: none; font-size: 13px; outline: 0; }"
-                               "QListWidget::item { padding: 8px 4px; border-radius: 6px; }"
-                               "QListWidget::item:selected { background: %s; color: white; }"
-                               "QListWidget::item:hover:!selected { background: palette(midlight); }" % TEAL)
+        self.nav.setFixedWidth(236)
+        self.nav.setSpacing(2)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setStyleSheet("QListWidget { background: transparent; border: none; font-size: 12px; outline: 0; }"
+                               "QListWidget::item { padding: 7px 6px; border-radius: 10px; "
+                               "border: 1px solid transparent; }"
+                               "QListWidget::item:selected { background: rgba(13,148,136,0.18); "
+                               "border: 1px solid rgba(13,148,136,0.55); color: palette(text); }"
+                               "QListWidget::item:hover:!selected { background: rgba(128,128,128,0.12); }")
+        from qgis.PyQt.QtCore import QSize
+        from qgis.PyQt.QtGui import QIcon
+        from .logo_tile import logo_card, screen_ratio
+        self.nav.setIconSize(QSize(64, 30))
         for s in SOURCES:
-            it = QListWidgetItem("  %s\n  %s" % (s["name"], tr(s["tag"])))
-            icon_path = os.path.join(LOGOS, s["key"] + "_icon.png")
-            if os.path.isfile(icon_path):
-                from qgis.PyQt.QtGui import QIcon
-                it.setIcon(QIcon(icon_path))
+            it = QListWidgetItem(" %s\n %s" % (s["name"], tr(s["tag"])))
+            pix = logo_card(s["key"], 64, 30, screen_ratio(), radius=8, inset=0.14)
+            if pix is not None:
+                it.setIcon(QIcon(pix))
             self.nav.addItem(it)
         sv.addWidget(self.nav, 1)
         soon = QLabel(tr("Más fuentes muy pronto."))
@@ -125,20 +166,16 @@ class SourcesDialog(QDialog):
     def _inegi_page(self):
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.setSpacing(10)
-        head = QHBoxLayout()
-        head.addWidget(_logo("inegi", "INEGI"))
-        title = QLabel("<span style='font-size:15px'><b>INEGI</b></span><br><span style='color:gray'>%s</span>"
-                       % html.escape(tr("Instituto Nacional de Estadística y Geografía")))
-        head.addWidget(title, 1)
-        lay.addLayout(head)
+        lay.setContentsMargins(22, 18, 22, 16)
+        lay.setSpacing(12)
+        lay.addLayout(_head("inegi", "INEGI", tr("Instituto Nacional de Estadística y Geografía")))
 
         card = QFrame()
         card.setObjectName("owenSrcCard")
-        card.setStyleSheet("#owenSrcCard { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        card.setStyleSheet(CARD_QSS % "owenSrcCard")
         cl = QVBoxLayout(card)
-        cl.setContentsMargins(14, 12, 14, 12)
+        cl.setContentsMargins(16, 14, 16, 14)
+        cl.setSpacing(8)
         cl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Cartas topográficas 1:50 000 (vectoriales, SHP)"))))
         about = QLabel(tr("La edición más reciente en SHP de cada carta. Llega ya descomprimida a una carpeta con su "
                           "clave y con un LEEME_Owen.txt con las ligas de INEGI."))
@@ -151,6 +188,7 @@ class SourcesDialog(QDialog):
         self.codes.returnPressed.connect(self.download)
         row.addWidget(self.codes, 1)
         self.btn = QPushButton(tr("Descargar"))
+        self.btn.setObjectName("owenPrimary")
         self.btn.setDefault(True)
         self.btn.clicked.connect(self.download)
         row.addWidget(self.btn)
@@ -206,6 +244,7 @@ class SourcesDialog(QDialog):
         self.status.setStyleSheet("color: gray;")
         lay.addWidget(self.status)
         self.out = QTextBrowser()
+        self.out.setPlaceholderText(tr("Aquí verás el resumen de lo que descargues, con ligas a las carpetas y a la fuente."))
         self.out.setOpenLinks(False)
         self.out.anchorClicked.connect(lambda url: self._open(url.toLocalFile() if url.isLocalFile()
                                                                else url.toString()))
@@ -339,19 +378,16 @@ class SourcesDialog(QDialog):
         from qgis.PyQt.QtWidgets import QCheckBox, QComboBox, QGridLayout
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.setSpacing(10)
-        head = QHBoxLayout()
-        head.addWidget(_logo("smn", "SMN", height=26, background="#13322B"))
-        head.addWidget(QLabel("<span style='font-size:15px'><b>SMN · CONAGUA</b></span><br><span style='color:gray'>"
-                              "%s</span>" % html.escape(tr("Servicio Meteorológico Nacional"))), 1)
-        lay.addLayout(head)
+        lay.setContentsMargins(22, 18, 22, 16)
+        lay.setSpacing(12)
+        lay.addLayout(_head("smn", "SMN · CONAGUA", tr("Servicio Meteorológico Nacional")))
 
         cat = QFrame()
         cat.setObjectName("owenSmnCat")
-        cat.setStyleSheet("#owenSmnCat { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        cat.setStyleSheet(CARD_QSS % "owenSmnCat")
         cl = QVBoxLayout(cat)
-        cl.setContentsMargins(14, 12, 14, 12)
+        cl.setContentsMargins(16, 14, 16, 14)
+        cl.setSpacing(8)
         cl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Catálogo de estaciones climatológicas"))))
         self.smn_cat = QLabel()
         self.smn_cat.setWordWrap(True)
@@ -374,9 +410,10 @@ class SourcesDialog(QDialog):
 
         dat = QFrame()
         dat.setObjectName("owenSmnDat")
-        dat.setStyleSheet("#owenSmnDat { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        dat.setStyleSheet(CARD_QSS % "owenSmnDat")
         dl = QVBoxLayout(dat)
-        dl.setContentsMargins(14, 12, 14, 12)
+        dl.setContentsMargins(16, 14, 16, 14)
+        dl.setSpacing(8)
         dl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Datos por estación"))))
         r1 = QHBoxLayout()
         self.smn_codes = QLineEdit()
@@ -384,6 +421,7 @@ class SourcesDialog(QDialog):
         self.smn_codes.returnPressed.connect(self._smn_download)
         r1.addWidget(self.smn_codes, 1)
         self.smn_btn = QPushButton(tr("Descargar"))
+        self.smn_btn.setObjectName("owenPrimary")
         self.smn_btn.clicked.connect(self._smn_download)
         r1.addWidget(self.smn_btn)
         dl.addLayout(r1)
@@ -431,6 +469,7 @@ class SourcesDialog(QDialog):
         self.smn_status.setStyleSheet("color: gray;")
         lay.addWidget(self.smn_status)
         self.smn_out = QTextBrowser()
+        self.smn_out.setPlaceholderText(tr("Aquí verás el resumen de lo que descargues, con ligas a las carpetas y a la fuente."))
         self.smn_out.setOpenLinks(False)
         self.smn_out.anchorClicked.connect(lambda url: self._open(url.toLocalFile() if url.isLocalFile()
                                                                    else url.toString()))
@@ -597,19 +636,16 @@ class SourcesDialog(QDialog):
         from ..core import sgm
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.setSpacing(10)
-        head = QHBoxLayout()
-        head.addWidget(_logo("sgm", "SGM", height=40, background="white"))
-        head.addWidget(QLabel("<span style='font-size:15px'><b>SGM</b></span><br><span style='color:gray'>"
-                              "%s</span>" % html.escape(tr("Servicio Geológico Mexicano"))), 1)
-        lay.addLayout(head)
+        lay.setContentsMargins(22, 18, 22, 16)
+        lay.setSpacing(12)
+        lay.addLayout(_head("sgm", "SGM", tr("Servicio Geológico Mexicano")))
 
         idx = QFrame()
         idx.setObjectName("owenSgmIdx")
-        idx.setStyleSheet("#owenSgmIdx { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        idx.setStyleSheet(CARD_QSS % "owenSgmIdx")
         il = QVBoxLayout(idx)
-        il.setContentsMargins(14, 12, 14, 12)
+        il.setContentsMargins(16, 14, 16, 14)
+        il.setSpacing(8)
         il.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Índice de cartas geológico-mineras"))))
         n50 = sum(1 for r in sgm.index().values() if r["escala"] == 50000)
         info = QLabel(tr("%d cartas 1:50 000 y %d cartas 1:250 000 disponibles en PDF (índice del SGM, %s). "
@@ -631,9 +667,10 @@ class SourcesDialog(QDialog):
 
         dw = QFrame()
         dw.setObjectName("owenSgmDw")
-        dw.setStyleSheet("#owenSgmDw { border: 1px solid rgba(127,127,127,0.35); border-radius: 10px; }")
+        dw.setStyleSheet(CARD_QSS % "owenSgmDw")
         dl = QVBoxLayout(dw)
-        dl.setContentsMargins(14, 12, 14, 12)
+        dl.setContentsMargins(16, 14, 16, 14)
+        dl.setSpacing(8)
         dl.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Descargar y vectorizar"))))
         r1 = QHBoxLayout()
         self.sgm_codes = QLineEdit()
@@ -641,6 +678,7 @@ class SourcesDialog(QDialog):
         self.sgm_codes.returnPressed.connect(self._sgm_download)
         r1.addWidget(self.sgm_codes, 1)
         self.sgm_btn = QPushButton(tr("Descargar"))
+        self.sgm_btn.setObjectName("owenPrimary")
         self.sgm_btn.clicked.connect(self._sgm_download)
         r1.addWidget(self.sgm_btn)
         dl.addLayout(r1)
@@ -688,6 +726,7 @@ class SourcesDialog(QDialog):
         self.sgm_status.setStyleSheet("color: gray;")
         lay.addWidget(self.sgm_status)
         self.sgm_out = QTextBrowser()
+        self.sgm_out.setPlaceholderText(tr("Aquí verás el resumen de lo que descargues, con ligas a las carpetas y a la fuente."))
         self.sgm_out.setOpenLinks(False)
         self.sgm_out.anchorClicked.connect(lambda url: self._open(url.toLocalFile() if url.isLocalFile()
                                                                    else url.toString()))

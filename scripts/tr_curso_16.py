@@ -49,4 +49,6 @@ T = [
 ("Descarga la carta geológica G14-A61", "Download the geological map G14-A61", "Baixe a carta geológica G14-A61", "Télécharge la carte géologique G14-A61"),
 ("Muestra el índice de cartas geológicas", "Show the geological map index", "Mostre o índice de cartas geológicas", "Affiche l'index des cartes géologiques"),
 ("Descarga las cartas geológicas que caen en la capa activa", "Download the geological maps that fall in the active layer", "Baixe as cartas geológicas que caem na camada ativa", "Télécharge les cartes géologiques qui tombent dans la couche active"),
+("Cartografía oficial", "Official mapping", "Cartografia oficial", "Cartographie officielle"),
+("Aquí verás el resumen de lo que descargues, con ligas a las carpetas y a la fuente.", "Here you'll see a summary of what you download, with links to the folders and the source.", "Aqui você verá o resumo do que baixar, com links para as pastas e a fonte.", "Ici tu verras le résumé de ce que tu télécharges, avec des liens vers les dossiers et la source."),
 ]

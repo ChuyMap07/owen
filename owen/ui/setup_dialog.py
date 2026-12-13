@@ -441,6 +441,21 @@ class SetupDialog(QDialog):
 
     # ------------------------------------------------------------------ secciones nuevas
     def _build_sources(self, lv):
+        from qgis.PyQt.QtCore import Qt as _Qt
+        from .logo_tile import logo_card, screen_ratio
+        marks = QHBoxLayout()
+        marks.setSpacing(10)
+        for key in ("inegi", "smn", "sgm"):
+            pix = logo_card(key, 96, 40, screen_ratio(self), radius=10)
+            if pix is not None:
+                tile = QLabel()
+                tile.setPixmap(pix)
+                tile.setFixedSize(96, 40)
+                tile.setAlignment(_Qt.AlignmentFlag.AlignCenter)
+                marks.addWidget(tile)
+        marks.addStretch(1)
+        lv.addLayout(marks)
+        lv.addSpacing(6)
         self.lbl_downloads = QLabel()
         self.lbl_downloads.setWordWrap(True)
         lv.addWidget(self.lbl_downloads)
