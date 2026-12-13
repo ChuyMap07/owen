@@ -13,8 +13,9 @@ import os
 
 from .registry import Param, ToolError
 
-COLORS = {"A": "#d9480f", "A(C)": "#f08c00", "(A)C": "#fab005", "C": "#40c057", "C(E)": "#1c7ed6",
-          "E": "#5f3dc4", "BS1": "#e8b26a", "BS0": "#d4a373", "BW": "#b08968"}
+# como en las cartas de climas de INEGI: húmedos en verdes y azules, secos en amarillos, naranjas y rojos
+COLORS = {"A": "#2b8a3e", "A(C)": "#51cf66", "(A)C": "#a9e34b", "C": "#20c997", "C(E)": "#1c7ed6",
+          "E": "#7048e8", "BS1": "#ffd43b", "BS0": "#ff922b", "BW": "#e03131"}
 
 
 # ---------------------------------------------------------------------------------- normales
@@ -360,13 +361,16 @@ def register(qtools):
                Param("style", "string", "«gaussen» (por omisión) o «clasico»", required=False, default="gaussen"),
                Param("period", "string", "normales: 1991-2020 (por omisión, la más reciente), 1981-2010…",
                      required=False),
-               Param("open", "boolean", "abrir la imagen al terminar", required=False, default=True)],
+               Param("open", "boolean", "abrir la imagen al terminar", required=False, default=True),
+               Param("excel", "boolean", "también en Excel (.xlsx) con la tabla y una gráfica editable",
+                     required=False, default=False)],
               risk="read",
               aliases={"estaciones": "stations", "estacion": "stations", "claves": "stations", "clave": "stations",
                        "codes": "stations", "station": "stations", "estilo": "style", "tipo": "style",
                        "periodo": "period", "normales": "period", "abrir": "open", "poligono": "area",
-                       "polygon": "area", "layer": "area", "capa": "area"})
-    def make_climograph(stations=None, area=None, style="gaussen", period=None, open=True):
+                       "polygon": "area", "layer": "area", "capa": "area", "xlsx": "excel", "hoja": "excel",
+                       "spreadsheet": "excel"})
+    def make_climograph(stations=None, area=None, style="gaussen", period=None, open=True, excel=False):
         from ..core import climate, smn
         from . import background
         root = _root()
@@ -396,24 +400,34 @@ def register(qtools):
                 with io.open(os.path.join(folder, "clima_%s_%s.txt" % (st["CLAVE"], tag)), "w",
                           encoding="utf-8") as fh:
                     fh.write(climate.explanation_text(data["station"], res, data.get("period")).replace("**", ""))
-                done.append((st, png, res, data.get("period")))
+                xlsx = None
+                if excel:
+                    from ..core import climate_excel
+                    if climate_excel.available():
+                        xlsx = climate_excel.write(data, res, os.path.join(folder, "climograma_%s_%s.xlsx" % (
+                            st["CLAVE"], tag)), sty)
+                done.append((st, png, res, data.get("period"), xlsx))
             except (ToolError, climate.ClimateError, smn.SmnError) as exc:
                 errors.append((st["CLAVE"], str(exc)))
         if not done:
             raise ToolError("\n".join("%s: %s" % e for e in errors))
         lines = ["Hice %d climograma(s) (%s):" % (len(done), "estilo Gaussen, P = 2T" if sty == "gaussen"
                                                   else "estilo clásico"), ""]
-        for st, png, res, per_label in done:
+        for st, png, res, per_label, xlsx in done:
             lines.append("- **%s** — %s: clima **%s** (normales %s)" % (st["CLAVE"], st.get("NOMBRE") or "",
                                                                         res["formula"], per_label))
             lines.append("  - Imagen: %s" % png)
+            if xlsx:
+                lines.append("  - Excel: %s" % xlsx)
         for code, msg in errors:
             lines.append("- ✗ **%s**: %s" % (code, msg))
         lines += ["", "Junto a cada imagen dejé el CSV con las normales mensuales y la explicación del clima. "
                       "Pídeme «explícame el clima de la estación %s» para verla aquí." % done[0][0]["CLAVE"]]
+        if excel and not any(d[4] for d in done):
+            lines.append("No pude hacer el Excel: a este QGIS le falta la biblioteca openpyxl (el CSV sí quedó).")
         if open and len(done) == 1:
-            _open(done[0][1])
-        return {"message": "\n".join(lines), "files": [d[1] for d in done]}
+            _open(done[0][4] or done[0][1])
+        return {"message": "\n".join(lines), "files": [d[1] for d in done] + [d[4] for d in done if d[4]]}
 
     @reg.tool("classify_climate",
               "Clasifica el clima con el sistema de Köppen modificado por Enriqueta García a partir de las normales "
@@ -487,3 +501,514 @@ def register(qtools):
         for code, msg in errors:
             lines.append("✗ %s: %s" % (code, msg))
         return {"message": "\n".join(lines), "layers": [lyr.id()], "stations": [r["clave"] for r in rows]}
+
+    @reg.tool("make_climate_maps",
+              "Hace los mapas de clima de un área (polígono): interpola las normales del SMN de las estaciones "
+              "del área y alrededor (temperatura corregida por altitud con un MDE del proyecto, si hay; "
+              "precipitación por IDW) y clasifica cada celda con Köppen-García. Deja rasters (clima, "
+              "temperatura y precipitación anuales), polígonos de climas, isotermas e isoyetas, con estilo, en un "
+              "grupo del mapa, y explica el método.",
+              [Param("area", "string", "capa de polígonos (sus entidades seleccionadas o todas)"),
+               Param("dem", "string", "MDE para corregir la temperatura por altitud (si no, busca uno en el "
+                                     "proyecto)", required=False),
+               Param("cell_size", "number", "tamaño de celda en metros (si no, automático)", required=False),
+               Param("period", "string", "normales 1991-2020 (por omisión), 1981-2010…", required=False)],
+              risk="read",
+              aliases={"poligono": "area", "polygon": "area", "layer": "area", "capa": "area", "mde": "dem",
+                       "elevacion": "dem", "celda": "cell_size", "resolucion": "cell_size", "resolution": "cell_size",
+                       "periodo": "period"})
+    def make_climate_maps(area, dem=None, cell_size=None, period=None):
+        from . import background
+        root = _root()
+        out = make_maps(qtools, root, area, dem, cell_size, _period(period), notify=background._notify,
+                        cancelled=background.cancel_requested)
+        lines = ["Hice los mapas de clima de «%s» con las normales %s de %d estaciones:" % (
+            out["area_name"], out["period"], out["stations"]), ""]
+        for f, km2 in out["summary"][:12]:
+            lines.append("- **%s** — %s: %.0f km²" % (f, __import__("owen.core.climate_raster", fromlist=["describe"])
+                                                    .describe(f), km2))
+        if len(out["summary"]) > 12:
+            lines.append("- … y %d climas más (ver la leyenda)." % (len(out["summary"]) - 12))
+        lines.append("")
+        if out["dem"]:
+            if out["fixed"] == 12:
+                lines.append("Temperatura corregida por altitud con «%s», con el gradiente estándar de −6.5 °C/km: "
+                             "el ajuste con las estaciones no era confiable (%.1f °C/km, r² %.2f)." % (
+                                 out["dem"], out["fit_gamma"], out["r2"]))
+            else:
+                lines.append("Temperatura corregida por altitud con «%s»: gradiente de %.1f °C/km (r² %.2f)%s." % (
+                    out["dem"], out["gamma"], out["r2"],
+                    "; en %d mes(es) usé el estándar de −6.5 °C/km" % out["fixed"] if out["fixed"] else ""))
+        else:
+            lines.append("Sin MDE en el proyecto: la temperatura no se corrigió por altitud. Agrega un MDE y "
+                         "repítelo para un mapa mejor en zonas con relieve.")
+        lines += ["Celdas de %.0f m (manchas pequeñas eliminadas); isotermas cada %s °C e isoyetas cada %s mm." % (out["cell"], out["t_int"],
+                                                                                   out["p_int"]),
+                  "Agregué el grupo «%s» (polígonos de climas, isolíneas y rasters) y dejé todo, con el método y "
+                  "la leyenda, en %s." % (out["group"], out["folder"])]
+        return {"message": "\n".join(lines), "layers": out["layers"], "folder": out["folder"]}
+
+
+# ---------------------------------------------------------------------------------- mapas raster
+MAP_CRS = "EPSG:6372"          # México ITRF2008 / LCC: distancias en metros para interpolar
+
+
+def _slug(text):
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFKD", text or "area")
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"[^A-Za-z0-9]+", "_", t).strip("_")[:40] or "area"
+
+
+def _find_dem(area_ext_6372):
+    """Un MDE del proyecto que cubra el área (por nombre: mde, dem, cem, elevación, srtm, altitud…)."""
+    import re
+    from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRasterLayer
+    best = None
+    for lyr in QgsProject.instance().mapLayers().values():
+        if not isinstance(lyr, QgsRasterLayer) or lyr.bandCount() != 1:
+            continue
+        if not re.search(r"(?i)\b(?:mde|dem|cem|mdt|dtm|srtm|elev\w*|altitud|altura|relieve|terreno|alos|aster)\b",
+                         lyr.name().replace("_", " ")):
+            continue
+        ext = QgsCoordinateTransform(lyr.crs(), QgsCoordinateReferenceSystem(MAP_CRS),
+                                     QgsProject.instance()).transformBoundingBox(lyr.extent())
+        if ext.intersects(area_ext_6372):
+            cover = ext.intersect(area_ext_6372).area() / max(area_ext_6372.area(), 1)
+            if best is None or cover > best[0]:
+                best = (cover, lyr)
+    return best[1] if best else None
+
+
+def _write_tif(path, array, gt, nodata, dtype="Float32"):
+    from osgeo import gdal, osr
+    drv = gdal.GetDriverByName("GTiff")
+    ny, nx = array.shape
+    ds = drv.Create(path, nx, ny, 1, getattr(gdal, "GDT_" + dtype), options=["COMPRESS=DEFLATE", "TILED=YES"])
+    ds.SetGeoTransform(gt)
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(6372)
+    ds.SetProjection(srs.ExportToWkt())
+    band = ds.GetRasterBand(1)
+    band.SetNoDataValue(nodata)
+    band.WriteArray(array)
+    band.FlushCache()
+    ds = None
+    return path
+
+
+def _free_folder(folder):
+    """Quita del proyecto las capas que vienen de esa carpeta (en Windows bloquean los archivos) y la deja lista;
+    si algo sigue bloqueado, usa «carpeta_2», «carpeta_3»…"""
+    import glob
+    from qgis.core import QgsProject
+    proj = QgsProject.instance()
+    norm = os.path.normcase(os.path.abspath(folder))
+    ids = [l.id() for l in proj.mapLayers().values()
+           if os.path.normcase(os.path.abspath(l.source().split("|")[0])).startswith(norm + os.sep)]
+    if ids:
+        proj.removeMapLayers(ids)
+    base, n = folder, 1
+    while True:
+        os.makedirs(folder, exist_ok=True)
+        busy = False
+        for f in glob.glob(os.path.join(folder, "*.tif")) + glob.glob(os.path.join(folder, "*.gpkg")):
+            try:
+                os.remove(f)
+            except OSError:
+                busy = True
+                break
+        if not busy:
+            return folder
+        n += 1
+        folder = "%s_%d" % (base, n)
+
+
+def _sieve(tif, min_cells):
+    from osgeo import gdal
+    ds = gdal.Open(tif, gdal.GA_Update)
+    band = ds.GetRasterBand(1)
+    mask = band.GetMaskBand()
+    gdal.SieveFilter(band, mask, band, min_cells, 8)
+    band.FlushCache()
+    ds = None
+
+
+def _contours(tif, out_gpkg, layer, interval, field):
+    from osgeo import gdal, ogr, osr
+    src = gdal.Open(tif)
+    band = src.GetRasterBand(1)
+    drv = ogr.GetDriverByName("GPKG")
+    ds = drv.Open(out_gpkg, 1) if os.path.isfile(out_gpkg) else drv.CreateDataSource(out_gpkg)
+    if ds.GetLayerByName(layer) is not None:
+        ds.DeleteLayer(layer)
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(6372)
+    lyr = ds.CreateLayer(layer, srs, ogr.wkbLineString)
+    lyr.CreateField(ogr.FieldDefn("id", ogr.OFTInteger))
+    lyr.CreateField(ogr.FieldDefn(field, ogr.OFTReal))
+    gdal.ContourGenerateEx(band, lyr, options=["LEVEL_INTERVAL=%s" % interval, "ID_FIELD=0", "ELEV_FIELD=1",
+                                               "NODATA=%s" % band.GetNoDataValue()])
+    ds = None
+    src = None
+
+
+def _polygonize(tif, out_gpkg, legend, cell_area_km2):
+    from osgeo import gdal, ogr, osr
+    from ..core import climate_raster as R
+    src = gdal.Open(tif)
+    band = src.GetRasterBand(1)
+    drv = ogr.GetDriverByName("GPKG")
+    ds = drv.Open(out_gpkg, 1) if os.path.isfile(out_gpkg) else drv.CreateDataSource(out_gpkg)
+    if ds.GetLayerByName("climas") is not None:
+        ds.DeleteLayer("climas")
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(6372)
+    lyr = ds.CreateLayer("climas", srs, ogr.wkbPolygon)
+    lyr.CreateField(ogr.FieldDefn("codigo", ogr.OFTInteger))
+    gdal.Polygonize(band, band, lyr, 0, [], callback=None)
+    for name, kind in (("formula", ogr.OFTString), ("grupo", ogr.OFTString), ("descripcion", ogr.OFTString),
+                       ("area_km2", ogr.OFTReal)):
+        lyr.CreateField(ogr.FieldDefn(name, kind))
+    names = dict(legend)
+    lyr.StartTransaction() if hasattr(lyr, "StartTransaction") else None
+    for f in lyr:
+        f_code = f.GetField("codigo")
+        formula = names.get(f_code, "")
+        f.SetField("formula", formula)
+        f.SetField("grupo", R.group_of(formula))
+        f.SetField("descripcion", R.describe(formula))
+        f.SetField("area_km2", round(f.GetGeometryRef().GetArea() / 1e6, 2))
+        lyr.SetFeature(f)
+    lyr.CommitTransaction() if hasattr(lyr, "CommitTransaction") else None
+    ds = None
+    src = None
+
+
+def _shade(hex_color, k, n):
+    """Variaciones de un color base para los subtipos de un mismo grupo."""
+    from qgis.PyQt.QtGui import QColor
+    c = QColor(hex_color)
+    if n <= 1:
+        return c
+    h, sat, v, _a = c.getHsv()
+    t = k / max(n - 1, 1)                       # 0..1: del tono base más oscuro al más claro, girando un poco el tono
+    out = QColor()
+    out.setHsv((h + int(-24 + 48 * t)) % 360, max(50, int(sat * (1.0 - 0.5 * t))), min(255, int(v * (0.62 + 0.5 * t))))
+    return out
+
+
+def _style_layers(group_node, files, legend, period_label):
+    from qgis.core import (QgsCategorizedSymbolRenderer, QgsColorRampShader, QgsFillSymbol, QgsLineSymbol,
+                           QgsPalLayerSettings, QgsProject, QgsRasterLayer, QgsRasterShader,
+                           QgsRendererCategory, QgsSingleBandPseudoColorRenderer, QgsSingleSymbolRenderer,
+                           QgsTextBufferSettings, QgsTextFormat, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
+                           QgsPalettedRasterRenderer)
+    from qgis.PyQt.QtGui import QColor
+    from ..core import climate_raster as R
+    proj = QgsProject.instance()
+    added = []
+
+    def add(lyr):
+        proj.addMapLayer(lyr, False)
+        group_node.addLayer(lyr)
+        added.append(lyr.id())
+    # colores por fórmula
+    by_group = {}
+    for code, f in legend:
+        by_group.setdefault(R.group_of(f), []).append((code, f))
+    colors = {}
+    for g, items in by_group.items():
+        for k, (code, f) in enumerate(items):
+            colors[f] = _shade(COLORS.get(g, "#868e96"), k, len(items))
+
+    def label(lyr, field, size=8, expr=None, line=False):
+        pal = QgsPalLayerSettings()
+        if line:
+            from qgis.core import Qgis
+            pal.placement = (Qgis.LabelPlacement.Curved if hasattr(Qgis, "LabelPlacement")
+                             else QgsPalLayerSettings.Curved)
+        pal.fieldName = expr or field
+        pal.isExpression = bool(expr)
+        fmt = QgsTextFormat()
+        fmt.setSize(size)
+        buf = QgsTextBufferSettings()
+        buf.setEnabled(True)
+        buf.setSize(0.8)
+        buf.setColor(QColor("white"))
+        fmt.setBuffer(buf)
+        pal.setFormat(fmt)
+        lyr.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+        lyr.setLabelsEnabled(True)
+    if files.get("isoyetas"):
+        iso = QgsVectorLayer("%s|layername=isoyetas" % files["isolineas"], "Isoyetas (mm)", "ogr")
+        if iso.isValid():
+            iso.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple({"color": "29,78,216,255",
+                                                                                "width": "0.35"})))
+            label(iso, "p_mm", 7, "format_number(\"p_mm\", 0)", line=True)
+            add(iso)
+    if files.get("isotermas"):
+        iso = QgsVectorLayer("%s|layername=isotermas" % files["isolineas"], "Isotermas (°C)", "ogr")
+        if iso.isValid():
+            iso.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple({"color": "220,38,38,255",
+                                                                                "width": "0.35",
+                                                                                "line_style": "dash"})))
+            label(iso, "t_c", 7, "format_number(\"t_c\", 0) || ' °C'", line=True)
+            add(iso)
+    pol = QgsVectorLayer("%s|layername=climas" % files["climas_gpkg"], "Climas Köppen-García (%s)" % period_label,
+                         "ogr")
+    if pol.isValid():
+        cats = []
+        for code, f in legend:
+            sym = QgsFillSymbol.createSimple({"color": colors[f].name(), "outline_color": "255,255,255,160",
+                                              "outline_width": "0.15"})
+            cats.append(QgsRendererCategory(f, sym, "%s — %s" % (f, R.describe(f))))
+        pol.setRenderer(QgsCategorizedSymbolRenderer("formula", cats))
+        total = sum(f["area_km2"] or 0 for f in pol.getFeatures()) or 1
+        label(pol, "formula", 8, "CASE WHEN \"area_km2\" >= %.2f THEN \"formula\" END" % (0.01 * total))
+        add(pol)
+    ras = QgsRasterLayer(files["clima_tif"], "Clima (raster) %s" % period_label)
+    if ras.isValid():
+        classes = [QgsPalettedRasterRenderer.Class(code, colors[f], f) for code, f in legend]
+        ras.setRenderer(QgsPalettedRasterRenderer(ras.dataProvider(), 1, classes))
+        add(ras)
+        node = group_node.findLayer(ras.id())
+        if node:
+            node.setItemVisibilityChecked(False)
+
+    def pseudo(path, name, colors_, unit):
+        lyr = QgsRasterLayer(path, name)
+        if not lyr.isValid():
+            return
+        stats = lyr.dataProvider().bandStatistics(1)
+        lo, hi = stats.minimumValue, stats.maximumValue
+        ramp = QgsColorRampShader(lo, hi)
+        ramp.setColorRampType(QgsColorRampShader.Type.Interpolated if hasattr(QgsColorRampShader, "Type")
+                              else QgsColorRampShader.Interpolated)
+        items = []
+        for i, c in enumerate(colors_):
+            v = lo + (hi - lo) * i / (len(colors_) - 1)
+            items.append(QgsColorRampShader.ColorRampItem(v, QColor(c), "%.0f %s" % (v, unit)))
+        ramp.setColorRampItemList(items)
+        sh = QgsRasterShader()
+        sh.setRasterShaderFunction(ramp)
+        lyr.setRenderer(QgsSingleBandPseudoColorRenderer(lyr.dataProvider(), 1, sh))
+        add(lyr)
+        node = group_node.findLayer(lyr.id())
+        if node:
+            node.setItemVisibilityChecked(False)
+    pseudo(files["t_tif"], "Temperatura media anual (°C)", ["#2c7bb6", "#abd9e9", "#ffffbf", "#fdae61", "#d7191c"],
+           "°C")
+    pseudo(files["p_tif"], "Precipitación anual (mm)", ["#f7fbff", "#c6dbef", "#6baed6", "#2171b5", "#08306b"], "mm")
+    return added
+
+
+def _nice(step_range, targets=(0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500), n=12):
+    for s in targets:
+        if step_range / s <= n:
+            return s
+    return targets[-1]
+
+
+def make_maps(qtools, root, area, dem=None, cell_size=None, period=None, notify=None, cancelled=None):
+    import numpy as np
+    from osgeo import gdal, ogr
+    from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsPointXY,
+                           QgsProject, QgsRectangle)
+    from ..core import climate, climate_raster as R, smn
+    from .smn_tools import _attrs, ensure_catalog
+    notify = notify or (lambda *_a: None)
+    lyr = qtools.resolve_layer(area, vector=True)
+    feats = list(lyr.selectedFeatures()) if lyr.selectedFeatureCount() else list(lyr.getFeatures())
+    geoms = [QgsGeometry(f.geometry()) for f in feats if not f.geometry().isNull()]
+    if not geoms or "Polygon" not in str(geoms[0].type()) and geoms[0].type() != 2:
+        raise ToolError("«%s» no es de polígonos: el mapa de climas necesita un área (municipio, cuenca, estado…)."
+                        % lyr.name())
+    crs = QgsCoordinateReferenceSystem(MAP_CRS)
+    xf = QgsCoordinateTransform(lyr.crs(), crs, QgsProject.instance())
+    for g in geoms:
+        g.transform(xf)
+    whole = QgsGeometry.unaryUnion(geoms)
+    ext = whole.boundingBox()
+    span = max(ext.width(), ext.height())
+    if span > 2500000:
+        raise ToolError("El área es muy grande (%.0f km); haz el mapa por estado o región." % (span / 1000))
+    if not cell_size:
+        cell_size = max(250.0, round(span / 450.0 / 250.0) * 250.0)
+    cell = float(cell_size)
+    nx = int(np.ceil(ext.width() / cell)) + 1
+    ny = int(np.ceil(ext.height() / cell)) + 1
+    if nx * ny > 1200000:
+        raise ToolError("Con celdas de %.0f m serían %d píxeles; usa celdas más grandes." % (cell, nx * ny))
+    x0, ytop = ext.xMinimum() - cell / 2, ext.yMaximum() + cell / 2
+    gt = (x0, cell, 0.0, ytop, 0.0, -cell)
+    # estaciones alrededor (área + margen)
+    notify(3, "Busco estaciones con normales alrededor del área…")
+    catalog = ensure_catalog(root, notify=notify, cancelled=cancelled)
+    margin = max(30000.0, 0.15 * span)
+    box = QgsRectangle(ext.xMinimum() - margin, ext.yMinimum() - margin, ext.xMaximum() + margin,
+                       ext.yMaximum() + margin)
+    to_map = QgsCoordinateTransform(catalog.crs(), crs, QgsProject.instance())
+    cand = []
+    for f in catalog.getFeatures():
+        pt = to_map.transform(f.geometry().asPoint())
+        if box.contains(QgsPointXY(pt.x(), pt.y())):
+            cand.append((f, pt))
+    if len(cand) > 260:
+        raise ToolError("Hay %d estaciones alrededor del área; haz el mapa de una zona más chica." % len(cand))
+    stations, skipped = [], 0
+    for i, (f, pt) in enumerate(cand):
+        if cancelled and cancelled():
+            raise ToolError("Detenido.")
+        notify(5 + 45.0 * i / max(len(cand), 1), "Normales de la estación %s (%d de %d)…" % (f["CLAVE"], i + 1,
+                                                                                         len(cand)))
+        st = _attrs(f)
+        try:
+            data, _p = get_normals(root, st, period, cancelled=cancelled)
+            t, p = climate.series(data)
+        except (ToolError, climate.ClimateError, smn.SmnError):
+            skipped += 1
+            continue
+        alt = st.get("ALTITUD")
+        stations.append({"x": pt.x(), "y": pt.y(), "alt": float(alt) if alt is not None else None, "t": t, "p": p,
+                         "clave": st["CLAVE"], "period": data.get("period")})
+    if len(stations) < 5:
+        raise ToolError("Sólo %d estaciones con normales alrededor del área; se necesitan al menos 5 para "
+                        "interpolar." % len(stations))
+    # máscara del área
+    notify(52, "Preparo la cuadrícula de %d × %d celdas de %.0f m…" % (nx, ny, cell))
+    mem = gdal.GetDriverByName("MEM").Create("", nx, ny, 1, gdal.GDT_Byte)
+    mem.SetGeoTransform(gt)
+    from osgeo import osr
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(6372)
+    mem.SetProjection(srs.ExportToWkt())
+    vds = ogr.GetDriverByName("Memory").CreateDataSource("m")
+    vl = vds.CreateLayer("a", srs, ogr.wkbMultiPolygon)
+    of = ogr.Feature(vl.GetLayerDefn())
+    of.SetGeometry(ogr.CreateGeometryFromWkt(whole.asWkt()))
+    vl.CreateFeature(of)
+    gdal.RasterizeLayer(mem, [1], vl, burn_values=[1], options=["ALL_TOUCHED=TRUE"])
+    mask = mem.GetRasterBand(1).ReadAsArray().astype(bool)
+    # MDE
+    dem_layer = qtools.resolve_layer(dem) if dem else _find_dem(ext)
+    dem_arr = None
+    if dem_layer is not None:
+        notify(55, "Remuestreo el MDE «%s» a la cuadrícula…" % dem_layer.name())
+        src_path = dem_layer.source()
+        warped = gdal.Warp("", src_path, format="MEM", dstSRS=MAP_CRS, outputBounds=(
+            x0, ytop - ny * cell, x0 + nx * cell, ytop), xRes=cell, yRes=cell, resampleAlg="average",
+            dstNodata=-9999)
+        if warped is not None:
+            dem_arr = warped.GetRasterBand(1).ReadAsArray().astype("float64")
+            dem_arr[dem_arr <= -9998] = np.nan
+            valid = mask & ~np.isnan(dem_arr)
+            if valid.sum() < 0.5 * mask.sum():
+                dem_arr = None                     # el MDE no cubre el área
+            else:
+                mask = valid
+                for s in stations:                 # estaciones sin altitud: la del MDE no; se dejan fuera del ajuste
+                    if s["alt"] is None:
+                        s["alt"] = 0.0
+    # cálculo
+    rows, cols = np.nonzero(mask)
+    gx = x0 + (cols + 0.5) * cell
+    gy = ytop - (rows + 0.5) * cell
+    notify(60, "Interpolo temperatura y precipitación de los 12 meses (%d estaciones, %d celdas)…" % (
+        len(stations), len(gx)))
+    out = R.build(stations, gx, gy, dem_arr[rows, cols] if dem_arr is not None else None)
+    notify(80, "Clasifico el clima de cada celda (Köppen-García)…")
+    codes, legend = R.classify_cells(out["t"], out["p"])
+    # rasters
+    per_label = stations[0]["period"] or "normales"
+    folder = os.path.join(root, smn.FOLDER, "mapas", "%s_%s" % (_slug(lyr.name()), per_label.replace("-", "_")))
+    folder = _free_folder(folder)
+    notify(88, "Escribo los rasters, los polígonos y las isolíneas…")
+    clima = np.zeros((ny, nx), dtype="int16")
+    clima[rows, cols] = codes
+    tann = np.full((ny, nx), -9999.0, dtype="float32")
+    tann[rows, cols] = out["t"].mean(axis=0)
+    pann = np.full((ny, nx), -9999.0, dtype="float32")
+    pann[rows, cols] = out["p"].sum(axis=0)
+    files = {"clima_tif": _write_tif(os.path.join(folder, "clima_koppen_garcia.tif"), clima, gt, 0, "Int16"),
+             "t_tif": _write_tif(os.path.join(folder, "temperatura_media_anual.tif"), tann, gt, -9999.0),
+             "p_tif": _write_tif(os.path.join(folder, "precipitacion_anual.tif"), pann, gt, -9999.0)}
+    # quita manchas más chicas que ~0.4 % del área (mín. 12 celdas), como la generalización de una carta
+    min_cells = max(12, int(0.004 * len(rows)))
+    _sieve(files["clima_tif"], min_cells)
+    sds = gdal.Open(files["clima_tif"])
+    clima = sds.GetRasterBand(1).ReadAsArray()
+    sds = None
+    codes = clima[rows, cols]
+    files["climas_gpkg"] = os.path.join(folder, "climas_koppen_garcia.gpkg")
+    counts = np.bincount(codes, minlength=max(c for c, _f in legend) + 1)
+    _polygonize(files["clima_tif"], files["climas_gpkg"], [(c, f) for c, f in legend if counts[c] > 0],
+                cell * cell / 1e6)
+    t_rng = float(tann[rows, cols].max() - tann[rows, cols].min())
+    p_rng = float(pann[rows, cols].max() - pann[rows, cols].min())
+    t_int = _nice(t_rng, (1, 2, 5), 10)
+    p_int = _nice(p_rng, (25, 50, 100, 200, 250, 500, 1000), 12)
+    files["isolineas"] = os.path.join(folder, "isolineas.gpkg")
+    _contours(files["t_tif"], files["isolineas"], "isotermas", t_int, "t_c")
+    _contours(files["p_tif"], files["isolineas"], "isoyetas", p_int, "p_mm")
+    files["isotermas"] = files["isoyetas"] = True
+    # leyenda y método
+    counts = np.bincount(codes, minlength=len(legend) + 1)
+    legend = [(c, f) for c, f in legend if counts[c] > 0]
+    with io.open(os.path.join(folder, "leyenda_climas.csv"), "w", encoding="utf-8") as fh:
+        fh.write("codigo,formula,grupo,descripcion,celdas,area_km2\n")
+        for code, f in legend:
+            fh.write('%d,"%s",%s,"%s",%d,%.1f\n' % (code, f, R.group_of(f), R.describe(f), counts[code],
+                                                  counts[code] * cell * cell / 1e6))
+    gamma = [g * 1000 for g in out["lapse"]]
+    fit_gamma = None
+    if dem_arr is not None and out["fixed"]:
+        fits = [R.lapse([st["alt"] for st in stations], [st["t"][m] for st in stations])[0] * 1000
+                for m in out["fixed"]]
+        fit_gamma = sum(fits) / len(fits)
+    method = [
+        "Mapa de climas de «%s» — normales %s (SMN-CONAGUA), hecho con Owen (QGIS)" % (lyr.name(), per_label), "",
+        "Estaciones usadas: %d (en el área y %.0f km alrededor; %d sin normales completas se omitieron)." % (
+            len(stations), margin / 1000, skipped),
+        "Cuadrícula: %d × %d celdas de %.0f m en EPSG:6372 (México ITRF2008 LCC)." % (nx, ny, cell),
+        ("Temperatura: corrección por altitud con el MDE «%s». Gradiente ajustado con las estaciones: %.1f °C/km en "
+         "promedio (de %.1f a %.1f según el mes; r² medio %.2f). Se interpola por kernel gaussiano el residuo "
+         "reducido a nivel del mar y se regresa a la altitud de cada celda." % (
+             dem_layer.name(), sum(gamma) / 12, min(gamma), max(gamma), sum(out["r2"]) / 12)
+         + ((" En %d mes(es) el ajuste no era confiable (menos de 8 estaciones, r² < 0.6 o fuera de −3 a −9.8 "
+             "°C/km) y se usó el gradiente estándar de −6.5 °C/km." % len(out["fixed"])) if out["fixed"] else ""))
+        if dem_arr is not None else
+        "Temperatura: kernel gaussiano sin corrección por altitud (no había un MDE en el proyecto). En zonas con "
+        "relieve conviene agregar un MDE y repetirlo.",
+        "Precipitación: kernel gaussiano de las normales mensuales, sin corrección orográfica.",
+        "Interpolación: regresión de kernel gaussiano (Nadaraya-Watson) con ancho de banda de %.1f km (1.2 × la "
+        "distancia mediana entre estaciones vecinas): da campos suaves, sin «ojos de buey» alrededor de cada "
+        "estación; no reproduce exactamente el valor de cada estación." % (out["h"] / 1000),
+        "Generalización: se eliminaron manchas de clima menores a %d celdas (%.1f km²)." % (
+            min_cells, min_cells * cell * cell / 1e6),
+        "Clima: Köppen modificado por E. García en cada celda con sus 12 temperaturas y precipitaciones "
+        "interpoladas (los mismos criterios que la explicación por estación).",
+        "Isotermas cada %s °C e isoyetas cada %s mm." % (t_int, p_int), "",
+        "Limitaciones: la interpolación sólo es tan buena como la red de estaciones; cerca de los bordes y en zonas "
+        "sin estaciones el resultado es menos confiable. La precipitación no considera la orientación de las "
+        "laderas.", "", climate.SOURCES]
+    with io.open(os.path.join(folder, "metodo.txt"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(method) + "\n")
+    # capas
+    root_node = QgsProject.instance().layerTreeRoot()
+    gname = "Clima — %s (%s)" % (lyr.name(), per_label)
+    old = root_node.findGroup(gname)
+    if old is not None:
+        QgsProject.instance().removeMapLayers([l.layerId() for l in old.findLayers()])
+        root_node.removeChildNode(old)
+    group = root_node.insertGroup(0, gname)
+    added = _style_layers(group, files, legend, per_label)
+    summary = [(f, counts[c] * cell * cell / 1e6) for c, f in legend]
+    summary.sort(key=lambda x: -x[1])
+    return {"folder": folder, "legend": legend, "summary": summary, "stations": len(stations), "skipped": skipped,
+            "cell": cell, "dem": dem_layer.name() if dem_arr is not None else None,
+            "gamma": sum(gamma) / 12 if dem_arr is not None else None, "r2": sum(out["r2"]) / 12,
+            "fixed": len(out["fixed"]), "fit_gamma": fit_gamma,
+            "t_int": t_int, "p_int": p_int, "layers": added, "period": per_label, "area_name": lyr.name(),
+            "group": gname}

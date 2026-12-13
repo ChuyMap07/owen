@@ -54,8 +54,17 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   (make_climograph con QPainter, estilos gaussen/clasico; classify_climate → explicación o capa GPKG
   `SMN_Estaciones/climas_koppen_garcia.gpkg`), `providers/climate_rules.py`, plantilla `t_climate`. Pruebas
   `pruebas/clima_t.py` (17 estaciones de Bahía de Banderas, Velázquez-Ruiz et al. 2012, + 28001 real) y `pruebas/clima_ml.py`.
-  Plan acordado con el usuario: 1) climogramas, 2) García con explicación (hechos), 3) mapas (isoyetas/isotermas con
-  corrección por altitud, mapa de climas) — pendiente.
+  Plan acordado con el usuario: 1) climogramas, 2) García con explicación, 3) mapas — hechos en 2.22.0.
+- **2.22.0 Excel y mapas raster**: `core/climate_excel.py` (openpyxl: hoja Climograma con barras + línea nativas, hoja
+  Clima), `make_climograph(excel=True)`. `core/climate_raster.py` (`formula_only` = classify sin texto, `gauss`
+  Nadaraya-Watson con `bandwidth` = 1.2 × mediana del vecino más cercano, `idw`, `lapse`, `build` con residuo a nivel del
+  mar + γ·MDE; γ estándar −6.5 °C/km si <8 estaciones, r²<0.6 o fuera de −3…−9.8; `classify_cells` con caché).
+  Herramienta `make_climate_maps(area, dem, cell_size, period)` en `tools/climate_tools.py` (`make_maps`: EPSG:6372,
+  estaciones del área + margen, MDE con gdal.Warp o `_find_dem` por nombre, máscara RasterizeLayer, SieveFilter 0.4 %,
+  Polygonize, ContourGenerateEx con LEVEL_INTERVAL, `_free_folder` quita capas que bloquean los archivos, grupo
+  «Clima — <área> (<periodo>)», colores INEGI en `COLORS`, metodo.txt y leyenda_climas.csv en
+  `SMN_Estaciones/mapas/<área>_<periodo>`). Reglas `climate_rules.map_intent`; traducciones `scripts/tr_curso_15.py`.
+  Probado en su QGIS: centro de Tamaulipas (83 estaciones, 22 s) y zona de Michoacán con su CEM de 30 m.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

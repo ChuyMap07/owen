@@ -4,13 +4,17 @@ from bateria import CTX as BASE
 from owen.providers.rules import parse_intent
 from owen.providers.translate_rules import to_spanish
 CTX = BASE + "\n- Estaciones climatológicas SMN [id=smn1] vector/Point, campos: CLAVE:String, SITUACION:String"
-G, K = "make_climograph", "classify_climate"
+G, K, M = "make_climograph", "classify_climate", "make_climate_maps"
 CASES = [
 ("es","haz el climograma de la estación 28001",G,{"stations":["28001"]}),
 ("es","climograma clásico de las estaciones 28001 y 28041",G,{"stations":["28001","28041"],"style":"clasico"}),
 ("es","hazme el diagrama ombrotérmico de la estación 1001 con las normales 1981-2010",G,{"stations":["1001"],"period":"1981-2010"}),
 ("es","haz los climogramas de las estaciones seleccionadas",G,{"area":"smn1"}),
 ("en","make the climograph of station 28001",G,{"stations":["28001"]}),
+("es","haz el climograma de la estación 28001 en excel",G,{"stations":["28001"],"excel":True}),
+("es","climograma clásico de 28001 en una hoja de cálculo",G,{"stations":["28001"],"style":"clasico","excel":True}),
+("en","make the climograph of station 28001 in Excel",G,{"stations":["28001"],"excel":True}),
+("pt","faça o climograma da estação 28001 em planilha",G,{"stations":["28001"],"excel":True}),
 ("en","climate diagram for stations 28001 and 28041",G,{"stations":["28001","28041"]}),
 ("pt","faça o climograma da estação 28001",G,{"stations":["28001"]}),
 ("fr","fais le climogramme de la station 28001",G,{"stations":["28001"]}),
@@ -23,6 +27,12 @@ CASES = [
 ("en","what climate does station 28001 have?",K,{"stations":["28001"]}),
 ("en","classify the climate of the stations inside the cuenca",K,{"area":"cuenca"}),
 ("pt","qual é o clima da estação 28001?",K,{"stations":["28001"]}),
+("es","haz el mapa de climas de la cuenca",M,{"area":"cuenca"}),
+("es","genera los rasters de clima de ese polígono usando el mde",M,{"area":"capa activa","dem":"dem"}),
+("es","haz las isoyetas y las isotermas de municipios con celdas de 500 m",M,{"area":"mun","cell_size":500.0}),
+("en","make the climate map of the cuenca",M,{"area":"cuenca"}),
+("pt","faça o mapa de climas da cuenca",M,{"area":"cuenca"}),
+("fr","fais la carte des climats de la cuenca",M,{"area":"cuenca"}),
 ("es","clasifica el clima de las estaciones que caen en la capa activa",K,{"area":"capa activa"}),
 ("pt","classifique o clima das estações que caem na camada ativa",K,{"area":"capa activa"}),
 ("fr","quel est le climat de la station 28001 ?",K,{"stations":["28001"]}),

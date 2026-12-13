@@ -83,4 +83,51 @@ ganges["tmed"]["normal"][4], ganges["tmed"]["normal"][7] = 30.0, ganges["tmed"][
 check("marcha tipo Ganges (mes más cálido en mayo)", C.classify(ganges)["formula"].endswith("g") or "g" in C.classify(ganges)["formula"], C.classify(ganges)["formula"])
 csv = C.monthly_csv(n)
 check("CSV mensual", csv.splitlines()[0] == "mes,tmed_c,tmax_c,tmin_c,precip_mm,dias_lluvia" and len(csv.splitlines()) == 14)
+
+# el cálculo por píxel (mapas) debe dar la misma fórmula que la explicación por estación
+import random  # noqa: E402
+from owen.core import climate_raster as R  # noqa: E402
+rng = random.Random(7)
+same = total = 0
+bad = []
+for _ in range(3000):
+    base = rng.uniform(-2, 29)
+    amp = rng.uniform(1, 18)
+    hot = rng.choice([4, 5, 6, 7])
+    t = [round(base + amp * (0.5 + 0.5 * __import__("math").cos((m - hot) / 12.0 * 6.2832)), 1) for m in range(12)]
+    tot = rng.uniform(80, 3500)
+    shape = [rng.uniform(0.2, 3) for _m in range(4)] + [rng.uniform(1, 20) for _m in range(6)] + \
+        [rng.uniform(0.2, 4) for _m in range(2)]
+    if rng.random() < 0.3:
+        shape = [rng.uniform(1, 10) for _m in range(12)]
+    s = sum(shape)
+    p = [round(tot * x / s, 1) for x in shape]
+    norm = {"tmed": {"normal": t}, "precip": {"normal": p}, "station": {}, "period": "x"}
+    a = C.classify(norm)["formula"]
+    b = R.formula_only(t, p)
+    total += 1
+    same += a == b
+    if a != b and len(bad) < 3:
+        bad.append((a, b))
+check("mapas = explicación en 3,000 climas al azar", same == total, "%d/%d %s" % (same, total, bad))
+import numpy as np  # noqa: E402
+xs, ys = [0, 10000, 0, 10000], [0, 0, 10000, 10000]
+g = R.idw(xs, ys, [10, 20, 30, 40], np.array([0.0, 5000.0]), np.array([0.0, 5000.0]))
+check("IDW: en la estación da su valor y al centro el promedio", abs(g[0] - 10) < 0.01 and abs(g[1] - 25) < 0.01)
+gm, _a, r2 = R.lapse([0, 1000, 2000, 3000], [28, 22, 16, 10])
+check("gradiente térmico −6 °C/km", abs(gm * 1000 + 6) < 1e-6 and r2 > 0.999)
+sts = [{"x": 0, "y": 0, "alt": 0, "t": [25] * 12, "p": [10, 10, 10, 20, 60, 150, 200, 200, 220, 80, 20, 10]},
+       {"x": 20000, "y": 0, "alt": 2000, "t": [13] * 12, "p": [10, 10, 10, 20, 60, 150, 200, 200, 220, 80, 20, 10]},
+       {"x": 0, "y": 20000, "alt": 0, "t": [25] * 12, "p": [10, 10, 10, 20, 60, 150, 200, 200, 220, 80, 20, 10]}]
+gx, gy, dem = np.array([10000.0, 10000.0]), np.array([10000.0, 10000.0]), np.array([0.0, 2000.0])
+out = R.build(sts, gx, gy, dem, method="idw")
+og = R.build(sts, gx, gy, dem)
+check("kernel gaussiano: campo suave y dentro del rango", float(og['p'].min()) >= min(min(s['p']) for s in sts) - 1e-6 and og['h'] >= 8000)
+check("con 3 estaciones usa el gradiente estándar: 2000 m = 13 °C más frío", abs((out["t"][0][0] - out["t"][0][1]) - 13) < 0.01 and len(out["fixed"]) == 12)
+sts8 = [{"x": 7000.0 * i, "y": 3000.0 * (i % 3), "alt": 300.0 * i, "t": [28 - 0.0060 * 300 * i] * 12, "p": sts[0]["p"]}
+        for i in range(8)]
+o8 = R.build(sts8, gx, gy, dem, method="idw")
+check("con 8 estaciones usa su gradiente (−6 °C/km): 2000 m = 12 °C más frío", abs((o8["t"][0][0] - o8["t"][0][1]) - 12) < 0.01 and not o8["fixed"])
+codes, legend = R.classify_cells(out["t"], out["p"])
+check("leyenda ordenada por grupo", [f for _c, f in legend][0].startswith("A") and len(set(codes)) == 2)
 print("%d/%d" % (ok, ok + fail))

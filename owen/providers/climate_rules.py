@@ -19,6 +19,7 @@ _CLASS = re.compile(r"\b(?:koppen|garcia|formula climatica|tipo de clima|clasifi
 _EXPLAIN = re.compile(r"\b(?:explica\w*|paso a paso|como se (?:calcula|obtiene|hace)|ensena\w*|explain\w*|"
                       r"step by step|how (?:is it|it is) calculated|passo a passo|expliqu\w*|etape par etape)\b")
 _CLASSIC = re.compile(r"\b(?:clasico|classic\w*|classique|simple|con maximas|with max\w*)\b")
+_EXCEL = re.compile(r"\b(?:excel|xlsx|hoja de calculo|hojas de calculo|spreadsheet|planilha|tableur|libro de excel)\b")
 _SELECTED = re.compile(r"\b(?:seleccionad\w*|selected|selecionad\w*|selectionnee?s?)\b")
 _AREA = re.compile(r"\b(?:caen?|caigan|cubren?|dentro|fall\w*|inside|within|caem|tombent)\b|\b(?:de|en|of|in|da|"
                    r"do|na|no|dans|du) (?:el |la |mi |ese |este |esa |esta |the |this |that |ce |cette )?"
@@ -34,7 +35,39 @@ def _period(n):
     return None
 
 
+_MAP = re.compile(r"\b(?:mapas? (?:de )?(?:los )?climas?|mapas? climatic\w*|carta de climas|rasters? (?:de )?clim\w*|"
+                  r"isoyetas?|isotermas?|climate maps?|map of (?:the )?climates?|climate rasters?|isohyets?|"
+                  r"isotherms?|mapas? (?:do |dos )?clima\w*|cartes? (?:des |du )?climats?|isohyetes?|"
+                  r"interpola\w* (?:el |la )?(?:clima|temperatura|precipitacion|lluvia))\b")
+
+
+def map_intent(text, n, context=None):
+    """«haz el mapa de climas de la cuenca (usando el MDE)» → make_climate_maps."""
+    if not _MAP.search(n):
+        return None
+    from ..core import gis_knowledge as gk
+    from .source_rules import area_layer
+    area, name = area_layer(text, context)
+    args = {"area": area}
+    rasters = [l for l in gk.context_layers(context or "") if l["kind"] == "raster"]
+    named = gk.mentioned_layers(text, rasters) if rasters else []
+    if named:
+        args["dem"] = named[0]["id"]
+    m = re.search(r"\b(?:celdas?|pixel(?:es)?|cells?|resolucion|resolution)\s+(?:de\s+|of\s+)?(\d+(?:\.\d+)?)\s*(km|m)\b", n)
+    if m:
+        args["cell_size"] = float(m.group(1)) * (1000 if m.group(2) == "km" else 1)
+    per = _period(n)
+    if per:
+        args["period"] = per
+    msg = ("Hago los mapas de clima de «%s» con las normales del SMN." % name) if name else \
+        "Hago los mapas de clima de la capa activa con las normales del SMN."
+    return "plan", {"message": msg, "steps": [{"tool": "make_climate_maps", "args": args}]}
+
+
 def climate_intent(text, n, context=None):
+    mapped = map_intent(text, n, context)
+    if mapped:
+        return mapped
     graph = bool(_GRAPH.search(n))
     klass = bool(_CLASS.search(n)) and not graph
     if not (graph or klass):
@@ -59,6 +92,8 @@ def climate_intent(text, n, context=None):
     if graph:
         if _CLASSIC.search(n):
             args["style"] = "clasico"
+        if _EXCEL.search(n):
+            args["excel"] = True
         what = ("de la estación %s" % codes[0]) if len(codes) == 1 else (
             ("de %d estaciones (%s)" % (len(codes), ", ".join(codes))) if codes else "de esas estaciones")
         return "plan", {"message": "Hago el climograma %s con sus normales del SMN." % what,
@@ -78,6 +113,18 @@ def to_spanish_phrase(text, context=None):
         return None
     step = found[1]["steps"][0]
     args = step["args"]
+    if step["tool"] == "make_climate_maps":
+        from .source_rules import area_layer
+        _id, name = area_layer(text, context)
+        out = "haz el mapa de climas de %s" % (("«%s»" % name) if name else "la capa activa")
+        if args.get("dem"):
+            from ..core import gis_knowledge as gk
+            ras = [l for l in gk.context_layers(context or "") if l["id"] == args["dem"]]
+            if ras:
+                out += " usando «%s»" % ras[0]["name"]
+        if args.get("cell_size"):
+            out += " con celdas de %g m" % args["cell_size"]
+        return out
     where = ""
     if args.get("stations"):
         where = "de la estacion " + " y ".join(args["stations"]) if len(args["stations"]) == 1 else \
@@ -91,7 +138,8 @@ def to_spanish_phrase(text, context=None):
             where = "de las estaciones que caen en %s" % (("«%s»" % name) if name else "este poligono")
     per = (" normales " + args["period"]) if args.get("period") else ""
     if step["tool"] == "make_climograph":
-        return ("haz el climograma%s %s%s" % (" clasico" if args.get("style") == "clasico" else "", where, per)).strip()
+        return ("haz el climograma%s %s%s%s" % (" clasico" if args.get("style") == "clasico" else "", where, per,
+                                                " en excel" if args.get("excel") else "")).strip()
     sit = " operando" if args.get("situacion") else ""
     return ("clasifica el clima %s%s%s" % (where.replace("estaciones que", "estaciones%s que" % sit), per,
                                           " paso a paso" if _EXPLAIN.search(n) else "")).strip()

@@ -1616,8 +1616,10 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
     def t_climate(rng):
         """Climogramas (make_climograph) y clima de Köppen-García (classify_climate)."""
         from course_templates import _pick_lang
-        kind = rng.choice(["graph", "graph", "graph", "explain", "explain", "area", "area"])
-        proj = Project(rng, kinds=rng.choice([["municipios", "rios"], ["cuenca", "rios"], ["estados"], ["cuenca"]]))
+        kind = rng.choice(["graph", "graph", "graph", "excel", "explain", "explain", "area", "area", "map", "map",
+                           "map"])
+        proj = Project(rng, kinds=rng.choice([["municipios", "rios"], ["cuenca", "rios"], ["estados"], ["cuenca"]]),
+                       raster=(rng.random() < 0.5) if kind == "map" else None)
         conv = Conv(proj, "course_climate", rng)
         lang = _pick_lang(rng)
         conv.lang = lang
@@ -1656,6 +1658,59 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             res = "\n".join(lines)
             conv.results(("make_climograph", True, {"message": res}))
             conv.assistant("answer", say(res))
+            return conv
+        if kind == "excel":
+            c = codes[0]
+            q = {"es": ["haz el climograma de la estación %s en excel" % c, "dame el climograma de %s en excel" % c,
+                        "quiero el climograma de la estación %s en una hoja de cálculo" % c],
+                 "en": ["make the climograph of station %s in excel" % c],
+                 "pt": ["faça o climograma da estação %s em excel" % c],
+                 "fr": ["fais le climogramme de la station %s en excel" % c]}[lang]
+            ask = rng.choice(q)
+            conv.user(vary(ask, rng) if lang == "es" else ask)
+            act(conv, say("Hago el climograma de la estación %s con sus normales del SMN." % c),
+                [{"tool": "make_climograph", "args": {"stations": [c], "excel": True}}])
+            res = "\n".join(["Hice 1 climograma(s) (estilo Gaussen, P = 2T):", "",
+                              "- **%s** — ESTACION %s: clima **%s** (normales 1991-2020)" % (c, c, formula),
+                              "  - Imagen: %s\\SMN_Estaciones\\%s\\climograma_%s_1991_2020.png" % (root, c, c),
+                              "  - Excel: %s\\SMN_Estaciones\\%s\\climograma_%s_1991_2020.xlsx" % (root, c, c)])
+            conv.results(("make_climograph", True, {"message": res}))
+            conv.assistant("answer", say(res))
+            return conv
+        if kind == "map":
+            polys = [l for l in proj.vector() if l.geometry in ("MultiPolygon", "Polygon")] or proj.vector()
+            lyr = rng.choice(polys)
+            rasters = [l for l in proj.layers if getattr(l, "kind", "") == "dem"]
+            use_dem = bool(rasters) and rng.random() < 0.5
+            nm = lyr.name.lower()
+            q = {"es": ["haz el mapa de climas de %s" % nm, "genera el mapa de climas de %s con García" % nm,
+                        "haz las isoyetas y las isotermas de %s" % nm, "quiero los rasters de clima de %s" % nm,
+                        "interpola el clima de %s" % nm],
+                 "en": ["make the climate map of %s" % nm, "make the isohyets and isotherms of %s" % nm],
+                 "pt": ["faça o mapa de climas de %s" % nm], "fr": ["fais la carte des climats de %s" % nm]}[lang]
+            ask = rng.choice(q)
+            args = {"area": lyr.id}
+            if use_dem:
+                dem = rasters[0]
+                ask += {"es": " usando %s", "en": " using %s", "pt": " usando %s", "fr": " avec %s"}[lang] % \
+                    dem.name.lower()
+                args["dem"] = dem.id
+            conv.user(vary(ask, rng) if lang == "es" else ask)
+            act(conv, say("Hago los mapas de clima de «%s» con las normales del SMN." % lyr.name),
+                [{"tool": "make_climate_maps", "args": args}])
+            n = rng.randint(12, 140)
+            res = ["Hice los mapas de clima de «%s» con las normales 1991-2020 de %d estaciones:" % (lyr.name, n), "",
+                   "- **%s** — %s: %d km²" % (formula, name, rng.randint(200, 9000)), ""]
+            res.append("Temperatura corregida por altitud con «%s»: gradiente de -%.1f °C/km (r² 0.%d)." % (
+                rasters[0].name, rng.uniform(5.0, 6.8), rng.randint(70, 97)) if use_dem else
+                "Sin MDE en el proyecto: la temperatura no se corrigió por altitud. Agrega un MDE y repítelo para "
+                "un mapa mejor en zonas con relieve.")
+            folder = "%s\\SMN_Estaciones\\mapas\\%s_1991_2020" % (root, lyr.name.replace(" ", "_"))
+            res.append("Agregué el grupo «Clima — %s (1991-2020)» (polígonos de climas, isolíneas y rasters) y dejé "
+                       "todo, con el método y la leyenda, en %s." % (lyr.name, folder))
+            msg = "\n".join(res)
+            conv.results(("make_climate_maps", True, {"message": msg, "layers": ["climas"], "folder": folder}))
+            conv.assistant("answer", say(msg))
             return conv
         if kind == "explain":
             q = {"es": ["explícame el clima de la estación %s paso a paso" % cl, "¿qué clima tiene la estación %s?" % cl,
@@ -1745,6 +1800,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 9), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

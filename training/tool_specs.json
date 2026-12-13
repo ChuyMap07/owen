@@ -6412,6 +6412,14 @@
     "required": false,
     "default": true,
     "enum": null
+   },
+   {
+    "name": "excel",
+    "type": "boolean",
+    "description": "también en Excel (.xlsx) con la tabla y una gráfica editable",
+    "required": false,
+    "default": false,
+    "enum": null
    }
   ]
  },
@@ -6456,6 +6464,45 @@
     "name": "situacion",
     "type": "string",
     "description": "sólo «operando» (con área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "make_climate_maps",
+  "description": "Hace los mapas de clima de un área (polígono): interpola las normales del SMN de las estaciones del área y alrededor (temperatura corregida por altitud con un MDE del proyecto, si hay; precipitación por IDW) y clasifica cada celda con Köppen-García. Deja rasters (clima, temperatura y precipitación anuales), polígonos de climas, isotermas e isoyetas, con estilo, en un grupo del mapa, y explica el método.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos (sus entidades seleccionadas o todas)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE para corregir la temperatura por altitud (si no, busca uno en el proyecto)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "cell_size",
+    "type": "number",
+    "description": "tamaño de celda en metros (si no, automático)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "period",
+    "type": "string",
+    "description": "normales 1991-2020 (por omisión), 1981-2010…",
     "required": false,
     "default": null,
     "enum": null

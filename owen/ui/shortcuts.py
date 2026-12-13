@@ -44,6 +44,8 @@ EXAMPLES = [
         "Haz el climograma de la estación 28001",
         "Explícame el clima de la estación 28001 paso a paso",
         "Clasifica el clima de las estaciones que caen en la capa activa",
+        "Haz el climograma de la estación 28001 en Excel",
+        "Haz el mapa de climas de la capa activa",
     ]),
     ("Percepción remota", [
         "Carga las imágenes Landsat de la carpeta C:\\landsat",
