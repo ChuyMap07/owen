@@ -122,6 +122,11 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   en su Drive) con `train.py --init-adapter … --lr 1e-4`; datos = todo lo nuevo (plantillas `course*`) + repaso 1.5× de
   todas las plantillas anteriores y los casos reales (`make_incremental.py`); al final compara v5 vs v6 e imprime
   «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
+- **Orden acordado con el usuario (13-dic-2026)**, después de que termine el entrenamiento v6 (no antes):
+  1) paletas de Sanzo Wada (dataset de Matt DesLauriers, MIT, cotejado con el proyecto de Paul Ungerer y los escaneos;
+     créditos a Wada 1933–34 y al digitalizador) para estilizar composiciones; 2) `load_sgm_layers`: cargar contactos,
+     estructuras o fondo de cartas del SGM ya vectorizadas desde `SGM_Cartas/<CLAVE>` (gpkg/tif) sin re-vectorizar;
+     sin clave = la más reciente; preguntar si sueltas o en grupo.
 - Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 
