@@ -1925,6 +1925,142 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        % (out, a.name, b.name, a.crs, b.crs))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_connections(rng):
+        """Peticiones encadenadas («descarga la carta X y cárgame sus curvas») y «la que acabas de descargar» en INEGI,
+        SGM y SMN/clima. El plan sale de las mismas reglas del complemento, para que modelo y reglas coincidan."""
+        from course_templates import _pick_lang
+        from owen.core import sgm as G
+        from owen.providers.rules import parse_intent
+        kind = rng.choice(["inegi_both", "inegi_both", "inegi_latest", "inegi_latest", "sgm_latest",
+                           "smn_both", "smn_latest", "smn_latest"])
+        proj = Project(rng, kinds=rng.choice([["municipios"], ["rios", "estados"], ["localidades"]]))
+        conv = Conv(proj, "course_sgm" if kind.startswith("sgm") else
+                    "course_inegi" if kind.startswith("inegi") else "course_smn", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        theme = rng.choice(list(LOAD_THEMES))
+        words, label = LOAD_THEMES[theme]
+        codes = sorted(rng.sample(INEGI_CODES, rng.randint(2, 4)))
+        latest = rng.choice(codes)
+        stations = sorted(rng.sample(["28001", "28165", "28041", "19052", "16081", "24070", "14030"], 3))
+        st = rng.choice(stations)
+        if kind.startswith("inegi"):
+            proj.inegi, proj.inegi_latest = codes, latest
+        if kind.startswith("smn"):
+            proj.smn = "Estaciones del SMN: catálogo descargado; con datos: %s; la más reciente: %s" % (
+                ", ".join(stations), st)
+        if kind == "sgm_latest":
+            rows = rng.sample([r for r in G.index().values() if r["escala"] == 50000], 2)
+            proj.sgm = "Cartas geológicas del SGM descargadas: %s; la más reciente: %s" % (
+                ", ".join(sorted(r["clave"] for r in rows)), rows[0]["clave"])
+            sg = rows[0]["clave"]
+        new = rng.choice([c for c in INEGI_CODES if c not in codes])
+        T = {
+            "inegi_both": {"es": ["descarga la carta topográfica %s y me cargas las %s al proyecto",
+                                  "bájame la carta %s y carga sus %s", "descarga la carta %s con sus %s"],
+                           "en": ["download chart %s and load its %s"], "pt": ["baixe a carta %s e carregue as %s"],
+                           "fr": ["télécharge la carte %s et charge les %s"]},
+            "inegi_latest": {"es": ["quiero las %s solo de la carta que acabas de descargar",
+                                    "carga las %s de la última carta", "agrega las %s de esa carta",
+                                    "dame las %s de la carta que descargué"],
+                             "en": ["load the %s of the chart you just downloaded"],
+                             "pt": ["carregue as %s da carta que você acabou de baixar"],
+                             "fr": ["charge les %s de la carte que tu viens de télécharger"]},
+            "sgm_latest": {"es": ["vectoriza la carta geológica que acabas de descargar",
+                                  "vectoriza la última carta geológica"],
+                           "en": ["vectorize the geological map you just downloaded"],
+                           "pt": ["vetorize a carta geológica que você acabou de baixar"],
+                           "fr": ["vectorise la carte géologique que tu viens de télécharger"]},
+            "smn_both": {"es": ["descarga los datos de la estación %s y haz su climograma",
+                                "descarga la estación %s y dime su clima"],
+                         "en": ["download the data of station %s and make its climograph"],
+                         "pt": ["baixe os dados da estação %s e faça o climograma"],
+                         "fr": ["télécharge les données de la station %s et fais son climogramme"]},
+            "smn_latest": {"es": ["haz el climograma de la estación que acabas de descargar",
+                                  "clasifica el clima de la última estación", "¿qué clima tiene esa estación?",
+                                  "haz el climograma en excel de la estación que descargué"],
+                           "en": ["make the climograph of the station you just downloaded"],
+                           "pt": ["faça o climograma da estação que você acabou de baixar"],
+                           "fr": ["fais le climogramme de la station que tu viens de télécharger"]},
+        }[kind]
+        q = rng.choice(T.get(lang) or T["es"])
+        if kind == "inegi_both":
+            q = q % (new, words[lang])
+        elif kind == "inegi_latest":
+            q = q % words[lang]
+        elif kind == "smn_both":
+            q = q % rng.choice(["28041", "19052", "24070"])
+        from owen.providers.translate_rules import to_spanish
+        ctx = proj.context()
+        sp = q if lang == "es" else to_spanish(q, lang, ctx)
+        r = parse_intent(sp or q, ctx)
+        if not r or r[0] not in ("plan", "workflow"):
+            return None                      # la plantilla sólo enseña lo que las reglas ya resuelven
+        steps = r[1]["steps"]
+        conv.user(vary(q, rng) if lang == "es" else q)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        intro = {"download_inegi_charts": ("Descargo la carta y luego cargo las capas.",
+                                           "I'll download the chart and then load the layers.",
+                                           "Baixo a carta e depois carrego as camadas.",
+                                           "Je télécharge la carte puis je charge les couches."),
+                 "load_inegi_layers": ("Cargo esas capas de la carta que acabo de descargar.",
+                                       "Loading those layers from the chart I just downloaded.",
+                                       "Carrego essas camadas da carta que acabei de baixar.",
+                                       "Je charge ces couches de la carte que je viens de télécharger."),
+                 "download_sgm_charts": ("Vectorizo la carta geológica que acabo de descargar.",
+                                         "Vectorizing the geological map I just downloaded.",
+                                         "Vetorizo a carta geológica que acabei de baixar.",
+                                         "Je vectorise la carte géologique que je viens de télécharger."),
+                 "download_smn_data": ("Descargo los datos de la estación y sigo con el clima.",
+                                       "Downloading the station data, then the climate step.",
+                                       "Baixo os dados da estação e sigo com o clima.",
+                                       "Je télécharge les données de la station, puis le climat."),
+                 "make_climograph": ("Hago el climograma de la estación más reciente.",
+                                     "Making the climograph of the most recent station.",
+                                     "Faço o climograma da estação mais recente.",
+                                     "Je fais le climogramme de la station la plus récente."),
+                 "classify_climate": ("Clasifico el clima de la estación más reciente.",
+                                      "Classifying the climate of the most recent station.",
+                                      "Classifico o clima da estação mais recente.",
+                                      "Je classe le climat de la station la plus récente.")}[steps[0]["tool"]][L]
+        act(conv, intro, [{"tool": s_["tool"], "args": s_["args"]} for s_ in steps])
+        res = []
+        for s_ in steps:
+            a = s_["args"]
+            msg = {"download_inegi_charts": "Descargué %s." % ", ".join(a.get("codes", [])),
+                   "load_inegi_layers": "Cargué «%s %s» en el grupo «INEGI › %s»." % (
+                       label, ", ".join(a.get("codes", [])), label),
+                   "download_sgm_charts": "Bajé y vectoricé %s (contactos con etiquetas apagadas)." % ", ".join(
+                       a.get("codes", [])),
+                   "download_smn_data": "Descargué los datos de la estación %s." % ", ".join(a.get("stations", [])),
+                   "make_climograph": "Hice el climograma de la estación %s." % ", ".join(a.get("stations", [])),
+                   "classify_climate": "Clima de la estación %s: (A)C(w1)(w)." % ", ".join(a.get("stations", []))}[
+                s_["tool"]]
+            res.append((s_["tool"], True, {"message": msg}))
+        conv.results(*res)
+        if lang == "es":
+            conv.assistant("answer", " ".join(m[2]["message"] for m in res))
+            return conv
+        F = {"download_inegi_charts": ("Downloaded %s.", "Baixei %s.", "J'ai téléchargé %s."),
+             "load_inegi_layers": ("Loaded %s from %s.", "Carreguei %s de %s.", "J'ai chargé %s de %s."),
+             "download_sgm_charts": ("Downloaded and vectorized %s (contact labels off).",
+                                     "Baixei e vetorizei %s (rótulos dos contatos desligados).",
+                                     "J'ai téléchargé et vectorisé %s (étiquettes des contacts désactivées)."),
+             "download_smn_data": ("Downloaded the data of station %s.", "Baixei os dados da estação %s.",
+                                   "J'ai téléchargé les données de la station %s."),
+             "make_climograph": ("Made the climograph of station %s.", "Fiz o climograma da estação %s.",
+                                 "J'ai fait le climogramme de la station %s."),
+             "classify_climate": ("Climate of station %s: (A)C(w1)(w).", "Clima da estação %s: (A)C(w1)(w).",
+                                  "Climat de la station %s : (A)C(w1)(w).")}
+        out = []
+        for s_ in steps:
+            a = s_["args"]
+            f = F[s_["tool"]][L - 1]
+            ids = ", ".join(a.get("codes") or a.get("stations") or [])
+            out.append(f % (words[lang], ids) if s_["tool"] == "load_inegi_layers" else f % ids)
+        conv.assistant("answer", " ".join(out))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

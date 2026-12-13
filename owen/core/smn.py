@@ -376,4 +376,21 @@ def context_line(root, limit=15):
     if codes:
         more = " (+%d)" % (len(codes) - limit) if len(codes) > limit else ""
         line += "; con datos: %s%s" % (", ".join(codes[:limit]), more)
+        last = latest_station(root)
+        if last and len(codes) > 1:
+            line += "; la más reciente: %s" % last
     return line
+
+
+def latest_station(root):
+    """Estación con datos descargados más recientemente (por la fecha de su LEEME), o None."""
+    base = os.path.join(root or "", FOLDER)
+    best = None
+    for c in downloaded_stations(root):
+        try:
+            when = os.path.getmtime(os.path.join(base, c, README))
+        except OSError:
+            continue
+        if best is None or when > best[0]:
+            best = (when, c)
+    return best[1] if best else None

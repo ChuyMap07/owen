@@ -45,6 +45,35 @@ _AREA = re.compile(r"\b(?:caen?|caigan|cubren?|cubra|tocan?|toquen|intersect\w*|
 _WHICH = re.compile(r"^[¿]?(?:que|cuales|which|what|quais|quelles?)\b")
 
 
+# «la que acabas de descargar», «esa carta», «la última estación»… (texto ya normalizado: sin acentos)
+_LATEST = re.compile(
+    r"\b(?:(?:que|la que|las que|lo que|el que|los que)\s+(?:acab\w* de|recien)\s+(?:descarg\w*|baj\w*|traer|traj\w*)|"
+    r"que (?:descargaste|descargue|descargamos|bajaste|baje|bajamos|trajiste)|recien (?:descargad\w*|bajad\w*)|"
+    r"(?:la |el |las |los )?ultim[ao]s? (?:cartas?|estacion\w*|descargad\w*|hojas?)|"
+    r"(?:esa|esta|esas|estas) (?:cartas?|hojas?|estacion\w*)|"
+    r"(?:i |you )?just downloaded|last (?:downloaded|chart|map|station|sheet)|(?:that|this) (?:chart|sheet|station)|"
+    r"(?:que )?(?:voce )?acab\w* de baix\w*|ultim[ao] (?:carta|estacao|folha|baixad\w*)|(?:essa|esta) (?:carta|estacao|folha)|"
+    r"(?:que tu )?viens? de telecharg\w*|derniere (?:carte|station|feuille)|(?:cette) (?:carte|station|feuille))\b")
+_WANT = re.compile(r"\b(?:quiero|dame|necesito|me (?:cargas|pones|agregas|anades|muestras)|want|give me|quero|"
+                   r"preciso|me de|je veux|donne\w*)\b")
+
+
+def latest_in(context, prefix):
+    """La clave «más reciente» de la línea de contexto que empieza con `prefix` (p. ej. «Cartas de INEGI descargadas»)."""
+    for line in str(context or "").splitlines():
+        if line.startswith(prefix):
+            m = re.search(r"la m[aá]s reciente: ([\w-]+)", line)
+            if m:
+                return m.group(1)
+            only = re.findall(r"(?::|,)\s*([A-Z]\d{2}-?[A-D0-9][\w-]*|\d{4,5})(?=,|$|;| \()", line)
+            return only[0] if len(only) == 1 else None
+    return None
+
+
+def strip_latest(n):
+    return _LATEST.sub(" ", n)
+
+
 def area_layer(text, context):
     """Capa de área que nombra la frase; «este/ese polígono» o «mi área» sin nombre → la capa activa."""
     from ..core import gis_knowledge as gk
@@ -87,19 +116,38 @@ def index_intent(text, n, context=None):
     return None
 
 
-def _labels(prefixes):
+def _labels(prefixes, n=""):
     names = {p: label for p, label, _w in inegi.THEMES}
-    return ", ".join(names.get(p, p).lower() for p in prefixes)
+    out = []
+    for p in prefixes:
+        # «carreteras» / «calles» comparten tema (vialidades): se conserva la palabra para no cargar ambas
+        named = [k for k, ws in inegi.ALIAS_WORDS.items() if inegi.KEY_ALIASES[k][0] == p and
+                 any(re.search(r"\b%s\b" % w, n) for w in ws)]
+        if named and len(named) < len([k for k in inegi.ALIAS_WORDS if inegi.KEY_ALIASES[k][0] == p]):
+            out.append(inegi.KEY_ALIASES[named[0]][1].lower())
+        else:
+            out.append(names.get(p, p).lower())
+    return ", ".join(out)
 
 
 def load_intent(text, n, context=None):
     """«agrega todas las curvas de nivel de todas las cartas» → load_inegi_layers."""
-    if not _LOADV.search(n) or _VERB.search(n) or _FILE.search(text):
+    latest = bool(_LATEST.search(n))
+    nn = strip_latest(n)                    # «la que acabas de descargar» no es pedir otra descarga
+    # Sin verbo vale si señala la carta recién bajada: «(quiero) las curvas de nivel de la carta que acabas de
+    # descargar» (la limpieza del chat quita «quiero»). Con «haz/calcula…» o un DEM serían curvas de un ráster.
+    bare = latest and not re.search(r"\b(?:haz\w*|calcul\w*|genera\w*|crea\w*|extrae\w*|dem|mde|raster|"
+                                    r"make|compute|generate|create)\b", nn)
+    if not (_LOADV.search(nn) or _WANT.search(nn) or bare) or _VERB.search(nn) or _FILE.search(text):
         return None
     themes = inegi.themes_in(text)
     if not themes:
         return None
     codes = inegi.codes_in(text)
+    if not codes and latest:
+        last = latest_in(context, "Cartas de INEGI descargadas")
+        if last:
+            codes = [last]
     have = "Cartas de INEGI descargadas" in (context or "")
     if not (codes or _SOURCE.search(n) or have):
         return None
@@ -107,7 +155,7 @@ def load_intent(text, n, context=None):
         from ..core import gis_knowledge as gk
         if gk.mentioned_layers(text, gk.context_layers(context)):
             return None
-    args = {"what": _labels(themes)}
+    args = {"what": _labels(themes, n)}
     if codes:
         args["codes"] = codes
     msg = ("Cargo %s de %s de INEGI." % (args["what"], ", ".join(codes))) if codes else \
@@ -138,7 +186,14 @@ def download_intent(text, n, context=None):
             return None
         msg = ("Descargo de INEGI la carta %s en SHP, la edición más reciente." % codes[0]) if len(codes) == 1 else \
             ("Descargo de INEGI %d cartas (%s) en SHP, la edición más reciente." % (len(codes), ", ".join(codes)))
-        return "plan", {"message": msg, "steps": [{"tool": "download_inegi_charts", "args": {"codes": codes}}]}
+        steps = [{"tool": "download_inegi_charts", "args": {"codes": codes}}]
+        themes = inegi.themes_in(text)       # «descarga la F14B24 y cárgame las curvas de nivel»: dos pasos
+        if themes and (_LOADV.search(n) or _WANT.search(n) or re.search(r"\b(?:con sus|y sus|with (?:its|their)|"
+                                                                        r"com (?:suas|seus)|avec ses)\b", n)):
+            what = _labels(themes, n)
+            steps.append({"tool": "load_inegi_layers", "args": {"what": what, "codes": codes}})
+            msg = msg[:-1] + " y cargo %s al proyecto." % what
+        return "plan", {"message": msg, "steps": steps}
     if _WHAT.search(n) and _SELECTED.search(n):
         return "plan", {"message": "Descargo de INEGI las cartas seleccionadas de la capa activa.",
                         "steps": [{"tool": "download_inegi_charts", "args": {"layer": "capa activa"}}]}

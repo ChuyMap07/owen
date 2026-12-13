@@ -288,7 +288,8 @@ def downloaded(root):
                 seen.add(m.group(2).upper())
                 gpkg = [g for g in files if g.lower().endswith(".gpkg")]
                 out.append({"clave": m.group(2).upper(), "pdf": os.path.join(dirpath, f), "folder": dirpath,
-                            "vector": os.path.join(dirpath, gpkg[0]) if gpkg else None})
+                            "vector": os.path.join(dirpath, gpkg[0]) if gpkg else None,
+                            "time": os.path.getmtime(os.path.join(dirpath, f))})
     out.sort(key=lambda d: d["clave"])
     return out
 
@@ -300,4 +301,6 @@ def context_line(root, limit=12):
         return ""
     names = ", ".join("%s%s" % (d["clave"], "" if d["vector"] else " (sin vectorizar)") for d in got[:limit])
     more = " y %d más" % (len(got) - limit) if len(got) > limit else ""
-    return "Cartas geológicas del SGM descargadas: %s%s" % (names, more)
+    last = max(got, key=lambda d: d.get("time") or 0)["clave"] if len(got) > 1 else None
+    return "Cartas geológicas del SGM descargadas: %s%s%s" % (names, more,
+                                                             ("; la más reciente: %s" % last) if last else "")

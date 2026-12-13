@@ -710,16 +710,26 @@ def _download_phrase(text, context=None):
     codes = inegi.codes_in(text)
     themes = inegi.themes_in(text)
     have = "Cartas de INEGI descargadas" in (context or "")
-    if sr._LOADV.search(n) and not sr._VERB.search(n) and themes and not sr._FILE.search(text) and \
-            (codes or sr._SOURCE.search(n) or have):
+    latest = bool(sr._LATEST.search(n))
+    nn = sr.strip_latest(n)
+    if (sr._LOADV.search(nn) or sr._WANT.search(nn)) and not sr._VERB.search(nn) and themes and \
+            not sr._FILE.search(text) and (codes or sr._SOURCE.search(n) or have):
         if not codes and not sr._SOURCE.search(n) and gk.mentioned_layers(text, gk.context_layers(context or "")):
             return None          # «add the rivers»: si «rivers» es una capa del proyecto, sigue el camino normal
-        where = ("de las cartas %s" % " ".join(codes)) if codes else "de todas las cartas"
-        return "carga las %s %s" % (sr._labels(themes), where)
+        if codes:
+            where = "de las cartas %s" % " ".join(codes)
+        elif latest:
+            where = "de la carta que acabas de descargar"
+        else:
+            where = "de todas las cartas"
+        return "carga las %s %s" % (sr._labels(themes, n), where)
     if not sr._VERB.search(n):
         return None
     if codes:
-        return "descarga las cartas %s" % " ".join(codes)
+        out = "descarga las cartas %s" % " ".join(codes)
+        if themes and (sr._LOADV.search(n) or sr._WANT.search(n)):     # «… and load its contour lines»
+            out += " y carga sus %s" % sr._labels(themes, n)
+        return out
     if sr._WHAT.search(n) and sr._SELECTED.search(n):
         return "descarga las cartas seleccionadas"
     return None

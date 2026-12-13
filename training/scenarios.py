@@ -276,6 +276,7 @@ class Project:
         self.designer = None  # (layout, elementos) si el chat está en el diseñador de un layout
         self.notes = []       # notas fijas del usuario («trabajo en EPSG:6372»)
         self.inegi = []       # claves de cartas de INEGI ya descargadas (como lo ve qgis_tools.project_context)
+        self.inegi_latest = ""  # la que se bajó al último (línea «…; la más reciente: X»)
         self.smn = ""         # línea «Estaciones del SMN: …» (smn.context_line)
         self.sgm = ""         # línea «Cartas geológicas del SGM descargadas: …» (sgm.context_line)
 
@@ -309,7 +310,7 @@ class Project:
             lines.append("Layouts: ninguno")
         if self.inegi:
             from owen.core.inegi import context_line
-            lines.append(context_line([{"code": c} for c in self.inegi]))
+            lines.append(context_line([{"code": c, "time": 2 if c == self.inegi_latest else 1} for c in self.inegi]))
         if self.smn:
             lines.append(self.smn)
         if self.sgm:

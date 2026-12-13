@@ -59,6 +59,12 @@ def sgm_intent(text, n, context=None):
         return None
     scale = "250000" if _SCALE250.search(n) else None
     codes = sgm.codes_in(text)
+    from .source_rules import _LATEST, latest_in, strip_latest
+    if not codes and _LATEST.search(n):          # «vectoriza la carta geológica que acabas de descargar»
+        last = latest_in(context, "Cartas geológicas del SGM descargadas")
+        if last:
+            codes = [last]
+            n = strip_latest(n)
     if _WHICH.search(n) and _MINE.search(n) and not codes:
         return "plan", {"message": "Reviso las cartas geológicas del SGM descargadas.",
                         "steps": [{"tool": "list_sgm_downloads", "args": {}}]}

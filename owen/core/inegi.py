@@ -369,6 +369,15 @@ THEMES = [
     ("aeropuerto", "Aeropuertos", ["aeropuertos", "aeropuerto", "airports", "aeroportos", "aeroports"]),
     ("pista_aviacion", "Pistas de aviación", ["pistas de aviacion", "pistas", "airstrips"]),
     ("puente", "Puentes", ["puentes", "puente", "bridges", "pontes", "ponts"]),
+    ("punto_acota", "Puntos acotados", ["puntos acotados", "punto acotado", "cotas", "puntos de cota",
+                                        "spot heights", "spot elevations", "pontos cotados", "points cotes"]),
+    ("vegeta_dens", "Vegetación densa", ["vegetacion densa", "vegetacion", "bosques", "bosque", "selva",
+                                         "vegetation", "forest", "forests", "vegetacao", "floresta", "foret"]),
+    ("area_cultiv", "Áreas de cultivo", ["areas de cultivo", "area de cultivo", "cultivos", "agricultura",
+                                         "zonas agricolas", "crops", "farmland", "cropland", "cultivo",
+                                         "plantacoes", "cultures"]),
+    ("pozo", "Pozos", ["pozos", "pozo", "wells", "pocos", "puits"]),
+    ("acueducto", "Acueductos", ["acueductos", "acueducto", "aqueducts", "aquedutos", "aqueducs"]),
     ("zona", "Zonas arenosas", ["zonas arenosas", "zona arenosa", "arenales", "arenal", "dunas", "sand", "dunes",
                                 "areais", "areias", "sable"]),
 ]
@@ -383,12 +392,31 @@ def _norm(text):
 def layer_key(shp):
     """«…/curva_nivel_l.shp» → («curva_nivel», «l»)."""
     base = os.path.splitext(os.path.basename(shp))[0].lower()
-    m = re.match(r"^(.*?)_([lap])$", base)
+    m = re.match(r"^(.*?)(?:\d{2,3})?_([lap])$", base)       # serie III (2018): «curva_nivel50_l»
     return (m.group(1), m.group(2)) if m else (base, "")
+
+
+# Capas de la serie III (2018) con otro nombre de archivo: clave → (tema con el que se buscan, nombre de la capa)
+KEY_ALIASES = {
+    "carretera": ("vialidad", "Carreteras"), "calle": ("vialidad", "Calles"),
+    "terreno_suj": ("terreno_suje", "Terreno sujeto a inundación"),
+    "pista_aviac": ("pista_aviacion", "Pistas de aviación"), "referencia": ("referencia_g", "Puntos de referencia"),
+    "lindero": ("limite", "Linderos"), "tanque_agua": ("tanque", "Tanques de agua"),
+    "pozo_explot": ("pozo", "Pozos"), "edifica_cul": ("edifica_cult", "Edificaciones culturales"),
+    "corriente_de": ("corriente_de", "Corrientes que desaparecen"),
+    "ins_comunica": ("ins_comunica", "Instalaciones de comunicación"),
+}
+# Si se nombra una de estas capas en particular, se carga sólo esa (no todas las del mismo tema)
+ALIAS_WORDS = {"carretera": ["carreteras", "carretera", "highways", "highway", "rodovias", "autoroutes"],
+               "calle": ["calles", "calle", "streets", "street", "ruas", "rues"]}
 
 
 def theme_of(key):
     """Tema de una capa por su nombre de archivo: (prefijo, nombre bonito, sinónimos)."""
+    if key in KEY_ALIASES:
+        prefix, label = KEY_ALIASES[key]
+        words = next((w for p, _l, w in THEMES if p == prefix), [label.lower()])
+        return prefix, label, words
     for prefix, label, words in THEMES:
         if key == prefix or key.startswith(prefix + "_") or (prefix in ("limite", "est_geo") and
                                                             key.startswith(prefix)):
@@ -454,8 +482,18 @@ def downloaded(root):
         code = _code_of(folder)
         if code and code not in seen:
             seen.add(code)
-            out.append({"code": code, "folder": folder, "shapefiles": shapefiles(folder)})
+            try:
+                when = os.path.getmtime(os.path.join(folder, README))
+            except OSError:
+                when = 0
+            out.append({"code": code, "folder": folder, "shapefiles": shapefiles(folder), "time": when})
     return sorted(out, key=lambda c: c["code"])
+
+
+def latest(charts):
+    """Clave de la carta descargada más recientemente (por la fecha de su LEEME), o None."""
+    dated = [c for c in charts if c.get("time")]
+    return max(dated, key=lambda c: c["time"])["code"] if dated else None
 
 
 def layers_for(charts, what, codes=None):
@@ -476,6 +514,11 @@ def layers_for(charts, what, codes=None):
             prefix, label, syn = theme_of(key)
             ok = whole or prefix in wanted or (loose and any(w.rstrip("s") in key or w.rstrip("s") in " ".join(syn)
                                                            for w in loose))
+            if ok and not whole:
+                named = [k for k, ws in ALIAS_WORDS.items() if KEY_ALIASES[k][0] == prefix and
+                         any((" %s " % w) in " %s " % _norm(text) for w in ws)]
+                if named and key in ALIAS_WORDS and key not in named:
+                    ok = False             # pidió «carreteras»: no cargar también las calles
             if ok:
                 mine.append({"code": c["code"], "shp": shp, "theme": prefix, "label": label, "geom": geom})
         if mine:
@@ -487,7 +530,7 @@ def layers_for(charts, what, codes=None):
 
 def layer_name(item, all_items):
     """«Curvas de nivel H13A11»; si la carta tiene el tema en puntos y en áreas: «Localidades (puntos) H13A11»."""
-    twins = [i for i in all_items if i["code"] == item["code"] and i["theme"] == item["theme"]]
+    twins = [i for i in all_items if i["code"] == item["code"] and i["label"] == item["label"]]
     geom = (" (%s)" % _GEOM.get(item["geom"], item["geom"])) if len(twins) > 1 and item["geom"] else ""
     return "%s%s %s" % (item["label"], geom, item["code"])
 
@@ -498,8 +541,9 @@ def context_line(charts, limit=20):
         return ""
     codes = [c["code"] for c in charts]
     more = " (+%d)" % (len(codes) - limit) if len(codes) > limit else ""
-    return "Cartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): %s%s" % (
-        ", ".join(codes[:limit]), more)
+    last = latest(charts)
+    return "Cartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): %s%s%s" % (
+        ", ".join(codes[:limit]), more, ("; la más reciente: %s" % last) if last and len(codes) > 1 else "")
 
 
 # ------------------------------------------------------------------------------- índice de cartas

@@ -97,6 +97,13 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `_escape_tags` escapa «<» fuera del código antes del Markdown (un «<clave>» se comía el resto de la respuesta). Configuración: `_row_button`.
   Recargar el complemento en caliente cerró QGIS una vez (al descargar la versión vieja): para instalar, reemplazar la
   carpeta y reiniciar QGIS.
+- **2.24.1 peticiones encadenadas y «la más reciente»** (fallos reales del usuario con F14B24): `inegi.layer_key` acepta la
+  serie III 2018 (`curva_nivel50_l`), temas nuevos y `KEY_ALIASES` (carretera/calle→vialidad, `ALIAS_WORDS` para no
+  mezclar), `downloaded()` con `time` y las líneas de contexto de INEGI/SMN/SGM terminan en «; la más reciente: X».
+  `source_rules`: `_LATEST` (es/en/pt/fr), `_WANT`, `latest_in`, `strip_latest`; descarga + temas → 2 pasos
+  [download_inegi_charts, load_inegi_layers]. `sgm_rules` y `climate_rules` usan la más reciente; `climate_rules._with_download`
+  (descarga la estación y clasifica/climograma). Traducción en `translate_rules._download_phrase` y `climate_rules.to_spanish_phrase`.
+  Pruebas `pruebas/conexiones_ml.py` (33) y serie III en `inegi_t.py`. Plantilla `t_connections` (course_inegi/sgm/smn) para v7.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

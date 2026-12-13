@@ -15,7 +15,8 @@ _CLASS = re.compile(r"\b(?:koppen|garcia|formula climatica|tipo de clima|clasifi
                     r"clasificacion climatica|que clima|cual es el clima|el clima de|clima de la|clima de las|"
                     r"climate classification|classify the climate|what climate|climate of|climate type|"
                     r"classifi\w* o clima|qual (?:e )?o clima|o clima d|classe\w* le climat|classifi\w* le climat|"
-                    r"quel (?:est le )?climat|le climat d|explica\w* (?:el )?clima|explain the climate)\b")
+                    r"quel (?:est le )?climat|le climat d|explica\w* (?:el )?clima|explain the climate|su clima|its climate|seu clima|"
+                    r"son climat|clasific\w* (?:su|la|esa|esas|las) (?:clima|estacion\w*))\b")
 _EXPLAIN = re.compile(r"\b(?:explica\w*|paso a paso|como se (?:calcula|obtiene|hace)|ensena\w*|explain\w*|"
                       r"step by step|how (?:is it|it is) calculated|passo a passo|expliqu\w*|etape par etape)\b")
 _CLASSIC = re.compile(r"\b(?:clasico|classic\w*|classique|simple|con maximas|with max\w*)\b")
@@ -73,6 +74,11 @@ def climate_intent(text, n, context=None):
     if not (graph or klass):
         return None
     codes = smn.stations_in(text)
+    from .source_rules import _LATEST, latest_in
+    if not codes and _LATEST.search(n):      # «el climograma de la estación que acabas de descargar»
+        last = latest_in(context, "Estaciones del SMN")
+        if last:
+            codes = [last]
     args = {}
     if codes:
         args["stations"] = codes
@@ -96,13 +102,26 @@ def climate_intent(text, n, context=None):
             args["excel"] = True
         what = ("de la estación %s" % codes[0]) if len(codes) == 1 else (
             ("de %d estaciones (%s)" % (len(codes), ", ".join(codes))) if codes else "de esas estaciones")
-        return "plan", {"message": "Hago el climograma %s con sus normales del SMN." % what,
-                        "steps": [{"tool": "make_climograph", "args": args}]}
+        return _with_download(codes, n, "Hago el climograma %s con sus normales del SMN." % what,
+                              {"tool": "make_climograph", "args": args})
     if not codes and _OPER.search(re.sub(r"\b(?:capa|layer|camada|couche) ac?tiv\w*", " ", n)):
         args["situacion"] = "operando"
     msg = ("Clasifico el clima de la estación %s con Köppen-García y te explico cada paso." % codes[0]) \
         if len(codes) == 1 else "Clasifico con Köppen-García el clima de esas estaciones."
-    return "plan", {"message": msg, "steps": [{"tool": "classify_climate", "args": args}]}
+    return _with_download(codes, n, msg, {"tool": "classify_climate", "args": args})
+
+
+_GET = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alos|ala|en)|download\w*|baix\w*|telecharg\w*)\b")
+
+
+def _with_download(codes, n, msg, step):
+    """Si además pide descargar los datos de esas estaciones, primero download_smn_data (dos pasos)."""
+    from .source_rules import strip_latest
+    if codes and _GET.search(strip_latest(n)):
+        return "plan", {"message": "Descargo los datos de %s del SMN y luego: %s" % (
+            ("la estación %s" % codes[0]) if len(codes) == 1 else ", ".join(codes), msg[0].lower() + msg[1:]),
+            "steps": [{"tool": "download_smn_data", "args": {"stations": list(codes)}}, step]}
+    return "plan", {"message": msg, "steps": [step]}
 
 
 def to_spanish_phrase(text, context=None):
@@ -111,8 +130,13 @@ def to_spanish_phrase(text, context=None):
     found = climate_intent(text, n, context)
     if not found:
         return None
-    step = found[1]["steps"][0]
+    steps = found[1]["steps"]
+    step = steps[-1]                       # con «descarga … y haz …», el paso del clima es el último
     args = step["args"]
+    first = ""
+    if len(steps) > 1 and steps[0]["tool"] == "download_smn_data":
+        st = steps[0]["args"].get("stations") or []
+        first = "descarga los datos de la estacion %s y " % " y ".join(st)
     if step["tool"] == "make_climate_maps":
         from .source_rules import area_layer
         _id, name = area_layer(text, context)
@@ -138,8 +162,8 @@ def to_spanish_phrase(text, context=None):
             where = "de las estaciones que caen en %s" % (("«%s»" % name) if name else "este poligono")
     per = (" normales " + args["period"]) if args.get("period") else ""
     if step["tool"] == "make_climograph":
-        return ("haz el climograma%s %s%s%s" % (" clasico" if args.get("style") == "clasico" else "", where, per,
-                                                " en excel" if args.get("excel") else "")).strip()
+        return (first + "haz el climograma%s %s%s%s" % (" clasico" if args.get("style") == "clasico" else "", where,
+                                                        per, " en excel" if args.get("excel") else "")).strip()
     sit = " operando" if args.get("situacion") else ""
-    return ("clasifica el clima %s%s%s" % (where.replace("estaciones que", "estaciones%s que" % sit), per,
+    return (first + "clasifica el clima %s%s%s" % (where.replace("estaciones que", "estaciones%s que" % sit), per,
                                           " paso a paso" if _EXPLAIN.search(n) else "")).strip()

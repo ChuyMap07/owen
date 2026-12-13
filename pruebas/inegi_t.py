@@ -182,5 +182,31 @@ import shutil  # noqa: E402
 shutil.rmtree(os.path.join(root2, "I12C83"))
 check("carpeta borrada ya no cuenta", [c["code"] for c in inegi.downloaded(root2)] == ["H13A11", "H13A12"])
 charts = inegi.downloaded(root2)
-check("línea de contexto", inegi.context_line(charts).endswith("H13A11, H13A12"))
+check("línea de contexto", "H13A11, H13A12; la más reciente: H13A1" in inegi.context_line(charts))
+# serie III (2018): archivos con «50» («curva_nivel50_l»), como la F14B24 que bajó el usuario
+_names = ("acueducto50_l area_cultiv50_a bordo50_l calle50_l camino50_l carretera50_l cementerio50_p corriente_ag50_l "
+          "corriente_de50_p cuerpo_agua50_a curva_nivel50_l edificacion50_p ins_comunica50_p lindero50_l linea_trans50_l "
+          "localidad50_a localidad50_p pista_aviac50_l pozo_explot50_p punto_acota50_p referencia50_p tanque_agua50_p "
+          "terreno_suj50_a vegeta_dens50_a zona50_a").split()
+_f14 = {"code": "F14B24", "shapefiles": ["D:/F14B24/conjunto_de_datos/%s.shp" % n for n in _names]}
+
+
+def _got(what):
+    f, miss, _w = inegi.layers_for([_f14], what)
+    return [inegi.layer_name(i, f) for i in f], miss
+
+
+check("serie III: curvas de nivel de F14B24", _got("curvas de nivel") == (["Curvas de nivel F14B24"], []))
+check("serie III: «carreteras» sólo carreteras", _got("carreteras") == (["Carreteras F14B24"], []))
+check("serie III: «calles» sólo calles", _got("calles") == (["Calles F14B24"], []))
+check("serie III: vialidades = calles y carreteras", sorted(_got("vialidades")[0]) == ["Calles F14B24", "Carreteras F14B24"])
+check("serie III: puntos acotados, vegetación, cultivos y pozos",
+      [_got(w)[0] for w in ("puntos acotados", "vegetacion", "cultivos", "pozos")] ==
+      [["Puntos acotados F14B24"], ["Vegetación densa F14B24"], ["Áreas de cultivo F14B24"], ["Pozos F14B24"]])
+check("serie III: localidades en áreas y puntos", sorted(_got("localidades")[0]) ==
+      ["Localidades (puntos) F14B24", "Localidades (áreas) F14B24"] or sorted(_got("localidades")[0]) ==
+      sorted(["Localidades (áreas) F14B24", "Localidades (puntos) F14B24"]))
+check("serie III: todas las capas tienen nombre", all(n and "50" not in n for n in _got("todas las capas")[0]))
+check("la más reciente en el contexto", "la más reciente: F14B24" in inegi.context_line(
+    [{"code": "H13A11", "time": 10}, {"code": "F14B24", "time": 20}]))
 print("%d/%d" % (ok, ok + fail))
