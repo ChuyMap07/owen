@@ -28,6 +28,7 @@ SOURCES = [
     {"key": "inegi", "name": "INEGI", "tag": "Cartografía oficial"},
     {"key": "smn", "name": "SMN · CONAGUA", "tag": "Estaciones climatológicas"},
     {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
+    {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina"},
 ]
 
 
@@ -151,7 +152,7 @@ class SourcesDialog(QDialog):
                 it.setIcon(QIcon(pix))
             self.nav.addItem(it)
         sv.addWidget(self.nav, 1)
-        soon = QLabel(tr("Más fuentes muy pronto."))
+        soon = QLabel(tr("Más países muy pronto."))
         soon.setStyleSheet("color: %s; font-size: 11px;" % MUTED)
         sv.addWidget(soon)
         outer.addWidget(side)
@@ -159,6 +160,7 @@ class SourcesDialog(QDialog):
         self.pages.addWidget(self._inegi_page())
         self.pages.addWidget(self._smn_page())
         self.pages.addWidget(self._sgm_page())
+        self.pages.addWidget(self._countries_page())
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
@@ -856,3 +858,170 @@ class SourcesDialog(QDialog):
             self.sgm_btn.setEnabled(True)
             self.sgm_bar.hide()
             self.sgm_stop.hide()
+
+    # ---------------------------------------------------------------- otros países
+    def _countries_page(self):
+        from qgis.PyQt.QtWidgets import QComboBox
+        from ..core import countries as C
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 16)
+        lay.setSpacing(12)
+        lay.addLayout(_head("paises", tr("Otros países"), tr("Cartografía oficial por hoja, recortada a su área")))
+
+        card = QFrame()
+        card.setObjectName("owenCtyCard")
+        card.setStyleSheet(CARD_QSS % "owenCtyCard")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(16, 14, 16, 14)
+        cl.setSpacing(8)
+        r0 = QHBoxLayout()
+        r0.addWidget(QLabel("<b>%s</b>" % html.escape(tr("País"))))
+        self.cty = QComboBox()
+        for key in C.ORDER_COUNTRIES:
+            c = C.COUNTRIES[key]
+            self.cty.addItem("%s — %s (%s)" % (c["name"], c["institution"], c["acronym"]), key)
+        self.cty.currentIndexChanged.connect(self._cty_info)
+        r0.addWidget(self.cty, 1)
+        cl.addLayout(r0)
+        self.cty_about = QLabel()
+        self.cty_about.setWordWrap(True)
+        self.cty_about.setOpenExternalLinks(True)
+        self.cty_about.setStyleSheet("color: %s;" % MUTED)
+        cl.addWidget(self.cty_about)
+        r1 = QHBoxLayout()
+        self.cty_codes = QLineEdit()
+        self.cty_codes.returnPressed.connect(self._cty_download)
+        r1.addWidget(self.cty_codes, 1)
+        self.cty_btn = QPushButton(tr("Descargar"))
+        self.cty_btn.setObjectName("owenPrimary")
+        self.cty_btn.clicked.connect(self._cty_download)
+        r1.addWidget(self.cty_btn)
+        cl.addLayout(r1)
+        r2 = QHBoxLayout()
+        b_list = QPushButton(tr("Ver lo descargado"))
+        _theme.set_class(b_list, "secondary")
+        b_list.clicked.connect(self._cty_list)
+        r2.addWidget(b_list)
+        b_dir = QPushButton(tr("Abrir la carpeta"))
+        _theme.set_class(b_dir, "secondary")
+        b_dir.clicked.connect(self._cty_folder)
+        r2.addWidget(b_dir)
+        r2.addStretch(1)
+        cl.addLayout(r2)
+        tip = QLabel(tr("Cada hoja queda en un GeoPackage dentro de tu carpeta de descargas (p. ej. «IGN_Peru/24-k»), "
+                        "con un LEEME con la fuente. En el chat: «descarga la hoja 24-k de Perú» y luego «carga los "
+                        "ríos de la última hoja»."))
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color: %s; font-size: 11px;" % MUTED)
+        cl.addWidget(tip)
+        lay.addWidget(card)
+
+        prow = QHBoxLayout()
+        self.cty_bar = QProgressBar()
+        self.cty_bar.setRange(0, 100)
+        self.cty_bar.hide()
+        prow.addWidget(self.cty_bar, 1)
+        self.cty_stop = QPushButton(tr("Detener"))
+        _theme.set_class(self.cty_stop, "secondary")
+        self.cty_stop.clicked.connect(self._sgm_request_stop)
+        self.cty_stop.hide()
+        prow.addWidget(self.cty_stop)
+        lay.addLayout(prow)
+        self.cty_status = QLabel()
+        self.cty_status.setWordWrap(True)
+        self.cty_status.setStyleSheet("color: %s;" % MUTED)
+        lay.addWidget(self.cty_status)
+        self.cty_out = QTextBrowser()
+        self.cty_out.setOpenLinks(False)
+        self.cty_out.anchorClicked.connect(lambda url: self._open(url.toLocalFile() if url.isLocalFile()
+                                                                   else url.toString()))
+        _fit_summary(self.cty_out)
+        lay.addWidget(self.cty_out)
+        lay.addStretch(1)
+        self._cty_info()
+        return page
+
+    def _cty_key(self):
+        return self.cty.currentData()
+
+    def _cty_info(self, *_a):
+        from ..core import countries as C
+        c = C.COUNTRIES[self._cty_key()]
+        themes = ", ".join(C.THEMES[k][0].lower() for k in C.ORDER if k in c["themes"])
+        scale = c.get("scale") or ""
+        txt = tr("Escala: %s. Temas: %s.") % (scale or tr("según la hoja"), themes)
+        if c.get("slow"):
+            txt += " " + tr("Su servidor a veces es muy lento.")
+        txt += " <a href='%s'>%s</a>" % (c["web"], html.escape(tr("Sitio de la institución")))
+        self.cty_about.setText(txt)
+        self.cty_codes.setPlaceholderText(tr("Claves de %s, p. ej. %s") % (c["unit"], c["example"]))
+
+    def _cty_folder(self):
+        from ..core import countries as C, settings
+        root = settings.download_dir()
+        if not root:
+            self.cty_status.setText(tr("Todavía no eliges la carpeta de descargas."))
+            return
+        folder = os.path.join(root, C.COUNTRIES[self._cty_key()]["folder"])
+        self._open(folder if os.path.isdir(folder) else root)
+
+    def _cty_list(self):
+        if self.qtools is None:
+            self.cty_status.setText(tr("Abre Owen primero (el botón del búho) y vuelve a intentarlo."))
+            return
+        from ..core import countries as C
+        res = self.qtools.registry.get("list_country_downloads").func(country=C.COUNTRIES[self._cty_key()]["name"])
+        self.cty_out.setHtml(_md_html(res["message"]))
+
+    def _cty_download(self):
+        if self._busy:
+            return
+        from ..core import countries as C
+        from ..tools import background
+        from ..tools.source_tools import ask_download_dir
+        key = self._cty_key()
+        text = self.cty_codes.text()
+        codes = C.codes_in(key, text if key != "co" else "plancha " + text)
+        if not codes:
+            self.cty_status.setText(tr("Escribe claves como %s.") % C.COUNTRIES[key]["example"])
+            return
+        if self.qtools is None:
+            self.cty_status.setText(tr("Abre Owen primero (el botón del búho) y vuelve a intentarlo."))
+            return
+        if not ask_download_dir(self):
+            return
+        self._busy = True
+        self.cty_btn.setEnabled(False)
+        self.cty_bar.setValue(0)
+        self.cty_bar.show()
+        self.cty_stop.show()
+        background.reset_cancel()
+        old = getattr(background, "_listener", None)
+
+        def listen(pct, msg):
+            self.cty_bar.setValue(int(max(0, min(100, pct))))
+            if msg:
+                self.cty_status.setText(msg)
+            if old is not None:
+                try:
+                    old(pct, msg)
+                except Exception:  # noqa: BLE001
+                    pass
+        background.set_progress_listener(listen)
+        try:
+            res = self.qtools.registry.get("download_country_sheets").func(country=C.COUNTRIES[key]["name"],
+                                                                           codes=codes)
+            self.cty_out.setHtml(_md_html(res["message"]))
+            self.cty_status.setText(tr("Listo: %d hoja(s) en %s") % (len(res["sheets"]), res["folder"]))
+        except Exception as exc:  # noqa: BLE001
+            self.cty_out.setHtml(_md_html(str(exc)))
+            self.cty_status.setText(tr("No se pudo completar."))
+        finally:
+            background.set_progress_listener(old)
+            background.reset_cancel()
+            self._busy = False
+            self.cty_btn.setEnabled(True)
+            self.cty_bar.hide()
+            self.cty_stop.hide()
+

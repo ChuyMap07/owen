@@ -24,7 +24,8 @@ import urllib.parse
 import urllib.request
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Owen-QGIS"
-PAGE = 1000            # entidades por petición
+PAGE = 500             # entidades por petición (ArcGIS; las curvas de nivel pesan mucho)
+WFS_PAGE = 10000       # WFS: casi siempre cabe una hoja entera en una sola petición
 MAX_FEATURES = 60000   # tope por tema y hoja (una hoja 1:100 000 rara vez pasa de 20 000)
 MAX_SHEETS = 10
 LEEME = "LEEME_Owen.txt"
@@ -358,30 +359,67 @@ def find_sheet(country, code, opener=None, cancelled=None):
                                                                          c["acronym"]))
 
 
-def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None):
-    """GeoJSON (dict) con las entidades de una capa que tocan el rectángulo `bbox` (grados, lon/lat)."""
+def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=0):
+    """GeoJSON (dict) con las entidades de una capa que tocan el rectángulo `bbox` (grados, lon/lat). Si el
+    servidor no aguanta la petición (error 500, tiempo agotado), parte el rectángulo en 4 y junta los resultados
+    sin repetir entidades (hasta 2 niveles: 16 pedazos)."""
+    try:
+        return _fetch_layer(source, bbox, opener, cancelled, progress)
+    except Cancelled:
+        raise
+    except CountryError:
+        if depth >= 2:
+            raise
+    x0, y0, x1, y1 = bbox
+    xm, ym = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    seen, feats = set(), []
+    for part in ((x0, y0, xm, ym), (xm, y0, x1, ym), (x0, ym, xm, y1), (xm, ym, x1, y1)):
+        got = fetch_layer(source, part, opener, cancelled, progress, depth + 1)
+        for f in got["features"]:
+            props = f.get("properties") or {}
+            key = props.get("OBJECTID") or props.get("objectid") or props.get("gid") or props.get("id") or f.get("id")
+            if key is None:
+                key = json.dumps(f.get("geometry"), sort_keys=True)[:400]
+            if key in seen:
+                continue
+            seen.add(key)
+            feats.append(f)
+    return {"type": "FeatureCollection", "features": feats[:MAX_FEATURES]}
+
+
+def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None):
     kind, url = source
     feats, offset = [], 0
     while True:
         if cancelled and cancelled():
             raise Cancelled()
         if kind == "wfs":
+            # sin «startIndex» en la primera página: algunas capas sin llave primaria no se dejan paginar
             q = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": url,
                  "outputFormat": "application/json", "srsName": "EPSG:4326",
-                 "bbox": "%.7f,%.7f,%.7f,%.7f,EPSG:4326" % tuple(bbox), "count": PAGE, "startIndex": offset}
+                 "bbox": "%.7f,%.7f,%.7f,%.7f,EPSG:4326" % tuple(bbox), "count": WFS_PAGE}
+            if offset:
+                q["startIndex"] = offset
             server = IGN_AR if url.startswith("ign:") else IBGE
-            data = _json(server + "?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled)
+            try:
+                data = _json(server + "?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled)
+            except CountryError:
+                if offset:              # no se deja paginar: se queda con lo que ya bajó
+                    break
+                raise
         else:
             q = {"geometry": "%.7f,%.7f,%.7f,%.7f" % tuple(bbox), "geometryType": "esriGeometryEnvelope",
                  "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": "*", "outSR": 4326,
-                 "f": "geojson", "resultOffset": offset, "resultRecordCount": PAGE}
-            data = _json(url + "/query?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled, timeout=90)
+                 "f": "geojson", "resultOffset": offset, "resultRecordCount": PAGE, "geometryPrecision": 6,
+                 "maxAllowableOffset": 0.00003}      # ~3 m: invisible a 1:100 000, aligera mucho las curvas
+            data = _json(url + "/query?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled, timeout=60,
+                         tries=2)
         page = data.get("features") or []
         feats.extend(page)
         if progress:
             progress(len(feats))
-        more = len(page) >= PAGE or (data.get("properties") or {}).get("exceededTransferLimit") or \
-            data.get("exceededTransferLimit")
+        more = len(page) >= (WFS_PAGE if kind == "wfs" else PAGE) or \
+            (data.get("properties") or {}).get("exceededTransferLimit") or data.get("exceededTransferLimit")
         if not page or not more or len(feats) >= MAX_FEATURES:
             break
         offset += len(page)

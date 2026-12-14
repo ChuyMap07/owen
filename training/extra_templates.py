@@ -2182,6 +2182,82 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                                   "J'ai chargé %d couche(s) du SGM : %s." % (len(names), ", ".join(names)))[L])
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_sgm_layers, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_countries(rng):
+        """Cartografía de otros países por hoja: descargar (y cargar) y cargar de la más reciente. Plan desde las
+        reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import countries as K
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["municipios"], ["rios", "estados"], ["localidades"]]))
+        conv = Conv(proj, "course_countries", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        samples = {"pe": ["24-k", "28-s", "13-f", "30-x", "21-i"], "ar": ["3560-34-3", "3972-34", "3166-II", "2569-4"],
+                   "br": ["SF-23-Y-C-IV", "SA-23-Y-D-II", "SD-22-X-A", "SG-22-X-B-V"], "co": ["245", "189", "303", "120"]}
+        key = rng.choice(list(samples))
+        code = rng.choice(samples[key])
+        name = K.COUNTRIES[key]["name"]
+        theme = rng.choice(list(K.COUNTRIES[key]["themes"]))
+        w = {"es": {"rios": "los ríos", "agua": "los cuerpos de agua", "vias": "las vías", "ferro": "las vías férreas",
+                    "localidades": "las localidades", "curvas": "las curvas de nivel", "cotas": "los puntos acotados",
+                    "vegetacion": "la vegetación", "limites": "los límites", "construcciones": "las construcciones"},
+             "en": {"rios": "the rivers", "agua": "the lakes", "vias": "the roads", "ferro": "the railways",
+                    "localidades": "the towns", "curvas": "the contour lines", "cotas": "the spot heights",
+                    "vegetacion": "the vegetation", "limites": "the boundaries", "construcciones": "the buildings"},
+             "pt": {"rios": "os rios", "agua": "as lagoas", "vias": "as rodovias", "ferro": "as ferrovias",
+                    "localidades": "as cidades", "curvas": "as curvas de nível", "cotas": "os pontos cotados",
+                    "vegetacion": "a vegetação", "limites": "os limites", "construcciones": "as edificações"},
+             "fr": {"rios": "les rivières", "agua": "les lacs", "vias": "les routes", "ferro": "les chemins de fer",
+                    "localidades": "les villes", "curvas": "les courbes de niveau", "cotas": "les points cotés",
+                    "vegetacion": "la végétation", "limites": "les limites", "construcciones": "les bâtiments"}}[lang][theme]
+        unit = {"pe": "hoja", "ar": "carta", "br": "folha", "co": "plancha"}[key]
+        cname = {"es": name, "en": {"Perú": "Peru", "Brasil": "Brazil"}.get(name, name),
+                 "pt": {"Perú": "Peru", "Colombia": "Colômbia"}.get(name, name),
+                 "fr": {"Perú": "Pérou", "Brasil": "Brésil", "Colombia": "Colombie", "Argentina": "Argentine"}.get(
+                     name, name)}[lang]
+        proj.countries = "Hojas descargadas de otros países (usa load_country_layers): %s %s" % (name, code)
+        T = {"es": ["descarga la %(u)s %(c)s de %(n)s", "bájame la %(u)s %(c)s de %(n)s y cárgame %(t)s",
+                    "descarga la %(u)s %(c)s de %(n)s con sus %(tt)s", "carga %(t)s de la última hoja",
+                    "agrega %(t)s de la hoja de %(n)s", "¿qué hojas de %(n)s tengo descargadas?"],
+             "en": ["download sheet %(c)s from %(n)s", "load %(t)s of the latest sheet"],
+             "pt": ["baixe a folha %(c)s de %(n)s", "carregue %(t)s da última folha"],
+             "fr": ["télécharge la feuille %(c)s du %(n)s", "charge %(t)s de la dernière feuille"]}[lang]
+        text = rng.choice(T) % {"u": unit, "c": code, "n": cname, "t": w, "tt": w.split(" ", 1)[1]}
+        ctx = proj.context() + "\n" + proj.countries
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or not r[1]["steps"][0]["tool"].endswith(("country_sheets", "country_layers",
+                                                                               "country_downloads")):
+            return None
+        steps = r[1]["steps"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        first = steps[0]["tool"]
+        intro = {"download_country_sheets": ("I'll download that sheet.", "Vou baixar essa folha.",
+                                             "Je télécharge cette feuille."),
+                 "load_country_layers": ("Loading those layers from the downloaded sheet.",
+                                         "Carrego essas camadas da folha baixada.",
+                                         "Je charge ces couches de la feuille téléchargée."),
+                 "list_country_downloads": ("Checking the downloaded sheets.", "Vejo as folhas baixadas.",
+                                            "Je vérifie les feuilles téléchargées.")}[first]
+        act(conv, r[1]["message"] if L == 0 else intro[L - 1],
+            [{"tool": s_["tool"], "args": s_["args"]} for s_ in steps])
+        res = []
+        for s_ in steps:
+            if s_["tool"] == "download_country_sheets":
+                res.append((s_["tool"], True, {"message": "Descargué 1 %s(s) de %s." % (unit, name)}))
+            elif s_["tool"] == "load_country_layers":
+                res.append((s_["tool"], True, {"message": "Cargué 1 capa(s): «%s %s (%s)»." % (
+                    K.THEMES[theme][0], code, name)}))
+            else:
+                res.append((s_["tool"], True, {"message": "Hojas descargadas de otros países:\n\n- %s %s" % (
+                    name, code)}))
+        conv.results(*res)
+        conv.assistant("answer", " ".join(m[2]["message"] for m in res) if L == 0 else
+                       ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_sgm_layers, 8), (t_countries, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

@@ -55,6 +55,25 @@ s = C.find_sheet("pe", "24-k", opener=fake)
 check("Perú: hoja del índice", s["title"] == "Hoja 24-k MATUCANA" and s["bbox"] == [-76.5, -12, -76, -11.5])
 got = C.fetch_layer(C.COUNTRIES["pe"]["themes"]["cotas"][0], s["bbox"], opener=fake)
 check("ArcGIS: paginación", len(got["features"]) == C.PAGE + 7)
+# si el servidor falla con la hoja entera, se parte en 4 y no se repiten entidades
+tries = {"n": 0}
+
+
+def heavy(url):
+    tries["n"] += 1
+    box = [float(v) for v in urllib.parse.unquote(url.split("geometry=")[1].split("&")[0]).split(",")]
+    if box[2] - box[0] > 0.3:
+        raise IOError("500")
+    return json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"OBJECTID": 1}, "geometry": {"type": "Point", "coordinates": [0, 0]}},
+        {"type": "Feature", "properties": {"OBJECTID": int(box[0] * 100)}, "geometry": {"type": "Point",
+                                                                                      "coordinates": [0, 0]}}]}).encode()
+
+
+import urllib.parse
+C.time.sleep = lambda s: None           # sin esperas entre reintentos en la prueba
+got = C.fetch_layer(("arcgis", "https://x/0"), [-76.5, -12, -76, -11.5], opener=heavy)
+check("hoja pesada: se parte en 4 y sin repetidos", len(got["features"]) == 3)
 check("Brasil: la hoja no consulta el servidor", C.find_sheet("br", "SF-23-Y-C-IV", opener=lambda u: 1 / 0)["bbox"]
       == [-48.0, -24.0, -47.5, -23.5])
 

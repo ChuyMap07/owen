@@ -126,10 +126,23 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `sgm.parts_in`/`outputs`. Reglas `sgm_rules.load_layers_intent` (antes que sgm_intent; sin verbo de descarga;
   «(quiero) las fallas» sin verbo vale si hay cartas del SGM). Pruebas al final de `pruebas/sgm_ml.py` (15).
   Plantilla `t_sgm_layers`. `scripts/tr_curso_20.py`.
-- **Siguiente (acordado 13-dic-2026)**: fuentes de datos de otros países con selector de país en «Fuentes de datos»:
-  Colombia (IGAC, planchas por índice 1:100k/1:25k, Colombia en Mapas), Brasil (IBGE, BC250 y folhas por geoftp),
-  Perú (IGN, carta nacional 1:100k), Argentina (IGN, Capas SIG/WFS) y Costa Rica (IGN-SNIT, WFS). Ecuador pide registro
-  (no se maneja la cuenta del usuario), Uruguay sólo PDF, Chile parece de pago; los demás países sin revisar.
+- **2.26.0 otros países por hoja** (pedido del usuario, 14-dic-2026): `core/countries.py` (Python puro; `COUNTRIES` con
+  índice y temas por país, `find_sheet`, `fetch_layer` con paginación y, si el servidor falla, parte el rectángulo en 4
+  hasta 2 niveles sin repetir; WFS sin startIndex en la 1.ª página porque capas sin PK no se dejan paginar; ArcGIS con
+  `maxAllowableOffset` 0.00003 y página 500). Argentina IGN (WFS `wms.ign.gob.ar/geoserver/ows`, índices
+  `ign:cartas_50000/100000/500000` campo `carac`), Brasil IBGE (WFS `geoservicos.ibge.gov.br`, BC250 2025; la folha se
+  calcula de la nomenclatura con `brazil_bbox`, verificada contra el índice oficial; geoftp del IBGE NO responde desde
+  México), Perú IGN (ArcGIS `idep.gob.pe/geoportal/rest/services/SERVICIOS_IGN`, `CEMPALME_PERÚ100K` campo `CODIGO`,
+  temas 1:100k; servidor lento: curvas de una hoja andina ~2 min), Colombia IGAC (ArcGIS `mapas.igac.gov.co`,
+  `carto100000grillaanterior` 6 capas campo `PLANCHA`; servidor muy lento, sin probar de punta a punta). Costa Rica
+  (SNIT) rechazó la conexión: pendiente. `tools/country_tools.py`: download_country_sheets (GPKG por hoja en
+  `<descargas>/IGN_Peru/24-k/24-k.gpkg`, capas `<tema>_<l|a|p>`, `owen_hoja.json`, LEEME), load_country_layers (sueltas,
+  sin clave = la más reciente), list_country_downloads. Línea de contexto «Hojas descargadas de otros países…».
+  Reglas `providers/country_rules.py` (país o institución, o folha de Brasil por su forma; cargar con «hoja/folha/
+  plancha» si hay descargas; sin país «carga los ríos» sigue siendo INEGI). `understand.fix_words` ya no cambia «24-k»
+  por «24-que». Página «Otros países» en Fuentes de datos (`_countries_page`, logo propio `resources/sources/paises.svg`).
+  Pruebas `pruebas/paises_ml.py` (29). Plantilla `t_countries` (course_countries). `scripts/tr_curso_21.py`.
+  Probado en su QGIS: Brasil SF-23-Y-C-IV (16 s), Argentina 3560-34-3, Perú 24-k.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48">
+  <!-- Icono propio de Owen para «Otros países»: un globo con meridianos y la palabra LATAM -->
+  <g fill="none" stroke="#0d9488" stroke-width="2.6" stroke-linecap="round">
+    <circle cx="24" cy="24" r="17"/>
+    <ellipse cx="24" cy="24" rx="7.5" ry="17"/>
+    <path d="M7.5 18.5h33M7.5 29.5h33M24 7v34"/>
+  </g>
+  <text x="48" y="31" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#134e4a">LATAM</text>
+</svg>
