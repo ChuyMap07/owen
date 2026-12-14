@@ -63,6 +63,10 @@ def country_intent(text, n, context=None):
             what = ", ".join(C.THEMES[t][0].lower() for t in themes)
             steps.append({"tool": "load_country_layers", "args": {"what": what, "codes": codes}})
             msg = msg[:-1] + " y cargo %s." % what
+        elif themes:            # «descarga los ríos y las curvas de la hoja 24-k»: sólo esos temas (y se rehacen si ya estaban)
+            what = ", ".join(C.THEMES[t][0].lower() for t in themes)
+            steps[0]["args"]["themes"] = what
+            msg = "Descargo de %s (%s) %s de la %s %s." % (name, c["acronym"], what, c["unit"], ", ".join(codes))
         return "plan", {"message": msg, "steps": steps}
     if _DOWN.search(nn) or not themes:
         return None
@@ -112,6 +116,8 @@ def to_spanish_phrase(text, context=None):
             out = "descarga la plancha %s de Colombia" % " y ".join(a["codes"])
         if len(steps) > 1:
             out += " y carga sus %s" % steps[1]["args"]["what"]
+        elif a.get("themes"):
+            out = out.replace("descarga ", "descarga %s de " % a["themes"], 1)
         return out
     out = "carga %s" % a["what"]
     if a.get("codes"):

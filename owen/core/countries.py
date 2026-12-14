@@ -281,6 +281,27 @@ def brazil_scale(code):
 
 
 # ----------------------------------------------------------------------------------------------- red
+_CERTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "certs")
+_CTX = None
+
+
+def _ssl_context():
+    """Contexto SSL del sistema + los certificados intermedios que algunos servidores no envían (IGAC). La
+    verificación sigue completa contra las raíces del sistema."""
+    global _CTX
+    if _CTX is None:
+        import ssl
+        ctx = ssl.create_default_context()
+        try:
+            for name in sorted(os.listdir(_CERTS)):
+                if name.endswith(".pem"):
+                    ctx.load_verify_locations(cafile=os.path.join(_CERTS, name))
+        except (OSError, ssl.SSLError):
+            pass
+        _CTX = ctx
+    return _CTX
+
+
 def _get(url, opener=None, timeout=60, tries=3, cancelled=None, budget=None):
     last = None
     for attempt in range(tries):
@@ -295,7 +316,7 @@ def _get(url, opener=None, timeout=60, tries=3, cancelled=None, budget=None):
             deadline = time.time() + timeout * 2      # tope TOTAL: hay servidores que responden a cuentagotas
             if budget:
                 deadline = min(deadline, budget)
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as r:
                 chunks = []
                 while True:
                     if cancelled and cancelled():

@@ -142,7 +142,10 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   plancha» si hay descargas; sin país «carga los ríos» sigue siendo INEGI). `understand.fix_words` ya no cambia «24-k»
   por «24-que». Página «Otros países» en Fuentes de datos (`_countries_page`, logo propio `resources/sources/paises.svg`).
   Pruebas `pruebas/paises_ml.py` (29). Plantilla `t_countries` (course_countries). `scripts/tr_curso_21.py`.
-  Probado en su QGIS: Brasil SF-23-Y-C-IV (16 s), Argentina 3560-34-3, Perú 24-k.
+  Probado en su QGIS: Brasil SF-23-Y-C-IV (16 s), Argentina 3560-34-3, Perú 24-k (3.8 min; localidades/construcciones/
+  vegetación de CULTURAL_100K y VEGETACION_100K nunca responden: tope `THEME_BUDGET` 180 s, 60 s tras un fallo),
+  Colombia 245 (curvas 597; ríos del servicio 1:25k sin respuesta). Temas pedidos por nombre se vuelven a bajar
+  (`_drop_theme` antes de escribir). IGAC no manda su intermedio: `resources/certs/sectigo_rsa_ov.pem` + `_ssl_context`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

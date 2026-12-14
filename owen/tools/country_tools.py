@@ -11,7 +11,8 @@ from ..core import countries as C
 from .registry import Param, ToolError
 from .source_tools import _in_thread, ask_download_dir
 
-THEME_BUDGET = 180     # segundos por tema y hoja
+THEME_BUDGET = 180              # segundos por tema y hoja
+THEME_BUDGET_AFTER_FAIL = 60   # después de que un tema falló por tiempo
 
 _GEOM = {"Point": "p", "MultiPoint": "p", "LineString": "l", "MultiLineString": "l", "Polygon": "a",
          "MultiPolygon": "a"}
@@ -107,7 +108,8 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
         except (OSError, ValueError):
             old = {}
     have = set((old.get("themes") or {}).keys())
-    todo = [t for t in wanted if t not in have]
+    # temas pedidos por nombre se vuelven a bajar aunque ya estén (así se repara una hoja); sin temas, sólo lo que falta
+    todo = list(wanted) if themes else [t for t in wanted if t not in have]
     layers = dict(old.get("layers") or {})
     counts = dict(old.get("themes") or {})
     failed = []
@@ -125,7 +127,9 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
         def prog(n, _l=label, _p=pct):          # dentro de un tema: cuántas entidades van (las curvas tardan)
             if notify:
                 notify(_p, tr("%s: bajo %s de %s… %d") % (c["acronym"], _l, sheet["code"], n))
-        budget = time.time() + THEME_BUDGET        # un tema que el servidor no da no detiene la hoja entera
+        # un tema que el servidor no da no detiene la hoja entera; si ya falló uno por tiempo, el servidor anda mal y
+        # los siguientes esperan menos
+        budget = time.time() + (THEME_BUDGET_AFTER_FAIL if failed else THEME_BUDGET)
         _drop_theme(gpkg, key)
         for suffix in ("l", "a", "p"):
             layers.pop("%s_%s" % (key, suffix), None)
