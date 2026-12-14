@@ -62,6 +62,14 @@ def _layer_count(gpkg, layer):
         ds = None  # noqa: F841
 
 
+def _save_meta(path, country, sheet, gpkg, layers, counts, c):
+    info = {"country": country, "code": sheet["code"], "title": sheet.get("title", ""), "scale": sheet.get("scale"),
+            "bbox": sheet["bbox"], "gpkg": os.path.basename(gpkg), "layers": layers, "themes": counts,
+            "source": c["server"]}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(info, fh, ensure_ascii=False, indent=1)
+
+
 def download_sheet(country, code, root, themes=None, notify=None, cancelled=None, base=0.0, span=100.0):
     """Baja una hoja; devuelve {"code", "title", "folder", "gpkg", "themes": {tema: n}, "already": bool}."""
     c = C.COUNTRIES[country]
@@ -82,6 +90,7 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
     todo = [t for t in wanted if t not in have]
     layers = dict(old.get("layers") or {})
     counts = dict(old.get("themes") or {})
+    failed = []
     from ..core.i18n import tr
     for i, key in enumerate(todo):
         if cancelled and cancelled():
@@ -90,24 +99,35 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
             notify(base + span * i / max(len(todo), 1), tr("%s: bajo %s de %s…") % (c["acronym"], C.THEMES[key][0].lower(),
                                                                                   sheet["code"]))
         total = 0
-        for src in c["themes"][key]:
-            coll = _in_thread(lambda s=src: C.fetch_layer(s, sheet["bbox"], cancelled=cancelled))
-            for suffix, part in _split_by_geometry(coll).items():
-                name = "%s_%s" % (key, suffix)
-                _write(gpkg, name, part, sheet["bbox"])
-                layers[name] = key
+        label = C.THEMES[key][0].lower()
+        pct = base + span * i / max(len(todo), 1)
+
+        def prog(n, _l=label, _p=pct):          # dentro de un tema: cuántas entidades van (las curvas tardan)
+            if notify:
+                notify(_p, tr("%s: bajo %s de %s… %d") % (c["acronym"], _l, sheet["code"], n))
+        try:
+            for src in c["themes"][key]:
+                coll = _in_thread(lambda s=src: C.fetch_layer(s, sheet["bbox"], cancelled=cancelled, progress=prog))
+                for suffix, part in _split_by_geometry(coll).items():
+                    name = "%s_%s" % (key, suffix)
+                    _write(gpkg, name, part, sheet["bbox"])
+                    layers[name] = key
+        except C.Cancelled:
+            raise
+        except (C.CountryError, OSError) as exc:     # un tema que falla no tumba la hoja: se avisa y se sigue
+            failed.append((key, str(exc)))
+            continue
         for name, k in layers.items():
             if k == key:
                 total += _layer_count(gpkg, name)
         counts[key] = total
-    info = {"country": country, "code": sheet["code"], "title": sheet.get("title", ""), "scale": sheet.get("scale"),
-            "bbox": sheet["bbox"], "gpkg": os.path.basename(gpkg), "layers": layers, "themes": counts,
-            "source": c["server"]}
-    with open(meta_path, "w", encoding="utf-8") as fh:
-        json.dump(info, fh, ensure_ascii=False, indent=1)
+        _save_meta(meta_path, country, sheet, gpkg, layers, counts, c)   # si algo falla después, se retoma aquí
+    _save_meta(meta_path, country, sheet, gpkg, layers, counts, c)
     C.write_readme(folder, country, sheet, counts)
+    if not os.path.isfile(gpkg):
+        raise C.CountryError("No bajó ningún tema: %s" % "; ".join("%s: %s" % (C.THEMES[k][0], e) for k, e in failed))
     return {"code": sheet["code"], "title": sheet.get("title", ""), "folder": folder, "gpkg": gpkg, "themes": counts,
-            "already": not todo, "scale": sheet.get("scale")}
+            "already": not todo, "scale": sheet.get("scale"), "failed": failed}
 
 
 def register(qtools):
@@ -190,6 +210,9 @@ def register(qtools):
             lines.append("- **%s** (%s)%s: %s\n  - Carpeta: %s" % (
                 d["title"] or d["code"], d.get("scale") or "", " — ya estaba" if d["already"] else "",
                 parts or "sin entidades en el área", d["folder"]))
+            if d.get("failed"):
+                lines.append("  - No se pudo (el servidor no respondió a tiempo): %s. Pídemela otra vez y "
+                             "bajo sólo eso." % ", ".join(C.THEMES[k][0].lower() for k, _e in d["failed"]))
         for code, err in errors:
             lines.append("- ✗ **%s**: %s" % (code, err))
         if not done:

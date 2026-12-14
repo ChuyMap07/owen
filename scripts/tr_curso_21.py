@@ -21,3 +21,5 @@ T = [
 ("Hojas descargadas de otros países:", "Downloaded sheets from other countries:", "Folhas baixadas de outros países:", "Feuilles téléchargées d'autres pays :"),
 ("No hay hojas de otros países descargadas todavía.", "No sheets from other countries downloaded yet.", "Ainda não há folhas de outros países baixadas.", "Aucune feuille d'autres pays téléchargée pour l'instant."),
 ]
+T += [("%s: bajo %s de %s… %d", "%s: downloading %s of %s… %d", "%s: baixando %s de %s… %d", "%s : je télécharge %s de %s… %d")]
+T += [("No se pudo (el servidor no respondió a tiempo): %s. Pídemela otra vez y bajo sólo eso.", "Could not get (the server did not answer in time): %s. Ask me again and I'll download only that.", "Não foi possível (o servidor não respondeu a tempo): %s. Peça de novo e baixo só isso.", "Impossible (le serveur n'a pas répondu à temps) : %s. Redemande-la et je ne téléchargerai que cela.")]

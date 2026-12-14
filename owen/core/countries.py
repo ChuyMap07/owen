@@ -290,8 +290,18 @@ def _get(url, opener=None, timeout=60, tries=3, cancelled=None):
             if opener:
                 return opener(url)
             req = urllib.request.Request(url, headers={"User-Agent": UA})
+            deadline = time.time() + timeout * 2      # tope TOTAL: hay servidores que responden a cuentagotas
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+                chunks = []
+                while True:
+                    if cancelled and cancelled():
+                        raise Cancelled()
+                    if time.time() > deadline:
+                        raise IOError("la respuesta tardó demasiado")
+                    chunk = r.read(262144)
+                    if not chunk:
+                        return b"".join(chunks)
+                    chunks.append(chunk)
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001 - se reintenta y se informa al final
