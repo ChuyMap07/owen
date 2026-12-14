@@ -693,7 +693,8 @@ def _download_phrase(text, context=None):
     from .smn_rules import to_spanish_phrase
     from .sgm_rules import to_spanish_phrase as sgm_phrase
     from .palette_rules import to_spanish_phrase as palette_phrase
-    smn_phrase = palette_phrase(text, context) or climate_phrase(text, context) or to_spanish_phrase(text, context) \
+    from .country_rules import to_spanish_phrase as country_phrase
+    smn_phrase = palette_phrase(text, context) or country_phrase(text, context) or climate_phrase(text, context) or to_spanish_phrase(text, context) \
         or sgm_phrase(text, context)
     if smn_phrase:
         return smn_phrase

@@ -224,6 +224,9 @@ def fix_words(text, names=()):
         if not _WORD.fullmatch(nt or "-") or nt in protected:
             out.append(token)
             continue
+        if len(nt) <= 2 and re.search(r"\d-?$", "".join(out)):   # claves como «24-k» o «9g»: no es «que»
+            out.append(token)
+            continue
         rep = ABBREV.get(nt, nt)
         rep = COLLOQUIAL.get(rep, rep)
         if " " not in rep:

@@ -1,0 +1,121 @@
+"""Reglas de la cartografía de otros países (core/countries.py): descargar hojas por clave y cargar sus temas.
+
+Se activan si se nombra el país o su institución (Colombia/IGAC, Brasil/IBGE, Perú, Argentina), si la clave sólo
+puede ser de un país (folhas de Brasil como SF-23-Y-C-IV), o, para cargar, con «hoja/folha/plancha» cuando ya hay
+hojas descargadas. Sin país, «carga los ríos» sigue siendo de INEGI."""
+
+import re
+
+from ..core import countries as C
+
+_DOWN = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|ate|alas?|alos?)|download\w*|fetch|get|baix\w*|"
+                   r"telecharg\w*|recuper\w*|obten\w*|trae\w*|traeme)\b")
+_LOADV = re.compile(r"\b(?:carga\w*|agrega\w*|anade\w*|pon|ponme|ponle|abre|mete\w*|muestra\w*|load|add|open|show|"
+                    r"carregue|carrega\w*|adicione|abra|mostre|charge\w*|ajoute\w*|ouvre|montre\w*|affiche\w*)\b")
+_WANT = re.compile(r"\b(?:quiero|dame|necesito|me cargas|i want|give me|quero|me de|je veux|donne)\b")
+_LIST = re.compile(r"\b(?:que|cuales|which|what|quais|quelles?)\b.*\b(?:hojas|planchas|folhas|cartas|sheets|"
+                   r"feuilles)\b.*\b(?:tengo|hay|descargad\w*|have|downloaded|tenho|baixad\w*|ai)\b|"
+                   r"\blista\w*\b.*\b(?:hojas|planchas|folhas|sheets)\b")
+_SHEET = re.compile(r"\b(?:hojas?|planchas?|folhas?|sheets?|feuilles?)\b")
+_LINE = "Hojas descargadas de otros países"
+
+
+def _latest(context, key=None):
+    """Clave de la hoja más reciente («…; la más reciente: Perú 24-k»), si es del país `key` (o de cualquiera)."""
+    m = re.search(_LINE + r"[^\n]*?la más reciente: ([^\n;]+)", context or "")
+    if not m:
+        line = re.search(_LINE + r"[^:]*: ([^\n;]+)", context or "")
+        items = [x.strip() for x in line.group(1).split(",")] if line else []
+        if len(items) != 1:
+            return None
+        last = items[0]
+    else:
+        last = m.group(1).strip()
+    parts = last.rsplit(" ", 1)
+    if len(parts) == 2 and (key is None or C.country_in(parts[0]) == key):
+        return parts[1]
+    return None
+
+
+def country_intent(text, n, context=None):
+    from .source_rules import _ALL, _LATEST, strip_latest
+    key = C.country_in(text)
+    if not key and C.codes_in("br", text):
+        key = "br"
+    have = _LINE in (context or "")
+    latest = bool(_LATEST.search(n))
+    nn = strip_latest(n)
+    if not key and not (have and _SHEET.search(n)):
+        return None
+    name = C.COUNTRIES[key]["name"] if key else None
+    if key and _LIST.search(n):
+        return "plan", {"message": "Reviso las hojas de %s descargadas." % name,
+                        "steps": [{"tool": "list_country_downloads", "args": {"country": name}}]}
+    codes = C.codes_in(key, text) if key else []
+    themes = C.themes_in(text)
+    if key and codes and _DOWN.search(nn):
+        c = C.COUNTRIES[key]
+        steps = [{"tool": "download_country_sheets", "args": {"country": name, "codes": codes}}]
+        msg = ("Descargo de %s (%s) la %s %s." % (name, c["acronym"], c["unit"], codes[0])) if len(codes) == 1 else \
+            ("Descargo de %s (%s) %d hojas: %s." % (name, c["acronym"], len(codes), ", ".join(codes)))
+        if themes and (_LOADV.search(nn) or _WANT.search(nn) or re.search(
+                r"\b(?:con sus|y sus|with (?:its|their)|com (?:suas|seus)|avec ses)\b", n)):
+            what = ", ".join(C.THEMES[t][0].lower() for t in themes)
+            steps.append({"tool": "load_country_layers", "args": {"what": what, "codes": codes}})
+            msg = msg[:-1] + " y cargo %s." % what
+        return "plan", {"message": msg, "steps": steps}
+    if _DOWN.search(nn) or not themes:
+        return None
+    bare = re.match(r"^\W*(?:las?|los|el|sus?|the|os|as|les)?\s*\w+", nn) and not re.search(
+        r"\b(?:haz|calcula|genera|crea|extrae|make|compute|generate|create)\w*\b", nn)
+    if not (_LOADV.search(nn) or _WANT.search(nn) or bare):
+        return None
+    what = ", ".join(C.THEMES[t][0].lower() for t in themes)
+    args = {"what": what}
+    if codes:
+        args["codes"] = codes
+    elif latest:
+        last = _latest(context, key)
+        if last:
+            args["codes"] = [last]
+        elif name:
+            args["country"] = name
+    elif _ALL.search(n) and name:
+        args["country"] = name
+        args["all"] = True
+    elif name:
+        args["country"] = name
+    else:
+        last = _latest(context)
+        if last:
+            args["codes"] = [last]
+    where = ", ".join(args["codes"]) if args.get("codes") else (
+        ("todas las hojas de %s" % name) if args.get("all") else ("la hoja más reciente de %s" % name if name
+                                                                  else "la hoja más reciente"))
+    return "plan", {"message": "Cargo %s de %s." % (what, where),
+                    "steps": [{"tool": "load_country_layers", "args": args}]}
+
+
+def to_spanish_phrase(text, context=None):
+    """en/pt/fr → frase en español para las reglas (claves intactas)."""
+    from ..core.text import normalize
+    found = country_intent(text, normalize(text), context)
+    if not found:
+        return None
+    steps = found[1]["steps"]
+    a = steps[0]["args"]
+    if steps[0]["tool"] == "list_country_downloads":
+        return "que hojas de %s tengo descargadas" % a["country"]
+    if steps[0]["tool"] == "download_country_sheets":
+        out = "descarga la hoja %s de %s" % (" y ".join(a["codes"]), a["country"])
+        if a["country"] == "Colombia":
+            out = "descarga la plancha %s de Colombia" % " y ".join(a["codes"])
+        if len(steps) > 1:
+            out += " y carga sus %s" % steps[1]["args"]["what"]
+        return out
+    out = "carga %s" % a["what"]
+    if a.get("codes"):
+        out += " de la hoja %s" % " y ".join(a["codes"])
+    if a.get("country"):
+        out += (" de todas las hojas de %s" if a.get("all") else " de la hoja de %s") % a["country"]
+    return out

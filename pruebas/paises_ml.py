@@ -1,0 +1,92 @@
+# Cartografía de otros países (core/countries.py): núcleo sin Internet (red simulada) y reglas en es/en/pt/fr.
+import sys; import os as _o; _d=_o.path.dirname(_o.path.abspath(__file__)); sys.path[:0]=[_d, _o.path.dirname(_d)]
+import json
+from bateria import CTX
+from owen.core import countries as C, understand
+from owen.providers.rules import parse_intent
+from owen.providers.translate_rules import to_spanish
+
+ok = fail = 0
+
+
+def check(name, cond):
+    global ok, fail
+    ok += bool(cond); fail += not cond
+    print("OK" if cond else "XX", name)
+
+
+# núcleo
+check("Brasil: folha SA-23-Y-D-II = índice oficial del IBGE (Zé Doca)", C.brazil_bbox("SA-23-Y-D-II") ==
+      [-46.0, -3.5, -45.5, -3.0])
+check("Brasil: SF-23-Y-C (1:250 000)", C.brazil_bbox("SF-23-Y-C") == [-48.0, -24.0, -46.5, -23.0])
+check("Brasil: hemisferio norte NA-20-X-A", C.brazil_bbox("NA-20-X-A") == [-63.0, 3.0, -61.5, 4.0])
+check("Brasil: 1:50 000 y 1:25 000", C.brazil_bbox("SF-23-Y-C-IV-1") == [-48.0, -23.75, -47.75, -23.5] and
+      C.brazil_bbox("SF-23-Y-C-IV-1-NO") == [-48.0, -23.625, -47.875, -23.5])
+check("Brasil: escala por la clave", [C.brazil_scale(c) for c in ("SF-23-Y-C", "SF-23-Y-C-IV", "SF-23-Y-C-IV-1")]
+      == ["1:250 000", "1:100 000", "1:50 000"])
+check("claves por país", C.codes_in("br", "folha SF-23-Y-C-IV e SF 23 Y C") == ["SF-23-Y-C-IV", "SF-23-Y-C"] and
+      C.codes_in("pe", "hoja 24-k y 9g") == ["24-k", "9-g"] and C.codes_in("ar", "3560-34-3 y 3972-34") ==
+      ["3560-34-3", "3972-34"] and C.codes_in("co", "la plancha 245 y 246") == ["245", "246"])
+check("Colombia necesita «plancha»", C.codes_in("co", "descarga 245") == [])
+check("Brasil 1:1 000 000 no", C.codes_in("br", "SF-23") == [])
+check("país", [C.country_in(t) for t in ("hoja de Perú", "do IBGE", "Colombia", "IGN Argentina", "México")] ==
+      ["pe", "br", "co", "ar", None])
+check("temas", C.themes_in("ríos y vías férreas") == ["rios", "ferro"] and
+      C.themes_in("curvas de nivel y carreteras") == ["curvas", "vias"])
+
+# red simulada: hoja de Perú y paginación de ArcGIS
+calls = []
+
+
+def fake(url):
+    calls.append(url)
+    if "CEMPALME" in url:
+        return json.dumps({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {
+            "NOMBRE": "MATUCANA", "CODIGO": "24-k"}, "geometry": {"type": "Polygon", "coordinates": [
+                [[-76.5, -12], [-76, -12], [-76, -11.5], [-76.5, -11.5], [-76.5, -12]]]}}]}).encode()
+    off = int(url.split("resultOffset=")[1].split("&")[0]) if "resultOffset=" in url else 0
+    n = C.PAGE if off == 0 else 7
+    return json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"i": off + k}, "geometry": {"type": "Point", "coordinates": [-76.2, -11.7]}}
+        for k in range(n)]}).encode()
+
+
+s = C.find_sheet("pe", "24-k", opener=fake)
+check("Perú: hoja del índice", s["title"] == "Hoja 24-k MATUCANA" and s["bbox"] == [-76.5, -12, -76, -11.5])
+got = C.fetch_layer(C.COUNTRIES["pe"]["themes"]["cotas"][0], s["bbox"], opener=fake)
+check("ArcGIS: paginación", len(got["features"]) == C.PAGE + 7)
+check("Brasil: la hoja no consulta el servidor", C.find_sheet("br", "SF-23-Y-C-IV", opener=lambda u: 1 / 0)["bbox"]
+      == [-48.0, -24.0, -47.5, -23.5])
+
+# reglas
+CTXP = CTX + "\nHojas descargadas de otros países (usa load_country_layers): Perú 24-k, Brasil SF-23-Y-C-IV; " \
+             "la más reciente: Perú 24-k"
+D, L, LS = "download_country_sheets", "load_country_layers", "list_country_downloads"
+CASES = [
+    ("es", "descarga la hoja 24-k de Perú", [(D, {"country": "Perú", "codes": ["24-k"]})]),
+    ("es", "descarga la plancha 245 de Colombia", [(D, {"country": "Colombia", "codes": ["245"]})]),
+    ("es", "bájame la folha SF-23-Y-C-IV del IBGE", [(D, {"country": "Brasil", "codes": ["SF-23-Y-C-IV"]})]),
+    ("es", "descarga la carta 3560-34-3 de Argentina y cárgame los ríos",
+     [(D, {"country": "Argentina", "codes": ["3560-34-3"]}), (L, {"what": "ríos", "codes": ["3560-34-3"]})]),
+    ("es", "carga las curvas de nivel de la última hoja", [(L, {"what": "curvas de nivel", "codes": ["24-k"]})]),
+    ("es", "agrega los ríos de la hoja de Perú", [(L, {"what": "ríos", "country": "Perú"})]),
+    ("es", "carga las vías de la folha SF-23-Y-C-IV", [(L, {"what": "vías", "codes": ["SF-23-Y-C-IV"]})]),
+    ("es", "carga los ríos de todas las hojas de Perú", [(L, {"what": "ríos", "country": "Perú", "all": True})]),
+    ("es", "¿qué hojas de Perú tengo descargadas?", [(LS, {"country": "Perú"})]),
+    ("en", "download sheet 24-k from Peru", [(D, {"country": "Perú", "codes": ["24-k"]})]),
+    ("pt", "baixe a folha SF-23-Y-C-IV do Brasil", [(D, {"country": "Brasil", "codes": ["SF-23-Y-C-IV"]})]),
+    ("fr", "télécharge la feuille 24-k du Pérou", [(D, {"country": "Perú", "codes": ["24-k"]})]),
+]
+for lang, t, want in CASES:
+    sp = (understand.clean_keep(t, []) or t) if lang == "es" else to_spanish(t, lang, CTXP)
+    r = parse_intent(sp or t, CTXP)
+    steps = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
+    got = [(x["tool"], x["args"]) for x in steps]
+    check("%s | %s -> %s" % (lang, t, got if got else str(r)[:100]), got == want)
+for t, tool in (("descarga la carta F14B24", "download_inegi_charts"), ("carga las curvas de nivel de F14B24",
+                                                                         "load_inegi_layers"),
+                ("descarga la carta geológica G14-C67", "download_sgm_charts")):
+    r = parse_intent(t, CTXP)
+    steps = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
+    check("sigue siendo México: %s" % t, bool(steps) and steps[0]["tool"] == tool)
+print("%d/%d" % (ok, ok + fail))

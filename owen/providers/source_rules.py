@@ -182,8 +182,9 @@ def download_intent(text, n, context=None):
     from .climate_rules import climate_intent
     from .smn_rules import smn_intent
     from .sgm_rules import sgm_intent
+    from .country_rules import country_intent
     found = climate_intent(text, n, context) or smn_intent(text, n, context) or sgm_intent(text, n, context) or \
-        index_intent(text, n, context) or area_intent(text, n, context)
+        country_intent(text, n, context) or index_intent(text, n, context) or area_intent(text, n, context)
     if found:
         return found
     if _LIST.search(n):
