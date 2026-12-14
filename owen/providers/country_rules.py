@@ -18,6 +18,10 @@ _LIST = re.compile(r"\b(?:que|cuales|which|what|quais|quelles?)\b.*\b(?:hojas|pl
                    r"\blista\w*\b.*\b(?:hojas|planchas|folhas|sheets)\b")
 _SHEET = re.compile(r"\b(?:hojas?|planchas?|folhas?|sheets?|feuilles?)\b")
 _LINE = "Hojas descargadas de otros países"
+_INDEX = re.compile(r"\b(?:indices?|index|indexes|articulac\w*|assemblage|empalme|cuadricula|grilla|grade|"
+                    r"mapa indice)\b")
+_SEL = re.compile(r"\b(?:seleccionad\w*|selected|selecionad\w*|selectionn\w*|marcad\w*)\b")
+_ACTIVE_INDEX = re.compile(r"Capa activa: Índice de (?:hojas|cartas|planchas|folhas) — (\w+)")
 
 
 def _latest(context, key=None):
@@ -45,6 +49,22 @@ def country_intent(text, n, context=None):
     have = _LINE in (context or "")
     latest = bool(_LATEST.search(n))
     nn = strip_latest(n)
+    act = _ACTIVE_INDEX.search(context or "")
+    if _DOWN.search(nn) and _SEL.search(nn) and (key or act) and not (key and C.codes_in(key, text)):
+        k = key or C.country_in(act.group(1))      # las hojas seleccionadas en el índice del mapa
+        if k:
+            c = C.COUNTRIES[k]
+            return "plan", {"message": "Descargo de %s (%s) las %s seleccionadas en el índice." % (
+                c["name"], c["acronym"], C.units(k)),
+                "steps": [{"tool": "download_country_sheets", "args": {"country": c["name"]}}]}
+    if key and _INDEX.search(nn) and not C.codes_in(key, text):
+        c = C.COUNTRIES[key]
+        args = {"country": c["name"]}
+        sc = C.scale_in(key, text)
+        if sc:
+            args["scale"] = sc
+        return "plan", {"message": "Pongo en el mapa el índice de %s de %s." % (C.units(key), c["name"]),
+                        "steps": [{"tool": "show_country_index", "args": args}]}
     if not key and not (have and _SHEET.search(n)):
         return None
     name = C.COUNTRIES[key]["name"] if key else None
@@ -108,6 +128,10 @@ def to_spanish_phrase(text, context=None):
         return None
     steps = found[1]["steps"]
     a = steps[0]["args"]
+    if steps[0]["tool"] == "show_country_index":
+        return "muestra el indice de hojas de %s%s" % (a["country"], (" " + a["scale"]) if a.get("scale") else "")
+    if steps[0]["tool"] == "download_country_sheets" and not a.get("codes"):
+        return "descarga las hojas seleccionadas de %s" % a["country"]
     if steps[0]["tool"] == "list_country_downloads":
         return "que hojas de %s tengo descargadas" % a["country"]
     if steps[0]["tool"] == "download_country_sheets":

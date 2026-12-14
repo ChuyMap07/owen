@@ -4,6 +4,7 @@ de INEGI. La red corre en otro hilo; QGIS sigue respondiendo y «Detener» cance
 
 import json
 import os
+import re
 import tempfile
 import time
 
@@ -159,6 +160,143 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
             "already": not todo, "scale": sheet.get("scale"), "failed": failed}
 
 
+# ------------------------------------------------------------------------------------------ índice de hojas
+INDEX_PROP = "owen_country_index"      # «pe|1:100 000» en las capas de índice que pone Owen
+INDEX_COLOR = "31,78,121"
+
+
+def index_title(country, scale):
+    return "Índice de %s — %s %s" % (C.units(country), C.COUNTRIES[country]["name"], scale)
+
+
+def find_index_layers(country=None):
+    from qgis.core import QgsProject
+    out = []
+    for lyr in QgsProject.instance().mapLayers().values():
+        tag = lyr.customProperty(INDEX_PROP)
+        if tag and (country is None or str(tag).split("|")[0] == country):
+            out.append(lyr)
+    return out
+
+
+def write_index(root, country, scale, items):
+    """GPKG del índice (EPSG:4326) en «Indices_paises»: una capa por escala con clave, nombre, escala y descargada."""
+    from osgeo import gdal
+    gdal.UseExceptions()
+    folder = os.path.join(root, C.INDEX_FOLDER)
+    os.makedirs(folder, exist_ok=True)
+    gpkg = os.path.join(folder, "indice_%s.gpkg" % C.COUNTRIES[country]["folder"])
+    layer = "hojas_%s" % re.sub(r"\D", "", scale.split(":")[1])
+    done = {i["code"].lower() for i in C.downloaded(root, country)}
+    coll = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": i["geometry"],
+         "properties": {"clave": i["code"], "nombre": i.get("name") or "", "escala": scale,
+                        "descargada": 1 if i["code"].lower() in done else 0}} for i in items]}
+    fd, tmp = tempfile.mkstemp(suffix=".geojson")
+    os.close(fd)
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(coll, fh)
+        opts = gdal.VectorTranslateOptions(
+            format="GPKG", layerName=layer, accessMode="overwrite" if os.path.isfile(gpkg) else None,
+            options=["-nlt", "PROMOTE_TO_MULTI", "-a_srs", "EPSG:4326", "-skipfailures"])
+        out = gdal.VectorTranslate(gpkg, tmp, options=opts)
+        if out is None:
+            raise ToolError("No pude escribir el índice en «%s»." % gpkg)
+        del out
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    return gpkg, layer
+
+
+def style_index(lyr):
+    from qgis.core import (QgsFillSymbol, QgsPalLayerSettings, QgsRuleBasedRenderer, QgsTextBufferSettings,
+                           QgsTextFormat, QgsVectorLayerSimpleLabeling)
+    from qgis.PyQt.QtGui import QColor
+    root = QgsRuleBasedRenderer.Rule(None)
+    for label, expr, props in (
+            ("Descargada", "\"descargada\" = 1", {"color": INDEX_COLOR + ",90", "outline_color": INDEX_COLOR + ",255",
+                                                   "outline_width": "0.5"}),
+            ("Disponible", "\"descargada\" = 0", {"color": "0,0,0,0", "outline_color": INDEX_COLOR + ",200",
+                                                  "outline_width": "0.2"})):
+        root.appendChild(QgsRuleBasedRenderer.Rule(QgsFillSymbol.createSimple(props), 0, 0, expr, label))
+    lyr.setRenderer(QgsRuleBasedRenderer(root))
+    pal = QgsPalLayerSettings()
+    pal.fieldName = "clave"
+    fmt = QgsTextFormat()
+    fmt.setSize(7)
+    fmt.setColor(QColor("#1f4e79"))
+    buf = QgsTextBufferSettings()
+    buf.setEnabled(True)
+    buf.setSize(0.7)
+    buf.setColor(QColor("white"))
+    fmt.setBuffer(buf)
+    pal.setFormat(fmt)
+    lyr.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+    lyr.setLabelsEnabled(True)
+
+
+def refresh_index(root, country=None):
+    """Repinta los índices del mapa (las hojas descargadas rellenas) cambiando el atributo en la capa abierta (en
+    Windows un GPKG abierto no se puede reescribir)."""
+    for lyr in find_index_layers(country):
+        key = str(lyr.customProperty(INDEX_PROP)).split("|")[0]
+        done = {i["code"].lower() for i in C.downloaded(root, key)}
+        idx = lyr.fields().indexOf("descargada")
+        if idx < 0:
+            continue
+        changes = {f.id(): {idx: 1 if str(f["clave"]).lower() in done else 0} for f in lyr.getFeatures()
+                   if int(f["descargada"] or 0) != (1 if str(f["clave"]).lower() in done else 0)}
+        if changes:
+            lyr.dataProvider().changeAttributeValues(changes)
+            lyr.triggerRepaint()
+
+
+def show_index(root, country, scale=None, zoom=True, refresh=False, notify=None, cancelled=None):
+    from qgis.core import QgsCoordinateTransform, QgsProject, QgsVectorLayer
+    scale = scale or C.index_scales(country)[0]
+    tag = "%s|%s" % (country, scale)
+
+    def prog(n):
+        if notify:
+            notify(50, "Bajo el índice de %s… %d" % (C.COUNTRIES[country]["name"], n))
+    items = _in_thread(lambda: C.load_index(root, country, scale, refresh=refresh, cancelled=cancelled,
+                                            progress=prog))
+    proj = QgsProject.instance()
+    for lyr in find_index_layers(country):
+        if lyr.customProperty(INDEX_PROP) == tag:
+            proj.removeMapLayer(lyr.id())            # libera el GPKG antes de reescribirlo
+    gpkg, layer = write_index(root, country, scale, items)
+    lyr = QgsVectorLayer("%s|layername=%s" % (gpkg, layer), index_title(country, scale), "ogr")
+    if not lyr.isValid():
+        raise ToolError("No pude abrir el índice (%s)." % gpkg)
+    style_index(lyr)
+    lyr.setCustomProperty(INDEX_PROP, tag)
+    proj.addMapLayer(lyr, False)
+    proj.layerTreeRoot().insertLayer(0, lyr)
+    if zoom:
+        from qgis.utils import iface
+        if iface is not None:
+            canvas = iface.mapCanvas()
+            ext = QgsCoordinateTransform(lyr.crs(), canvas.mapSettings().destinationCrs(), proj
+                                         ).transformBoundingBox(lyr.extent())
+            canvas.setExtent(ext)
+            canvas.refresh()
+    done = sum(1 for f in lyr.getFeatures() if f["descargada"])
+    return lyr, done
+
+
+def selected_codes(lyr):
+    """(país, [claves]) de las hojas seleccionadas en un índice de Owen, o None si la capa no es un índice."""
+    tag = lyr.customProperty(INDEX_PROP) if lyr is not None else None
+    if not tag:
+        return None
+    return str(tag).split("|")[0], sorted({str(f["clave"]) for f in lyr.selectedFeatures()})
+
+
 def register(qtools):
     reg = qtools.registry
 
@@ -195,7 +333,7 @@ def register(qtools):
               "(IGN, hojas de la carta nacional 1:100 000 como 24-k) y Argentina (IGN, cartas como 3560-34-3). Para "
               "cargar las capas después usa load_country_layers.",
               [Param("country", "string", "país: colombia, brasil, peru o argentina"),
-               Param("codes", "array", "claves de las hojas"),
+               Param("codes", "array", "claves de las hojas; sin claves, las seleccionadas en el índice del mapa", required=False),
                Param("themes", "string", "temas a bajar (curvas, ríos, cuerpos de agua, vías, vías férreas, "
                                          "localidades, puntos acotados, vegetación, límites); por omisión todos",
                      required=False)],
@@ -204,11 +342,26 @@ def register(qtools):
                        "planchas": "codes", "clave": "codes", "code": "codes", "temas": "themes", "what": "themes"})
     def download_country_sheets(country=None, codes=None, themes=None):
         from . import background
-        key = _country(country, codes)
+        sel = None
+        if not codes:                     # sin claves: las hojas seleccionadas en el índice del mapa
+            act = qtools.iface.activeLayer() if qtools.iface is not None else None
+            sel = selected_codes(act)
+            if sel is None:
+                for lyr in find_index_layers(C.country_in(country or "") if country else None):
+                    if lyr.selectedFeatureCount():
+                        sel = selected_codes(lyr)
+                        break
+        if sel is not None:
+            if not sel[1]:
+                raise ToolError("Selecciona en el índice las hojas que quieres (o dime sus claves).")
+            key, codes = sel[0], sel[1]
+        else:
+            key = _country(country, codes)
         wanted = _codes(key, codes)
         if not wanted:
             c = C.COUNTRIES[key]
-            raise ToolError("Dime la clave de la %s de %s (p. ej. %s)." % (c["unit"], c["name"], c["example"]))
+            raise ToolError("Dime la clave de la %s de %s (p. ej. %s) o selecciónala en su índice (pídeme «muestra "
+                            "el índice de %s de %s»)." % (c["unit"], c["name"], c["example"], C.units(key), c["name"]))
         if len(wanted) > C.MAX_SHEETS:
             raise ToolError("Son %d hojas; bájalas de %d en %d como máximo." % (len(wanted), C.MAX_SHEETS,
                                                                                C.MAX_SHEETS))
@@ -233,6 +386,11 @@ def register(qtools):
             except Exception as exc:  # noqa: BLE001
                 errors.append((code, "error inesperado: %s" % exc))
         c = C.COUNTRIES[key]
+        if done:
+            try:
+                refresh_index(root, key)
+            except Exception:  # noqa: BLE001 - repintar el índice nunca tumba la descarga
+                pass
         lines = []
         for d in done:
             parts = ", ".join("%s %d" % (C.THEMES[k][0].lower(), n) for k, n in d["themes"].items() if n)
@@ -325,6 +483,41 @@ def register(qtools):
         if notes:
             msg += " " + " ".join(notes)
         return {"message": msg, "layers": [i for i, _t in loaded]}
+
+    @reg.tool("show_country_index",
+              "Pone en el mapa el índice de hojas de un país (Colombia, Brasil, Perú o Argentina) con su clave; las "
+              "descargadas van rellenas. Se baja una sola vez y queda en la carpeta de descargas. Para bajar hojas, "
+              "selecciónalas en el índice y usa download_country_sheets sin claves.",
+              [Param("country", "string", "país: colombia, brasil, peru o argentina"),
+               Param("scale", "string", "escala (Argentina: 1:100 000 por omisión, 1:50 000 o 1:500 000)",
+                     required=False),
+               Param("zoom", "boolean", "acercar el mapa al índice", required=False, default=True),
+               Param("refresh", "boolean", "volver a pedir el índice al servidor", required=False, default=False)],
+              risk="view", aliases={"pais": "country", "escala": "scale", "acercar": "zoom", "actualizar": "refresh"})
+    def show_country_index(country=None, scale=None, zoom=True, refresh=False):
+        from . import background
+        key = _country(country)
+        if scale:
+            scale = C.scale_in(key, scale) or (scale if scale in C.index_scales(key) else None)
+            if not scale:
+                raise ToolError("El índice de %s está en %s." % (C.COUNTRIES[key]["name"],
+                                                                 ", ".join(C.index_scales(key))))
+        root = ask_download_dir()
+        if not root:
+            raise ToolError("Falta elegir la carpeta de descargas (ahí se guarda el índice).")
+        on = lambda v: str(v).lower() in ("true", "1", "si", "sí", "yes")  # noqa: E731
+        try:
+            lyr, done = show_index(os.path.normpath(root), key, scale, zoom=on(zoom), refresh=on(refresh),
+                                   notify=background._notify, cancelled=background.cancel_requested)
+        except C.CountryError as exc:
+            raise ToolError("No pude bajar el índice: %s" % exc)
+        msg = "Puse en el mapa «%s» (%d %s)." % (lyr.name(), lyr.featureCount(), C.units(key))
+        if done:
+            msg += " " + "Las %d ya descargadas van rellenas." % done
+        msg += "\n\n" + "Selecciona en el mapa las que quieras y pídeme «descarga las %s seleccionadas», o dime su " \
+                          "clave." % C.units(key)
+        return {"message": msg,
+                "layers": [lyr.id()], "count": lyr.featureCount()}
 
     @reg.tool("list_country_downloads",
               "Lista las hojas de otros países (Colombia, Brasil, Perú, Argentina) ya descargadas y sus temas.",

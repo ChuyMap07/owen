@@ -115,6 +115,45 @@ for lang, t, want in CASES:
     steps = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
     got = [(x["tool"], x["args"]) for x in steps]
     check("%s | %s -> %s" % (lang, t, got if got else str(r)[:100]), got == want)
+# índices de hojas
+X = "show_country_index"
+CTXI = "Capa activa: Índice de hojas — Perú 1:100 000 [id=x]"
+for lang, t, ctx, want in [
+        ("es", "muestra el índice de hojas de Perú", "", [(X, {"country": "Perú"})]),
+        ("es", "pon el índice de cartas 1:50 000 de Argentina", "", [(X, {"country": "Argentina", "scale": "1:50 000"})]),
+        ("es", "quiero ver las planchas de Colombia en un índice", "", [(X, {"country": "Colombia"})]),
+        ("es", "descarga las hojas seleccionadas", CTXI, [(D, {"country": "Perú"})]),
+        ("es", "descarga las folhas seleccionadas de Brasil", "", [(D, {"country": "Brasil"})]),
+        ("en", "show the sheet index of Peru", "", [(X, {"country": "Perú"})]),
+        ("pt", "mostre o índice de folhas do Brasil", "", [(X, {"country": "Brasil"})]),
+        ("fr", "affiche le tableau d'assemblage du Pérou", "", [(X, {"country": "Perú"})]),
+        ("en", "download the selected sheets of Peru", "", [(D, {"country": "Perú"})])]:
+    sp = (understand.clean_keep(t, []) or t) if lang == "es" else to_spanish(t, lang, ctx)
+    r = parse_intent(sp or t, ctx)
+    steps = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
+    got = [(x["tool"], x["args"]) for x in steps]
+    check("índice %s | %s -> %s" % (lang, t, got if got else str(r)[:100]), got == want)
+r = parse_intent("descarga las cartas seleccionadas", "")
+check("sin índice activo sigue siendo INEGI", not r or "country" not in str(r))
+r = parse_intent("muestra el índice de cartas de INEGI", "")
+check("índice de INEGI sigue igual", bool(r) and "show_inegi_index" in str(r))
+check("Brasil: 563 folhas 1:250 000 en el índice", len(C.fetch_index("br")) == 563)
+check("escala del índice de Argentina", C.scale_in("ar", "carta 1:500.000") == "1:500 000" and
+      C.scale_in("ar", "50 mil") == "1:50 000" and C.scale_in("pe", "1:50 000") is None)
+def _idx_opener(url):
+    feats = [{"type": "Feature", "properties": {"CODIGO": "24-k", "NOMBRE": "MATUCANA"},
+              "geometry": {"type": "Polygon", "coordinates": [[[-76.5, -12], [-76, -12], [-76, -11.5], [-76.5, -12]]]}},
+             {"type": "Feature", "properties": {"CODIGO": "24-k", "NOMBRE": "MATUCANA"},
+              "geometry": {"type": "Polygon", "coordinates": [[[-76.5, -12], [-76, -12], [-76, -11.5], [-76.5, -12]]]}},
+             {"type": "Feature", "properties": {"CODIGO": "25-k", "NOMBRE": "LIMA"},
+              "geometry": {"type": "Polygon", "coordinates": [[[-76.5, -12.5], [-76, -12.5], [-76, -12], [-76.5, -12.5]]]}}]
+    return json.dumps({"type": "FeatureCollection", "features": feats}).encode()
+import tempfile as _tf
+_tmp = _tf.mkdtemp()
+items = C.load_index(_tmp, "pe", opener=_idx_opener)
+again = C.load_index(_tmp, "pe", opener=lambda u: (_ for _ in ()).throw(AssertionError("no debe pedir")))
+check("índice de Perú: claves sin repetir, nombre y caché", [i["code"] for i in items] == ["24-k", "25-k"] and
+      items[0]["name"] == "MATUCANA" and [i["code"] for i in again] == ["24-k", "25-k"])
 for t, tool in (("descarga la carta F14B24", "download_inegi_charts"), ("carga las curvas de nivel de F14B24",
                                                                          "load_inegi_layers"),
                 ("descarga la carta geológica G14-C67", "download_sgm_charts")):

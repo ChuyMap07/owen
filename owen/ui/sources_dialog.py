@@ -899,6 +899,10 @@ class SourcesDialog(QDialog):
         r1.addWidget(self.cty_btn)
         cl.addLayout(r1)
         r2 = QHBoxLayout()
+        self.cty_idx = QPushButton(tr("Ver el índice en el mapa"))
+        _theme.set_class(self.cty_idx, "secondary")
+        self.cty_idx.clicked.connect(self._cty_index)
+        r2.addWidget(self.cty_idx)
         b_list = QPushButton(tr("Ver lo descargado"))
         _theme.set_class(b_list, "secondary")
         b_list.clicked.connect(self._cty_list)
@@ -911,7 +915,8 @@ class SourcesDialog(QDialog):
         cl.addLayout(r2)
         tip = QLabel(tr("Cada hoja queda en un GeoPackage dentro de tu carpeta de descargas (p. ej. «IGN_Peru/24-k»), "
                         "con un LEEME con la fuente. En el chat: «descarga la hoja 24-k de Perú» y luego «carga los "
-                        "ríos de la última hoja»."))
+                        "ríos de la última hoja».") + " " +
+                     tr("Con el índice en el mapa, selecciona hojas y pulsa Descargar con el campo vacío."))
         tip.setWordWrap(True)
         tip.setStyleSheet("color: %s; font-size: 11px;" % MUTED)
         cl.addWidget(tip)
@@ -974,16 +979,43 @@ class SourcesDialog(QDialog):
         res = self.qtools.registry.get("list_country_downloads").func(country=C.COUNTRIES[self._cty_key()]["name"])
         self.cty_out.setHtml(_md_html(res["message"]))
 
+    def _cty_index(self):
+        if self._busy:
+            return
+        if self.qtools is None:
+            self.cty_status.setText(tr("Abre Owen primero (el botón del búho) y vuelve a intentarlo."))
+            return
+        from ..core import countries as C
+        from ..tools.source_tools import ask_download_dir
+        if not ask_download_dir(self):
+            return
+        self._busy = True
+        self.cty_idx.setEnabled(False)
+        self.cty_status.setText(tr("Bajo el índice; la primera vez tarda un poco…"))
+        try:
+            res = self.qtools.registry.get("show_country_index").func(country=C.COUNTRIES[self._cty_key()]["name"])
+            self.cty_out.setHtml(_md_html(res["message"]))
+            self.cty_status.setText("")
+        except Exception as exc:  # noqa: BLE001
+            self.cty_out.setHtml(_md_html(str(exc)))
+            self.cty_status.setText(tr("No se pudo completar."))
+        finally:
+            self._busy = False
+            self.cty_idx.setEnabled(True)
+
     def _cty_download(self):
         if self._busy:
             return
         from ..core import countries as C
         from ..tools import background
         from ..tools.source_tools import ask_download_dir
+        from ..tools.country_tools import find_index_layers
         key = self._cty_key()
         text = self.cty_codes.text()
         codes = C.codes_in(key, text if key != "co" else "plancha " + text)
-        if not codes:
+        if not codes and not text.strip() and any(l.selectedFeatureCount() for l in find_index_layers(key)):
+            codes = None                       # las seleccionadas en el índice
+        elif not codes:
             self.cty_status.setText(tr("Escribe claves como %s.") % C.COUNTRIES[key]["example"])
             return
         if self.qtools is None:

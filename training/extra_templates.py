@@ -2219,16 +2219,21 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         proj.countries = "Hojas descargadas de otros países (usa load_country_layers): %s %s" % (name, code)
         T = {"es": ["descarga la %(u)s %(c)s de %(n)s", "bájame la %(u)s %(c)s de %(n)s y cárgame %(t)s",
                     "descarga la %(u)s %(c)s de %(n)s con sus %(tt)s", "carga %(t)s de la última hoja",
-                    "agrega %(t)s de la hoja de %(n)s", "¿qué hojas de %(n)s tengo descargadas?"],
-             "en": ["download sheet %(c)s from %(n)s", "load %(t)s of the latest sheet"],
-             "pt": ["baixe a folha %(c)s de %(n)s", "carregue %(t)s da última folha"],
-             "fr": ["télécharge la feuille %(c)s du %(n)s", "charge %(t)s de la dernière feuille"]}[lang]
+                    "agrega %(t)s de la hoja de %(n)s", "¿qué hojas de %(n)s tengo descargadas?",
+                    "descarga %(t)s de la %(u)s %(c)s de %(n)s", "muestra el índice de %(u)ss de %(n)s",
+                    "pon en el mapa el índice de hojas de %(n)s", "descarga las %(u)ss seleccionadas de %(n)s"],
+             "en": ["download sheet %(c)s from %(n)s", "load %(t)s of the latest sheet",
+                    "show the sheet index of %(n)s"],
+             "pt": ["baixe a folha %(c)s de %(n)s", "carregue %(t)s da última folha",
+                    "mostre o índice de folhas de %(n)s"],
+             "fr": ["télécharge la feuille %(c)s du %(n)s", "charge %(t)s de la dernière feuille",
+                    "affiche le tableau d'assemblage du %(n)s"]}[lang]
         text = rng.choice(T) % {"u": unit, "c": code, "n": cname, "t": w, "tt": w.split(" ", 1)[1]}
         ctx = proj.context() + "\n" + proj.countries
         sp = text if lang == "es" else to_spanish(text, lang, ctx)
         r = parse_intent(sp or text, ctx)
         if not r or r[0] != "plan" or not r[1]["steps"][0]["tool"].endswith(("country_sheets", "country_layers",
-                                                                               "country_downloads")):
+                                                                               "country_downloads", "country_index")):
             return None
         steps = r[1]["steps"]
         conv.user(vary(text, rng) if lang == "es" else text)
@@ -2240,7 +2245,9 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                                          "Carrego essas camadas da folha baixada.",
                                          "Je charge ces couches de la feuille téléchargée."),
                  "list_country_downloads": ("Checking the downloaded sheets.", "Vejo as folhas baixadas.",
-                                            "Je vérifie les feuilles téléchargées.")}[first]
+                                            "Je vérifie les feuilles téléchargées."),
+                 "show_country_index": ("Putting the sheet index on the map.", "Coloco o índice de folhas no mapa.",
+                                        "Je mets l'index des feuilles sur la carte.")}[first]
         act(conv, r[1]["message"] if L == 0 else intro[L - 1],
             [{"tool": s_["tool"], "args": s_["args"]} for s_ in steps])
         res = []

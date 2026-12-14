@@ -146,6 +146,14 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   vegetación de CULTURAL_100K y VEGETACION_100K nunca responden: tope `THEME_BUDGET` 180 s, 60 s tras un fallo),
   Colombia 245 (curvas 597; ríos del servicio 1:25k sin respuesta). Temas pedidos por nombre se vuelven a bajar
   (`_drop_theme` antes de escribir). IGAC no manda su intermedio: `resources/certs/sectigo_rsa_ov.pem` + `_ssl_context`.
+- **2.27.0 índices de otros países**: `countries.fetch_index/load_index/index_cache/index_scales/scale_in/units`
+  (caché GeoJSON en `<descargas>/Indices_paises/<folder>_<escala>.geojson`; Brasil = `resources/indices/
+  brasil_folhas_250k.json`, 563 folhas que tocan Brasil según Natural Earth 1:10m vía world-atlas; Argentina 3 escalas;
+  Colombia sólo la 1.ª capa de la grilla). `country_tools`: `show_country_index` (GPKG `indice_<folder>.gpkg`, capa
+  `hojas_<n>`, propiedad `owen_country_index`=«pe|1:100 000», descargadas rellenas, `refresh_index` tras descargar),
+  `download_country_sheets` sin claves usa las seleccionadas del índice. Reglas `_INDEX`, `_SEL`, `_ACTIVE_INDEX`
+  (contexto «Capa activa: Índice de hojas — Perú…»). Botón «Ver el índice en el mapa». `scripts/tr_curso_22.py`.
+  Pruebas en `paises_ml.py` (46).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

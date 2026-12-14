@@ -6741,8 +6741,8 @@
    {
     "name": "codes",
     "type": "array",
-    "description": "claves de las hojas",
-    "required": true,
+    "description": "claves de las hojas; sin claves, las seleccionadas en el índice del mapa",
+    "required": false,
     "default": null,
     "enum": null
    },
@@ -6789,6 +6789,45 @@
     "name": "all",
     "type": "boolean",
     "description": "de todas las hojas descargadas de ese país",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "show_country_index",
+  "description": "Pone en el mapa el índice de hojas de un país (Colombia, Brasil, Perú o Argentina) con su clave; las descargadas van rellenas. Se baja una sola vez y queda en la carpeta de descargas. Para bajar hojas, selecciónalas en el índice y usa download_country_sheets sin claves.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "country",
+    "type": "string",
+    "description": "país: colombia, brasil, peru o argentina",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "escala (Argentina: 1:100 000 por omisión, 1:50 000 o 1:500 000)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zoom",
+    "type": "boolean",
+    "description": "acercar el mapa al índice",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "refresh",
+    "type": "boolean",
+    "description": "volver a pedir el índice al servidor",
     "required": false,
     "default": false,
     "enum": null

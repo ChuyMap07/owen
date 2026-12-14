@@ -517,3 +517,122 @@ def write_readme(folder, country, sheet, layers):
         lines.append("- %s: %d entidades" % (THEMES[key][0], n))
     with open(os.path.join(folder, LEEME), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
+
+
+# ----------------------------------------------------------------------------------------------- índice de hojas
+INDEX_FOLDER = "Indices_paises"
+# rectángulo del país (grados) para pedir el índice completo
+COUNTRY_BBOX = {"ar": [-74.0, -56.0, -52.5, -21.5], "pe": [-81.5, -18.6, -68.5, 0.1], "co": [-79.5, -4.3, -66.5, 13.5]}
+BR_INDEX = "brasil_folhas_250k.json"      # folhas 1:250 000 que tocan Brasil (Natural Earth 1:10m, dominio público)
+
+
+def units(country):
+    """Plural de la unidad: hojas, cartas, planchas, folhas."""
+    return {"hoja": "hojas", "carta": "cartas", "plancha": "planchas", "folha": "folhas"}[COUNTRIES[country]["unit"]]
+
+
+def index_scales(country):
+    """Escalas del índice de ese país, la primera es la que se muestra por omisión."""
+    idx = COUNTRIES[country]["index"]
+    if idx["kind"] == "grid":
+        return ["1:250 000"]
+    if country == "ar":
+        return ["1:100 000", "1:50 000", "1:500 000"]
+    return [idx["layers"][0][1]]
+
+
+def scale_in(country, text):
+    """Escala del índice pedida en el texto («1:50 000», «50k», «50 mil»…) o None."""
+    t = re.sub(r"(?<=\d)[\s.,](?=000\b)", "", str(text or "").lower())
+    for label in index_scales(country):
+        n = re.sub(r"\D", "", label.split(":")[1])
+        k = str(int(n) // 1000)
+        if re.search(r"\b1\s*:\s*%s\b|\b%s\b|\b%s\s*(?:k|mil)\b" % (n, n, k), t):
+            return label
+    return None
+
+
+def _resources():
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
+
+
+def brazil_index_codes():
+    with open(os.path.join(_resources(), "indices", BR_INDEX), encoding="utf-8") as fh:
+        return json.load(fh)["codes"]
+
+
+def _rect(b):
+    return {"type": "Polygon", "coordinates": [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]],
+                                                [b[0], b[1]]]]}
+
+
+def _prop(props, *names):
+    low = {str(k).lower(): v for k, v in (props or {}).items()}
+    for n in names:
+        v = low.get(n.lower())
+        if v not in (None, ""):
+            return v
+    return None
+
+
+def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None):
+    """Hojas del índice de un país: [{"code", "name", "scale", "geometry"}] (GeoJSON en grados). Brasil sale de la
+    nomenclatura (sin red); los demás se piden al servidor una sola vez y se guardan (ver index_cache)."""
+    c = COUNTRIES[country]
+    idx = c["index"]
+    scale = scale or index_scales(country)[0]
+    if idx["kind"] == "grid":
+        return [{"code": code, "name": "", "scale": "1:250 000", "geometry": _rect(brazil_bbox(code))}
+                for code in brazil_index_codes()]
+    layers = [(l, s) for l, s in idx["layers"] if s == scale]
+    if country == "co":
+        layers = layers[:1]          # las otras capas de la cuadrícula repiten planchas con otro origen
+    out, seen = [], set()
+    for layer, sc in layers:
+        coll = fetch_layer((idx["kind"], layer), COUNTRY_BBOX[country],
+                           opener=opener, cancelled=cancelled, progress=progress)
+        for f in coll.get("features") or []:
+            props = f.get("properties") or {}
+            code = _prop(props, idx["field"])
+            if code in (None, "") or not f.get("geometry"):
+                continue
+            code = str(code).strip()
+            if isinstance(_prop(props, idx["field"]), float) and code.endswith(".0"):
+                code = code[:-2]
+            if code in seen:
+                continue
+            seen.add(code)
+            out.append({"code": code, "name": str(_prop(props, "nombre", "nome", "name", "NOMBRE_HOJA",
+                                                        "NOM_HOJA") or ""),
+                        "scale": sc, "geometry": f["geometry"]})
+    if not out:
+        raise CountryError("El %s no devolvió su índice de %ss (%s)." % (c["acronym"], c["unit"], scale))
+    return out
+
+
+def index_cache(root, country, scale):
+    """Ruta del GeoJSON guardado del índice (en <descargas>/Indices_paises)."""
+    tag = re.sub(r"\D", "", scale.split(":")[1])
+    return os.path.join(root, INDEX_FOLDER, "%s_%s.geojson" % (COUNTRIES[country]["folder"], tag))
+
+
+def load_index(root, country, scale=None, refresh=False, opener=None, cancelled=None, progress=None):
+    """Índice desde el archivo guardado o, si no existe (o refresh), desde el servidor; lo guarda."""
+    scale = scale or index_scales(country)[0]
+    path = index_cache(root, country, scale)
+    if not refresh and os.path.isfile(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            return [{"code": f["properties"]["clave"], "name": f["properties"].get("nombre", ""),
+                     "scale": f["properties"].get("escala", scale), "geometry": f["geometry"]}
+                    for f in data["features"]]
+        except (OSError, ValueError, KeyError):
+            pass
+    items = fetch_index(country, scale, opener=opener, cancelled=cancelled, progress=progress)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"type": "FeatureCollection", "features": [
+            {"type": "Feature", "geometry": i["geometry"],
+             "properties": {"clave": i["code"], "nombre": i["name"], "escala": i["scale"]}} for i in items]}, fh)
+    return items
