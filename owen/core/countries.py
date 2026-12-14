@@ -298,6 +298,11 @@ def _ssl_context():
                     ctx.load_verify_locations(cafile=os.path.join(_CERTS, name))
         except (OSError, ssl.SSLError):
             pass
+        # En Windows el almacén trae dos «USERTrust RSA» (la raíz y otra firmada por una raíz vieja que ya no está);
+        # si OpenSSL toma la segunda, falla aunque la cadena sea válida. Con PARTIAL_CHAIN la cadena puede terminar en
+        # cualquier certificado de confianza del almacén (o en el intermedio que trae Owen): se sigue verificando
+        # firma, vigencia y nombre del servidor.
+        ctx.verify_flags |= getattr(ssl, "VERIFY_X509_PARTIAL_CHAIN", 0)
         _CTX = ctx
     return _CTX
 

@@ -54,9 +54,13 @@ def country_intent(text, n, context=None):
         k = key or C.country_in(act.group(1))      # las hojas seleccionadas en el índice del mapa
         if k:
             c = C.COUNTRIES[k]
+            args = {"country": c["name"]}
+            th = C.themes_in(text)
+            if th:
+                args["themes"] = ", ".join(C.THEMES[t][0].lower() for t in th)
             return "plan", {"message": "Descargo de %s (%s) las %s seleccionadas en el índice." % (
                 c["name"], c["acronym"], C.units(k)),
-                "steps": [{"tool": "download_country_sheets", "args": {"country": c["name"]}}]}
+                "steps": [{"tool": "download_country_sheets", "args": args}]}
     if key and _INDEX.search(nn) and not C.codes_in(key, text):
         c = C.COUNTRIES[key]
         args = {"country": c["name"]}
@@ -131,7 +135,8 @@ def to_spanish_phrase(text, context=None):
     if steps[0]["tool"] == "show_country_index":
         return "muestra el indice de hojas de %s%s" % (a["country"], (" " + a["scale"]) if a.get("scale") else "")
     if steps[0]["tool"] == "download_country_sheets" and not a.get("codes"):
-        return "descarga las hojas seleccionadas de %s" % a["country"]
+        return "descarga %slas hojas seleccionadas de %s" % ((a["themes"] + " de ") if a.get("themes") else "",
+                                                            a["country"])
     if steps[0]["tool"] == "list_country_downloads":
         return "que hojas de %s tengo descargadas" % a["country"]
     if steps[0]["tool"] == "download_country_sheets":

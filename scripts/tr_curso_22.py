@@ -13,4 +13,5 @@ T = [
 ("Falta elegir la carpeta de descargas (ahí se guarda el índice).", "The download folder hasn't been chosen (the index is saved there).", "Falta escolher a pasta de downloads (o índice é salvo lá).", "Il faut choisir le dossier de téléchargement (l'index y est enregistré)."),
 ("No pude bajar el índice: %s", "I couldn't download the index: %s", "Não consegui baixar o índice: %s", "Je n'ai pas pu télécharger l'index : %s"),
 ("El índice de %s está en %s.", "The index of %s is at %s.", "O índice de %s está em %s.", "L'index de %s est à %s."),
+("La que ya tienes descargada va rellena.", "The one you already downloaded is filled.", "A que você já baixou aparece preenchida.", "Celle que tu as déjà téléchargée est remplie."),
 ]

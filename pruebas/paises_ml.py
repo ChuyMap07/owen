@@ -127,7 +127,8 @@ for lang, t, ctx, want in [
         ("en", "show the sheet index of Peru", "", [(X, {"country": "Perú"})]),
         ("pt", "mostre o índice de folhas do Brasil", "", [(X, {"country": "Brasil"})]),
         ("fr", "affiche le tableau d'assemblage du Pérou", "", [(X, {"country": "Perú"})]),
-        ("en", "download the selected sheets of Peru", "", [(D, {"country": "Perú"})])]:
+        ("en", "download the selected sheets of Peru", "", [(D, {"country": "Perú"})]),
+        ("es", "descarga los ríos de las hojas seleccionadas", CTXI, [(D, {"country": "Perú", "themes": "ríos"})])]:
     sp = (understand.clean_keep(t, []) or t) if lang == "es" else to_spanish(t, lang, ctx)
     r = parse_intent(sp or t, ctx)
     steps = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []

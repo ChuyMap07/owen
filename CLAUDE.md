@@ -153,7 +153,10 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `hojas_<n>`, propiedad `owen_country_index`=«pe|1:100 000», descargadas rellenas, `refresh_index` tras descargar),
   `download_country_sheets` sin claves usa las seleccionadas del índice. Reglas `_INDEX`, `_SEL`, `_ACTIVE_INDEX`
   (contexto «Capa activa: Índice de hojas — Perú…»). Botón «Ver el índice en el mapa». `scripts/tr_curso_22.py`.
-  Pruebas en `paises_ml.py` (46).
+  Pruebas en `paises_ml.py` (47). `_ssl_context` usa VERIFY_X509_PARTIAL_CHAIN (en Windows hay un «USERTrust RSA»
+  cruzado que rompe la cadena del IGAC). Índice: una hoja grande cuenta como descargada si hay una más chica dentro.
+  Probado: Perú 500 hojas (36-x viene repetida en el servicio), Argentina 1:100k 1898 cartas (151 s la 1.ª vez), Brasil 563,
+  selección → descarga → rellena. NO dejar `time.sleep` largos ni red en el hilo principal por MCP: se cae el servidor.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

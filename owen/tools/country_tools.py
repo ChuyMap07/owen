@@ -169,6 +169,13 @@ def index_title(country, scale):
     return "Índice de %s — %s %s" % (C.units(country), C.COUNTRIES[country]["name"], scale)
 
 
+def _is_done(code, done):
+    """¿Hay algo descargado de esa hoja? Cuenta también las hojas más pequeñas dentro de ella (SF-23-Y-C-IV está
+    dentro de SF-23-Y-C; 3560-34-3 dentro de 3560-34)."""
+    c = str(code).lower()
+    return any(d == c or d.startswith(c + "-") for d in done)
+
+
 def find_index_layers(country=None):
     from qgis.core import QgsProject
     out = []
@@ -191,7 +198,7 @@ def write_index(root, country, scale, items):
     coll = {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": i["geometry"],
          "properties": {"clave": i["code"], "nombre": i.get("name") or "", "escala": scale,
-                        "descargada": 1 if i["code"].lower() in done else 0}} for i in items]}
+                        "descargada": 1 if _is_done(i["code"], done) else 0}} for i in items]}
     fd, tmp = tempfile.mkstemp(suffix=".geojson")
     os.close(fd)
     try:
@@ -248,8 +255,8 @@ def refresh_index(root, country=None):
         idx = lyr.fields().indexOf("descargada")
         if idx < 0:
             continue
-        changes = {f.id(): {idx: 1 if str(f["clave"]).lower() in done else 0} for f in lyr.getFeatures()
-                   if int(f["descargada"] or 0) != (1 if str(f["clave"]).lower() in done else 0)}
+        changes = {f.id(): {idx: 1 if _is_done(f["clave"], done) else 0} for f in lyr.getFeatures()
+                   if int(f["descargada"] or 0) != (1 if _is_done(f["clave"], done) else 0)}
         if changes:
             lyr.dataProvider().changeAttributeValues(changes)
             lyr.triggerRepaint()
@@ -512,7 +519,9 @@ def register(qtools):
         except C.CountryError as exc:
             raise ToolError("No pude bajar el índice: %s" % exc)
         msg = "Puse en el mapa «%s» (%d %s)." % (lyr.name(), lyr.featureCount(), C.units(key))
-        if done:
+        if done == 1:
+            msg += " " + "La que ya tienes descargada va rellena."
+        elif done:
             msg += " " + "Las %d ya descargadas van rellenas." % done
         msg += "\n\n" + "Selecciona en el mapa las que quieras y pídeme «descarga las %s seleccionadas», o dime su " \
                           "clave." % C.units(key)

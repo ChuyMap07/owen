@@ -1362,6 +1362,7 @@
 "La imagen tiene muy pocos píxeles válidos para %d clases.": "A imagem tem pouquíssimos pixels válidos para %d classes.",
 "La imagen viene de un PDF, así que tomé sus polígonos tal cual en lugar de vectorizar píxeles. ": "A imagem vem de um PDF, então peguei seus polígonos tal como estão em vez de vetorizar pixels. ",
 "La imagen y '%s' no se traslapan.": "A imagem e '%s' não se sobrepõem.",
+"La que ya tienes descargada va rellena.": "A que você já baixou aparece preenchida.",
 "La superposición ponderada necesita al menos dos capas (criterios).": "A sobreposição ponderada precisa de pelo menos duas camadas (critérios).",
 "La tabla '%s' está vacía.": "A tabela '%s' está vazia.",
 "La tabla no tiene la columna '%s'. Columnas: %s": "A tabela não tem a coluna '%s'. Colunas: %s",

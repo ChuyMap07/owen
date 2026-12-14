@@ -1362,6 +1362,7 @@
 "La imagen tiene muy pocos píxeles válidos para %d clases.": "The image has too few valid pixels for %d classes.",
 "La imagen viene de un PDF, así que tomé sus polígonos tal cual en lugar de vectorizar píxeles. ": "The image comes from a PDF, so I took its polygons as they are instead of vectorizing pixels. ",
 "La imagen y '%s' no se traslapan.": "The image and '%s' don't overlap.",
+"La que ya tienes descargada va rellena.": "The one you already downloaded is filled.",
 "La superposición ponderada necesita al menos dos capas (criterios).": "The weighted overlay needs at least two layers (criteria).",
 "La tabla '%s' está vacía.": "Table '%s' is empty.",
 "La tabla no tiene la columna '%s'. Columnas: %s": "The table has no column '%s'. Columns: %s",
