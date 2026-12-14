@@ -1,5 +1,5 @@
 {
- "catalog_version": 5,
+ "catalog_version": 6,
  "runtime": {
   "name": "llama.cpp (llama-server)",
   "license": "MIT",
@@ -14,19 +14,19 @@
    "linux-arm64": "bin-ubuntu-arm64\\.(tar\\.gz|zip)$"
   }
  },
- "default_model": "owen-1.7b-v5",
+ "default_model": "owen-1.7b-v6",
  "models": [
   {
-   "id": "owen-1.7b-v5",
-   "name": "Owen 1.7B v5 — especializado en QGIS (recomendado)",
-   "url": "https://github.com/ChuyMap07/owen-modelos/releases/download/modelo-v5/owen-1.7b-v5-Q4_K_M.gguf",
-   "file": "owen-1.7b-v5-Q4_K_M.gguf",
-   "sha256": "d0d6ef8549badaf039f4fed88421a69b637bd90f2bd8b5604443a63fefdaa116",
+   "id": "owen-1.7b-v6",
+   "name": "Owen 1.7B v6 — especializado en QGIS (recomendado)",
+   "url": "https://github.com/ChuyMap07/owen-modelos/releases/download/modelo-v6/owen-1.7b-v6-Q4_K_M.gguf",
+   "file": "owen-1.7b-v6-Q4_K_M.gguf",
+   "sha256": "d76ea6d368cc9ddfbeaa48fc689e7883f4169318c82f244a6aa1580596d9c443",
    "size_gb": 1.11,
    "ram_gb": 6,
    "ctx": 8192,
    "license": "Apache-2.0",
-   "desc": "Qwen3 1.7B entrenado con ejemplos de Owen en español, inglés, portugués y francés: en la prueba pasó de 52% a 92% de herramientas correctas."
+   "desc": "Continuación de la v5 (español, inglés, portugués y francés) que suma descargas de INEGI, estaciones del SMN, climas y cartas geológicas del SGM: en la prueba, 91% de herramientas correctas (v5: 79%)."
   },
   {
    "id": "qwen3-0.6b",

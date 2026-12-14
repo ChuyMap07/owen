@@ -86,7 +86,7 @@ the texts marked *(included)*; everything else is downloaded only when you turn 
 
 | Component | Authors | License |
 |---|---|---|
-| Owen's language model (`owen-1.7b-v5`) | Fine-tuned by Jesús Mora from [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (Qwen team, Alibaba Cloud) with [Unsloth](https://github.com/unslothai/unsloth) | Apache-2.0 |
+| Owen's language model (`owen-1.7b-v6`) | Fine-tuned by Jesús Mora from [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (Qwen team, Alibaba Cloud) with [Unsloth](https://github.com/unslothai/unsloth) | Apache-2.0 |
 | Training translations (en/pt/fr) | [M2M100](https://huggingface.co/facebook/m2m100_1.2B) (Meta AI) | MIT |
 | Local engine | [llama.cpp](https://github.com/ggml-org/llama.cpp) (ggml-org) | MIT |
 | Image understanding | [Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct) (Qwen team), GGUF by ggml-org | Qwen Research License (non-commercial) |
@@ -171,7 +171,7 @@ los textos marcados *(incluido)*; lo demás se descarga solo cuando activas esa 
 
 | Componente | Autores | Licencia |
 |---|---|---|
-| Modelo de lenguaje de Owen (`owen-1.7b-v5`) | Afinado por Jesús Mora a partir de [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (equipo Qwen, Alibaba Cloud) con [Unsloth](https://github.com/unslothai/unsloth) | Apache-2.0 |
+| Modelo de lenguaje de Owen (`owen-1.7b-v6`) | Afinado por Jesús Mora a partir de [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (equipo Qwen, Alibaba Cloud) con [Unsloth](https://github.com/unslothai/unsloth) | Apache-2.0 |
 | Traducción de los ejemplos (en/pt/fr) | [M2M100](https://huggingface.co/facebook/m2m100_1.2B) (Meta AI) | MIT |
 | Motor local | [llama.cpp](https://github.com/ggml-org/llama.cpp) (ggml-org) | MIT |
 | Entender imágenes | [Qwen2.5-VL-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct) (equipo Qwen), GGUF de ggml-org | Qwen Research License (no comercial) |

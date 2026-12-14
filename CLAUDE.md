@@ -114,15 +114,18 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
-- Modelo publicado: **v5** (`owen-1.7b-v5-Q4_K_M.gguf`, release `modelo-v5`, SHA-256 `d0d6ef85…aa116`; autoexamen: herramientas 52% → 92%). Entrenamiento
-  (multilingüe; `training/train_colab.ipynb`, celdas 1→2→3→4→4b→5, carpeta de Drive `owen-entrenamiento-v5`).
+- Modelo publicado: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
+  verificado al descargarlo de GitHub; catálogo v6). Autoexamen v5→v6: herramientas 78.7→90.7 %, argumentos 66.7→78.7 %;
+  olvido: lo anterior 69.8→76, lo nuevo 61.1→83.3; sólo bajó course_plugin_option (n=3, 2→1). Carpeta de Drive
+  `owen-entrenamiento-v6` (ahí está `owen-1.7b-v6-lora`, el punto de partida de la v7). v5 anterior: `d0d6ef85…aa116`.
+  Entrenamiento: `training/train_colab.ipynb`, celdas 1→2→3→4→4b→5.
 - Para publicar un modelo nuevo: release `modelo-vN` con un **nombre de archivo nuevo**, entrada nueva en
   `catalog.json`, subir `catalog_version` y poner su id en `default_model`.
 - Entrenamiento **v6 INCREMENTAL** (acordado con el usuario): parte del LoRA de v5 (`owen-entrenamiento-v5/owen-1.7b-v5-lora`
   en su Drive) con `train.py --init-adapter … --lr 1e-4`; datos = todo lo nuevo (plantillas `course*`) + repaso 1.5× de
   todas las plantillas anteriores y los casos reales (`make_incremental.py`); al final compara v5 vs v6 e imprime
   «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
-- **Orden acordado con el usuario (13-dic-2026)**, después de que termine el entrenamiento v6 (no antes):
+- **Orden acordado con el usuario (13-dic-2026)**, el entrenamiento v6 ya terminó y se publicó:
   1) paletas de Sanzo Wada (dataset de Matt DesLauriers, MIT, cotejado con el proyecto de Paul Ungerer y los escaneos;
      créditos a Wada 1933–34 y al digitalizador) para estilizar composiciones; 2) `load_sgm_layers`: cargar contactos,
      estructuras o fondo de cartas del SGM ya vectorizadas desde `SGM_Cartas/<CLAVE>` (gpkg/tif) sin re-vectorizar;
