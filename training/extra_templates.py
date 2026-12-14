@@ -2061,6 +2061,79 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", " ".join(out))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_wada(rng):
+        """Paletas de Sanzo Wada: buscar combinaciones y aplicarlas (número, colores o carácter; capas o campo).
+        El plan sale de las reglas del complemento, para que modelo y reglas coincidan."""
+        from course_templates import _pick_lang
+        from owen.core import wada as W
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.sample(["municipios", "rios", "estados", "localidades", "carreteras", "usv", "escuelas"],
+                                             rng.randint(2, 4)))
+        conv = Conv(proj, "course_palette", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        names = [l.name for l in proj.layers]
+        lyr = rng.choice(names)
+        two = rng.sample(names, 2)
+        pid = rng.randint(1, W.TOTAL)
+        q = {"es": ["azules", "terrosos", "suaves", "cálidos", "fríos", "con contraste", "verdes", "ocres y rojos",
+                    "de agua"],
+             "en": ["blue", "earthy", "soft", "warm", "cool", "green", "contrast"],
+             "pt": ["azuis", "terrosos", "suaves", "quentes", "verdes"],
+             "fr": ["bleus", "terreux", "doux", "chauds", "verts"]}[lang]
+        mood = rng.choice(q)
+        T = {"es": ["aplica la combinación %(p)d de Wada a %(l)s", "usa la paleta %(p)d de Sanzo Wada en %(l)s",
+                    "pinta %(a)s y %(b)s con la combinación %(p)d de Wada",
+                    "estiliza el mapa con colores de Wada %(m)s", "dale a %(l)s una paleta de Wada %(m)s",
+                    "aplica una paleta armónica de Wada a las capas",
+                    "muéstrame paletas de Wada %(m)s", "¿qué combinaciones de Sanzo Wada hay %(m)s?",
+                    "enséñame la combinación %(p)d de Wada", "busca paletas de Wada %(m)s de 3 colores"],
+             "en": ["apply Wada combination %(p)d to %(l)s", "style the map with %(m)s Wada colours",
+                    "show me Sanzo Wada palettes with %(m)s colours", "use Wada palette %(p)d on %(a)s and %(b)s"],
+             "pt": ["aplique a paleta %(p)d de Wada em %(l)s", "mostre paletas de Wada %(m)s",
+                    "estilize o mapa com cores de Wada %(m)s"],
+             "fr": ["applique la combinaison %(p)d de Wada à %(l)s", "montre des palettes de Wada %(m)s",
+                    "stylise la carte avec des couleurs de Wada %(m)s"]}[lang]
+        text = rng.choice(T) % {"p": pid, "l": lyr, "a": two[0], "b": two[1], "m": mood}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("apply_color_palette", "find_color_palettes"):
+            return None
+        step = r[1]["steps"][0]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        a = step["args"]
+        if step["tool"] == "find_color_palettes":
+            intro = ("Busco combinaciones de color de Sanzo Wada.", "Looking for Sanzo Wada colour combinations.",
+                     "Procuro combinações de cores de Sanzo Wada.",
+                     "Je cherche des combinaisons de couleurs de Sanzo Wada.")[L]
+            act(conv, intro, [{"tool": step["tool"], "args": a}])
+            pals = W.find(a.get("query", ""), size=a.get("size"), limit=3)
+            res = {"message": "Combinaciones de Sanzo Wada:\n\n" + "\n".join("- **%s**" % W.describe(p) for p in pals)}
+            conv.results((step["tool"], True, res))
+            ids = ", ".join(str(p["id"]) for p in pals)
+            conv.assistant("answer", ("Te muestro las combinaciones %s de Sanzo Wada; dime cuál aplico.",
+                                      "Here are Sanzo Wada combinations %s; tell me which one to apply.",
+                                      "Aqui estão as combinações %s de Sanzo Wada; diga qual aplico.",
+                                      "Voici les combinaisons %s de Sanzo Wada ; dis-moi laquelle appliquer.")[L] % ids)
+            return conv
+        intro = ("Aplico una combinación de Sanzo Wada.", "Applying a Sanzo Wada combination.",
+                 "Aplico uma combinação de Sanzo Wada.", "J'applique une combinaison de Sanzo Wada.")[L]
+        act(conv, intro, [{"tool": step["tool"], "args": a}])
+        used = a.get("palette") or W.find(a.get("query", ""), limit=1)[0]["id"]
+        targets = a.get("layers") or names
+        res = {"message": "Apliqué la combinación n.º %d de Sanzo Wada:\n\n%s" % (
+            used, "\n".join("- «%s»" % t for t in targets)), "palette": used}
+        conv.results((step["tool"], True, res))
+        conv.assistant("answer", ("Listo: apliqué la combinación n.º %d de Sanzo Wada a %s.",
+                                  "Done: I applied Sanzo Wada combination No. %d to %s.",
+                                  "Pronto: apliquei a combinação n.º %d de Sanzo Wada a %s.",
+                                  "C'est fait : j'ai appliqué la combinaison n° %d de Sanzo Wada à %s.")[L] % (
+            used, ", ".join(targets)))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

@@ -447,6 +447,10 @@ def parse_intent(text, context=None):
     rename = _rename_intent(text, n)
     if rename:
         return "rename", rename
+    from .palette_rules import palette_intent
+    pal = palette_intent(text, n, context)
+    if pal:
+        return pal
     from .designer_rules import designer_intent
     designer = designer_intent(text, n, context)
     if designer:

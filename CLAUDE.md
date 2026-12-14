@@ -111,6 +111,15 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `conexiones_ml.py` (52, incluye reintentos).
 - **2.24.3**: `source_tools.load_layers` mete las capas de INEGI sueltas arriba de la lista (`root.insertLayer`), sin grupos
   (pedido del usuario); duplicado = mismo nombre y misma fuente. SGM y clima siguen con su grupo.
+- **2.25.0 paletas de Sanzo Wada**: `core/wada.py` (Python puro: `palettes()` 348, `colors()` 159 con `family` por L*C*h,
+  `find(texto, size)` por número/familia/carácter/nombre en es-en-pt-fr, `pick(n, texto, pid)` completa con colores que
+  Wada combina (vecinos, 3 saltos, primero la familia pedida), `ramp` en L*a*b*, `darker` para bordes, `CREDIT`).
+  Datos `resources/palettes/wada_colores.json` (de mattdesl/dictionary-of-colour-combinations, MIT, sobre dblodorn/
+  sanzo-wada, MIT) y `CREDITOS_WADA.md`; wada-sanzo-colors.com corrige algunos valores pero no tiene licencia: no se usó.
+  `tools/palette_tools.py`: find_color_palettes (imagen de muestras) y apply_color_palette (categorizado, graduado,
+  un color por capa: polígonos claros, líneas/puntos oscuros; field = categorizar). Reglas `providers/palette_rules.py`
+  (sólo con Wada/Sanzo, «combinación/paleta N» o «paleta armónica…»; antes que el planificador) + traducción.
+  Router «estilo». Pruebas `pruebas/paletas_ml.py` (33). Plantilla `t_wada` (course_palette) para v7. `scripts/tr_curso_19.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
@@ -126,8 +135,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   todas las plantillas anteriores y los casos reales (`make_incremental.py`); al final compara v5 vs v6 e imprime
   «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
 - **Orden acordado con el usuario (13-dic-2026)**, el entrenamiento v6 ya terminó y se publicó:
-  1) paletas de Sanzo Wada (dataset de Matt DesLauriers, MIT, cotejado con el proyecto de Paul Ungerer y los escaneos;
-     créditos a Wada 1933–34 y al digitalizador) para estilizar composiciones; 2) `load_sgm_layers`: cargar contactos,
+  1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers`: cargar contactos,
      estructuras o fondo de cartas del SGM ya vectorizadas desde `SGM_Cartas/<CLAVE>` (gpkg/tif) sin re-vectorizar;
      sin clave = la más reciente; preguntar si sueltas o en grupo.
 - Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano

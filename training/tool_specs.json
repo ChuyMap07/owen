@@ -6219,7 +6219,7 @@
  },
  {
   "name": "load_inegi_layers",
-  "description": "Carga al mapa capas de las cartas de INEGI YA DESCARGADAS: un tema (curvas de nivel, corrientes de agua/ríos, caminos, vialidades, localidades, cuerpos de agua, escuelas…) de todas las cartas o de las claves indicadas. Cada capa lleva el nombre de su carta («Curvas de nivel H13A11»), un campo «carta» y va en el grupo «INEGI › <tema>». No descarga nada.",
+  "description": "Carga al mapa capas de las cartas de INEGI YA DESCARGADAS: un tema (curvas de nivel, corrientes de agua/ríos, caminos, vialidades, localidades, cuerpos de agua, escuelas…) de todas las cartas o de las claves indicadas. Cada capa lleva el nombre de su carta («Curvas de nivel H13A11»), un campo «carta» y va directo en la lista de capas, sin grupos. No descarga nada.",
   "risk": "view",
   "params": [
    {
@@ -6623,6 +6623,76 @@
   "description": "Lista las cartas geológicas del SGM que ya están en la carpeta de descargas y si ya están vectorizadas.",
   "risk": "read",
   "params": []
+ },
+ {
+  "name": "find_color_palettes",
+  "description": "Busca combinaciones de color de Sanzo Wada (348 paletas armónicas de 2, 3 y 4 colores del «Dictionary of Color Combinations») por número, color (azules, ocres, verdes…), nombre de color de Wada o carácter (suave, vivo, terroso, cálido, frío, contraste, agua, vegetación) y muestra sus muestras.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "query",
+    "type": "string",
+    "description": "qué buscar, p. ej. «azules suaves», «terroso», «combinación 120»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "integer",
+    "description": "número de colores de la combinación: 2, 3 o 4",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "cuántas mostrar",
+    "required": false,
+    "default": 6,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "apply_color_palette",
+  "description": "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» categoriza la capa por ese campo. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "palette",
+    "type": "integer",
+    "description": "número de combinación de Wada (1 a 348)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "query",
+    "type": "string",
+    "description": "si no hay número: qué colores o carácter (p. ej. «azules suaves», «terroso», «contraste»)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas a estilizar (por omisión, las vectoriales visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "categorizar por este campo (con una sola capa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "describe_tools",

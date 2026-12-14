@@ -692,7 +692,9 @@ def _download_phrase(text, context=None):
     from .climate_rules import to_spanish_phrase as climate_phrase
     from .smn_rules import to_spanish_phrase
     from .sgm_rules import to_spanish_phrase as sgm_phrase
-    smn_phrase = climate_phrase(text, context) or to_spanish_phrase(text, context) or sgm_phrase(text, context)
+    from .palette_rules import to_spanish_phrase as palette_phrase
+    smn_phrase = palette_phrase(text, context) or climate_phrase(text, context) or to_spanish_phrase(text, context) \
+        or sgm_phrase(text, context)
     if smn_phrase:
         return smn_phrase
     if sr._LIST.search(n):
