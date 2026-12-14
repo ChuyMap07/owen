@@ -281,16 +281,20 @@ def brazil_scale(code):
 
 
 # ----------------------------------------------------------------------------------------------- red
-def _get(url, opener=None, timeout=60, tries=3, cancelled=None):
+def _get(url, opener=None, timeout=60, tries=3, cancelled=None, budget=None):
     last = None
     for attempt in range(tries):
         if cancelled and cancelled():
             raise Cancelled()
+        if budget and time.time() > budget:
+            raise CountryError("el servidor (%s) no respondió a tiempo" % urllib.parse.urlparse(url).netloc)
         try:
             if opener:
                 return opener(url)
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             deadline = time.time() + timeout * 2      # tope TOTAL: hay servidores que responden a cuentagotas
+            if budget:
+                deadline = min(deadline, budget)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 chunks = []
                 while True:
@@ -369,22 +373,22 @@ def find_sheet(country, code, opener=None, cancelled=None):
                                                                          c["acronym"]))
 
 
-def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=0):
+def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=0, budget=None):
     """GeoJSON (dict) con las entidades de una capa que tocan el rectángulo `bbox` (grados, lon/lat). Si el
     servidor no aguanta la petición (error 500, tiempo agotado), parte el rectángulo en 4 y junta los resultados
     sin repetir entidades (hasta 2 niveles: 16 pedazos)."""
     try:
-        return _fetch_layer(source, bbox, opener, cancelled, progress)
+        return _fetch_layer(source, bbox, opener, cancelled, progress, budget)
     except Cancelled:
         raise
     except CountryError:
-        if depth >= 2:
+        if depth >= 2 or (budget and time.time() > budget):
             raise
     x0, y0, x1, y1 = bbox
     xm, ym = (x0 + x1) / 2.0, (y0 + y1) / 2.0
     seen, feats = set(), []
     for part in ((x0, y0, xm, ym), (xm, y0, x1, ym), (x0, ym, xm, y1), (xm, ym, x1, y1)):
-        got = fetch_layer(source, part, opener, cancelled, progress, depth + 1)
+        got = fetch_layer(source, part, opener, cancelled, progress, depth + 1, budget)
         for f in got["features"]:
             props = f.get("properties") or {}
             key = props.get("OBJECTID") or props.get("objectid") or props.get("gid") or props.get("id") or f.get("id")
@@ -397,7 +401,7 @@ def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=
     return {"type": "FeatureCollection", "features": feats[:MAX_FEATURES]}
 
 
-def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None):
+def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budget=None):
     kind, url = source
     feats, offset = [], 0
     while True:
@@ -412,7 +416,8 @@ def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None):
                 q["startIndex"] = offset
             server = IGN_AR if url.startswith("ign:") else IBGE
             try:
-                data = _json(server + "?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled)
+                data = _json(server + "?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled,
+                             budget=budget)
             except CountryError:
                 if offset:              # no se deja paginar: se queda con lo que ya bajó
                     break
@@ -423,7 +428,7 @@ def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None):
                  "f": "geojson", "resultOffset": offset, "resultRecordCount": PAGE, "geometryPrecision": 6,
                  "maxAllowableOffset": 0.00003}      # ~3 m: invisible a 1:100 000, aligera mucho las curvas
             data = _json(url + "/query?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled, timeout=60,
-                         tries=2)
+                         tries=2, budget=budget)
         page = data.get("features") or []
         feats.extend(page)
         if progress:

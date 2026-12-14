@@ -74,6 +74,16 @@ import urllib.parse
 C.time.sleep = lambda s: None           # sin esperas entre reintentos en la prueba
 got = C.fetch_layer(("arcgis", "https://x/0"), [-76.5, -12, -76, -11.5], opener=heavy)
 check("hoja pesada: se parte en 4 y sin repetidos", len(got["features"]) == 3)
+# un tema que nunca responde se corta al acabarse su tiempo (no se queda colgado)
+import time as _t
+t0 = _t.time()
+try:
+    C.fetch_layer(("arcgis", "https://x/1"), [-76.5, -12, -76, -11.5], opener=lambda u: (_ for _ in ()).throw(
+        IOError("timed out")), budget=_t.time() - 1)
+    stopped = False
+except C.CountryError:
+    stopped = True
+check("tema sin respuesta: se corta por tiempo", stopped and _t.time() - t0 < 2)
 check("Brasil: la hoja no consulta el servidor", C.find_sheet("br", "SF-23-Y-C-IV", opener=lambda u: 1 / 0)["bbox"]
       == [-48.0, -24.0, -47.5, -23.5])
 

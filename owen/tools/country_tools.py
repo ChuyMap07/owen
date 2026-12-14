@@ -11,6 +11,8 @@ from ..core import countries as C
 from .registry import Param, ToolError
 from .source_tools import _in_thread, ask_download_dir
 
+THEME_BUDGET = 180     # segundos por tema y hoja
+
 _GEOM = {"Point": "p", "MultiPoint": "p", "LineString": "l", "MultiLineString": "l", "Polygon": "a",
          "MultiPolygon": "a"}
 
@@ -50,6 +52,24 @@ def _write(gpkg, layer, collection, bbox):
             os.remove(tmp)
         except OSError:
             pass
+
+
+def _drop_theme(gpkg, key):
+    """Borra del GeoPackage las capas de un tema (p. ej. «rios_l», «rios_a») antes de volver a escribirlas: un intento
+    anterior cancelado pudo dejarlas a medias y se duplicarían las entidades."""
+    if not os.path.isfile(gpkg):
+        return
+    from osgeo import ogr
+    ds = ogr.Open(gpkg, 1)
+    if ds is None:
+        return
+    try:
+        for i in reversed(range(ds.GetLayerCount())):
+            name = ds.GetLayerByIndex(i).GetName()
+            if name in ("%s_l" % key, "%s_a" % key, "%s_p" % key):
+                ds.DeleteLayer(i)
+    finally:
+        ds = None  # noqa: F841
 
 
 def _layer_count(gpkg, layer):
@@ -105,9 +125,14 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
         def prog(n, _l=label, _p=pct):          # dentro de un tema: cuántas entidades van (las curvas tardan)
             if notify:
                 notify(_p, tr("%s: bajo %s de %s… %d") % (c["acronym"], _l, sheet["code"], n))
+        budget = time.time() + THEME_BUDGET        # un tema que el servidor no da no detiene la hoja entera
+        _drop_theme(gpkg, key)
+        for suffix in ("l", "a", "p"):
+            layers.pop("%s_%s" % (key, suffix), None)
         try:
             for src in c["themes"][key]:
-                coll = _in_thread(lambda s=src: C.fetch_layer(s, sheet["bbox"], cancelled=cancelled, progress=prog))
+                coll = _in_thread(lambda s=src: C.fetch_layer(s, sheet["bbox"], cancelled=cancelled, progress=prog,
+                                                              budget=budget))
                 for suffix, part in _split_by_geometry(coll).items():
                     name = "%s_%s" % (key, suffix)
                     _write(gpkg, name, part, sheet["bbox"])
