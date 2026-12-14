@@ -304,3 +304,39 @@ def context_line(root, limit=12):
     last = max(got, key=lambda d: d.get("time") or 0)["clave"] if len(got) > 1 else None
     return "Cartas geológicas del SGM descargadas: %s%s%s" % (names, more,
                                                              ("; la más reciente: %s" % last) if last else "")
+
+
+# --------------------------------------------------------------------------- capas ya vectorizadas
+PARTS = {
+    "contactos": ["contacto", "contactos", "unidad", "unidades", "litologia", "litologias", "geologia", "poligonos",
+                  "contacts", "units", "lithology", "contatos", "unidades", "litologia", "unites", "lithologie"],
+    "estructuras": ["estructura", "estructuras", "falla", "fallas", "pliegue", "pliegues", "fractura", "fracturas",
+                    "anticlinal", "anticlinales", "sinclinal", "sinclinales", "structures", "faults", "folds",
+                    "estruturas", "falhas", "dobras", "failles", "plis"],
+    "fondo": ["fondo", "raster", "imagen", "georreferenciada", "georeferenciada", "background", "image", "fundo",
+              "imagem", "fond"],
+}
+
+
+def parts_in(text):
+    """Partes de la carta pedidas («contactos», «estructuras», «fondo»), en el orden contactos/estructuras/fondo."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(text or "").lower())
+    words = set(re.findall(r"[a-z]+", "".join(ch for ch in t if not unicodedata.combining(ch))))
+    if words & {"todo", "todas", "todos", "all", "everything", "tudo", "tout", "toutes", "completa", "completo"} and \
+            words & {"capas", "layers", "camadas", "couches", "partes", "resultados"}:
+        return ["contactos", "estructuras", "fondo"]
+    return [k for k in ("contactos", "estructuras", "fondo") if words & set(PARTS[k])]
+
+
+def outputs(entry):
+    """Archivos de una carta ya vectorizada: {"gpkg": ruta o None, "fondo": tif o None}."""
+    folder = entry["folder"]
+    tifs = [f for f in sorted(os.listdir(folder)) if f.lower().endswith("_carta.tif")]
+    return {"gpkg": entry.get("vector"), "fondo": os.path.join(folder, tifs[0]) if tifs else None}
+
+
+def latest(root):
+    got = downloaded(root)
+    return max(got, key=lambda d: d.get("time") or 0) if got else None
+

@@ -68,7 +68,7 @@ CATEGORIES = {
                 "inegi_charts_for_area"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
-    "geologia": ["download_sgm_charts", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
+    "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
 }

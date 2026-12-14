@@ -48,3 +48,46 @@ for t in NOT:
     ok+=good
     print("OK" if good else "XX", "no SGM |", t.replace("\n"," "), "->", steps[:1])
 print(ok, "/", len(CASES)+len(NOT))
+
+
+# --- 2.25.1: capas de cartas YA vectorizadas (load_sgm_layers), sin volver a vectorizar
+from owen.core import understand as _u
+_C = CTX + "\nCartas geológicas del SGM descargadas: G14-A61, G14-C67; la más reciente: G14-C67"
+_L = "load_sgm_layers"
+_CASES = [
+    ("es", "carga los contactos de G14-C67", {"what": "contactos", "codes": ["G14-C67"]}),
+    ("es", "agrega las estructuras de la última carta geológica", {"what": "estructuras", "codes": ["G14-C67"]}),
+    ("es", "pon el fondo de G14-A61", {"what": "fondo", "codes": ["G14-A61"]}),
+    ("es", "quiero las fallas", {"what": "estructuras", "codes": ["G14-C67"]}),
+    ("es", "carga los contactos y el fondo de la carta geológica que acabas de descargar",
+     {"what": "contactos, fondo", "codes": ["G14-C67"]}),
+    ("es", "carga todas las capas de la carta geológica G14-A61",
+     {"what": "contactos, estructuras, fondo", "codes": ["G14-A61"]}),
+    ("es", "agrega las estructuras geológicas de todas las cartas", {"what": "estructuras", "all": True}),
+    ("en", "load the faults of chart G14-C67", {"what": "estructuras", "codes": ["G14-C67"]}),
+    ("pt", "carregue os contatos da carta geológica G14-A61", {"what": "contactos", "codes": ["G14-A61"]}),
+    ("fr", "charge les failles de la carte géologique G14-C67", {"what": "estructuras", "codes": ["G14-C67"]}),
+]
+_extra = 0
+for lang, t, want in _CASES:
+    sp = (_u.clean_keep(t, []) or t) if lang == "es" else to_spanish(t, lang, _C)
+    r = parse_intent(sp or t, _C)
+    st = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
+    good = [(x["tool"], x["args"]) for x in st] == [(_L, want)]
+    _extra += good
+    print("OK" if good else "XX", "capas ya vectorizadas:", lang, t, "->", [(x["tool"], x["args"]) for x in st])
+for t, tool in (("vectoriza la carta geológica G14-C67", "download_sgm_charts"),
+                ("descarga la carta geológica G14-C67", "download_sgm_charts"),
+                ("carga las curvas de nivel de F14B61", "load_inegi_layers")):
+    r = parse_intent(t, _C)
+    st = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
+    good = bool(st) and st[0]["tool"] == tool
+    _extra += good
+    print("OK" if good else "XX", "no es cargar capas SGM:", t)
+for t in ("pon el fondo", "carga la capa municipios"):
+    r = parse_intent(t, _C)
+    st = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
+    good = not any(x["tool"] == _L for x in st)
+    _extra += good
+    print("OK" if good else "XX", "sin SGM:", t)
+print("capas ya vectorizadas: %d / %d" % (_extra, len(_CASES) + 5))

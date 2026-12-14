@@ -6619,6 +6619,37 @@
   ]
  },
  {
+  "name": "load_sgm_layers",
+  "description": "Carga al mapa capas de cartas geológicas del SGM YA descargadas y vectorizadas, sin volver a vectorizar: contactos (unidades), estructuras (fallas, pliegues) y/o la carta de fondo georreferenciada. Entran sueltas arriba de la lista. Sin claves: la carta más reciente.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "what",
+    "type": "string",
+    "description": "qué capas: contactos, estructuras, fondo o todo (varias separadas por comas)",
+    "required": false,
+    "default": "contactos, estructuras, fondo",
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de las cartas (p. ej. G14-C67); por omisión, la más reciente",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "all",
+    "type": "boolean",
+    "description": "de todas las cartas descargadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_sgm_downloads",
   "description": "Lista las cartas geológicas del SGM que ya están en la carpeta de descargas y si ya están vectorizadas.",
   "risk": "read",

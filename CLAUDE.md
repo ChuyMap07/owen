@@ -120,6 +120,16 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   un color por capa: polígonos claros, líneas/puntos oscuros; field = categorizar). Reglas `providers/palette_rules.py`
   (sólo con Wada/Sanzo, «combinación/paleta N» o «paleta armónica…»; antes que el planificador) + traducción.
   Router «estilo». Pruebas `pruebas/paletas_ml.py` (33). Plantilla `t_wada` (course_palette) para v7. `scripts/tr_curso_19.py`.
+- **2.25.1 load_sgm_layers**: abre capas de cartas del SGM ya vectorizadas desde `SGM_Cartas/<CLAVE>` (GPKG
+  `unidades` → «Contactos <CLAVE>», `estructuras` → «Estructuras <CLAVE>», `*_carta.tif` → «Carta <CLAVE> (fondo)»),
+  sueltas arriba (estructuras, contactos, fondo), sin duplicar; sin clave = la más reciente (`sgm.latest`), `all`.
+  `sgm.parts_in`/`outputs`. Reglas `sgm_rules.load_layers_intent` (antes que sgm_intent; sin verbo de descarga;
+  «(quiero) las fallas» sin verbo vale si hay cartas del SGM). Pruebas al final de `pruebas/sgm_ml.py` (15).
+  Plantilla `t_sgm_layers`. `scripts/tr_curso_20.py`.
+- **Siguiente (acordado 13-dic-2026)**: fuentes de datos de otros países con selector de país en «Fuentes de datos»:
+  Colombia (IGAC, planchas por índice 1:100k/1:25k, Colombia en Mapas), Brasil (IBGE, BC250 y folhas por geoftp),
+  Perú (IGN, carta nacional 1:100k), Argentina (IGN, Capas SIG/WFS) y Costa Rica (IGN-SNIT, WFS). Ecuador pide registro
+  (no se maneja la cuenta del usuario), Uruguay sólo PDF, Chile parece de pago; los demás países sin revisar.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
@@ -135,9 +145,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   todas las plantillas anteriores y los casos reales (`make_incremental.py`); al final compara v5 vs v6 e imprime
   «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
 - **Orden acordado con el usuario (13-dic-2026)**, el entrenamiento v6 ya terminó y se publicó:
-  1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers`: cargar contactos,
-     estructuras o fondo de cartas del SGM ya vectorizadas desde `SGM_Cartas/<CLAVE>` (gpkg/tif) sin re-vectorizar;
-     sin clave = la más reciente; preguntar si sueltas o en grupo.
+  1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers` — HECHO en 2.25.1 (sueltas, como INEGI).
 - Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 

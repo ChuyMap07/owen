@@ -54,7 +54,59 @@ def is_sgm(text, n):
     return bool(_GEO.search(n) and (_CHART.search(n) or sgm.codes_in(text)))
 
 
+_NODOWN = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alas|ala)|vectoriz\w*|digitaliz\w*|download\w*|baix\w*|"
+                     r"telecharg\w*|vectoris\w*|vetoriz\w*|import\w*)\b")
+_LOADV = re.compile(r"\b(?:carga\w*|agrega\w*|anade\w*|pon|ponme|ponle|abre|mete\w*|muestra\w*|quiero|dame|"
+                    r"necesito|load|add|open|show|carregue|carrega\w*|adicione|abra|mostre|charge\w*|ajoute\w*|"
+                    r"ouvre|montre\w*|affiche\w*)\b")
+_STRONG = re.compile(r"\b(?:contactos?|estructuras?|fallas?|pliegues?|fracturas?|contacts?|faults?|falhas?|"
+                     r"contatos?|estruturas?|failles?)\b")
+
+
+def load_layers_intent(text, n, context=None):
+    """«carga los contactos de G14-C67», «agrega las estructuras de la última carta geológica», «pon el fondo de
+    G14-A61»: capas de cartas YA vectorizadas, sin volver a vectorizar (load_sgm_layers)."""
+    from .source_rules import _ALL, _LATEST, latest_in, strip_latest
+    nn = strip_latest(n)                  # «la que acabas de descargar» no es pedir otra descarga
+    bare = re.match(r"^\W*(?:las?|los|el|sus?|the|os|as|les)?\s*(?:contactos?|estructuras?|fallas?|pliegues?|"
+                    r"fracturas?|contacts?|faults?|failles?|falhas?)\b", nn)   # «(quiero) las fallas»
+    if re.search(r"\.pdf\b", str(text), re.I) or _NODOWN.search(nn) or not (_LOADV.search(nn) or bare):
+        return None
+    parts = sgm.parts_in(text)
+    if not parts:
+        return None
+    codes = sgm.codes_in(text)
+    have = "Cartas geológicas del SGM descargadas" in (context or "")
+    geo = bool(_GEO.search(n))
+    if not (codes or geo or (have and _STRONG.search(n))):
+        return None
+    if parts == ["fondo"] and not (codes or geo):
+        return None
+    args = {"what": ", ".join(parts)}
+    if codes:
+        args["codes"] = codes
+    elif _LATEST.search(n):
+        last = latest_in(context, "Cartas geológicas del SGM descargadas")
+        if last:
+            args["codes"] = [last]
+    elif _ALL.search(n):
+        args["all"] = True
+    elif have:
+        last = latest_in(context, "Cartas geológicas del SGM descargadas")
+        if last:
+            args["codes"] = [last]
+    names = {"contactos": "contactos", "estructuras": "estructuras", "fondo": "carta de fondo"}
+    what = ", ".join(names[p] for p in parts)
+    where = ", ".join(args["codes"]) if args.get("codes") else ("todas las cartas" if args.get("all") else
+                                                                "la carta más reciente")
+    return "plan", {"message": "Cargo %s de %s (SGM), sin volver a vectorizar." % (what, where),
+                    "steps": [{"tool": "load_sgm_layers", "args": args}]}
+
+
 def sgm_intent(text, n, context=None):
+    loaded = load_layers_intent(text, n, context)
+    if loaded:
+        return loaded
     if not is_sgm(text, n):
         return None
     scale = "250000" if _SCALE250.search(n) else None
@@ -121,6 +173,11 @@ def to_spanish_phrase(text, context=None):
     tool, args = step["tool"], step["args"]
     if tool == "list_sgm_downloads":
         return "que cartas geologicas tengo descargadas"
+    if tool == "load_sgm_layers":
+        out = "carga %s de la carta geologica" % args["what"].replace(", ", " y ")
+        if args.get("codes"):
+            return out + " " + " y ".join(args["codes"])
+        return out + (" de todas las cartas" if args.get("all") else " que acabas de descargar")
     if tool == "show_sgm_index":
         return "muestra el indice de cartas geologicas" + (" 1:250 000" if args.get("scale") else "")
     tail = (" sin vectorizar" if args.get("vectorize") is False else "") + \

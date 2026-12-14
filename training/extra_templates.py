@@ -2134,6 +2134,54 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             used, ", ".join(targets)))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_sgm_layers(rng):
+        """Cargar capas de cartas del SGM ya vectorizadas (load_sgm_layers): contactos, estructuras o fondo, de una
+        clave, de la más reciente o de todas. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import sgm as G
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["municipios"], ["rios", "estados"], ["localidades"]]))
+        conv = Conv(proj, "course_sgm", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        rows = rng.sample([r for r in G.index().values() if r["escala"] == 50000], 3)
+        codes = sorted(r["clave"] for r in rows)
+        last = rng.choice(codes)
+        proj.sgm = "Cartas geológicas del SGM descargadas: %s; la más reciente: %s" % (", ".join(codes), last)
+        c = rng.choice(codes)
+        T = {"es": ["carga los contactos de %(c)s", "agrega las estructuras de la carta geológica %(c)s",
+                    "pon el fondo de %(c)s", "carga las fallas de la última carta geológica",
+                    "quiero los contactos y el fondo de la carta geológica que acabas de descargar",
+                    "carga todas las capas de la carta geológica %(c)s",
+                    "agrega las estructuras geológicas de todas las cartas", "dame las fallas de %(c)s"],
+             "en": ["load the contacts of geological map %(c)s", "add the faults of chart %(c)s"],
+             "pt": ["carregue os contatos da carta geológica %(c)s", "adicione as falhas da carta %(c)s"],
+             "fr": ["charge les contacts de la carte géologique %(c)s", "ajoute les failles de la carte %(c)s"]}[lang]
+        text = rng.choice(T) % {"c": c}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] != "load_sgm_layers":
+            return None
+        a = r[1]["steps"][0]["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        act(conv, ("Cargo esas capas de la carta geológica sin volver a vectorizarla.",
+                   "Loading those layers of the geological map without vectorizing it again.",
+                   "Carrego essas camadas da carta geológica sem vetorizá-la de novo.",
+                   "Je charge ces couches de la carte géologique sans la vectoriser à nouveau.")[L],
+            [{"tool": "load_sgm_layers", "args": a}])
+        which = a.get("codes") or codes
+        label = {"contactos": "Contactos %s", "estructuras": "Estructuras %s", "fondo": "Carta %s (fondo)"}
+        names = ["«%s»" % (label[p_] % k) for k in which for p_ in a["what"].split(", ")]
+        msg = "Cargué %d capa(s) del SGM: %s." % (len(names), ", ".join(names))
+        conv.results(("load_sgm_layers", True, {"message": msg}))
+        conv.assistant("answer", (msg, "I loaded %d SGM layer(s): %s." % (len(names), ", ".join(names)),
+                                  "Carreguei %d camada(s) do SGM: %s." % (len(names), ", ".join(names)),
+                                  "J'ai chargé %d couche(s) du SGM : %s." % (len(names), ", ".join(names)))[L])
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_sgm_layers, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

@@ -385,6 +385,101 @@ def register(qtools):
                   lyr.name()]
         return {"message": "\n".join(lines), "charts": [r["clave"] for r in rows]}
 
+    @reg.tool("load_sgm_layers",
+              "Carga al mapa capas de cartas geológicas del SGM YA descargadas y vectorizadas, sin volver a "
+              "vectorizar: contactos (unidades), estructuras (fallas, pliegues) y/o la carta de fondo "
+              "georreferenciada. Entran sueltas arriba de la lista. Sin claves: la carta más reciente.",
+              [Param("what", "string", "qué capas: contactos, estructuras, fondo o todo (varias separadas por comas)",
+                     required=False, default="contactos, estructuras, fondo"),
+               Param("codes", "array", "claves de las cartas (p. ej. G14-C67); por omisión, la más reciente",
+                     required=False),
+               Param("all", "boolean", "de todas las cartas descargadas", required=False, default=False)],
+              risk="edit",
+              aliases={"que": "what", "capas": "what", "layers": "what", "parts": "what", "claves": "codes",
+                       "cartas": "codes", "clave": "codes", "code": "codes", "todas": "all"})
+    def load_sgm_layers(what="contactos, estructuras, fondo", codes=None, all=False):
+        from qgis.core import QgsProject, QgsRasterLayer, QgsVectorLayer
+        from ..core import sgm
+        root = _root()
+        got = {d["clave"]: d for d in sgm.downloaded(root)}
+        if not got:
+            raise ToolError("No hay cartas geológicas del SGM descargadas en «%s». Pídeme, p. ej., «descarga la "
+                            "carta geológica G14-C67»." % os.path.join(root, sgm.FOLDER))
+        parts = sgm.parts_in(what) or ["contactos", "estructuras", "fondo"]
+        if isinstance(codes, str):
+            codes = sgm.codes_in(codes) or [c.strip().upper() for c in codes.split(",") if c.strip()]
+        codes = [c.upper() for c in (codes or [])]
+        if str(all).lower() in ("true", "1", "si", "sí", "yes"):
+            codes = sorted(got)
+        if not codes:
+            codes = [sgm.latest(root)["clave"]]
+        missing = [c for c in codes if c not in got]
+        if missing and len(missing) == len(codes):
+            raise ToolError("No tengo descargada%s %s. Descargadas: %s." % (
+                "s" if len(missing) > 1 else "", ", ".join(missing), ", ".join(sorted(got))))
+        proj = QgsProject.instance()
+        tree = proj.layerTreeRoot()
+        loaded, notes, pos = [], [], 0
+
+        def already(src, name):
+            for n in tree.findLayers():
+                l = n.layer()
+                if l is not None and l.name() == name and os.path.normcase(l.source().split("|")[0]) == \
+                        os.path.normcase(src.split("|")[0]):
+                    return True
+            return False
+
+        for code in codes:
+            if code not in got:
+                continue
+            out = sgm.outputs(got[code])
+            if not out["gpkg"] and parts != ["fondo"]:
+                notes.append("%s está descargada pero sin vectorizar: pídeme «vectoriza la carta geológica %s»." % (
+                    code, code))
+                continue
+            plan = []
+            for part in ("estructuras", "contactos", "fondo"):   # de arriba abajo: líneas, polígonos, fondo
+                if part not in parts:
+                    continue
+                if part == "fondo":
+                    if not out["fondo"]:
+                        notes.append("%s no tiene la carta de fondo (vuelve a vectorizarla para crearla)." % code)
+                        continue
+                    plan.append(("Carta %s (fondo)" % code, out["fondo"], "raster"))
+                else:
+                    layer_name = "unidades" if part == "contactos" else "estructuras"
+                    label = "Contactos %s" % code if part == "contactos" else "Estructuras %s" % code
+                    plan.append((label, "%s|layername=%s" % (out["gpkg"], layer_name), "vector"))
+            for name, src, kind in plan:
+                if already(src, name):
+                    notes.append("«%s» ya estaba en el mapa." % name)
+                    continue
+                lyr = QgsRasterLayer(src, name) if kind == "raster" else QgsVectorLayer(src, name, "ogr")
+                if not lyr.isValid():
+                    if "estructuras" in src:
+                        notes.append("%s no tiene estructuras extraídas." % code)
+                    else:
+                        notes.append("No pude abrir «%s»." % name)
+                    continue
+                if kind == "vector" and name.startswith("Contactos"):
+                    lyr.setLabelsEnabled(False)          # etiquetas configuradas pero apagadas (como al vectorizar)
+                    if "fondo" in parts:
+                        lyr.setOpacity(0.6)               # para ver la carta a través de las unidades
+                proj.addMapLayer(lyr, False)
+                tree.insertLayer(pos, lyr)
+                pos += 1
+                lid = lyr.id()
+                qtools._push_undo("capa '%s'" % name, lambda lid=lid: QgsProject.instance().removeMapLayer(lid))
+                loaded.append((lid, name))
+        if not loaded:
+            raise ToolError(" ".join(notes) or "No cargué ninguna capa.")
+        msg = "Cargué %d capa(s) del SGM: %s." % (len(loaded), ", ".join("«%s»" % n for _i, n in loaded))
+        if missing:
+            msg += " No tengo descargada%s %s." % ("s" if len(missing) > 1 else "", ", ".join(missing))
+        if notes:
+            msg += " " + " ".join(notes)
+        return {"message": msg, "layers": [i for i, _n in loaded]}
+
     @reg.tool("list_sgm_downloads",
               "Lista las cartas geológicas del SGM que ya están en la carpeta de descargas y si ya están "
               "vectorizadas.",
