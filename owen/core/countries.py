@@ -178,7 +178,12 @@ COUNTRIES = {
         "example": "245", "server": IGAC, "scale": "1:100 000 y 1:25 000", "slow": True,
         "index": {"kind": "arcgis", "field": "PLANCHA", "quote": True,
                   "layers": [(IGAC + "carto/carto100000grillaanterior/MapServer/%d" % i, "1:100 000")
-                             for i in (3, 2, 4, 1, 5, 0)]},
+                             for i in (3, 2, 4, 1, 5, 0)],
+                  # cada capa es un origen Gauss (0 insular, 1 oeste-oeste, 2 oeste, 3 central/Bogotá, 4 este,
+                  # 5 este-este, a 3° uno de otro); las planchas del borde de una zona se enciman con las de la
+                  # vecina, así que en el índice se recortan a la franja de su origen
+                  "bands": {"0": None, "1": (-180.0, -78.5775), "2": (-78.5775, -75.5775), "3": (-75.5775, -72.5775),
+                            "4": (-72.5775, -69.5775), "5": (-69.5775, 180.0)}},
         "themes": {
             "curvas": [("arcgis", IGAC + "carto/carto100000curvasdenivel/MapServer/0")],
             "vias": [("arcgis", IGAC + "Datos_Fundamentales_Transporte_100k/MapServer/6")],
@@ -608,6 +613,9 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
             if code in (None, "") or not f.get("geometry"):
                 continue
             code = str(code).strip()
+            geom = clip_to_band(f["geometry"], (idx.get("bands") or {}).get(layer.rsplit("/", 1)[-1]))
+            if not geom:
+                continue
             if isinstance(_prop(props, idx["field"]), float) and code.endswith(".0"):
                 code = code[:-2]
             if code in seen:
@@ -615,12 +623,55 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
             seen.add(code)
             out.append({"code": code, "name": str(_prop(props, "nombre", "nome", "name", "NOMBRE_HOJA",
                                                         "NOM_HOJA") or ""),
-                        "scale": sc, "geometry": f["geometry"]})
+                        "scale": sc, "geometry": geom})
     if not out:
         raise CountryError("El %s no devolvió su índice de %ss (%s)." % (c["acronym"], c["unit"], scale))
     if missing:
         raise PartialIndex(out, len(missing), len(layers))
     return out
+
+
+INDEX_VERSION = 2            # súbelo si cambia cómo se arma el índice: los guardados de antes se vuelven a pedir
+
+
+def _clip_ring_x(ring, xmin, xmax):
+    """Recorta un anillo [(x, y)…] a xmin ≤ x ≤ xmax (Sutherland–Hodgman con dos rectas verticales)."""
+    def cut(pts, inside, xedge):
+        out = []
+        n = len(pts)
+        for i in range(n):
+            p, q = pts[i], pts[(i + 1) % n]
+            pin, qin = inside(p[0]), inside(q[0])
+            if pin:
+                out.append(p)
+            if pin != qin and q[0] != p[0]:
+                t = (xedge - p[0]) / (q[0] - p[0])
+                out.append((xedge, p[1] + t * (q[1] - p[1])))
+        return out
+    pts = [tuple(c[:2]) for c in ring]
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts = pts[:-1]
+    pts = cut(pts, lambda x: x >= xmin, xmin)
+    pts = cut(pts, lambda x: x <= xmax, xmax) if pts else pts
+    if len(pts) < 3:
+        return None
+    return [list(p) for p in pts] + [list(pts[0])]
+
+
+def clip_to_band(geom, band):
+    """Polígono GeoJSON recortado a la franja de longitudes `band` (None = sin recorte)."""
+    if not band or not geom:
+        return geom
+    polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+    out = []
+    for poly in polys:
+        rings = [_clip_ring_x(r, band[0], band[1]) for r in poly]
+        if rings and rings[0]:
+            out.append([r for r in rings if r])
+    if not out:
+        return None
+    return {"type": "Polygon", "coordinates": out[0]} if len(out) == 1 else {"type": "MultiPolygon",
+                                                                               "coordinates": out}
 
 
 class PartialIndex(Exception):
@@ -645,6 +696,10 @@ def load_index(root, country, scale=None, refresh=False, opener=None, cancelled=
         try:
             with open(path, encoding="utf-8") as fh:
                 data = json.load(fh)
+            # el de Colombia de antes de 2.27.0 final no recortaba los bordes de zona: se vuelve a pedir
+            need = INDEX_VERSION if COUNTRIES[country]["index"].get("bands") else 1
+            if data.get("owen_version", 1) < need:
+                raise ValueError("índice de una versión anterior")
             return [{"code": f["properties"]["clave"], "name": f["properties"].get("nombre", ""),
                      "scale": f["properties"].get("escala", scale), "geometry": f["geometry"]}
                     for f in data["features"]]
@@ -653,7 +708,7 @@ def load_index(root, country, scale=None, refresh=False, opener=None, cancelled=
     items = fetch_index(country, scale, opener=opener, cancelled=cancelled, progress=progress)   # PartialIndex sube
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump({"type": "FeatureCollection", "features": [
+        json.dump({"type": "FeatureCollection", "owen_version": INDEX_VERSION, "features": [
             {"type": "Feature", "geometry": i["geometry"],
              "properties": {"clave": i["code"], "nombre": i["name"], "escala": i["scale"]}} for i in items]}, fh)
     return items

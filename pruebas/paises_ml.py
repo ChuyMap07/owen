@@ -159,10 +159,10 @@ def _co_opener(url):
     if "MapServer/2/" in url:
         raise C.CountryError("timeout")
     n = url.split("MapServer/")[1].split("/")[0]
-    f = [{"type": "Feature", "properties": {"PLANCHA": int(n) * 10 + 1},
-          "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}},
-         {"type": "Feature", "properties": {"PLANCHA": 245},
-          "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}}]
+    x = {"0": -81.5, "1": -79.5, "2": -77.5, "3": -74.5, "4": -71.5, "5": -68.5}[n]
+    sq = [[[x, 4], [x + 0.5, 4], [x + 0.5, 4.4], [x, 4.4], [x, 4]]]
+    f = [{"type": "Feature", "properties": {"PLANCHA": int(n) * 10 + 1}, "geometry": {"type": "Polygon", "coordinates": sq}},
+         {"type": "Feature", "properties": {"PLANCHA": 245}, "geometry": {"type": "Polygon", "coordinates": sq}}]
     return json.dumps({"type": "FeatureCollection", "features": f}).encode()
 try:
     C.load_index(_tmp, "co", opener=_co_opener)
@@ -171,6 +171,12 @@ except C.PartialIndex as e:
     ok = e.missing == 1 and e.total == 6 and sorted(i["code"] for i in e.items) == ["1", "11", "245", "31", "41", "51"] \
         and not _o.path.exists(C.index_cache(_tmp, "co", "1:100 000"))
 check("Colombia: junta los 6 orígenes, sin repetir, y si falta uno no lo guarda", ok)
+_g = {"type": "Polygon", "coordinates": [[[-72.9778, 11.4638], [-72.5177, 11.4659], [-72.5197, 11.8253],
+                                          [-72.9764, 11.8274], [-72.9778, 11.4638]]]}
+_c = C.clip_to_band(_g, (-75.5775, -72.5775))
+check("Colombia: la plancha del borde se recorta a la franja de su origen",
+      max(p[0] for p in _c["coordinates"][0]) == -72.5775 and C.clip_to_band(_g, (-70, -69)) is None)
+
 for t, tool in (("descarga la carta F14B24", "download_inegi_charts"), ("carga las curvas de nivel de F14B24",
                                                                          "load_inegi_layers"),
                 ("descarga la carta geológica G14-C67", "download_sgm_charts")):
