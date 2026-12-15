@@ -273,6 +273,15 @@ def _knowledge_intent(text, n, context):
     if re.search(r"\b(?:mapa base|mapas base|basemap|mapa de fondo)\b", n):
         return None     # «mapa base de relieve sombreado de Esri» no es un sombreado del MDE
     alg, label, kind, num, roles = hit
+    if kind == "raster" and context:
+        # «¿cuántos elementos tiene la capa Curvas de nivel F14B24?»: «curvas de nivel» es el NOMBRE de una capa
+        # vectorial, no pedir curvas de un MDE
+        rest = n
+        for lay in sorted(gk.mentioned_layers(n, [l for l in gk.context_layers(context) if l["kind"] != "raster"]),
+                          key=lambda l: -len(l["name"])):
+            rest = rest.replace(normalize(lay["name"]), " ")
+        if rest != n and not gk.match(rest):
+            return None
     if _CHAINED.search(n) or (alg == "native:dissolve" and (_BUFFER_WORD.search(n) or _AROUND.search(n))):
         return None
     if kind == "raster" and re.search(r"\b(?:solo|solamente|unicamente) (?:dentro|en)\b|\bdentro de\b|\brecort", n):

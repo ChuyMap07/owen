@@ -25,6 +25,8 @@ CTXS = {
     "solo": BASE,                                                             # nada descargado
     "pe": BASE + DOWN + "\nCapa activa: Índice de hojas — Perú 1:100 000 [id=idx]",   # índice de Perú activo
     "inegi": BASE + DOWN + "\nCapa activa: indice_50k_inegi [id=i50]",        # índice de INEGI activo
+    "capas": BASE.replace("Capas:\n", "Capas:\n- Curvas de nivel F14B24 [id=cv1] vector/LineString, campos: ALTURA:Integer\n"
+                          "- Contactos G14-C67 [id=ct1] vector/Polygon, campos: clave:String\n") + DOWN,
 }
 
 # (idioma, frase, contexto, regla que debe ganar, primera herramienta esperada o None)
@@ -103,6 +105,9 @@ CASES = [
     ("es", "pinta la capa de rojo", "base", None, None),
     ("es", "carga los ríos", "solo", "!fuentes", None),                  # «ríos» es una capa del proyecto
     ("es", "haz las curvas de nivel del mde cada 10 m", "base", "!fuentes", None),
+    # una capa que se llama como un geoproceso («Curvas de nivel F14B24») no es pedir ese geoproceso
+    ("es", "¿cuántos elementos tiene la capa Curvas de nivel F14B24?", "capas", None, None),
+    ("es", "haz curvas de nivel del mde cada 10 m", "capas", "especiales", None),
 ]
 
 # Claves que la corrección de faltas (understand.fix_words / clean_keep) no debe tocar: «24-k» se volvía «24-que».
