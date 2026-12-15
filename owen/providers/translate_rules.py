@@ -689,15 +689,10 @@ def _download_phrase(text, context=None):
     from . import source_rules as sr
     from ..core import inegi
     n = normalize(text).replace("’", "'")
-    from .climate_rules import to_spanish_phrase as climate_phrase
-    from .smn_rules import to_spanish_phrase
-    from .sgm_rules import to_spanish_phrase as sgm_phrase
-    from .palette_rules import to_spanish_phrase as palette_phrase
-    from .country_rules import to_spanish_phrase as country_phrase
-    smn_phrase = palette_phrase(text, context) or country_phrase(text, context) or climate_phrase(text, context) or to_spanish_phrase(text, context) \
-        or sgm_phrase(text, context)
-    if smn_phrase:
-        return smn_phrase
+    from .priority import translate
+    phrase = translate(text, context)      # paletas, clima, SMN, SGM, otros países: el orden de priority.py
+    if phrase:
+        return phrase
     if sr._LIST.search(n):
         return "que cartas tengo descargadas"
     if sr._INDEX.search(n) and not sr._PLUGIN.search(n) and not sr._AREA.search(n):

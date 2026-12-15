@@ -43,12 +43,20 @@ KIND_ES = {"diarios": "diarios", "mensuales": "mensuales", "extremos": "extremos
            "normales_6190": "normales 1961-1990"}
 
 
+# Estaciones que no son climatológicas («descarga las estaciones de bomberos» no es el catálogo del SMN)
+_OTHER = re.compile(r"\b(?:estacion(?:es)?|estac(?:ao|oes)|stations?) (?:de |del |da |do |des |du )?(?:bomber\w*|bombeir\w*|"
+                    r"pompiers?|servicio|servico|service|gasolin\w*|essence|policia|police|metro|tren|trem|train|"
+                    r"ferrocarril|autobus\w*|onibus|bus|bombeo|bombeamento|pompage|radio|carga|recarga|charging|"
+                    r"recharge|transferencia|policiais)\b|\b(?:fire|gas|police|train|subway|bus|pumping|charging|"
+                    r"service|radio) stations?\b")
+
+
 def is_smn(text, n, context=None):
     """¿Habla de estaciones climatológicas? («estación 28001», «estaciones del SMN», «weather stations», «qué
     estaciones caen en la cuenca» o simplemente «estaciones» si ya hay algo del SMN en el proyecto)."""
     if _STRONG.search(n):
         return True
-    if not re.search(r"\b(?:estacion(?:es)?|stations?|estac(?:ao|oes))\b", n):
+    if not re.search(r"\b(?:estacion(?:es)?|stations?|estac(?:ao|oes))\b", n) or _OTHER.search(n):
         return False
     ctx = smn.plain(context or "")
     if context:      # «estaciones de bomberos», «estaciones de servicio»…: una capa del proyecto, no el SMN

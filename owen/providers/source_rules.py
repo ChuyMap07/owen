@@ -179,20 +179,18 @@ def load_intent(text, n, context=None):
 
 
 def download_intent(text, n, context=None):
-    from .climate_rules import climate_intent
-    from .smn_rules import smn_intent
-    from .sgm_rules import sgm_intent
-    from .country_rules import country_intent
-    found = climate_intent(text, n, context) or smn_intent(text, n, context) or sgm_intent(text, n, context) or \
-        country_intent(text, n, context) or index_intent(text, n, context) or area_intent(text, n, context)
-    if found:
-        return found
+    from .priority import first
+    return first("fuentes", text, n, context)    # clima > SMN > SGM > otros países > INEGI: priority.LEVELS
+
+
+def list_intent(text, n, context=None):
     if _LIST.search(n):
         return "plan", {"message": "Reviso las cartas de INEGI descargadas.",
                         "steps": [{"tool": "list_inegi_downloads", "args": {}}]}
-    loaded = load_intent(text, n, context)
-    if loaded:
-        return loaded
+    return None
+
+
+def inegi_download_intent(text, n, context=None):
     if not _VERB.search(n):
         return None
     codes = inegi.codes_in(text)

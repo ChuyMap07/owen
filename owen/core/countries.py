@@ -113,7 +113,8 @@ def _ags(base, ids):
 COUNTRIES = {
     "ar": {
         "name": "Argentina", "institution": "Instituto Geográfico Nacional", "acronym": "IGN",
-        "folder": "IGN_Argentina", "unit": "carta", "words": ["argentina", "argentino", "argentinas", "ign argentina"],
+        "folder": "IGN_Argentina", "unit": "carta", "words": ["argentina", "argentino", "argentinas", "ign argentina",
+                                                               "argentine"],
         "web": "https://www.ign.gob.ar/", "license": "Datos abiertos del IGN (Argentina); cita la fuente.",
         "example": "3560-34-3", "server": IGN_AR,
         "index": {"kind": "wfs", "url": IGN_AR, "field": "carac",
@@ -172,7 +173,7 @@ COUNTRIES = {
     "co": {
         "name": "Colombia", "institution": "Instituto Geográfico Agustín Codazzi", "acronym": "IGAC",
         "folder": "IGAC_Colombia", "unit": "plancha", "words": ["colombia", "colombiano", "colombiana", "igac",
-                                                                 "codazzi"],
+                                                                 "codazzi", "colombie"],
         "web": "https://www.colombiaenmapas.gov.co/", "license": "IGAC, cartografía básica (datos abiertos); cita la "
                                                                  "fuente.",
         "example": "245", "server": IGAC, "scale": "1:100 000 y 1:25 000", "slow": True,

@@ -1,0 +1,182 @@
+"""Tabla única de prioridades de las reglas: qué regla gana cuando dos entienden la misma petición.
+
+Antes el orden estaba repartido en cadenas «a or b or c» dentro de rules.py, workflow_rules.py, source_rules.py y
+translate_rules.py (y la traducción no seguía el mismo orden que las reglas). Ahora todas leen estas listas:
+
+- La primera regla de la lista que entiende la petición gana; las de abajo ya no se consultan.
+- Cada nivel puede contener otro nivel completo (p. ej. «flujos» contiene «fuentes»).
+- Las regiones de en/pt/fr se traducen con el MISMO orden de «fuentes» (ver translate_rules._download_phrase).
+- `OVERLAPS` lista los choques conocidos y aceptados: dos reglas que entienden la misma frase y por qué gana la
+  primera. pruebas/prioridades_ml.py falla si aparece un choque que no esté aquí: así una regla nueva no le roba
+  frases a otra sin que nadie lo note.
+
+Para agregar una regla: ponla en el nivel que le toca, en el lugar donde debe ganar, y corre
+`python3 pruebas/prioridades_ml.py`.
+"""
+
+import importlib
+import inspect
+
+# (clave, «módulo:función» o «@nivel», qué atiende)
+LEVELS = {
+    # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
+    "general": [
+        ("concepto", "rules:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
+        ("renombrar", "rules:_rename_rule", "renombra la capa X a Y"),
+        ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
+        ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
+        ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
+        ("especiales", "rules:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
+    ],
+    # workflow_intent (workflow_rules.py)
+    "flujos": [
+        ("notas", "workflow_rules:note_intent", "recuerda que…, borra la nota…"),
+        ("fuentes", "@fuentes", "descargar y cargar datos de INEGI, SMN, SGM y otros países; clima"),
+        ("complemento", "workflow_rules:plugin_option_intent", "desde el complemento X, carga Y"),
+        ("curso", "course_rules:course_intent", "ejercicios del curso (hidrología, álgebra, PostGIS…)"),
+        ("interpolacion", "workflow_rules:interpolation_intent", "TIN, IDW"),
+        ("cortar", "workflow_rules:cut_intent", "corta una capa con otra"),
+        ("recortar_uno", "workflow_rules:clip_one_intent", "recorta por un elemento"),
+        ("filtro", "workflow_rules:compare_filter_intent", "filtra por comparación de campos"),
+        ("estad_raster", "workflow_rules:raster_stats_intent", "estadísticas de un ráster"),
+        ("estilo_etiquetas", "workflow_rules:label_style_intent", "etiquetas en negritas, de color…"),
+        ("mapa_mundial", "workflow_rules:world_map_intent", "capa de países/estados del mundo"),
+        ("topologia", "workflow_rules:topology_intent", "corrige la topología"),
+        ("cuenca", "workflow_rules:watershed_intent", "delimita la cuenca"),
+        ("unir", "workflow_rules:join_intent", "une por atributos"),
+        ("lugares", "workflow_rules:_geo_intent", "geocodificar, qué hay cerca"),
+        ("resto_flujos", "workflow_rules:_workflow_rest", "qué sigue, empaquetar, calidad, abrir algoritmos…"),
+    ],
+    # download_intent (source_rules.py). Lo más específico arriba: el clima usa datos del SMN, el SGM y otros
+    # países piden su palabra («geológica», el país, «folha»…); INEGI es lo que queda.
+    "fuentes": [
+        ("clima", "climate_rules:climate_intent", "climograma, clima Köppen-García, mapas de clima"),
+        ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
+        ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
+        ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("inegi_indice", "source_rules:index_intent", "índice de cartas 1:50 000 de INEGI"),
+        ("inegi_area", "source_rules:area_intent", "cartas de INEGI que caen en un área"),
+        ("inegi_lista", "source_rules:list_intent", "¿qué cartas tengo descargadas?"),
+        ("inegi_cargar", "source_rules:load_intent", "carga temas de cartas ya descargadas"),
+        ("inegi_descargar", "source_rules:inegi_download_intent", "descarga cartas por clave o seleccionadas"),
+    ],
+}
+
+# Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas) y «fuentes».
+# Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
+TRANSLATORS = [
+    ("paletas", "palette_rules:to_spanish_phrase"),
+    ("clima", "climate_rules:to_spanish_phrase"),
+    ("smn", "smn_rules:to_spanish_phrase"),
+    ("sgm", "sgm_rules:to_spanish_phrase"),
+    ("paises", "country_rules:to_spanish_phrase"),
+]
+
+# Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
+OVERLAPS = {
+    ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
+    ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "
+                                "«geológica» manda al SGM",
+    ("sgm", "inegi_indice"): "«muestra el índice de cartas geológicas»: el índice del SGM",
+    ("sgm", "inegi_area"): "«¿qué cartas geológicas caen en la cuenca?»",
+    ("sgm", "inegi_lista"): "«¿qué cartas geológicas tengo descargadas?»",
+    ("paises", "inegi_descargar"): "«descarga las hojas seleccionadas» con el índice de otro país activo, o nombrando "
+                                   "el país: son de ese país, no de INEGI",
+    ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
+    ("paises", "inegi_indice"): "«muestra el índice de Perú»",
+    ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
+    ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
+    ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "
+                         "existe, no delimitar otra (la regla de cuenca es amplia: debe ir después del curso)",
+    ("curso", "especiales"): "el curso trae planes completos (NDVI con las bandas de Landsat, morfometría); los "
+                             "especiales son el algoritmo genérico de Processing",
+}
+
+
+def _resolve(ref):
+    module, func = ref.split(":")
+    fn = getattr(importlib.import_module("." + module, __package__), func)
+    try:
+        two = len(inspect.signature(fn).parameters) == 2
+    except (TypeError, ValueError):
+        two = False
+    return (lambda text, n, context: fn(text, n)) if two else fn
+
+
+_CACHE = {}
+
+
+def rules(level):
+    """[(clave, función(text, n, context))] del nivel, con los niveles anidados como una sola función."""
+    if level not in _CACHE:
+        out = []
+        for key, ref, _what in LEVELS[level]:
+            if ref.startswith("@"):
+                sub = ref[1:]
+                out.append((key, lambda text, n, context, sub=sub: first(sub, text, n, context)))
+            else:
+                out.append((key, _resolve(ref)))
+        _CACHE[level] = out
+    return _CACHE[level]
+
+
+def first(level, text, n, context=None):
+    """La respuesta de la primera regla del nivel que entiende la petición, o None."""
+    for _key, fn in rules(level):
+        found = fn(text, n, context)
+        if found:
+            return found
+    return None
+
+
+def flat(level="general"):
+    """Todas las reglas en su orden efectivo, con los niveles anidados desplegados: [(clave, padres, función)]."""
+    out = []
+    for key, ref, _what in LEVELS[level]:
+        if ref.startswith("@"):
+            for k, parents, fn in flat(ref[1:]):
+                out.append((k, (key,) + parents, fn))
+        else:
+            out.append((key, (), _resolve(ref)))
+    return out
+
+
+def matches(text, n, context=None, level="general"):
+    """Todas las reglas que entienden la petición, en orden de prioridad (la primera es la que gana)."""
+    found = []
+    for key, parents, fn in flat(level):
+        try:
+            r = fn(text, n, context)
+        except Exception as e:  # noqa: BLE001 - una regla que truena también es un hallazgo de la prueba
+            r = ("error", {"error": repr(e)})
+        if r:
+            found.append((key, parents, r))
+    return found
+
+
+def translate(text, context=None):
+    """en/pt/fr → frase de las reglas con el traductor de la primera fuente que la entiende (o None)."""
+    for _key, ref in TRANSLATORS:
+        out = _translator(ref)(text, context)
+        if out:
+            return out
+    return None
+
+
+def _translator(ref):
+    module, func = ref.split(":")
+    return getattr(importlib.import_module("." + module, __package__), func)
+
+
+def table_text():
+    """La tabla legible (para el README de pruebas y para depurar)."""
+    lines = []
+
+    def walk(level, depth):
+        for i, (key, ref, what) in enumerate(LEVELS[level], 1):
+            lines.append("%s%d. %s — %s" % ("   " * depth, i, key, what))
+            if ref.startswith("@"):
+                walk(ref[1:], depth + 1)
+    walk("general", 0)
+    return "\n".join(lines)

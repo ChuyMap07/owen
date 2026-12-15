@@ -373,9 +373,11 @@ _CHAINED = re.compile(r"\b(?:y|luego|despues)\s+(?:cuent\w*|cuenta\w*|calcula\w*
 
 def _special_intent(text, n, context=None):
     from .workflow_rules import workflow_intent
-    wf = workflow_intent(text, n, context)
-    if wf:
-        return wf
+    return workflow_intent(text, n, context) or _special_rest(text, n, context)
+
+
+def _special_rest(text, n, context=None):
+    """Lo de _special_intent que va después de los flujos (ver priority.LEVELS["general"])."""
     if (_BUFFER_WORD.search(n) or _AROUND.search(n)) and not _CHAINED.search(n):
         d = _DIST.search(n)
         if d:
@@ -431,37 +433,47 @@ def _special_intent(text, n, context=None):
     return None
 
 
+def _concept_rule(text, n, context=None):
+    from ..core.concepts import match as _concept
+    concept = _concept(text)
+    return ("concept", {"message": concept}) if concept else None
+
+
+def _rename_rule(text, n, context=None):
+    rename = _rename_intent(text, n)
+    return ("rename", rename) if rename else None
+
+
+def _designer_rule(text, n, context=None):
+    from .designer_rules import designer_intent
+    designer = designer_intent(text, n, context)
+    return ("designer", {"message": designer[0], "steps": designer[1]}) if designer else None
+
+
+def _planner_rule(text, n, context=None):
+    from ..core.planner import plan_tasks
+    plan = plan_tasks(text, context) if context is not None else None
+    return ("workflow", plan) if plan else None
+
+
+def normalize_request(text):
+    """La petición como la leen las reglas: sin «Owen,», «por favor», saludos ni espacios de más."""
+    n = _ASSISTANT_NAME.sub("", normalize(text))
+    n = re.sub(r"[,;]?\s*\b(?:por favor|porfa|porfis|plis|please|gracias|muchas gracias)\b[,;]?", " ", n)
+    n = re.sub(r"^(?:oye|hola|hey)\b[,\s]*", "", n.strip())
+    return re.sub(r"[,;\s]+$", "", " ".join(n.split()))
+
+
 _ASSISTANT_NAME = re.compile(r"^(?:oye\s+|hola\s+|hey\s+)?(?:owen|copiloto)\s*[,:]?\s*")
 
 
 def parse_intent(text, context=None):
     """Devuelve (intención, grupos) o (None, None) si ninguna regla aplica."""
-    n = _ASSISTANT_NAME.sub("", normalize(text))
-    n = re.sub(r"[,;]?\s*\b(?:por favor|porfa|porfis|plis|please|gracias|muchas gracias)\b[,;]?", " ", n)
-    n = re.sub(r"^(?:oye|hola|hey)\b[,\s]*", "", n.strip())
-    n = re.sub(r"[,;\s]+$", "", " ".join(n.split()))
-    from ..core.concepts import match as _concept
-    concept = _concept(text)
-    if concept:
-        return "concept", {"message": concept}
-    rename = _rename_intent(text, n)
-    if rename:
-        return "rename", rename
-    from .palette_rules import palette_intent
-    pal = palette_intent(text, n, context)
-    if pal:
-        return pal
-    from .designer_rules import designer_intent
-    designer = designer_intent(text, n, context)
-    if designer:
-        return "designer", {"message": designer[0], "steps": designer[1]}
-    from ..core.planner import plan_tasks
-    plan = plan_tasks(text, context) if context is not None else None
-    if plan:
-        return "workflow", plan
-    special = _special_intent(text, n, context)
-    if special:
-        return special
+    n = normalize_request(text)
+    from .priority import first
+    found = first("general", text, n, context)     # qué regla gana: la tabla única de priority.py
+    if found:
+        return found
     m = _EXPORT.search(n)
     if m and not re.search(r"\bcapa\b", n):
         fmt = "png" if m.group("fmt") == "imagen" else m.group("fmt")

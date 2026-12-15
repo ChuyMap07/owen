@@ -1,0 +1,294 @@
+# Tabla única de prioridades (owen/providers/priority.py): choques entre reglas en es/en/pt/fr.
+# Para cada frase se consultan TODAS las reglas por separado (no sólo la primera) y se revisa:
+#   1. que gane la regla esperada (y su primera herramienta);
+#   2. que cualquier otra regla que también la entienda sea un choque conocido (priority.OVERLAPS);
+#   3. en en/pt/fr, que la traducción la haga la misma fuente que después gana en las reglas;
+#   4. que las claves de hojas (24-k, 9g, SF-23-Y-C-IV, G14-C67…) sobrevivan a la corrección de faltas.
+# Correr desde la raíz:  python3 pruebas/prioridades_ml.py      (con -v imprime todos los casos)
+import sys; import os as _o; _d=_o.path.dirname(_o.path.abspath(__file__)); sys.path[:0]=[_d, _o.path.dirname(_d)]
+from bateria import CTX as BASE
+from owen.core import understand
+from owen.providers import priority as P
+from owen.providers.rules import normalize_request, parse_intent
+from owen.providers.translate_rules import to_spanish
+
+VERBOSE = "-v" in sys.argv
+DOWN = ("\n- Estaciones climatológicas SMN [id=smn1] vector/Point, campos: CLAVE:String, SITUACION:String"
+        "\nCartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): F14B24, H13A11; "
+        "la más reciente: F14B24"
+        "\nEstaciones del SMN: catálogo descargado; con datos: 28001, 28165; la más reciente: 28165"
+        "\nCartas geológicas del SGM descargadas: G14-A61, G14-C67; la más reciente: G14-C67"
+        "\nHojas descargadas de otros países (usa load_country_layers): Perú 24-k, Brasil SF-23-Y-C-IV; "
+        "la más reciente: Perú 24-k")
+CTXS = {
+    "base": BASE + DOWN,                                                      # todo descargado
+    "solo": BASE,                                                             # nada descargado
+    "pe": BASE + DOWN + "\nCapa activa: Índice de hojas — Perú 1:100 000 [id=idx]",   # índice de Perú activo
+    "inegi": BASE + DOWN + "\nCapa activa: indice_50k_inegi [id=i50]",        # índice de INEGI activo
+}
+
+# (idioma, frase, contexto, regla que debe ganar, primera herramienta esperada o None)
+CASES = [
+    # --- clima > SMN ---
+    ("es", "descarga la estación 28041 y dime su clima", "base", "clima", "download_smn_data"),
+    ("en", "download station 28041 and tell me its climate", "base", "clima", "download_smn_data"),
+    ("es", "descarga los datos de la estación 28001 y haz su climograma", "base", "clima", "download_smn_data"),
+    ("es", "haz el climograma de la estación que acabas de descargar", "base", "clima", "make_climograph"),
+    ("fr", "fais le climogramme de la station 28001", "base", "clima", "make_climograph"),
+    ("pt", "qual é o clima da estação 28001?", "base", "clima", "classify_climate"),
+    ("es", "clasifica el clima de las estaciones que caen en la cuenca", "base", "clima", "classify_climate"),
+    ("es", "haz el mapa de climas de la cuenca", "base", "clima", "make_climate_maps"),
+    ("es", "descarga los datos de la estación 28001", "base", "smn", "download_smn_data"),
+    ("en", "download the daily data of station 28001", "base", "smn", "download_smn_data"),
+    ("pt", "baixe os dados da estação 28001", "base", "smn", "download_smn_data"),
+    ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
+    ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
+    ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- SGM > INEGI: «geológica» decide ---
+    ("es", "descarga la carta geológica G14-C67", "base", "sgm", "download_sgm_charts"),
+    ("en", "download the geological map G14-A61", "base", "sgm", "download_sgm_charts"),
+    ("pt", "baixe a carta geológica G14-A61", "base", "sgm", "download_sgm_charts"),
+    ("fr", "télécharge la carte géologique G14-A61", "base", "sgm", "download_sgm_charts"),
+    ("es", "descarga la carta geológica G14C67", "base", "sgm", "download_sgm_charts"),
+    ("es", "descarga la carta G14C67", "base", "inegi_descargar", "download_inegi_charts"),
+    ("en", "download chart G14C67", "base", "inegi_descargar", "download_inegi_charts"),
+    ("pt", "baixe a carta G14C67", "base", "inegi_descargar", "download_inegi_charts"),
+    ("fr", "télécharge la carte G14C67", "base", "inegi_descargar", "download_inegi_charts"),
+    ("es", "muestra el índice de cartas geológicas", "base", "sgm", "show_sgm_index"),
+    ("es", "muestra el índice de cartas", "base", "inegi_indice", "show_inegi_index"),
+    ("en", "show the index of geological maps", "base", "sgm", "show_sgm_index"),
+    ("es", "¿qué cartas geológicas tengo descargadas?", "base", "sgm", "list_sgm_downloads"),
+    ("es", "¿qué cartas tengo descargadas?", "base", "inegi_lista", "list_inegi_downloads"),
+    ("es", "¿qué cartas geológicas caen en la cuenca?", "base", "sgm", "sgm_charts_for_area"),
+    ("es", "¿qué cartas caen en la cuenca?", "base", "inegi_area", "inegi_charts_for_area"),
+    ("es", "carga los contactos de G14-C67", "base", "sgm", "load_sgm_layers"),
+    ("en", "load the faults of the last geological map", "base", "sgm", "load_sgm_layers"),
+    ("es", "carga las curvas de nivel de F14B24", "base", "inegi_cargar", "load_inegi_layers"),
+    ("fr", "charge les courbes de niveau de la carte F14B24", "base", "inegi_cargar", "load_inegi_layers"),
+    # --- otros países > INEGI: el país, la institución, la forma de la clave o el índice activo deciden ---
+    ("es", "descarga las cartas seleccionadas", "base", "inegi_descargar", "download_inegi_charts"),
+    ("es", "descarga las cartas seleccionadas", "inegi", "inegi_descargar", "download_inegi_charts"),
+    ("es", "descarga las cartas seleccionadas", "pe", "paises", "download_country_sheets"),
+    ("es", "descarga las hojas seleccionadas", "pe", "paises", "download_country_sheets"),
+    ("en", "download the selected sheets", "pe", "paises", "download_country_sheets"),
+    ("en", "download the selected charts", "base", "inegi_descargar", "download_inegi_charts"),
+    ("pt", "baixe as folhas selecionadas", "pe", "paises", "download_country_sheets"),
+    ("pt", "baixe as cartas selecionadas", "base", "inegi_descargar", "download_inegi_charts"),
+    ("fr", "télécharge les feuilles sélectionnées", "pe", "paises", "download_country_sheets"),
+    ("fr", "télécharge les cartes sélectionnées", "base", "inegi_descargar", "download_inegi_charts"),
+    ("es", "descarga las hojas seleccionadas del índice de Perú", "base", "paises", "download_country_sheets"),
+    ("es", "descarga la hoja 24-k de Perú", "base", "paises", "download_country_sheets"),
+    ("en", "download sheet 24-k from Peru", "base", "paises", "download_country_sheets"),
+    ("pt", "baixe a folha SF-23-Y-C-IV", "base", "paises", "download_country_sheets"),
+    ("fr", "télécharge la feuille 3560-34-3 de l'Argentine", "base", "paises", "download_country_sheets"),
+    ("es", "descarga la plancha 245 de Colombia", "base", "paises", "download_country_sheets"),
+    ("es", "carga los ríos de la hoja 24-k", "base", "paises", "load_country_layers"),
+    ("es", "carga las curvas de nivel de la última hoja", "base", "paises", "load_country_layers"),
+    ("es", "carga las curvas de nivel", "base", "inegi_cargar", "load_inegi_layers"),
+    ("en", "add the contour lines", "base", "inegi_cargar", "load_inegi_layers"),
+    ("es", "muestra el índice de Perú", "base", "paises", "show_country_index"),
+    ("pt", "mostre o índice de folhas do Brasil", "base", "paises", "show_country_index"),
+    ("es", "¿qué hojas de Perú tengo descargadas?", "base", "paises", "list_country_downloads"),
+    # --- Wada y notas van antes que las fuentes ---
+    ("es", "aplica la combinación 120 de Sanzo Wada a municipios", "base", "paletas", "apply_color_palette"),
+    ("en", "apply Sanzo Wada combination 45 to municipios", "base", "paletas", "apply_color_palette"),
+    ("es", "recuerda que descargo las cartas en D:/Descargas", "base", "notas", "remember_note"),
+    ("en", "remember that I download the charts to D:/Descargas", "base", "notas", "remember_note"),
+    # --- lo que NO es una fuente de datos ---
+    ("es", "descarga las estaciones de bomberos", "base", None, None),
+    ("es", "descarga las estaciones de servicio", "solo", None, None),
+    ("en", "download the fire stations", "base", None, None),
+    ("pt", "baixe as estações de metrô", "base", None, None),
+    ("fr", "télécharge les stations de pompiers", "base", None, None),
+    ("es", "pinta la capa de rojo", "base", None, None),
+    ("es", "carga los ríos", "solo", "!fuentes", None),                  # «ríos» es una capa del proyecto
+    ("es", "haz las curvas de nivel del mde cada 10 m", "base", "!fuentes", None),
+]
+
+# Claves que la corrección de faltas (understand.fix_words / clean_keep) no debe tocar: «24-k» se volvía «24-que».
+KEYS = [("descarga la hoja 24-k de Perú", "24-k"), ("descarga la hoja 9g de peru", "9g"),
+        ("baixe a folha SF-23-Y-C-IV", "SF-23-Y-C-IV"), ("descarga la carta 3560-34-3", "3560-34-3"),
+        ("descarga la carta geologica G14-C67", "G14-C67"), ("descarga la carta F14B24", "F14B24"),
+        ("descarga la plancha 245 de colombia", "245"), ("datos de la estacion 28001", "28001"),
+        ("carga los rios de la hoja 36-x", "36-x")]
+
+FAMILY = {"paletas": "paletas", "clima": "clima", "smn": "smn", "sgm": "sgm", "paises": "paises"}
+
+
+def owners(key, parents):
+    return (key,) + tuple(parents)
+
+
+def first_tool(r):
+    if not r or not isinstance(r[1], dict):
+        return None
+    steps = r[1].get("steps") or []
+    return steps[0].get("tool") if steps and isinstance(steps[0], dict) else None
+
+
+def translator_of(text, ctx):
+    for key, ref in P.TRANSLATORS:
+        if P._translator(ref)(text, ctx):
+            return key
+    return None
+
+
+ok = bad = 0
+problems = []
+seen_overlaps = set()
+
+
+def check(name, good, detail=""):
+    global ok, bad
+    ok += bool(good)
+    bad += not good
+    if not good:
+        problems.append(name + ("  → " + detail if detail else ""))
+    if VERBOSE or not good:
+        print("OK" if good else "XX", name, ("| " + detail) if detail else "")
+
+
+# 1. la tabla misma
+keys = [k for lv in P.LEVELS.values() for k, _r, _w in lv]
+check("tabla: claves sin repetir", len(keys) == len(set(keys)), str([k for k in keys if keys.count(k) > 1]))
+try:
+    P.flat()
+    check("tabla: todas las funciones existen", True)
+except Exception as e:  # noqa: BLE001
+    check("tabla: todas las funciones existen", False, repr(e))
+check("tabla: choques conocidos con claves válidas", all(a in keys and b in keys for a, b in P.OVERLAPS),
+      str([p for p in P.OVERLAPS if p[0] not in keys or p[1] not in keys]))
+FLAT = P.flat()
+order = {a: min(i for i, (k, ps, _f) in enumerate(FLAT) if k == a or a in ps) for a in keys}
+check("tabla: en cada choque conocido el que gana va antes",
+      all(order[a] < order[b] for a, b in P.OVERLAPS), str([p for p in P.OVERLAPS if order[p[0]] >= order[p[1]]]))
+fam = [k for k, _r in P.TRANSLATORS]
+src = [k for k, _r, _w in P.LEVELS["fuentes"] if k in fam]
+check("traducción en el mismo orden que las reglas", fam[0] == "paletas" and fam[1:] == src, "%s vs %s" % (fam, src))
+
+# 2. choques en las frases
+for lang, text, ck, want, tool in CASES:
+    ctx = CTXS[ck]
+    sp = (understand.clean_keep(text, understand.context_names(ctx)) or text) if lang == "es" \
+        else to_spanish(text, lang, ctx)
+    name = "%s [%s] %s" % (lang, ck, text)
+    if not sp:
+        check(name, want is None, "sin traducción")
+        continue
+    n = normalize_request(sp)
+    found = P.matches(sp, n, ctx)
+    winner = found[0] if found else None
+    wkey = winner[0] if winner else None
+    final = parse_intent(sp, ctx)
+    if want is None:
+        check(name, wkey is None, "ganó %s: %s" % (wkey, str(winner[2])[:120] if winner else ""))
+        continue
+    if want.startswith("!"):
+        banned = want[1:]
+        check(name, not winner or banned not in owners(winner[0], winner[1]),
+              "ganó %s %s" % (wkey, winner[1] if winner else ""))
+    else:
+        got_tool = first_tool(winner[2]) if winner else None
+        check(name, wkey == want and (tool is None or got_tool == tool),
+              "ganó %s (%s), se esperaba %s (%s) | %s" % (wkey, got_tool, want, tool, sp))
+        if winner and first_tool(final) != got_tool:
+            check(name + " (camino completo)", False, "parse_intent dio %s" % first_tool(final))
+    # choques: toda otra regla que también la entiende debe estar en OVERLAPS
+    if winner:
+        for key, parents, r in found[1:]:
+            if r and r[0] == "error":
+                check(name + " (regla con error)", False, "%s: %s" % (key, r[1]["error"]))
+                continue
+            pair = next(((a, b) for a in owners(*winner[:2]) for b in owners(key, parents)
+                         if (a, b) in P.OVERLAPS), None)
+            if pair:
+                seen_overlaps.add(pair)
+            else:
+                check(name + " (choque nuevo)", False, "%s también la entiende: %s" % (key, str(r)[:140]))
+    # traducción y reglas de la misma fuente
+    if lang != "es" and winner:
+        tk = translator_of(text, ctx)
+        wfam = FAMILY.get(wkey)
+        if tk and wfam and tk != wfam:
+            check(name + " (traducción)", False, "tradujo %s pero ganó %s" % (tk, wkey))
+        elif tk and not wfam and wkey.startswith("inegi"):
+            check(name + " (traducción)", False, "tradujo %s pero ganó %s" % (tk, wkey))
+
+# 3. choques en las frases de las otras baterías (≈500 en los 4 idiomas): sólo se revisa que no aparezca un choque
+# que no esté en priority.OVERLAPS (quién gana lo revisa cada batería)
+import ast
+
+
+def harvest(name):
+    """Las frases (idioma, texto) de la lista CASES de otra batería, sin ejecutarla."""
+    path = _o.path.join(_d, name)
+    tree, ns = ast.parse(open(path, encoding="utf-8").read()), {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)] + \
+                [e.id for t in node.targets if isinstance(t, ast.Tuple) for e in t.elts if isinstance(e, ast.Name)]
+            if names and all(x.isupper() for x in names):
+                try:
+                    exec(compile(ast.Module([node], []), path, "exec"), {"BASE": "", "CTX": ""}, ns)
+                except Exception:  # noqa: BLE001 - constantes que dependen de otras cosas
+                    pass
+    return [(c[0], c[1]) for c in ns.get("CASES", []) if isinstance(c, tuple) and len(c) >= 2
+            and c[0] in ("es", "en", "pt", "fr") and isinstance(c[1], str)]
+
+
+def corpus():
+    out = []
+    for name in ("descargas_ml.py", "smn_ml.py", "clima_ml.py", "sgm_ml.py", "conexiones_ml.py", "paises_ml.py",
+                 "paletas_ml.py", "notas_ml.py", "plugin_ml.py"):
+        out += harvest(name)
+    import bateria, bateria_ml
+    out += [("es", b[1]) for b in bateria.B]
+    for key, trio in bateria_ml.ML.items():
+        out += list(zip(("en", "pt", "fr"), trio))
+    return out
+
+
+PHRASES = corpus()
+check("otras baterías: frases leídas", len(PHRASES) > 400, str(len(PHRASES)))
+new_pairs = {}
+for lang, text in PHRASES:
+    ctx = CTXS["base"]
+    sp = (understand.clean_keep(text, understand.context_names(ctx)) or text) if lang == "es" \
+        else to_spanish(text, lang, ctx)
+    if not sp:
+        continue
+    found = P.matches(sp, normalize_request(sp), ctx)
+    if not found:
+        continue
+    winner = found[0]
+    for key, parents, r in found[1:]:
+        if r and r[0] == "error":
+            check("%s %s (regla con error)" % (lang, text), False, "%s: %s" % (key, r[1]["error"]))
+            continue
+        a_s, b_s = owners(*winner[:2]), owners(key, parents)
+        pair = next(((a, b) for a in a_s for b in b_s if (a, b) in P.OVERLAPS), None)
+        if pair:
+            seen_overlaps.add(pair)
+        else:
+            new_pairs.setdefault((winner[0], key), []).append("%s: %s" % (lang, text))
+for (a, b), where in sorted(new_pairs.items()):
+    check("choque nuevo %s > %s (%d frases)" % (a, b, len(where)), False, "; ".join(where[:3]))
+
+# cada choque conocido necesita al menos una frase que lo muestre (si ya no ocurre, se quita de la tabla)
+unused = sorted(set(P.OVERLAPS) - seen_overlaps)
+check("choques conocidos: todos probados con alguna frase", not unused, str(unused))
+
+# 4. claves que no se deben «corregir»
+for text, key in KEYS:
+    check("clave intacta: %s (corrección para el modelo)" % key, key in understand.fix_words(text),
+          understand.fix_words(text))
+    check("clave intacta: %s (limpieza para las reglas)" % key, key in (understand.clean_keep(text) or text),
+          understand.clean_keep(text))
+
+if VERBOSE:
+    print("\nTabla de prioridades:\n" + P.table_text())
+print("\n%d frases propias + %d de las otras baterías, revisadas contra %d reglas" % (len(CASES), len(PHRASES), len(FLAT)))
+print("%d / %d" % (ok, ok + bad))
+if problems:
+    print("Fallas:\n  " + "\n  ".join(problems))
+sys.exit(1 if bad else 0)
