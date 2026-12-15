@@ -68,6 +68,8 @@ def marco_intent(text, n, context=None):
     from .source_rules import _FILE
     if _FILE.search(text) or inegi.codes_in(text) or _DEM.search(n):
         return None
+    if re.search(r"\b(?:complemento|plugin|extension|extensao)\b", n):
+        return None          # «carga los municipios con el complemento Índices INEGI»: opción de ese complemento
     levels = marco.levels_in(n)
     if not levels:
         return None

@@ -60,6 +60,19 @@ def _context(messages):
     return ""
 
 
+def _last_ask(between):
+    """El texto de la pregunta («action»: «ask») que Owen hizo entre dos peticiones, o None."""
+    for m in reversed(between):
+        if m.get("role") != "assistant":
+            continue
+        try:
+            data = json.loads(m.get("content", ""))
+        except (TypeError, ValueError):
+            return None
+        return data.get("message") if isinstance(data, dict) and data.get("action") == "ask" else None
+    return None
+
+
 class HybridProvider(ModelProvider):
     name = "hybrid"
 
@@ -129,6 +142,18 @@ class HybridProvider(ModelProvider):
                 self.picked = (prev[-1] if prev else None, choice)
                 rules_msgs[-1]["content"] = model_msgs[-1]["content"] = choice
                 users = users[:-1]
+            elif len(users) >= 2:
+                # ¿contestó con el nombre de una capa a «¿Con cuál capa…? Encontré varias: «A», «B»»? Entonces es
+                # la petición anterior con esa capa (antes el modelo la tomaba como una orden nueva y suelta).
+                asked = _last_ask(messages[users[-2] + 1:users[-1]])
+                name = understand.answered_choice(asked, messages[-1]["content"]) if asked else None
+                if name:
+                    prev = messages[users[-2]]["content"]
+                    combined = "%s (usa la capa «%s»)" % (prev, name)
+                    self.picked = (prev, combined)
+                    rules_msgs[-1]["content"] = combined
+                    model_msgs[-1]["content"] = combined
+                    users = users[:-1]
             self.last_options = None
         for i in users:
             original = messages[i]["content"]

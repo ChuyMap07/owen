@@ -203,7 +203,7 @@ class Agent:
         if resp.action == "ask":
             return Decision(ASK, resp.message)
         if resp.action == "answer":
-            return Decision(ANSWER, resp.message)
+            return self._honest_answer(resp.message)
 
         problem = check_steps(self.current_request(), resp.steps,
                               getattr(self, "full_context", None) or getattr(self, "_context", None),
@@ -221,6 +221,50 @@ class Agent:
                                    "Divide la tarea en partes más pequeñas." % self.max_iterations)
         needs_confirm = any(self.risk_of(s.tool) not in self.auto_risks for s in resp.steps)
         return Decision(CONFIRM if needs_confirm else AUTO, resp.message, resp.steps)
+
+    def _turn_results(self):
+        """Resultados de herramientas de este turno: [(ok, herramienta, error)]."""
+        out = []
+        for m in reversed(self.messages):
+            c = m.get("content", "")
+            if m["role"] == "user" and not c.startswith(_INTERNAL):
+                break
+            if m["role"] == "user" and c.startswith("RESULTADOS DE HERRAMIENTAS"):
+                try:
+                    data = json.loads(c.split("\n", 1)[1])
+                except (IndexError, ValueError):
+                    data = []
+                for r in data if isinstance(data, list) else []:
+                    if isinstance(r, dict):
+                        out.append((bool(r.get("ok")), r.get("tool", ""), str(r.get("error") or "")))
+        return out
+
+    def _honest_answer(self, message):
+        """Una respuesta final que no dice haber hecho algo que no se hizo. Tras un «PLAN RECHAZADO» el modelo a
+        veces contesta «Ejecuté Recortar por máscara» sin ejecutar nada; y tras un error de parámetros contestaba
+        «Tu script parece tener parámetros…» aunque el usuario no escribió ningún script."""
+        results = self._turn_results()
+        text = (message or "").strip()
+        low = text.lower()
+        claims = re.match(r"^(?:listo[:,.!]?\s*)?(?:ya\s+)?(?:ejecut[eé]|hice|cre[eé]|recort[eé]|gener[eé]|"
+                          r"calcul[eé]|agregu[eé]|cargu[eé]|guard[eé]|apliqu[eé]|convert[ií]|export[eé])\b", low)
+        if claims and not any(ok for ok, _t, _e in results):
+            rejected = any(m["role"] == "user" and m.get("content", "").startswith("PLAN RECHAZADO")
+                           for m in self.messages[-4:])
+            if rejected:
+                msg = ("No lo hice: no encontré la herramienta correcta para «%s». Dímelo con otras palabras "
+                       "(por ejemplo, qué capa y qué quieres obtener) y lo intento de nuevo." % self.current_request())
+                self.messages[-1]["content"] = json.dumps({"action": "answer", "message": msg, "steps": []},
+                                                          ensure_ascii=False)
+                return Decision(ANSWER, msg)
+        bad = [(t, e) for ok, t, e in results if not ok and e.startswith("Parámetros desconocidos")]
+        if bad and results and not any(ok for ok, _t, _e in results) and ("script" in low or "?" in text):
+            msg = ("No lo hice: usé mal la herramienta «%s» para «%s». Dímelo con otras palabras (qué capa y qué "
+                   "quieres obtener) y lo intento de nuevo." % (bad[0][0], self.current_request()))
+            self.messages[-1]["content"] = json.dumps({"action": "answer", "message": msg, "steps": []},
+                                                      ensure_ascii=False)
+            return Decision(ANSWER, msg)
+        return Decision(ANSWER, message)
 
     def record_results(self, results):
         """results: lista de dicts {"tool", "ok", "result"|"error"}."""
