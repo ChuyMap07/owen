@@ -188,6 +188,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   de `priority.py` (choque aceptado revisor > resto_flujos: «revisa el proyecto» sigue en analyze_project). Pruebas
   `pruebas/revisor_ml.py` (92) y 23 frases nuevas en `prioridades_ml.py`. Batería real: 5 casos nuevos (25).
   Plantilla `t_review` (course_review) para v7. `scripts/tr_curso_24.py`.
+- **2.29.1**: `create_layout` usa `zoomToExtent` (con `setExtent` el mapa medía 257.6 mm en una hoja de 215.9);
+  `review_tools._fit_page` mete en la hoja lo que se sale; `guess_sources` ignora el índice del SGM (crédito repetido).
+  Batería real 25/25 en su QGIS con 2.29.0.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
