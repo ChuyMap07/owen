@@ -25,6 +25,8 @@ CTXS = {
     "solo": BASE,                                                             # nada descargado
     "pe": BASE + DOWN + "\nCapa activa: Índice de hojas — Perú 1:100 000 [id=idx]",   # índice de Perú activo
     "inegi": BASE + DOWN + "\nCapa activa: indice_50k_inegi [id=i50]",        # índice de INEGI activo
+    "ar": BASE + DOWN.replace("Brasil SF-23-Y-C-IV; la más reciente: Perú 24-k",
+                              "Argentina 3560-34-3; la más reciente: Argentina 3560-34-3"),   # la más reciente es otra
     "capas": BASE.replace("Capas:\n", "Capas:\n- Curvas de nivel F14B24 [id=cv1] vector/LineString, campos: ALTURA:Integer\n"
                           "- Contactos G14-C67 [id=ct1] vector/Polygon, campos: clave:String\n") + DOWN,
 }
@@ -91,6 +93,10 @@ CASES = [
     ("es", "muestra el índice de Perú", "base", "paises", "show_country_index"),
     ("pt", "mostre o índice de folhas do Brasil", "base", "paises", "show_country_index"),
     ("es", "¿qué hojas de Perú tengo descargadas?", "base", "paises", "list_country_downloads"),
+    # una hoja con clave de otro país no es «la más reciente» (falla real en su QGIS, 2.27.1)
+    ("es", "carga los ríos de la hoja 24-k", "ar", "paises", "load_country_layers"),
+    ("fr", "charge les courbes de niveau de la feuille 24-k du Pérou", "ar", "paises", "load_country_layers"),
+    ("en", "load the contour lines of sheet 24-k from Peru", "ar", "paises", "load_country_layers"),
     # --- Wada y notas van antes que las fuentes ---
     ("es", "aplica la combinación 120 de Sanzo Wada a municipios", "base", "paletas", "apply_color_palette"),
     ("en", "apply Sanzo Wada combination 45 to municipios", "base", "paletas", "apply_color_palette"),
@@ -109,6 +115,11 @@ CASES = [
     ("es", "¿cuántos elementos tiene la capa Curvas de nivel F14B24?", "capas", None, None),
     ("es", "haz curvas de nivel del mde cada 10 m", "capas", "especiales", None),
 ]
+
+# argumentos que también se revisan: (idioma, frase, contexto) → args del primer paso deben incluir estos
+ARGS = {("es", "carga los ríos de la hoja 24-k", "ar"): {"codes": ["24-k"]},
+        ("fr", "charge les courbes de niveau de la feuille 24-k du Pérou", "ar"): {"codes": ["24-k"]},
+        ("en", "load the contour lines of sheet 24-k from Peru", "ar"): {"codes": ["24-k"]}}
 
 # Claves que la corrección de faltas (understand.fix_words / clean_keep) no debe tocar: «24-k» se volvía «24-que».
 KEYS = [("descarga la hoja 24-k de Perú", "24-k"), ("descarga la hoja 9g de peru", "9g"),
@@ -196,6 +207,10 @@ for lang, text, ck, want, tool in CASES:
         got_tool = first_tool(winner[2]) if winner else None
         check(name, wkey == want and (tool is None or got_tool == tool),
               "ganó %s (%s), se esperaba %s (%s) | %s" % (wkey, got_tool, want, tool, sp))
+        need = ARGS.get((lang, text, ck))
+        if need and winner:
+            args = (winner[2][1].get("steps") or [{}])[0].get("args", {})
+            check(name + " (argumentos)", all(args.get(k) == v for k, v in need.items()), str(args))
         if winner and first_tool(final) != got_tool:
             check(name + " (camino completo)", False, "parse_intent dio %s" % first_tool(final))
     # choques: toda otra regla que también la entiende debe estar en OVERLAPS

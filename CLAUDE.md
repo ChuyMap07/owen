@@ -170,6 +170,12 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   correr `pruebas/prioridades_ml.py` (frases de frontera + ~550 de las otras baterías; falla con choques no declarados o
   choques declarados que ya nadie prueba). Corregido: `smn_rules._OTHER` (estaciones de bomberos/servicio/metro… no son SMN),
   «argentine»/«colombie» en `countries`.
+- **2.28.0 batería real (C2)**: `core/bateria_real.py` (`CASES` 20, `start(iface)` con QTimer, `summary()`, `last_report`,
+  informe en `<data_dir>/bateria_real/`; marcadores `{inegi}` `{smn}` (estación con normales) `{sgm}` `{pais}` `{capa:X}`
+  `{campo:X}`; no ejecuta pasos «edit» sobre capas previas; `_cleanup` quita capas/layouts nuevos). Botón en Configuración ›
+  Mejorar el modelo (`run_battery`). Correrla en su QGIS después de instalar cada versión. Corregido: `_knowledge_intent`
+  ignora la palabra del geoproceso si sólo está en el nombre de una capa vectorial; `country_rules` reconoce la clave de una
+  hoja descargada sin país y la traducción conserva el país.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

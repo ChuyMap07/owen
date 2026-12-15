@@ -43,7 +43,7 @@ CASES = [
     ("Vista", "es", "haz zoom a la capa {capa:Contactos}", "zoom_to_layer", "sgm"),
     ("Layout", "es", "crea un layout carta horizontal con título, leyenda, escala y norte", "create_layout", ""),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
-    ("Control", "es", "pinta la capa de rojo", None, ""),
+    ("Control", "es", "¿qué es un DEM?", None, ""),
 ]
 
 last_report = None       # texto del último informe
@@ -67,7 +67,16 @@ def _data(tools):
         out["smn_catalogo"] = "catálogo descargado" in line
         m = re.search(r"la más reciente: (\d+)", line)
         got = smn.downloaded_stations(folder)
-        out["smn"] = m.group(1) if m else (got[-1] if got else None)
+        base = os.path.join(folder, smn.FOLDER)
+
+        def normals(code):       # el climograma y el clima necesitan normales (nor9120_…, nor8110_…)
+            try:
+                return any(f.lower().startswith("nor") for f in os.listdir(os.path.join(base, code)))
+            except OSError:
+                return False
+        pick = [m.group(1)] if m else []
+        pick += sorted(got, key=lambda c: -os.path.getmtime(os.path.join(base, c)))
+        out["smn"] = next((c for c in pick if normals(c)), None)
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -169,6 +178,18 @@ def run_case(tools, case, data, created):
                    nota="plan %s, se esperaba %s (%s)" % (tools_in_plan or reply.action, want,
                                                          (reply.message or "")[:160]))
         return res
+    mine = {i: lay.name() for i, lay in tools.project.mapLayers().items() if i not in created}
+    for step in reply.steps:
+        if tools.registry.risk_of(step.tool) == "edit":
+            touched = [mine.get(v) or v for v in step.args.values()
+                       if isinstance(v, str) and (v in mine or v in mine.values())]
+            act = tools.iface.activeLayer()
+            if "capa activa" in step.args.values() and act is not None and act.id() in mine:
+                touched.append(act.name())
+            if touched:
+                res.update(estado="FALLA", segundos=time.time() - t0,
+                           nota="no lo ejecuto: %s cambiaría tu capa «%s»" % (step.tool, touched[0]))
+                return res
     warnings = []
     for step in reply.steps:
         s0 = time.time()

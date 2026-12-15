@@ -443,7 +443,11 @@ class SetupDialog(QDialog):
         b_export.clicked.connect(self.export_failures)
         b_clear = QPushButton(tr("Borrar fallos"))
         b_clear.clicked.connect(self.clear_failures)
-        for b in (self.b_selftest, b_export, b_clear):
+        self.b_battery = QPushButton(tr("Batería real"))
+        self.b_battery.setToolTip(tr("Owen ejecuta ~20 peticiones típicas en tu QGIS con tus datos descargados y "
+                                     "dice qué falló; al final quita lo que agregó (1–2 min)"))
+        self.b_battery.clicked.connect(self.run_battery)
+        for b in (self.b_selftest, self.b_battery, b_export, b_clear):
             row3.addWidget(b)
         row3.addStretch(1)
         iv.addLayout(row3)
@@ -1022,6 +1026,44 @@ class SetupDialog(QDialog):
         self.b_selftest.setEnabled(False)
         self._refresh_local()
         self._worker.start()
+
+    def run_battery(self):
+        from ..core import bateria_real
+        if bateria_real.state.get("running"):
+            return
+        if QMessageBox.question(self, "Owen", tr(
+                "Owen ejecutará %d peticiones típicas (cargar cartas, índices, clima, estilos, layout) con los datos "
+                "que ya descargaste. Al terminar quita las capas y layouts que agregó y te muestra qué falló. "
+                "¿Empezar?") % len(bateria_real.CASES)) != _yes():
+            return
+        self.progress.setRange(0, len(bateria_real.CASES))
+        self.progress.setValue(0)
+        self.progress.show()
+        self.b_battery.setEnabled(False)
+
+        def progress(i, n, text):
+            self.progress.setValue(i)
+            self.progress.setFormat(tr("Batería real: %d / %d") % (i + 1, n))
+
+        def done(text, path):
+            self.progress.hide()
+            self.b_battery.setEnabled(True)
+            from qgis.PyQt.QtWidgets import QDialog, QPlainTextEdit, QVBoxLayout
+            dlg = QDialog(self)
+            dlg.setWindowTitle(tr("Owen — batería real"))
+            dlg.resize(820, 560)
+            box = QPlainTextEdit(text)
+            box.setReadOnly(True)
+            QVBoxLayout(dlg).addWidget(box)
+            dlg.show()
+        from qgis.utils import iface
+        tools = None
+        try:
+            from qgis.utils import plugins
+            tools = plugins["owen"].get_tools()
+        except Exception:  # noqa: BLE001
+            tools = None
+        bateria_real.start(iface, tools=tools, on_progress=progress, on_done=done)
 
     def _on_selftest_progress(self, i, n, secs):
         self.progress.setValue(i)
