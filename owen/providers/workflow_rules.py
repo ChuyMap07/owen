@@ -160,28 +160,12 @@ def _geo_intent(text, n, context=None):
 
 
 def workflow_intent(text, n, context):
-    from .course_rules import course_intent
-    note = note_intent(text, n)
-    if note:
-        return note
-    from .source_rules import download_intent
-    down = download_intent(text, n, context)
-    if down:
-        return down
-    via = plugin_option_intent(text, n, context)
-    if via:
-        return via
-    interp = course_intent(text, n, context) or interpolation_intent(text, n, context) or \
-        cut_intent(text, n, context) or \
-        clip_one_intent(text, n, context) or \
-        compare_filter_intent(text, n, context) or raster_stats_intent(text, n, context) or \
-        label_style_intent(text, n, context) or world_map_intent(text, n) or topology_intent(text, n, context) or \
-        watershed_intent(text, n, context) or join_intent(text, n, context)
-    if interp:
-        return interp
-    geo = _geo_intent(text, n, context)
-    if geo:
-        return geo
+    from .priority import first
+    return first("flujos", text, n, context)     # el orden está en priority.LEVELS["flujos"]
+
+
+def _workflow_rest(text, n, context):
+    """Lo que va al final de los flujos: qué sigue, empaquetar, modelo, calidad, abrir algoritmos o complementos."""
     if _NEXT.search(n):
         return _plan("Busco qué suele seguir.", [{"tool": "suggest_next_tools", "args": {}}])
     if _PACKAGE.search(n):

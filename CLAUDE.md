@@ -163,6 +163,19 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   0.0007–0.003°). El IGAC tarda ~8 min por zona con where=1=1; por bbox fue más rápido.
   Escritura GPKG con `-gt 65536` (una transacción); `-skipfailures` hacía una por entidad: el índice de Argentina 1:50k
   tardaba 125 s y ahora 0.8 s (Colombia 0.3, Perú 0.2). En descargas `-skipfailures` sólo si la transacción falla. NO dejar `time.sleep` largos ni red en el hilo principal por MCP: se cae el servidor.
+- **2.27.1 tabla única de prioridades (C1 del diagnóstico)**: `providers/priority.py` (`LEVELS` general › flujos › fuentes,
+  `first(nivel, …)`, `matches` = todas las reglas que entienden una frase, `TRANSLATORS` en el mismo orden, `OVERLAPS` = choques
+  aceptados con su porqué). `parse_intent`, `workflow_intent`, `download_intent` y `translate_rules._download_phrase` leen
+  la tabla (antes eran cadenas «a or b or c»; la traducción ponía países antes que clima). Regla nueva = ponerla en su nivel y
+  correr `pruebas/prioridades_ml.py` (frases de frontera + ~550 de las otras baterías; falla con choques no declarados o
+  choques declarados que ya nadie prueba). Corregido: `smn_rules._OTHER` (estaciones de bomberos/servicio/metro… no son SMN),
+  «argentine»/«colombie» en `countries`.
+- **2.28.0 batería real (C2)**: `core/bateria_real.py` (`CASES` 20, `start(iface)` con QTimer, `summary()`, `last_report`,
+  informe en `<data_dir>/bateria_real/`; marcadores `{inegi}` `{smn}` (estación con normales) `{sgm}` `{pais}` `{capa:X}`
+  `{campo:X}`; no ejecuta pasos «edit» sobre capas previas; `_cleanup` quita capas/layouts nuevos). Botón en Configuración ›
+  Mejorar el modelo (`run_battery`). Correrla en su QGIS después de instalar cada versión. Corregido: `_knowledge_intent`
+  ignora la palabra del geoproceso si sólo está en el nombre de una capa vectorial; `country_rules` reconoce la clave de una
+  hoja descargada sin país y la traducción conserva el país; su `bare` (sin verbo) exige que la frase EMPIECE con el tema.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

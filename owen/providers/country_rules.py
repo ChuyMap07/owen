@@ -47,6 +47,12 @@ def country_intent(text, n, context=None):
     if not key and C.codes_in("br", text):
         key = "br"
     have = _LINE in (context or "")
+    if not key and have:      # «carga los ríos de la hoja 24-k»: la clave es de una hoja ya descargada de ese país
+        line = (context or "").split(_LINE, 1)[1].split("\n", 1)[0]
+        for k in C.ORDER_COUNTRIES:
+            if any(("%s %s" % (C.COUNTRIES[k]["name"], code)) in line for code in C.codes_in(k, text)):
+                key = k
+                break
     latest = bool(_LATEST.search(n))
     nn = strip_latest(n)
     act = _ACTIVE_INDEX.search(context or "")
@@ -96,7 +102,10 @@ def country_intent(text, n, context=None):
         return "plan", {"message": msg, "steps": steps}
     if _DOWN.search(nn) or not themes:
         return None
-    bare = re.match(r"^\W*(?:las?|los|el|sus?|the|os|as|les)?\s*\w+", nn) and not re.search(
+    # sin verbo sólo si EMPIEZA con el tema: «(quiero) las curvas de nivel de la hoja 24-k»; «pinta la capa Curvas
+    # de nivel 24-k (Perú) de café» actúa sobre una capa que ya está en el proyecto
+    start = re.sub(r"^\W*(?:(?:las?|los|el|sus?|the|os|as|les)\s+)?", "", nn)
+    bare = bool(C.themes_in(" ".join(start.split()[:3]))) and not re.search(
         r"\b(?:haz|calcula|genera|crea|extrae|make|compute|generate|create)\w*\b", nn)
     if not (_LOADV.search(nn) or _WANT.search(nn) or bare):
         return None
@@ -154,6 +163,9 @@ def to_spanish_phrase(text, context=None):
     out = "carga %s" % a["what"]
     if a.get("codes"):
         out += " de la hoja %s" % " y ".join(a["codes"])
+        key = C.country_in(text)
+        if key and not a.get("country"):     # «… de la feuille 24-k du Pérou»: sin el país, sería la hoja de otro
+            out += " de %s" % C.COUNTRIES[key]["name"]
     if a.get("country"):
         out += (" de todas las hojas de %s" if a.get("all") else " de la hoja de %s") % a["country"]
     return out
