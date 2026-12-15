@@ -27,7 +27,8 @@ CTXS = {
     "inegi": BASE + DOWN + "\nCapa activa: indice_50k_inegi [id=i50]",        # índice de INEGI activo
     "ar": BASE + DOWN.replace("Brasil SF-23-Y-C-IV; la más reciente: Perú 24-k",
                               "Argentina 3560-34-3; la más reciente: Argentina 3560-34-3"),   # la más reciente es otra
-    "capas": BASE.replace("Capas:\n", "Capas:\n- Curvas de nivel F14B24 [id=cv1] vector/LineString, campos: ALTURA:Integer\n"
+    "capas": BASE.replace("Capas:\n", "Capas:\n- Curvas de nivel 24-k (Perú) [id=cvp] vector/LineString, campos: OBJECTID:Integer\n"
+                          "- Curvas de nivel F14B24 [id=cv1] vector/LineString, campos: ALTURA:Integer\n"
                           "- Contactos G14-C67 [id=ct1] vector/Polygon, campos: clave:String\n") + DOWN,
 }
 
@@ -114,6 +115,11 @@ CASES = [
     # una capa que se llama como un geoproceso («Curvas de nivel F14B24») no es pedir ese geoproceso
     ("es", "¿cuántos elementos tiene la capa Curvas de nivel F14B24?", "capas", None, None),
     ("es", "haz curvas de nivel del mde cada 10 m", "capas", "especiales", None),
+    # una capa ya cargada de otro país: pintarla o etiquetarla no es volver a cargarla (batería real, 2.28.0)
+    ("es", "pinta la capa Curvas de nivel 24-k (Perú) de café", "capas", None, None),
+    ("es", "etiqueta la capa Curvas de nivel 24-k (Perú) con el campo OBJECTID", "capas", None, None),
+    ("es", "¿cuántos elementos tiene la capa Curvas de nivel 24-k (Perú)?", "capas", None, None),
+    ("es", "las curvas de nivel de la hoja 24-k", "base", "paises", "load_country_layers"),
 ]
 
 # argumentos que también se revisan: (idioma, frase, contexto) → args del primer paso deben incluir estos

@@ -175,7 +175,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `{campo:X}`; no ejecuta pasos «edit» sobre capas previas; `_cleanup` quita capas/layouts nuevos). Botón en Configuración ›
   Mejorar el modelo (`run_battery`). Correrla en su QGIS después de instalar cada versión. Corregido: `_knowledge_intent`
   ignora la palabra del geoproceso si sólo está en el nombre de una capa vectorial; `country_rules` reconoce la clave de una
-  hoja descargada sin país y la traducción conserva el país.
+  hoja descargada sin país y la traducción conserva el país; su `bare` (sin verbo) exige que la frase EMPIECE con el tema.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
