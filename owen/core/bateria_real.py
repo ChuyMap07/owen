@@ -311,11 +311,18 @@ def start(iface=None, tools=None, cases=None, keep=False, on_progress=None, on_d
         global last_report
         i = state["i"]
         if i >= len(cases):
-            removed = 0 if keep else _cleanup(tools, created, layouts_before, snapshot)
-            text = report(state["results"], data, started)
-            if not keep:
-                text += "\nSe quitaron %d capa(s) y los layouts que creó la batería; tu proyecto quedó como estaba." \
-                    % removed
+            note = ""
+            try:
+                removed = 0 if keep else _cleanup(tools, created, layouts_before, snapshot)
+                if not keep:
+                    note = "\nSe quitaron %d capa(s) y los layouts que creó la batería; tu proyecto quedó como " \
+                           "estaba." % removed
+            except Exception as exc:  # noqa: BLE001 - el informe sale aunque la limpieza falle
+                note = "\nNo pude quitar todo lo que agregó la batería (%r): revisa la lista de capas." % exc
+            try:
+                text = report(state["results"], data, started) + note
+            except Exception as exc:  # noqa: BLE001
+                text = "Batería real: no pude armar el informe (%r).\n%s" % (exc, results_json())
             path = _save(text)
             last_report = text + ("\nInforme guardado en: %s" % path if path else "")
             state["running"] = False
