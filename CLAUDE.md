@@ -207,7 +207,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   (`cem_intent`, `marco_intent`, `to_spanish_phrase`) en el nivel «fuentes» después de «paises»; choque aceptado
   cem > inegi_descargar. NUNCA usar GDAL /vsizip//vsicurl/ sobre el ZIP del CEM desde QGIS: congeló y cerró QGIS (15-dic).
   Pruebas `pruebas/mexico_t.py` (46) y 34 frases en `prioridades_ml.py` (171). Batería real +5 (30). Plantilla `t_mexico`
-  (course_mexico). Su conexión: ~1.8 MB/s (Colima 30 MB en 15 s; CEM nacional ≈ 90 min).
+  (course_mexico). v7: cuaderno listo (incremental desde v6-lora, `--new course_palette,course_review,course_countries,course_mexico,course_inegi,course_sgm,course_smn --replay 2.0 --min-per-template 12`: 1390 nuevos + 2910 de repaso de 90 plantillas). Su conexión: ~1.8 MB/s (Colima 30 MB en 15 s; CEM nacional ≈ 90 min).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
