@@ -191,6 +191,23 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - **2.29.1**: `create_layout` usa `zoomToExtent` (con `setExtent` el mapa medía 257.6 mm en una hoja de 215.9);
   `review_tools._fit_page` mete en la hoja lo que se sale; `guess_sources` ignora el índice del SGM (crédito repetido).
   Batería real 25/25 en su QGIS con 2.29.0.
+- **2.30.0 Marco Geoestadístico (B1) y CEM (B2)**: `core/marco.py` (Python puro; `STATES` 32 con sinónimos, `states_in`/
+  `levels_in`; `latest()` busca «Marco Geoestadístico <año>» de año+1 a año−3 + «relacionados» de la ficha, ordena por año del
+  título y fecha de publicación, salta agropecuario/cartas/DENUE y exige `multiarchivos` con ≥30 estados; hoy gana
+  «Encuesta Intercensal 2025» (794551196649, sep-2026) sobre «MG 2025»; ZIP por estado `<upc>/<CVE>_<nombre>.zip` y
+  `mg_integrado_*.zip` (00ent/00mun/00a/00l/00lpr, 248 MB); carpeta `INEGI_Marco_Geoestadistico/<MG_…>/<CVE>_<Estado>`;
+  `_fetch` con reanudación por rangos). `tools/marco_tools.py`: download_marco_geo(states, levels, load) — capas «Municipios
+  de Tamaulipas» sueltas arriba, sin relleno, SRC forzado a EPSG:6372 (el .prj de INEGI no lo reconoce QGIS) —,
+  list_marco_downloads. `core/cem.py` + `tools/cem_tools.py`: el CEM 4.0 (794551151600, 15 m) es UN TIF de 7.6 GB
+  COMPRIMIDO (deflate) dentro de un ZIP de 9.56 GB: no se puede leer por partes (`remote_source` lo detecta leyendo el
+  índice del ZIP por rangos); se baja una vez a `INEGI_CEM/CEM_4/` (`.part` reanudable), se descomprime en `nacional/` y
+  `download_cem(codes|area|state)` recorta con gdalwarp EN OTRO PROCESO (EPSG:6372, -tr 15 -tap, margen 300 m;
+  rectángulo de la carta del GPKG del índice 1:50k leído con sqlite3; estado = extensión de su `ent` del Marco) a
+  `recortes/CEM_<nombre>.tif` con LEEME, cargado con sombreado multidireccional. Reglas `providers/mexico_rules.py`
+  (`cem_intent`, `marco_intent`, `to_spanish_phrase`) en el nivel «fuentes» después de «paises»; choque aceptado
+  cem > inegi_descargar. NUNCA usar GDAL /vsizip//vsicurl/ sobre el ZIP del CEM desde QGIS: congeló y cerró QGIS (15-dic).
+  Pruebas `pruebas/mexico_t.py` (46) y 34 frases en `prioridades_ml.py` (171). Batería real +5 (30). Plantilla `t_mexico`
+  (course_mexico). Su conexión: ~1.8 MB/s (Colima 30 MB en 15 s; CEM nacional ≈ 90 min).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

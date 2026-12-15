@@ -100,7 +100,7 @@ def marco_intent(text, n, context=None):
                                   n) and not re.search(r"\b(?:inegi|marco geoestadistico)\b", n):
         return None
     if national:
-        extra = [l for l in levels if l not in ("estados", "municipios")]
+        extra = [l for l in levels if l in ("manzanas", "ejes")]
         if extra and not cves:
             return None                 # «localidades de México» sin estado: que lo pregunte la herramienta
     args = {"levels": levels}

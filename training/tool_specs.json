@@ -6909,6 +6909,90 @@
   "params": []
  },
  {
+  "name": "download_marco_geo",
+  "description": "Descarga de INEGI el Marco Geoestadístico (la división en estados y municipios que usa el censo) de la edición MÁS RECIENTE publicada, y carga al mapa los niveles pedidos: estados, municipios, localidades, localidades rurales (puntos), AGEB, manzanas o ejes viales. Por estado (cualquiera de los 32, por nombre o clave) o de todo el país (estados, municipios, localidades y AGEB). Si ya está descargada esa edición no la vuelve a bajar. Queda en «INEGI_Marco_Geoestadistico/<edición>/<CVE>_<Estado>».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "states",
+    "type": "array",
+    "description": "estados por nombre o clave («Tamaulipas», «Nuevo León», «28»); vacío o «México» = todo el país",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "levels",
+    "type": "array",
+    "description": "qué capas: estados, municipios, localidades, rurales, ageb, manzanas, ejes",
+    "required": false,
+    "default": [
+     "municipios"
+    ],
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlas al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_marco_downloads",
+  "description": "Lista los estados del Marco Geoestadístico de INEGI que ya están en la carpeta de descargas y su edición.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "download_cem",
+  "description": "Descarga el modelo digital de elevación (MDE) del Continuo de Elevaciones Mexicano de INEGI, versión más reciente (CEM 4.0, 15 m), recortado por carta 1:50 000 (clave como F14B24), por un polígono o capa (sus entidades seleccionadas o todas) o por estado. La primera vez baja el CEM nacional (~9 GB, una sola vez, se reanuda si se corta); después cada recorte tarda segundos. Deja un GeoTIFF en EPSG:6372 en «INEGI_CEM/<versión>/recortes» y lo carga al mapa con sombreado del relieve.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de cartas 1:50 000, p. ej. [\"F14B24\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa o polígono del área (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México por nombre o clave",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlo al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_cem_downloads",
+  "description": "Lista los recortes del Continuo de Elevaciones Mexicano (MDE de INEGI) ya hechos y si el CEM nacional ya está descargado.",
+  "risk": "read",
+  "params": []
+ },
+ {
   "name": "describe_tools",
   "description": "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
   "risk": "read",

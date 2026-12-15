@@ -1,4 +1,4 @@
-"""Batería real (C2 del diagnóstico): ~25 peticiones típicas de punta a punta en el QGIS del usuario.
+"""Batería real (C2 del diagnóstico): ~30 peticiones típicas de punta a punta en el QGIS del usuario.
 
 A diferencia del Autoexamen (que sólo mira qué responde el modelo, sin ejecutar nada), aquí cada petición pasa por
 el camino del chat SIN modelo (reglas + traducción de en/pt/fr) y sus herramientas se EJECUTAN de verdad con los
@@ -35,6 +35,11 @@ CASES = [
     ("SGM", "es", "carga los contactos de {sgm}", "load_sgm_layers", "sgm"),
     ("Países", "es", "¿qué hojas de Perú tengo descargadas?", "list_country_downloads", ""),
     ("Países", "fr", "charge les courbes de niveau de la feuille {pais} du Pérou", "load_country_layers", "pais"),
+    ("Marco", "es", "¿qué estados y municipios tengo descargados?", "list_marco_downloads", ""),
+    ("Marco", "es", "descarga los municipios de {marco}", "download_marco_geo", "marco"),
+    ("Marco", "en", "download the states of {marco}", "download_marco_geo", "marco"),
+    ("CEM", "es", "¿qué recortes del CEM tengo descargados?", "list_cem_downloads", ""),
+    ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),
     ("Estilo", "es", "pinta la capa {capa:Curvas} de café", "set_layer_color", "inegi"),
@@ -59,7 +64,7 @@ def _data(tools):
     """Qué hay descargado: la carta, estación, carta geológica y hoja más recientes."""
     from . import countries, inegi, settings, sgm, smn
     folder = settings.download_dir()
-    out = {"inegi": None, "smn": None, "smn_catalogo": False, "sgm": None, "pais": None}
+    out = {"inegi": None, "smn": None, "smn_catalogo": False, "sgm": None, "pais": None, "marco": None, "cem": None}
     if not folder or not os.path.isdir(folder):
         return out
     try:
@@ -87,6 +92,22 @@ def _data(tools):
     try:
         last = sgm.latest(folder)
         out["sgm"] = last["clave"] if last else None
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import marco
+        got = marco.downloaded(folder)
+        if got:
+            last = max(got, key=lambda d: d["time"])
+            out["marco"] = last["name"] if last["cve"] != "00" else None
+    except Exception:  # noqa: BLE001
+        pass
+    try:          # el CEM nacional ya descomprimido (sin él, el recorte bajaría ~9 GB)
+        from . import cem
+        base = os.path.join(folder, cem.FOLDER)
+        for slug in (os.listdir(base) if os.path.isdir(base) else []):
+            if cem.local_source(folder, {"slug": slug}):
+                out["cem"] = slug
     except Exception:  # noqa: BLE001
         pass
     try:

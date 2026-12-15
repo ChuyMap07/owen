@@ -2262,6 +2262,60 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                                   "J'ai chargé %d couche(s) du SGM : %s." % (len(names), ", ".join(names)))[L])
         return conv
 
+    def t_mexico(rng):
+        """Marco Geoestadístico (estados, municipios, localidades, AGEB de cualquier estado, edición más reciente) y
+        Continuo de Elevaciones Mexicano por carta, estado o área. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["cuenca"]]))
+        conv = Conv(proj, "course_mexico", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        st = rng.choice(M.STATES)
+        e = st[2]
+        code = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E15C37"])
+        T = {"es": ["descarga los municipios de %(e)s", "baja los estados y municipios de %(e)s",
+                    "descarga las localidades y AGEB de %(e)s", "quiero los municipios de %(e)s",
+                    "descarga los estados de México", "descarga los municipios de todo el país",
+                    "descarga el MDE de la carta %(c)s", "baja el continuo de elevaciones de %(e)s",
+                    "descarga el CEM de la cuenca", "descarga el modelo digital de elevación de la carta %(c)s"],
+             "en": ["download the municipalities of %(e)s", "download the states of Mexico",
+                    "download the DEM of chart %(c)s", "download the elevation model of %(e)s"],
+             "pt": ["baixe os municípios de %(e)s", "baixe o modelo digital de elevação da carta %(c)s"],
+             "fr": ["télécharge les communes de %(e)s", "télécharge le modèle numérique de terrain de la carte "
+                                                       "%(c)s"]}[lang]
+        text = rng.choice(T) % {"e": e, "c": code}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_marco_geo", "download_cem"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "download_marco_geo":
+            say = ("Descargo de INEGI el Marco Geoestadístico más reciente y cargo esas capas.",
+                   "Downloading the latest INEGI Geostatistical Framework and loading those layers.",
+                   "Baixo do INEGI o Marco Geoestatístico mais recente e carrego essas camadas.",
+                   "Je télécharge le Cadre géostatistique le plus récent de l'INEGI et je charge ces couches.")[L]
+            names = ["«%s de %s»" % (M.LEVELS[l][1], s_) for s_ in a["states"] for l in a["levels"]]
+            msg = "Marco Geoestadístico de INEGI, edición más reciente. Capas en el mapa: %s." % ", ".join(names)
+        else:
+            say = ("Descargo el Continuo de Elevaciones Mexicano de INEGI, recortado a esa zona.",
+                   "Downloading INEGI's Mexican Elevation Continuum, clipped to that area.",
+                   "Baixo o Contínuo de Elevações Mexicano do INEGI, recortado para essa área.",
+                   "Je télécharge le Continuum d'élévations mexicain de l'INEGI, découpé sur cette zone.")[L]
+            where = ", ".join(a.get("codes") or []) or a.get("state") or "el área"
+            msg = "Continuo de Elevaciones Mexicano 4.0 (15 m): recorte de %s cargado como «MDE CEM %s»." % (
+                where, where)
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", (msg, msg, msg, msg)[L])
+        return conv
+
     def t_countries(rng):
         """Cartografía de otros países por hoja: descargar (y cargar) y cargar de la más reciente. Plan desde las
         reglas del complemento."""
@@ -2345,6 +2399,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

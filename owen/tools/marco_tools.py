@@ -55,6 +55,9 @@ def load_items(items, qtools=None):
         if not lyr.isValid():
             bad.append(name)
             continue
+        if not lyr.crs().authid() and "ITRF2008 / LCC" in lyr.crs().description():
+            from qgis.core import QgsCoordinateReferenceSystem
+            lyr.setCrs(QgsCoordinateReferenceSystem("EPSG:6372"))     # el .prj del Marco es la LCC de INEGI
         _style(lyr, level)
         proj.addMapLayer(lyr, False)
         tree.insertLayer(pos, lyr)
@@ -112,7 +115,7 @@ def register(qtools):
               "Descarga de INEGI el Marco Geoestadístico (la división en estados y municipios que usa el censo) de "
               "la edición MÁS RECIENTE publicada, y carga al mapa los niveles pedidos: estados, municipios, "
               "localidades, localidades rurales (puntos), AGEB, manzanas o ejes viales. Por estado (cualquiera de "
-              "los 32, por nombre o clave) o de todo el país (sólo estados y municipios). Si ya está descargada esa "
+              "los 32, por nombre o clave) o de todo el país (estados, municipios, localidades y AGEB). Si ya está descargada esa "
               "edición no la vuelve a bajar. Queda en «INEGI_Marco_Geoestadistico/<edición>/<CVE>_<Estado>».",
               [Param("states", "array", "estados por nombre o clave («Tamaulipas», «Nuevo León», «28»); vacío o "
                                         "«México» = todo el país", required=False),
@@ -131,9 +134,9 @@ def register(qtools):
         lv = _levels(levels) or (["estados"] if not cves or cves == ["00"] else ["municipios"])
         if not cves:
             cves = ["00"]
-        national_only = [l for l in lv if l not in ("estados", "municipios")]
+        national_only = [l for l in lv if l in ("manzanas", "ejes")]
         if "00" in cves and national_only:
-            raise ToolError("De todo el país sólo bajo estados y municipios (el Marco nacional completo pesa ~3 GB). "
+            raise ToolError("De todo el país no vienen manzanas ni ejes viales (el Marco nacional completo pesa ~3 GB). "
                             "Dime de qué estado quieres %s." % ", ".join(marco.LEVELS[l][1].lower()
                                                                         for l in national_only))
         root = _root()
