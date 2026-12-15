@@ -57,6 +57,8 @@ LEVELS = {
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("cem", "mexico_rules:cem_intent", "MDE del Continuo de Elevaciones Mexicano por carta, estado o área"),
+        ("marco", "mexico_rules:marco_intent", "estados, municipios, localidades y AGEB del Marco Geoestadístico"),
         ("inegi_indice", "source_rules:index_intent", "índice de cartas 1:50 000 de INEGI"),
         ("inegi_area", "source_rules:area_intent", "cartas de INEGI que caen en un área"),
         ("inegi_lista", "source_rules:list_intent", "¿qué cartas tengo descargadas?"),
@@ -75,6 +77,7 @@ TRANSLATORS = [
     ("smn", "smn_rules:to_spanish_phrase"),
     ("sgm", "sgm_rules:to_spanish_phrase"),
     ("paises", "country_rules:to_spanish_phrase"),
+    ("cem", "mexico_rules:to_spanish_phrase"),        # también traduce «marco» (mismo módulo)
 ]
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
@@ -89,6 +92,8 @@ OVERLAPS = {
                                    "el país: son de ese país, no de INEGI",
     ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
     ("paises", "inegi_indice"): "«muestra el índice de Perú»",
+    ("cem", "inegi_descargar"): "«descarga el MDE de la carta F14B24»: con MDE/CEM/relieve es el Continuo de "
+                                "Elevaciones recortado a esa carta, no la carta topográfica",
     ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "
                                  "proyecto» sigue siendo analyze_project",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",

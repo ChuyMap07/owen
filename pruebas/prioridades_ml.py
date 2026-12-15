@@ -144,10 +144,55 @@ CASES = [
     ("es", "etiqueta la capa Curvas de nivel 24-k (Perú) con el campo OBJECTID", "capas", None, None),
     ("es", "¿cuántos elementos tiene la capa Curvas de nivel 24-k (Perú)?", "capas", None, None),
     ("es", "las curvas de nivel de la hoja 24-k", "base", "paises", "load_country_layers"),
+    # --- Marco Geoestadístico y CEM (2.30.0) ---
+    ("es", "descarga los municipios de Tamaulipas", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los municipios de Jalisco", "solo", "marco", "download_marco_geo"),
+    ("es", "baja los estados y municipios de Nuevo León y Coahuila", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los estados más recientes", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los estados de México", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los municipios de todo el país", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los municipios del Estado de México", "base", "marco", "download_marco_geo"),
+    ("es", "descarga las localidades y AGEB de Puebla", "base", "marco", "download_marco_geo"),
+    ("es", "quiero los municipios de la CDMX", "base", "marco", "download_marco_geo"),
+    ("es", "descarga el marco geoestadístico de Oaxaca", "base", "!fuentes", None),
+    ("en", "download the municipalities of Oaxaca", "base", "marco", "download_marco_geo"),
+    ("en", "download the states of Mexico", "base", "marco", "download_marco_geo"),
+    ("pt", "baixe os municípios de Sonora", "base", "marco", "download_marco_geo"),
+    ("fr", "télécharge les communes du Yucatán", "base", "marco", "download_marco_geo"),
+    ("es", "¿qué estados y municipios tengo descargados?", "base", "marco", "list_marco_downloads"),
+    ("es", "descarga los estados del mundo", "base", "!marco", None),
+    ("es", "descarga los estados de Estados Unidos", "base", "!marco", None),
+    ("es", "selecciona los municipios de Tamaulipas", "base", "!fuentes", None),
+    ("es", "pinta los municipios de rojo", "base", "!fuentes", None),
+    ("es", "carga los municipios", "solo", "!fuentes", None),
+    ("es", "descarga las curvas de nivel de la carta F14B24", "base", "inegi_descargar", "download_inegi_charts"),
+    ("es", "descarga el MDE de la carta F14B24", "base", "cem", "download_cem"),
+    ("es", "descarga el continuo de elevaciones de Tamaulipas", "base", "cem", "download_cem"),
+    ("es", "baja el CEM de las cartas F14B24 y F14B25", "base", "cem", "download_cem"),
+    ("es", "descarga el modelo digital de elevación del área de estudio", "base", "cem", "download_cem"),
+    ("es", "quiero el relieve de Michoacán", "base", "cem", "download_cem"),
+    ("en", "download the DEM of chart F14B24", "base", "cem", "download_cem"),
+    ("en", "download the elevation model of Jalisco", "base", "cem", "download_cem"),
+    ("pt", "baixe o modelo digital de elevação da carta F14B24", "base", "cem", "download_cem"),
+    ("fr", "télécharge le modèle numérique de terrain de la carte F14B24", "base", "cem", "download_cem"),
+    ("es", "¿qué recortes del CEM tengo descargados?", "base", "cem", "list_cem_downloads"),
+    ("es", "calcula la pendiente del MDE", "base", "!fuentes", None),
+    ("es", "haz el sombreado del MDE de la carta F14B24", "base", "!cem", None),
+    ("es", "carga el MDE", "solo", "!fuentes", None),
 ]
 
 # argumentos que también se revisan: (idioma, frase, contexto) → args del primer paso deben incluir estos
 ARGS = {("es", "carga los ríos de la hoja 24-k", "ar"): {"codes": ["24-k"]},
+        ("es", "baja los estados y municipios de Nuevo León y Coahuila", "base"):
+            {"states": ["Nuevo León", "Coahuila"], "levels": ["estados", "municipios"]},
+        ("es", "descarga los municipios del Estado de México", "base"):
+            {"states": ["Estado de México"], "levels": ["municipios"]},
+        ("es", "descarga los estados más recientes", "base"): {"states": ["México"], "levels": ["estados"]},
+        ("en", "download the municipalities of Oaxaca", "base"): {"states": ["Oaxaca"], "levels": ["municipios"]},
+        ("fr", "télécharge les communes du Yucatán", "base"): {"states": ["Yucatán"]},
+        ("es", "descarga el continuo de elevaciones de Tamaulipas", "base"): {"state": "Tamaulipas"},
+        ("es", "baja el CEM de las cartas F14B24 y F14B25", "base"): {"codes": ["F14B24", "F14B25"]},
+        ("en", "download the DEM of chart F14B24", "base"): {"codes": ["F14B24"]},
         ("fr", "charge les courbes de niveau de la feuille 24-k du Pérou", "ar"): {"codes": ["24-k"]},
         ("en", "load the contour lines of sheet 24-k from Peru", "ar"): {"codes": ["24-k"]}}
 
@@ -158,7 +203,8 @@ KEYS = [("descarga la hoja 24-k de Perú", "24-k"), ("descarga la hoja 9g de per
         ("descarga la plancha 245 de colombia", "245"), ("datos de la estacion 28001", "28001"),
         ("carga los rios de la hoja 36-x", "36-x")]
 
-FAMILY = {"paletas": "paletas", "clima": "clima", "smn": "smn", "sgm": "sgm", "paises": "paises"}
+FAMILY = {"paletas": "paletas", "clima": "clima", "smn": "smn", "sgm": "sgm", "paises": "paises", "cem": "cem",
+          "marco": "cem"}
 
 
 def owners(key, parents):

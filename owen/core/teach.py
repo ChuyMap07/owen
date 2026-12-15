@@ -16,6 +16,7 @@ from .i18n import tr
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
         "describe_algorithm", "search_help", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
+        "list_marco_downloads", "list_cem_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
         "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report"}
 

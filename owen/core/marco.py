@@ -403,6 +403,8 @@ def _fetch(url, path, progress=None, cancelled=None):
         except inegi.Cancelled:
             raise
         except OSError as exc:
+            if have and getattr(exc, "code", None) == 416:
+                return                       # ya estaba completo: no hay más bytes que pedir
             last = exc
             time.sleep(2 ** (attempt + 1))
     raise OSError(str(last))
