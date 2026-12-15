@@ -432,11 +432,19 @@ def register(qtools):
         os.makedirs(out_dir, exist_ok=True)
         gpkg = os.path.join(out_dir, "capas_owen.gpkg")
         done, failed, used = [], [], set()
+        if os.path.exists(gpkg):      # no pisar capas que se guardaron antes con el mismo nombre
+            try:
+                from osgeo import ogr
+                ds = ogr.Open(gpkg)
+                used |= {ds.GetLayer(i).GetName().lower() for i in range(ds.GetLayerCount())} if ds else set()
+                ds = None
+            except Exception:  # noqa: BLE001
+                pass
 
-        def safe(name):
+        def safe(name, ext=None):
             base = re.sub(r"[^\w\- ]+", "_", name).strip().replace(" ", "_")[:60] or "capa"
             cand, i = base, 2
-            while cand.lower() in used:
+            while cand.lower() in used or ext and os.path.exists(os.path.join(out_dir, cand + ext)):
                 cand, i = "%s_%d" % (base, i), i + 1
             used.add(cand.lower())
             return cand
@@ -463,9 +471,7 @@ def register(qtools):
                     done.append("%s → %s (capa %s)" % (name, os.path.basename(gpkg), table))
                 else:
                     from osgeo import gdal
-                    path = os.path.join(out_dir, safe(name) + ".tif")
-                    if os.path.exists(path):
-                        raise ToolError("ya existe %s" % path)
+                    path = os.path.join(out_dir, safe(name, ".tif") + ".tif")
                     src = lyr.source()
                     ds = gdal.Translate(path, src, format="GTiff",
                                         creationOptions=["COMPRESS=DEFLATE", "TILED=YES", "BIGTIFF=IF_SAFER"])
