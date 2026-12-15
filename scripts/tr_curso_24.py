@@ -217,6 +217,8 @@ T = [
 ("El texto «%s» parece de relleno.", "The text «%s» looks like a placeholder.", "O texto «%s» parece de preenchimento.", "Le texte «%s» semble être un texte de remplissage."),
 ("Selecciónalo y escribe el texto real (o dime «cambia el título a …»).", "Select it and type the real text (or tell me «change the title to …»).", "Selecione-o e escreva o texto real (ou diga «mude o título para …»).", "Sélectionne-le et écris le vrai texte (ou dis-moi «change le titre en …»)."),
 ("«%s» se sale de la hoja.", "«%s» goes off the page.", "«%s» sai da folha.", "«%s» sort de la page."),
+("«%s» se salía de la hoja: lo acomodé dentro.", "«%s» went off the page: I moved it inside.", "«%s» saía da folha: coloquei dentro.", "«%s» sortait de la page : je l'ai remis dedans."),
+("mapa", "map", "mapa", "carte"),
 ("Muévelo o hazlo más chico para que quede dentro de la página.", "Move it or make it smaller so it fits inside the page.", "Mova-o ou diminua-o para que fique dentro da página.", "Déplace-le ou réduis-le pour qu'il tienne dans la page."),
 ("La leyenda muestra nombres de archivo o de campo: %s.", "The legend shows file or field names: %s.", "A legenda mostra nomes de arquivo ou de campo: %s.", "La légende affiche des noms de fichier ou de champ : %s."),
 ("Los cambié por texto («%s»).", "I replaced them with text («%s»).", "Troquei por texto («%s»).", "Je les ai remplacés par du texte («%s»)."),

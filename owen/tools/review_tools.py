@@ -412,12 +412,51 @@ def _check_layout(qtools, lay, layers, fix, issues, checked, undo_from):
                 p = i.positionWithUnits()
             z = i.sizeWithUnits()
             if p.x() < -0.5 or p.y() < -0.5 or p.x() + z.width() > pw + 0.5 or p.y() + z.height() > ph + 0.5:
-                issues.append(R.issue("pagina", "«%s» se sale de la hoja." % (i.id() or k),
-                                      "Muévelo o hazlo más chico para que quede dentro de la página."))
+                label = i.id() or {"map": "mapa", "legend": "leyenda", "scalebar": "escala", "north": "norte",
+                                   "label": "texto"}.get(k, k)
+                done = fix and _fit_page(qtools, lay, i, k, pw, ph, undo_from)
+                issues.append(R.issue("pagina", ("«%s» se salía de la hoja: lo acomodé dentro." if done else
+                                                 "«%s» se sale de la hoja.") % label,
+                                      None if done else "Muévelo o hazlo más chico para que quede dentro de la página.",
+                                      fixed=done, auto=True))
     # nombres de archivo o de campo en la leyenda
     for legend in [i for i, k in _layout_items(lay) if k == "legend"]:
         _check_legend_names(qtools, legend, fix, issues, undo_from)
     return has_bar or "scalebar" in [k for _i, k in _layout_items(lay)]
+
+
+def _fit_page(qtools, lay, item, kind, pw, ph, undo):
+    """Mete un elemento en la hoja: el mapa se encoge a la hoja menos 10 mm de margen (conservando lo que muestra);
+    lo demás se recorre hacia adentro."""
+    from qgis.core import QgsLayoutPoint, QgsLayoutSize
+    from .layout_tools import _mm
+    try:
+        p = item.pagePositionWithUnits()
+    except AttributeError:
+        p = item.positionWithUnits()
+    z = item.sizeWithUnits()
+    old_pos, old_size = item.positionWithUnits(), item.sizeWithUnits()
+    m = 10.0
+    w, h = min(z.width(), pw - 2 * m), min(z.height(), ph - 2 * m)
+    x = min(max(p.x(), m if kind == "map" else 0.0), pw - w - (m if kind == "map" else 0.0))
+    y = min(max(p.y(), m if kind == "map" else 0.0), ph - h - (m if kind == "map" else 0.0))
+    try:
+        extent = item.extent() if kind == "map" else None
+        page = item.page() if hasattr(item, "page") else 0
+        item.attemptMove(QgsLayoutPoint(x, y, _mm()), page=max(0, page))
+        item.attemptResize(QgsLayoutSize(w, h, _mm()))
+        if extent is not None:
+            item.zoomToExtent(extent)
+
+        def restore(item=item, old_pos=old_pos, old_size=old_size, extent=extent):
+            item.attemptResize(old_size)
+            item.attemptMove(old_pos)
+            if extent is not None:
+                item.zoomToExtent(extent)
+        undo.append(restore)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _check_legend_names(qtools, legend, fix, issues, undo):

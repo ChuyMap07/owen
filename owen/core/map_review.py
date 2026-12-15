@@ -282,9 +282,7 @@ def guess_sources(layers, download_dir=None):
             m = re.search(r"/SGM_Cartas/([A-Z]\d{2}-[A-Z0-9-]+)", src, re.I)
             if m and m.group(1).upper() not in sgm_codes:
                 sgm_codes.append(m.group(1).upper())
-            elif not m:
-                add("Servicio Geológico Mexicano (SGM)")
-            continue
+            continue           # índice u otros archivos del SGM: la fuente la dan las cartas
         if "/smn_estaciones/" in low:
             add("Servicio Meteorológico Nacional (SMN-CONAGUA)")
             continue
