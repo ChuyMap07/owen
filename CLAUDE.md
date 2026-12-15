@@ -160,7 +160,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   Probado: Perú 500 hojas (36-x viene repetida en el servicio), Argentina 1:100k 1898 cartas (151 s la 1.ª vez), Brasil 563,
   selección → descarga → rellena. Índices completos DENTRO del complemento: `resources/indices/paises/<folder>_<escala>.geojson`
   (`bundled_index`, primero que la caché y el servidor; Colombia 799 = GPKG 706 + zonas 5 y 0 por bbox; Argentina simplificada
-  0.0007–0.003°). El IGAC tarda ~8 min por zona con where=1=1; por bbox fue más rápido. NO dejar `time.sleep` largos ni red en el hilo principal por MCP: se cae el servidor.
+  0.0007–0.003°). El IGAC tarda ~8 min por zona con where=1=1; por bbox fue más rápido.
+  Escritura GPKG con `-gt 65536` (una transacción); `-skipfailures` hacía una por entidad: el índice de Argentina 1:50k
+  tardaba 125 s y ahora 0.8 s (Colombia 0.3, Perú 0.2). En descargas `-skipfailures` sólo si la transacción falla. NO dejar `time.sleep` largos ni red en el hilo principal por MCP: se cae el servidor.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

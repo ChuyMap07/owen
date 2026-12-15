@@ -40,11 +40,21 @@ def _write(gpkg, layer, collection, bbox):
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(collection, fh)
         exists = os.path.isfile(gpkg)
-        opts = gdal.VectorTranslateOptions(
-            format="GPKG", layerName=layer, accessMode="append" if exists else None,
-            options=["-addfields", "-nlt", "PROMOTE_TO_MULTI", "-clipsrc"] + ["%.8f" % v for v in bbox] +
-                    ["-a_srs", "EPSG:4326", "-skipfailures"])
-        out = gdal.VectorTranslate(gpkg, tmp, options=opts)
+        base = ["-addfields", "-nlt", "PROMOTE_TO_MULTI", "-clipsrc"] + ["%.8f" % v for v in bbox] + \
+            ["-a_srs", "EPSG:4326"]
+        # todo en una sola transacción (rápido); «-skipfailures» hace una por entidad (100 veces más lento), así
+        # que sólo se usa si algo no entra (la transacción fallida no deja nada escrito)
+        try:
+            out = gdal.VectorTranslate(gpkg, tmp, options=gdal.VectorTranslateOptions(
+                format="GPKG", layerName=layer, accessMode="append" if exists else None,
+                options=base + ["-gt", "65536"]))
+        except RuntimeError:
+            out = None
+        if out is None:
+            exists = os.path.isfile(gpkg)
+            out = gdal.VectorTranslate(gpkg, tmp, options=gdal.VectorTranslateOptions(
+                format="GPKG", layerName=layer, accessMode="append" if exists else None,
+                options=base + ["-skipfailures"]))
         if out is None:
             raise ToolError("No pude escribir la capa «%s» en el GeoPackage." % layer)
         out.FlushCache()
@@ -206,7 +216,7 @@ def write_index(root, country, scale, items):
             json.dump(coll, fh)
         opts = gdal.VectorTranslateOptions(
             format="GPKG", layerName=layer, accessMode="overwrite" if os.path.isfile(gpkg) else None,
-            options=["-nlt", "PROMOTE_TO_MULTI", "-a_srs", "EPSG:4326", "-skipfailures"])
+            options=["-nlt", "PROMOTE_TO_MULTI", "-a_srs", "EPSG:4326", "-gt", "65536"])
         out = gdal.VectorTranslate(gpkg, tmp, options=opts)
         if out is None:
             raise ToolError("No pude escribir el índice en «%s»." % gpkg)
