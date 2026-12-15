@@ -987,6 +987,7 @@
 "El proyecto todavía no tiene archivo. Dime dónde guardarlo, p. ej. C:/proyectos/mi_mapa.qgz.": "The project doesn't have a file yet. Tell me where to save it, e.g. C:/projects/my_map.qgz.",
 "El punto de salida (%.1f, %.1f) cae fuera del MDE.": "The outlet point (%.1f, %.1f) falls outside the DEM.",
 "El resultado quedó vacío: las capas no se tocan, el filtro no dejó nada o están en SRC distintos.": "The result came out empty: the layers don't touch, the filter left nothing or they're in different CRSs.",
+"El servidor no entregó %d de %d partes del índice; pídemelo otra vez más tarde para completarlo.": "The server didn't deliver %d of %d parts of the index; ask me again later to complete it.",
 "El título de cada página es el campo %s.": "Each page's title is the field %s.",
 "El área de la cuenca es cero.": "The basin area is zero.",
 "El área es muy grande (%.0f km); haz el mapa por estado o región.": "The area is too large (%.0f km); make the map by state or region.",

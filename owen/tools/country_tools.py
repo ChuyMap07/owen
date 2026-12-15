@@ -270,8 +270,12 @@ def show_index(root, country, scale=None, zoom=True, refresh=False, notify=None,
     def prog(n):
         if notify:
             notify(50, "Bajo el índice de %s… %d" % (C.COUNTRIES[country]["name"], n))
-    items = _in_thread(lambda: C.load_index(root, country, scale, refresh=refresh, cancelled=cancelled,
-                                            progress=prog))
+    partial = None
+    try:
+        items = _in_thread(lambda: C.load_index(root, country, scale, refresh=refresh, cancelled=cancelled,
+                                                progress=prog))
+    except C.PartialIndex as exc:        # se muestra lo que llegó; la próxima vez se vuelve a pedir completo
+        items, partial = exc.items, exc
     proj = QgsProject.instance()
     for lyr in find_index_layers(country):
         if lyr.customProperty(INDEX_PROP) == tag:
@@ -293,7 +297,7 @@ def show_index(root, country, scale=None, zoom=True, refresh=False, notify=None,
             canvas.setExtent(ext)
             canvas.refresh()
     done = sum(1 for f in lyr.getFeatures() if f["descargada"])
-    return lyr, done
+    return lyr, done, partial
 
 
 def selected_codes(lyr):
@@ -514,7 +518,7 @@ def register(qtools):
             raise ToolError("Falta elegir la carpeta de descargas (ahí se guarda el índice).")
         on = lambda v: str(v).lower() in ("true", "1", "si", "sí", "yes")  # noqa: E731
         try:
-            lyr, done = show_index(os.path.normpath(root), key, scale, zoom=on(zoom), refresh=on(refresh),
+            lyr, done, partial = show_index(os.path.normpath(root), key, scale, zoom=on(zoom), refresh=on(refresh),
                                    notify=background._notify, cancelled=background.cancel_requested)
         except C.CountryError as exc:
             raise ToolError("No pude bajar el índice: %s" % exc)
@@ -523,6 +527,9 @@ def register(qtools):
             msg += " " + "La que ya tienes descargada va rellena."
         elif done:
             msg += " " + "Las %d ya descargadas van rellenas." % done
+        if partial:
+            msg += " " + "El servidor no entregó %d de %d partes del índice; pídemelo otra vez más tarde para " \
+                         "completarlo." % (partial.missing, partial.total)
         msg += "\n\n" + "Selecciona en el mapa las que quieras y pídeme «descarga las %s seleccionadas», o dime su " \
                           "clave." % C.units(key)
         return {"message": msg,

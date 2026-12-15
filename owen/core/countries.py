@@ -590,12 +590,17 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
         return [{"code": code, "name": "", "scale": "1:250 000", "geometry": _rect(brazil_bbox(code))}
                 for code in brazil_index_codes()]
     layers = [(l, s) for l, s in idx["layers"] if s == scale]
-    if country == "co":
-        layers = layers[:1]          # las otras capas de la cuadrícula repiten planchas con otro origen
-    out, seen = [], set()
+    # Colombia: una capa por origen de coordenadas (central, oeste, este…); juntas cubren el país
+    out, seen, missing = [], set(), []
     for layer, sc in layers:
-        coll = fetch_layer((idx["kind"], layer), COUNTRY_BBOX[country],
-                           opener=opener, cancelled=cancelled, progress=progress)
+        try:
+            coll = fetch_layer((idx["kind"], layer), COUNTRY_BBOX[country],
+                               opener=opener, cancelled=cancelled, progress=progress)
+        except CountryError:
+            if len(layers) == 1:
+                raise
+            missing.append(layer)
+            continue
         for f in coll.get("features") or []:
             props = f.get("properties") or {}
             code = _prop(props, idx["field"])
@@ -612,7 +617,17 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
                         "scale": sc, "geometry": f["geometry"]})
     if not out:
         raise CountryError("El %s no devolvió su índice de %ss (%s)." % (c["acronym"], c["unit"], scale))
+    if missing:
+        raise PartialIndex(out, len(missing), len(layers))
     return out
+
+
+class PartialIndex(Exception):
+    """El servidor dio sólo parte del índice (algunas capas no respondieron): se muestra, pero no se guarda."""
+
+    def __init__(self, items, missing, total):
+        Exception.__init__(self, "%d de %d partes del índice no llegaron" % (missing, total))
+        self.items, self.missing, self.total = items, missing, total
 
 
 def index_cache(root, country, scale):
@@ -634,7 +649,7 @@ def load_index(root, country, scale=None, refresh=False, opener=None, cancelled=
                     for f in data["features"]]
         except (OSError, ValueError, KeyError):
             pass
-    items = fetch_index(country, scale, opener=opener, cancelled=cancelled, progress=progress)
+    items = fetch_index(country, scale, opener=opener, cancelled=cancelled, progress=progress)   # PartialIndex sube
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump({"type": "FeatureCollection", "features": [

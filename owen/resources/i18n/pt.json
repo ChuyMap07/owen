@@ -987,6 +987,7 @@
 "El proyecto todavía no tiene archivo. Dime dónde guardarlo, p. ej. C:/proyectos/mi_mapa.qgz.": "O projeto ainda não tem arquivo. Diga onde salvá-lo, p. ex. C:/projetos/meu_mapa.qgz.",
 "El punto de salida (%.1f, %.1f) cae fuera del MDE.": "O ponto de saída (%.1f, %.1f) cai fora do MDE.",
 "El resultado quedó vacío: las capas no se tocan, el filtro no dejó nada o están en SRC distintos.": "O resultado ficou vazio: as camadas não se tocam, o filtro não deixou nada ou estão em SRC diferentes.",
+"El servidor no entregó %d de %d partes del índice; pídemelo otra vez más tarde para completarlo.": "O servidor não entregou %d de %d partes do índice; peça de novo mais tarde para completá-lo.",
 "El título de cada página es el campo %s.": "O título de cada página é o campo %s.",
 "El área de la cuenca es cero.": "A área da bacia é zero.",
 "El área es muy grande (%.0f km); haz el mapa por estado o región.": "A área é grande demais (%.0f km); faça o mapa por estado ou região.",

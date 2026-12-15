@@ -149,7 +149,8 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - **2.27.0 índices de otros países**: `countries.fetch_index/load_index/index_cache/index_scales/scale_in/units`
   (caché GeoJSON en `<descargas>/Indices_paises/<folder>_<escala>.geojson`; Brasil = `resources/indices/
   brasil_folhas_250k.json`, 563 folhas que tocan Brasil según Natural Earth 1:10m vía world-atlas; Argentina 3 escalas;
-  Colombia sólo la 1.ª capa de la grilla). `country_tools`: `show_country_index` (GPKG `indice_<folder>.gpkg`, capa
+  Colombia: las 6 capas = 6 orígenes (oesteinsular, oesteoeste, oeste, central, este, esteeste), juntas; si una falla →
+  `PartialIndex`, se muestra y no se guarda). `country_tools`: `show_country_index` (GPKG `indice_<folder>.gpkg`, capa
   `hojas_<n>`, propiedad `owen_country_index`=«pe|1:100 000», descargadas rellenas, `refresh_index` tras descargar),
   `download_country_sheets` sin claves usa las seleccionadas del índice. Reglas `_INDEX`, `_SEL`, `_ACTIVE_INDEX`
   (contexto «Capa activa: Índice de hojas — Perú…»). Botón «Ver el índice en el mapa». `scripts/tr_curso_22.py`.

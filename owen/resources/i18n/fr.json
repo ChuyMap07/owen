@@ -987,6 +987,7 @@
 "El proyecto todavía no tiene archivo. Dime dónde guardarlo, p. ej. C:/proyectos/mi_mapa.qgz.": "Le projet n'a pas encore de fichier. Dites-moi où l'enregistrer, p. ex. C:/projets/ma_carte.qgz.",
 "El punto de salida (%.1f, %.1f) cae fuera del MDE.": "Le point de sortie (%.1f, %.1f) tombe hors du MNT.",
 "El resultado quedó vacío: las capas no se tocan, el filtro no dejó nada o están en SRC distintos.": "Le résultat est vide : les couches ne se touchent pas, le filtre n'a rien laissé ou elles sont dans des SCR différents.",
+"El servidor no entregó %d de %d partes del índice; pídemelo otra vez más tarde para completarlo.": "Le serveur n'a pas livré %d des %d parties de l'index ; redemande-le plus tard pour le compléter.",
 "El título de cada página es el campo %s.": "Le titre de chaque page est le champ %s.",
 "El área de la cuenca es cero.": "La superficie du bassin est nulle.",
 "El área es muy grande (%.0f km); haz el mapa por estado o región.": "La zone est trop grande (%.0f km) ; fais la carte par état ou région.",

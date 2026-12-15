@@ -14,4 +14,5 @@ T = [
 ("No pude bajar el índice: %s", "I couldn't download the index: %s", "Não consegui baixar o índice: %s", "Je n'ai pas pu télécharger l'index : %s"),
 ("El índice de %s está en %s.", "The index of %s is at %s.", "O índice de %s está em %s.", "L'index de %s est à %s."),
 ("La que ya tienes descargada va rellena.", "The one you already downloaded is filled.", "A que você já baixou aparece preenchida.", "Celle que tu as déjà téléchargée est remplie."),
+("El servidor no entregó %d de %d partes del índice; pídemelo otra vez más tarde para completarlo.", "The server didn't deliver %d of %d parts of the index; ask me again later to complete it.", "O servidor não entregou %d de %d partes do índice; peça de novo mais tarde para completá-lo.", "Le serveur n'a pas livré %d des %d parties de l'index ; redemande-le plus tard pour le compléter."),
 ]
