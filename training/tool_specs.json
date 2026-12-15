@@ -6850,6 +6850,65 @@
   ]
  },
  {
+  "name": "review_map",
+  "description": "Revisor cartográfico: revisa el mapa como un profesor de cartografía. En el layout: título, escala, norte, leyenda, fuente, textos de relleno y elementos fuera de la hoja; en el mapa: SRC apto para medir, colores que se confunden (también con daltonismo), rampas arcoíris, etiquetas encimadas y leyenda con nombres de archivo/campo, códigos o muchos decimales. Sólo revisa; para corregir usa fix_map.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (por defecto el único o el último)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "fix_map",
+  "description": "Corrige el mapa con lo que encuentra el revisor cartográfico: agrega título, escala, norte, leyenda y fuente que falten (crea un layout si no hay), pone colores aptos para daltonismo, evita etiquetas encimadas y limpia nombres y decimales de la leyenda. Todo se deshace en un paso.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (por defecto el único o el último)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scope",
+    "type": "string",
+    "description": "todo | layout (sólo los elementos del layout) | colores (sólo colores, etiquetas y leyenda de las capas)",
+    "required": false,
+    "default": "todo",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_class_mode",
+  "description": "Activa o desactiva el modo clase: Owen explica cada paso que hace (qué y por qué) y al final da los pasos para hacerlo a mano en QGIS.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "description": "true = activar, false = desactivar",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "explain_last_steps",
+  "description": "Explica lo que Owen hizo en la petición anterior (qué y por qué) y da los pasos para hacerlo a mano en QGIS, con los menús.",
+  "risk": "read",
+  "params": []
+ },
+ {
   "name": "describe_tools",
   "description": "Muestra los parámetros completos de herramientas que no aparecen detalladas.",
   "risk": "read",

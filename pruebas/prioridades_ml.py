@@ -103,6 +103,30 @@ CASES = [
     ("en", "apply Sanzo Wada combination 45 to municipios", "base", "paletas", "apply_color_palette"),
     ("es", "recuerda que descargo las cartas en D:/Descargas", "base", "notas", "remember_note"),
     ("en", "remember that I download the charts to D:/Descargas", "base", "notas", "remember_note"),
+    # --- revisor cartográfico y modo clase (2.29.0) van antes que los flujos ---
+    ("es", "revisa mi mapa", "base", "revisor", "review_map"),
+    ("es", "¿qué le falta a mi mapa?", "base", "revisor", "review_map"),
+    ("en", "review my map", "base", "revisor", "review_map"),
+    ("pt", "revise o meu mapa", "base", "revisor", "review_map"),
+    ("fr", "vérifie ma carte", "base", "revisor", "review_map"),
+    ("es", "¿mi mapa sirve para daltónicos?", "base", "revisor", "review_map"),
+    ("es", "corrige mi mapa", "base", "revisor", "fix_map"),
+    ("en", "fix my map", "base", "revisor", "fix_map"),
+    ("es", "agrega al layout lo que le falta", "base", "revisor", "fix_map"),
+    ("fr", "corrige ma carte", "base", "revisor", "fix_map"),
+    ("es", "revisa el proyecto", "base", "resto_flujos", "analyze_project"),
+    ("es", "¿por qué el mapa está tan lento?", "base", "resto_flujos", "analyze_project"),
+    ("es", "revisa la calidad de los datos de municipios", "base", "!revisor", None),
+    ("es", "agrega un mapa al layout", "base", "!revisor", None),
+    ("es", "activa el modo clase", "base", "clase", "set_class_mode"),
+    ("es", "desactiva el modo clase", "base", "clase", "set_class_mode"),
+    ("en", "turn on class mode", "base", "clase", "set_class_mode"),
+    ("pt", "ative o modo aula", "base", "clase", "set_class_mode"),
+    ("fr", "active le mode classe", "base", "clase", "set_class_mode"),
+    ("es", "¿cómo lo hago a mano?", "base", "clase", "explain_last_steps"),
+    ("en", "how do I do it by hand?", "base", "clase", "explain_last_steps"),
+    ("pt", "como eu faço isso à mão?", "base", "clase", "explain_last_steps"),
+    ("fr", "comment je le fais à la main ?", "base", "clase", "explain_last_steps"),
     # --- lo que NO es una fuente de datos ---
     ("es", "descarga las estaciones de bomberos", "base", None, None),
     ("es", "descarga las estaciones de servicio", "solo", None, None),
@@ -185,8 +209,8 @@ order = {a: min(i for i, (k, ps, _f) in enumerate(FLAT) if k == a or a in ps) fo
 check("tabla: en cada choque conocido el que gana va antes",
       all(order[a] < order[b] for a, b in P.OVERLAPS), str([p for p in P.OVERLAPS if order[p[0]] >= order[p[1]]]))
 fam = [k for k, _r in P.TRANSLATORS]
-src = [k for k, _r, _w in P.LEVELS["fuentes"] if k in fam]
-check("traducción en el mismo orden que las reglas", fam[0] == "paletas" and fam[1:] == src, "%s vs %s" % (fam, src))
+src = [k for k, _ps, _f in FLAT if k in fam]
+check("traducción en el mismo orden que las reglas", fam == src, "%s vs %s" % (fam, src))
 
 # 2. choques en las frases
 for lang, text, ck, want, tool in CASES:

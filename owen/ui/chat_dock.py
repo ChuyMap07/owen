@@ -805,6 +805,8 @@ class ChatDock(QDockWidget):
         self._reply_lang = code
         self.agent.lang_text = i18n.reply_line(code)
         self.chat.reply_lang = code
+        from ..core import teach
+        teach.LANG[0] = code
         if hasattr(self.provider, "reply_lang"):
             self.provider.reply_lang = code
 
@@ -1000,6 +1002,7 @@ class ChatDock(QDockWidget):
             if decision.kind == ANSWER:
                 if self._turn_steps and not any(st.get("failed") for st in self._turn_steps):
                     self._owl(react="done")
+                self._class_guide()
                 self._suggest_next()
                 self._remember_turn()
                 from ..core.feedback import says_cannot
@@ -1260,6 +1263,7 @@ class ChatDock(QDockWidget):
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, detail, True, time.time() - t0)
             self._owl(react="step")
+            self._class_explain(step)
             if isinstance(result, dict) and result.get("image"):
                 self.chat.add_image(result["image"])
         except ToolError as exc:
@@ -1284,6 +1288,40 @@ class ChatDock(QDockWidget):
         if self._exec is ex:
             ex["i"] += 1
             QTimer.singleShot(0, self._next_step)
+
+    # ------------------------------------------------------- modo clase
+    def _layer_title(self, ref):
+        layer = self.tools.project.mapLayer(ref) if isinstance(ref, str) else None
+        return layer.name() if layer is not None else ref
+
+    def _class_explain(self, step):
+        """Modo clase: qué hice en este paso y por qué, justo debajo del paso."""
+        if not settings.class_mode():
+            return
+        try:
+            from ..core import teach
+            from .chat_view import step_title
+            text = teach.explain(step.to_dict(), self._layer_title, step_title(step.tool, step.args),
+                                 getattr(self, "_reply_lang", None))
+            if text:
+                self.chat.add_lesson(text)
+        except Exception as exc:  # noqa: BLE001 - la explicación nunca debe romper el plan
+            _log("Modo clase: %r" % exc, "Warning")
+
+    def _class_guide(self):
+        """Al terminar el turno: recuerda los pasos (para «¿cómo lo hago a mano?») y, en modo clase, da la guía."""
+        try:
+            from ..core import teach
+            from .chat_view import step_title
+            steps = [s for s in self._turn_steps if isinstance(s, dict) and not s.get("failed")]
+            titles = [step_title(s.get("tool"), s.get("args")) for s in steps]
+            teach.remember(steps, titles)
+            if settings.class_mode() and steps:
+                guide = teach.manual(steps, self._layer_title, titles, getattr(self, "_reply_lang", None))
+                if guide:
+                    self.chat.add_lesson(guide)
+        except Exception as exc:  # noqa: BLE001
+            _log("Modo clase: %r" % exc, "Warning")
 
     def _finish_steps(self, stopped):
         from ..tools import background

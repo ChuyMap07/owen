@@ -1,4 +1,4 @@
-"""Batería real (C2 del diagnóstico): ~20 peticiones típicas de punta a punta en el QGIS del usuario.
+"""Batería real (C2 del diagnóstico): ~25 peticiones típicas de punta a punta en el QGIS del usuario.
 
 A diferencia del Autoexamen (que sólo mira qué responde el modelo, sin ejecutar nada), aquí cada petición pasa por
 el camino del chat SIN modelo (reglas + traducción de en/pt/fr) y sus herramientas se EJECUTAN de verdad con los
@@ -42,6 +42,11 @@ CASES = [
     ("Consulta", "es", "¿cuántos elementos tiene la capa {capa:Curvas}?", "inspect_layer", "inegi"),
     ("Vista", "es", "haz zoom a la capa {capa:Contactos}", "zoom_to_layer", "sgm"),
     ("Layout", "es", "crea un layout carta horizontal con título, leyenda, escala y norte", "create_layout", ""),
+    ("Revisor", "es", "revisa mi mapa", "review_map", ""),
+    ("Revisor", "en", "add what is missing to my layout", "fix_map", ""),
+    ("Clase", "es", "activa el modo clase", "set_class_mode", ""),
+    ("Clase", "es", "¿cómo lo hago a mano?", "explain_last_steps", ""),
+    ("Clase", "fr", "désactive le mode classe", "set_class_mode", ""),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
 ]
@@ -213,6 +218,11 @@ def run_case(tools, case, data, created):
             created.extend(i for i in tools.project.mapLayers() if i not in before_ids)
             return res
         created.extend(i for i in tools.project.mapLayers() if i not in before_ids)
+    try:                        # para «¿cómo lo hago a mano?» (modo clase), como en el chat
+        from . import teach
+        teach.remember([s.to_dict() for s in reply.steps], [s.tool for s in reply.steps])
+    except Exception:  # noqa: BLE001
+        pass
     res.update(ok=not warnings, estado="AVISO" if warnings else "OK", segundos=time.time() - t0,
                nota=" ".join(warnings))
     return res
@@ -260,6 +270,12 @@ def _save(text):
 
 def _cleanup(tools, created, layouts_before, snapshot):
     project = tools.project
+    if "class_mode" in snapshot:
+        try:
+            from . import settings
+            settings.set_class_mode(snapshot["class_mode"])
+        except Exception:  # noqa: BLE001
+            pass
     gone = [i for i in dict.fromkeys(created) if project.mapLayer(i) is not None]
     if gone:
         project.removeMapLayers(gone)
@@ -303,6 +319,11 @@ def start(iface=None, tools=None, cases=None, keep=False, on_progress=None, on_d
     except Exception:  # noqa: BLE001
         snapshot = {}
     layouts_before = {l.name() for l in project.layoutManager().layouts()}
+    try:
+        from . import settings
+        snapshot["class_mode"] = settings.class_mode()     # la batería prende y apaga el modo clase
+    except Exception:  # noqa: BLE001
+        pass
     started = time.time()
     state.update(running=True, results=[], i=0, total=len(cases), started=started, data=data)
     last_report = None

@@ -331,6 +331,9 @@ class SetupDialog(QDialog):
         lv.addWidget(self.chk_prewarm)
         self.chk_glide = QCheckBox(tr("Zoom suave del mapa cuando Owen acerca o aleja"))
         lv.addWidget(self.chk_glide)
+        self.chk_class = QCheckBox(tr("Modo clase: Owen explica cada paso y al final da los pasos para hacerlo a "
+                                      "mano en QGIS"))
+        lv.addWidget(self.chk_class)
         from . import icons
         lv.addSpacing(8)                 # antes eran botones sueltos; ahora filas de configuración
         lv.addWidget(self._row_button(icons.wave_icon, tr("Voz (leer y dictar)"),
@@ -783,6 +786,7 @@ class SetupDialog(QDialog):
         self.chk_mascot.setChecked(settings.mascot_enabled())
         self.chk_prewarm.setChecked(settings.prewarm_enabled())
         self.chk_glide.setChecked(settings.glide_enabled())
+        self.chk_class.setChecked(settings.class_mode())
         from ..core import i18n
         idx = self.cb_lang.findData(i18n.preference())
         self.cb_lang.setCurrentIndex(max(0, idx))
@@ -1139,7 +1143,8 @@ class SetupDialog(QDialog):
         settings.set_("ollama_url", self.ed_url.text().strip())
         settings.set_("ollama_model", self.ed_omodel.text().strip())
         settings.set_("learning", "true" if self.chk_learn.isChecked() else "false")
-        for key, chk in (("mascot", self.chk_mascot), ("prewarm", self.chk_prewarm), ("glide", self.chk_glide)):
+        for key, chk in (("mascot", self.chk_mascot), ("prewarm", self.chk_prewarm), ("glide", self.chk_glide),
+                         ("class_mode", self.chk_class)):
             settings.set_(key, "true" if chk.isChecked() else "false")
         from ..core import i18n
         new_lang = self.cb_lang.currentData()

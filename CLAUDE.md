@@ -176,6 +176,18 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   Mejorar el modelo (`run_battery`). Correrla en su QGIS después de instalar cada versión. Corregido: `_knowledge_intent`
   ignora la palabra del geoproceso si sólo está en el nombre de una capa vectorial; `country_rules` reconoce la clave de una
   hoja descargada sin país y la traducción conserva el país; su `bare` (sin verbo) exige que la frase EMPIECE con el tema.
+- **2.29.0 revisor cartográfico (A1) y modo clase (A3)**: `core/map_review.py` (puro: ΔE2000, simulación de daltonismo
+  Machado 2009, `palette_problems`, `ramp_problems`, `looks_like_field`/`pretty_name`, `guess_sources` por carpeta de
+  descarga, `overlapping_pairs`, `report(lang)` ya traducido). `tools/review_tools.py`: `review_map` (read) y `fix_map`
+  (edit, `scope` todo|layout|colores; agrega elementos con las herramientas de layout, Okabe-Ito, YlGnBu, PreventOverlap,
+  nombres de leyenda con setAutoUpdateModel(False); todo en UN deshacer). No cambia el SRC (el mapa del layout se
+  quedaría en blanco): sólo lo sugiere. `core/teach.py` (`TEACH` herramienta → por qué + pasos a mano con menús en
+  español; `{campos}` se traducen con tr ANTES de rellenar; `LAST`/`remember`, `LANG`), `tools/teach_tools.py`
+  (`set_class_mode`, `explain_last_steps`), ajuste `class_mode` (casilla en Configuración), `chat_view.add_lesson`,
+  `chat_dock._class_explain/_class_guide`. Reglas `providers/review_rules.py` y `teach_rules.py` en el nivel «general»
+  de `priority.py` (choque aceptado revisor > resto_flujos: «revisa el proyecto» sigue en analyze_project). Pruebas
+  `pruebas/revisor_ml.py` (92) y 23 frases nuevas en `prioridades_ml.py`. Batería real: 5 casos nuevos (25).
+  Plantilla `t_review` (course_review) para v7. `scripts/tr_curso_24.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

@@ -143,6 +143,15 @@ def code_enabled():
     return True   # siempre activo: Owen puede escribir PyQGIS cuando no hay herramienta para algo
 
 
+def class_mode():
+    """Modo clase: Owen explica cada paso y al final da los pasos para hacerlo a mano en QGIS."""
+    return str(get("class_mode", "false")).lower() == "true"
+
+
+def set_class_mode(on):
+    set_("class_mode", "true" if on else "false")
+
+
 def glide_enabled():
     """Zoom suave del lienzo cuando Owen acerca o aleja."""
     return str(get("glide", "true")).lower() == "true"

@@ -24,6 +24,8 @@ LEVELS = {
         ("concepto", "rules:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("renombrar", "rules:_rename_rule", "renombra la capa X a Y"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
+        ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
+        ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
@@ -63,10 +65,12 @@ LEVELS = {
     ],
 }
 
-# Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas) y «fuentes».
+# Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas, revisor, clase) y «fuentes».
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
     ("paletas", "palette_rules:to_spanish_phrase"),
+    ("revisor", "review_rules:to_spanish_phrase"),
+    ("clase", "teach_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),
     ("sgm", "sgm_rules:to_spanish_phrase"),
@@ -85,6 +89,8 @@ OVERLAPS = {
                                    "el país: son de ese país, no de INEGI",
     ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
     ("paises", "inegi_indice"): "«muestra el índice de Perú»",
+    ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "
+                                 "proyecto» sigue siendo analyze_project",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
     ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
     ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "
