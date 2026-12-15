@@ -125,6 +125,8 @@ for lang, t, ctx, want in [
         ("es", "descarga las hojas seleccionadas", CTXI, [(D, {"country": "Perú"})]),
         ("es", "descarga las folhas seleccionadas de Brasil", "", [(D, {"country": "Brasil"})]),
         ("en", "show the sheet index of Peru", "", [(X, {"country": "Perú"})]),
+        ("es", "actualiza el índice de planchas de Colombia", "", [(X, {"country": "Colombia", "refresh": True})]),
+        ("en", "update the sheet index of Peru", "", [(X, {"country": "Perú", "refresh": True})]),
         ("pt", "mostre o índice de folhas do Brasil", "", [(X, {"country": "Brasil"})]),
         ("fr", "affiche le tableau d'assemblage du Pérou", "", [(X, {"country": "Perú"})]),
         ("en", "download the selected sheets of Peru", "", [(D, {"country": "Perú"})]),
@@ -151,10 +153,17 @@ def _idx_opener(url):
     return json.dumps({"type": "FeatureCollection", "features": feats}).encode()
 import tempfile as _tf
 _tmp = _tf.mkdtemp()
-items = C.load_index(_tmp, "pe", opener=_idx_opener)
-again = C.load_index(_tmp, "pe", opener=lambda u: (_ for _ in ()).throw(AssertionError("no debe pedir")))
-check("índice de Perú: claves sin repetir, nombre y caché", [i["code"] for i in items] == ["24-k", "25-k"] and
-      items[0]["name"] == "MATUCANA" and [i["code"] for i in again] == ["24-k", "25-k"])
+items = C.load_index(_tmp, "pe", refresh=True, opener=_idx_opener)
+again = C._read_items(C.index_cache(_tmp, "pe", "1:100 000"), "1:100 000")[1]
+check("índice de Perú desde el servidor: claves sin repetir, nombre y guardado",
+      [i["code"] for i in items] == ["24-k", "25-k"] and items[0]["name"] == "MATUCANA" and
+      [i["code"] for i in again] == ["24-k", "25-k"])
+_no = lambda u: (_ for _ in ()).throw(AssertionError("no debe pedir"))  # noqa: E731
+_n = {k: len(C.load_index(_tmp, k[0], k[1], opener=_no)) for k in
+      [("co", None), ("pe", None), ("ar", "1:100 000"), ("ar", "1:50 000"), ("ar", "1:500 000"), ("br", None)]}
+check("índices completos dentro del complemento, sin red: %s" % _n,
+      _n == {("co", None): 799, ("pe", None): 500, ("ar", "1:100 000"): 1898, ("ar", "1:50 000"): 7192,
+             ("ar", "1:500 000"): 81, ("br", None): 563})
 def _co_opener(url):
     if "MapServer/2/" in url:
         raise C.CountryError("timeout")
@@ -165,7 +174,7 @@ def _co_opener(url):
          {"type": "Feature", "properties": {"PLANCHA": 245}, "geometry": {"type": "Polygon", "coordinates": sq}}]
     return json.dumps({"type": "FeatureCollection", "features": f}).encode()
 try:
-    C.load_index(_tmp, "co", opener=_co_opener)
+    C.load_index(_tmp, "co", refresh=True, opener=_co_opener)
     ok = False
 except C.PartialIndex as e:
     ok = e.missing == 1 and e.total == 6 and sorted(i["code"] for i in e.items) == ["1", "11", "245", "31", "41", "51"] \

@@ -533,7 +533,7 @@ def write_readme(folder, country, sheet, layers):
 INDEX_FOLDER = "Indices_paises"
 INDEX_BUDGET = 150          # segundos por capa del índice (el IGAC a veces no contesta)
 # rectángulo del país (grados) para pedir el índice completo
-COUNTRY_BBOX = {"ar": [-74.0, -56.0, -52.5, -21.5], "pe": [-81.5, -18.6, -68.5, 0.1], "co": [-79.5, -4.3, -66.5, 13.5]}
+COUNTRY_BBOX = {"ar": [-74.0, -56.0, -52.5, -21.5], "pe": [-81.5, -18.6, -68.5, 0.1], "co": [-82.5, -4.3, -66.5, 16.5]}   # con San Andrés y Providencia
 BR_INDEX = "brasil_folhas_250k.json"      # folhas 1:250 000 que tocan Brasil (Natural Earth 1:10m, dominio público)
 
 
@@ -688,21 +688,40 @@ def index_cache(root, country, scale):
     return os.path.join(root, INDEX_FOLDER, "%s_%s.geojson" % (COUNTRIES[country]["folder"], tag))
 
 
+def bundled_index(country, scale):
+    """Ruta del índice que viene dentro del complemento (resources/indices/paises), o None."""
+    tag = re.sub(r"\D", "", scale.split(":")[1])
+    p = os.path.join(_resources(), "indices", "paises", "%s_%s.geojson" % (COUNTRIES[country]["folder"], tag))
+    return p if os.path.isfile(p) else None
+
+
+def _read_items(path, scale):
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    return data, [{"code": f["properties"]["clave"], "name": f["properties"].get("nombre", ""),
+                   "scale": f["properties"].get("escala", scale), "geometry": f["geometry"]}
+                  for f in data["features"]]
+
+
 def load_index(root, country, scale=None, refresh=False, opener=None, cancelled=None, progress=None):
-    """Índice desde el archivo guardado o, si no existe (o refresh), desde el servidor; lo guarda."""
+    """Índice: el que viene en el complemento (al instante); si no hay, el guardado en la carpeta de descargas; si
+    tampoco (o refresh), el del servidor, que se guarda."""
     scale = scale or index_scales(country)[0]
     path = index_cache(root, country, scale)
+    packed = bundled_index(country, scale)
+    if not refresh and packed:
+        try:
+            return _read_items(packed, scale)[1]
+        except (OSError, ValueError, KeyError):
+            pass
     if not refresh and os.path.isfile(path):
         try:
-            with open(path, encoding="utf-8") as fh:
-                data = json.load(fh)
+            data, items = _read_items(path, scale)
             # el de Colombia de antes de 2.27.0 final no recortaba los bordes de zona: se vuelve a pedir
             need = INDEX_VERSION if COUNTRIES[country]["index"].get("bands") else 1
             if data.get("owen_version", 1) < need:
                 raise ValueError("índice de una versión anterior")
-            return [{"code": f["properties"]["clave"], "name": f["properties"].get("nombre", ""),
-                     "scale": f["properties"].get("escala", scale), "geometry": f["geometry"]}
-                    for f in data["features"]]
+            return items
         except (OSError, ValueError, KeyError):
             pass
     items = fetch_index(country, scale, opener=opener, cancelled=cancelled, progress=progress)   # PartialIndex sube

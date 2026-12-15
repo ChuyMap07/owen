@@ -67,6 +67,8 @@ def country_intent(text, n, context=None):
         sc = C.scale_in(key, text)
         if sc:
             args["scale"] = sc
+        if re.search(r"\b(?:actualiz\w*|atualiz\w*|refresh\w*|update\w*|mets? a jour|mettre a jour)\b", nn):
+            args["refresh"] = True
         return "plan", {"message": "Pongo en el mapa el índice de %s de %s." % (C.units(key), c["name"]),
                         "steps": [{"tool": "show_country_index", "args": args}]}
     if not key and not (have and _SHEET.search(n)):
@@ -133,7 +135,8 @@ def to_spanish_phrase(text, context=None):
     steps = found[1]["steps"]
     a = steps[0]["args"]
     if steps[0]["tool"] == "show_country_index":
-        return "muestra el indice de hojas de %s%s" % (a["country"], (" " + a["scale"]) if a.get("scale") else "")
+        return "%s el indice de hojas de %s%s" % ("actualiza" if a.get("refresh") else "muestra", a["country"],
+                                                  (" " + a["scale"]) if a.get("scale") else "")
     if steps[0]["tool"] == "download_country_sheets" and not a.get("codes"):
         return "descarga %slas hojas seleccionadas de %s" % ((a["themes"] + " de ") if a.get("themes") else "",
                                                             a["country"])

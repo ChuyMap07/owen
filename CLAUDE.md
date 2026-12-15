@@ -158,7 +158,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   Pruebas en `paises_ml.py` (47). `_ssl_context` usa VERIFY_X509_PARTIAL_CHAIN (en Windows hay un «USERTrust RSA»
   cruzado que rompe la cadena del IGAC). Índice: una hoja grande cuenta como descargada si hay una más chica dentro.
   Probado: Perú 500 hojas (36-x viene repetida en el servicio), Argentina 1:100k 1898 cartas (151 s la 1.ª vez), Brasil 563,
-  selección → descarga → rellena. NO dejar `time.sleep` largos ni red en el hilo principal por MCP: se cae el servidor.
+  selección → descarga → rellena. Índices completos DENTRO del complemento: `resources/indices/paises/<folder>_<escala>.geojson`
+  (`bundled_index`, primero que la caché y el servidor; Colombia 799 = GPKG 706 + zonas 5 y 0 por bbox; Argentina simplificada
+  0.0007–0.003°). El IGAC tarda ~8 min por zona con where=1=1; por bbox fue más rápido. NO dejar `time.sleep` largos ni red en el hilo principal por MCP: se cae el servidor.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
