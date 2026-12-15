@@ -526,6 +526,7 @@ def write_readme(folder, country, sheet, layers):
 
 # ----------------------------------------------------------------------------------------------- índice de hojas
 INDEX_FOLDER = "Indices_paises"
+INDEX_BUDGET = 150          # segundos por capa del índice (el IGAC a veces no contesta)
 # rectángulo del país (grados) para pedir el índice completo
 COUNTRY_BBOX = {"ar": [-74.0, -56.0, -52.5, -21.5], "pe": [-81.5, -18.6, -68.5, 0.1], "co": [-79.5, -4.3, -66.5, 13.5]}
 BR_INDEX = "brasil_folhas_250k.json"      # folhas 1:250 000 que tocan Brasil (Natural Earth 1:10m, dominio público)
@@ -594,8 +595,8 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
     out, seen, missing = [], set(), []
     for layer, sc in layers:
         try:
-            coll = fetch_layer((idx["kind"], layer), COUNTRY_BBOX[country],
-                               opener=opener, cancelled=cancelled, progress=progress)
+            coll = fetch_layer((idx["kind"], layer), COUNTRY_BBOX[country], opener=opener, cancelled=cancelled,
+                               progress=progress, budget=time.time() + INDEX_BUDGET)
         except CountryError:
             if len(layers) == 1:
                 raise
