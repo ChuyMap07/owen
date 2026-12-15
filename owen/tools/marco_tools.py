@@ -187,7 +187,8 @@ def register(qtools):
             for level in lv:
                 shp = marco.layer_file(folder, cve, level)
                 if shp:
-                    items.append((shp, "%s de %s" % (marco.LEVELS[level][1], sname), level))
+                    label = "Estado" if level == "estados" and cve != "00" else marco.LEVELS[level][1]
+                    items.append((shp, "%s de %s" % (label, sname), level))
                 else:
                     missing.append("%s de %s" % (marco.LEVELS[level][1].lower(), sname))
         loaded = []
