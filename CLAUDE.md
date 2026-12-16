@@ -237,6 +237,16 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   2.31.1 (Chuy: «nadie dice usa la receta»): `recipe_rules.natural_plan` al FINAL de «flujos» (`recetas_naturales`; choque
   aceptado > especiales): pendientes/sombreado/mapa base + clave de INEGI, práctica para alumnos, curvas+sombreado de un MDE;
   cede con TIN/IDW/resolución/CEM y la geología se queda en sgm_rules. Traducción en `natural_to_spanish`. Prioridades 187.
+- **2.32.0 mapa con norma (A2)**: `core/norma.py` (puro: `blocks` medidas de marco/mapa/bloque marginal horizontal a la
+  derecha o vertical abajo, `nice_scale` 1-1.25-1.5-2-2.5-3-4-5-7.5, `utm_zone`, `geo_interval`, `bar_segment`, `inset_extent`,
+  `credits_lines` es/en/pt/fr). `tools/normed_layout_tools.py`: `create_normed_layout(title, layer, size, orientation, scale,
+  author, source, subtitle, inset)` — mapa en UTM si el proyecto está en grados/3857, cuadrícula UTM (líneas, coordenadas dentro)
+  + EPSG:4326 (cebra, grados-minutos fuera), ubicación con `world_map.gpkg` de QGIS (capas ocultas del panel con propiedad
+  `owen_ubicacion`, país que contiene el centro), escala numérica por expresión `item_variables('Mapa')`, fuente con
+  `map_review.guess_sources`; un deshacer quita layout y capas. Reglas `providers/layout_rules.py` (nivel general «norma»
+  después de «clase»; extrae título, capa, escala, hoja, orientación, autor). Pruebas `pruebas/norma_ml.py` (60) y
+  `pruebas/qgis_local/norma_t.py` (QGIS en el contenedor: el revisor lo aprueba). Plantilla `t_normed` (course_norm).
+  Batería real +1. `scripts/tr_curso_26.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
