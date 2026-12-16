@@ -1184,6 +1184,7 @@
 "Empaquetar proyecto": "Empacotar projeto",
 "Empaqueto el proyecto con sus datos en un .zip.": "Vou empacotar o projeto com seus dados em um .zip.",
 "Empaqueté el proyecto con %d capa(s) en %s.": "Empacotei o projeto com %d camada(s) em %s.",
+"En %s no hay %s según el geoportal de CONABIO.": "Em %s não há %s segundo o geoportal da CONABIO.",
 "En '%s' %s.": "Em '%s' %s.",
 "En '%s' (campo area_%s): %d polígonos, total %s %s; mínimo %s (%s), máximo %s (%s), media %s, mediana %s, desviación estándar %s %s.": "Em '%s' (campo area_%s): %d polígonos, total %s %s; mínimo %s (%s), máximo %s (%s), média %s, mediana %s, desvio padrão %s %s.",
 "En '%s' no hay archivos espaciales.": "Em '%s' não há arquivos espaciais.",

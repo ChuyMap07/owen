@@ -91,6 +91,8 @@ def go():
         for bad in ({"themes":["anp"],"codes":["X99"]}, {"themes":["anp"]}, {"codes":["E13B35"]}):
             try: R.execute("download_conabio",bad); print("MAL sin error", bad)
             except Exception as e: print("OK error claro:", e)
+        CT._get = lambda url, timeout=120: b"<ServiceExceptionReport/>" if "Describe" in url else b'{"type":"FeatureCollection","features":[]}'
+        r=R.execute("download_conabio", {"themes":["anp"],"codes":["F14B13"]}); print("OK vacío sin error:", r["message"], r["layers"])
         ctx=ow.get_tools().project_context(); print("OK contexto:", [x for x in ctx.splitlines() if "CONABIO" in x])
     except Exception:
         traceback.print_exc()

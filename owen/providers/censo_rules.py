@@ -32,6 +32,15 @@ def _named_layer(text, context):
     return named(text, context)
 
 
+def _census_layer(text, context):
+    """¿La frase nombra una capa del proyecto que ya trae datos del Censo? Una capa del Marco («Municipios de
+    Tamaulipas») no tiene población: pedir «población por municipio de Tamaulipas» sigue siendo bajar el Censo."""
+    from ..core import gis_knowledge as gk
+    layers = gk.context_layers(context or "")
+    named = gk.mentioned_layers(text, layers) if layers else []
+    return any(re.search(r"censo|census|poblac|pobtot|habitantes", marco.plain(l["name"])) for l in named)
+
+
 def censo_intent(text, n, context=None):
     from .source_rules import _FILE
     if _FILE.search(text) or _OTHER.search(n):
@@ -46,7 +55,7 @@ def censo_intent(text, n, context=None):
                         "steps": [{"tool": "list_census_downloads", "args": {}}]}
     if not word:
         # sin «censo»: variable + estado + nivel o mapa, y nada que suene a una capa ya cargada
-        if not cves or _EDIT.search(n) or _named_layer(text, context):
+        if not cves or _EDIT.search(n) or _census_layer(text, context):
             return None
         if not (censo.level_of(n) or re.search(r"\b(?:mapa|map|carte|descarg\w*|baj\w*|download\w*|baix\w*|"
                                                r"telecharg\w*|dame|quiero|muestra\w*|show|mostre|montre)\b", n)):

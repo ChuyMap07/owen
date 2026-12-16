@@ -225,7 +225,7 @@ def register(qtools):
         name, bbox, clip = where
         root = _root()
         t0 = time.time()
-        made, errors = [], []
+        made, errors, empty = [], [], []
         for k, key in enumerate(keys):
             t = conabio.THEME[key]
             background._notify(5 + 85.0 * k / len(keys), "Pido a CONABIO: %s de %s…" % (t["name"].lower(), name))
@@ -242,7 +242,7 @@ def register(qtools):
                 errors.append("%s: %s" % (t["name"], exc))
                 continue
             if not data.get("features"):
-                errors.append("%s: no hay en %s." % (t["name"], name))
+                empty.append(t["name"])
                 continue
             out = conabio.out_path(root, key, name)
             os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -253,13 +253,17 @@ def register(qtools):
                 errors.append("%s: no pude escribir la capa (%s)." % (t["name"], exc))
                 continue
             if not n:
-                errors.append("%s: no hay en %s." % (t["name"], name))
+                empty.append(t["name"])
                 continue
             with open(out[:-5] + "_" + conabio.README, "w", encoding="utf-8") as fh:
                 fh.write(conabio.readme_text(key, layer, name, url, n))
             made.append((key, layer, out, n))
-        if not made:
-            raise ToolError(" ".join(errors) or "No pude bajar nada de CONABIO.")
+        if not made and errors:
+            raise ToolError(" ".join(errors))
+        if not made:      # no es un error: en esa zona simplemente no hay (p. ej. ninguna ANP en esa carta)
+            return {"message": "En %s no hay %s según el geoportal de CONABIO." % (name, ", ".join(
+                x.lower() for x in empty)), "layers": [], "files": [], "empty": empty,
+                "seconds": round(time.time() - t0, 1)}
         ids, names = [], []
         if str(load).lower() not in ("false", "0", "no"):
             from qgis.core import QgsProject, QgsVectorLayer
@@ -283,6 +287,7 @@ def register(qtools):
             extra = (" (versión de %s)" % conabio.anp_date(layer)) if key == "anp" and conabio.anp_date(layer) else ""
             lines.append("- %s%s: %d. Archivo: %s" % (t["name"], extra, n, out))
         lines += ["- " + e for e in errors]
+        lines += ["- %s: no hay en %s." % (e, name) for e in empty]
         if unknown:
             lines.append("No reconocí: %s." % ", ".join(unknown))
         if clip:

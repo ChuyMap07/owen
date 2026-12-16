@@ -1184,6 +1184,7 @@
 "Empaquetar proyecto": "Package project",
 "Empaqueto el proyecto con sus datos en un .zip.": "I'll package the project with its data in a .zip.",
 "Empaqueté el proyecto con %d capa(s) en %s.": "I packaged the project with %d layer(s) in %s.",
+"En %s no hay %s según el geoportal de CONABIO.": "In %s there are no %s according to the CONABIO geoportal.",
 "En '%s' %s.": "In '%s' %s.",
 "En '%s' (campo area_%s): %d polígonos, total %s %s; mínimo %s (%s), máximo %s (%s), media %s, mediana %s, desviación estándar %s %s.": "In '%s' (field area_%s): %d polygons, total %s %s; minimum %s (%s), maximum %s (%s), mean %s, median %s, standard deviation %s %s.",
 "En '%s' no hay archivos espaciales.": "There are no spatial files in '%s'.",

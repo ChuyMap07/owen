@@ -146,5 +146,11 @@ for text in ("population by municipality of Oaxaca", "carte de la population par
     kind, data = parse_intent(es or "", "")
     check("traducción " + text, kind == "plan" and data["steps"][0]["tool"], "download_census")
 
+# batería real 16-dic: con la capa del Marco «Municipios de Tamaulipas» cargada sigue siendo el Censo
+ctx = "Capas del proyecto:\n- Municipios de Tamaulipas [id=m1] vector/MultiPolygon, 43 entidades"
+r = parse_intent("población por municipio de Tamaulipas", ctx)
+check("con capa del Marco", r[0] == "plan" and r[1]["steps"][0]["tool"], "download_census")
+ctx = "Capas del proyecto:\n- Censo municipios Tamaulipas [id=m1] vector/MultiPolygon, 43 entidades"
+check("con capa del Censo", parse_intent("población por municipio de Tamaulipas", ctx)[0], None)
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

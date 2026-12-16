@@ -1,5 +1,6 @@
 # Traducciones (en, pt, fr) de 2.36.0: capas de biodiversidad de CONABIO.
 T = [
+("En %s no hay %s según el geoportal de CONABIO.", "In %s there are no %s according to the CONABIO geoportal.", "Em %s não há %s segundo o geoportal da CONABIO.", "Dans %s, il n'y a pas de %s selon le géoportail de la CONABIO."),
 ("Capas de CONABIO para %s:", "CONABIO layers for %s:", "Camadas da CONABIO para %s:", "Couches de la CONABIO pour %s :"),
 ("- %s%s: %d. Archivo: %s", "- %s%s: %d. File: %s", "- %s%s: %d. Arquivo: %s", "- %s%s : %d. Fichier : %s"),
 (" (versión de %s)", " (version of %s)", " (versão de %s)", " (version de %s)"),
