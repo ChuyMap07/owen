@@ -52,6 +52,8 @@ CASES = [
     ("Clase", "es", "activa el modo clase", "set_class_mode", ""),
     ("Clase", "es", "¿cómo lo hago a mano?", "explain_last_steps", ""),
     ("Clase", "fr", "désactive le mode classe", "set_class_mode", ""),
+    ("Recetas", "es", "¿qué recetas hay?", "list_recipes", ""),
+    ("Recetas", "es", "usa la receta mapa_base_carta con {inegi}", "load_inegi_layers", "inegi"),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
 ]
@@ -190,6 +192,9 @@ def run_case(tools, case, data, created):
     try:
         out = provider.chat(messages)
         reply = parse_response(out, tools.registry.names())
+        from .schema import Step
+        from .toolset import expand       # recetas y herramientas generales → pasos de siempre (como en el chat)
+        reply.steps = [Step(t, a) for st in reply.steps for t, a in expand(st.tool, st.args, tools.registry)]
     except Exception as exc:  # noqa: BLE001
         res.update(estado="FALLA", nota="las reglas no respondieron: %s" % exc, segundos=time.time() - t0)
         return res

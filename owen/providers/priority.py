@@ -29,6 +29,7 @@ LEVELS = {
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
+        ("recetas", "recipe_rules:recipe_intent", "¿qué recetas hay?, usa la receta X (sólo con la palabra receta)"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
         ("especiales", "rules:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
@@ -75,6 +76,7 @@ TRANSLATORS = [
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("recetas", "recipe_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),
     ("sgm", "sgm_rules:to_spanish_phrase"),
@@ -98,6 +100,8 @@ OVERLAPS = {
                                 "Elevaciones recortado a esa carta, no la carta topográfica",
     ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "
                                  "proyecto» sigue siendo analyze_project",
+    ("recetas", "especiales"): "«usa la receta de pendientes con la carta F14B24»: con la palabra receta es la receta "
+                               "completa (baja la carta, interpola y clasifica), no pedir un DEM",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
     ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
     ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "

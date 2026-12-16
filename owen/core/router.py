@@ -7,6 +7,7 @@ aparece como índice de nombres; el modelo puede pedir detalles con describe_too
 
 import re
 
+from . import toolset
 from .text import COLORS, normalize
 
 CATEGORIES = {
@@ -73,6 +74,7 @@ CATEGORIES = {
     "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
+    "recetas": ["run_recipe", "list_recipes"],
     "revision": ["review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
@@ -128,6 +130,8 @@ KEYWORDS = {
                  "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
                  "estadisticas de uso", "hidrograf", "flujo de trabajo"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
+    "recetas": ["receta", "recetas", "recipe", "recipes", "recette", "recettes", "practica para", "practica de",
+                "pendientes de la carta", "sombreado de la carta", "mapa base de la carta", "layout completo"],
     "revision": ["revisa mi mapa", "revisa el mapa", "revisa mi layout", "revisa el layout", "le falta", "que falta",
                  "corrige mi mapa", "corrige el mapa", "arregla mi mapa", "daltonic", "revision cartografica",
                  "modo clase", "a mano", "lo que hiciste", "paso a paso", "review my map", "fix my map",
@@ -331,17 +335,19 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46
 
 
-def category_scores(request):
+def category_scores(request, api=1):
     """{categoría: puntaje} — cuántas palabras clave distintas aparecen (las largas y las especializadas pesan más)."""
     n = normalize(request)
     scores = {}
     for cat, words in KEYWORDS.items():
+        if cat == "recetas" and api < 2:     # el modelo v7 no conoce las recetas: su enrutado sigue igual
+            continue
         hits = {w for w in words if w in n}
         if hits:
             sc = sum(2 if len(w) >= 7 else 1 for w in hits)
@@ -353,8 +359,8 @@ def category_scores(request):
     return scores
 
 
-def categories_for(request):
-    scores = category_scores(request)
+def categories_for(request, api=1):
+    scores = category_scores(request, api)
     found = sorted(scores, key=lambda c: -scores[c])
     if found:
         top = scores[found[0]]
@@ -365,24 +371,24 @@ def categories_for(request):
     return found or list(DEFAULT_CATEGORIES)
 
 
-def _canonical(names):
+def _canonical(names, api=1):
     """Orden fijo (el de CATEGORIES), sin importar el puntaje: así dos peticiones distintas comparten trozos
     idénticos del prompt y el motor reaprovecha lo ya leído en vez de volver a leerlo todo."""
     pos = {}
     for i, (cat, members) in enumerate(CATEGORIES.items()):
-        for j, nm in enumerate(members):
+        for j, nm in enumerate(toolset.map_category(members, api)):
             pos.setdefault(nm, (i, j))
     tail = (len(CATEGORIES) + 1, 0)
     return sorted(names, key=lambda n: (n == "run_pyqgis",) + pos.get(n, tail))
 
 
-def select_tools(request, available, code_enabled=False, designer=False, wide=False):
+def select_tools(request, available, code_enabled=False, designer=False, wide=False, api=1):
     """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles.
 
     En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
     «agranda» o «cambia el texto» se refieren al layout aunque la frase no lo diga.
     """
-    cats = ["base"] + (["layout"] if designer else []) + categories_for(request)
+    cats = ["base"] + (["layout"] if designer else []) + categories_for(request, api)
     if wide:   # razonamiento Mejorado/Complejo: también las categorías vecinas (peticiones de varios pasos)
         cats += [c for c in ("datos", "capas", "geoproceso", "procesos", "estilo") if c not in cats]
     if code_enabled:
@@ -390,12 +396,12 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     chosen = []
     fixed = 1 + (1 if designer else 0)          # base (y layout en el diseñador) siempre completas
     for i, cat in enumerate(cats):
-        names = [nm for nm in CATEGORIES.get(cat, []) if nm in available and nm not in chosen]
+        names = [nm for nm in toolset.map_category(CATEGORIES.get(cat, []), api) if nm in available and nm not in chosen]
         if i > fixed and len(chosen) + len(names) > MAX_DETAILED and cat != "codigo":
             continue                            # categoría secundaria que ya no cabe: queda en el índice
         chosen += names
     # Herramientas nuevas sin categoría: siempre detalladas.
-    known = {n for names in CATEGORIES.values() for n in names}
+    known = {n for names in CATEGORIES.values() for n in toolset.map_category(names, api)}
     chosen += [n for n in available if n not in known and n not in chosen]
     if not code_enabled:
         chosen = [n for n in chosen if n != "run_pyqgis"]
@@ -403,15 +409,17 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     return chosen, rest
 
 
-def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False):
+def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False, api=1):
+    """api 1 = herramientas de siempre (modelo v7, idéntico a antes); api 2 = generales (ver core/toolset.py)."""
     from .designer import in_designer
     names = registry.names() if available is None else [n for n in registry.names() if n in set(available)]
+    names = toolset.visible(names, api)
     if available is not None and len(names) <= 14:   # modos con pocas herramientas: todas en detalle
         return registry.describe_some(names)
     designer = in_designer(context)
-    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide)
+    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide, api=api)
     if not designer:              # en el diseñador las de layout van primero a propósito
-        chosen = _canonical(chosen)
+        chosen = _canonical(chosen, api)
     if not rest:
         return registry.describe_some(chosen)
     # Primero lo que casi no cambia entre preguntas (el índice completo, siempre igual, y las herramientas

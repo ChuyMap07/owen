@@ -1,0 +1,20 @@
+# Traducciones (en, pt, fr) de 2.31.0: herramientas generales y recetas.
+T = [
+("Estas son las recetas que tengo.", "These are the recipes I have.", "Estas são as receitas que tenho.", "Voici les recettes que j'ai."),
+("No reconocí la receta; estas son las que tengo.", "I didn't recognize the recipe; these are the ones I have.", "Não reconheci a receita; estas são as que tenho.", "Je n'ai pas reconnu la recette ; voici celles que j'ai."),
+("Uso la receta «%s».", "Using the recipe «%s».", "Uso a receita «%s».", "J'utilise la recette «%s»."),
+("¿De qué clave? Por ejemplo: «usa la receta %s con la carta F14B24».", "Which code? For example: «use the recipe %s with chart F14B24».", "De qual código? Por exemplo: «use a receita %s com a carta F14B24».", "Quel code ? Par exemple : «utilise la recette %s pour la carte F14B24»."),
+("Mapa de pendientes de una carta de INEGI", "Slope map of an INEGI chart", "Mapa de declividade de uma carta do INEGI", "Carte des pentes d'une carte de l'INEGI"),
+("Relieve sombreado de una carta de INEGI", "Hillshade of an INEGI chart", "Relevo sombreado de uma carta do INEGI", "Relief ombré d'une carte de l'INEGI"),
+("Mapa base de una carta de INEGI", "Base map of an INEGI chart", "Mapa base de uma carta do INEGI", "Fond de carte d'une carte de l'INEGI"),
+("Geología de una carta del SGM", "Geology of an SGM chart", "Geologia de uma carta do SGM", "Géologie d'une carte du SGM"),
+("Climograma y clima de una estación del SMN", "Climograph and climate of an SMN station", "Climograma e clima de uma estação do SMN", "Climogramme et climat d'une station du SMN"),
+("Práctica para alumnos: layout completo y revisión", "Student practice: complete layout and review", "Prática para alunos: layout completo e revisão", "Exercice pour élèves : mise en page complète et révision"),
+("Curvas de nivel y sombreado de un MDE", "Contours and hillshade of a DEM", "Curvas de nível e sombreamento de um MDE", "Courbes de niveau et ombrage d'un MNT"),
+("Recetas: ", "Recipes: ", "Receitas: ", "Recettes : "),
+("No conozco la receta '%s'. Recetas: %s.", "I don't know the recipe '%s'. Recipes: %s.", "Não conheço a receita '%s'. Receitas: %s.", "Je ne connais pas la recette '%s'. Recettes : %s."),
+("La receta '%s' necesita la clave (codes), p. ej. [\"F14B24\"].", "The recipe '%s' needs the code (codes), e.g. [\"F14B24\"].", "A receita '%s' precisa do código (codes), p. ex. [\"F14B24\"].", "La recette '%s' a besoin du code (codes), p. ex. [\"F14B24\"]."),
+("La receta '%s' necesita la capa (layer).", "The recipe '%s' needs the layer (layer).", "A receita '%s' precisa da camada (layer).", "La recette '%s' a besoin de la couche (layer)."),
+("'%s' no aplica a %s='%s' (usa %s).", "'%s' doesn't apply to %s='%s' (use %s).", "'%s' não se aplica a %s='%s' (use %s).", "'%s' ne s'applique pas à %s='%s' (utilise %s)."),
+("'%s' no es un valor de '%s' en '%s'. Usa: %s.", "'%s' is not a value of '%s' in '%s'. Use: %s.", "'%s' não é um valor de '%s' em '%s'. Use: %s.", "'%s' n'est pas une valeur de '%s' dans '%s'. Utilise : %s."),
+]

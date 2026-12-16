@@ -101,6 +101,8 @@ class Agent:
         self.messages = []
         self._iterations = 0
         self._retries = 0
+        self.tool_api = 1     # 1 = herramientas de siempre; 2 = generales (core/toolset.py)
+        self.expand = None    # función(tool, args) -> [(tool, args)]: generales y recetas → pasos de siempre
 
     # -- ciclo de turno ---------------------------------------------------
     def reset(self):
@@ -144,6 +146,10 @@ class Agent:
         self.trimmed = None
         if self.budget_chars:
             system, history = self._fit(system, history, tools, context_text, examples_text)
+        if self.tool_api >= 2:     # guías, contexto y resultados nombran herramientas viejas: su forma general
+            from .toolset import rewrite_text
+            system = rewrite_text(system)
+            history = [dict(m, content=rewrite_text(m["content"])) if m["role"] == "user" else m for m in history]
         return [{"role": "system", "content": system}] + history
 
     def _system(self, tools, context_text, examples_text):
@@ -196,9 +202,15 @@ class Agent:
             return Decision(RETRY, str(exc))
 
         self._retries = 0
+        shown = [s.to_dict() for s in resp.steps]
+        if self.tool_api >= 2:     # un plan de las reglas con nombres viejos se guarda como lo escribiría el modelo
+            from .toolset import steps_to_general
+            shown = steps_to_general(shown)
         self.messages.append({"role": "assistant", "content": json.dumps(
-            {"action": resp.action, "message": resp.message,
-             "steps": [s.to_dict() for s in resp.steps]}, ensure_ascii=False)})
+            {"action": resp.action, "message": resp.message, "steps": shown}, ensure_ascii=False)})
+        if self.expand is not None and resp.steps:
+            from .schema import Step
+            resp.steps = [Step(t, a) for s in resp.steps for t, a in self.expand(s.tool, s.args)]
 
         if resp.action == "ask":
             return Decision(ASK, resp.message)
@@ -268,6 +280,9 @@ class Agent:
 
     def record_results(self, results):
         """results: lista de dicts {"tool", "ok", "result"|"error"}."""
+        if self.tool_api >= 2:
+            from .toolset import general_of
+            results = [dict(r, tool=general_of(r.get("tool")) or r.get("tool")) for r in results]
         payload = json.dumps(results, ensure_ascii=False, default=str)
         limit = min(self.result_chars, self.budget_chars // 4) if self.budget_chars else self.result_chars
         if len(payload) > limit:

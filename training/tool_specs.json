@@ -375,6 +375,14 @@
     "required": false,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "only_selected",
+    "type": "boolean",
+    "description": "sólo las entidades seleccionadas (sin filtro)",
+    "required": false,
+    "default": false,
+    "enum": null
    }
   ]
  },
@@ -1976,6 +1984,29 @@
     "description": "cargar el archivo guardado",
     "required": false,
     "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "make_layers_permanent",
+  "description": "Hace permanentes las capas temporales (en memoria o resultados de Processing en la carpeta temporal): las vectoriales van a un GeoPackage y los ráster a GeoTIFF, y la capa del proyecto pasa a leer el archivo nuevo con el mismo nombre y estilo. Sin `layers` = todas las temporales.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas a guardar (vacío = todas las temporales)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida (por defecto la del proyecto › capas_permanentes, o la de descargas › Owen_capas)",
+    "required": false,
+    "default": null,
     "enum": null
    }
   ]
@@ -6991,6 +7022,543 @@
   "description": "Lista los recortes del Continuo de Elevaciones Mexicano (MDE de INEGI) ya hechos y si el CEM nacional ya está descargado.",
   "risk": "read",
   "params": []
+ },
+ {
+  "name": "download_data",
+  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, cem, argentina, brasil, peru, colombia",
+    "required": true,
+    "default": null,
+    "enum": [
+     "inegi",
+     "sgm",
+     "smn",
+     "smn_estaciones",
+     "marco",
+     "cem",
+     "argentina",
+     "brasil",
+     "peru",
+     "colombia"
+    ]
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves (cartas, hojas, estaciones o estados)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de área: baja lo que cae en ella (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "themes",
+    "type": "array",
+    "description": "qué temas o tipos de datos (si no, todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "escala (SGM: 50000 o 250000)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlo al mapa (marco, cem)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "options",
+    "type": "object",
+    "description": "opciones poco usadas de la ruta elegida (ver la descripción)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "load_downloaded",
+  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, fondo o todo), argentina|brasil|peru|colombia o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "inegi, sgm, argentina, brasil, peru, colombia o paises",
+    "required": true,
+    "default": null,
+    "enum": [
+     "inegi",
+     "sgm",
+     "argentina",
+     "brasil",
+     "peru",
+     "colombia",
+     "paises"
+    ]
+   },
+   {
+    "name": "what",
+    "type": "string",
+    "description": "qué capas o temas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de las cartas u hojas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "all",
+    "type": "boolean",
+    "description": "de todas las descargadas",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "show_data_index",
+  "description": "Muestra en el mapa el índice de una fuente, con lo descargado relleno: inegi (cartas 1:50 000), sgm (cartas geológicas; scale 50000|250000), smn (estaciones climatológicas; options: situacion, estado), argentina|brasil|peru|colombia (hojas; scale opcional).",
+  "risk": "view",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "inegi, sgm, smn, argentina, brasil, peru o colombia",
+    "required": true,
+    "default": null,
+    "enum": [
+     "inegi",
+     "sgm",
+     "smn",
+     "argentina",
+     "brasil",
+     "peru",
+     "colombia"
+    ]
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "escala del índice (SGM y países)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zoom",
+    "type": "boolean",
+    "description": "acercar el mapa al índice",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "options",
+    "type": "object",
+    "description": "opciones poco usadas de la ruta elegida (ver la descripción)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_downloads",
+  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, cem, argentina|brasil|peru|colombia o paises. Sin source: todo.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "inegi, sgm, smn, marco, cem, argentina, brasil, peru, colombia, paises o todas",
+    "required": false,
+    "default": null,
+    "enum": [
+     "inegi",
+     "sgm",
+     "smn",
+     "marco",
+     "cem",
+     "argentina",
+     "brasil",
+     "peru",
+     "colombia",
+     "paises",
+     "todas"
+    ]
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "sólo estas claves (INEGI)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "data_for_area",
+  "description": "Qué cartas o estaciones caen en una capa de área, SIN descargar: inegi (cartas 1:50 000), sgm (cartas geológicas; scale), smn (estaciones; options.situacion).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "inegi, sgm o smn",
+    "required": true,
+    "default": null,
+    "enum": [
+     "inegi",
+     "sgm",
+     "smn"
+    ]
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de área",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "escala (SGM: 50000 o 250000)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "options",
+    "type": "object",
+    "description": "opciones poco usadas de la ruta elegida (ver la descripción)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_style",
+  "description": "Cambia la simbología de una capa. kind: simple (un color: color, stroke_color, stroke_width, size, opacity), categorized (un color por valor de field; ramp), graduated (clases de field numérico; classes, method jenks|quantile|equal|pretty, ramp), heatmap (mapa de calor de puntos; field = peso; options.radius_mm), proportional (círculos según field; color; options min_size, max_size), raster (rampa a un ráster o MDE; ramp, classes, options.band), auto (estilo profesional automático; options.labels).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "simple, categorized, graduated, heatmap, proportional, raster o auto",
+    "required": true,
+    "default": null,
+    "enum": [
+     "simple",
+     "categorized",
+     "graduated",
+     "heatmap",
+     "proportional",
+     "raster",
+     "auto"
+    ]
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo (categorized, graduated, heatmap, proportional)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ramp",
+    "type": "string",
+    "description": "rampa de color, p. ej. Viridis, Spectral, Greens",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de clases",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "método de clases (graduated)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "color (nombre o #hex)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_color",
+    "type": "string",
+    "description": "color del borde",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stroke_width",
+    "type": "number",
+    "description": "grosor del borde en mm",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño del punto en mm",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "opacidad 0–1",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "options",
+    "type": "object",
+    "description": "opciones poco usadas de la ruta elegida (ver la descripción)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_item",
+  "description": "Agrega un elemento al layout. kind: map (mapa; options.extent_layer), title o label (text; options font_size, bold), legend (text = título de la leyenda; options.layers), scalebar (options units km|m, style), north_arrow (options.size_mm), shape (options shape rectangulo|elipse|circulo|triangulo|linea|flecha, fill_color, stroke_color, around_item), picture (text = ruta de la imagen), grid (cuadrícula de coordenadas; options interval, style). position: arriba-izquierda, abajo-derecha, arriba-centro… (o x_mm/y_mm).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "map, title, label, legend, scalebar, north_arrow, shape, picture o grid",
+    "required": true,
+    "default": null,
+    "enum": [
+     "map",
+     "title",
+     "label",
+     "legend",
+     "scalebar",
+     "north_arrow",
+     "shape",
+     "picture",
+     "grid"
+    ]
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "text",
+    "type": "string",
+    "description": "texto (title, label), título (legend) o ruta (picture)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "dónde ponerlo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "x_mm",
+    "type": "number",
+    "description": "x desde la izquierda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "y_mm",
+    "type": "number",
+    "description": "y desde arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_mm",
+    "type": "number",
+    "description": "ancho",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height_mm",
+    "type": "number",
+    "description": "alto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "options",
+    "type": "object",
+    "description": "opciones poco usadas de la ruta elegida (ver la descripción)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "manage_layout",
+  "description": "Administra layouts. action: list (los del proyecto), open (abre el diseñador), items (elementos de un layout), rename o duplicate (new_name), delete. Para crear uno nuevo usa create_layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "action",
+    "type": "string",
+    "description": "list, open, items, rename, duplicate o delete",
+    "required": true,
+    "default": null,
+    "enum": [
+     "list",
+     "open",
+     "items",
+     "rename",
+     "duplicate",
+     "delete"
+    ]
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nombre nuevo (rename, duplicate)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_recipes",
+  "description": "Recetas guardadas: flujos de varios pasos que se hacen con run_recipe (nombre, qué hacen y qué necesitan).",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "run_recipe",
+  "description": "Ejecuta una receta (flujo de varios pasos guardado): pendientes_carta, sombreado_carta, mapa_base_carta (codes = clave de INEGI), geologia_carta (clave del SGM), clima_estacion (clave de estación), practica_alumnos (text = título del layout), curvas_de_mde (layer = MDE; options.interval). list_recipes da la lista completa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la receta",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves (carta, hoja o estación)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "text",
+    "type": "string",
+    "description": "título o texto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "options",
+    "type": "object",
+    "description": "otros valores de la receta, p. ej. {\"interval\": 10}",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "describe_tools",
