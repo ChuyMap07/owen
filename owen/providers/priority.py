@@ -64,6 +64,9 @@ LEVELS = {
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("poblacion_mx", "poblacion_rules:population_intent", "mapas de población de todo México (absoluta y "
+                                                               "relativa, crecimiento, pirámide, urbana, indígena, "
+                                                               "afromexicana, migración, PEA)"),
         ("censo", "censo_rules:censo_intent", "datos del Censo (población, viviendas…) por municipio, localidad, "
                                               "AGEB o manzana de un estado"),
         ("uso_suelo", "usv_rules:usv_intent", "uso del suelo y vegetación 1:250 000 por carta, estado o área"),
@@ -92,6 +95,7 @@ TRANSLATORS = [
     ("smn", "smn_rules:to_spanish_phrase"),
     ("sgm", "sgm_rules:to_spanish_phrase"),
     ("paises", "country_rules:to_spanish_phrase"),
+    ("poblacion_mx", "poblacion_rules:to_spanish_phrase"),
     ("censo", "censo_rules:to_spanish_phrase"),
     ("uso_suelo", "usv_rules:to_spanish_phrase"),
     ("conabio", "conabio_rules:to_spanish_phrase"),
@@ -110,6 +114,11 @@ OVERLAPS = {
                                    "el país: son de ese país, no de INEGI",
     ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
     ("paises", "inegi_indice"): "«muestra el índice de Perú»",
+    ("poblacion_mx", "censo"): "«pirámide de población de Jalisco»: la pirámide sale de la tabla nacional del Censo "
+                               "dentro del complemento; los mapas de un estado («población por municipio de Jalisco») "
+                               "siguen bajando su Censo",
+    ("poblacion_mx", "curso"): "«mapa de densidad de población de México por estado»: es el mapa nacional del Censo, no "
+                               "el ejercicio de densidad con una capa de polígonos",
     ("censo", "marco"): "«población por municipio de Oaxaca»: con una variable del Censo (población, viviendas…) son "
                         "los datos del Censo unidos al Marco; «descarga los municipios de Oaxaca» sigue siendo el Marco",
     ("uso_suelo", "inegi_descargar"): "«descarga el uso de suelo de la carta F14B24»: con «uso de suelo» es la capa "

@@ -235,6 +235,20 @@ TEACH = {
          "superpongan con la extensión de la vista».",
          "Clic derecho en la capa › Exportar › Guardar entidades como… GPKG en EPSG:6372.",
          "Propiedades › Simbología › Categorizado por cat_manejo."]),
+    "make_population_map": (
+        "Uní la tabla nacional del Censo 2020 de INEGI a los contornos de estados o municipios del Marco Geoestadístico, "
+        "calculé el indicador (densidad, porcentaje o tasa) y lo coloreé en clases (cortes naturales; los temas con "
+        "signo, como el saldo migratorio, con colores divergentes alrededor de 0).",
+        ["Descarga el ITER nacional del Censo 2020 (CSV) y el Marco Geoestadístico de INEGI; carga los dos en QGIS.",
+         "En la tabla crea CVEGEO con la Calculadora de campos: ENTIDAD (estados) o ENTIDAD || MUN (municipios), "
+         "sólo las filas de totales (LOC = 0).",
+         "Propiedades de la capa del Marco › Uniones › + : campo de unión CVEGEO en las dos capas.",
+         "Calculadora de campos: indicador = 100 * \"P3YM_HLI\" / \"P_3YMAS\" (o POBTOT / superficie en km² para la "
+         "densidad).",
+         "Propiedades › Simbología › Graduado, modo Cortes naturales (Jenks), 5 clases; para la población absoluta, "
+         "Símbolo sencillo con tamaño definido por datos (círculos proporcionales).",
+         "Pirámide: grupos quinquenales P_0A4_M…P_85YMAS_F como % del total, hombres a la izquierda y mujeres a la "
+         "derecha."]),
     "load_inegi_layers": ("Cargué capas de las cartas de INEGI que ya tenías descargadas.",
                           ["Capa › Añadir capa › Añadir capa vectorial (Ctrl+Shift+V) y elige el .shp de la carpeta "
                            "de la carta."]),
