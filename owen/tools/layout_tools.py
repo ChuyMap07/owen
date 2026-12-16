@@ -356,7 +356,7 @@ def register(qtools):
                 else:
                     extent.combineExtentWith(bb)
         if extent is not None and not extent.isEmpty():
-            map_item.setExtent(extent)
+            map_item.zoomToExtent(extent)   # setExtent cambia el alto del marco (se salía de la hoja)
         lay.addLayoutItem(map_item)
         _manager().addLayout(lay)
         _LAST_CREATED[0] = name

@@ -72,6 +72,8 @@ STEP_LABELS = {
     "db_tables": tr("Tablas de la base"), "preview_db_sql": tr("Probar SQL en la base"),
     "create_query_layer": tr("Crear capa de consulta"),
     "add_layout_shape": tr("Agregar forma al layout"),
+    "review_map": tr("Revisar el mapa"), "fix_map": tr("Corregir el mapa"),
+    "set_class_mode": tr("Modo clase"), "explain_last_steps": tr("Explicar lo que hice"),
     "auto_style": tr("Dar estilo automático"), "find_color_palettes": tr("Buscar paletas de Wada"),
     "apply_color_palette": tr("Aplicar paleta de Wada"),
     "list_basemaps": tr("Consultar mapas base"),
@@ -988,6 +990,24 @@ class ChatView(QScrollArea):
         label.setText(text)
         label.setStyleSheet("color: palette(text);")
         return self._add(label)
+
+    def add_lesson(self, text):
+        """Modo clase: explicación de un paso o guía para hacerlo a mano (ya viene en el idioma del usuario)."""
+        if not text:
+            return None
+        self._texts.append(text)
+        box = QFrame()
+        box.setObjectName("lessonCard")
+        box.setStyleSheet("#lessonCard { background: %s; border: 1px solid %s; border-left: 3px solid %s; "
+                          "border-radius: 6px; }" % (T["bg_surface"], T["border_subtle"], T["accent"]))
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(10, 6, 10, 6)
+        label = _selectable(QLabel())
+        label.setObjectName("assistantText")
+        _markdown(label, "🎓 " + text)
+        label.setStyleSheet("background: transparent; border: none;")
+        lay.addWidget(label)
+        return self._add(box)
 
     def add_step(self, tool, detail, ok=True, secs=None):
         label = tr(STEP_LABELS.get(tool, tool))

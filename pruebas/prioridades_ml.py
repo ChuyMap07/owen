@@ -103,6 +103,30 @@ CASES = [
     ("en", "apply Sanzo Wada combination 45 to municipios", "base", "paletas", "apply_color_palette"),
     ("es", "recuerda que descargo las cartas en D:/Descargas", "base", "notas", "remember_note"),
     ("en", "remember that I download the charts to D:/Descargas", "base", "notas", "remember_note"),
+    # --- revisor cartográfico y modo clase (2.29.0) van antes que los flujos ---
+    ("es", "revisa mi mapa", "base", "revisor", "review_map"),
+    ("es", "¿qué le falta a mi mapa?", "base", "revisor", "review_map"),
+    ("en", "review my map", "base", "revisor", "review_map"),
+    ("pt", "revise o meu mapa", "base", "revisor", "review_map"),
+    ("fr", "vérifie ma carte", "base", "revisor", "review_map"),
+    ("es", "¿mi mapa sirve para daltónicos?", "base", "revisor", "review_map"),
+    ("es", "corrige mi mapa", "base", "revisor", "fix_map"),
+    ("en", "fix my map", "base", "revisor", "fix_map"),
+    ("es", "agrega al layout lo que le falta", "base", "revisor", "fix_map"),
+    ("fr", "corrige ma carte", "base", "revisor", "fix_map"),
+    ("es", "revisa el proyecto", "base", "resto_flujos", "analyze_project"),
+    ("es", "¿por qué el mapa está tan lento?", "base", "resto_flujos", "analyze_project"),
+    ("es", "revisa la calidad de los datos de municipios", "base", "!revisor", None),
+    ("es", "agrega un mapa al layout", "base", "!revisor", None),
+    ("es", "activa el modo clase", "base", "clase", "set_class_mode"),
+    ("es", "desactiva el modo clase", "base", "clase", "set_class_mode"),
+    ("en", "turn on class mode", "base", "clase", "set_class_mode"),
+    ("pt", "ative o modo aula", "base", "clase", "set_class_mode"),
+    ("fr", "active le mode classe", "base", "clase", "set_class_mode"),
+    ("es", "¿cómo lo hago a mano?", "base", "clase", "explain_last_steps"),
+    ("en", "how do I do it by hand?", "base", "clase", "explain_last_steps"),
+    ("pt", "como eu faço isso à mão?", "base", "clase", "explain_last_steps"),
+    ("fr", "comment je le fais à la main ?", "base", "clase", "explain_last_steps"),
     # --- lo que NO es una fuente de datos ---
     ("es", "descarga las estaciones de bomberos", "base", None, None),
     ("es", "descarga las estaciones de servicio", "solo", None, None),
@@ -120,10 +144,55 @@ CASES = [
     ("es", "etiqueta la capa Curvas de nivel 24-k (Perú) con el campo OBJECTID", "capas", None, None),
     ("es", "¿cuántos elementos tiene la capa Curvas de nivel 24-k (Perú)?", "capas", None, None),
     ("es", "las curvas de nivel de la hoja 24-k", "base", "paises", "load_country_layers"),
+    # --- Marco Geoestadístico y CEM (2.30.0) ---
+    ("es", "descarga los municipios de Tamaulipas", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los municipios de Jalisco", "solo", "marco", "download_marco_geo"),
+    ("es", "baja los estados y municipios de Nuevo León y Coahuila", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los estados más recientes", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los estados de México", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los municipios de todo el país", "base", "marco", "download_marco_geo"),
+    ("es", "descarga los municipios del Estado de México", "base", "marco", "download_marco_geo"),
+    ("es", "descarga las localidades y AGEB de Puebla", "base", "marco", "download_marco_geo"),
+    ("es", "quiero los municipios de la CDMX", "base", "marco", "download_marco_geo"),
+    ("es", "descarga el marco geoestadístico de Oaxaca", "base", "!fuentes", None),
+    ("en", "download the municipalities of Oaxaca", "base", "marco", "download_marco_geo"),
+    ("en", "download the states of Mexico", "base", "marco", "download_marco_geo"),
+    ("pt", "baixe os municípios de Sonora", "base", "marco", "download_marco_geo"),
+    ("fr", "télécharge les communes du Yucatán", "base", "marco", "download_marco_geo"),
+    ("es", "¿qué estados y municipios tengo descargados?", "base", "marco", "list_marco_downloads"),
+    ("es", "descarga los estados del mundo", "base", "!marco", None),
+    ("es", "descarga los estados de Estados Unidos", "base", "!marco", None),
+    ("es", "selecciona los municipios de Tamaulipas", "base", "!fuentes", None),
+    ("es", "pinta los municipios de rojo", "base", "!fuentes", None),
+    ("es", "carga los municipios", "solo", "!fuentes", None),
+    ("es", "descarga las curvas de nivel de la carta F14B24", "base", "inegi_descargar", "download_inegi_charts"),
+    ("es", "descarga el MDE de la carta F14B24", "base", "cem", "download_cem"),
+    ("es", "descarga el continuo de elevaciones de Tamaulipas", "base", "cem", "download_cem"),
+    ("es", "baja el CEM de las cartas F14B24 y F14B25", "base", "cem", "download_cem"),
+    ("es", "descarga el modelo digital de elevación del área de estudio", "base", "cem", "download_cem"),
+    ("es", "quiero el relieve de Michoacán", "base", "cem", "download_cem"),
+    ("en", "download the DEM of chart F14B24", "base", "cem", "download_cem"),
+    ("en", "download the elevation model of Jalisco", "base", "cem", "download_cem"),
+    ("pt", "baixe o modelo digital de elevação da carta F14B24", "base", "cem", "download_cem"),
+    ("fr", "télécharge le modèle numérique de terrain de la carte F14B24", "base", "cem", "download_cem"),
+    ("es", "¿qué recortes del CEM tengo descargados?", "base", "cem", "list_cem_downloads"),
+    ("es", "calcula la pendiente del MDE", "base", "!fuentes", None),
+    ("es", "haz el sombreado del MDE de la carta F14B24", "base", "!cem", None),
+    ("es", "carga el MDE", "solo", "!fuentes", None),
 ]
 
 # argumentos que también se revisan: (idioma, frase, contexto) → args del primer paso deben incluir estos
 ARGS = {("es", "carga los ríos de la hoja 24-k", "ar"): {"codes": ["24-k"]},
+        ("es", "baja los estados y municipios de Nuevo León y Coahuila", "base"):
+            {"states": ["Nuevo León", "Coahuila"], "levels": ["estados", "municipios"]},
+        ("es", "descarga los municipios del Estado de México", "base"):
+            {"states": ["Estado de México"], "levels": ["municipios"]},
+        ("es", "descarga los estados más recientes", "base"): {"states": ["México"], "levels": ["estados"]},
+        ("en", "download the municipalities of Oaxaca", "base"): {"states": ["Oaxaca"], "levels": ["municipios"]},
+        ("fr", "télécharge les communes du Yucatán", "base"): {"states": ["Yucatán"]},
+        ("es", "descarga el continuo de elevaciones de Tamaulipas", "base"): {"state": "Tamaulipas"},
+        ("es", "baja el CEM de las cartas F14B24 y F14B25", "base"): {"codes": ["F14B24", "F14B25"]},
+        ("en", "download the DEM of chart F14B24", "base"): {"codes": ["F14B24"]},
         ("fr", "charge les courbes de niveau de la feuille 24-k du Pérou", "ar"): {"codes": ["24-k"]},
         ("en", "load the contour lines of sheet 24-k from Peru", "ar"): {"codes": ["24-k"]}}
 
@@ -134,7 +203,8 @@ KEYS = [("descarga la hoja 24-k de Perú", "24-k"), ("descarga la hoja 9g de per
         ("descarga la plancha 245 de colombia", "245"), ("datos de la estacion 28001", "28001"),
         ("carga los rios de la hoja 36-x", "36-x")]
 
-FAMILY = {"paletas": "paletas", "clima": "clima", "smn": "smn", "sgm": "sgm", "paises": "paises"}
+FAMILY = {"paletas": "paletas", "clima": "clima", "smn": "smn", "sgm": "sgm", "paises": "paises", "cem": "cem",
+          "marco": "cem"}
 
 
 def owners(key, parents):
@@ -185,8 +255,8 @@ order = {a: min(i for i, (k, ps, _f) in enumerate(FLAT) if k == a or a in ps) fo
 check("tabla: en cada choque conocido el que gana va antes",
       all(order[a] < order[b] for a, b in P.OVERLAPS), str([p for p in P.OVERLAPS if order[p[0]] >= order[p[1]]]))
 fam = [k for k, _r in P.TRANSLATORS]
-src = [k for k, _r, _w in P.LEVELS["fuentes"] if k in fam]
-check("traducción en el mismo orden que las reglas", fam[0] == "paletas" and fam[1:] == src, "%s vs %s" % (fam, src))
+src = [k for k, _ps, _f in FLAT if k in fam]
+check("traducción en el mismo orden que las reglas", fam == src, "%s vs %s" % (fam, src))
 
 # 2. choques en las frases
 for lang, text, ck, want, tool in CASES:

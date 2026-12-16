@@ -66,12 +66,14 @@ CATEGORIES = {
     "notas": ["remember_note", "list_notes", "forget_note"],
     "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
                 "inegi_charts_for_area", "download_country_sheets", "load_country_layers", "list_country_downloads",
-                "show_country_index"],
+                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_cem",
+                "list_cem_downloads"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
     "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
+    "revision": ["review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
 KEYWORDS = {
@@ -125,6 +127,10 @@ KEYWORDS = {
                  "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
                  "estadisticas de uso", "hidrograf", "flujo de trabajo"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
+    "revision": ["revisa mi mapa", "revisa el mapa", "revisa mi layout", "revisa el layout", "le falta", "que falta",
+                 "corrige mi mapa", "corrige el mapa", "arregla mi mapa", "daltonic", "revision cartografica",
+                 "modo clase", "a mano", "lo que hiciste", "paso a paso", "review my map", "fix my map",
+                 "class mode"],
     "sql": ["postgis", "postgre", "st_", "indice espacial", "tabla espacial", "sql", "capa virtual", "consulta sql", "select ", "virtual layer", "postgis", "postgres", "base de datos",
             "geopackage", "conexion", "tabla de la base", "query layer", "capa de consulta", "esquema"],
     "geocodificar": ["direccion", "domicilio", "calle ", "avenida", "av.", "colonia", "codigo postal", "geocodif",
@@ -182,7 +188,12 @@ KEYWORDS = {
 
 # Palabras clave en inglés, portugués y francés (sin acentos, como las deja normalize).
 KEYWORDS_I18N = {
+    "revision": ["check my map", "whats missing", "what is missing", "colorblind", "color blind", "revise o meu mapa",
+                 "revise meu mapa", "verifique meu mapa", "corrija meu mapa", "o que falta", "modo aula", "a mao",
+                 "verifie ma carte", "revise ma carte", "corrige ma carte", "ce qui manque", "mode classe",
+                 "a la main", "by hand", "daltonien", "daltonico"],
     "fuentes": ["descarga", "descargar", "descargame", "bajame", "baja la carta", "baja las cartas", "inegi",
+                "marco geoestadistico", "continuo de elevaciones", "cem ", "municipios de", "estados de mexico",
                 "fuentes de datos", "carta topografica", "cartas topograficas", "download", "fetch the chart",
                 "data sources", "baixe", "baixar", "fontes de dados", "telecharge", "telecharger",
                 "sources de donnees", "de todas las cartas", "de las cartas", "cartas descargadas",

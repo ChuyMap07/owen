@@ -2134,6 +2134,86 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             used, ", ".join(targets)))
         return conv
 
+    def t_review(rng):
+        """Revisor cartográfico (review_map / fix_map) y modo clase (set_class_mode / explain_last_steps), en
+        es/en/pt/fr. El plan sale de las reglas del complemento, para que modelo y reglas coincidan."""
+        from course_templates import _pick_lang
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.sample(["municipios", "rios", "estados", "localidades", "carreteras", "usv"],
+                                             rng.randint(2, 4)))
+        conv = Conv(proj, "course_review", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        T = {"es": ["revisa mi mapa", "¿qué le falta a mi mapa?", "¿está bien mi mapa?", "revisa el layout",
+                    "haz una revisión cartográfica de mi mapa", "¿mi mapa sirve para daltónicos?", "corrige mi mapa",
+                    "arregla el mapa", "agrega al layout lo que le falta", "corrige los colores para daltónicos",
+                    "activa el modo clase", "desactiva el modo clase", "¿cómo lo hago a mano?",
+                    "explícame lo que hiciste"],
+             "en": ["review my map", "what is missing in my map?", "fix my map", "add what is missing to my layout",
+                    "is my map colorblind friendly?", "turn on class mode", "how do I do it by hand?"],
+             "pt": ["revise o meu mapa", "o que falta no meu mapa?", "corrija meu mapa", "ative o modo aula",
+                    "como eu faço isso à mão?"],
+             "fr": ["vérifie ma carte", "qu'est-ce qui manque à ma carte ?", "corrige ma carte",
+                    "active le mode classe", "comment je le fais à la main ?"]}[lang]
+        text = rng.choice(T)
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        tools = ("review_map", "fix_map", "set_class_mode", "explain_last_steps")
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in tools:
+            return None
+        step = r[1]["steps"][0]
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        intro = {"review_map": ("Reviso el mapa como en una revisión de cartografía.", "Reviewing the map as in a "
+                                "cartography review.", "Reviso o mapa como numa revisão de cartografia.",
+                                "Je révise la carte comme dans une révision de cartographie."),
+                 "fix_map": ("Reviso el mapa y corrijo lo que se puede arreglar solo.", "Reviewing the map and fixing "
+                             "what can be fixed automatically.", "Reviso o mapa e corrijo o que dá para consertar.",
+                             "Je révise la carte et corrige ce qui peut l'être."),
+                 "set_class_mode": ("Cambio el modo clase.", "Changing class mode.", "Mudo o modo aula.",
+                                    "Je change le mode classe."),
+                 "explain_last_steps": ("Te explico lo que hice y cómo hacerlo a mano.", "I'll explain what I did "
+                                        "and how to do it by hand.", "Explico o que fiz e como fazer à mão.",
+                                        "Je t'explique ce que j'ai fait et comment le faire à la main.")}[step["tool"]][L]
+        act(conv, intro, [{"tool": step["tool"], "args": step["args"]}])
+        if step["tool"] in ("review_map", "fix_map"):
+            fix = step["tool"] == "fix_map"
+            msg = ("Revisé el layout «Mapa»: corregí 2 cosa(s) y quedan 1 por revisar.\n1. Corregido: Le faltaba la "
+                   "escala: agregué una barra de escala en km.\n2. Corregido: Le faltaba el norte: agregué la flecha.\n"
+                   "3. El mapa está en grados (EPSG:4326): la escala y las distancias no son reales.") if fix else \
+                ("Revisé el layout «Mapa» y encontré 2 cosa(s) por mejorar:\n1. Falta la escala.\n2. Falta la flecha "
+                 "de norte.\nDime «corrige mi mapa» y arreglo lo que se puede hacer solo.")
+            conv.results((step["tool"], True, {"message": msg}))
+            conv.assistant("answer", msg if L == 0 else (
+                ("I reviewed the map: I added the missing scale and north arrow; the map is still in degrees, use "
+                 "EPSG:6372 or UTM.", "Revisei o mapa: adicionei a escala e o norte que faltavam; o mapa continua em "
+                 "graus, use EPSG:6372 ou UTM.", "J'ai révisé la carte : j'ai ajouté l'échelle et le nord manquants ; "
+                 "la carte est encore en degrés, utilise EPSG:6372 ou UTM.") if fix else
+                ("I reviewed the map: the scale and the north arrow are missing. Tell me «fix my map» and I'll add "
+                 "them.", "Revisei o mapa: faltam a escala e a seta do norte. Diga «corrija meu mapa» e eu as "
+                 "adiciono.", "J'ai révisé la carte : il manque l'échelle et la flèche du nord. Dis-moi «corrige ma "
+                 "carte» et je les ajoute."))[L - 1])
+            return conv
+        if step["tool"] == "set_class_mode":
+            on = step["args"].get("enabled", True)
+            msg = ("Modo clase activado: en cada paso te explico qué hago y por qué, y al final te doy los pasos "
+                   "para hacerlo a mano en QGIS.") if on else "Modo clase desactivado."
+            conv.results((step["tool"], True, {"message": msg}))
+            conv.assistant("answer", msg if L == 0 else ((
+                "Class mode on: I'll explain each step and give you the manual steps in QGIS at the end.",
+                "Modo aula ativado: explico cada passo e no final dou os passos à mão no QGIS.",
+                "Mode classe activé : j'explique chaque étape et je donne à la fin les étapes à la main dans QGIS.")
+                if on else ("Class mode off.", "Modo aula desativado.", "Mode classe désactivé."))[L - 1])
+            return conv
+        msg = ("**Lo que hice y por qué:**\n1. Hice un área de influencia (buffer) de 500 m alrededor de «Ríos».\n\n"
+               "**Para hacerlo tú en QGIS:**\n\n**Paso 1. Buffer**\n1. Menú Vectorial › Herramientas de geoproceso › "
+               "Buffer.\n2. Pulsa Ejecutar.")
+        conv.results((step["tool"], True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
     def t_sgm_layers(rng):
         """Cargar capas de cartas del SGM ya vectorizadas (load_sgm_layers): contactos, estructuras o fondo, de una
         clave, de la más reciente o de todas. Plan desde las reglas del complemento."""
@@ -2180,6 +2260,60 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", (msg, "I loaded %d SGM layer(s): %s." % (len(names), ", ".join(names)),
                                   "Carreguei %d camada(s) do SGM: %s." % (len(names), ", ".join(names)),
                                   "J'ai chargé %d couche(s) du SGM : %s." % (len(names), ", ".join(names)))[L])
+        return conv
+
+    def t_mexico(rng):
+        """Marco Geoestadístico (estados, municipios, localidades, AGEB de cualquier estado, edición más reciente) y
+        Continuo de Elevaciones Mexicano por carta, estado o área. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["cuenca"]]))
+        conv = Conv(proj, "course_mexico", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        st = rng.choice(M.STATES)
+        e = st[2]
+        code = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E15C37"])
+        T = {"es": ["descarga los municipios de %(e)s", "baja los estados y municipios de %(e)s",
+                    "descarga las localidades y AGEB de %(e)s", "quiero los municipios de %(e)s",
+                    "descarga los estados de México", "descarga los municipios de todo el país",
+                    "descarga el MDE de la carta %(c)s", "baja el continuo de elevaciones de %(e)s",
+                    "descarga el CEM de la cuenca", "descarga el modelo digital de elevación de la carta %(c)s"],
+             "en": ["download the municipalities of %(e)s", "download the states of Mexico",
+                    "download the DEM of chart %(c)s", "download the elevation model of %(e)s"],
+             "pt": ["baixe os municípios de %(e)s", "baixe o modelo digital de elevação da carta %(c)s"],
+             "fr": ["télécharge les communes de %(e)s", "télécharge le modèle numérique de terrain de la carte "
+                                                       "%(c)s"]}[lang]
+        text = rng.choice(T) % {"e": e, "c": code}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_marco_geo", "download_cem"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "download_marco_geo":
+            say = ("Descargo de INEGI el Marco Geoestadístico más reciente y cargo esas capas.",
+                   "Downloading the latest INEGI Geostatistical Framework and loading those layers.",
+                   "Baixo do INEGI o Marco Geoestatístico mais recente e carrego essas camadas.",
+                   "Je télécharge le Cadre géostatistique le plus récent de l'INEGI et je charge ces couches.")[L]
+            names = ["«%s de %s»" % (M.LEVELS[l][1], s_) for s_ in a["states"] for l in a["levels"]]
+            msg = "Marco Geoestadístico de INEGI, edición más reciente. Capas en el mapa: %s." % ", ".join(names)
+        else:
+            say = ("Descargo el Continuo de Elevaciones Mexicano de INEGI, recortado a esa zona.",
+                   "Downloading INEGI's Mexican Elevation Continuum, clipped to that area.",
+                   "Baixo o Contínuo de Elevações Mexicano do INEGI, recortado para essa área.",
+                   "Je télécharge le Continuum d'élévations mexicain de l'INEGI, découpé sur cette zone.")[L]
+            where = ", ".join(a.get("codes") or []) or a.get("state") or "el área"
+            msg = "Continuo de Elevaciones Mexicano 4.0 (15 m): recorte de %s cargado como «MDE CEM %s»." % (
+                where, where)
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", (msg, msg, msg, msg)[L])
         return conv
 
     def t_countries(rng):
@@ -2265,6 +2399,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_sgm_layers, 8), (t_countries, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

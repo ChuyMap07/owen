@@ -176,10 +176,46 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   Mejorar el modelo (`run_battery`). Correrla en su QGIS después de instalar cada versión. Corregido: `_knowledge_intent`
   ignora la palabra del geoproceso si sólo está en el nombre de una capa vectorial; `country_rules` reconoce la clave de una
   hoja descargada sin país y la traducción conserva el país; su `bare` (sin verbo) exige que la frase EMPIECE con el tema.
+- **2.29.0 revisor cartográfico (A1) y modo clase (A3)**: `core/map_review.py` (puro: ΔE2000, simulación de daltonismo
+  Machado 2009, `palette_problems`, `ramp_problems`, `looks_like_field`/`pretty_name`, `guess_sources` por carpeta de
+  descarga, `overlapping_pairs`, `report(lang)` ya traducido). `tools/review_tools.py`: `review_map` (read) y `fix_map`
+  (edit, `scope` todo|layout|colores; agrega elementos con las herramientas de layout, Okabe-Ito, YlGnBu, PreventOverlap,
+  nombres de leyenda con setAutoUpdateModel(False); todo en UN deshacer). No cambia el SRC (el mapa del layout se
+  quedaría en blanco): sólo lo sugiere. `core/teach.py` (`TEACH` herramienta → por qué + pasos a mano con menús en
+  español; `{campos}` se traducen con tr ANTES de rellenar; `LAST`/`remember`, `LANG`), `tools/teach_tools.py`
+  (`set_class_mode`, `explain_last_steps`), ajuste `class_mode` (casilla en Configuración), `chat_view.add_lesson`,
+  `chat_dock._class_explain/_class_guide`. Reglas `providers/review_rules.py` y `teach_rules.py` en el nivel «general»
+  de `priority.py` (choque aceptado revisor > resto_flujos: «revisa el proyecto» sigue en analyze_project). Pruebas
+  `pruebas/revisor_ml.py` (92) y 23 frases nuevas en `prioridades_ml.py`. Batería real: 5 casos nuevos (25).
+  Plantilla `t_review` (course_review) para v7. `scripts/tr_curso_24.py`.
+- **2.29.1**: `create_layout` usa `zoomToExtent` (con `setExtent` el mapa medía 257.6 mm en una hoja de 215.9);
+  `review_tools._fit_page` mete en la hoja lo que se sale; `guess_sources` ignora el índice del SGM (crédito repetido).
+  Batería real 25/25 en su QGIS con 2.29.0.
+- **2.30.0 Marco Geoestadístico (B1) y CEM (B2)**: `core/marco.py` (Python puro; `STATES` 32 con sinónimos, `states_in`/
+  `levels_in`; `latest()` busca «Marco Geoestadístico <año>» de año+1 a año−3 + «relacionados» de la ficha, ordena por año del
+  título y fecha de publicación, salta agropecuario/cartas/DENUE y exige `multiarchivos` con ≥30 estados; hoy gana
+  «Encuesta Intercensal 2025» (794551196649, sep-2026) sobre «MG 2025»; ZIP por estado `<upc>/<CVE>_<nombre>.zip` y
+  `mg_integrado_*.zip` (00ent/00mun/00a/00l/00lpr, 248 MB); carpeta `INEGI_Marco_Geoestadistico/<MG_…>/<CVE>_<Estado>`;
+  `_fetch` con reanudación por rangos). `tools/marco_tools.py`: download_marco_geo(states, levels, load) — capas «Municipios
+  de Tamaulipas» sueltas arriba, sin relleno, SRC forzado a EPSG:6372 (el .prj de INEGI no lo reconoce QGIS) —,
+  list_marco_downloads. `core/cem.py` + `tools/cem_tools.py`: el CEM 4.0 (794551151600, 15 m) es UN TIF de 7.6 GB
+  COMPRIMIDO (deflate) dentro de un ZIP de 9.56 GB: no se puede leer por partes (`remote_source` lo detecta leyendo el
+  índice del ZIP por rangos); se baja una vez a `INEGI_CEM/CEM_4/` (`.part` reanudable), se descomprime en `nacional/` y
+  `download_cem(codes|area|state)` recorta con gdalwarp EN OTRO PROCESO (EPSG:6372, -tr 15 -tap, margen 300 m;
+  rectángulo de la carta del GPKG del índice 1:50k leído con sqlite3; estado = extensión de su `ent` del Marco) a
+  `recortes/CEM_<nombre>.tif` con LEEME, cargado con sombreado multidireccional. Reglas `providers/mexico_rules.py`
+  (`cem_intent`, `marco_intent`, `to_spanish_phrase`) en el nivel «fuentes» después de «paises»; choque aceptado
+  cem > inegi_descargar. NUNCA usar GDAL /vsizip//vsicurl/ sobre el ZIP del CEM desde QGIS: congeló y cerró QGIS (15-dic).
+  Pruebas `pruebas/mexico_t.py` (46) y 34 frases en `prioridades_ml.py` (171). Batería real +5 (30). Plantilla `t_mexico`
+  (course_mexico). v7: cuaderno listo (incremental desde v6-lora, `--new course_palette,course_review,course_countries,course_mexico,course_inegi,course_sgm,course_smn --replay 2.0 --min-per-template 12`: 1390 nuevos + 2910 de repaso de 90 plantillas). Su conexión: ~1.8 MB/s (Colima 30 MB en 15 s; CEM nacional ≈ 90 min).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
-- Modelo publicado: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
+- Modelo publicado: **v7** (16-dic-2026; `owen-1.7b-v7-Q4_K_M.gguf`, release `modelo-v7`, SHA-256 `6e917633…070526`,
+  verificado al bajarlo de GitHub; catálogo 7, PR #8 de owen-modelos unido). Incremental desde el LoRA de v6 (replay 2.0,
+  mín. 12 por plantilla): herramientas 86→89.3 %, argumentos 77.3→82 %; olvido: lo anterior 78→79.7, lo nuevo 76.9→83.5,
+  no bajó ninguna categoría (sólo two_layer, n=1). Drive `owen-entrenamiento-v7` (su `owen-1.7b-v7-lora` = punto de partida de v8).
+- Modelo anterior: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
   verificado al descargarlo de GitHub; catálogo v6). Autoexamen v5→v6: herramientas 78.7→90.7 %, argumentos 66.7→78.7 %;
   olvido: lo anterior 69.8→76, lo nuevo 61.1→83.3; sólo bajó course_plugin_option (n=3, 2→1). Carpeta de Drive
   `owen-entrenamiento-v6` (ahí está `owen-1.7b-v6-lora`, el punto de partida de la v7). v5 anterior: `d0d6ef85…aa116`.
