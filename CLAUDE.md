@@ -211,7 +211,11 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
-- Modelo publicado: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
+- Modelo publicado: **v7** (16-dic-2026; `owen-1.7b-v7-Q4_K_M.gguf`, release `modelo-v7`, SHA-256 `6e917633…070526`,
+  verificado al bajarlo de GitHub; catálogo 7, PR #8 de owen-modelos unido). Incremental desde el LoRA de v6 (replay 2.0,
+  mín. 12 por plantilla): herramientas 86→89.3 %, argumentos 77.3→82 %; olvido: lo anterior 78→79.7, lo nuevo 76.9→83.5,
+  no bajó ninguna categoría (sólo two_layer, n=1). Drive `owen-entrenamiento-v7` (su `owen-1.7b-v7-lora` = punto de partida de v8).
+- Modelo anterior: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
   verificado al descargarlo de GitHub; catálogo v6). Autoexamen v5→v6: herramientas 78.7→90.7 %, argumentos 66.7→78.7 %;
   olvido: lo anterior 69.8→76, lo nuevo 61.1→83.3; sólo bajó course_plugin_option (n=3, 2→1). Carpeta de Drive
   `owen-entrenamiento-v6` (ahí está `owen-1.7b-v6-lora`, el punto de partida de la v7). v5 anterior: `d0d6ef85…aa116`.
