@@ -187,6 +187,18 @@ TEACH = {
                       "Modificar cuadrícula: intervalo y Dibujar coordenadas."]),
     "export_layout": ("Exporté el layout a {format}.", ["En el diseñador: menú Composición › Exportar como PDF (o "
                                                         "imagen)."]),
+    "create_normed_layout": (
+        "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
+        "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "
+        "fecha). Así el mapa se puede leer, medir y citar.",
+        ["Proyecto › Nuevo diseño de impresión; Diseño › Configuración de página para el tamaño de hoja.",
+         "Añadir elemento › Añadir mapa (deja espacio a la derecha para el bloque marginal) y en Propiedades del "
+         "elemento pon el SRC en UTM y una escala redonda (1:50 000).",
+         "Cuadrículas › +: una en UTM (metros) con líneas y otra en EPSG:4326 sólo con marco y coordenadas en grados "
+         "y minutos.",
+         "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
+         "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
+         "créditos: proyección, datum, fuente, autor y fecha."]),
     "review_map": ("Revisé el mapa como en una revisión de cartografía: título, escala, norte, leyenda, fuente, SRC, "
                    "colores y etiquetas.", []),
     "fix_map": ("Corregí lo que el revisor cartográfico podía arreglar solo; lo demás quedó en la lista.",

@@ -26,6 +26,7 @@ LEVELS = {
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
@@ -76,6 +77,7 @@ TRANSLATORS = [
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("norma", "layout_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),

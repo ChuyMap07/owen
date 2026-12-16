@@ -47,6 +47,7 @@ CASES = [
     ("Consulta", "es", "¿cuántos elementos tiene la capa {capa:Curvas}?", "inspect_layer", "inegi"),
     ("Vista", "es", "haz zoom a la capa {capa:Contactos}", "zoom_to_layer", "sgm"),
     ("Layout", "es", "crea un layout carta horizontal con título, leyenda, escala y norte", "create_layout", ""),
+    ("Layout", "es", "haz un mapa con norma con mapa de ubicación", "create_normed_layout", ""),
     ("Revisor", "es", "revisa mi mapa", "review_map", ""),
     ("Revisor", "en", "add what is missing to my layout", "fix_map", ""),
     ("Clase", "es", "activa el modo clase", "set_class_mode", ""),

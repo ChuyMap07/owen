@@ -7024,6 +7024,85 @@
   "params": []
  },
  {
+  "name": "create_normed_layout",
+  "description": "Layout con norma cartográfica (tipo INEGI) en un paso: marco, mapa con cuadrícula UTM y coordenadas geográficas en el borde, y bloque marginal con título, mapa de ubicación, simbología, escala gráfica y numérica (redondeada, p. ej. 1:50 000), norte y créditos (proyección, datum, fuente tomada de los datos, autor y fecha). Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título del mapa (si no, el del proyecto o la capa principal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa cuya extensión se muestra (si no, la vista actual)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "tamaño de hoja",
+    "required": false,
+    "default": "carta",
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal (si no, según la forma del área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "escala, p. ej. 50000 (si no, la escala redonda en que cabe el área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró (sale en los créditos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos (si no, se deduce de las capas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo (p. ej. el municipio o la práctica)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inset",
+    "type": "boolean",
+    "description": "incluir el mapa de ubicación",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_data",
   "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
   "risk": "read",

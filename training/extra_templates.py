@@ -2219,6 +2219,59 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", msg)
         return conv
 
+    def t_normed(rng):
+        """Plantilla de mapa con norma (create_normed_layout), en es/en/pt/fr. Plan desde las reglas del
+        complemento (título, capa, escala, hoja y autor de la frase)."""
+        from course_templates import _pick_lang
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.sample(["municipios", "rios", "estados", "localidades", "carreteras", "usv"],
+                                             rng.randint(2, 4)))
+        conv = Conv(proj, "course_norm", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        layer = rng.choice(proj.layers).name if proj.layers else "municipios"
+        title = rng.choice(["Municipios de Colima", "Hidrografía de la cuenca", "Práctica 3: pendientes",
+                            "Localidades de Tamaulipas", "Uso de suelo"])
+        scale = rng.choice([20000, 50000, 100000, 250000])
+        T = {"es": ["haz un mapa con norma", "crea un layout tipo INEGI", "arma la plantilla con norma cartográfica",
+                    "quiero un mapa con mapa de ubicación y cuadrícula UTM",
+                    "haz un layout con norma de la capa %s" % layer,
+                    "crea un mapa con norma titulado «%s»" % title,
+                    "haz el layout normado escala 1:%d" % scale,
+                    "arma un mapa tipo INEGI en doble carta vertical elaborado por Jesús Mora",
+                    "mapa con norma sin mapa de ubicación"],
+             "en": ["make an INEGI-style map layout", "create a standard map layout with a locator map",
+                    "make a map with an inset map titled \"%s\"" % title],
+             "pt": ["faça um layout normatizado com mapa de localização", "crie um mapa no padrão do INEGI"],
+             "fr": ["fais une mise en page normalisée avec carte de situation",
+                    "crée une carte aux normes cartographiques"]}[lang]
+        text = rng.choice(T)
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] != "create_normed_layout":
+            return None
+        step = r[1]["steps"][0]
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        act(conv, ("Armo el mapa con norma cartográfica: marco, cuadrícula UTM, mapa de ubicación, simbología, "
+                   "escalas, norte y créditos.", "Building the map to cartographic standard: neatline, UTM grid, "
+                   "location map, legend, scales, north arrow and credits.", "Monto o mapa com norma cartográfica.",
+                   "Je monte la carte selon les normes cartographiques.")[L],
+            [{"tool": step["tool"], "args": step["args"]}])
+        name = step["args"].get("title") or "Mapa de %s" % layer
+        msg = ("Creé el layout con norma '%s' (carta horizontal, escala 1:%s) con marco, cuadrícula UTM cada 5 000 m, "
+               "coordenadas geográficas, mapa de ubicación, título, simbología, escala gráfica y numérica, norte y "
+               "créditos.") % (name, "{:,}".format(step["args"].get("scale") or 50000).replace(",", " "))
+        conv.results((step["tool"], True, {"message": msg}))
+        conv.assistant("answer", msg if L == 0 else (
+            "I created the standard layout '%s' with UTM grid, location map, legend, scales, north arrow and credits."
+            % name, "Criei o layout normatizado '%s' com grade UTM, mapa de localização, legenda, escalas, norte e "
+            "créditos." % name, "J'ai créé la mise en page normalisée '%s' avec quadrillage UTM, carte de situation, "
+            "légende, échelles, nord et crédits." % name)[L - 1])
+        return conv
+
     def t_sgm_layers(rng):
         """Cargar capas de cartas del SGM ya vectorizadas (load_sgm_layers): contactos, estructuras o fondo, de una
         clave, de la más reciente o de todas. Plan desde las reglas del complemento."""
@@ -2462,6 +2515,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES
