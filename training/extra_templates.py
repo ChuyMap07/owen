@@ -2601,6 +2601,60 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", msg)
         return conv
 
+    def t_conabio(rng):
+        """Capas de CONABIO (ANP, regiones prioritarias, ecorregiones, AICAS, Ramsar) por carta, estado, área o todo el
+        país. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import conabio as CB
+        from owen.core import marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["cuenca"], ["municipios"]]))
+        conv = Conv(proj, "course_conabio", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(M.STATES)[2]
+        c = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E13B35", "F14-6", "E13-3", "G14-2", "F13-9"])
+        t = rng.choice(["las áreas naturales protegidas", "las ANP", "las regiones terrestres prioritarias",
+                        "las regiones hidrológicas prioritarias", "las ecorregiones", "los sitios Ramsar", "las AICAS",
+                        "las ANP estatales", "los parques nacionales", "las regiones marinas prioritarias",
+                        "las ANP y las regiones terrestres prioritarias"])
+        T = {"es": ["descarga %(t)s de %(e)s", "%(t)s de la carta %(c)s", "baja %(t)s de la %(c)s", "dame %(t)s de la cuenca",
+                    "quiero %(t)s de todo el país", "%(t)s de México", "¿qué capas de CONABIO tengo descargadas?",
+                    "descarga de CONABIO %(t)s de %(e)s"],
+             "en": ["download the protected areas of %(e)s", "ramsar sites of chart %(c)s", "ecoregions of %(e)s"],
+             "pt": ["baixe as áreas naturais protegidas de %(e)s", "áreas protegidas da carta %(c)s"],
+             "fr": ["télécharge les aires protégées de %(e)s", "sites ramsar de la carte %(c)s"]}[lang]
+        text = rng.choice(T) % {"c": c, "e": e, "t": t}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_conabio", "list_conabio_downloads"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "list_conabio_downloads":
+            act(conv, ("Reviso las capas de CONABIO descargadas.", "Checking the downloaded CONABIO layers.",
+                       "Verifico as camadas da CONABIO baixadas.", "Je vérifie les couches de la CONABIO téléchargées.")[L],
+                [step])
+            msg = "Capas de CONABIO:\n- **Áreas naturales protegidas federales** de %s\n- **Sitios Ramsar** de %s" % (e, c)
+            conv.results((tool, True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        say = ("Descargo esas capas de CONABIO para la zona.", "Downloading those CONABIO layers for the area.",
+               "Baixo essas camadas da CONABIO para a área.", "Je télécharge ces couches de la CONABIO pour la zone.")[L]
+        where = " ".join(a.get("codes") or []) or a.get("state") or "Cuenca"
+        lines = ["Capas de CONABIO para %s:" % where]
+        for k in a["themes"]:
+            lines.append("- %s: %d." % (CB.THEME[k]["name"], rng.randint(1, 40)))
+        msg = "\n".join(lines + ["Fuente: geoportal de CONABIO (http://geoportal.conabio.gob.mx/)."])
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
     def t_countries(rng):
         """Cartografía de otros países por hoja: descargar (y cargar) y cargar de la más reciente. Plan desde las
         reglas del complemento."""
@@ -2684,6 +2738,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

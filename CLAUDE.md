@@ -284,6 +284,18 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `providers/usv_rules.py` en «fuentes» antes de «cem» (choque aceptado uso_suelo > inegi_descargar; cede con cambios/clasificar/
   calcula/capa del proyecto/otros países). Pruebas `pruebas/usv_ml.py` (61), `pruebas/qgis_local/usv_t.py` (nacional falsa en Albers).
   Plantilla `t_landuse` (course_landuse). Batería real +1 (sólo la lista: la nacional pesa 600 MB). `scripts/tr_curso_29.py`.
+- **2.36.0 CONABIO**: geoportal WFS `http://geoportal.conabio.gob.mx/geoservices/wfs` (https NO responde; WFS 1.0.0 con bbox
+  lon,lat y `srsName=EPSG:4326`, `outputFormat=application/json`; 1.1.0 con bbox en grados devolvió 0). `core/conabio.py` (puro:
+  `THEMES` anp (ANP federales: capa por fecha «anpsep2026gw»; `latest_anp` prueba DescribeFeatureType de meses más nuevos que
+  `ANP_KNOWN`, caché 7 días `CONABIO/anp_version.json`), anp_estatal `anpest25gw`, rtp `rtp1mgw`, rhp `rhpri4mgw`, rmp `rmpm4mgw`,
+  ecorregiones `ecort08gw` (desecon1-4), aicas `aicas15gw`, ramsar `ramsar16gw`; `themes_in`, `feature_url`, `out_path`
+  `CONABIO/<tema>/<tema>_<zona>.gpkg`). `tools/conabio_tools.py`: `download_conabio(themes, codes|state|area, load)` (carta 1:50k
+  por `cem.chart_bbox`, 1:250k por `usv.sheet250_bbox`, estado = contorno del Marco (lo baja si falta) y se quedan ENTERAS las que lo
+  tocan, «México» = todo el país; GPKG EPSG:6372 con gdal.VectorTranslate en otro hilo; ANP por cat_manejo, ecorregiones
+  categorizadas), `list_conabio_downloads`. Ruta `download_data source=conabio` (sinónimos anp, areas_protegidas…). Reglas
+  `providers/conabio_rules.py` en «fuentes» después de uso_suelo (choque aceptado conabio > inegi_descargar; una capa del proyecto
+  con ese nombre gana salvo «descarga/baja»). Pruebas `pruebas/conabio_ml.py` (51), `pruebas/qgis_local/conabio_t.py` (geoportal
+  simulado). Plantilla `t_conabio` (course_conabio). Batería real +1. `scripts/tr_curso_30.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

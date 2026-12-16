@@ -67,6 +67,8 @@ LEVELS = {
         ("censo", "censo_rules:censo_intent", "datos del Censo (población, viviendas…) por municipio, localidad, "
                                               "AGEB o manzana de un estado"),
         ("uso_suelo", "usv_rules:usv_intent", "uso del suelo y vegetación 1:250 000 por carta, estado o área"),
+        ("conabio", "conabio_rules:conabio_intent", "ANP, regiones prioritarias, ecorregiones, AICAS y Ramsar de "
+                                                     "CONABIO por carta, estado, área o todo el país"),
         ("cem", "mexico_rules:cem_intent", "MDE del Continuo de Elevaciones Mexicano por carta, estado o área"),
         ("marco", "mexico_rules:marco_intent", "estados, municipios, localidades y AGEB del Marco Geoestadístico"),
         ("inegi_indice", "source_rules:index_intent", "índice de cartas 1:50 000 de INEGI"),
@@ -92,6 +94,7 @@ TRANSLATORS = [
     ("paises", "country_rules:to_spanish_phrase"),
     ("censo", "censo_rules:to_spanish_phrase"),
     ("uso_suelo", "usv_rules:to_spanish_phrase"),
+    ("conabio", "conabio_rules:to_spanish_phrase"),
     ("cem", "mexico_rules:to_spanish_phrase"),        # también traduce «marco» (mismo módulo)
 ]
 
@@ -111,6 +114,8 @@ OVERLAPS = {
                         "los datos del Censo unidos al Marco; «descarga los municipios de Oaxaca» sigue siendo el Marco",
     ("uso_suelo", "inegi_descargar"): "«descarga el uso de suelo de la carta F14B24»: con «uso de suelo» es la capa "
                                       "1:250 000 recortada a esa carta, no la carta topográfica",
+    ("conabio", "inegi_descargar"): "«descarga las áreas protegidas de la carta F14B24»: con un tema de CONABIO (ANP, "
+                                    "regiones prioritarias, Ramsar…) son esas capas en la zona de la carta",
     ("cem", "inegi_descargar"): "«descarga el MDE de la carta F14B24»: con MDE/CEM/relieve es el Continuo de "
                                 "Elevaciones recortado a esa carta, no la carta topográfica",
     ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "

@@ -16,7 +16,7 @@ from .i18n import tr
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
         "describe_algorithm", "search_help", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
-        "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads",
+        "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
         "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report"}
 
@@ -227,6 +227,14 @@ TEACH = {
         ["Capa › Añadir capa › Añadir capa vectorial: el SHP nacional de INEGI (conjunto_de_datos).",
          "Vectorial › Geoproceso › Cortar: capa de entrada el uso del suelo, capa de superposición tu área.",
          "Propiedades › Simbología › Categorizado por el campo de tipo de vegetación (Tip_Ecov) o de uso (Tipages)."]),
+    "download_conabio": (
+        "Pedí al geoportal de CONABIO (servicio WFS) sólo las entidades que caen en tu zona, las guardé como GPKG en "
+        "EPSG:6372 y las coloreé (las ANP federales por categoría de manejo).",
+        ["Capa › Añadir capa › Añadir capa WFS: nueva conexión con http://geoportal.conabio.gob.mx/geoservices/wfs.",
+         "Conectar, elige la capa (p. ej. la de ANP más reciente) y marca «Sólo solicitar entidades que se "
+         "superpongan con la extensión de la vista».",
+         "Clic derecho en la capa › Exportar › Guardar entidades como… GPKG en EPSG:6372.",
+         "Propiedades › Simbología › Categorizado por cat_manejo."]),
     "load_inegi_layers": ("Cargué capas de las cartas de INEGI que ya tenías descargadas.",
                           ["Capa › Añadir capa › Añadir capa vectorial (Ctrl+Shift+V) y elige el .shp de la carpeta "
                            "de la carta."]),
