@@ -321,6 +321,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - **Orden acordado con el usuario (13-dic-2026)**, el entrenamiento v6 ya terminó y se publicó:
   1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers` — HECHO en 2.25.1 (sueltas, como INEGI).
 - 2.37.1: listo para plugins.qgis.org (`scripts/revisar_publicacion.py`, `owen/.secrets.baseline`, guía `docs/PUBLICAR_QGIS.md`).
+- **2.38.0 Fuentes de datos y robustez**: `ui/sources_mexico.py` (`PAGES` marco/censo/cem/usv/conabio, `MexicoPages`: campos, `_args` con errores claros, descarga con `registry.execute` + progreso, Detener = `background.cancel_current`); `ui/sources_dialog.py`: INEGI = QTabWidget (Cartas, Marco, Censo, Relieve (CEM), Uso de suelo; pedido de Chuy: lo de INEGI se queda en INEGI), página CONABIO aparte con icono propio `resources/sources/conabio.svg` (no es su logo). `core/friendly.py` (`message(exc)` red/timeout/HTTP/archivo bloqueado/disco/memoria/ZIP dañado → texto claro; `polish` limpia «<urlopen error…>» de los ToolError y agrega «Lo que ya se bajó se queda guardado…»); `ToolRegistry.execute` lo usa. Batería real +14 «Variantes» (52). Pruebas `pruebas/qgis_local/fuentes_t.py`, `red_t.py` (12 herramientas sin red). `scripts/tr_curso_32.py`.
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 

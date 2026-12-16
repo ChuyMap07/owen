@@ -44,6 +44,8 @@ rm -f /tmp/allmsgs.txt
 /tmp/q44/bin/python pruebas/qgis_local/ter2_t.py   # terreno e hidrología
 /tmp/q44/bin/python pruebas/qgis_local/rs_t.py     # percepción remota y análisis (crea Landsat sintético)
 /tmp/q44/bin/python pruebas/qgis_local/wk_t.py     # vectorial, datos, cartografía, atlas, lotes
+/tmp/q44/bin/python pruebas/qgis_local/fuentes_t.py # Fuentes de datos: pestañas de INEGI y CONABIO (2.38.0)
+/tmp/q44/bin/python pruebas/qgis_local/red_t.py     # 12 descargas sin red: mensajes claros y rápidos (2.38.0)
 ```
 
 Cada script crea datos sintéticos en `/tmp` y ejecuta las herramientas. Imprime `OK nombre mensaje` o el error, y guarda los mensajes en `/tmp/allmsgs.txt`.

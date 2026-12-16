@@ -25,9 +25,10 @@ CARD_QSS = ("#%%s { border: 1px solid %s; border-radius: 12px; background-color:
             % (T["border_subtle"], T["bg_surface"]))
 DIALOG_QSS = _theme.dialog_qss(T, "OwenSourcesDialog")
 SOURCES = [
-    {"key": "inegi", "name": "INEGI", "tag": "Cartografía oficial"},
+    {"key": "inegi", "name": "INEGI", "tag": "Cartas, Marco, Censo, relieve y uso de suelo"},
     {"key": "smn", "name": "SMN · CONAGUA", "tag": "Estaciones climatológicas"},
     {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
+    {"key": "conabio", "name": "CONABIO", "tag": "Áreas protegidas y regiones prioritarias"},
     {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina"},
 ]
 
@@ -156,21 +157,45 @@ class SourcesDialog(QDialog):
         soon.setStyleSheet("color: %s; font-size: 11px;" % MUTED)
         sv.addWidget(soon)
         outer.addWidget(side)
+        from .sources_mexico import MexicoPages
+        self.mx = MexicoPages(self, CARD_QSS, MUTED, _head, _fit_summary, _md_html)
         self.pages = QStackedWidget()
         self.pages.addWidget(self._inegi_page())
         self.pages.addWidget(self._smn_page())
         self.pages.addWidget(self._sgm_page())
+        self.pages.addWidget(self.mx.page(self._mx_spec("conabio")))
         self.pages.addWidget(self._countries_page())
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
 
+    @staticmethod
+    def _mx_spec(key):
+        from .sources_mexico import PAGES
+        return next(p for p in PAGES if p["key"] == key)
+
     def _inegi_page(self):
+        """INEGI: encabezado y una pestaña por conjunto de datos (cartas, Marco, Censo, CEM, uso de suelo)."""
+        from qgis.PyQt.QtWidgets import QTabWidget
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(22, 18, 22, 16)
-        lay.setSpacing(12)
+        lay.setContentsMargins(22, 18, 22, 4)
+        lay.setSpacing(8)
         lay.addLayout(_head("inegi", "INEGI", tr("Instituto Nacional de Estadística y Geografía")))
+        self.inegi_tabs = QTabWidget()
+        self.inegi_tabs.setDocumentMode(True)
+        self.inegi_tabs.addTab(self._inegi_charts(), tr("Cartas"))
+        for key in ("marco", "censo", "cem", "usv"):
+            spec = self._mx_spec(key)
+            self.inegi_tabs.addTab(self.mx.page(spec, head=False), tr(spec["tab"]))
+        lay.addWidget(self.inegi_tabs, 1)
+        return page
+
+    def _inegi_charts(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 10, 0, 12)
+        lay.setSpacing(12)
 
         card = QFrame()
         card.setObjectName("owenSrcCard")
