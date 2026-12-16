@@ -213,10 +213,10 @@ def pyramid_summary(rows):
     next_ = rows[1][1] + rows[1][2]
     peak = max(range(len(rows)), key=lambda i: rows[i][1] + rows[i][2])
     if base < next_ or peak > 1:
-        shape = ("base que se angosta: nacen menos niños que hace unos años (transición demográfica avanzada); "
-                 "el grupo más numeroso es el de %s años" % age_label(rows[peak][0]))
+        shape = ("Forma: base que se angosta: nacen menos niños que hace unos años (transición demográfica avanzada); "
+                 "el grupo más numeroso es el de %s años." % age_label(rows[peak][0]))
     else:
-        shape = "base ancha: población joven, con más nacimientos que en los grupos siguientes"
+        shape = "Forma: base ancha: población joven, con más nacimientos que en los grupos siguientes."
     return {
         "total": total, "men": men, "women": women,
         "pct_young": pct(young, total, 1), "pct_work": pct(work, total, 1), "pct_old": pct(old, total, 1),

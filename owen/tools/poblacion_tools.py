@@ -360,7 +360,7 @@ def register(qtools):
                                                                                  info["pct_old"]),
                      "- %s hombres por cada 100 mujeres; razón de dependencia: %s." % (info["ratio"],
                                                                                        info["dependency"]),
-                     "- Forma: %s." % info["shape"],
+                     "- " + info["shape"],
                      "", "Imagen: %s" % path, "Fuente: %s." % P.SOURCE]
             return {"message": "\n".join(lines), "image": path, "files": [path], "seconds": round(time.time() - t0, 1)}
         out = os.path.join(folder, "%s_%s.gpkg" % (key, lv))
@@ -419,19 +419,18 @@ def register(qtools):
         fmt = (lambda r: "%s (%s%s)" % (r["NOMBRE"] + (", " + r["ENTIDAD"] if r.get("ENTIDAD") else ""),
                                         "{:,}".format(round(r[field], 2)) if unit else "{:,}".format(round(r[field])),
                                         " %" if unit else ""))
-        lines = ["Mapa listo: «%s» (%s)." % (title, {"estados": "por estado", "municipios": "por municipio",
-                                                     "localidades": "por localidad"}[lv]),
-                 P.legend_note(key, lv)]
+        lines = [{"estados": "Mapa listo: «%s» (por estado).", "municipios": "Mapa listo: «%s» (por municipio).",
+                  "localidades": "Mapa listo: «%s» (por localidad)."}[lv] % title, P.legend_note(key, lv)]
         if ranked:
             lines.append("Más alto: %s." % "; ".join(fmt(r) for r in ranked[:3]))
             lines.append("Más bajo: %s." % "; ".join(fmt(r) for r in ranked[-3:][::-1]))
         if key == "crecimiento" and center:
-            lines.append("Promedio nacional: %.2f %% anual." % center)
+            lines.append("Promedio nacional: %s %% anual." % ("%.2f" % center))
         if key == "migracion" and not ranked:
             lines.append("La tabla no trae el saldo migratorio.")
         if key == "urbana" and nat.get("POB_URB") and nat.get("POBTOT"):
-            lines.append("En México, %.1f %% de la población vive en localidades urbanas." % (
-                100.0 * nat["POB_URB"] / nat["POBTOT"]))
+            lines.append("En México, %s %% de la población vive en localidades urbanas." % (
+                "%.1f" % (100.0 * nat["POB_URB"] / nat["POBTOT"])))
         lines.append("Archivo: %s" % out)
         lines.append("Fuente: %s." % (P.SOURCE_2010 if key == "crecimiento" else
                                       P.SOURCE_MIG if key == "migracion" else P.SOURCE))

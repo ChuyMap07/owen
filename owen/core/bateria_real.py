@@ -58,6 +58,12 @@ CASES = [
     ("Variantes", "es", "dame las regiones terrestres prioritarias de {marco}", "download_conabio", "marco"),
     ("Variantes", "es", "ponme las areas naturales protejidas de {marco}", "download_conabio", "marco"),
     ("Variantes", "en", "what land use do I have downloaded?", "list_land_use_downloads", ""),
+    # Mapas de población de México (2.39.0): datos dentro del complemento, sin Internet
+    ("Población MX", "es", "Población absoluta y relativa, 2020 (escala: estatal)", "make_population_map", ""),
+    ("Población MX", "es", "Pirámide de población, 2020 (pirámide nacional)", "make_population_map", ""),
+    ("Población MX", "es", "mapa de hablantes de lengua indígena por municipio", "make_population_map", ""),
+    ("Población MX", "es", "saldo neto migratorio por estado", "make_population_map", ""),
+    ("Población MX", "en", "population pyramid of Jalisco", "make_population_map", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),

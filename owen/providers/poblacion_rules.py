@@ -63,9 +63,11 @@ def population_intent(text, n, context=None):
     if level and level != poblacion.TOPICS[topic]["level"]:
         args["level"] = level
     lv = level or poblacion.TOPICS[topic]["level"]
-    per = {"estados": "por estado", "municipios": "por municipio", "localidades": "por localidad"}[lv]
-    return "plan", {"message": "Hago el mapa «%s» de México, %s, con el Censo de INEGI." % (
-        poblacion.title_for(topic), per), "steps": [{"tool": "make_population_map", "args": args}]}
+    msg = {"estados": "Hago el mapa «%s» de México por estado con el Censo de INEGI.",
+           "municipios": "Hago el mapa «%s» de México por municipio con el Censo de INEGI.",
+           "localidades": "Hago el mapa «%s» de México por localidad con el Censo de INEGI."}[lv]
+    return "plan", {"message": msg % poblacion.title_for(topic),
+                    "steps": [{"tool": "make_population_map", "args": args}]}
 
 
 _ES = {"poblacion": "mapa de poblacion absoluta y relativa de mexico", "crecimiento": "mapa del crecimiento de la "
