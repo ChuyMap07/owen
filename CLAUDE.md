@@ -296,6 +296,14 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `providers/conabio_rules.py` en «fuentes» después de uso_suelo (choque aceptado conabio > inegi_descargar; una capa del proyecto
   con ese nombre gana salvo «descarga/baja»). Pruebas `pruebas/conabio_ml.py` (51), `pruebas/qgis_local/conabio_t.py` (geoportal
   simulado). Plantilla `t_conabio` (course_conabio). Batería real +1. `scripts/tr_curso_30.py`.
+- **2.37.0 aviso «Actualiza el complemento» (C3)**: `core/plugin_update.py` (puro: `version()` de metadata.txt, `older`,
+  `required(catalog, model_id)` = mayor `min_plugin` del catálogo o de la entrada del modelo, `catalog_notice`, `looks_new` =
+  nombre con forma de herramienta y sin parecido ≥0.84 a una conocida, `unknown_tool_notice`). `schema.UnknownToolError`
+  (subclase de ParseError con `.name`); `Agent.plugin_version`/`min_plugin` (los pone chat_dock con `settings.min_plugin()`):
+  herramienta nueva + complemento más viejo que `min_plugin` → ERROR con el aviso al primer intento; sin `min_plugin` → reintenta
+  y al final avisa. `plugin._check_plugin_version` (barra de mensajes, una vez por sesión, al revisar el catálogo).
+  `make_catalog_entry.py --min-plugin` (por omisión la versión de metadata.txt): PONERLO al publicar v8. RouteError sugiere
+  actualizar. Pruebas `pruebas/actualizar_ml.py` (26). `scripts/tr_curso_31.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

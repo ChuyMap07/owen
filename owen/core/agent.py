@@ -14,7 +14,7 @@ import re
 
 from .guards import check_steps
 from .prompts import build_system_prompt
-from .schema import ParseError, parse_response
+from .schema import ParseError, UnknownToolError, parse_response
 
 AUTO = "auto"          # ejecutar pasos sin confirmación (lectura / vista)
 CONFIRM = "confirm"    # mostrar plan y pedir confirmación
@@ -103,6 +103,8 @@ class Agent:
         self._retries = 0
         self.tool_api = 1     # 1 = herramientas de siempre; 2 = generales (core/toolset.py)
         self.expand = None    # función(tool, args) -> [(tool, args)]: generales y recetas → pasos de siempre
+        self.plugin_version = ""   # versión del complemento (aviso «actualiza el complemento», core/plugin_update.py)
+        self.min_plugin = ""       # la versión mínima que pide el catálogo para el modelo
 
     # -- ciclo de turno ---------------------------------------------------
     def reset(self):
@@ -193,6 +195,9 @@ class Agent:
             resp = parse_response(text, self.tool_names)
         except ParseError as exc:
             self._retries += 1
+            notice = self._update_notice(exc)
+            if notice and (self._retries > self.max_retries or self._plugin_too_old()):
+                return Decision(ERROR, notice)
             if self._retries > self.max_retries:
                 return Decision(ERROR, "El modelo no produjo una respuesta válida (%s). "
                                        "Intenta reformular la petición." % exc)
@@ -233,6 +238,19 @@ class Agent:
                                    "Divide la tarea en partes más pequeñas." % self.max_iterations)
         needs_confirm = any(self.risk_of(s.tool) not in self.auto_risks for s in resp.steps)
         return Decision(CONFIRM if needs_confirm else AUTO, resp.message, resp.steps)
+
+    def _plugin_too_old(self):
+        from . import plugin_update
+        return plugin_update.older(self.plugin_version, self.min_plugin)
+
+    def _update_notice(self, exc):
+        """«Actualiza el complemento» si el modelo pidió una herramienta real que esta versión no tiene."""
+        if not isinstance(exc, UnknownToolError):
+            return ""
+        from . import plugin_update
+        if not plugin_update.looks_new(exc.name, self.tool_names):
+            return ""
+        return plugin_update.unknown_tool_notice(exc.name, self.plugin_version, self.min_plugin)
 
     def _turn_results(self):
         """Resultados de herramientas de este turno: [(ok, herramienta, error)]."""

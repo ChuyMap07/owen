@@ -314,6 +314,9 @@ class ChatDock(QDockWidget):
                            auto_risks=("read", "view", "code"))   # el código delicado pide confirmación aparte
         from ..core import toolset
         self.agent.tool_api = settings.tool_api()
+        from ..core import plugin_update
+        self.agent.plugin_version = plugin_update.version()
+        self.agent.min_plugin = settings.min_plugin()
         # Herramientas generales y recetas → los pasos de siempre, antes de revisar y confirmar el plan.
         self.agent.expand = lambda tool, args: toolset.expand(tool, args, reg)
         self.provider = settings.make_provider()

@@ -114,5 +114,7 @@ datos, estilos, layouts) y `course_recipes`, lo único totalmente nuevo. Los cas
 Al publicarla: `make_catalog_entry.py … --tool-api 2` agrega `"tool_api": 2` a su entrada del catálogo; con eso Owen
 le muestra las herramientas generales. Sin ese dato (v7) todo sigue como antes. El autoexamen cuenta igual la forma
 vieja y la general (`scoring.canonical`).
+También agrega `"min_plugin"` (la versión de `owen/metadata.txt`, o `--min-plugin X`): con un complemento más
+viejo, Owen avisa «Actualiza el complemento» en vez de fallar con herramientas que no tiene.
 
 Pruebas: `python3 pruebas/generales_t.py` (rutas, ida y vuelta viejo↔general, recetas, prompt de v7 sin cambios).

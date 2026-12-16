@@ -338,7 +338,8 @@ def route(general, args):
     elif value is None:
         raise RouteError("Falta '%s' en '%s': %s." % (sel, general, ", ".join(spec["routes"])))
     elif value not in spec["routes"]:
-        raise RouteError("'%s' no es un valor de '%s' en '%s'. Usa: %s."
+        raise RouteError("'%s' no es un valor de '%s' en '%s'. Usa: %s. Si el modelo lo conoce y esta versión no, "
+                         "hay que actualizar el complemento."
                          % (value, sel, general, ", ".join(spec["routes"])))
     else:
         values = [value]

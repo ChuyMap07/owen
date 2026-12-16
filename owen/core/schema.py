@@ -51,6 +51,14 @@ class ParseError(Exception):
     pass
 
 
+class UnknownToolError(ParseError):
+    """El modelo pidió una herramienta que esta versión de Owen no tiene (ver core/plugin_update.py)."""
+
+    def __init__(self, message, name):
+        super().__init__(message)
+        self.name = name
+
+
 class Step:
     def __init__(self, tool, args):
         self.tool = tool
@@ -131,8 +139,8 @@ def parse_response(text, known_tools=None):
                 raise ParseError("Cada paso necesita 'tool' (texto) y 'args' (objeto).")
             name = raw["tool"].strip()
             if known_tools is not None and name not in known_tools:
-                raise ParseError("Herramienta desconocida '%s'. Disponibles: %s"
-                                 % (name, ", ".join(sorted(known_tools))))
+                raise UnknownToolError("Herramienta desconocida '%s'. Disponibles: %s"
+                                       % (name, ", ".join(sorted(known_tools))), name)
             args = raw.get("args") or {}
             if not isinstance(args, dict):
                 raise ParseError("'args' de '%s' debe ser un objeto." % name)

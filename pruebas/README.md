@@ -28,6 +28,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/censo_ml.py` | Censo de INEGI (B3) sin QGIS: variables, niveles, CVEGEO, lectura del ZIP, porcentajes y reglas es/en/pt/fr. | 69/69 (2.34.0) |
 | `python3 pruebas/usv_ml.py` | Uso del suelo y vegetación (2.35.0) sin QGIS: series, cartas 1:250 000, campos USV/GRUPO y reglas es/en/pt/fr. | 61/61 (2.35.0) |
 | `python3 pruebas/conabio_ml.py` | CONABIO (2.36.0) sin QGIS ni red: temas, versión más nueva de las ANP, URL del WFS, carpetas y reglas es/en/pt/fr. | 51/51 (2.36.0) |
+| `python3 pruebas/actualizar_ml.py` | Aviso «Actualiza el complemento» (2.37.0): versiones, `min_plugin` del catálogo, herramienta nueva vs. error de dedo, agente y traducciones. | 26/26 (2.37.0) |
 | `python3 pruebas/revisor_ml.py` | Revisor cartográfico y modo clase sin QGIS: ΔE2000 y daltonismo, nombres de leyenda, fuentes por carpeta, informe, guía a mano y reglas en es/en/pt/fr. | 92/92 (2.29.0) |
 
 `bateria.py` trae el contexto de proyecto simulado (`CTX`), que incluye mde, ríos, cuenca, localidades, municipios, Landsat 2015/2023, uso de suelo y otras capas. Si añades ejercicios nuevos del curso, agrégalos a `B` con la herramienta esperada y vuelve a correr las baterías. Ninguna debe empeorar.
