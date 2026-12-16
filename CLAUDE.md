@@ -320,7 +320,8 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
 - **Orden acordado con el usuario (13-dic-2026)**, el entrenamiento v6 ya terminó y se publicó:
   1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers` — HECHO en 2.25.1 (sueltas, como INEGI).
-- Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
+- 2.37.1: listo para plugins.qgis.org (`scripts/revisar_publicacion.py`, `owen/.secrets.baseline`, guía `docs/PUBLICAR_QGIS.md`).
+- Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 
 ## Al terminar un cambio

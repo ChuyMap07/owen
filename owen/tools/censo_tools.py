@@ -320,7 +320,7 @@ def register(qtools):
                 errors.append("%s: el Marco descargado no trae %s." % (st["short"], lv))
                 continue
             use = [c for c in read_cols if c not in missing]
-            tag = hashlib.md5(",".join(use).encode()).hexdigest()[:6]
+            tag = hashlib.md5(",".join(use).encode(), usedforsecurity=False).hexdigest()[:6]
             out = os.path.join(folder, "censo_%s_%s.gpkg" % (lv, tag))
             background._notify(base + span * 0.7, "Uno el Censo al mapa de %s…" % st["short"])
             _release(out)          # una capa abierta de una vez anterior bloquea el archivo en Windows

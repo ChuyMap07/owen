@@ -327,7 +327,8 @@ def _get(url, opener=None, timeout=60, tries=3, cancelled=None, budget=None):
             deadline = time.time() + timeout * 2      # tope TOTAL: hay servidores que responden a cuentagotas
             if budget:
                 deadline = min(deadline, budget)
-            with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as r:
+            # req es una URL https de los servicios oficiales de COUNTRIES
+            with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as r:  # nosec B310
                 chunks = []
                 while True:
                     if cancelled and cancelled():
