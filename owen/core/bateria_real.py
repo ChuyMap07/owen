@@ -53,7 +53,7 @@ CASES = [
     ("Clase", "es", "¿cómo lo hago a mano?", "explain_last_steps", ""),
     ("Clase", "fr", "désactive le mode classe", "set_class_mode", ""),
     ("Recetas", "es", "¿qué recetas hay?", "list_recipes", ""),
-    ("Recetas", "es", "usa la receta mapa_base_carta con {inegi}", "load_inegi_layers", "inegi"),
+    ("Recetas", "es", "hazme el mapa base de la carta {inegi}", "load_inegi_layers", "inegi"),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
 ]

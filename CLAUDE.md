@@ -234,6 +234,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `extra_templates.act` pide describe_tools de la general), plantilla `t_recipes` (course_recipes, sólo API 2),
   `make_catalog_entry.py --tool-api 2`; ver training/README.md «v8». Pruebas `pruebas/generales_t.py` (293).
   `scripts/tr_curso_25.py`. Batería real +2 (recetas).
+  2.31.1 (Chuy: «nadie dice usa la receta»): `recipe_rules.natural_plan` al FINAL de «flujos» (`recetas_naturales`; choque
+  aceptado > especiales): pendientes/sombreado/mapa base + clave de INEGI, práctica para alumnos, curvas+sombreado de un MDE;
+  cede con TIN/IDW/resolución/CEM y la geología se queda en sgm_rules. Traducción en `natural_to_spanish`. Prioridades 187.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
