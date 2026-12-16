@@ -208,6 +208,15 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   cem > inegi_descargar. NUNCA usar GDAL /vsizip//vsicurl/ sobre el ZIP del CEM desde QGIS: congeló y cerró QGIS (15-dic).
   Pruebas `pruebas/mexico_t.py` (46) y 34 frases en `prioridades_ml.py` (171). Batería real +5 (30). Plantilla `t_mexico`
   (course_mexico). v7: cuaderno listo (incremental desde v6-lora, `--new course_palette,course_review,course_countries,course_mexico,course_inegi,course_sgm,course_smn --replay 2.0 --min-per-template 12`: 1390 nuevos + 2910 de repaso de 90 plantillas). Su conexión: ~1.8 MB/s (Colima 30 MB en 15 s; CEM nacional ≈ 90 min).
+- **2.30.1 conversación real del 15-dic** (fallos leídos del chat por MCP: `ChatDock.agent.messages`): `understand.fix_phrases`
+  («curas de nivel», «por mascaro»), `rules.with_recent_codes` («de las 2/ambas» = claves de la petición anterior; «ahora de la
+  G14D83» repite la última carga), `providers/selection_rules.py` en «general» (lo seleccionado → `extract_to_new_layer(only_selected)`,
+  recortar con lo seleccionado → `clip_layer(where=seleccion)`, temporales → herramienta nueva `make_layers_permanent` en
+  `layer_tools`: GPKG `capas_owen.gpkg` + GeoTIFF, `setDataSource` conserva nombre y estilo), `workflow_rules._narrow` (la capa con la
+  clave de la frase) y «mapa de sombras» encadena hillshade, `hybrid._last_ask` + `understand.answered_choice` (contestar «curvas de
+  nivel G14D83»/«la segunda» a «¿Con cuál capa…?» completa la petición anterior), `Agent._honest_answer` (no «Ejecuté…» tras PLAN
+  RECHAZADO; sin «script» tras «Parámetros desconocidos»), interpolate ignora break_lines = la misma capa. Pruebas
+  `pruebas/conversacion_ml.py` (27). `mexico_rules.marco_intent` cede con «complemento/plugin» (plugin_ml 11/11 otra vez).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

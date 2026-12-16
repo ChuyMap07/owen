@@ -581,8 +581,15 @@ def register(qtools):
         parts = [source(lyr, field, main_kind)]
         ext = QgsRectangle(lyr.extent())
         extra = ""
+        bl = None
         if break_lines:
-            bl = _vector(break_lines)
+            try:
+                bl = _vector(break_lines)
+            except ToolError:
+                bl = None          # «G14D83» no es una capa: se interpola sin líneas extra
+            if bl is not None and bl.id() == lyr.id():
+                bl = None          # la misma capa como líneas extra no aporta nada (y duplica las curvas)
+        if bl is not None:
             bf = break_field or _height_field(bl, field)
             kind = 1 if normalize(str(break_type or "")).startswith("estruct") else 2
             parts.append(source(bl, bf, kind))
