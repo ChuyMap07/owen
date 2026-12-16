@@ -2330,7 +2330,8 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         from owen.providers.translate_rules import to_spanish
         if toolset.DATASET_API < 2:       # el modelo v7 no conoce run_recipe
             return None
-        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["cuenca"], ["municipios", "rios"]]))
+        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["cuenca"], ["municipios", "rios"], ["mde"],
+                                              ["mde", "rios"]]))
         conv = Conv(proj, "course_recipes", rng)
         lang = _pick_lang(rng)
         conv.lang = lang
@@ -2338,16 +2339,25 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         g = rng.choice(["G14-C67", "G14-A61", "F14-D45", "E13-B89"])
         st = rng.choice(["28001", "28165", "16055", "14066", "19052"])
         t = rng.choice(["Cuenca del río Pánuco", "Práctica 3", "Uso de suelo de Colima", "Mapa de pendientes"])
-        T = {"es": ["¿qué recetas hay?", "lista las recetas", "¿cuáles son tus recetas?",
+        T = {"es": ["hazme un mapa de pendientes de la %(c)s", "saca las pendientes de la carta %(c)s",
+                    "mapa de pendientes de %(c)s", "calcula las pendientes de la %(c)s", "haz el mapa de sombras de la %(c)s",
+                    "relieve sombreado de la carta %(c)s", "mapa base de la carta %(c)s", "hazme un mapa base con la %(c)s",
+                    "prepara una práctica para mis alumnos", "arma una práctica de cartografía titulada %(t)s",
+                    "haz un layout completo para mis alumnos", "curvas de nivel y sombreado del mde cada 10 m",
+                    "¿qué recetas hay?", "lista las recetas", "¿cuáles son tus recetas?",
                     "usa la receta de pendientes con la carta %(c)s", "receta pendientes_carta %(c)s",
                     "haz la receta de sombreado de la carta %(c)s", "usa la receta mapa_base_carta con %(c)s",
                     "ejecuta la receta geologia_carta con la %(g)s", "usa la receta clima_estacion de la estación %(s)s",
                     "usa la receta practica_alumnos con título %(t)s", "usa la receta curvas_de_mde de la capa mde cada 10 m"],
-             "en": ["what recipes do you have?", "list the recipes", "use the slope recipe with chart %(c)s",
+             "en": ["make a slope map of chart %(c)s", "hillshade of chart %(c)s", "base map of chart %(c)s",
+                    "prepare a practice for my students", "what recipes do you have?", "list the recipes",
+                    "use the slope recipe with chart %(c)s",
                     "run the recipe sombreado_carta for %(c)s", "use the recipe clima_estacion for station %(s)s"],
-             "pt": ["quais receitas você tem?", "use a receita pendientes_carta com a carta %(c)s",
+             "pt": ["faça um mapa de declividade da carta %(c)s", "prepare uma prática para meus alunos",
+                    "quais receitas você tem?", "use a receita pendientes_carta com a carta %(c)s",
                     "use a receita mapa_base_carta com %(c)s"],
-             "fr": ["quelles recettes as-tu ?", "utilise la recette sombreado_carta pour %(c)s",
+             "fr": ["fais une carte des pentes de la carte %(c)s", "prépare un exercice pour mes élèves",
+                    "quelles recettes as-tu ?", "utilise la recette sombreado_carta pour %(c)s",
                     "utilise la recette pendientes_carta pour la carte %(c)s"]}[lang]
         text = rng.choice(T) % {"c": c, "g": g, "s": st, "t": t}
         ctx = proj.context()
@@ -2369,8 +2379,9 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                 "- %s: %s" % (x["name"], x["title"]) for x in cat))
             return conv
         rec = R.find(step["args"]["name"])
-        act(conv, ("Uso la receta «%s».", "Using the recipe «%s».", "Uso a receita «%s».",
-                   "J'utilise la recette «%s».")[L] % rec["title"], [step])
+        intro = r[1].get("message") if L == 0 else None
+        act(conv, intro or ("Uso la receta «%s».", "Using the recipe «%s».", "Uso a receita «%s».",
+                            "J'utilise la recette «%s».")[L] % rec["title"], [step])
         conv.results(("run_recipe", True, {"message": "\n".join("%s: listo" % s["tool"] for s in rec["steps"])}))
         conv.assistant("answer", ("Listo: hice la receta «%s» (%d pasos).", "Done: I ran the recipe «%s» (%d steps).",
                                   "Pronto: fiz a receita «%s» (%d passos).",

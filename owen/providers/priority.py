@@ -52,6 +52,8 @@ LEVELS = {
         ("cuenca", "workflow_rules:watershed_intent", "delimita la cuenca"),
         ("unir", "workflow_rules:join_intent", "une por atributos"),
         ("lugares", "workflow_rules:_geo_intent", "geocodificar, qué hay cerca"),
+        ("recetas_naturales", "recipe_rules:natural_plan", "mapa de pendientes / relieve sombreado / mapa base de una "
+                                                           "carta, práctica para alumnos (recetas sin decir «receta»)"),
         ("resto_flujos", "workflow_rules:_workflow_rest", "qué sigue, empaquetar, calidad, abrir algoritmos…"),
     ],
     # download_intent (source_rules.py). Lo más específico arriba: el clima usa datos del SMN, el SGM y otros
@@ -102,6 +104,9 @@ OVERLAPS = {
                                 "Elevaciones recortado a esa carta, no la carta topográfica",
     ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "
                                  "proyecto» sigue siendo analyze_project",
+    ("recetas_naturales", "especiales"): "«hazme un mapa de pendientes de la F14B24»: con la clave de una carta es la "
+                                         "receta completa (baja, interpola, clasifica), no preguntar por un DEM; «mapa base "
+                                         "de la carta F14B24» son las capas de la carta, no OpenStreetMap",
     ("recetas", "especiales"): "«usa la receta de pendientes con la carta F14B24»: con la palabra receta es la receta "
                                "completa (baja la carta, interpola y clasifica), no pedir un DEM",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
