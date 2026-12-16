@@ -113,7 +113,7 @@ _SAY = {"pendientes_carta": "Hago el mapa de pendientes de la %s: bajo la carta,
                            "(TIN) y lo sombreo.",
         "mapa_base_carta": "Armo el mapa base de la %s: bajo la carta y cargo curvas, ríos, cuerpos de agua, caminos, "
                            "vialidades y localidades.",
-        "practica_alumnos": "Preparo la práctica: un layout con mapa, título, leyenda, escala y norte, y lo reviso como en "
+        "practica_alumnos": "Preparo la práctica: un mapa con norma (cuadrícula UTM, ubicación, simbología, escalas, norte y créditos) y lo reviso como en "
                             "clase de cartografía.",
         "curvas_de_mde": "Hago curvas de nivel cada %g m y el relieve sombreado de «%s»."}
 

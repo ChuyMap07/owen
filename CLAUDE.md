@@ -247,6 +247,15 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   después de «clase»; extrae título, capa, escala, hoja, orientación, autor). Pruebas `pruebas/norma_ml.py` (60) y
   `pruebas/qgis_local/norma_t.py` (QGIS en el contenedor: el revisor lo aprueba). Plantilla `t_normed` (course_norm).
   Batería real +1. `scripts/tr_curso_26.py`.
+- **2.33.0 prácticas para alumnos (A4)**: `core/practice.py` (puro: `TOPICS` pendientes/relieve/cuenca/lectura (INEGI),
+  geologia (SGM), clima (SMN) con objetivo, conceptos, actividades con menús, preguntas; `topic_of`, `codes_for`, `data_steps`
+  = sólo bajar/cargar, `sheet`, `to_html`, rúbrica 100). `tools/practice_tools.py`: `write_practice_sheet(topic, codes, title,
+  author, course)` → `<descargas>/Practicas/<slug>/practica.html` + `.pdf` (QTextDocument + QPdfWriter, carta). Reglas
+  `providers/practice_rules.py` (nivel general «practica» después de «norma»; choques aceptados > recetas_naturales y
+  especiales; sin clave → ask_info; sin tema → la receta practica_alumnos, que ahora usa create_normed_layout + review_map).
+  Router categoría «practicas» (especial). Pruebas `pruebas/practica_ml.py` (49), `pruebas/qgis_local/practica_t.py`.
+  Plantilla `t_practice` (course_practice). Batería real +1 (escribe en Descargas/Practicas). `scripts/tr_curso_27.py`.
+  La hoja va en español (sus clases); los mensajes del chat sí se traducen.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

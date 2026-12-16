@@ -199,6 +199,9 @@ TEACH = {
          "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
          "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
          "créditos: proyección, datum, fuente, autor y fecha."]),
+    "write_practice_sheet": (
+        "Escribí la hoja de la práctica con objetivo, datos, actividades con los menús de QGIS, preguntas y rúbrica; "
+        "los datos ya quedaron cargados para que los alumnos hagan el análisis.", []),
     "review_map": ("Revisé el mapa como en una revisión de cartografía: título, escala, norte, leyenda, fuente, SRC, "
                    "colores y etiquetas.", []),
     "fix_map": ("Corregí lo que el revisor cartográfico podía arreglar solo; lo demás quedó en la lista.",

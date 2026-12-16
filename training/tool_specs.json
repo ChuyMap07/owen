@@ -7103,6 +7103,53 @@
   ]
  },
  {
+  "name": "write_practice_sheet",
+  "description": "Escribe la hoja de una práctica para alumnos (HTML y PDF listos para imprimir): objetivo, datos y su fuente, actividades con los menús de QGIS, preguntas, entregable (mapa con norma) y rúbrica. Temas: pendientes, relieve, cuenca, lectura, geologia, clima. Los datos se bajan y cargan ANTES con las herramientas de cada fuente; el análisis lo hacen los alumnos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "tema: pendientes, relieve, cuenca, lectura, geologia, clima",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves: cartas de INEGI (F14B24), del SGM (G14-C67) o estaciones del SMN",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título de la práctica",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "profesor(a)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "course",
+    "type": "string",
+    "description": "materia o grupo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_data",
   "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
   "risk": "read",

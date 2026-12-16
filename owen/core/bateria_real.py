@@ -48,6 +48,7 @@ CASES = [
     ("Vista", "es", "haz zoom a la capa {capa:Contactos}", "zoom_to_layer", "sgm"),
     ("Layout", "es", "crea un layout carta horizontal con título, leyenda, escala y norte", "create_layout", ""),
     ("Layout", "es", "haz un mapa con norma con mapa de ubicación", "create_normed_layout", ""),
+    ("Práctica", "es", "arma una práctica de pendientes con la carta {inegi}", "download_inegi_charts", "inegi"),
     ("Revisor", "es", "revisa mi mapa", "review_map", ""),
     ("Revisor", "en", "add what is missing to my layout", "fix_map", ""),
     ("Clase", "es", "activa el modo clase", "set_class_mode", ""),

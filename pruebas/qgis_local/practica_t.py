@@ -1,0 +1,64 @@
+import os, sys, json, traceback
+sys.path.insert(0,os.environ.get("OWEN_PLUGINS","/tmp/qt44/plugins"))
+from qgis.core import *
+from qgis.gui import QgsMapCanvas, QgsMessageBar, QgsLayerTreeView, QgsLayerTreeMapCanvasBridge
+app=QgsApplication([],True); app.initQgis()
+from processing.core.Processing import Processing; Processing.initialize()
+from qgis.PyQt.QtWidgets import QMainWindow, QToolBar, QDockWidget, QWidget, QVBoxLayout
+from qgis.PyQt.QtCore import QTimer, Qt
+from qgis.core import QgsLayerTreeModel
+import qgis.utils as qu
+mw=QMainWindow(); mbar=mw.menuBar(); plugm=mbar.addMenu("&Complementos"); vecm=mbar.addMenu("&Vectorial"); mbar.addMenu("&Web")
+tb=QToolBar("Complementos"); mw.addToolBar(tb)
+canvas=QgsMapCanvas(); bar=QgsMessageBar(); c=QWidget(); lay=QVBoxLayout(c); lay.addWidget(bar); lay.addWidget(canvas); mw.setCentralWidget(c)
+root=QgsProject.instance().layerTreeRoot(); bridge=QgsLayerTreeMapCanvasBridge(root, canvas)
+view=QgsLayerTreeView(); ltm=QgsLayerTreeModel(root); view.setModel(ltm)
+mw.resize(1400,900); mw.show()
+class Iface:
+    def __init__(s): s.active=None; s.handlers=[]
+    def mainWindow(s): return mw
+    def mapCanvas(s): return canvas
+    def mapCanvases(s): return [canvas]
+    def messageBar(s): return bar
+    def layerTreeView(s): return view
+    def activeLayer(s): return s.active
+    def setActiveLayer(s,l): s.active=l; return True
+    def _menu(s, top, name, act):
+        for a in top.actions():
+            if a.menu() and a.text()==name: a.menu().addAction(act); return
+        top.addMenu(name).addAction(act)
+    def addPluginToMenu(s,name,act): s._menu(plugm,name,act)
+    def addPluginToVectorMenu(s,name,act): s._menu(vecm,name,act)
+    def removePluginMenu(s,name,act): pass
+    def removePluginVectorMenu(s,name,act): pass
+    def addToolBarIcon(s,act): tb.addAction(act)
+    def removeToolBarIcon(s,act): tb.removeAction(act)
+    def addDockWidget(s,area,d): mw.addDockWidget(area,d)
+    def removeDockWidget(s,d): mw.removeDockWidget(d)
+    def registerCustomDropHandler(s,h): s.handlers.append(h)
+    def unregisterCustomDropHandler(s,h): pass
+    def showAttributeTable(s,l,*a): print("  [attr table]", l.name())
+    def openLayoutDesigner(s,l): print("  [designer]", l.name())
+iface=Iface(); qu.iface=iface
+ok=[]
+QgsApplication.messageLog().messageReceived.connect(lambda m,t,l: print('LOG',t,m[:300].replace(chr(10),' '),flush=True) if l>=1 else None)
+mod=__import__("owen"); ow=mod.classFactory(iface); ow.initGui()
+# Prácticas para alumnos (A4): hoja de la práctica con una carta «descargada» simulada (sin Internet).
+def go():
+    try:
+        from owen.core import settings
+        os.makedirs("/tmp/prac_dl/F14B24", exist_ok=True); settings.set_download_dir("/tmp/prac_dl")
+        P=QgsProject.instance()
+        cv=QgsVectorLayer("LineString?crs=EPSG:4326&field=ALTURA:integer","Curvas de nivel F14B24","memory")
+        P.addMapLayer(cv)
+        R=ow.get_tools().registry
+        for args in ({"topic":"pendientes","codes":["F14B24"],"author":"Jesús Mora","course":"Cartografía II"},
+                     {"topic":"clima","codes":["28001"]}, {"topic":"geologia","codes":["G14-C67"],"title":"Geología de Valle de Bravo"}):
+            r=R.execute("write_practice_sheet",args); print("OK",r["message"]); print("   ", os.path.getsize(r["path"]), r["path"])
+        try:
+            R.execute("write_practice_sheet",{"topic":"astronomia"})
+        except Exception as e: print("OK error claro:", e)
+    except Exception:
+        traceback.print_exc()
+    app.quit()
+QTimer.singleShot(500,go); app.exec()

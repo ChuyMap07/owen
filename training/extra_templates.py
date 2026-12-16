@@ -2272,6 +2272,52 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             "légende, échelles, nord et crédits." % name)[L - 1])
         return conv
 
+    def t_practice(rng):
+        """Prácticas para alumnos (write_practice_sheet con los pasos de datos del tema), en es/en/pt/fr. Plan desde
+        las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.sample(["municipios", "rios", "estados", "localidades"], rng.randint(1, 3)))
+        conv = Conv(proj, "course_practice", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        chart = rng.choice(["F14B24", "G14D83", "F13D58", "E14A39", "F14C66"])
+        station = rng.choice(["28001", "14066", "19049", "9020"])
+        geo = rng.choice(["G14-C67", "G14-A61", "F14-D45"])
+        T = {"es": ["arma una práctica de pendientes con la carta %s" % chart,
+                    "prepara un ejercicio de relieve sombreado con la carta %s" % chart,
+                    "haz una práctica de cuenca con la %s para mis alumnos" % chart,
+                    "práctica de lectura de carta topográfica con la %s" % chart,
+                    "arma una práctica de geología con la carta %s" % geo,
+                    "prepara un ejercicio de clima con la estación %s" % station,
+                    "práctica de pendientes con la carta %s profesor Jesús Mora" % chart],
+             "en": ["make a slope exercise for my students with chart %s" % chart,
+                    "prepare a climate exercise with station %s" % station],
+             "pt": ["faça uma prática de relevo com a carta %s" % chart],
+             "fr": ["prépare un TP de climat avec la station %s" % station]}[lang]
+        text = rng.choice(T)
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][-1]["tool"] != "write_practice_sheet":
+            return None
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        act(conv, r[1]["message"] if L == 0 else ("Preparing the practice: I download and load the data and write "
+                                                  "the sheet.", "Preparo a prática: baixo e carrego os dados e "
+                                                  "escrevo a folha.", "Je prépare le TP : je télécharge les données "
+                                                  "et j'écris la fiche.")[L - 1], r[1]["steps"])
+        a = r[1]["steps"][-1]["args"]
+        msg = ("Escribí la hoja de la práctica «Práctica %s %s» con 4 actividades, 3 preguntas y rúbrica: "
+               "D:/Descargas/Practicas/practica/practica.pdf") % (a["topic"], ", ".join(a["codes"]))
+        conv.results(*[(st["tool"], True, {"message": "Listo."}) for st in r[1]["steps"][:-1]],
+                     ("write_practice_sheet", True, {"message": msg}))
+        conv.assistant("answer", msg if L == 0 else (
+            "The practice sheet is ready (PDF) and the data are loaded.", "A folha da prática está pronta (PDF) e os "
+            "dados estão carregados.", "La fiche de TP est prête (PDF) et les données sont chargées.")[L - 1])
+        return conv
+
     def t_sgm_layers(rng):
         """Cargar capas de cartas del SGM ya vectorizadas (load_sgm_layers): contactos, estructuras o fondo, de una
         clave, de la más reciente o de todas. Plan desde las reglas del complemento."""
@@ -2526,6 +2572,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

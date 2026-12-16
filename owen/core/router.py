@@ -76,6 +76,8 @@ CATEGORIES = {
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
     "recetas": ["run_recipe", "list_recipes"],
+    "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
+                  "download_sgm_charts", "download_smn_data"],
     "revision": ["review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
@@ -137,6 +139,8 @@ KEYWORDS = {
                 "mapa de pendientes de", "pendientes de la", "mapa de sombras de", "mapa base de la", "alumnos",
                 "estudiantes", "students", "alunos", "eleves", "slope map of", "mapa de declividade",
                 "carte des pentes"],
+    "practicas": ["practica", "ejercicio", "alumnos", "estudiantes", "exercise", "students", "pratica", "alunos",
+                  "exercice", "eleves"],
     "revision": ["revisa mi mapa", "revisa el mapa", "revisa mi layout", "revisa el layout", "le falta", "que falta",
                  "corrige mi mapa", "corrige el mapa", "arregla mi mapa", "daltonic", "revision cartografica",
                  "modo clase", "a mano", "lo que hiciste", "paso a paso", "review my map", "fix my map",
@@ -340,7 +344,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "practicas"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

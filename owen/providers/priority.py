@@ -27,6 +27,7 @@ LEVELS = {
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
+        ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
@@ -80,6 +81,7 @@ TRANSLATORS = [
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
+    ("practica", "practice_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),
@@ -107,6 +109,9 @@ OVERLAPS = {
     ("recetas_naturales", "especiales"): "«hazme un mapa de pendientes de la F14B24»: con la clave de una carta es la "
                                          "receta completa (baja, interpola, clasifica), no preguntar por un DEM; «mapa base "
                                          "de la carta F14B24» son las capas de la carta, no OpenStreetMap",
+    ("practica", "recetas_naturales"): "«arma una práctica de pendientes con la carta F14B24»: con práctica/ejercicio "
+                                        "se bajan los datos y se escribe la hoja; el análisis lo hacen los alumnos",
+    ("practica", "especiales"): "«práctica de pendientes con la carta F14B24»: no es calcular la pendiente de un DEM",
     ("recetas", "especiales"): "«usa la receta de pendientes con la carta F14B24»: con la palabra receta es la receta "
                                "completa (baja la carta, interpola y clasifica), no pedir un DEM",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
