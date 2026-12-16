@@ -2551,6 +2551,56 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", msg)
         return conv
 
+    def t_landuse(rng):
+        """Uso del suelo y vegetación de INEGI 1:250 000 (serie más reciente) por carta 1:50 000 o 1:250 000, estado o
+        área. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["cuenca"], ["municipios"]]))
+        conv = Conv(proj, "course_landuse", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(M.STATES)[2]
+        c = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E15C37", "F14-6", "E13-3", "G14-2", "F13-9"])
+        T = {"es": ["descarga el uso de suelo de la carta %(c)s", "uso de suelo y vegetación de %(e)s",
+                    "mapa de uso del suelo de la %(c)s", "baja el uso de suelo de %(e)s", "dame el uso de suelo de la cuenca",
+                    "el uso de suelo de %(e)s", "quiero la vegetación y uso de suelo de la carta %(c)s",
+                    "¿qué uso de suelo tengo descargado?"],
+             "en": ["land use of chart %(c)s", "download the land use of %(e)s", "land cover map of %(e)s"],
+             "pt": ["uso do solo de %(e)s", "baixe o uso do solo da carta %(c)s"],
+             "fr": ["occupation du sol de la carte %(c)s", "télécharge l'occupation du sol de %(e)s"]}[lang]
+        text = rng.choice(T) % {"c": c, "e": e}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_land_use", "list_land_use_downloads"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "list_land_use_downloads":
+            act(conv, ("Reviso el uso del suelo descargado.", "Checking the downloaded land use.",
+                       "Verifico o uso do solo baixado.", "Je vérifie l'occupation du sol téléchargée.")[L], [step])
+            msg = "Uso del suelo y vegetación: %s (Serie VIII). Capa nacional descargada: Serie VIII." % c
+            conv.results((tool, True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        say = ("Descargo el uso del suelo y vegetación de INEGI (la serie más reciente) recortado a esa zona.",
+               "Downloading INEGI's land use and vegetation (latest series) clipped to that area.",
+               "Baixo o uso do solo e vegetação do INEGI (a série mais recente) recortado para essa área.",
+               "Je télécharge l'occupation du sol de l'INEGI (la série la plus récente) découpée sur cette zone.")[L]
+        where = ", ".join(a.get("codes") or []) or a.get("state") or "Cuenca"
+        msg = ("Uso del suelo y vegetación de INEGI, escala 1:250 000 (Serie VIII): 1 recorte(s).\n- %s: %d polígonos. "
+               "Lo que más hay: agricultura de temporal, selva caducifolia, pastizal cultivado." % (
+                   where, rng.randint(40, 900)))
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
     def t_countries(rng):
         """Cartografía de otros países por hoja: descargar (y cargar) y cargar de la más reciente. Plan desde las
         reglas del complemento."""
@@ -2634,6 +2684,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

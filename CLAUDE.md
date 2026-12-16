@@ -271,6 +271,19 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   variable + estado y nada de seleccionar/filtrar/capa del proyecto; choque aceptado censo > marco). Pruebas
   `pruebas/censo_ml.py` (69), `pruebas/qgis_local/censo_t.py` (ZIP y Marco falsos). Plantilla `t_census` (course_census).
   Batería real +2. `scripts/tr_curso_28.py`. Corregido `t_recipes` (kind «mde» no existía: rompía `--tool-api 2`).
+- **2.35.0 uso del suelo y vegetación (USV)**: INEGI publicó la **Serie VIII** el 8-dic-2026 (UPC 794551207529, «Capa unión»,
+  ZIP 590 MB con `conjunto_de_datos/usv250s8_union.shp` 1.1 GB + .dbf 1.9 GB, 385 376 polígonos, Albers ITRF92, campos cve_union,
+  TIP_INFO, Tip_Ecov, Tip_veg, Desveg, Fase_vs, Tipages, Comp, TIP_CUL1-3…; Serie VII 889463842781 trae sólo CLAVE/DESCRIPCIO). No
+  hay descargas por carta. `core/usv.py` (puro: `candidates`/`latest` = serie nacional más alta con SHP, `sheet250`/`sheets250_in`/
+  `sheet250_bbox` (3 col × 4 filas por hoja 1:1M; letras D-I = 12-36° N, verificado con el índice del SGM), `label_of` (USV como la
+  leyenda) y `group_of` (GRUPO, 24 clases con `COLOR`), `downloaded`, `context_line`). `tools/usv_tools.py`: `download_land_use(codes
+  1:50k o 1:250k | state | area, load)` — baja la nacional una vez a `INEGI_Uso_Suelo/Serie_VIII/nacional` (reanudable) y hace .qix
+  con ogrinfo; recorta con ogr2ogr EN OTRO PROCESO (`-spat` + `-clipdst` rectángulo o GPKG con el contorno del estado del Marco /
+  la unión del área), `add_fields` (OGR, otro hilo), `recortes/USV_<nombre>.gpkg` + LEEME, categorizado por GRUPO;
+  `list_land_use_downloads`. Ruta `download_data source=uso_suelo` (sinónimos en `normalize_selector`). Reglas
+  `providers/usv_rules.py` en «fuentes» antes de «cem» (choque aceptado uso_suelo > inegi_descargar; cede con cambios/clasificar/
+  calcula/capa del proyecto/otros países). Pruebas `pruebas/usv_ml.py` (61), `pruebas/qgis_local/usv_t.py` (nacional falsa en Albers).
+  Plantilla `t_landuse` (course_landuse). Batería real +1 (sólo la lista: la nacional pesa 600 MB). `scripts/tr_curso_29.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

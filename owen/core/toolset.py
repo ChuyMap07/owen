@@ -43,13 +43,14 @@ GENERAL = {
             "marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), "
             "censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, "
             "indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), "
-            "cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia "
+            "cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y "
+            "vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), argentina|brasil|peru|colombia "
             "(hojas topográficas por clave, themes opcional)."),
         "params": [
-            ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, argentina, brasil, "
-                                 "peru, colombia", True, None,
-             ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "argentina", "brasil", "peru",
-              "colombia"]),
+            ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, "
+                                 "argentina, brasil, peru, colombia", True, None,
+             ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "uso_suelo", "argentina", "brasil",
+              "peru", "colombia"]),
             ("codes", "array", "claves (cartas, hojas, estaciones o estados)", False, None, None),
             ("area", "string", "capa de área: baja lo que cae en ella (sus entidades seleccionadas o todas)",
              False, None, None),
@@ -66,6 +67,7 @@ GENERAL = {
             "marco": ("download_marco_geo", {}, {"codes": "states", "themes": "levels"}),
             "censo": ("download_census", {}, {"codes": "states", "themes": "variables"}),
             "cem": ("download_cem", {}, {}),
+            "uso_suelo": ("download_land_use", {}, {}),
             "argentina": ("download_country_sheets", {"country": "argentina"}, {}),
             "brasil": ("download_country_sheets", {"country": "brasil"}, {}),
             "peru": ("download_country_sheets", {"country": "peru"}, {}),
@@ -126,12 +128,12 @@ GENERAL = {
     "list_downloads": {
         "select": "source",
         "risk": "read",
-        "description": ("Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, "
+        "description": ("Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, "
                         "argentina|brasil|peru|colombia o paises. Sin source: todo."),
         "params": [
-            ("source", "string", "inegi, sgm, smn, marco, censo, cem, argentina, brasil, peru, colombia, paises o "
-                                 "todas",
-             False, None, ["inegi", "sgm", "smn", "marco", "censo", "cem", "argentina", "brasil", "peru", "colombia",
+            ("source", "string", "inegi, sgm, smn, marco, censo, cem, uso_suelo, argentina, brasil, peru, colombia, "
+                                 "paises o todas",
+             False, None, ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "argentina", "brasil", "peru", "colombia",
                            "paises", "todas"]),
             ("codes", "array", "sólo estas claves (INEGI)", False, None, None),
         ],
@@ -142,6 +144,7 @@ GENERAL = {
             "marco": ("list_marco_downloads", {}, {}),
             "censo": ("list_census_downloads", {}, {}),
             "cem": ("list_cem_downloads", {}, {}),
+            "uso_suelo": ("list_land_use_downloads", {}, {}),
             "argentina": ("list_country_downloads", {"country": "argentina"}, {}),
             "brasil": ("list_country_downloads", {"country": "brasil"}, {}),
             "peru": ("list_country_downloads", {"country": "peru"}, {}),
@@ -149,7 +152,7 @@ GENERAL = {
             "paises": ("list_country_downloads", {}, {}),
         },
         # Sin fuente (o «todas»): se ejecutan todas las rutas (sin repetir los países).
-        "all": ["inegi", "sgm", "smn", "marco", "censo", "cem", "paises"],
+        "all": ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "paises"],
     },
     "data_for_area": {
         "select": "source",
@@ -301,6 +304,11 @@ def normalize_selector(general, value):
         v = "paises"
     if v in ("estaciones", "smn_catalogo", "catalogo_smn", "kmz"):
         v = "smn_estaciones" if general == "download_data" else "smn"
+    if v in ("uso_de_suelo", "uso_del_suelo", "usv", "land_use", "landuse", "land_cover", "uso_do_solo",
+             "occupation_du_sol", "vegetacion", "uso_de_suelo_y_vegetacion", "uso_del_suelo_y_vegetacion"):
+        v = "uso_suelo"
+    if v in ("census", "recenseamento", "recensement", "poblacion"):
+        v = "censo"
     if v in ("north", "norte", "flecha_norte", "northarrow"):
         v = "north_arrow"
     if v in ("todas", "todo", "all", "todos"):

@@ -7069,6 +7069,51 @@
   "params": []
  },
  {
+  "name": "download_land_use",
+  "description": "Descarga el uso del suelo y vegetación de INEGI escala 1:250 000 (la serie más reciente) recortado por cartas 1:50 000 (F14B24) o 1:250 000 (F14-6), por estado (con su contorno) o por un polígono o capa (sus entidades seleccionadas o todas). La primera vez baja la capa nacional (~600 MB, una sola vez, se reanuda); después cada recorte tarda segundos. Deja un GPKG en EPSG:6372 con los campos USV (tipo de uso o vegetación) y GRUPO (clase), y lo carga con los colores de la leyenda.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de cartas 1:50 000 o 1:250 000, p. ej. [\"F14B24\"] o [\"F14-6\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa o polígono del área (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México por nombre o clave",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlo al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_land_use_downloads",
+  "description": "Lista los recortes de uso del suelo y vegetación de INEGI ya hechos y si la capa nacional ya está descargada.",
+  "risk": "read",
+  "params": []
+ },
+ {
   "name": "create_normed_layout",
   "description": "Layout con norma cartográfica (tipo INEGI) en un paso: marco, mapa con cuadrícula UTM y coordenadas geográficas en el borde, y bloque marginal con título, mapa de ubicación, simbología, escala gráfica y numérica (redondeada, p. ej. 1:50 000), norte y créditos (proyección, datum, fuente tomada de los datos, autor y fecha). Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0.",
   "risk": "edit",
@@ -7196,13 +7241,13 @@
  },
  {
   "name": "download_data",
-  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
+  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, argentina, brasil, peru, colombia",
+    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, argentina, brasil, peru, colombia",
     "required": true,
     "default": null,
     "enum": [
@@ -7213,6 +7258,7 @@
      "marco",
      "censo",
      "cem",
+     "uso_suelo",
      "argentina",
      "brasil",
      "peru",
@@ -7365,13 +7411,13 @@
  },
  {
   "name": "list_downloads",
-  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, argentina|brasil|peru|colombia o paises. Sin source: todo.",
+  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, argentina|brasil|peru|colombia o paises. Sin source: todo.",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "inegi, sgm, smn, marco, censo, cem, argentina, brasil, peru, colombia, paises o todas",
+    "description": "inegi, sgm, smn, marco, censo, cem, uso_suelo, argentina, brasil, peru, colombia, paises o todas",
     "required": false,
     "default": null,
     "enum": [
@@ -7381,6 +7427,7 @@
      "marco",
      "censo",
      "cem",
+     "uso_suelo",
      "argentina",
      "brasil",
      "peru",

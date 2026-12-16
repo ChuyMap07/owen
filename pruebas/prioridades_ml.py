@@ -173,6 +173,13 @@ CASES = [
     ("es", "¿cuántos elementos tiene la capa Curvas de nivel 24-k (Perú)?", "capas", None, None),
     ("es", "las curvas de nivel de la hoja 24-k", "base", "paises", "load_country_layers"),
     # --- Marco Geoestadístico y CEM (2.30.0) ---
+    ("es", "descarga el uso de suelo de la carta F14B24", "base", "uso_suelo", "download_land_use"),
+    ("es", "uso de suelo y vegetación de Colima", "base", "uso_suelo", "download_land_use"),
+    ("es", "mapa de uso del suelo de la F14-6", "solo", "uso_suelo", "download_land_use"),
+    ("es", "¿qué uso de suelo tengo descargado?", "base", "uso_suelo", "list_land_use_downloads"),
+    ("en", "land use of chart F14B24", "base", "uso_suelo", "download_land_use"),
+    ("pt", "uso do solo de Jalisco", "base", "uso_suelo", "download_land_use"),
+    ("fr", "occupation du sol de la carte F14-6", "base", "uso_suelo", "download_land_use"),
     ("es", "población por municipio de Colima", "base", "censo", "download_census"),
     ("es", "mapa de viviendas sin agua por AGEB de Colima", "base", "censo", "download_census"),
     ("es", "descarga el censo de Jalisco por localidad", "base", "censo", "download_census"),
