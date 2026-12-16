@@ -247,6 +247,26 @@ def _pos(n, layer):
     return -1
 
 
+_CODE = re.compile(r"\b[a-z]\d{2}[a-z]\d{2}\b|\b[a-z]\d{2}-?[a-z]-?\d{2}\b")
+
+
+def _narrow(n, layers):
+    """Si varias capas sirven, la(s) cuyo nombre trae la clave que dice la frase: «G14D83 crea un TIN con las curvas
+    de nivel de esa carta» → «Curvas de nivel G14D83», no también «Curvas de nivel F14B13». Si hay una sola
+    cuyo nombre completo está en la frase, ésa."""
+    if len(layers) < 2:
+        return layers
+    full = [l for l in layers if normalize(l["name"]) in n]
+    if len(full) == 1:
+        return full
+    codes = set(c.replace("-", "") for c in _CODE.findall(n))
+    if codes:
+        hit = [l for l in layers if codes & set(c.replace("-", "") for c in _CODE.findall(normalize(l["name"])))]
+        if hit:
+            return hit
+    return layers
+
+
 def interpolation_intent(text, n, context):
     """«TIN con las curvas a 10 m, con el río como líneas de estructura, y luego un sombreado»."""
     if not context:
@@ -276,7 +296,7 @@ def interpolation_intent(text, n, context):
         else:                                                # «líneas de estructura del río»
             after = [l for l in named if brk.end() <= _pos(n, l) < brk.end() + 25]
             break_layer = min(after, key=lambda l: _pos(n, l)) if after else None
-    mains = [l for l in named if l is not break_layer]
+    mains = _narrow(n, [l for l in named if l is not break_layer])
     if len(mains) > 1 and not any(normalize(l["name"]) in n for l in mains):
         return ("ask_info", {"message": "¿Con cuál capa interpolo? Encontré varias: %s." % ", ".join(
             "«%s»" % l["name"] for l in mains[:6])})
@@ -291,6 +311,7 @@ def interpolation_intent(text, n, context):
                 "puntos o curvas de nivel"
             return ("ask_info", {"message": "Para interpolar necesito una capa de %s y no encontré ninguna en el "
                                             "proyecto. Cárgala (o dime cuál es) y lo vuelvo a intentar." % what})
+        pool = _narrow(n, pool)
         if len(pool) > 1:
             return ("ask_info", {"message": "¿Con cuál capa interpolo? Encontré varias: %s." % ", ".join(
                 "«%s»" % l["name"] for l in pool[:6])})
@@ -321,9 +342,14 @@ def interpolation_intent(text, n, context):
     if break_layer is not None:
         msg += (" Uso «%s» como líneas de estructura." if args["break_type"] == "estructura" else
                 " Uso «%s» como líneas de ruptura.") % break_layer["name"]
-    tail = bare[_INTERP.search(bare).end():]
+    hit = _INTERP.search(bare)
+    # lo que se pide después del TIN; «crea un dem tin y después un mapa de sombras con las curvas»: el _INTERP
+    # largo («dem … con las curvas») se come el «después…», así que se cuenta desde la primera palabra clave
+    first_kw = re.search(r"\b(?:tin|idw|interpol\w*|mde|mdt|dem|dtm|mnt|modelo digital|triangulacion)\b", bare)
+    tail = bare[(first_kw.end() if first_kw and first_kw.start() <= hit.start() else hit.end()):]
     derived = []
-    if re.search(r"\b(?:sombread\w*|hillshade|relieve sombreado|sombreamento|ombrage)\b", tail):
+    if re.search(r"\b(?:sombread\w*|hillshade|relieve sombreado|(?:mapa|modelo) de sombras?|sombras|"
+                 r"sombreamento|ombrage)\b", tail):
         opts = {}
         if re.search(r"\b(?:multidireccional|multidirectional|multidirecional|multidirectionnel)\b", tail):
             opts["multidirectional"] = True

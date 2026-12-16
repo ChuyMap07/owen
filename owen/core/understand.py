@@ -182,7 +182,7 @@ def correct_word(word, extra=()):
 
 def clean(text, names=()):
     """Petición normalizada (sin acentos, minúsculas) y corregida. `names`: nombres de capas/campos."""
-    n = normalize(text)
+    n = normalize(fix_phrases(text or ""))
     if not n:
         return n
     protected = set()
@@ -212,9 +212,23 @@ def clean(text, names=()):
     return stripped or result.strip()
 
 
+# Faltas que son palabras válidas sueltas («curas», «mascaro») y sólo se ven mal dentro de la frase.
+_PHRASE_FIX = [
+    (re.compile(r"(?i)\b(?:curas|cuvas|crvas|curbas|curvs)(\s+de\s+nivel)\b"), r"curvas\1"),
+    (re.compile(r"(?i)\b(por|con|de|la|una)\s+(?:mascaro|mascra|mascar|mazcara|maskara)\b"), r"\1 máscara"),
+]
+
+
+def fix_phrases(text):
+    for rx, rep in _PHRASE_FIX:
+        text = rx.sub(rep, text)
+    return text
+
+
 def fix_words(text, names=()):
     """Igual que `clean` pero conserva mayúsculas, acentos y el resto de la frase: sólo cambia las palabras
     mal escritas, abreviadas o coloquiales. Es lo que lee el modelo."""
+    text = fix_phrases(text or "")
     protected = set()
     for name in names:
         protected |= set(_WORD.findall(normalize(name)))
@@ -331,3 +345,32 @@ def picked_option(text, options):
     v = m.group("n")
     i = int(v) if v.isdigit() else _ORD[v]
     return options[i - 1] if 1 <= i <= len(options) else None
+
+
+_QUOTED = re.compile(r"«([^»]{2,120})»")
+
+
+def answered_choice(question, reply):
+    """Si Owen preguntó «¿Con cuál capa…? Encontré varias: «A», «B»» y el usuario contestó con una de ellas
+    («curvas de nivel G14D83», «la de G14D83», «B»), el nombre elegido; si no, None."""
+    names = _QUOTED.findall(question or "")
+    r = normalize(reply or "")
+    if len(names) < 2 or not r or len(r.split()) > 8:
+        return None
+    m = _PICK.match(r)
+    if m:                     # «la segunda»
+        v = m.group("n")
+        i = int(v) if v.isdigit() else _ORD[v]
+        return names[i - 1] if 1 <= i <= len(names) else None
+    full = [nm for nm in names if normalize(nm) in r or r in normalize(nm) and len(r) >= 4]
+    if len(full) == 1:
+        return full[0]
+    words = [w for w in _WORD.findall(r) if len(w) >= 3 or re.search(r"\d", w)]
+    if not words:
+        return None
+    hits = [nm for nm in names if all(w in normalize(nm) for w in words if re.search(r"\d", w))
+            and any(w in normalize(nm) for w in words)]
+    # la palabra que distingue (clave, número, nombre) tiene que estar en una sola
+    distinct = [nm for nm in hits if any(w in normalize(nm) and sum(w in normalize(o) for o in names) == 1
+                                         for w in words)]
+    return distinct[0] if len(distinct) == 1 else None

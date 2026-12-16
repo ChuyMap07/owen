@@ -542,16 +542,27 @@ class QgisTools:
         @reg.tool("extract_to_new_layer",
                   "Crea una capa NUEVA (temporal) sólo con las entidades que cumplen el filtro. "
                   "La capa original no cambia.",
-                  target + [Param("output_name", "string", "nombre de la capa nueva", required=False)],
-                  risk=RISK_EDIT)
-        def extract_to_new_layer(layer, field=None, values=None, expression=None, output_name=None):
+                  target + [Param("output_name", "string", "nombre de la capa nueva", required=False),
+                            Param("only_selected", "boolean", "sólo las entidades seleccionadas (sin filtro)",
+                                  required=False, default=False)],
+                  risk=RISK_EDIT, aliases={"seleccionadas": "only_selected", "selected": "only_selected"})
+        def extract_to_new_layer(layer, field=None, values=None, expression=None, output_name=None,
+                                 only_selected=False):
             lyr = self.resolve_layer(layer, vector=True)
-            expr = self.build_expression(lyr, field, values, expression)
-            out = lyr.materialize(QgsFeatureRequest().setFilterExpression(expr))
+            if only_selected and not (field or values or expression):
+                ids = lyr.selectedFeatureIds()
+                if not ids:
+                    raise ToolError("'%s' no tiene entidades seleccionadas; selecciónalas y vuelve a pedirlo."
+                                    % lyr.name())
+                out = lyr.materialize(QgsFeatureRequest().setFilterFids(ids))
+                expr = "la selección"
+            else:
+                expr = self.build_expression(lyr, field, values, expression)
+                out = lyr.materialize(QgsFeatureRequest().setFilterExpression(expr))
             if out is None or not out.featureCount():
                 raise ToolError("Ninguna entidad de '%s' cumple %s; no creé la capa." % (lyr.name(), expr))
-            out.setName(output_name or "%s (%s)" % (", ".join(map(str, values)) if values else "extracto",
-                                                    lyr.name()))
+            out.setName(output_name or "%s (%s)" % (", ".join(map(str, values)) if values else
+                                                    ("selección" if only_selected else "extracto"), lyr.name()))
             try:
                 out.setRenderer(lyr.renderer().clone())
             except Exception:  # noqa: BLE001

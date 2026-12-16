@@ -650,6 +650,81 @@ def retry_plan(messages):
     return None
 
 
+_BOTH = re.compile(r"\b(?:de |en )?(?:ambas|ambos|las dos|los dos|las 2|los 2|las tres|los tres|las 3|los 3)"
+                   r"(?: cartas| hojas)?\b")
+_NUM = {"ambas": 2, "ambos": 2, "dos": 2, "2": 2, "tres": 3, "3": 3}
+
+
+def with_recent_codes(messages):
+    """«agrega las curvas de nivel de las 2» / «… de ambas»: las claves de INEGI de la petición anterior que las
+    nombró (o del plan que las descargó). Sin esto las reglas tomaban sólo la carta más reciente. Devuelve los
+    mensajes con la última petición reescrita, o los mismos."""
+    from ..core import inegi
+    history = [m for m in messages if m.get("role") != "system"]
+    if not history or not _is_plain_user(history[-1]):
+        return messages
+    text = history[-1]["content"]
+    n = normalize(text)
+    m = _BOTH.search(n)
+    codes_here = inegi.codes_in(text)
+    if codes_here and not inegi.themes_in(text) and len(n.split()) <= 6 and \
+            re.match(r"^(?:y |ahora |tambien |igual |lo mismo )*(?:de |para |con )?(?:la |las )?(?:cartas? )?"
+                     r"[a-z]\d{2}[a-z]\d{2}\b", n):
+        # «ahora de la G14D83» después de «agrega las curvas de nivel de F14B13»: lo mismo con otra carta
+        what = _previous_load(history[:-1])
+        if what:
+            return _replace_last(messages, history[-1], "carga %s de %s" % (what, ", ".join(codes_here)))
+        return messages
+    if not m or codes_here or not inegi.themes_in(text):
+        return messages
+    want = next((v for k, v in _NUM.items() if re.search(r"\b%s\b" % k, m.group(0))), 2)
+    codes = None
+    for msg in reversed(history[:-1]):
+        found = []
+        if msg["role"] == "assistant":
+            try:
+                data = json.loads(msg["content"])
+            except (TypeError, ValueError):
+                data = None
+            for st in (data or {}).get("steps") or [] if isinstance(data, dict) else []:
+                if isinstance(st, dict) and st.get("tool") in ("download_inegi_charts", "load_inegi_layers"):
+                    found += [c for c in (st.get("args") or {}).get("codes") or [] if c not in found]
+        elif _is_plain_user(msg):
+            found = inegi.codes_in(msg["content"])
+        if len(found) >= 2:
+            codes = found[:want] if len(found) >= want else None
+            break
+    if not codes:
+        return messages
+    start, end = m.span()
+    # se reescribe sobre el texto normalizado para no depender de acentos/mayúsculas del original
+    return _replace_last(messages, history[-1], (n[:start] + " de " + ", ".join(codes) + n[end:]).replace("  ", " "))
+
+
+def _replace_last(messages, last, content):
+    out = list(messages)
+    idx = max(i for i, x in enumerate(out) if x is last)
+    out[idx] = dict(out[idx], content=content)
+    return out
+
+
+def _previous_load(history):
+    """Los temas («curvas de nivel») de la última carga de INEGI de la petición anterior, o None."""
+    for msg in reversed(history):
+        if _is_plain_user(msg):
+            return None
+        if msg["role"] != "assistant":
+            continue
+        try:
+            data = json.loads(msg["content"])
+        except (TypeError, ValueError):
+            continue
+        for st in (data.get("steps") or []) if isinstance(data, dict) else []:
+            if isinstance(st, dict) and st.get("tool") == "load_inegi_layers" and (st.get("args") or {}).get("what"):
+                return st["args"]["what"]
+    return None
+
+
 class RulesProvider(ModelProvider):
     name = "rules"
     label = "Sólo reglas (sin modelo, 0 MB)"
@@ -658,9 +733,11 @@ class RulesProvider(ModelProvider):
         return True, "Modo reglas: órdenes comunes, sin modelo."
 
     def handles(self, messages):
+        messages = with_recent_codes(messages)
         return parse_intent(turn_request(messages), context_of(messages))[0] is not None
 
     def chat(self, messages, schema=None):
+        messages = with_recent_codes(messages)
         history = [m for m in messages if m["role"] != "system"]
         last = history[-1]["content"] if history else ""
         self._context = context_of(messages)

@@ -381,4 +381,116 @@ def register(qtools):
                 info["message"] += " La cargué en el proyecto."
         return info
 
+    def _temporary(lyr):
+        """¿La capa vive en memoria o en la carpeta temporal (resultados de Processing)?"""
+        import tempfile
+        if lyr.providerType() == "memory":
+            return True
+        src = os.path.normcase(os.path.abspath(lyr.source().split("|")[0])) if lyr.source() else ""
+        temps = [tempfile.gettempdir()]
+        try:
+            from qgis.core import QgsProcessingUtils
+            temps.append(QgsProcessingUtils.tempFolder())
+        except Exception:  # noqa: BLE001
+            pass
+        return any(t and src.startswith(os.path.normcase(os.path.abspath(t))) for t in temps)
+
+    def _permanent_folder(folder):
+        if folder:
+            return os.path.expanduser(folder)
+        if project().homePath():
+            return os.path.join(project().homePath(), "capas_permanentes")
+        try:
+            from ..core import settings
+            base = settings.download_dir()
+        except Exception:  # noqa: BLE001
+            base = ""
+        base = base if base and os.path.isdir(base) else os.path.join(os.path.expanduser("~"), "Documents")
+        return os.path.join(base, "Owen_capas")
+
+    @reg.tool("make_layers_permanent",
+              "Hace permanentes las capas temporales (en memoria o resultados de Processing en la carpeta temporal): "
+              "las vectoriales van a un GeoPackage y los ráster a GeoTIFF, y la capa del proyecto pasa a leer el "
+              "archivo nuevo con el mismo nombre y estilo. Sin `layers` = todas las temporales.",
+              [Param("layers", "array", "capas a guardar (vacío = todas las temporales)", required=False),
+               Param("folder", "string", "carpeta de salida (por defecto la del proyecto › capas_permanentes, o "
+                                         "la de descargas › Owen_capas)", required=False)],
+              risk=RISK_EDIT, aliases={"layer": "layers", "capas": "layers", "carpeta": "folder", "path": "folder"})
+    def make_layers_permanent(layers=None, folder=None):
+        import re
+        from qgis.core import QgsCoordinateTransformContext, QgsDataProvider, QgsVectorFileWriter
+        if isinstance(layers, str):
+            layers = [layers]
+        if layers:
+            todo = [qtools.resolve_layer(name) for name in layers]
+        else:
+            todo = [l for l in project().mapLayers().values() if _temporary(l)]
+        todo = [l for l in todo if isinstance(l, (QgsVectorLayer, QgsRasterLayer))]
+        if not todo:
+            return {"message": "No hay capas temporales en el proyecto: todas ya están guardadas en archivos."}
+        out_dir = _permanent_folder(folder)
+        os.makedirs(out_dir, exist_ok=True)
+        gpkg = os.path.join(out_dir, "capas_owen.gpkg")
+        done, failed, used = [], [], set()
+        if os.path.exists(gpkg):      # no pisar capas que se guardaron antes con el mismo nombre
+            try:
+                from osgeo import ogr
+                ds = ogr.Open(gpkg)
+                used |= {ds.GetLayer(i).GetName().lower() for i in range(ds.GetLayerCount())} if ds else set()
+                ds = None
+            except Exception:  # noqa: BLE001
+                pass
+
+        def safe(name, ext=None):
+            base = re.sub(r"[^\w\- ]+", "_", name).strip().replace(" ", "_")[:60] or "capa"
+            cand, i = base, 2
+            while cand.lower() in used or ext and os.path.exists(os.path.join(out_dir, cand + ext)):
+                cand, i = "%s_%d" % (base, i), i + 1
+            used.add(cand.lower())
+            return cand
+
+        for lyr in todo:
+            name = lyr.name()
+            try:
+                if isinstance(lyr, QgsVectorLayer):
+                    table = safe(name)
+                    opts = QgsVectorFileWriter.SaveVectorOptions()
+                    opts.driverName = "GPKG"
+                    opts.layerName = table
+                    opts.fileEncoding = "UTF-8"
+                    if os.path.exists(gpkg):
+                        act = getattr(QgsVectorFileWriter, "CreateOrOverwriteLayer", None)
+                        if act is None:
+                            act = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
+                        opts.actionOnExistingFile = act
+                    res = QgsVectorFileWriter.writeAsVectorFormatV3(lyr, gpkg, QgsCoordinateTransformContext(), opts)
+                    if res[0] not in (0, getattr(QgsVectorFileWriter, "NoError", 0)):
+                        raise ToolError(res[1] if len(res) > 1 else str(res[0]))
+                    lyr.setDataSource("%s|layername=%s" % (gpkg, table), name, "ogr",
+                                      QgsDataProvider.ProviderOptions())
+                    done.append("%s → %s (capa %s)" % (name, os.path.basename(gpkg), table))
+                else:
+                    from osgeo import gdal
+                    path = os.path.join(out_dir, safe(name, ".tif") + ".tif")
+                    src = lyr.source()
+                    ds = gdal.Translate(path, src, format="GTiff",
+                                        creationOptions=["COMPRESS=DEFLATE", "TILED=YES", "BIGTIFF=IF_SAFER"])
+                    if ds is None:
+                        raise ToolError("GDAL no pudo copiar %s" % src)
+                    ds = None
+                    lyr.setDataSource(path, name, "gdal", QgsDataProvider.ProviderOptions())
+                    done.append("%s → %s" % (name, os.path.basename(path)))
+                if not lyr.isValid():
+                    raise ToolError("la capa quedó sin datos después de guardarla")
+            except Exception as exc:  # noqa: BLE001 - se sigue con las demás
+                failed.append("%s (%s)" % (name, exc))
+        if not done:
+            raise ToolError("No pude guardar ninguna capa: %s" % "; ".join(failed))
+        msg = "Hice permanentes %d capa(s) en %s:\n%s" % (len(done), out_dir, "\n".join("- " + d for d in done))
+        if failed:
+            msg += "\nNo pude con: %s" % "; ".join(failed)
+        if not project().fileName():
+            msg += "\nGuarda el proyecto (Ctrl+S) para que la próxima vez abra estos archivos."
+        return {"message": msg, "folder": out_dir}
+
     return reg

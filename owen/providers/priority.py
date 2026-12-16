@@ -27,6 +27,8 @@ LEVELS = {
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
+                                                             "seleccionado, capas temporales a permanentes"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
         ("especiales", "rules:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
