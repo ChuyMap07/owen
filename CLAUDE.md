@@ -256,6 +256,21 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   Router categoría «practicas» (especial). Pruebas `pruebas/practica_ml.py` (49), `pruebas/qgis_local/practica_t.py`.
   Plantilla `t_practice` (course_practice). Batería real +1 (escribe en Descargas/Practicas). `scripts/tr_curso_27.py`.
   La hoja va en español (sus clases); los mensajes del chat sí se traducen.
+- **2.34.0 Censo de INEGI (B3)**: `core/censo.py` (puro: `CENSUSES` del más nuevo al más viejo —hoy sólo cpv2020: ITER
+  `…/ccpv/2020/datosabiertos/iter/iter_{cve}_cpv2020_csv.zip` para municipios/localidades y `…/ageb_manzana/
+  ageb_mza_urbana_{cve}_cpv2020_csv.zip` para AGEB/manzanas; la Encuesta Intercensal 2025 no publica datos abiertos por
+  área—, `VARIABLES` ~28 con alias es/en/pt/fr, `variables_in`, `resolve_variables` (siempre POBTOT), `level_of`, `cvegeo` por
+  nivel, `read_table` (utf-8-sig, «*»/«N/D» → vacío), `denominator`/`percent`/`helpers` (PCT_ = % sobre POBTOT, P_3YMAS,
+  P_15YMAS, P_12YMAS, PEA, TVIVPARHAB o VIVTOT), `style_field`, `downloaded`, `context_line`). `tools/censo_tools.py`:
+  `download_census(states ≤4, level, variables, load)` baja el ZIP a `INEGI_Censo/cpv2020/<CVE>_<Estado>/` (con LEEME), si falta
+  el Marco del estado llama a download_marco_geo(load=False), `join_to_gpkg` (sólo OGR, en otro hilo; CVEGEO recortado a
+  5/9/13/16; localidades = polígonos `l` + puntos `lpr`; AREA_KM2 y DENS en EPSG:6372) → `censo_<nivel>_<hash>.gpkg`, quita
+  antes las capas abiertas de ese archivo (Windows lo bloquea), alias legibles y graduado Jenks YlOrRd por % de la variable
+  pedida o densidad; `list_census_downloads`. Ruta `download_data source=censo` (codes=estados, themes=variables,
+  options.level) y `list_downloads censo`. Reglas `providers/censo_rules.py` en «fuentes» antes de «cem» (sin «censo» exige
+  variable + estado y nada de seleccionar/filtrar/capa del proyecto; choque aceptado censo > marco). Pruebas
+  `pruebas/censo_ml.py` (69), `pruebas/qgis_local/censo_t.py` (ZIP y Marco falsos). Plantilla `t_census` (course_census).
+  Batería real +2. `scripts/tr_curso_28.py`. Corregido `t_recipes` (kind «mde» no existía: rompía `--tool-api 2`).
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

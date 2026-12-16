@@ -64,6 +64,8 @@ LEVELS = {
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("censo", "censo_rules:censo_intent", "datos del Censo (población, viviendas…) por municipio, localidad, "
+                                              "AGEB o manzana de un estado"),
         ("cem", "mexico_rules:cem_intent", "MDE del Continuo de Elevaciones Mexicano por carta, estado o área"),
         ("marco", "mexico_rules:marco_intent", "estados, municipios, localidades y AGEB del Marco Geoestadístico"),
         ("inegi_indice", "source_rules:index_intent", "índice de cartas 1:50 000 de INEGI"),
@@ -87,6 +89,7 @@ TRANSLATORS = [
     ("smn", "smn_rules:to_spanish_phrase"),
     ("sgm", "sgm_rules:to_spanish_phrase"),
     ("paises", "country_rules:to_spanish_phrase"),
+    ("censo", "censo_rules:to_spanish_phrase"),
     ("cem", "mexico_rules:to_spanish_phrase"),        # también traduce «marco» (mismo módulo)
 ]
 
@@ -102,6 +105,8 @@ OVERLAPS = {
                                    "el país: son de ese país, no de INEGI",
     ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
     ("paises", "inegi_indice"): "«muestra el índice de Perú»",
+    ("censo", "marco"): "«población por municipio de Oaxaca»: con una variable del Censo (población, viviendas…) son "
+                        "los datos del Censo unidos al Marco; «descarga los municipios de Oaxaca» sigue siendo el Marco",
     ("cem", "inegi_descargar"): "«descarga el MDE de la carta F14B24»: con MDE/CEM/relieve es el Continuo de "
                                 "Elevaciones recortado a esa carta, no la carta topográfica",
     ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "

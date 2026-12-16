@@ -38,6 +38,8 @@ CASES = [
     ("Marco", "es", "¿qué estados y municipios tengo descargados?", "list_marco_downloads", ""),
     ("Marco", "es", "descarga los municipios de {marco}", "download_marco_geo", "marco"),
     ("Marco", "en", "download the states of {marco}", "download_marco_geo", "marco"),
+    ("Censo", "es", "población por municipio de {marco}", "download_census", "marco"),
+    ("Censo", "es", "¿qué datos del censo tengo descargados?", "list_census_downloads", ""),
     ("CEM", "es", "¿qué recortes del CEM tengo descargados?", "list_cem_downloads", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),

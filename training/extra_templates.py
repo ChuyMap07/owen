@@ -2376,8 +2376,9 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         from owen.providers.translate_rules import to_spanish
         if toolset.DATASET_API < 2:       # el modelo v7 no conoce run_recipe
             return None
-        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["cuenca"], ["municipios", "rios"], ["mde"],
-                                              ["mde", "rios"]]))
+        kinds = rng.choice([["rios"], ["localidades"], ["cuenca"], ["municipios", "rios"], ["mde"], ["mde", "rios"]])
+        proj = Project(rng, kinds=[k for k in kinds if k != "mde"] or ["cuenca"], raster=True if "mde" in kinds
+                       else None)       # «mde» no es una capa vectorial de scenarios: es el ráster del proyecto
         conv = Conv(proj, "course_recipes", rng)
         lang = _pick_lang(rng)
         conv.lang = lang
@@ -2489,6 +2490,67 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", (msg, msg, msg, msg)[L])
         return conv
 
+    def t_census(rng):
+        """Censo de Población y Vivienda de INEGI unido al Marco Geoestadístico: variable + estado + nivel. Plan desde
+        las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import censo as CE, marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["municipios"]]))
+        conv = Conv(proj, "course_census", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(M.STATES)[2]
+        V = {"es": ["población", "población indígena", "viviendas sin agua", "viviendas con internet", "escolaridad",
+                    "adultos mayores", "desocupados", "viviendas sin drenaje", "mujeres", "habitantes"],
+             "en": ["population", "indigenous population", "homes with internet", "schooling", "elderly"],
+             "pt": ["população", "população indígena", "escolaridade", "idosos"],
+             "fr": ["population", "scolarité", "personnes âgées"]}[lang]
+        P = {"es": ["por municipio", "por localidad", "por AGEB", "por manzana"],
+             "en": ["by municipality", "by locality", "by AGEB", "by block"],
+             "pt": ["por município", "por localidade", "por AGEB"], "fr": ["par commune", "par localité", "par AGEB"]}[lang]
+        T = {"es": ["%(v)s %(p)s de %(e)s", "mapa de %(v)s %(p)s de %(e)s", "descarga el censo de %(e)s %(p)s",
+                    "dame %(v)s %(p)s de %(e)s", "quiero los datos del censo de %(e)s", "¿qué datos del censo tengo?"],
+             "en": ["%(v)s %(p)s of %(e)s", "map of %(v)s %(p)s of %(e)s", "download the census of %(e)s %(p)s"],
+             "pt": ["%(v)s %(p)s de %(e)s", "mapa de %(v)s %(p)s de %(e)s", "baixe o censo de %(e)s %(p)s"],
+             "fr": ["%(v)s %(p)s de %(e)s", "carte de la %(v)s %(p)s de %(e)s", "télécharge le recensement de %(e)s "
+                                                                              "%(p)s"]}[lang]
+        text = rng.choice(T) % {"v": rng.choice(V), "p": rng.choice(P), "e": e}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_census", "list_census_downloads"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "list_census_downloads":
+            act(conv, ("Reviso los datos del Censo descargados.", "Checking the downloaded Census data.",
+                       "Verifico os dados do Censo baixados.", "Je vérifie les données du recensement.")[L], [step])
+            msg = "Censo descargado: %s (cpv2020): municipios, localidades" % e
+            conv.results((tool, True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        say = ("Bajo el Censo de INEGI y lo uno al Marco Geoestadístico para el mapa.",
+               "Downloading INEGI's Census and joining it to the Geostatistical Framework for the map.",
+               "Baixo o Censo do INEGI e o uno ao Marco Geoestatístico para o mapa.",
+               "Je télécharge le recensement de l'INEGI et je le joins au Cadre géostatistique pour la carte.")[L]
+        per = {"municipios": "por municipio", "localidades": "por localidad", "ageb": "por AGEB",
+               "manzanas": "por manzana"}[a["level"]]
+        cols = a.get("variables") or ["POBTOT"]
+        field = CE.style_field(cols)
+        what = "densidad de población" if field == "DENS" else (
+            "% " + CE.LABEL[field[4:]] if field.startswith("PCT_") else CE.LABEL[field])
+        names = ["«Censo 2020 %s, %s»" % (per, s_) for s_ in a["states"]]
+        msg = "Censo de Población y Vivienda 2020 de INEGI, %s. En el mapa: %s, coloreada por %s." % (
+            per, ", ".join(names), what)
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
     def t_countries(rng):
         """Cartografía de otros países por hoja: descargar (y cargar) y cargar de la más reciente. Plan desde las
         reglas del complemento."""
@@ -2572,6 +2634,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

@@ -41,18 +41,21 @@ GENERAL = {
             "vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, "
             "themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), "
             "marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), "
+            "censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, "
+            "indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), "
             "cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia "
             "(hojas topográficas por clave, themes opcional)."),
         "params": [
-            ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, cem, argentina, brasil, peru, "
-                                 "colombia", True, None,
-             ["inegi", "sgm", "smn", "smn_estaciones", "marco", "cem", "argentina", "brasil", "peru", "colombia"]),
+            ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, argentina, brasil, "
+                                 "peru, colombia", True, None,
+             ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "argentina", "brasil", "peru",
+              "colombia"]),
             ("codes", "array", "claves (cartas, hojas, estaciones o estados)", False, None, None),
             ("area", "string", "capa de área: baja lo que cae en ella (sus entidades seleccionadas o todas)",
              False, None, None),
             ("themes", "array", "qué temas o tipos de datos (si no, todos)", False, None, None),
             ("scale", "string", "escala (SGM: 50000 o 250000)", False, None, None),
-            ("load", "boolean", "cargarlo al mapa (marco, cem)", False, None, None),
+            ("load", "boolean", "cargarlo al mapa (marco, censo, cem)", False, None, None),
             _OPT,
         ],
         "routes": {
@@ -61,6 +64,7 @@ GENERAL = {
             "smn": ("download_smn_data", {}, {"codes": "stations", "themes": "kinds"}),
             "smn_estaciones": ("download_smn_stations", {}, {}),
             "marco": ("download_marco_geo", {}, {"codes": "states", "themes": "levels"}),
+            "censo": ("download_census", {}, {"codes": "states", "themes": "variables"}),
             "cem": ("download_cem", {}, {}),
             "argentina": ("download_country_sheets", {"country": "argentina"}, {}),
             "brasil": ("download_country_sheets", {"country": "brasil"}, {}),
@@ -122,11 +126,12 @@ GENERAL = {
     "list_downloads": {
         "select": "source",
         "risk": "read",
-        "description": ("Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, cem, "
+        "description": ("Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, "
                         "argentina|brasil|peru|colombia o paises. Sin source: todo."),
         "params": [
-            ("source", "string", "inegi, sgm, smn, marco, cem, argentina, brasil, peru, colombia, paises o todas",
-             False, None, ["inegi", "sgm", "smn", "marco", "cem", "argentina", "brasil", "peru", "colombia",
+            ("source", "string", "inegi, sgm, smn, marco, censo, cem, argentina, brasil, peru, colombia, paises o "
+                                 "todas",
+             False, None, ["inegi", "sgm", "smn", "marco", "censo", "cem", "argentina", "brasil", "peru", "colombia",
                            "paises", "todas"]),
             ("codes", "array", "sólo estas claves (INEGI)", False, None, None),
         ],
@@ -135,6 +140,7 @@ GENERAL = {
             "sgm": ("list_sgm_downloads", {}, {}),
             "smn": ("list_smn_downloads", {}, {}),
             "marco": ("list_marco_downloads", {}, {}),
+            "censo": ("list_census_downloads", {}, {}),
             "cem": ("list_cem_downloads", {}, {}),
             "argentina": ("list_country_downloads", {"country": "argentina"}, {}),
             "brasil": ("list_country_downloads", {"country": "brasil"}, {}),
@@ -143,7 +149,7 @@ GENERAL = {
             "paises": ("list_country_downloads", {}, {}),
         },
         # Sin fuente (o «todas»): se ejecutan todas las rutas (sin repetir los países).
-        "all": ["inegi", "sgm", "smn", "marco", "cem", "paises"],
+        "all": ["inegi", "sgm", "smn", "marco", "censo", "cem", "paises"],
     },
     "data_for_area": {
         "select": "source",

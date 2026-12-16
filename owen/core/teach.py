@@ -16,7 +16,7 @@ from .i18n import tr
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
         "describe_algorithm", "search_help", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
-        "list_marco_downloads", "list_cem_downloads",
+        "list_marco_downloads", "list_cem_downloads", "list_census_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
         "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report"}
 
@@ -213,6 +213,14 @@ TEACH = {
                         "Busca «{algorithm}», llena los parámetros y pulsa Ejecutar."]),
     "download_inegi_charts": ("Bajé de INEGI la carta topográfica 1:50 000 {codes} y la descomprimí en tu carpeta "
                               "de descargas.", []),
+    "download_census": (
+        "Bajé los resultados del Censo de INEGI de ese estado y los uní por la clave geoestadística (CVEGEO) a las "
+        "áreas del Marco Geoestadístico; calculé porcentajes y densidad para no mapear conteos crudos.",
+        ["Capa › Añadir capa › Añadir capa de texto delimitado: el CSV del Censo (conjunto_de_datos).",
+         "En la tabla del CSV crea CVEGEO con la Calculadora de campos: ENTIDAD || MUN (municipios).",
+         "Propiedades de la capa del Marco › Uniones › + : campo de unión CVEGEO en las dos capas.",
+         "Calculadora de campos: porcentaje = 100 * variable / total (p. ej. \"VPH_AGUAFV\" / \"TVIVPARHAB\").",
+         "Propiedades › Simbología › Graduado, modo Cortes naturales (Jenks), 5 clases."]),
     "load_inegi_layers": ("Cargué capas de las cartas de INEGI que ya tenías descargadas.",
                           ["Capa › Añadir capa › Añadir capa vectorial (Ctrl+Shift+V) y elige el .shp de la carpeta "
                            "de la carta."]),

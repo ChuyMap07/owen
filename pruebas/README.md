@@ -25,6 +25,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `PYTHONPATH=. python3 pruebas/mexico_t.py` | Marco Geoestadístico y CEM sin Internet: estados por nombre, niveles, edición más reciente (salta agropecuario, cartas y ediciones sin estados), descarga simulada, índice del ZIP por rangos (guardado vs. comprimido), rectángulo de una carta. | 46/46 (2.30.0) |
 | `python3 pruebas/norma_ml.py` | Mapa con norma (A2) sin QGIS: escala redonda, zona UTM, bloques de la hoja sin encimarse, créditos y reglas es/en/pt/fr. | 60/60 (2.32.0) |
 | `python3 pruebas/practica_ml.py` | Prácticas para alumnos (A4) sin QGIS: temas, claves, pasos de datos, hoja HTML y reglas es/en/pt/fr. | 49/49 (2.33.0) |
+| `python3 pruebas/censo_ml.py` | Censo de INEGI (B3) sin QGIS: variables, niveles, CVEGEO, lectura del ZIP, porcentajes y reglas es/en/pt/fr. | 69/69 (2.34.0) |
 | `python3 pruebas/revisor_ml.py` | Revisor cartográfico y modo clase sin QGIS: ΔE2000 y daltonismo, nombres de leyenda, fuentes por carpeta, informe, guía a mano y reglas en es/en/pt/fr. | 92/92 (2.29.0) |
 
 `bateria.py` trae el contexto de proyecto simulado (`CTX`), que incluye mde, ríos, cuenca, localidades, municipios, Landsat 2015/2023, uso de suelo y otras capas. Si añades ejercicios nuevos del curso, agrégalos a `B` con la herramienta esperada y vuelve a correr las baterías. Ninguna debe empeorar.
