@@ -154,9 +154,11 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         return " ".join(reversed(out))
 
     def detailed(conv, tool):
-        names = REGISTRY.names()
-        chosen, _rest = router.select_tools(recent(conv), names, True, designer=bool(conv.project.designer))
-        return tool in chosen
+        from owen.core import toolset
+        api = toolset.DATASET_API
+        names = toolset.visible(REGISTRY.names(), api)
+        chosen, _rest = router.select_tools(recent(conv), names, True, designer=bool(conv.project.designer), api=api)
+        return (toolset.general_of(tool) or tool if api >= 2 else tool) in chosen
 
     def act(conv, message, steps):
         """Usa las herramientas; si alguna no está detallada en el prompt, primero pide sus parámetros."""
@@ -164,6 +166,9 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             missing = []
         else:
             missing = [s["tool"] for s in steps if not detailed(conv, s["tool"])]
+        from owen.core import toolset
+        if toolset.DATASET_API >= 2:     # v8: pide los parámetros de la general, no de la vieja
+            missing = [toolset.general_of(n) or n for n in missing]
         missing = list(dict.fromkeys(missing))
         if missing:
             conv.assistant("tools", "Reviso los parámetros de %s." % ", ".join(missing),
@@ -2262,6 +2267,75 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                                   "J'ai chargé %d couche(s) du SGM : %s." % (len(names), ", ".join(names)))[L])
         return conv
 
+    def t_recipes(rng):
+        """Recetas (2.31.0, sólo para la v8 con --tool-api 2): «usa la receta de pendientes con la carta F14B24»,
+        «¿qué recetas hay?». El plan sale de las reglas del complemento (recipe_rules)."""
+        from course_templates import _pick_lang
+        from owen.core import recipes as R
+        from owen.core import toolset
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        if toolset.DATASET_API < 2:       # el modelo v7 no conoce run_recipe
+            return None
+        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["cuenca"], ["municipios", "rios"], ["mde"],
+                                              ["mde", "rios"]]))
+        conv = Conv(proj, "course_recipes", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        c = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E15C37", "F14D45"])
+        g = rng.choice(["G14-C67", "G14-A61", "F14-D45", "E13-B89"])
+        st = rng.choice(["28001", "28165", "16055", "14066", "19052"])
+        t = rng.choice(["Cuenca del río Pánuco", "Práctica 3", "Uso de suelo de Colima", "Mapa de pendientes"])
+        T = {"es": ["hazme un mapa de pendientes de la %(c)s", "saca las pendientes de la carta %(c)s",
+                    "mapa de pendientes de %(c)s", "calcula las pendientes de la %(c)s", "haz el mapa de sombras de la %(c)s",
+                    "relieve sombreado de la carta %(c)s", "mapa base de la carta %(c)s", "hazme un mapa base con la %(c)s",
+                    "prepara una práctica para mis alumnos", "arma una práctica de cartografía titulada %(t)s",
+                    "haz un layout completo para mis alumnos", "curvas de nivel y sombreado del mde cada 10 m",
+                    "¿qué recetas hay?", "lista las recetas", "¿cuáles son tus recetas?",
+                    "usa la receta de pendientes con la carta %(c)s", "receta pendientes_carta %(c)s",
+                    "haz la receta de sombreado de la carta %(c)s", "usa la receta mapa_base_carta con %(c)s",
+                    "ejecuta la receta geologia_carta con la %(g)s", "usa la receta clima_estacion de la estación %(s)s",
+                    "usa la receta practica_alumnos con título %(t)s", "usa la receta curvas_de_mde de la capa mde cada 10 m"],
+             "en": ["make a slope map of chart %(c)s", "hillshade of chart %(c)s", "base map of chart %(c)s",
+                    "prepare a practice for my students", "what recipes do you have?", "list the recipes",
+                    "use the slope recipe with chart %(c)s",
+                    "run the recipe sombreado_carta for %(c)s", "use the recipe clima_estacion for station %(s)s"],
+             "pt": ["faça um mapa de declividade da carta %(c)s", "prepare uma prática para meus alunos",
+                    "quais receitas você tem?", "use a receita pendientes_carta com a carta %(c)s",
+                    "use a receita mapa_base_carta com %(c)s"],
+             "fr": ["fais une carte des pentes de la carte %(c)s", "prépare un exercice pour mes élèves",
+                    "quelles recettes as-tu ?", "utilise la recette sombreado_carta pour %(c)s",
+                    "utilise la recette pendientes_carta pour la carte %(c)s"]}[lang]
+        text = rng.choice(T) % {"c": c, "g": g, "s": st, "t": t}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in toolset.RECIPE_TOOLS:
+            return None
+        step = r[1]["steps"][0]
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        if step["tool"] == "list_recipes":
+            act(conv, ("Te muestro las recetas.", "Here are the recipes.", "Mostro as receitas.",
+                       "Voici les recettes.")[L], [step])
+            cat = R.catalog()
+            conv.results(("list_recipes", True, {"recipes": cat, "message": "Recetas: " + "; ".join(
+                "%s (%s)" % (x["name"], x["title"]) for x in cat)}))
+            conv.assistant("answer", ("Tengo estas recetas:\n", "I have these recipes:\n", "Tenho estas receitas:\n",
+                                      "J'ai ces recettes :\n")[L] + "\n".join(
+                "- %s: %s" % (x["name"], x["title"]) for x in cat))
+            return conv
+        rec = R.find(step["args"]["name"])
+        intro = r[1].get("message") if L == 0 else None
+        act(conv, intro or ("Uso la receta «%s».", "Using the recipe «%s».", "Uso a receita «%s».",
+                            "J'utilise la recette «%s».")[L] % rec["title"], [step])
+        conv.results(("run_recipe", True, {"message": "\n".join("%s: listo" % s["tool"] for s in rec["steps"])}))
+        conv.assistant("answer", ("Listo: hice la receta «%s» (%d pasos).", "Done: I ran the recipe «%s» (%d steps).",
+                                  "Pronto: fiz a receita «%s» (%d passos).",
+                                  "C'est fait : j'ai suivi la recette «%s» (%d étapes).")[L] % (
+            rec["title"], len(rec["steps"])))
+        return conv
+
     def t_mexico(rng):
         """Marco Geoestadístico (estados, municipios, localidades, AGEB de cualquier estado, edición más reciente) y
         Continuo de Elevaciones Mexicano por carta, estado o área. Plan desde las reglas del complemento."""
@@ -2399,6 +2473,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

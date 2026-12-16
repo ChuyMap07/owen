@@ -3108,24 +3108,54 @@ def to_messages(sample):
         return _to_messages(sample)
 
 
+def _general_message(m):
+    """Mensaje del historial con las herramientas generales (--tool-api 2): planes y resultados."""
+    from owen.core.toolset import general_of, steps_to_general
+    c = m.get("content") or ""
+    if m["role"] == "assistant" and c.startswith("{"):
+        try:
+            data = json.loads(c)
+        except ValueError:
+            return m
+        if isinstance(data, dict) and data.get("steps"):
+            data["steps"] = steps_to_general(data["steps"])
+            return dict(m, content=dumps(data))
+    if m["role"] == "user" and c.startswith(RESULTS_PREFIX):
+        try:
+            data = json.loads(c[len(RESULTS_PREFIX):])
+        except ValueError:
+            return m
+        if isinstance(data, list):
+            data = [dict(r, tool=general_of(r.get("tool")) or r.get("tool")) if isinstance(r, dict) else r
+                    for r in data]
+            return dict(m, content=RESULTS_PREFIX + dumps(data))
+    return m
+
+
 def _to_messages(sample):
-    from owen.core import modes
+    from owen.core import modes, toolset
+    api = toolset.DATASET_API
     mode = sample.get("mode")
     if mode and mode != modes.ACCIONES:
         avail = modes.tools_for(mode, REGISTRY.names(), REGISTRY.names())
         agent = Agent(REGISTRY.names(), REGISTRY.risk_of,
-                      lambda req, ctx=None: tools_text(REGISTRY, req, True, context=ctx, available=avail))
+                      lambda req, ctx=None: tools_text(REGISTRY, req, True, context=ctx, available=avail, api=api))
         agent.mode_text = modes.prompt_for(mode)
         agent.extra_text = sample.get("extra") or ""
     else:
         agent = Agent(REGISTRY.names(), REGISTRY.risk_of,
-                      lambda req, ctx=None: tools_text(REGISTRY, req, True, context=ctx))
+                      lambda req, ctx=None: tools_text(REGISTRY, req, True, context=ctx, api=api))
     if sample.get("lang") not in (None, "es"):
         from owen.core.i18n import reply_line
         agent.lang_text = reply_line(sample["lang"])
     agent.messages = [dict(m) for m in sample["history"]]
+    target = {"role": "assistant", "content": sample["target"]}
+    if api >= 2:      # v8+: el modelo ve y escribe las herramientas generales (core/toolset.py)
+        agent.tool_api = api
+        agent.messages = [_general_message(m) for m in agent.messages]
+        target = _general_message(target)
     messages = agent.build_request(sample["context"])
-    return messages + [{"role": "assistant", "content": sample["target"]}]
+    return messages + [target]
 
 
 def generate(n_conversations, seed):
@@ -3177,7 +3207,14 @@ def main():
     ap.add_argument("--conversations", type=int, default=1500)
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--out", default=os.path.join(HERE, "data"))
+    ap.add_argument("--tool-api", type=int, default=1, choices=(1, 2),
+                    help="1 = herramientas de siempre (v7); 2 = herramientas generales y recetas (v8)")
     args = ap.parse_args()
+    from owen.core import toolset
+    toolset.DATASET_API = args.tool_api
+    if args.tool_api >= 2:
+        print("Herramientas generales (API 2): download_data, load_downloaded, set_style, add_layout_item, "
+              "run_recipe…")
     os.makedirs(args.out, exist_ok=True)
     flag = os.path.join(args.out, ".incremental")   # datos nuevos: make_incremental vuelve a mezclar desde cero
     if os.path.exists(flag):

@@ -127,6 +127,23 @@ def model_id(inst=None):
     return recommend_model(inst.models(), total_ram_gb(), inst.default_model_id()) or inst.default_model_id()
 
 
+def tool_api(inst=None):
+    """Qué herramientas ve el modelo: 1 = las de siempre (v7 se entrenó con ellas); 2 = las generales
+    (core/toolset.py). Lo dice el catálogo del modelo con «tool_api»; el ajuste «tool_api» lo fuerza (pruebas)."""
+    forced = str(get("tool_api", "") or "").strip()
+    if forced in ("1", "2"):
+        return int(forced)
+    try:
+        inst = inst or installer()
+        mid = model_id(inst)
+        for m in inst.models():
+            if m.get("id") == mid:
+                return int(m.get("tool_api", 1) or 1)
+    except Exception:  # noqa: BLE001 - sin catálogo: lo de siempre
+        pass
+    return 1
+
+
 def ollama_url():
     return get("ollama_url", DEFAULT_URL) or DEFAULT_URL
 

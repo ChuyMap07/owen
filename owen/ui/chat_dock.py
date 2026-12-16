@@ -312,6 +312,10 @@ class ChatDock(QDockWidget):
         self._turn_created = []
         self.agent = Agent(reg.names(), reg.risk_of, self._tools_text,
                            auto_risks=("read", "view", "code"))   # el código delicado pide confirmación aparte
+        from ..core import toolset
+        self.agent.tool_api = settings.tool_api()
+        # Herramientas generales y recetas → los pasos de siempre, antes de revisar y confirmar el plan.
+        self.agent.expand = lambda tool, args: toolset.expand(tool, args, reg)
         self.provider = settings.make_provider()
         self._apply_budget()
         self.memory = settings.memory()
@@ -346,7 +350,7 @@ class ChatDock(QDockWidget):
         from ..core.router import tools_text
         wide = modes.REASONING[self.reasoning]["wide_tools"]
         return tools_text(self.tools.registry, request, settings.code_enabled(), context,
-                          available=self._available, wide=wide)
+                          available=self._available, wide=wide, api=self.agent.tool_api)
 
     # ------------------------------------------------------------------ UI
     QUICK_PROMPTS = ["Descarga las cartas topográficas de INEGI que caen en la capa activa",

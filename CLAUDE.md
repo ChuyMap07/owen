@@ -217,6 +217,26 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   nivel G14D83»/«la segunda» a «¿Con cuál capa…?» completa la petición anterior), `Agent._honest_answer` (no «Ejecuté…» tras PLAN
   RECHAZADO; sin «script» tras «Parámetros desconocidos»), interpolate ignora break_lines = la misma capa. Pruebas
   `pruebas/conversacion_ml.py` (27). `mexico_rules.marco_intent` cede con «complemento/plugin» (plugin_ml 11/11 otra vez).
+- **2.31.0 herramientas generales y recetas** (recomendación «menos herramientas, más generales», 16-dic): `core/toolset.py`
+  (puro; `GENERAL` = 8 generales con rutas selector → herramienta vieja + fijos + renombres: download_data, load_downloaded,
+  show_data_index, list_downloads, data_for_area (`source`), set_style (`kind`), add_layout_item (`kind`), manage_layout
+  (`action`); `expand` cambia general/receta por los pasos viejos ANTES de revisar/confirmar (Agent.expand, también en la
+  batería real), `to_general`/`steps_to_general` lo inverso, `visible`/`map_category` para el enrutador, `rewrite_text`
+  cambia nombres viejos en guías/contexto/resultados, `canonical` para el autoexamen). Las viejas siguen registradas y
+  las reglas las usan. **API**: `settings.tool_api()` lee `"tool_api"` de la entrada del modelo en el catálogo (sin dato = 1):
+  1 = v7, prompt IDÉNTICO a antes (verificado con las 80 frases del curso); 2 = generales (187 nombres en vez de 221).
+  `tools/general_tools.py` (GeneralTool normaliza «Brasil», «norte»…; list_downloads sin fuente junta todas). Recetas:
+  `core/recipes.py` + `resources/recetas/recetas.json` (7: pendientes_carta, sombreado_carta, mapa_base_carta,
+  geologia_carta, clima_estacion, practica_alumnos, curvas_de_mde; marcadores {clave} {claves} {capa} {titulo}
+  {intervalo}); herramientas run_recipe/list_recipes (ocultas en API 1); reglas `providers/recipe_rules.py` en «general»
+  (sólo con la palabra receta; choque aceptado recetas > especiales), así funcionan ya con v7. Router: categoría
+  «recetas» sólo en API 2. Entrenamiento v8: `generate_dataset.py --tool-api 2` (convierte pasos, historial, resultados;
+  `extra_templates.act` pide describe_tools de la general), plantilla `t_recipes` (course_recipes, sólo API 2),
+  `make_catalog_entry.py --tool-api 2`; ver training/README.md «v8». Pruebas `pruebas/generales_t.py` (293).
+  `scripts/tr_curso_25.py`. Batería real +2 (recetas).
+  2.31.1 (Chuy: «nadie dice usa la receta»): `recipe_rules.natural_plan` al FINAL de «flujos» (`recetas_naturales`; choque
+  aceptado > especiales): pendientes/sombreado/mapa base + clave de INEGI, práctica para alumnos, curvas+sombreado de un MDE;
+  cede con TIN/IDW/resolución/CEM y la geología se queda en sgm_rules. Traducción en `natural_to_spanish`. Prioridades 187.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
