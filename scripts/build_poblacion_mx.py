@@ -8,7 +8,7 @@ Uso:
 - ITER 2020: una fila por localidad, con los totales del municipio (LOC=0000) y del estado (MUN=000) y del país
   (ENTIDAD=00). Se guardan sólo las columnas que usan los mapas.
 - ITER 2010 (DBF por estado): población total de estados y municipios en 2010 (para el crecimiento).
-- Marco Geoestadístico integrado: contornos simplificados (estados 300 m, municipios 120 m) en EPSG:6372, con la
+- Marco Geoestadístico integrado: contornos simplificados (estados 800 m, municipios 250 m) en EPSG:6372, con la
   superficie calculada ANTES de simplificar.
 Sólo usa la biblioteca estándar y GDAL/OGR (el de QGIS sirve).
 """
@@ -18,6 +18,7 @@ import csv
 import glob
 import io
 import os
+import re
 import struct
 import sys
 import zipfile
@@ -44,12 +45,12 @@ def num(v):
 
 def dms(text):
     """«102°17'46.659" W» → grados decimales (negativo al oeste/sur)."""
-    import re
     m = re.match(r"\s*(\d+)\D+(\d+)\D+([\d.]+)\D*([NSEWO])?", text or "")
     if not m:
         return None
     d = int(m.group(1)) + int(m.group(2)) / 60.0 + float(m.group(3)) / 3600.0
-    return round(-d if (m.group(4) or "") in ("W", "O", "S") else d, 6)
+    west = re.search(r"[WOS]\s*$", text.strip()) is not None
+    return round(-d if west else d, 6)
 
 
 def iter_rows(zpath):
@@ -171,7 +172,7 @@ def build_geometry(marco, out, areas):
     ds = ogr.GetDriverByName("GPKG").CreateDataSource(gpkg)
     srs = osr.SpatialReference()
     srs.ImportFromEPSG(6372)
-    for name, shp, key, tol in (("estados", "00ent.shp", "CVE_ENT", 300.0), ("municipios", "00mun.shp", None, 120.0)):
+    for name, shp, key, tol in (("estados", "00ent.shp", "CVE_ENT", 800.0), ("municipios", "00mun.shp", None, 250.0)):
         path = glob.glob(os.path.join(marco, "**", shp), recursive=True)
         if not path:
             sys.exit("No encontré %s en %s" % (shp, marco))
@@ -195,6 +196,7 @@ def build_geometry(marco, out, areas):
             o.SetGeometry(s)
             dst.CreateFeature(o)
         ds.CommitTransaction()
+    ds.ExecuteSQL("VACUUM")
     ds = None
     return gpkg
 

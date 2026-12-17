@@ -266,15 +266,17 @@ def register(qtools):
             vals = [v for v in rows_values if v]
             vmax = max(vals) if vals else 1
             sym = QgsSymbol.defaultSymbol(lyr.geometryType())
-            sym.setColor(QColor(214, 96, 77, 170))
+            many = len(vals) > 300                 # localidades: miles de puntos, círculos más chicos
+            # azul sobre las coropletas amarillo-rojo; naranja sobre el fondo azul de la población urbana
+            sym.setColor(QColor(230, 85, 13, 150) if ramp == "Blues" else QColor(33, 102, 172, 150))
             sl = sym.symbolLayer(0)
             try:
-                sl.setStrokeColor(QColor("#7a2a1d"))
-                sl.setStrokeWidth(0.2)
+                sl.setStrokeColor(QColor(255, 255, 255, 220))
+                sl.setStrokeWidth(0.15 if many else 0.3)
             except AttributeError:
                 pass
-            big = 16.0 if vmax > 1e6 else 9.0   # mm del círculo más grande
-            expr = 'coalesce(%s * sqrt("%s" / %s), 0)' % (big, field, float(vmax))
+            big = 8.0 if many else 14.0           # mm del círculo más grande (área proporcional a la población)
+            expr = 'max(%s, coalesce(%s * sqrt("%s" / %s), 0))' % (0.8 if many else 1.5, big, field, float(vmax))
             sym.setDataDefinedSize(QgsProperty.fromExpression(expr))
             r = QgsSingleSymbolRenderer(sym)
             try:
