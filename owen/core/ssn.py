@@ -156,6 +156,20 @@ def state_from_region(name):
     return ""
 
 
+def region_es(name):
+    """«OFFSHORE CHIAPAS, MEXICO» → «Frente a la costa de Chiapas»; «GUERRERO, MEXICO» → «Guerrero»."""
+    n = (name or "").upper().replace(", MEXICO", "").strip()
+    for pre, es in (("OFFSHORE ", "Frente a la costa de "), ("OFF COAST OF ", "Frente a la costa de "),
+                    ("NEAR COAST OF ", "Cerca de la costa de "), ("SOUTHERN ", "Sur de "), ("NORTHERN ", "Norte de "),
+                    ("CENTRAL ", "Centro de ")):
+        if n.startswith(pre):
+            return es + n[len(pre):].title().replace(" De ", " de ")
+    n = {"MEXICO": "México", "GULF OF CALIFORNIA": "Golfo de California", "REVILLA GIGEDO ISLANDS REGION":
+         "Región de las islas Revillagigedo", "MEXICO-GUATEMALA BORDER REGION": "Frontera México-Guatemala",
+         "CENTRAL MEXICO": "Centro de México", "SOUTHERN MEXICO": "Sur de México"}.get(n, n.title())
+    return n.replace("Michoacan", "Michoacán").replace("Nuevo Leon", "Nuevo León").replace("Yucatan", "Yucatán")
+
+
 def in_mexico_region(name):
     """¿La región de EMSC/USGS es de México (incluye sus mares)? Descarta Texas, Guatemala, California…"""
     n = plain(name).upper()
@@ -302,7 +316,7 @@ def parse_emsc(text):
             continue
         loc = mexico_local(utc)
         author = p[5].strip()
-        rec = _record(loc.strftime("%Y-%m-%d"), loc.strftime("%H:%M:%S"), p[2], p[3], p[4], p[10], p[12].title(),
+        rec = _record(loc.strftime("%Y-%m-%d"), loc.strftime("%H:%M:%S"), p[2], p[3], p[4], p[10], region_es(p[12]),
                       utc.strftime("%Y-%m-%dT%H:%M:%S"), fuente="SSN vía EMSC" if author == "UNM" else
                       "EMSC (%s)" % author, autor=author, tipo_mag=p[9], ev_id=p[0],
                       cve=state_from_region(p[12]))
@@ -873,23 +887,28 @@ def profile_points(recs, a, b, width_km=100):
     return out, L
 
 
-def auto_profile_line(recs):
-    """Línea para el perfil cuando no se da: perpendicular a la tendencia de los epicentros (en México, casi
-    perpendicular a la trinchera), por el centro de los sismos y con la longitud de su dispersión."""
+def auto_profile_line(recs, half_deg=3.0, radius_km=350):
+    """Línea para el perfil cuando no se da: por donde más sismos hay (celda de 0.5° más llena) y perpendicular a la
+    tendencia de los epicentros cercanos (en México, casi perpendicular a la trinchera), del mar hacia tierra."""
     pts = [(r["longitud"], r["latitud"]) for r in recs]
     if len(pts) < 3:
         return None
-    mx = sum(p[0] for p in pts) / len(pts)
-    my = sum(p[1] for p in pts) / len(pts)
+    cells = {}
+    for x, y in pts:
+        k = (math.floor(x * 2), math.floor(y * 2))
+        cells[k] = cells.get(k, 0) + 1
+    cx, cy = max(cells, key=lambda k: cells[k])
+    cx, cy = (cx + 0.5) / 2.0, (cy + 0.5) / 2.0
+    near = [p for p in pts if distance_km(cy, cx, p[1], p[0]) <= radius_km] or pts
+    mx = sum(p[0] for p in near) / len(near)
+    my = sum(p[1] for p in near) / len(near)
     k = math.cos(math.radians(my))
-    sxx = sum(((p[0] - mx) * k) ** 2 for p in pts)
-    syy = sum((p[1] - my) ** 2 for p in pts)
-    sxy = sum((p[0] - mx) * k * (p[1] - my) for p in pts)
-    ang = 0.5 * math.atan2(2 * sxy, sxx - syy)          # eje mayor
+    sxx = sum(((p[0] - mx) * k) ** 2 for p in near)
+    syy = sum((p[1] - my) ** 2 for p in near)
+    sxy = sum((p[0] - mx) * k * (p[1] - my) for p in near)
+    ang = 0.5 * math.atan2(2 * sxy, sxx - syy)          # eje mayor de la nube de epicentros
     perp = ang + math.pi / 2
-    spread = max(1.0, math.sqrt((sxx + syy) / len(pts)) * 2.5)
-    half = min(4.0, spread)
-    dx, dy = math.cos(perp) * half / k, math.sin(perp) * half
+    dx, dy = math.cos(perp) * half_deg / k, math.sin(perp) * half_deg
     a, b = (mx - dx, my - dy), (mx + dx, my + dy)
     if a[1] > b[1]:                                      # del mar (sur) hacia tierra (norte)
         a, b = b, a

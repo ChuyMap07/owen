@@ -575,7 +575,7 @@ def register(qtools):
         rec = ssn.recommendations(s, None, bool(src), where)
         if rec:
             lines += ["", "**Te recomiendo:**"] + ["%d. %s" % (i + 1, x) for i, x in enumerate(rec)]
-        lines.append("Fuente: " + "; ".join(sources) + ". " + ssn.CREDIT)
+        lines.append("Fuente: " + "; ".join(x.rstrip(".") for x in sources) + ". " + ssn.CREDIT)
         return {"message": "\n".join(lines), "layers": ids, "files": [out], "count": len(recs),
                 "seconds": round(time.time() - t0, 1)}
 
