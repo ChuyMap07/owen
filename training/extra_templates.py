@@ -2692,7 +2692,10 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                     "mapa de sismos de México", "¿qué sismos tengo descargados?", "sismos del USGS de %(e)s en %(y2)d",
                     "mapa de densidad de los sismos", "haz el perfil de profundidad de los sismos",
                     "resume los sismos y dime qué me recomiendas", "sismos por estado",
-                    "gráfica de Gutenberg-Richter de los sismos", "mapa de los sismos por año"],
+                    "gráfica de Gutenberg-Richter de los sismos", "mapa de los sismos por año",
+                    "descarga el catálogo oficial del SSN de %(e)s de %(y2)d de magnitud 2 o más",
+                    "sismos de %(e)s de %(y1)d a %(y2)d del catálogo completo del SSN",
+                    "baja los sismos de %(e)s de %(y2)d con el captcha del SSN"],
              "en": ["download the earthquakes of %(e)s from %(y1)d to %(y2)d magnitude greater than %(m)s",
                     "earthquakes of this week", "strong earthquakes of Mexico since 1900",
                     "make a density map of the earthquakes of %(e)s since %(y1)d"],
@@ -2828,6 +2831,78 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.results(*res)
         conv.assistant("answer", " ".join(m[2]["message"] for m in res) if L == 0 else
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
+        return conv
+
+    def t_population(rng):
+        """Mapas de población de todo México (2.39.x): absoluta/relativa, crecimiento 2010-2020, pirámide, urbana,
+        indígena, afromexicana, saldo migratorio, PEA y cualquier variable del Censo en todo el país o en varios
+        estados. Owen baja de INEGI lo que falte (una vez) y hace el mapa. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import poblacion as PO
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["estados"], ["municipios"], ["localidades"]]))
+        conv = Conv(proj, "course_population", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(["Jalisco", "Nuevo León", "Oaxaca", "Chiapas", "Colima", "Yucatán", "Sonora", "Puebla",
+                        "Guerrero", "Michoacán", "Querétaro", "Tamaulipas", "Veracruz", "Zacatecas"])
+        e2 = rng.choice(["Colima", "Nayarit", "Durango", "Sinaloa", "Hidalgo", "Tlaxcala"])
+        T = {"es": ["Población absoluta y relativa, 2020 (escala: estatal)", "hazme el mapa de densidad de población de México",
+                    "Crecimiento de la población, 2010-2020 (escala: estatal)", "mapa del crecimiento de la población por municipio",
+                    "pirámide de población de México", "pirámide de población de %(e)s", "haz la pirámide de edades de %(e)s",
+                    "Población urbana, 2020 (escala: localidad)", "muestra la población urbana de México por estado",
+                    "mapa de la población indígena de México por estado", "Población hablante de lengua indígena, 2020 (escala: municipal)",
+                    "mapa de los afrodescendientes en México", "Población afromexicana, 2020 (escala: municipal)",
+                    "quiero un mapa de la migración interna por estado", "Saldo neto migratorio, 2020 (escala: estatal)",
+                    "dame el mapa de la PEA de México", "Población Económicamente Activa, 2020 (escala: estatal)",
+                    "mapa de viviendas con internet de México por estado",
+                    "haz un mapa del grado promedio de escolaridad por municipio de todo el país",
+                    "mapa de viviendas sin agua de México por municipio",
+                    "quiero el mapa de la población con discapacidad por estado",
+                    "crecimiento de la población de %(e)s y %(e2)s por municipio",
+                    "haz el mapa del crecimiento de la población de %(e)s", "mapa de la población urbana de %(e)s"],
+             "en": ["population pyramid of Mexico", "map of population growth in Mexico by state",
+                    "make a map of net migration in Mexico", "map of households with internet in Mexico by state",
+                    "population density map of Mexico"],
+             "pt": ["mapa da população urbana do México", "pirâmide etária do México",
+                    "mapa do crescimento populacional do México por estado"],
+             "fr": ["carte de la population afro-mexicaine", "pyramide des âges du Mexique",
+                    "carte de la population urbaine du Mexique"]}[lang]
+        text = rng.choice(T) % {"e": e, "e2": e2}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] != "make_population_map":
+            return None
+        step = r[1]["steps"][0]
+        a = step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        act(conv, ("Hago el mapa con los datos del Censo de INEGI (bajo lo que falte una sola vez).",
+                   "Making the map with INEGI's Census data (downloading what is missing only once).",
+                   "Faço o mapa com os dados do Censo do INEGI (baixo o que faltar uma só vez).",
+                   "Je fais la carte avec les données du recensement de l'INEGI (je télécharge ce qui manque une "
+                   "seule fois).")[L], [{"tool": "make_population_map", "args": a}])
+        topic = a.get("topic")
+        first = ("Bajé de INEGI (sólo esta vez; quedan en D:/Descargas/INEGI_Censo/nacional): ITER 2020 nacional.\n\n"
+                 if rng.random() < 0.4 else "")
+        if topic == "piramide":
+            st = a.get("state") or "Estados Unidos Mexicanos"
+            msg = first + ("Pirámide de población 2020 de %s:\n- 0 a 14 años: %d %%; 15 a 64: %d %%; 65 y más: %d %%.\n"
+                           "Imagen: D:/Descargas/INEGI_Censo/mapas_mexico/piramide.png" % (
+                               st, rng.randint(22, 30), rng.randint(62, 68), rng.randint(6, 11)))
+        else:
+            lv = a.get("level") or PO.level_for(topic, variable=a.get("variable"))
+            try:
+                title = PO.title_for(topic, variable=a.get("variable"))
+            except Exception:  # noqa: BLE001
+                title = "Mapa de población"
+            per = {"estados": "por estado", "municipios": "por municipio", "localidades": "por localidad"}.get(lv, "")
+            msg = first + "Mapa listo: «%s» (%s).\nArchivo: D:/Descargas/INEGI_Censo/mapas_mexico/%s_%s.gpkg\n" \
+                "Para imprimirlo pídeme «haz el mapa con norma»." % (title, per, a.get("variable") or topic, lv)
+        conv.results(("make_population_map", True, {"message": msg}))
+        conv.assistant("answer", msg)
         return conv
 
     def t_lab(rng):
@@ -2970,6 +3045,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES
