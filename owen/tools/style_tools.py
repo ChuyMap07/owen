@@ -37,6 +37,13 @@ def _ramp(name):
     raise ToolError("No existe la rampa '%s'. Algunas: %s" % (name, ", ".join(names[:25])))
 
 
+def _fmt_num(v):
+    v = float(v)
+    if abs(v) >= 100 or v == int(v):
+        return "{:,.0f}".format(v)
+    return "{:,.2f}".format(v)
+
+
 def _qualitative(count, soft=True):
     """Rampa de colores bien distintos: cualitativa de QGIS si existe; si no, aleatoria suave."""
     style = QgsStyle.defaultStyle()
@@ -271,13 +278,98 @@ def register(qtools):
         lyr.triggerRepaint()
         return {"message": "Opacidad de '%s': %d%%." % (lyr.name(), round(value * 100))}
 
+    def _discrete_raster(layer, ramp, band, classes, breaks, method):
+        """Ráster en clases discretas: límites dados o intervalos iguales/cuantiles; la última clase abierta."""
+        import math as _m
+        from qgis.core import (QgsColorRampShader, QgsRasterBandStats, QgsRasterShader,
+                               QgsSingleBandPseudoColorRenderer)
+        lyr = qtools.resolve_layer(layer)
+        if not isinstance(lyr, QgsRasterLayer):
+            raise ToolError("'%s' no es un ráster." % lyr.name())
+        band = int(band or 1)
+        try:
+            from qgis.core import Qgis
+            all_stats = Qgis.RasterBandStatistic.All
+        except AttributeError:
+            all_stats = QgsRasterBandStats.All
+        st = lyr.dataProvider().bandStatistics(band, all_stats)
+        lo, hi = st.minimumValue, st.maximumValue
+        if isinstance(breaks, str):
+            breaks = [b for b in re.split(r"[,;\s]+", breaks) if b]
+        if breaks:
+            limits = sorted(float(str(b).replace(",", ".")) for b in breaks)
+            limits = [b for b in limits if b < hi] or limits[:1]
+        else:
+            n = max(2, min(int(classes or 5), 20))
+            if normalize(str(method or "")).startswith("cuant"):
+                limits = _quantile_limits(lyr, band, n)
+            else:
+                step = (hi - lo) / n
+                limits = [lo + step * i for i in range(1, n)]
+        color_ramp, ramp_name = _ramp(ramp or "Spectral")
+        n_cls = len(limits) + 1
+        items = []
+        prev = lo
+        for i, up in enumerate(limits + [_m.inf]):
+            col = color_ramp.color(i / max(1, n_cls - 1))
+            if up == _m.inf:
+                label = "> %s" % _fmt_num(prev)
+                value = hi if hi > prev else prev + 1e-9
+                item = QgsColorRampShader.ColorRampItem(_m.inf, col, label)
+            else:
+                label = ("≤ %s" % _fmt_num(up)) if i == 0 else ("%s – %s" % (_fmt_num(prev), _fmt_num(up)))
+                item = QgsColorRampShader.ColorRampItem(up, col, label)
+            items.append(item)
+            prev = up
+        fn = QgsColorRampShader(lo, hi)
+        kind = getattr(QgsColorRampShader, "Discrete", None) or QgsColorRampShader.Type.Discrete
+        fn.setColorRampType(kind)
+        fn.setColorRampItemList(items)
+        sh = QgsRasterShader()
+        sh.setRasterShaderFunction(fn)
+        prev_r = lyr.renderer().clone()
+        r = QgsSingleBandPseudoColorRenderer(lyr.dataProvider(), band, sh)
+        try:
+            r.setClassificationMin(lo)
+            r.setClassificationMax(hi)
+        except Exception:  # noqa: BLE001
+            pass
+        lyr.setRenderer(r)
+        lyr.triggerRepaint()
+        qtools._push_undo("estilo de '%s'" % lyr.name(),
+                          lambda: (lyr.setRenderer(prev_r.clone()), lyr.triggerRepaint()))
+        qtools._refresh(lyr)
+        return {"message": "Ráster '%s' en %d clases discretas (%s; rampa %s): %s. Valores de %s a %s." % (
+            lyr.name(), n_cls, "límites dados" if breaks else method, ramp_name,
+            "; ".join(i.label for i in items), _fmt_num(lo), _fmt_num(hi))}
+
+    def _quantile_limits(lyr, band, n):
+        from osgeo import gdal
+        import numpy as np
+        ds = gdal.Open(lyr.source().split("|")[0])
+        b = ds.GetRasterBand(band)
+        a = b.ReadAsArray().astype("float64")
+        nd = b.GetNoDataValue()
+        a = a[np.isfinite(a)] if nd is None else a[(a != nd) & np.isfinite(a)]
+        return sorted(set(float(np.percentile(a, 100.0 * i / n)) for i in range(1, n)))
+
     @reg.tool("set_raster_style",
               "Estilo de un ráster de una banda (DEM, NDVI…) con una rampa de color, o en escala de grises.",
               [Param("layer", "string", "capa ráster"),
                Param("ramp", "string", "rampa (Spectral, Viridis, RdYlGn, Greys…)", required=False),
                Param("band", "integer", "banda", required=False, default=1),
-               Param("classes", "integer", "clases de color", required=False, default=8)], risk=RISK_EDIT)
-    def set_raster_style(layer, ramp=None, band=1, classes=8):
+               Param("classes", "integer", "clases de color", required=False, default=8),
+               Param("mode", "string", "continuo | discreto (clases con límites, como un mapa de intervalos)",
+                     required=False, default="continuo"),
+               Param("breaks", "array", "límites de clase (discreto), p. ej. [10, 20, 30]; la última clase queda "
+                     "abierta hasta el máximo", required=False),
+               Param("method", "string", "intervalo igual | cuantiles (discreto sin breaks)", required=False,
+                     default="intervalo igual")], risk=RISK_EDIT,
+              aliases={"rampa": "ramp", "clases": "classes", "modo": "mode", "limites": "breaks", "cortes": "breaks",
+                       "metodo": "method", "interval": "breaks"})
+    def set_raster_style(layer, ramp=None, band=1, classes=8, mode="continuo", breaks=None, method="intervalo igual"):
+        if breaks or normalize(str(mode or "")).startswith(("disc", "clas", "interv")):
+            return _discrete_raster(layer, ramp, band, classes, breaks, method)
         from qgis.core import QgsColorRampShader, QgsRasterBandStats, QgsRasterShader, QgsSingleBandPseudoColorRenderer
         lyr = qtools.resolve_layer(layer)
         if not isinstance(lyr, QgsRasterLayer):

@@ -4,6 +4,7 @@ asistente de ArcGIS Pro. Se ven en el chat y se guardan como PNG (sirven para un
 Usa matplotlib si está (QGIS lo incluye casi siempre); si no, dibuja barras/histograma/pastel con Qt.
 """
 
+import re
 import math
 import os
 import time
@@ -209,15 +210,26 @@ def register(qtools):
                      default="suma"),
                Param("top", "integer", "mostrar solo las N categorías mayores", required=False),
                Param("title", "string", "título", required=False),
-               Param("only_selected", "boolean", "solo las entidades seleccionadas", required=False, default=False)],
-              risk=RISK_READ, aliases={"capa": "layer", "tipo": "kind", "type": "kind", "chart": "kind",
+               Param("only_selected", "boolean", "solo las entidades seleccionadas", required=False, default=False),
+               Param("value_fields", "array", "barras de varias series: varios campos numéricos (una serie por "
+                     "campo)", required=False),
+               Param("series_field", "string", "barras de varias series: campo cuyos valores son las series (p. ej. "
+                     "sector), contando o sumando value_field", required=False),
+               Param("stacked", "boolean", "barras apiladas (si no, agrupadas)", required=False, default=False)],
+              risk=RISK_READ, aliases={"campos": "value_fields", "fields": "value_fields", "series": "series_field",
+                                       "apilado": "stacked", "apiladas": "stacked", "stack": "stacked", "capa": "layer", "tipo": "kind", "type": "kind", "chart": "kind",
                                        "x": "category_field", "field": "category_field", "categoria": "category_field",
                                        "group_field": "category_field", "y": "value_field", "valor": "value_field",
                                        "stat": "aggregate", "agg": "aggregate", "limit": "top", "titulo": "title"})
     def make_chart(layer, kind="barras", category_field=None, value_field=None, aggregate="suma", top=None,
-                   title=None, only_selected=False):
+                   title=None, only_selected=False, value_fields=None, series_field=None, stacked=False):
         from ..core import settings
         lyr = qtools.resolve_layer(layer, vector=True)
+        if isinstance(value_fields, str):
+            value_fields = [x.strip() for x in re.split(r"[,;]| y ", value_fields) if x.strip()]
+        if (value_fields and len(value_fields) > 1) or series_field:
+            return _series_chart(lyr, category_field, value_fields, series_field, value_field, aggregate, stacked,
+                                 title, only_selected, top)
         kind = _KIND_ALIASES.get(str(kind or "barras").lower(), str(kind or "barras").lower())
         if kind not in KINDS:
             raise ToolError("Tipo de gráfica desconocido «%s». Usa: %s." % (kind, ", ".join(KINDS)))
@@ -297,7 +309,134 @@ def register(qtools):
             ttl, len(values), "valores" if kind in ("histograma", "dispersion") else "categorías", summary, path),
             "image": path, "engine": engine}
 
+    def _series_chart(lyr, category_field, value_fields, series_field, value_field, aggregate, stacked, title,
+                      only_selected, top):
+        from ..core import settings
+        if not category_field:
+            raise ToolError("Dime el campo de categorías (eje X), por ejemplo el nombre de la entidad.")
+        cat = qtools._field(lyr, category_field)
+        feats = list(lyr.getSelectedFeatures() if only_selected else lyr.getFeatures())
+        table = {}
+        if series_field:
+            ser = qtools._field(lyr, series_field)
+            val = qtools._field(lyr, value_field) if value_field else None
+            for f in feats:
+                k = f[cat] if f[cat] not in (None, "") else "(vacío)"
+                s_ = f[ser] if f[ser] not in (None, "") else "(vacío)"
+                v = 1.0 if val is None else (float(f[val]) if isinstance(f[val], (int, float)) else 0.0)
+                table.setdefault(str(k), {}).setdefault(str(s_), 0.0)
+                table[str(k)][str(s_)] += v
+            series = sorted({s_ for row in table.values() for s_ in row})
+            what = ("número de %s" % lyr.name()) if val is None else ("%s" % val)
+        else:
+            flds = [qtools._field(lyr, f) for f in value_fields]
+            for f in feats:
+                k = str(f[cat] if f[cat] not in (None, "") else "(vacío)")
+                row = table.setdefault(k, {})
+                for fl in flds:
+                    v = f[fl]
+                    row[fl] = row.get(fl, 0.0) + (float(v) if isinstance(v, (int, float)) else 0.0)
+            series = flds
+            what = ", ".join(flds)
+        cats = sorted(table, key=lambda k: -sum(table[k].values()))
+        if top:
+            cats = cats[:int(top)]
+        if not cats:
+            raise ToolError("No hay datos para graficar.")
+        data = [[table[c].get(s_, 0.0) for c in cats] for s_ in series]
+        ttl = title or "%s por %s" % (_cap(what), cat)
+        folder = os.path.join(settings.data_dir(), "graficas")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "grafica_%s_%03d.png" % (time.strftime("%Y%m%d_%H%M%S"),
+                                                             int(time.time() * 1000) % 1000))
+        try:
+            _mpl_series(cats, series, data, ttl, path, cat, stacked)
+            engine = "matplotlib"
+        except ImportError:
+            _qt_series(cats, series, data, ttl, path, stacked)
+            engine = "qt"
+        return {"message": "Hice la gráfica de barras %s «%s»: %d categorías y %d series (%s). Se guardó en %s "
+                           "(puedes ponerla en un layout)." % ("apiladas" if stacked else "agrupadas", ttl, len(cats),
+                                                                len(series), ", ".join(series[:8]), path),
+                "image": path, "engine": engine}
+
     return reg
+
+
+def _cap(s):
+    s = str(s)
+    return s[:1].upper() + s[1:]
+
+
+def _mpl_series(cats, series, data, title, path, xlabel, stacked):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(9, 5.6), dpi=110)
+    x = list(range(len(cats)))
+    n = len(series)
+    bottom = [0.0] * len(cats)
+    width = 0.8 if stacked else 0.8 / max(1, n)
+    for i, (name, vals) in enumerate(zip(series, data)):
+        color = PALETTE[i % len(PALETTE)]
+        if stacked:
+            ax.bar(x, vals, 0.8, bottom=bottom, label=name, color=color, edgecolor="#333333", linewidth=0.4)
+            bottom = [b + v for b, v in zip(bottom, vals)]
+        else:
+            ax.bar([xi - 0.4 + width * (i + 0.5) for xi in x], vals, width, label=name, color=color,
+                   edgecolor="#333333", linewidth=0.4)
+    ax.set_xticks(x)
+    ax.set_xticklabels([str(c) for c in cats], rotation=30 if len(cats) > 4 else 0,
+                       ha="right" if len(cats) > 4 else "center")
+    ax.set_xlabel(xlabel)
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend(fontsize=8)
+    ax.set_title(title)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def _qt_series(cats, series, data, title, path, stacked):
+    from qgis.PyQt.QtCore import QRectF, Qt
+    from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter
+    w, h = 990, 616
+    img = QImage(w, h, getattr(QImage, "Format_ARGB32", None) or QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setFont(QFont("Sans", 13))
+    p.drawText(QRectF(0, 8, w, 30), int(getattr(Qt, "AlignCenter", None) or Qt.AlignmentFlag.AlignCenter), title)
+    left, right, top, bottom = 70, 180, 50, 110
+    totals = [sum(col) for col in zip(*data)] if stacked else [max(col) for col in zip(*data)]
+    vmax = max(totals) or 1.0
+    ph = h - top - bottom
+    slot = (w - left - right) / max(1, len(cats))
+    p.setFont(QFont("Sans", 8))
+    for j, c in enumerate(cats):
+        base = 0.0
+        for i, vals in enumerate(data):
+            v = vals[j]
+            p.setBrush(QColor(PALETTE[i % len(PALETTE)]))
+            if stacked:
+                y0 = top + ph * (1 - (base + v) / vmax)
+                p.drawRect(QRectF(left + j * slot + slot * 0.1, y0, slot * 0.8, ph * v / vmax))
+                base += v
+            else:
+                bw = slot * 0.8 / len(data)
+                p.drawRect(QRectF(left + j * slot + slot * 0.1 + i * bw, top + ph * (1 - v / vmax), bw, ph * v / vmax))
+        p.save()
+        p.translate(left + j * slot + slot / 2, h - bottom + 8)
+        p.rotate(35)
+        p.drawText(0, 10, str(c)[:22])
+        p.restore()
+    for i, name in enumerate(series):
+        p.setBrush(QColor(PALETTE[i % len(PALETTE)]))
+        p.drawRect(QRectF(w - right + 15, top + i * 20, 12, 12))
+        p.drawText(int(w - right + 32), int(top + i * 20 + 11), str(name)[:22])
+    p.drawText(5, top + 5, "{:,.0f}".format(vmax))
+    p.drawText(5, top + ph, "0")
+    p.end()
+    img.save(path)
 
 
 aggregate_fn = aggregate

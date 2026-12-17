@@ -305,14 +305,50 @@ def register(qtools):
         sub.dataProvider().addFeatures(feats)
         return sub, label
 
+    def _aggregate(lyr, field, sum_fields):
+        """Disolver sumando campos (como «Agregar» de QGIS): una entidad por grupo con la suma de cada campo."""
+        if isinstance(sum_fields, str):
+            sum_fields = [x.strip() for x in re.split(r"[,;]| y ", sum_fields) if x.strip()]
+        names = lyr.fields().names()
+        group = None
+        if field:
+            group = next((n for n in names if normalize(n) == normalize(field)), None)
+            if group is None:
+                raise ToolError("'%s' no tiene el campo '%s'. Campos: %s" % (lyr.name(), field, ", ".join(names)))
+        aggs = [{"aggregate": "first_value", "delimiter": ",", "input": '"%s"' % group, "length": 0,
+                 "name": group, "precision": 0, "type": 10}] if group else []
+        area = False
+        for f in sum_fields:
+            if normalize(f).replace(" ", "_") in ("area_km2", "area", "superficie", "km2"):
+                area = True
+                continue
+            match = next((n for n in names if normalize(n) == normalize(f)), None)
+            if match is None:
+                raise ToolError("'%s' no tiene el campo '%s'. Campos: %s" % (lyr.name(), f, ", ".join(names)))
+            aggs.append({"aggregate": "sum", "delimiter": ",", "input": '"%s"' % match, "length": 20,
+                         "name": match, "precision": 3, "type": 6})
+        if area:
+            aggs.append({"aggregate": "sum", "delimiter": ",", "input": "round($area / 1000000, 3)", "length": 20,
+                         "name": "area_km2", "precision": 3, "type": 6})
+        params = {"INPUT": lyr, "GROUP_BY": ('"%s"' % group) if group else "NULL", "AGGREGATES": aggs}
+        summed = ", ".join(a["name"] for a in aggs[1 if group else 0:])
+        return _run("native:aggregate", params, "%s agregada" % lyr.name(),
+                    "Agregué '%s' %s sumando %s: %%(out)s." % (
+                        lyr.name(), ("por el campo '%s'" % group) if group else "en una sola entidad", summed))
+
     @reg.tool("dissolve_layer",
               "Disuelve una capa: une sus polígonos o líneas en uno solo, o en uno por cada valor de un campo "
               "(p. ej. municipios → estados con el campo de la clave estatal). Crea una capa nueva.",
               [Param("layer", "string", "capa de entrada"),
-               Param("field", "string", "campo para agrupar (vacío = todo en una sola entidad)", required=False)],
-              risk=RISK_EDIT, aliases={"input": "layer", "campo": "field", "by": "field", "por": "field"})
-    def dissolve_layer(layer, field=None):
+               Param("field", "string", "campo para agrupar (vacío = todo en una sola entidad)", required=False),
+               Param("sum_fields", "array", "campos numéricos a sumar en cada grupo (p. ej. población); "
+                     "'area_km2' suma el área", required=False)],
+              risk=RISK_EDIT, aliases={"input": "layer", "campo": "field", "by": "field", "por": "field",
+                                       "sum": "sum_fields", "sumar": "sum_fields", "suma": "sum_fields"})
+    def dissolve_layer(layer, field=None, sum_fields=None):
         lyr = _vector(layer)
+        if sum_fields:
+            return _aggregate(lyr, field, sum_fields)
         params = {"INPUT": lyr}
         detail = "en una sola entidad"
         if field:
@@ -332,6 +368,13 @@ def register(qtools):
               risk=RISK_EDIT, aliases={"input": "layer", "con": "overlay", "other": "overlay", "mask": "overlay"})
     def intersect_layers(layer, overlay):
         a, b = _vector(layer), _vector(overlay)
+        line = QgsWkbTypes.LineGeometry
+        if a.geometryType() == line and b.geometryType() == line:
+            # Líneas con líneas: lo que se busca son los PUNTOS de cruce (ríos × carreteras = puentes).
+            return _run("native:lineintersections", {"INPUT": a, "INTERSECT": b},
+                        "Cruces %s × %s" % (a.name(), b.name()),
+                        "Encontré los puntos donde '%s' cruza '%s': %%(out)s (una entidad por cruce, con los "
+                        "atributos de ambas)." % (a.name(), b.name()))
         return _run("native:intersection", {"INPUT": a, "OVERLAY": b}, "%s ∩ %s" % (a.name(), b.name()),
                     "Intersequé '%s' con '%s': %%(out)s." % (a.name(), b.name()))
 
