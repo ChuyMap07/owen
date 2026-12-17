@@ -30,6 +30,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/poblacion_ml.py` | Mapas de población de México (2.39.1): temas, variables del Censo, estados, escalas, tasa de crecimiento, pirámide, cortes divergentes y reglas es/en/pt/fr. | 85/85 (2.39.1) |
 | `python3 pruebas/conabio_ml.py` | CONABIO (2.36.0) sin QGIS ni red: temas, versión más nueva de las ANP, URL del WFS, carpetas y reglas es/en/pt/fr. | 51/51 (2.36.0) |
 | `python3 pruebas/sismos_ml.py` | Sismos del SSN (2.41.0) sin QGIS ni red: CSV del catálogo, RSS, sismos fuertes, EMSC, USGS, fechas/magnitud/profundidad en el texto, Gutenberg-Richter, perfil, rutas generales y reglas es/en/pt/fr. | 116/116 (2.41.0) |
+| `python3 pruebas/laboratorio_ml.py` | Laboratorio de SIG 1 (2.42.0) sin QGIS: condiciones compuestas, campos por nombre, marcadores, escalas, relaciones, formato condicional, alias, calculadora, diagramas, tabla dinámica, DMS, kernel, reclasificar, poligonizar, mar territorial; casos que preguntan y frases que NO son del laboratorio. | 117/117 (2.42.0) |
 | `python3 pruebas/actualizar_ml.py` | Aviso «Actualiza el complemento» (2.37.0): versiones, `min_plugin` del catálogo, herramienta nueva vs. error de dedo, agente y traducciones. | 26/26 (2.37.0) |
 | `python3 pruebas/revisor_ml.py` | Revisor cartográfico y modo clase sin QGIS: ΔE2000 y daltonismo, nombres de leyenda, fuentes por carpeta, informe, guía a mano y reglas en es/en/pt/fr. | 92/92 (2.29.0) |
 
@@ -47,6 +48,7 @@ rm -f /tmp/allmsgs.txt
 /tmp/q44/bin/python pruebas/qgis_local/rs_t.py     # percepción remota y análisis (crea Landsat sintético)
 /tmp/q44/bin/python pruebas/qgis_local/wk_t.py     # vectorial, datos, cartografía, atlas, lotes
 /tmp/q44/bin/python pruebas/qgis_local/fuentes_t.py # Fuentes de datos: pestañas de INEGI y CONABIO (2.38.0)
+/tmp/q44/bin/python pruebas/qgis_local/lab_t.py    # Laboratorio de SIG 1: 16 herramientas y recetas zonas_densidad/mar_territorial (2.42.0)
 /tmp/q44/bin/python pruebas/qgis_local/poblacion_t.py # mapas de población: INEGI falso (ITER, DBF 2010, Marco, PxWeb), descargas una sola vez, variantes (2.39.1)
 /tmp/q44/bin/python pruebas/qgis_local/red_t.py     # 12 descargas sin red: mensajes claros y rápidos (2.38.0)
 ```
