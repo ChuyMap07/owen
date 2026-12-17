@@ -34,7 +34,8 @@ CATEGORIES = {
                "open_layout", "set_layout_page_size", "add_layout_guides", "list_layout_items", "add_layout_map",
                "set_layout_map", "add_layout_label", "set_layout_label_text", "add_layout_legend",
                "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
-               "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas"],
+               "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas",
+               "create_normed_layout"],
     "geoproceso": ["convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
@@ -67,14 +68,17 @@ CATEGORIES = {
     "notas": ["remember_note", "list_notes", "forget_note"],
     "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
                 "inegi_charts_for_area", "download_country_sheets", "load_country_layers", "list_country_downloads",
-                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_cem",
-                "list_cem_downloads"],
+                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_census",
+                "list_census_downloads", "download_cem", "list_cem_downloads", "download_land_use",
+                "list_land_use_downloads", "download_conabio", "list_conabio_downloads", "make_population_map"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
     "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
     "recetas": ["run_recipe", "list_recipes"],
+    "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
+                  "download_sgm_charts", "download_smn_data"],
     "revision": ["review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
@@ -116,7 +120,8 @@ KEYWORDS = {
                "barra de escala", "norte", "titulo", "imprimi", "pdf", "png", "jpg", "exporta", "guia", "marco",
                "cuadricula", "grid", "logo", "imagen", "carta", "oficio", "a4", "a3", "plano", "lamina",
                "flecha", "rosa de los vientos", "subtitulo", "fuente:", "elementos del", "reticula", "forma",
-               "figura", "rectangulo", "recuadro", "circulo", "elipse", "triangulo", "ovalo", "cuadro"],
+               "figura", "rectangulo", "recuadro", "circulo", "elipse", "triangulo", "ovalo", "cuadro",
+               "norma", "normad", "tipo inegi", "mapa de ubicacion", "mapa de localizacion", "plantilla"],
     "procesos": ["buffer", "area de influencia", "recorta", "clip", "interseccion", "union", "une ", "disuelve",
                  "disolver", "centroide", "reproyecta", "distancia", "calcula", "calculo", "campo calculado",
                  "cuenta", "contar", "poligono", "voronoi", "densidad", "ndvi", "pendiente", "slope", "sombreado",
@@ -135,6 +140,8 @@ KEYWORDS = {
                 "mapa de pendientes de", "pendientes de la", "mapa de sombras de", "mapa base de la", "alumnos",
                 "estudiantes", "students", "alunos", "eleves", "slope map of", "mapa de declividade",
                 "carte des pentes"],
+    "practicas": ["practica", "ejercicio", "alumnos", "estudiantes", "exercise", "students", "pratica", "alunos",
+                  "exercice", "eleves"],
     "revision": ["revisa mi mapa", "revisa el mapa", "revisa mi layout", "revisa el layout", "le falta", "que falta",
                  "corrige mi mapa", "corrige el mapa", "arregla mi mapa", "daltonic", "revision cartografica",
                  "modo clase", "a mano", "lo que hiciste", "paso a paso", "review my map", "fix my map",
@@ -208,7 +215,13 @@ KEYWORDS_I18N = {
                 "de cada carta", "all charts", "downloaded charts", "todas as cartas", "cartas baixadas",
                 "toutes les cartes", "cartes telechargees", "cartas", "charts", "les cartes", "the chart",
                 "a carta h", "la carta h", "indice de cartas", "chart index", "colombia", "igac", "brasil", "brazil",
-                "ibge", "peru", "argentina", "ign", "plancha", "planchas", "folha", "folhas", "hoja", "hojas"],
+                "ibge", "peru", "argentina", "ign", "plancha", "planchas", "folha", "folhas", "hoja", "hojas",
+                "censo", "census", "recenseamento", "recensement", "por municipio", "por ageb", "por manzana",
+                "por localidad", "by municipality", "par commune", "uso de suelo", "uso del suelo", "land use",
+                "land cover", "uso do solo", "occupation du sol", "usv", "conabio", "conanp", "areas naturales protegidas",
+                "areas protegidas", "anp", "ramsar", "aicas", "ecorregion", "ecoregion", "regiones prioritarias",
+                "terrestres prioritarias", "hidrologicas prioritarias", "marinas prioritarias", "protected areas",
+                "areas protegidas", "aires protegees"],
     "clima": ["estacion", "estaciones", "smn", "conagua", "climatologic", "weather station", "climate station",
               "estacao", "estacoes", "stations climatolog", "station meteo", "normales climatologicas",
               "datos diarios", "estaciones meteorologicas", "station", "stations", "climograma", "climogram",
@@ -338,7 +351,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "practicas"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

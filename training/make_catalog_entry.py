@@ -30,11 +30,17 @@ def main():
     ap.add_argument("--add", action="store_true", help="añadirlo a catalog.json como modelo por defecto")
     ap.add_argument("--tool-api", type=int, default=1, choices=(1, 2),
                     help="2 si se entrenó con generate_dataset.py --tool-api 2 (herramientas generales, v8+)")
+    ap.add_argument("--min-plugin", default=None,
+                    help="versión mínima del complemento que necesita el modelo (por omisión, la de owen/metadata.txt)")
     args = ap.parse_args()
     entry = {"id": args.id, "name": args.name, "url": args.url, "file": os.path.basename(args.url.split("?")[0]),
              "sha256": sha256(args.gguf), "size_gb": round(os.path.getsize(args.gguf) / 1e9, 2),
              "ram_gb": args.ram, "ctx": 8192, "license": "Apache-2.0",
              "desc": "Qwen3 1.7B entrenado con ejemplos de Owen: entiende mejor las herramientas de QGIS."}
+    import re
+    with open(os.path.join(ROOT, "owen", "metadata.txt"), encoding="utf-8") as fh:
+        current = re.search(r"^version=(.+)$", fh.read(), re.M).group(1).strip()
+    entry["min_plugin"] = args.min_plugin or current     # versiones más viejas avisan «actualiza el complemento»
     if args.tool_api >= 2:
         entry["tool_api"] = args.tool_api      # Owen le muestra las herramientas generales (core/toolset.py)
     print(json.dumps(entry, ensure_ascii=False, indent=2))

@@ -63,15 +63,11 @@
   {
    "name": "practica_alumnos",
    "title": "Práctica para alumnos: layout completo y revisión",
-   "description": "Crea un layout con el mapa, título, leyenda, escala gráfica y norte, y lo revisa como lo haría un profesor de cartografía.",
+   "description": "Crea un mapa con norma cartográfica (cuadrícula UTM, mapa de ubicación, simbología, escalas, norte y créditos) y lo revisa como lo haría un profesor de cartografía.",
    "needs": [],
    "words": ["practica", "alumnos", "estudiantes", "clase", "layout completo", "students", "alunos", "eleves"],
    "steps": [
-    {"tool": "create_layout", "args": {"name": "{titulo}"}},
-    {"tool": "add_layout_label", "args": {"text": "{titulo}", "position": "arriba-centro"}},
-    {"tool": "add_layout_legend", "args": {}},
-    {"tool": "add_layout_scalebar", "args": {}},
-    {"tool": "add_layout_north_arrow", "args": {}},
+    {"tool": "create_normed_layout", "args": {"title": "{titulo}"}},
     {"tool": "review_map", "args": {}}
    ]
   },

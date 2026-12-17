@@ -233,4 +233,17 @@ class ToolRegistry:
     def execute(self, name, args):
         tool = self.get(name)
         clean = tool.validate(args)
-        return tool.func(**clean)
+        try:
+            return tool.func(**clean)
+        except ToolError as exc:
+            from ..core.friendly import polish
+            text = polish(str(exc))
+            if text == str(exc):
+                raise
+            raise ToolError(text) from exc
+        except Exception as exc:  # noqa: BLE001 - red, archivos bloqueados, disco lleno…: mensaje claro
+            from ..core.friendly import message
+            text = message(exc)
+            if text is None:
+                raise
+            raise ToolError(text) from exc

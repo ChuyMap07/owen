@@ -144,6 +144,16 @@ def tool_api(inst=None):
     return 1
 
 
+def min_plugin(inst=None):
+    """La versión mínima del complemento que pide el catálogo para el modelo instalado ('' = ninguna)."""
+    try:
+        from .plugin_update import required
+        inst = inst or installer()
+        return required(inst.catalog(), model_id(inst))
+    except Exception:  # noqa: BLE001 - sin catálogo: sin requisito
+        return ""
+
+
 def ollama_url():
     return get("ollama_url", DEFAULT_URL) or DEFAULT_URL
 

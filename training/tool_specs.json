@@ -7024,14 +7024,283 @@
   "params": []
  },
  {
+  "name": "download_census",
+  "description": "Descarga de INEGI los resultados del Censo de Población y Vivienda más reciente con datos por área (2020) de un estado y los une al Marco Geoestadístico para hacer mapas: por municipio, localidad, AGEB urbana o manzana. Variables por nombre (población, mujeres, 65 y más, indígena, escolaridad, desocupados, viviendas sin agua/drenaje/electricidad, con internet…); calcula porcentajes (PCT_) y densidad (DENS) y colorea la capa (coropletas). Si falta el Marco de ese estado, lo baja.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "states",
+    "type": "array",
+    "description": "estados por nombre o clave («Colima», «Nuevo León», «06»); hasta 4",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "description": "municipios, localidades, ageb o manzanas",
+    "required": false,
+    "default": "municipios",
+    "enum": null
+   },
+   {
+    "name": "variables",
+    "type": "array",
+    "description": "variables por nombre o clave del Censo (POBTOT, P3YM_HLI…); vacío = las principales",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargar la capa al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_census_downloads",
+  "description": "Lista los estados del Censo de INEGI que ya están en la carpeta de descargas y sus niveles.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "download_land_use",
+  "description": "Descarga el uso del suelo y vegetación de INEGI escala 1:250 000 (la serie más reciente) recortado por cartas 1:50 000 (F14B24) o 1:250 000 (F14-6), por estado (con su contorno) o por un polígono o capa (sus entidades seleccionadas o todas). La primera vez baja la capa nacional (~600 MB, una sola vez, se reanuda); después cada recorte tarda segundos. Deja un GPKG en EPSG:6372 con los campos USV (tipo de uso o vegetación) y GRUPO (clase), y lo carga con los colores de la leyenda.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de cartas 1:50 000 o 1:250 000, p. ej. [\"F14B24\"] o [\"F14-6\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa o polígono del área (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México por nombre o clave",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlo al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_land_use_downloads",
+  "description": "Lista los recortes de uso del suelo y vegetación de INEGI ya hechos y si la capa nacional ya está descargada.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "download_conabio",
+  "description": "Descarga capas de biodiversidad del geoportal de CONABIO para una zona de México: anp (áreas naturales protegidas federales, la versión más reciente de la CONANP), anp_estatal, rtp (regiones terrestres prioritarias), rhp (regiones hidrológicas prioritarias), rmp (regiones marinas prioritarias), ecorregiones (terrestres), aicas (áreas de importancia para la conservación de las aves) y ramsar (sitios Ramsar). Zona: cartas 1:50 000 o 1:250 000, un estado («México» = todo el país) o una capa (sus entidades seleccionadas o todas). Deja GPKG en EPSG:6372 en «CONABIO/<tema>» y los carga.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "themes",
+    "type": "array",
+    "description": "temas: anp, anp_estatal, rtp, rhp, rmp, ecorregiones, aicas, ramsar (o por nombre, p. ej. «áreas naturales protegidas»)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves de cartas 1:50 000 o 1:250 000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado por nombre o clave; «México» = todo el país",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa o polígono del área (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlas al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_conabio_downloads",
+  "description": "Lista las capas de CONABIO (ANP, regiones prioritarias, ecorregiones, AICAS, Ramsar) ya descargadas.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "create_normed_layout",
+  "description": "Layout con norma cartográfica (tipo INEGI) en un paso: marco, mapa con cuadrícula UTM y coordenadas geográficas en el borde, y bloque marginal con título, mapa de ubicación, simbología, escala gráfica y numérica (redondeada, p. ej. 1:50 000), norte y créditos (proyección, datum, fuente tomada de los datos, autor y fecha). Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título del mapa (si no, el del proyecto o la capa principal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa cuya extensión se muestra (si no, la vista actual)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "tamaño de hoja",
+    "required": false,
+    "default": "carta",
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal (si no, según la forma del área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "escala, p. ej. 50000 (si no, la escala redonda en que cabe el área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró (sale en los créditos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos (si no, se deduce de las capas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo (p. ej. el municipio o la práctica)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inset",
+    "type": "boolean",
+    "description": "incluir el mapa de ubicación",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "write_practice_sheet",
+  "description": "Escribe la hoja de una práctica para alumnos (HTML y PDF listos para imprimir): objetivo, datos y su fuente, actividades con los menús de QGIS, preguntas, entregable (mapa con norma) y rúbrica. Temas: pendientes, relieve, cuenca, lectura, geologia, clima. Los datos se bajan y cargan ANTES con las herramientas de cada fuente; el análisis lo hacen los alumnos.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "tema: pendientes, relieve, cuenca, lectura, geologia, clima",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves: cartas de INEGI (F14B24), del SGM (G14-C67) o estaciones del SMN",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título de la práctica",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "profesor(a)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "course",
+    "type": "string",
+    "description": "materia o grupo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_data",
-  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), cem (Continuo de Elevaciones: codes=cartas, area o options.state), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
+  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, cem, argentina, brasil, peru, colombia",
+    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, conabio, argentina, brasil, peru, colombia",
     "required": true,
     "default": null,
     "enum": [
@@ -7040,7 +7309,10 @@
      "smn",
      "smn_estaciones",
      "marco",
+     "censo",
      "cem",
+     "uso_suelo",
+     "conabio",
      "argentina",
      "brasil",
      "peru",
@@ -7082,7 +7354,7 @@
    {
     "name": "load",
     "type": "boolean",
-    "description": "cargarlo al mapa (marco, cem)",
+    "description": "cargarlo al mapa (marco, censo, cem)",
     "required": false,
     "default": null,
     "enum": null
@@ -7193,13 +7465,13 @@
  },
  {
   "name": "list_downloads",
-  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, cem, argentina|brasil|peru|colombia o paises. Sin source: todo.",
+  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, argentina|brasil|peru|colombia o paises. Sin source: todo.",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "inegi, sgm, smn, marco, cem, argentina, brasil, peru, colombia, paises o todas",
+    "description": "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, argentina, brasil, peru, colombia, paises o todas",
     "required": false,
     "default": null,
     "enum": [
@@ -7207,7 +7479,10 @@
      "sgm",
      "smn",
      "marco",
+     "censo",
      "cem",
+     "uso_suelo",
+     "conabio",
      "argentina",
      "brasil",
      "peru",
