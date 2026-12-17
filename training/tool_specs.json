@@ -7295,7 +7295,7 @@
  },
  {
   "name": "download_ssn_quakes",
-  "description": "Descarga sismos de México del Servicio Sismológico Nacional (SSN, UNAM) y los carga como puntos (magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes desde 1900), catalogo (un periodo: start/end; usa el CSV del catálogo del SSN si el usuario lo bajó, si no las localizaciones del SSN publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, max_mag, min_depth, max_depth (km), states (estados) o area (capa). Guarda GPKG, CSV y LEEME en «SSN_Sismos».",
+  "description": "Descarga sismos de México del Servicio Sismológico Nacional (SSN, UNAM) y los carga como puntos (magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes desde 1900), catalogo (un periodo: start/end; con sismos chicos, años viejos o provider=ssn abre el catálogo oficial del SSN y el usuario sólo resuelve el captcha; si no, las localizaciones del SSN publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, max_mag, min_depth, max_depth (km), states (estados) o area (capa). Guarda GPKG, CSV y LEEME en «SSN_Sismos».",
   "risk": "read",
   "params": [
    {
@@ -7385,7 +7385,7 @@
    {
     "name": "provider",
     "type": "string",
-    "description": "auto, ssn (sólo el CSV del SSN), emsc o usgs",
+    "description": "auto, ssn (catálogo oficial, con captcha), emsc o usgs",
     "required": false,
     "default": "auto",
     "enum": [

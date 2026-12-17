@@ -315,6 +315,14 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   5 clases → polígonos) y `mar_territorial` (buffer 22.224 km − islas). TEACH de las 16 en `core/teach.py`, router, vocabulario.
   Pruebas `pruebas/laboratorio_ml.py` (117), `prioridades_ml.py` (238), `pruebas/qgis_local/lab_t.py` (40). Batería real +9
   «Laboratorio». Plantilla `t_lab` (course_lab) para v8; `training/tool_specs.json` 260. `scripts/tr_curso_37.py`.
+- **2.42.1 entrenamiento v8 listo** (17-dic): plantilla nueva `t_population` (course_population, mapas de población de todo
+  México con `make_population_map`), frases del catálogo oficial del SSN en `t_ssn`, router «fuentes» reconoce pirámide/migración/
+  población urbana/indígena/afro, `tool_specs.json` re-exportado con `export_specs_mock.py`. Cuaderno `training/train_colab.ipynb`
+  = v8 (`--tool-api 2 --conversations 5000`, `--new course_population,course_ssn,course_census,course_landuse,course_conabio,
+  course_norm,course_practice,course_recipes,course_lab,course_inegi,course_sgm,course_smn,course_countries,course_mexico
+  --replay 2.0 --min-per-template 12` → 5959 filas = 1954 nuevas + 4005 de repaso de 92 plantillas; desde
+  `owen-entrenamiento-v7/owen-1.7b-v7-lora`). Entrega en la carpeta del proyecto `entregas/v8/`. Al publicarla:
+  `make_catalog_entry.py --tool-api 2 --min-plugin 2.42.1`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

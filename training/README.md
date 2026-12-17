@@ -100,11 +100,15 @@ necesita su ruta en `toolset.GENERAL` y sus frases, no plantillas nuevas.
 Para la v8 (incremental desde `owen-entrenamiento-v7/owen-1.7b-v7-lora`, mismo esquema que v7):
 
 ```bash
-python3 training/generate_dataset.py --tool-api 2 --conversations 6000
+python3 training/generate_dataset.py --tool-api 2 --conversations 5000
 python3 training/make_incremental.py --data training/data \
-    --new course_recipes,course_lab,course_inegi,course_sgm,course_smn,course_countries,course_mexico,designer,layout,categorized,graduated,style,theme_new,cobertura \
+    --new course_population,course_ssn,course_census,course_landuse,course_conabio,course_norm,course_practice,course_recipes,course_lab,course_inegi,course_sgm,course_smn,course_countries,course_mexico \
     --replay 2.0 --min-per-template 12
 ```
+
+(Así quedó la v8 del 17-dic-2026: train 5959 = 1954 nuevos + 4005 de repaso de 92 plantillas; test 444 mitad y mitad.
+Las plantillas de estilos y layouts —que también cambian a `set_style`/`add_layout_item`— entran por el repaso: con
+ellas en `--new` serían ~11 000 filas, demasiado para una T4.)
 
 Ojo: con API 2 cambia el índice de herramientas de TODOS los prompts, así que el repaso (2.0×) es lo que le enseña el
 patrón nuevo en todas las plantillas. En `--new` van las plantillas cuyas respuestas usan las generales (fuentes de
