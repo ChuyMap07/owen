@@ -98,7 +98,7 @@ def register(qtools):  # noqa: C901 - una función por herramienta
                Param("name", "string", "nombre del marcador", required=False),
                Param("layer", "string", "crear con la extensión de esta capa (o de lo seleccionado en ella)",
                      required=False),
-               Param("scale", "number", "escala del marcador (p. ej. 2000000 = 1:2 000 000)", required=False)],
+               Param("scale", "string", "escala del marcador (p. ej. 2000000 o 1:2 000 000)", required=False)],
               risk=RISK_VIEW, aliases={"accion": "action", "nombre": "name", "capa": "layer", "escala": "scale"})
     def spatial_bookmark(action="crear", name=None, layer=None, scale=None):
         from qgis.core import QgsBookmark, QgsReferencedRectangle
@@ -171,8 +171,8 @@ def register(qtools):  # noqa: C901 - una función por herramienta
               "dos escalas. min_scale = la escala MÁS ALEJADA a la que aún se ve (denominador mayor, p. ej. 1000000); "
               "max_scale = la MÁS CERCANA (denominador menor, p. ej. 50000). Sin escalas = quitar el límite.",
               [Param("layer", "string", "capa"),
-               Param("min_scale", "number", "escala más alejada (p. ej. 2500000)", required=False),
-               Param("max_scale", "number", "escala más cercana (p. ej. 100000)", required=False),
+               Param("min_scale", "string", "escala más alejada (p. ej. 2500000 o 1:2 500 000)", required=False),
+               Param("max_scale", "string", "escala más cercana (p. ej. 100000 o 1:100 000)", required=False),
                Param("labels", "boolean", "aplicarlo a las etiquetas en vez de a la capa", required=False,
                      default=False)],
               risk=RISK_EDIT, aliases={"capa": "layer", "minimo": "min_scale", "maximo": "max_scale",
@@ -456,6 +456,127 @@ def register(qtools):  # noqa: C901 - una función por herramienta
         return {"message": "En '%s': %s. Se ve al abrir la tabla de atributos (los nombres del archivo no cambian)."
                            % (lyr.name(), "; ".join(done + changed_cols))}
 
+    # ------------------------------------------------------------------ calculadora de campos
+    @reg.tool("field_calculator",
+              "Calculadora de campos REAL (se guarda en la capa, como Abrir calculadora de campos): crea el campo si "
+              "no existe (texto, entero o decimal, con longitud y precisión) o actualiza uno existente, con una "
+              "expresión QGIS para todas las entidades, las seleccionadas o las que cumplen 'where'. Ejemplos: "
+              "\"NOM_SUE1\" || ' ' || \"NOM_SUB1\"; $area / 1000000; \"POB\" / \"AREA\"; "
+              "if(\"POB\"/\"HOG\" < 3.5, 'Alrededor de 3', 'Alrededor de 4'); 'Cuerpo de agua'. Para un campo "
+              "que no toque el archivo usa add_calculated_field.",
+              [Param("layer", "string", "capa vectorial"),
+               Param("field", "string", "campo a crear o actualizar"),
+               Param("expression", "string", "expresión QGIS (los textos entre apóstrofes)"),
+               Param("where", "string", "sólo donde se cumpla esta condición (o 'seleccion')", required=False),
+               Param("type", "string", "texto | entero | decimal (campo nuevo; por omisión según el resultado)",
+                     required=False),
+               Param("length", "integer", "longitud (campo nuevo)", required=False),
+               Param("precision", "integer", "decimales (campo nuevo decimal)", required=False)],
+              risk=RISK_EDIT, aliases={"capa": "layer", "campo": "field", "name": "field", "expresion": "expression",
+                                       "formula": "expression", "donde": "where", "filtro": "where", "tipo": "type",
+                                       "longitud": "length", "precision_": "precision", "decimales": "precision"})
+    def field_calculator(layer, field, expression, where=None, type=None, length=None, precision=None):
+        from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsField
+        lyr = _vector(layer)
+        expr = QgsExpression(str(expression))
+        if expr.hasParserError():
+            raise ToolError("Expresión inválida: %s. Recuerda: campos entre comillas dobles (\"POB\") y textos "
+                            "entre apóstrofes ('Cuerpo de agua')." % expr.parserErrorString())
+        ctx = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(lyr))
+        da = None
+        try:
+            from qgis.core import QgsDistanceArea
+            da = QgsDistanceArea()
+            da.setSourceCrs(lyr.crs(), project().transformContext())
+            da.setEllipsoid(project().ellipsoid() or "EPSG:7019")
+            expr.setGeomCalculator(da)
+            expr.setDistanceUnits(project().distanceUnits())
+            expr.setAreaUnits(project().areaUnits())
+        except Exception:  # noqa: BLE001
+            pass
+        if where and normalize(str(where)).startswith("selec"):
+            ids = list(lyr.selectedFeatureIds())
+            if not ids:
+                raise ToolError("No hay nada seleccionado en '%s'." % lyr.name())
+        elif where:
+            ids = qtools._feature_ids(lyr, qtools.build_expression(lyr, expression=where))
+        else:
+            ids = [f.id() for f in lyr.getFeatures()]
+        names = lyr.fields().names()
+        real = next((n for n in names if normalize(n) == normalize(field)), None)
+        was_editing = lyr.isEditable()
+        if not was_editing and not lyr.startEditing():
+            raise ToolError("'%s' no se puede editar (¿archivo de sólo lectura o formato sin escritura?)." % lyr.name())
+        created = False
+        if real is None:
+            sample = None
+            for f in lyr.getFeatures():
+                ctx.setFeature(f)
+                sample = expr.evaluate(ctx)
+                if sample is not None:
+                    break
+            t = _TYPES.get(normalize(str(type or "")), None)
+            if t is None:
+                t = "str" if isinstance(sample, str) else "int" if isinstance(sample, bool) or (
+                    isinstance(sample, int)) else "double"
+            qf = QgsField(str(field)[:10] if lyr.dataProvider().storageType().lower().startswith("esri") else str(field),
+                          _ftype(t))
+            if length:
+                qf.setLength(int(length))
+            elif t == "str":
+                qf.setLength(254 if lyr.dataProvider().storageType().lower().startswith("esri") else 0)
+            if precision is not None:
+                qf.setPrecision(int(precision))
+            elif t == "double":
+                qf.setLength(int(length or 20))
+                qf.setPrecision(3)
+            if not lyr.addAttribute(qf):
+                lyr.rollBack() if not was_editing else None
+                raise ToolError("No pude crear el campo '%s' en '%s'." % (field, lyr.name()))
+            lyr.updateFields()
+            real = qf.name()
+            created = True
+        idx = lyr.fields().indexOf(real)
+        old = {}
+        n_ok = errors = 0
+        for f in lyr.getFeatures(ids):
+            ctx.setFeature(f)
+            v = expr.evaluate(ctx)
+            if expr.hasEvalError():
+                errors += 1
+                continue
+            old[f.id()] = f[real] if not created else None
+            lyr.changeAttributeValue(f.id(), idx, v)
+            n_ok += 1
+        if not was_editing:
+            if not lyr.commitChanges():
+                errs = "; ".join(lyr.commitErrors()[:3])
+                lyr.rollBack()
+                raise ToolError("QGIS no pudo guardar los cambios en '%s': %s" % (lyr.name(), errs))
+
+        def undo():
+            ed = lyr.isEditable()
+            if not ed:
+                lyr.startEditing()
+            if created:
+                i = lyr.fields().indexOf(real)
+                if i >= 0:
+                    lyr.deleteAttribute(i)
+            else:
+                i = lyr.fields().indexOf(real)
+                for fid, v in old.items():
+                    lyr.changeAttributeValue(fid, i, v)
+            if not ed:
+                lyr.commitChanges()
+        qtools._push_undo("campo '%s' de '%s'" % (real, lyr.name()), undo)
+        sample_vals = []
+        for f in lyr.getFeatures(ids[:3]):
+            sample_vals.append(str(f[real]))
+        return {"message": "%s el campo '%s' de '%s' con %s en %d entidad(es)%s%s. Ejemplos: %s." % (
+            "Creé y llené" if created else "Actualicé", real, lyr.name(), expression, n_ok,
+            (" (sólo donde %s)" % where) if where else "", (" — %d con error" % errors) if errors else "",
+            ", ".join(sample_vals) or "—")}
+
     # ------------------------------------------------------------------ diagramas
     @reg.tool("set_diagrams",
               "Diagramas sobre cada entidad (Propiedades › Diagramas): pastel, barras o histograma con varios campos "
@@ -494,9 +615,10 @@ def register(qtools):  # noqa: C901 - una función por herramienta
             lyr.triggerRepaint()
             qtools._push_undo("diagramas de '%s'" % lyr.name(), undo)
             return {"message": "Quité los diagramas de '%s'." % lyr.name()}
-        if isinstance(fields, str):
-            fields = [f for f in re.split(r"[,;]| y ", fields) if f.strip()]
-        flds = [qtools._field(lyr, f.strip()) for f in (fields or [])]
+        if isinstance(fields, (list, tuple)):
+            fields = ", ".join(str(f) for f in fields)
+        fields = [f for f in re.split(r"[,;]| y ", fields or "") if f.strip()]
+        flds = [qtools._field(lyr, f.strip()) for f in fields]
         if not flds:
             raise ToolError("Dime los campos del diagrama (p. ej. población rural y urbana).")
         k = normalize(str(kind or "pastel"))
@@ -736,20 +858,21 @@ def register(qtools):  # noqa: C901 - una función por herramienta
         ds = gdal.Open(tmp)
         a = ds.GetRasterBand(1).ReadAsArray().astype("float64") * 1e6
         name = "Densidad Kernel %s%s" % (pts.name(), (" (%s)" % wf) if wf else "")
+        if mask:
+            # recorte en el mismo proceso (sin gdalwarp externo): fuera del contorno = sin dato
+            inside = rkit.geom_mask(ds, _vector(mask)) > 0
+            a = np.where(inside, a, np.nan)
+            name += " recortada"
         path = rkit.out_path(name)
         rkit.write_like(ds, a.astype("float32"), path, nodata=-9999)
         ds = None
-        if mask:
-            m = _vector(mask)
-            clipped = rkit.out_path(name + " recortada")
-            rkit.run("gdal:cliprasterbymasklayer", {"INPUT": path, "MASK": m, "CROP_TO_CUTLINE": True,
-                                                    "KEEP_RESOLUTION": True, "NODATA": -9999, "OUTPUT": clipped})
-            path = clipped
         lyr = QgsRasterLayer(path, name)
         if not lyr.isValid():
             raise ToolError("No pude abrir el resultado de la densidad.")
         _add(lyr)
-        vals = gdal.Open(path).GetRasterBand(1).ReadAsArray()
+        dsv = gdal.Open(path)
+        vals = dsv.GetRasterBand(1).ReadAsArray()
+        dsv = None
         vals = vals[vals > -9999]
         try:
             reg.execute("set_raster_style", {"layer": lyr.id(), "ramp": "YlOrRd", "classes": 6})
@@ -782,6 +905,8 @@ def register(qtools):  # noqa: C901 - una función por herramienta
         from osgeo import gdal
         from qgis.core import QgsStyle
         src = _raster(layer)
+        if isinstance(breaks, (list, tuple)) and any(not isinstance(b, (int, float)) for b in breaks):
+            breaks = ", ".join(str(b) for b in breaks)
         if isinstance(breaks, str):
             breaks = lab.parse_breaks(breaks)
         lims = sorted(float(b) for b in breaks or [])
@@ -835,14 +960,25 @@ def register(qtools):  # noqa: C901 - una función por herramienta
                Param("dissolve", "boolean", "un solo multipolígono por clase", required=False, default=False)],
               risk=RISK_EDIT, aliases={"capa": "layer", "raster": "layer", "campo": "field", "disolver": "dissolve"})
     def raster_to_polygons(layer, field="DN", dissolve=False):
-        import processing
+        from osgeo import gdal, ogr, osr
         src = _raster(layer)
         fname = (field or "DN")[:10]
         gpkg = rkit.out_path("%s poligonos" % src.name(), ".gpkg")
-        rkit.run("gdal:polygonize", {"INPUT": rkit.source_path(src), "BAND": 1, "FIELD": fname,
-                                     "EIGHT_CONNECTEDNESS": False, "OUTPUT": gpkg})
+        ds = gdal.Open(rkit.source_path(src))
+        band = ds.GetRasterBand(1)
+        drv = ogr.GetDriverByName("GPKG")
+        out = drv.CreateDataSource(gpkg)
+        srs = osr.SpatialReference(wkt=ds.GetProjection()) if ds.GetProjection() else None
+        ol = out.CreateLayer("poligonos", srs, ogr.wkbPolygon)
+        ol.CreateField(ogr.FieldDefn(fname, ogr.OFTInteger))
+        out.StartTransaction()
+        gdal.Polygonize(band, band.GetMaskBand(), ol, 0, [], callback=None)
+        out.CommitTransaction()
+        out = None
+        ds = None
         out_src = gpkg
         if dissolve:
+            import processing
             out_src = processing.run("native:dissolve", {"INPUT": gpkg, "FIELD": [fname],
                                                          "OUTPUT": rkit.out_path("%s clases" % src.name(),
                                                                                  ".gpkg")})["OUTPUT"]
