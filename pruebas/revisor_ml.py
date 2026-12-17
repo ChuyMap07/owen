@@ -99,7 +99,11 @@ check("«¿cómo lo hago?» no borra lo anterior", [s["tool"] for s in teach.LAS
 missing = [t for t, (why, how) in teach.TEACH.items() if "{" in why and any(
     k not in ("layer", "mask", "overlay", "points", "polygons", "join", "other_layer", "dem", "raster", "layers",
               "distance", "unit", "crs", "field", "by", "field_or_none", "azimuth", "altitude", "interval", "color",
-              "name", "expression", "units", "format", "opacity", "algorithm", "codes", "text")
+              "name", "expression", "units", "format", "opacity", "algorithm", "codes", "text",
+              # laboratorio (2.42.0): argumentos de sus herramientas
+              "min_scale", "max_scale", "scales", "parent", "child", "parent_field", "child_field", "fields",
+              "size_field", "geometry", "lat_field", "radius", "pixel_size", "weight_field", "breaks", "row_field",
+              "column_field", "stat")
     for k in __import__("re").findall(r"\{(\w+)\}", why + " ".join(how)))]
 check("plantillas del modo clase con campos conocidos", not missing, missing)
 

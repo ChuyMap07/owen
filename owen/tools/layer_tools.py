@@ -311,18 +311,55 @@ def register(qtools):
                Param("predicate", "string", "dentro | intersecta | toca | cruza | contiene | fuera",
                      required=False, default="intersecta"),
                Param("only_selected_reference", "boolean", "usar sólo lo seleccionado en la capa de referencia",
-                     required=False, default=False)], risk=RISK_VIEW)
-    def select_by_location(layer, other_layer, predicate="intersecta", only_selected_reference=False):
+                     required=False, default=False),
+               Param("distance", "number", "a menos de esta distancia de la capa de referencia (con 'fuera': a "
+                     "más de esa distancia)", required=False),
+               Param("unit", "string", "m | km", required=False, default="m"),
+               Param("method", "string", "nueva | agregar | quitar | dentro_de_la_seleccion", required=False,
+                     default="nueva")], risk=RISK_VIEW,
+              aliases={"radio": "distance", "distancia": "distance", "unidad": "unit", "units": "unit",
+                       "selected_only": "only_selected_reference", "solo_seleccion": "only_selected_reference"})
+    def select_by_location(layer, other_layer, predicate="intersecta", only_selected_reference=False, distance=None,
+                           unit="m", method="nueva"):
         import processing
         from qgis.core import QgsProcessingFeatureSourceDefinition
         from ..core.text import normalize
         lyr = qtools.resolve_layer(layer, vector=True)
         ref = qtools.resolve_layer(other_layer, vector=True)
         key = next((k for k in PREDICATES if k in normalize(predicate or "intersecta")), "intersecta")
+        how = {"nueva": 0, "agregar": 1, "anadir": 1, "quitar": 3, "dentro": 2, "dentro_de_la_seleccion": 2,
+               "seleccion": 2}.get(normalize(str(method or "nueva")).replace(" ", "_"), 0)
         intersect = QgsProcessingFeatureSourceDefinition(ref.id(), True) if only_selected_reference else ref
-        processing.run("native:selectbylocation", {"INPUT": lyr, "PREDICATE": [PREDICATES[key]],
-                                                   "INTERSECT": intersect, "METHOD": 0})
+        zone = ""
+        if distance not in (None, "", 0):
+            meters = float(str(distance).replace(",", ".")) * (1000.0 if normalize(str(unit or "m")).startswith("k")
+                                                               else 1.0)
+            src = intersect
+            if ref.crs().isGeographic():
+                from qgis.core import QgsCoordinateReferenceSystem
+                lon = ref.extent().center().x()
+                utm = QgsCoordinateReferenceSystem("EPSG:%d" % (32600 + int((lon + 180) // 6) + 1))
+                src = processing.run("native:reprojectlayer", {"INPUT": intersect, "TARGET_CRS": utm,
+                                                               "OUTPUT": "memory:"})["OUTPUT"]
+            intersect = processing.run("native:buffer", {"INPUT": src, "DISTANCE": meters, "SEGMENTS": 24,
+                                                         "DISSOLVE": True, "OUTPUT": "memory:"})["OUTPUT"]
+            zone = " a %s de" % (("%g km" % (meters / 1000)) if meters >= 1000 else ("%g m" % meters))
+            if key in ("toca", "cruza", "contiene", "igual", "superpone"):
+                key = "intersecta"
+        if zone and key == "fuera":
+            # «fuera de 50 km»: lo que NO toca la zona de influencia
+            processing.run("native:selectbylocation", {"INPUT": lyr, "PREDICATE": [0], "INTERSECT": intersect,
+                                                       "METHOD": 0})
+            lyr.invertSelection()
+        else:
+            processing.run("native:selectbylocation", {"INPUT": lyr, "PREDICATE": [PREDICATES[key]],
+                                                       "INTERSECT": intersect, "METHOD": how})
         n = lyr.selectedFeatureCount()
+        if zone:
+            verb = "están a más de" if key == "fuera" else "están a menos de"
+            return {"message": "Seleccioné %d entidad(es) de '%s' que %s %s '%s'%s." % (
+                n, lyr.name(), verb, zone.replace(" a ", "", 1).replace(" de", ""), ref.name(),
+                " (sólo lo seleccionado)" if only_selected_reference else ""), "selected": n}
         return {"message": "Seleccioné %d entidad(es) de '%s' que %s '%s'." % (
             n, lyr.name(), {"dentro": "están dentro de", "intersecta": "intersectan", "toca": "tocan",
                             "cruza": "cruzan", "contiene": "contienen", "fuera": "están fuera de"}.get(key, key),

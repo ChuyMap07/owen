@@ -102,13 +102,13 @@ Para la v8 (incremental desde `owen-entrenamiento-v7/owen-1.7b-v7-lora`, mismo e
 ```bash
 python3 training/generate_dataset.py --tool-api 2 --conversations 6000
 python3 training/make_incremental.py --data training/data \
-    --new course_recipes,course_inegi,course_sgm,course_smn,course_countries,course_mexico,designer,layout,categorized,graduated,style,theme_new,cobertura \
+    --new course_recipes,course_lab,course_inegi,course_sgm,course_smn,course_countries,course_mexico,designer,layout,categorized,graduated,style,theme_new,cobertura \
     --replay 2.0 --min-per-template 12
 ```
 
 Ojo: con API 2 cambia el índice de herramientas de TODOS los prompts, así que el repaso (2.0×) es lo que le enseña el
 patrón nuevo en todas las plantillas. En `--new` van las plantillas cuyas respuestas usan las generales (fuentes de
-datos, estilos, layouts) y `course_recipes`, lo único totalmente nuevo. Los casos reales
+datos, estilos, layouts) y `course_recipes` y `course_lab` (2.42.0: ejercicios tipo Laboratorio de SIG 1 con lugares, campos y capas al azar), lo totalmente nuevo. Los casos reales
 (`casos_reales.jsonl`) se quedan como están (con su prompt viejo y sus nombres viejos, que siguen funcionando).
 
 Al publicarla: `make_catalog_entry.py … --tool-api 2` agrega `"tool_api": 2` a su entrada del catálogo; con eso Owen

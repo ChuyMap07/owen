@@ -81,6 +81,29 @@
     {"tool": "contours", "args": {"dem": "{capa}", "interval": "{intervalo}"}},
     {"tool": "hillshade", "args": {"dem": "{capa}", "multidirectional": true}}
    ]
+  },
+  {
+   "name": "zonas_densidad",
+   "title": "Zonas de densidad de puntos (kernel → clases → polígonos)",
+   "description": "De la capa de puntos indicada: densidad kernel (radio de {intervalo} km, por omisión 20; píxel de 1 km), 5 clases por cuantiles y polígonos de cada clase, listos para medir su área.",
+   "needs": ["layer"],
+   "words": ["densidad", "kernel", "zonas de concentracion", "concentracion", "hot spots", "density", "densite", "densidade"],
+   "steps": [
+    {"tool": "kernel_density", "args": {"layer": "{capa}", "radius": "{intervalo}", "unit": "km", "pixel_size": 1}},
+    {"tool": "reclassify_raster", "args": {"layer": "ultimo resultado", "breaks": "5 clases"}},
+    {"tool": "raster_to_polygons", "args": {"layer": "ultimo resultado", "dissolve": true}}
+   ]
+  },
+  {
+   "name": "mar_territorial",
+   "title": "Mar territorial (franja de 12 millas náuticas sin la tierra)",
+   "description": "Buffer de 22.2 km (12 millas náuticas) alrededor de la capa indicada (islas, costa, país) y le quita la propia capa: queda sólo la franja de mar.",
+   "needs": ["layer"],
+   "words": ["mar territorial", "territorial sea", "mar territorial", "mer territoriale", "franja", "zona maritima"],
+   "steps": [
+    {"tool": "buffer_layer", "args": {"layer": "{capa}", "distance": 22.224, "unit": "km", "dissolve": true}},
+    {"tool": "difference_layers", "args": {"layer": "ultimo resultado", "overlay": "{capa}"}}
+   ]
   }
  ]
 }

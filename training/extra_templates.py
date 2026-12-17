@@ -2830,6 +2830,146 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_lab(rng):
+        """Ejercicios tipo «Laboratorio de SIG 1» (2.42.0) con datos SIEMPRE distintos: otro estado u otro país,
+        otros nombres de capas y de campos. Marcadores, visibilidad por escala, relaciones, formato condicional,
+        alias, calculadora de campos, selección por atributos y por ubicación, diagramas, capa vacía, cruces,
+        disolver sumando, mar territorial, kernel, reclasificar, ráster a polígonos, tabla dinámica, barras apiladas,
+        tabla en el layout. Plan desde las reglas del complemento (lab_rules)."""
+        from scenarios import _layer_id
+        from owen.providers.rules import parse_intent
+
+        class L:
+            def __init__(self, name, geom, fields, count, crs):
+                self.name, self.geometry, self.count, self.crs = name, geom, count, crs
+                self.id = _layer_id(name, rng)
+                self.fields = [(f, t, "") for f, t in fields]
+                self.visible = True
+                self.kind = "tabla" if geom == "NoGeometry" else "lab"
+
+            def describe(self):
+                fs = ", ".join("%s:%s" % (n, t) for n, t, _r in self.fields)
+                if self.geometry == "raster":
+                    return "- %s [id=%s] raster, SRC %s, visible, 1 banda" % (self.name, self.id, self.crs)
+                if self.geometry == "NoGeometry":
+                    return "- %s [id=%s] vector/NoGeometry, SRC ?, visible, %d entidades, campos: %s" % (
+                        self.name, self.id, self.count, fs)
+                return "- %s [id=%s] vector/%s, SRC %s, visible, %d entidades, campos: %s" % (
+                    self.name, self.id, self.geometry, self.crs, self.count, fs)
+
+        place = rng.choice([("Oaxaca", "oax"), ("Sonora", "son"), ("Yucatán", "yuc"), ("Chiapas", "chis"),
+                            ("Guanajuato", "gto"), ("Nayarit", "nay"), ("Chile", "chl"), ("Colombia", "col"),
+                            ("Perú", "per"), ("Corea del Sur", "kor")])
+        pn, ab = place
+        crs = rng.choice(["EPSG:6372", "EPSG:32614", "EPSG:32613", "EPSG:5179", "EPSG:32718", "EPSG:3116"])
+        nm = rng.choice(["NOMGEO", "NOMBRE", "NOM_MUN", "NAME", "MUNICIPIO"])
+        pop = rng.choice(["POBTOT", "POB_TOTAL", "POBLACION", "POB2020"])
+        men, wom = rng.choice([("POBMAS", "POBFEM"), ("POB_HOM", "POB_MUJ"), ("HOMBRES", "MUJERES")])
+        reg = rng.choice(["REGION", "DISTRITO", "PROVINCIA", "ZONA"])
+        mun = L(rng.choice(["Municipios %s" % pn, "municipios_%s" % ab, "Comunas %s" % pn, "Division municipal"]),
+                "MultiPolygon", [("fid", "Integer64"), ("CVEGEO", "String"), (nm, "String"), (pop, "Integer"),
+                                 (men, "Integer"), (wom, "Integer"), ("HOGARES", "Integer"), (reg, "String")],
+                rng.randint(20, 570), crs)
+        ptname, ptfields = rng.choice([
+            ("escuelas", [("fid", "Integer64"), ("NOMBRE", "String"), ("NIVEL", "String"), ("SOSTENIMIENTO", "String"),
+                          ("MUNICIPIO", "String"), ("ALUMNOS", "Integer")]),
+            ("hospitales", [("fid", "Integer64"), ("NOMBRE", "String"), ("TIPO", "String"), ("INSTITUCION", "String"),
+                            ("MUNICIPIO", "String"), ("CAMAS", "Integer")]),
+            ("pozos", [("fid", "Integer64"), ("CLAVE", "String"), ("USO", "String"), ("ACUIFERO", "String"),
+                       ("MUNICIPIO", "String"), ("PROFUNDIDAD", "Real")]),
+            ("localidades", [("fid", "Integer64"), ("NOM_LOC", "String"), ("AMBITO", "String"), ("MUNICIPIO", "String"),
+                             (pop, "Integer"), (men, "Integer"), (wom, "Integer")])])
+        pts = L(rng.choice([ptname, ptname.capitalize(), "%s_%s" % (ptname, ab)]), "Point", ptfields,
+                rng.randint(40, 4000), crs)
+        rv = L(rng.choice(["rios", "Hidrografia", "corrientes"]), "MultiLineString",
+               [("fid", "Integer64"), ("NOMBRE", "String"), ("CONDICION", "String")], rng.randint(100, 3000), crs)
+        rd = L(rng.choice(["carreteras", "Vias", "red vial", "autopistas"]), "MultiLineString",
+               [("fid", "Integer64"), ("TIPO", "String"), ("CARRILES", "Integer")], rng.randint(100, 2000), crs)
+        isl = L(rng.choice(["islas", "Islas %s" % pn, "islas_%s" % ab]), "MultiPolygon", [("fid", "Integer64"),
+                                                                                       ("NOMBRE", "String")],
+                rng.randint(2, 60), crs)
+        ras = L(rng.choice(["Densidad kernel %s" % pts.name, "IDW precipitacion", "MDE %s" % pn]), "raster", [], 1, crs)
+        tab = L(rng.choice(["datos_censo", "tabla_%s" % ab, "Indicadores"]), "NoGeometry",
+                [("CVEGEO", "String"), ("IM_2020", "Real"), ("GM_2020", "String")], mun.count, "")
+        layers = [mun, pts, rv, rd, isl, ras, tab]
+        rng.shuffle(layers)
+        proj = Project(rng, kinds=[], layouts=0, raster=False)
+        proj.layers = layers
+        proj.map_crs = crs
+        proj.active = None
+        conv = Conv(proj, "course_lab", rng)
+        conv.lang = "es"
+        n1, n2 = rng.sample(range(10, 900), 2)
+        lo, hi = sorted((n1, n2))
+        f1 = ptfields[2][0]
+        val = {"NIVEL": "Primaria", "TIPO": "Hospital general", "USO": "Agrícola", "AMBITO": "Urbana"}.get(f1, "Primaria")
+        sc_a, sc_b = rng.choice([(1000000, 50000), (2000000, 100000), (500000, 20000), (4000000, 250000)])
+        fmt = lambda v: format(v, ",").replace(",", " ")  # noqa: E731
+        num = [f for f, t in ptfields if t in ("Integer", "Real")][0]
+        options = [
+            ("crea un marcador espacial llamado %s" % rng.choice(["Zona de estudio", "Centro de %s" % pn, "Costa"]), None),
+            ("haz que %s sólo se vea entre 1:%s y 1:%s" % (pts.name, fmt(sc_a), fmt(sc_b)), None),
+            ("que los %s no se vean a escalas menores de 1:%s" % (rv.name, fmt(sc_a)), None),
+            ("agrega 1:%s y 1:%s a las escalas predefinidas" % (fmt(sc_b), fmt(sc_a)), None),
+            ("resalta las filas de %s cuyo %s sea %s" % (pts.name, f1.lower(), val), None),
+            ("ponle alias a %s: %s como Nombre, %s como Población total" % (mun.name, nm, pop), None),
+            ("crea un campo %s que una %s y %s con un guion" % (rng.choice(["ETIQUETA", "Descrip", "NOM_REG"]), nm, reg),
+             None),
+            ("calcula personas por hogar dividiendo %s entre HOGARES" % pop, None),
+            ("en %s crea un campo que diga Alta si %s es mayor que %d y si no Baja" % (mun.name, pop, hi * 10), None),
+            ("agrega a %s un campo %s llamado %s" % (pts.name, rng.choice(["entero", "decimal", "texto"]),
+                                                   rng.choice(["Clase", "OBS", "Valor2"])), None),
+            ("calcula la densidad de población de %s en habitantes por km2" % mun.name, None),
+            ("pon gráficas de pastel con %s y %s en cada municipio, tamaño según %s" % (men, wom, pop), None),
+            ("haz un mapa graduado de densidad de población de %s en %d clases" % (mun.name, rng.choice([4, 5, 6, 7])),
+             None),
+            ("crea una capa nueva de %s llamada %s en %s" % (rng.choice(["puntos", "líneas", "polígonos"]),
+                                                           rng.choice(["muestreo", "senderos", "parcelas", "cabeceras"]),
+                                                           crs), None),
+            ("saca los centroides de %s" % mun.name, None),
+            ("encuentra los puntos donde los %s cruzan las %s" % (rv.name, rd.name), None),
+            ("agrupa los %s por %s sumando el área" % (mun.name, reg.lower()), None),
+            ("haz el mar territorial de las %s: buffer de 22.2 km sin las islas" % isl.name, None),
+            ("selecciona los %s cuyo %s contenga %s" % (pts.name, ptfields[1][0].lower(),
+                                                       rng.choice(["San", "Santa", "Del", "La"])), None),
+            ("selecciona los %s con %s entre %d y %d" % (pts.name, num.lower(), lo, hi), None),
+            ("selecciona los %s que estén a menos de %d km de las %s" % (pts.name, rng.randint(1, 30), rd.name), None),
+            ("selecciona los %s fuera de %d km de las %s de 4 o más carriles" % (pts.name, rng.randint(5, 60), rd.name),
+             None),
+            ("haz una densidad kernel de %s con radio de %d km y píxel de %d m" % (pts.name, rng.randint(2, 30),
+                                                                               rng.choice([100, 250, 500, 1000])), None),
+            ("reclasifica %s: <%d, %d-%d, >%d" % (ras.name, lo, lo, hi, hi), None),
+            ("convierte el ráster %s a polígonos" % ras.name, None),
+            ("haz una gráfica de barras apiladas de %s por municipio y %s" % (pts.name, f1.lower()), None),
+            ("haz una tabla dinámica de %s con municipio en filas y %s en columnas" % (pts.name, f1.lower()), None),
+            ("crea una relación entre %s y %s por CVEGEO" % (mun.name, tab.name), None),
+        ]
+        text, _ = rng.choice(options)
+        ctx = proj.context()
+        r = parse_intent(text, ctx)
+        if not r or r[0] != "plan" or not r[1].get("steps"):
+            return None
+        steps = r[1]["steps"]
+        conv.user(vary(text, rng))
+        act(conv, r[1]["message"], steps)
+        res = []
+        for st in steps:
+            tool = st["tool"]
+            msg = {"select_features": "%d entidad(es) seleccionadas en '%s'." % (rng.randint(1, 300), pts.name),
+                   "select_by_location": "Seleccioné %d entidad(es)." % rng.randint(1, 300),
+                   "field_calculator": "Creé y llené el campo '%s' en %d entidad(es)." % (st["args"].get("field"),
+                                                                                         rng.randint(10, 500)),
+                   "kernel_density": "Densidad de Kernel lista: valores de 0 a %.2f por km²." % rng.uniform(1, 900),
+                   "reclassify_raster": "Reclasifiqué el ráster en %d clases." % (len(st["args"].get("breaks") or
+                                                                                      [1, 2]) + 1),
+                   "pivot_table": "Tabla resumen lista (%d filas × %d columnas)." % (rng.randint(2, 9),
+                                                                                    rng.randint(2, 6))}.get(
+                tool, "Listo: %s." % tool)
+            res.append((tool, True, {"message": msg}))
+        conv.results(*res)
+        conv.assistant("answer", " ".join(m[2]["message"] for m in res))
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

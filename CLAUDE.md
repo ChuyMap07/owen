@@ -304,6 +304,17 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   y al final avisa. `plugin._check_plugin_version` (barra de mensajes, una vez por sesión, al revisar el catálogo).
   `make_catalog_entry.py --min-plugin` (por omisión la versión de metadata.txt): PONERLO al publicar v8. RouteError sugiere
   actualizar. Pruebas `pruebas/actualizar_ml.py` (26). `scripts/tr_curso_31.py`.
+- **2.42.0 Laboratorio de SIG 1** (pedido de Chuy, 17-dic; su material de clase en `D:/disco duro externo/Laboratorio de SIGS 1`,
+  meta: peticiones PARECIDAS con otros datos, no memorizar ejercicios). `core/lab.py` (puro; `round_nice`, `auto_breaks` cuantiles) +
+  `tools/lab_tools.py` (16 herramientas: spatial_bookmark, set_scale_visibility, set_project_scales, zoom_native_resolution,
+  add_table_relation, set_conditional_format, set_field_aliases, field_calculator, set_diagrams, create_empty_layer, dms_to_decimal,
+  kernel_density, reclassify_raster (cortes, tabla, «auto»/«N clases»), raster_to_polygons, pivot_table, add_layout_table).
+  Reglas `providers/lab_rules.py` (`lab_intent`; parser de condiciones `condition()` con entre/más de/por cada 100/contiene/y-o,
+  `field_in` por puntaje de tokens, `_pop_field`, `_state_condition`; ~30 intenciones en `_ORDER`) en «general» después de
+  «seleccion» (choques aceptados con curso, censo, poblacion_mx, especiales, interpolacion). Recetas `zonas_densidad` (kernel →
+  5 clases → polígonos) y `mar_territorial` (buffer 22.224 km − islas). TEACH de las 16 en `core/teach.py`, router, vocabulario.
+  Pruebas `pruebas/laboratorio_ml.py` (117), `prioridades_ml.py` (238), `pruebas/qgis_local/lab_t.py` (40). Batería real +9
+  «Laboratorio». Plantilla `t_lab` (course_lab) para v8; `training/tool_specs.json` 260. `scripts/tr_curso_37.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
