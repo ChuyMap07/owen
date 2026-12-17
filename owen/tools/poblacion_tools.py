@@ -62,7 +62,7 @@ def ensure_data(root, needs, fetch, notify=lambda pct, text: None, cancelled=lam
             fh.write(D.readme_text(root))
     if "2010" in needs and not os.path.exists(p["pob2010"]):
         os.makedirs(p["iter2010"], exist_ok=True)
-        pop = {}
+        pop, fetched = {}, 0
         for i in range(1, 33):
             if cancelled():
                 from ..core.inegi import Cancelled
@@ -72,10 +72,12 @@ def ensure_data(root, needs, fetch, notify=lambda pct, text: None, cancelled=lam
             if not os.path.exists(z):
                 fetch(D.ITER2010 % i, z + ".part", None, cancelled)
                 os.replace(z + ".part", z)
+                fetched += 1
             pop.update(D.read_2010(z))
         pop["00"] = sum(v for k, v in pop.items() if len(k) == 2 and v)
         D.write_csv(p["pob2010"], [{"CVEGEO": k, "POB2010": v} for k, v in sorted(pop.items())], ["CVEGEO", "POB2010"])
-        got.append("Censo 2010 (32 estados)")
+        if fetched:
+            got.append("Censo 2010 (%d estados)" % fetched)
     if "migracion" in needs and not os.path.exists(p["migracion"]):
         notify(62, "Pido a INEGI el tabulado de migración entre estados…")
         ua = {"User-Agent": "Mozilla/5.0 (Owen QGIS)", "Accept": "application/json"}
