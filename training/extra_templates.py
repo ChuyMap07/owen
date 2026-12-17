@@ -2655,6 +2655,98 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", msg)
         return conv
 
+    def t_ssn(rng):
+        """Sismos del Servicio Sismológico Nacional: descargar por periodo, magnitud, profundidad y estado; recientes y
+        fuertes; mapas (densidad, por estado, por año, perfil, gráficas) y resumen con recomendaciones. Plan desde las
+        reglas del complemento (con o sin sismos ya descargados)."""
+        from course_templates import _pick_lang
+        from owen.core import marco as M
+        from owen.core import ssn as SS
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["municipios"], ["estados"], ["rios", "estados"], ["localidades"]]))
+        conv = Conv(proj, "course_ssn", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(["Guerrero", "Oaxaca", "Chiapas", "Michoacán", "Jalisco", "Colima", "Puebla", "Baja California",
+                        "Sonora", "Veracruz", "Estado de México", "Ciudad de México", "Nayarit", "Sinaloa"])
+        e2 = rng.choice(["Oaxaca", "Guerrero", "Chiapas", "Michoacán"])
+        y1 = rng.randint(1999, 2020)
+        y2 = rng.randint(y1, 2025)
+        m = rng.choice(["4", "4.5", "5", "3.5", "6"])
+        mes = rng.choice(["enero", "marzo", "junio", "septiembre", "octubre", "diciembre"])
+        have = rng.random() < 0.35
+        ctx_extra = ""
+        if have:
+            ctx_extra = SS.context_line([{"name": "Sismos %d–%d M≥%s (%s)" % (y1, y2, m, e), "time": 1}])
+            proj.extra_context = [ctx_extra]
+        T = {"es": ["descarga los sismos de %(e)s de %(y1)d a %(y2)d de magnitud %(m)s o más",
+                    "sismos de %(e)s en %(mes)s de %(y1)d", "los temblores de esta semana", "¿cuál fue el último sismo?",
+                    "los sismos de hoy en %(e)s", "sismos fuertes de México desde 1900", "terremotos históricos de %(e)s",
+                    "haz un mapa de densidad de los sismos de %(e)s desde %(y1)d",
+                    "sismos de %(e)s y %(e2)s de %(y1)d a %(y2)d mayores de %(m)s, haz el perfil de profundidad y dime "
+                    "qué me recomiendas",
+                    "descarga los sismos de %(y2)d de magnitud %(m)s o más y haz un mapa por estado",
+                    "sismos de %(e)s a menos de 40 km de profundidad de los últimos 5 años",
+                    "sismos intermedios de %(e)s de %(y1)d a %(y2)d con gráfica por año",
+                    "mapa de sismos de México", "¿qué sismos tengo descargados?", "sismos del USGS de %(e)s en %(y2)d",
+                    "mapa de densidad de los sismos", "haz el perfil de profundidad de los sismos",
+                    "resume los sismos y dime qué me recomiendas", "sismos por estado",
+                    "gráfica de Gutenberg-Richter de los sismos", "mapa de los sismos por año"],
+             "en": ["download the earthquakes of %(e)s from %(y1)d to %(y2)d magnitude greater than %(m)s",
+                    "earthquakes of this week", "strong earthquakes of Mexico since 1900",
+                    "make a density map of the earthquakes of %(e)s since %(y1)d"],
+             "pt": ["baixe os terremotos de %(e)s de %(y1)d a %(y2)d", "terremotos de hoje",
+                    "faça um mapa de densidade dos terremotos de %(e)s desde %(y1)d"],
+             "fr": ["télécharge les séismes de %(e)s depuis %(y1)d", "séismes de cette semaine",
+                    "fais une carte de densité des séismes de %(e)s depuis %(y1)d"]}[lang]
+        text = rng.choice(T) % {"e": e, "e2": e2, "y1": y1, "y2": y2, "m": m, "mes": mes}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_ssn_quakes", "make_quake_map",
+                                                                         "quake_summary", "list_ssn_downloads"):
+            return None
+        steps = r[1]["steps"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        say = r[1]["message"] if L == 0 else ("I'll get those earthquakes from Mexico's National Seismological Service.",
+                                              "Vou buscar esses sismos do Serviço Sismológico Nacional do México.",
+                                              "Je récupère ces séismes du Service sismologique national du Mexique.")[L - 1]
+        act(conv, say, [{"tool": x["tool"], "args": x["args"]} for x in steps])
+        n = rng.randint(30, 9000)
+        res = []
+        for x in steps:
+            t, a = x["tool"], x["args"]
+            if t == "download_ssn_quakes":
+                where = " y ".join(a.get("states") or []) or "México"
+                big = rng.uniform(5.5, 8.2)
+                msg = ("**%s sismos** en %s, del %s al %s.\n- Magnitudes de %s a %.1f.\n- El mayor: M%.1f, %s.\n"
+                       "**Te recomiendo:**\n1. El **mapa de densidad** muestra mejor dónde se concentran.\n2. Un "
+                       "**perfil de profundidad** perpendicular a la costa muestra la placa de Cocos." % (
+                           "{:,}".format(n), where, a.get("start", "%d-01-01" % y1), a.get("end", "2026-12-16"),
+                           a.get("min_mag", 3.0), big, big, where))
+            elif t == "make_quake_map":
+                k = a.get("kind", "magnitud")
+                msg = {"densidad": "Mapa de densidad (calor) de los sismos: lo más claro es donde se concentran.",
+                       "estado": "Mapa de sismos por estado. Más sismos: Oaxaca %d, Guerrero %d." % (n // 2, n // 4),
+                       "tiempo": "Mapa por año (colores de los más viejos a los más nuevos) y controlador temporal.",
+                       "grafica": "Hice 2 gráficas: sismos por año y Gutenberg-Richter.",
+                       "perfil": "Perfil de profundidad de %d sismos a lo largo de 600 km; los sismos se hunden hacia "
+                                 "tierra: es la placa de Cocos." % (n // 2),
+                       "profundidad": "Mapa por profundidad de los sismos.",
+                       "magnitud": "Mapa por magnitud: tamaño = magnitud, color = profundidad."}[k]
+            elif t == "quake_summary":
+                msg = ("**%s sismos**; completo desde M3.4; valor b = 1.02.\n**Te recomiendo:**\n1. Mapa de densidad.\n"
+                       "2. Perfil de profundidad." % "{:,}".format(n))
+            else:
+                msg = "Sismos del SSN:\n- **Sismos %d–%d M≥%s (%s)** — %d sismos" % (y1, y2, m, e, n)
+            res.append((t, True, {"message": msg}))
+        conv.results(*res)
+        conv.assistant("answer", "\n\n".join(x[2]["message"] for x in res) if L == 0 else
+                       ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + res[0][2]["message"])
+        return conv
+
     def t_countries(rng):
         """Cartografía de otros países por hoja: descargar (y cargar) y cargar de la más reciente. Plan desde las
         reglas del complemento."""
@@ -2738,6 +2830,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

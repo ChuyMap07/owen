@@ -46,13 +46,15 @@ GENERAL = {
             "cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y "
             "vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales "
             "protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o "
-            "options.state; «México» = todo el país), argentina|brasil|peru|colombia "
-            "(hojas topográficas por clave, themes opcional)."),
+            "options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|"
+            "fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, "
+            "provider auto|emsc|usgs, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes "
+            "opcional)."),
         "params": [
             ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, "
-                                 "conabio, argentina, brasil, peru, colombia", True, None,
-             ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "uso_suelo", "conabio", "argentina",
-              "brasil", "peru", "colombia"]),
+                                 "conabio, ssn, argentina, brasil, peru, colombia", True, None,
+             ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn",
+              "argentina", "brasil", "peru", "colombia"]),
             ("codes", "array", "claves (cartas, hojas, estaciones o estados)", False, None, None),
             ("area", "string", "capa de área: baja lo que cae en ella (sus entidades seleccionadas o todas)",
              False, None, None),
@@ -71,6 +73,7 @@ GENERAL = {
             "cem": ("download_cem", {}, {}),
             "uso_suelo": ("download_land_use", {}, {}),
             "conabio": ("download_conabio", {}, {}),
+            "ssn": ("download_ssn_quakes", {}, {"codes": "states", "themes": "kind"}),
             "argentina": ("download_country_sheets", {"country": "argentina"}, {}),
             "brasil": ("download_country_sheets", {"country": "brasil"}, {}),
             "peru": ("download_country_sheets", {"country": "peru"}, {}),
@@ -132,12 +135,12 @@ GENERAL = {
         "select": "source",
         "risk": "read",
         "description": ("Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, "
-                        "conabio, argentina|brasil|peru|colombia o paises. Sin source: todo."),
+                        "conabio, ssn (sismos), argentina|brasil|peru|colombia o paises. Sin source: todo."),
         "params": [
-            ("source", "string", "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, argentina, brasil, peru, "
-                                 "colombia, paises o todas",
-             False, None, ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "conabio", "argentina", "brasil", "peru", "colombia",
-                           "paises", "todas"]),
+            ("source", "string", "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, "
+                                 "peru, colombia, paises o todas",
+             False, None, ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn", "argentina",
+                           "brasil", "peru", "colombia", "paises", "todas"]),
             ("codes", "array", "sólo estas claves (INEGI)", False, None, None),
         ],
         "routes": {
@@ -149,6 +152,7 @@ GENERAL = {
             "cem": ("list_cem_downloads", {}, {}),
             "uso_suelo": ("list_land_use_downloads", {}, {}),
             "conabio": ("list_conabio_downloads", {}, {}),
+            "ssn": ("list_ssn_downloads", {}, {}),
             "argentina": ("list_country_downloads", {"country": "argentina"}, {}),
             "brasil": ("list_country_downloads", {"country": "brasil"}, {}),
             "peru": ("list_country_downloads", {"country": "peru"}, {}),
@@ -156,7 +160,7 @@ GENERAL = {
             "paises": ("list_country_downloads", {}, {}),
         },
         # Sin fuente (o «todas»): se ejecutan todas las rutas (sin repetir los países).
-        "all": ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "conabio", "paises"],
+        "all": ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn", "paises"],
     },
     "data_for_area": {
         "select": "source",
@@ -314,6 +318,9 @@ def normalize_selector(general, value):
     if v in ("anp", "anps", "areas_protegidas", "areas_naturales_protegidas", "biodiversidad", "conanp",
              "protected_areas", "ecorregiones", "regiones_prioritarias", "ramsar", "aicas"):
         v = "conabio"
+    if v in ("sismos", "sismo", "temblores", "terremotos", "earthquakes", "quakes", "sismologico",
+             "servicio_sismologico_nacional", "sismologico_nacional", "ssn_unam", "seismes", "sismicidad"):
+        v = "ssn"
     if v in ("census", "recenseamento", "recensement", "poblacion"):
         v = "censo"
     if v in ("north", "norte", "flecha_norte", "northarrow"):

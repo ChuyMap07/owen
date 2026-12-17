@@ -66,6 +66,13 @@ CASES = [
     ("Población MX", "en", "population pyramid of Jalisco", "make_population_map", ""),
     ("Población MX", "es", "mapa de viviendas con internet de México por estado", "make_population_map", ""),
     ("Población MX", "es", "crecimiento de la población de Jalisco y Colima por municipio", "make_population_map", ""),
+    # Sismos del SSN (2.41.0): se bajan en segundos (RSS del SSN, EMSC)
+    ("Sismos", "es", "los sismos de hoy", "download_ssn_quakes", ""),
+    ("Sismos", "es", "sismos de Colima de 2024 de magnitud 4 o más y haz un mapa de densidad", "download_ssn_quakes", ""),
+    ("Sismos", "es", "haz el perfil de profundidad de los sismos", "make_quake_map", ""),
+    ("Sismos", "es", "resume los sismos y dime qué me recomiendas", "quake_summary", ""),
+    ("Sismos", "en", "earthquakes of Oaxaca in 2023 magnitude greater than 5", "download_ssn_quakes", ""),
+    ("Sismos", "es", "¿qué sismos tengo descargados?", "list_ssn_downloads", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),

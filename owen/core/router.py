@@ -73,6 +73,8 @@ CATEGORIES = {
                 "list_land_use_downloads", "download_conabio", "list_conabio_downloads", "make_population_map"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
+    "sismos": ["download_ssn_quakes", "make_quake_map", "quake_summary", "list_ssn_downloads", "make_chart",
+               "download_marco_geo"],
     "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
@@ -228,6 +230,10 @@ KEYWORDS_I18N = {
               "climograph", "ombrotermico", "koppen", "garcia", "clima de la estacion", "climate of station",
               "climogramme", "climat de la station", "mapa de climas", "mapa de clima", "isoyetas", "isotermas",
               "climate map", "isohyets", "isotherms", "carte des climats", "rasters de clima"],
+    "sismos": ["sismo", "sismos", "temblor", "temblores", "terremoto", "terremotos", "sismologico", "ssn",
+               "sismicidad", "epicentro", "epicentros", "earthquake", "earthquakes", "seismic", "seismicity",
+               "quake", "quakes", "terremoto", "terremotos", "sismicidade", "tremor", "tremores", "seisme",
+               "seismes", "sismicite", "gutenberg", "richter", "hipocentro", "subduccion", "emsc", "usgs"],
     "geologia": ["geologic", "geologica", "geologicas", "geologico", "geological", "geologique", "sgm",
                  "servicio geologico", "carta geologica", "cartas geologicas", "geologico-minera", "contactos",
                  "fallas", "estructuras geologicas"],
@@ -351,7 +357,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "practicas"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

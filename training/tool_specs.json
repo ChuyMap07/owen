@@ -7069,6 +7069,53 @@
   "params": []
  },
  {
+  "name": "make_population_map",
+  "description": "Mapas de población de México con el Censo de INEGI (lo baja la primera vez): población absoluta y relativa (densidad), crecimiento 2010-2020, pirámide de población (imagen; nacional o de un estado), población urbana (localidades de 2 500 y más), hablantes de lengua indígena, población afromexicana, saldo neto migratorio 2015-2020, población económicamente activa o CUALQUIER variable del Censo (viviendas con internet, escolaridad, discapacidad…). De todo el país o de los estados pedidos, por estado, municipio o localidad.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "poblacion | crecimiento | piramide | urbana | indigena | afro | migracion | pea | variable (vacío si das variable)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "variable",
+    "type": "string",
+    "description": "variable del Censo por nombre o clave (VPH_INTER, «escolaridad»…) para topic=variable",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "description": "estados | municipios | localidades | nacional (vacío = la escala usual del tema)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "states",
+    "type": "array",
+    "description": "estados que se quieren («Jalisco», «Colima»); vacío = todo el país",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "un estado (igual que states; para la pirámide de un estado)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_land_use",
   "description": "Descarga el uso del suelo y vegetación de INEGI escala 1:250 000 (la serie más reciente) recortado por cartas 1:50 000 (F14B24) o 1:250 000 (F14-6), por estado (con su contorno) o por un polígono o capa (sus entidades seleccionadas o todas). La primera vez baja la capa nacional (~600 MB, una sola vez, se reanuda); después cada recorte tarda segundos. Deja un GPKG en EPSG:6372 con los campos USV (tipo de uso o vegetación) y GRUPO (clase), y lo carga con los colores de la leyenda.",
   "risk": "read",
@@ -7163,6 +7210,250 @@
  {
   "name": "list_conabio_downloads",
   "description": "Lista las capas de CONABIO (ANP, regiones prioritarias, ecorregiones, AICAS, Ramsar) ya descargadas.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "download_ssn_quakes",
+  "description": "Descarga sismos de México del Servicio Sismológico Nacional (SSN, UNAM) y los carga como puntos (magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes desde 1900), catalogo (un periodo: start/end; usa el CSV del catálogo del SSN si el usuario lo bajó, si no las localizaciones del SSN publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, max_mag, min_depth, max_depth (km), states (estados) o area (capa). Guarda GPKG, CSV y LEEME en «SSN_Sismos».",
+  "risk": "read",
+  "params": [
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "recientes, fuertes o catalogo",
+    "required": false,
+    "default": "catalogo",
+    "enum": [
+     "recientes",
+     "fuertes",
+     "catalogo"
+    ]
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "fecha inicial (AAAA-MM-DD, «2017», «septiembre de 2017»)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "fecha final",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "days",
+    "type": "integer",
+    "description": "últimos N días (recientes)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_mag",
+    "type": "number",
+    "description": "magnitud mínima",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_mag",
+    "type": "number",
+    "description": "magnitud máxima",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_depth",
+    "type": "number",
+    "description": "profundidad mínima en km",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_depth",
+    "type": "number",
+    "description": "profundidad máxima en km",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "states",
+    "type": "array",
+    "description": "estados por nombre, clave o abreviatura del SSN; vacío = todo México",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa del área (sus entidades seleccionadas o todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "provider",
+    "type": "string",
+    "description": "auto, ssn (sólo el CSV del SSN), emsc o usgs",
+    "required": false,
+    "default": "auto",
+    "enum": [
+     "auto",
+     "ssn",
+     "emsc",
+     "usgs"
+    ]
+   },
+   {
+    "name": "file",
+    "type": "string",
+    "description": "ruta de un CSV del catálogo del SSN",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargarlos al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "make_quake_map",
+  "description": "Hace un mapa con una capa de sismos (la más reciente si no se dice): magnitud (círculos por magnitud coloreados por profundidad), profundidad (color por profundidad), densidad (mapa de calor), estado (coropletas: sismos por estado), tiempo (color por año y controlador temporal), grafica (sismos por año y Gutenberg-Richter) o perfil (profundidad vs distancia a lo largo de una línea; line = capa de líneas o «lon,lat;lon,lat», si no se calcula). Filtros opcionales: min_mag, start, end, states.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de sismos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "magnitud, profundidad, densidad, estado, tiempo, grafica o perfil",
+    "required": false,
+    "default": "magnitud",
+    "enum": [
+     "magnitud",
+     "profundidad",
+     "densidad",
+     "estado",
+     "tiempo",
+     "grafica",
+     "perfil"
+    ]
+   },
+   {
+    "name": "min_mag",
+    "type": "number",
+    "description": "sólo magnitud mayor o igual",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "desde esta fecha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "hasta esta fecha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "states",
+    "type": "array",
+    "description": "sólo estos estados",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "line",
+    "type": "string",
+    "description": "perfil: capa de líneas o «lon,lat;lon,lat»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "width_km",
+    "type": "number",
+    "description": "perfil: ancho a cada lado de la línea (km)",
+    "required": false,
+    "default": 100,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "quake_summary",
+  "description": "Resume una capa de sismos (la más reciente si no se dice): cuántos, periodo, el mayor, por estado, por profundidad y magnitud, completitud y valor b de Gutenberg-Richter, sismos de M5+ por año, y recomienda qué mapas o análisis hacer.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de sismos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_mag",
+    "type": "number",
+    "description": "sólo magnitud mayor o igual",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "states",
+    "type": "array",
+    "description": "sólo estos estados",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_ssn_downloads",
+  "description": "Lista los sismos del SSN ya descargados (capas en «SSN_Sismos»).",
   "risk": "read",
   "params": []
  },
@@ -7294,13 +7585,13 @@
  },
  {
   "name": "download_data",
-  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
+  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, conabio, argentina, brasil, peru, colombia",
+    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, peru, colombia",
     "required": true,
     "default": null,
     "enum": [
@@ -7313,6 +7604,7 @@
      "cem",
      "uso_suelo",
      "conabio",
+     "ssn",
      "argentina",
      "brasil",
      "peru",
@@ -7465,13 +7757,13 @@
  },
  {
   "name": "list_downloads",
-  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, argentina|brasil|peru|colombia o paises. Sin source: todo.",
+  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn (sismos), argentina|brasil|peru|colombia o paises. Sin source: todo.",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, argentina, brasil, peru, colombia, paises o todas",
+    "description": "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, peru, colombia, paises o todas",
     "required": false,
     "default": null,
     "enum": [
@@ -7483,6 +7775,7 @@
      "cem",
      "uso_suelo",
      "conabio",
+     "ssn",
      "argentina",
      "brasil",
      "peru",

@@ -319,6 +319,8 @@ class Project:
             from owen.core.designer import designer_context
             lay, items = self.designer
             lines.append(designer_context(lay.name, lay.w, lay.h, items))
+        for extra in getattr(self, "extra_context", None) or []:
+            lines.append(extra)
         if self.notes:
             from owen.tools.notes_tools import format_notes
             lines.append(format_notes(self.notes))

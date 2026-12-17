@@ -136,7 +136,7 @@ except Exception as exc:  # noqa: BLE001
 del CALLS[:]
 res = reg.execute("list_downloads", {})
 check([c[0] for c in CALLS] == ["list_inegi_downloads", "list_sgm_downloads", "list_smn_downloads",
-                                "list_marco_downloads", "list_census_downloads", "list_cem_downloads", "list_land_use_downloads", "list_conabio_downloads", "list_country_downloads"],
+                                "list_marco_downloads", "list_census_downloads", "list_cem_downloads", "list_land_use_downloads", "list_conabio_downloads", "list_ssn_downloads", "list_country_downloads"],
       "todas las descargas: %s" % CALLS)
 check(toolset.expand("list_downloads", {"source": "todas"}, reg)[0][0] == "list_downloads", "todas se queda")
 
