@@ -188,3 +188,28 @@ def pivot(rows, row_key, col_key, value_key=None, stat="conteo"):
         table.append((r, vals, _num(sum(vals))))
     totals = [_num(sum(row[1][i] for row in table)) for i in range(len(cols))]
     return cols, table, totals
+
+
+def round_nice(v):
+    """Redondea a dos cifras significativas (1234 → 1200, 0.0456 → 0.046)."""
+    import math
+    v = float(v)
+    if v == 0:
+        return 0
+    d = 1 - int(math.floor(math.log10(abs(v))))
+    return _num(round(v, d))
+
+
+def auto_breaks(values, classes=5):
+    """Límites de clase «bonitos» por cuantiles de los valores (sin ceros: en una densidad kernel casi todo es 0):
+    [v1 … v(classes-1)], sin repetidos."""
+    vals = sorted(float(v) for v in values if v is not None and v == v and float(v) > 0)
+    if len(vals) < 2:
+        return []
+    out = []
+    for i in range(1, max(2, int(classes))):
+        q = vals[min(len(vals) - 1, int(round(i * (len(vals) - 1) / float(classes))))]
+        r = round_nice(q)
+        if r > 0 and (not out or r > out[-1]):
+            out.append(r)
+    return out

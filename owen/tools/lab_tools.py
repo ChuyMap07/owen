@@ -907,16 +907,27 @@ def register(qtools):  # noqa: C901 - una función por herramienta
         src = _raster(layer)
         if isinstance(breaks, (list, tuple)) and any(not isinstance(b, (int, float)) for b in breaks):
             breaks = ", ".join(str(b) for b in breaks)
+        auto_k = None
         if isinstance(breaks, str):
-            breaks = lab.parse_breaks(breaks)
-        lims = sorted(float(b) for b in breaks or [])
-        if not lims:
-            raise ToolError("Dime los límites de clase, p. ej. 50, 200, 1000, 5000.")
+            ak = re.match(r"^\s*(?:auto\w*|cuantil\w*|quantil\w*|(\d+)\s*clases)\s*$", normalize(breaks))
+            if ak:
+                auto_k = int(ak.group(1) or 5)
+                breaks = []
+            else:
+                breaks = lab.parse_breaks(breaks)
         ds = rkit.open_ds(src)
         b = ds.GetRasterBand(1)
         a = b.ReadAsArray().astype("float64")
         nd = b.GetNoDataValue()
         valid = np.isfinite(a) if nd is None else (a != nd) & np.isfinite(a)
+        if auto_k:
+            sample = a[valid]
+            if sample.size > 200000:
+                sample = sample[:: int(sample.size // 200000) + 1]
+            breaks = lab.auto_breaks(sample.tolist(), auto_k)
+        lims = sorted(float(b) for b in breaks or [])
+        if not lims:
+            raise ToolError("Dime los límites de clase, p. ej. 50, 200, 1000, 5000.")
         out = np.zeros(a.shape, dtype="int16")
         out[valid] = np.digitize(a[valid], lims, right=True) + 1
         name = "%s reclasificado" % src.name()
@@ -948,7 +959,9 @@ def register(qtools):  # noqa: C901 - una función por herramienta
                 "layers": [lyr.name()], "path": path}
 
     def _fmt(v):
-        return "{:,.0f}".format(v) if abs(v) >= 100 or v == int(v) else "{:,.2f}".format(v)
+        if v == int(v) or abs(v) >= 100:
+            return "{:,.0f}".format(v)
+        return "{:,.2f}".format(v) if abs(v) >= 1 else "%.2g" % v
 
     # ------------------------------------------------------------------ ráster a polígonos
     @reg.tool("raster_to_polygons",

@@ -262,6 +262,94 @@ TEACH = {
     "undo_last_change": ("Deshice el último cambio.", []),
 }
 
+# Laboratorio de SIG 1 (2.42.0): las herramientas de los ejercicios de clase.
+TEACH.update({
+    "spatial_bookmark": (
+        "Guardé la vista como marcador espacial: así regresas a la misma zona y escala con un clic.",
+        ["Menú Ver › Nuevo marcador espacial (Ctrl+B) y escribe el nombre.",
+         "Para volver: Ver › Administrador de marcadores espaciales (Ctrl+Shift+B), doble clic en el marcador."]),
+    "set_scale_visibility": (
+        "Limité las escalas a las que se dibuja «{layer}»: un mapa general no se llena de detalle y el detalle aparece "
+        "al acercarte.",
+        ["Clic derecho en «{layer}» › Propiedades › Representación (para las etiquetas: pestaña Etiquetas › "
+         "Representación).", "Activa Visibilidad dependiente de la escala.",
+         "Mínima (más alejada): {min_scale}; Máxima (más cercana): {max_scale}.", "Pulsa Aceptar."]),
+    "set_project_scales": (
+        "Agregué escalas a la lista del proyecto: aparecen en el selector de escala de la barra de abajo.",
+        ["Menú Proyecto › Propiedades › Vista.", "Activa Escalas predefinidas del proyecto y agrega con el botón «+»: "
+         "{scales}.", "Pulsa Aceptar."]),
+    "zoom_native_resolution": (
+        "Puse el mapa a la resolución nativa de «{layer}»: un píxel de la imagen ocupa un píxel de la pantalla, así ves "
+        "todo su detalle sin inventar información.",
+        ["Clic derecho en «{layer}» › Zum a la resolución nativa (100%)."]),
+    "add_table_relation": (
+        "Relacioné «{parent}» (uno) con «{child}» (muchos) por {parent_field}: en el formulario de cada entidad madre "
+        "ves sus hijas, sin copiar datos como en una unión.",
+        ["Menú Proyecto › Propiedades › Relaciones › Añadir relación.",
+         "Capa referenciada (madre): «{parent}», campo {parent_field}; Capa que referencia (hija): «{child}», campo "
+         "{child_field}.", "Pulsa Aceptar; abre el formulario de una entidad de «{parent}» para ver sus hijas."]),
+    "set_conditional_format": (
+        "Le puse formato condicional a la tabla de «{layer}»: las filas que cumplen la condición se ven de otro color y "
+        "se encuentran rápido.",
+        ["Abre la tabla de atributos de «{layer}».", "Botón Formato condicional (el icono de la paleta) › «+».",
+         "Condición: {expression}; elige el color de fondo y pulsa Hecho."]),
+    "set_field_aliases": (
+        "Cambié los nombres que se ven de los campos de «{layer}» (alias) u oculté columnas: la tabla se lee mejor y el "
+        "archivo no cambia.",
+        ["Clic derecho en «{layer}» › Propiedades › Formulario de atributos.",
+         "Elige cada campo y escribe su Alias; para ocultarlo, en Tipo de control elige Oculto.", "Pulsa Aceptar."]),
+    "field_calculator": (
+        "Calculé el campo {field} de «{layer}» con {expression}: cada entidad guarda su resultado en la tabla.",
+        ["Abre la tabla de atributos de «{layer}» y pulsa la Calculadora de campos (el ábaco).",
+         "Crear un nuevo campo (o Actualizar campo existente): {field}; tipo y longitud si es nuevo.",
+         "Expresión: {expression}. Si sólo es para algunas, primero selecciónalas y marca Sólo actualizar las "
+         "entidades seleccionadas.", "Pulsa Aceptar y guarda la edición."]),
+    "set_diagrams": (
+        "Puse diagramas en «{layer}» con {fields}: cada entidad muestra cómo se reparte su total.",
+        ["Clic derecho en «{layer}» › Propiedades › Diagramas.", "Elige Diagrama de tarta (o barras) y agrega los "
+         "atributos {fields} con «+».", "En Tamaño elige Tamaño fijo o Escalado por el campo {size_field}.",
+         "Pulsa Aceptar."]),
+    "create_empty_layer": (
+        "Creé la capa vacía «{name}» de {geometry}: ya puedes digitalizar sobre la imagen o el mapa base.",
+        ["Menú Capa › Crear capa › Nueva capa GeoPackage (o Nueva capa de archivo shape).",
+         "Nombre: «{name}»; Tipo de geometría: {geometry}; SRC: {crs}; agrega los campos.",
+         "Pulsa Aceptar, activa la edición (lápiz) y usa Añadir entidad."]),
+    "dms_to_decimal": (
+        "Convertí las coordenadas de texto (grados, minutos y segundos) de «{layer}» a grados decimales: decimal = "
+        "grados + minutos/60 + segundos/3600, negativo al oeste y al sur.",
+        ["Abre la Calculadora de campos de «{layer}» y crea LAT (decimal) con una expresión como "
+         "to_decimal(\"{lat_field}\") o con regexp_substr para grados, minutos y segundos.",
+         "Haz lo mismo con LON.", "Menú Capa › Añadir capa › Añadir capa de texto delimitado o Crear puntos desde la "
+         "tabla, con X = LON y Y = LAT en EPSG:4326."]),
+    "kernel_density": (
+        "Hice la densidad kernel de «{layer}» con radio de {radius} m: cada píxel dice cuánta concentración de puntos "
+        "hay alrededor (por km²).",
+        ["Caja de herramientas de Processing › Interpolación › Mapa de calor (estimación de densidad kernel).",
+         "Capa de puntos: «{layer}»; Radio: {radius} m; Tamaño de píxel: {pixel_size}; Peso desde campo: "
+         "{weight_field}.", "La capa debe estar en metros (UTM o EPSG:6372). Pulsa Ejecutar."]),
+    "reclassify_raster": (
+        "Reclasifiqué «{layer}» con los límites {breaks}: cada píxel queda con el número de su clase, listo para "
+        "convertir a polígonos o medir áreas.",
+        ["Caja de herramientas de Processing › Análisis ráster › Reclasificar por tabla.",
+         "Capa ráster: «{layer}»; en la tabla escribe Mínimo, Máximo y Valor de cada clase ({breaks}).",
+         "Pulsa Ejecutar."]),
+    "raster_to_polygons": (
+        "Convertí «{layer}» a polígonos: cada zona de píxeles con el mismo valor es un polígono que puedes medir y "
+        "consultar.", ["Menú Ráster › Conversión › Poligonizar (ráster a vectorial).",
+                       "Capa de entrada: «{layer}»; Nombre del campo: {field}.", "Pulsa Ejecutar."]),
+    "pivot_table": (
+        "Hice una tabla dinámica de «{layer}»: {row_field} en las filas y {column_field} en las columnas, con el {stat} "
+        "en cada cruce.",
+        ["Instala el complemento Group Stats (Complementos › Administrar e instalar).",
+         "Vectorial › Group Stats: arrastra {row_field} a Filas, {column_field} a Columnas y el valor a Valor.",
+         "Pulsa Calcular y exporta a CSV."]),
+    "add_layout_table": (
+        "Puse la tabla de «{layer}» en el layout con su título y fuente: así el mapa muestra los datos que lo explican.",
+        ["En el diseñador: Agregar elemento › Agregar tabla de atributos y dibuja el recuadro.",
+         "En Propiedades del elemento › Capa: «{layer}»; Atributos… para elegir y ordenar columnas.",
+         "Agrega etiquetas de texto para el título y la fuente."]),
+})
+
 _UNIT = {"m": "m", "km": "km", "grados": "grados", "porcentaje": "%", "percent": "%"}
 
 
@@ -285,7 +373,7 @@ def _values(step, name_of=None, lang=None):
     out = _Values()
     for k, v in args.items():
         out[k] = nm(v) if k in ("layer", "mask", "overlay", "points", "polygons", "join", "other_layer", "dem",
-                                "raster", "layers", "extent_layer") else (", ".join(map(str, v)) if isinstance(v, list)
+                                "raster", "layers", "extent_layer", "parent", "child") else (", ".join(map(str, v)) if isinstance(v, list)
                                                                           else v)
     out.setdefault("unit", "m")
     out["unit"] = _UNIT.get(str(out["unit"]), out["unit"])

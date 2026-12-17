@@ -1664,6 +1664,30 @@
     "required": false,
     "default": 8,
     "enum": null
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "continuo | discreto (clases con límites, como un mapa de intervalos)",
+    "required": false,
+    "default": "continuo",
+    "enum": null
+   },
+   {
+    "name": "breaks",
+    "type": "array",
+    "description": "límites de clase (discreto), p. ej. [10, 20, 30]; la última clase queda abierta hasta el máximo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "intervalo igual | cuantiles (discreto sin breaks)",
+    "required": false,
+    "default": "intervalo igual",
+    "enum": null
    }
   ]
  },
@@ -1929,6 +1953,30 @@
     "description": "usar sólo lo seleccionado en la capa de referencia",
     "required": false,
     "default": false,
+    "enum": null
+   },
+   {
+    "name": "distance",
+    "type": "number",
+    "description": "a menos de esta distancia de la capa de referencia (con 'fuera': a más de esa distancia)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "m | km",
+    "required": false,
+    "default": "m",
+    "enum": null
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "nueva | agregar | quitar | dentro_de_la_seleccion",
+    "required": false,
+    "default": "nueva",
     "enum": null
    }
   ]
@@ -3146,6 +3194,14 @@
     "name": "field",
     "type": "string",
     "description": "campo para agrupar (vacío = todo en una sola entidad)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "sum_fields",
+    "type": "array",
+    "description": "campos numéricos a sumar en cada grupo (p. ej. población); 'area_km2' suma el área",
     "required": false,
     "default": null,
     "enum": null
@@ -4606,6 +4662,30 @@
     "name": "only_selected",
     "type": "boolean",
     "description": "solo las entidades seleccionadas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "value_fields",
+    "type": "array",
+    "description": "barras de varias series: varios campos numéricos (una serie por campo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "series_field",
+    "type": "string",
+    "description": "barras de varias series: campo cuyos valores son las series (p. ej. sector), contando o sumando value_field",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stacked",
+    "type": "boolean",
+    "description": "barras apiladas (si no, agrupadas)",
     "required": false,
     "default": false,
     "enum": null
@@ -7579,6 +7659,790 @@
     "description": "materia o grupo",
     "required": false,
     "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "spatial_bookmark",
+  "description": "Marcadores espaciales del proyecto (Ver › Nuevo marcador espacial): action 'crear' guarda la vista actual (o la extensión de una capa, o centrada a una escala); 'ir' vuelve a un marcador; 'listar'; 'borrar'.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "action",
+    "type": "string",
+    "description": "crear | ir | listar | borrar",
+    "required": false,
+    "default": "crear",
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre del marcador",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "crear con la extensión de esta capa (o de lo seleccionado en ella)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "string",
+    "description": "escala del marcador (p. ej. 2000000 o 1:2 000 000)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_scale_visibility",
+  "description": "Visibilidad dependiente de la escala de una capa (o de sus etiquetas): la capa sólo se dibuja entre dos escalas. min_scale = la escala MÁS ALEJADA a la que aún se ve (denominador mayor, p. ej. 1000000); max_scale = la MÁS CERCANA (denominador menor, p. ej. 50000). Sin escalas = quitar el límite.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_scale",
+    "type": "string",
+    "description": "escala más alejada (p. ej. 2500000 o 1:2 500 000)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_scale",
+    "type": "string",
+    "description": "escala más cercana (p. ej. 100000 o 1:100 000)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "boolean",
+    "description": "aplicarlo a las etiquetas en vez de a la capa",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_project_scales",
+  "description": "Escalas predefinidas del proyecto (Proyecto › Propiedades › Vista): agrega escalas a la lista del selector de escala, o la reemplaza.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "scales",
+    "type": "array",
+    "description": "escalas, p. ej. [50000, 250000] o ['1:50 000']",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "replace",
+    "type": "boolean",
+    "description": "reemplazar la lista en vez de agregar",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "zoom_native_resolution",
+  "description": "Zoom a la resolución nativa (100 %) de un ráster: un píxel de la imagen = un píxel de la pantalla. Dice la escala resultante y el tamaño del píxel en el terreno.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_table_relation",
+  "description": "Relación entre tablas (Proyecto › Propiedades › Relaciones), para vínculos uno a muchos: cada entidad de la capa madre (p. ej. estados) muestra en su formulario las entidades hijas que comparten la clave (p. ej. sus localidades). No copia datos (para uno a uno usa join_table).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "parent",
+    "type": "string",
+    "description": "capa madre (el lado «uno»)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "child",
+    "type": "string",
+    "description": "capa hija (el lado «muchos»)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "parent_field",
+    "type": "string",
+    "description": "campo clave en la madre",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "child_field",
+    "type": "string",
+    "description": "campo clave en la hija (por defecto el mismo nombre)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la relación",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_conditional_format",
+  "description": "Formato condicional de la tabla de atributos: resalta con color de fondo/letra las filas (o las celdas de un campo) que cumplen una condición. Sólo cambia cómo se ve la tabla.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "condición QGIS, p. ej. \"TIPO\" = 'Arquidiócesis' (o usa field+values)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo (con values: filas cuyo campo vale eso; sin expression: celdas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "array",
+    "description": "valores del campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "background",
+    "type": "string",
+    "description": "color de fondo",
+    "required": false,
+    "default": "amarillo",
+    "enum": null
+   },
+   {
+    "name": "text_color",
+    "type": "string",
+    "description": "color de la letra",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bold",
+    "type": "boolean",
+    "description": "negritas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "scope",
+    "type": "string",
+    "description": "fila | celda",
+    "required": false,
+    "default": "fila",
+    "enum": null
+   },
+   {
+    "name": "clear",
+    "type": "boolean",
+    "description": "quitar el formato condicional",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_field_aliases",
+  "description": "Alias de campos (Propiedades › Formulario de atributos): el nombre que se ve en la tabla, el formulario y la leyenda, sin renombrar el campo del archivo. También oculta columnas de la tabla.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "aliases",
+    "type": "object",
+    "description": "{\"campo\": \"alias\"}; alias vacío = quitar el alias",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "hide",
+    "type": "array",
+    "description": "campos que se ocultan en la tabla de atributos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "show",
+    "type": "array",
+    "description": "campos que se vuelven a mostrar",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "field_calculator",
+  "description": "Calculadora de campos REAL (se guarda en la capa, como Abrir calculadora de campos): crea el campo si no existe (texto, entero o decimal, con longitud y precisión) o actualiza uno existente, con una expresión QGIS para todas las entidades, las seleccionadas o las que cumplen 'where'. Ejemplos: \"NOM_SUE1\" || ' ' || \"NOM_SUB1\"; $area / 1000000; \"POB\" / \"AREA\"; if(\"POB\"/\"HOG\" < 3.5, 'Alrededor de 3', 'Alrededor de 4'); 'Cuerpo de agua'. Para un campo que no toque el archivo usa add_calculated_field.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a crear o actualizar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "expression",
+    "type": "string",
+    "description": "expresión QGIS (los textos entre apóstrofes)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "where",
+    "type": "string",
+    "description": "sólo donde se cumpla esta condición (o 'seleccion')",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "type",
+    "type": "string",
+    "description": "texto | entero | decimal (campo nuevo; por omisión según el resultado)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "length",
+    "type": "integer",
+    "description": "longitud (campo nuevo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "precision",
+    "type": "integer",
+    "description": "decimales (campo nuevo decimal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_diagrams",
+  "description": "Diagramas sobre cada entidad (Propiedades › Diagramas): pastel, barras o histograma con varios campos (p. ej. población rural y urbana, o hombres y mujeres). El tamaño puede ser fijo o proporcional a un campo (p. ej. población total). remove=true los quita.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos numéricos (una rebanada/barra por campo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "pastel | barras | histograma | texto",
+    "required": false,
+    "default": "pastel",
+    "enum": null
+   },
+   {
+    "name": "size_field",
+    "type": "string",
+    "description": "campo que define el tamaño (proporcional)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_size",
+    "type": "number",
+    "description": "tamaño máximo en mm (proporcional)",
+    "required": false,
+    "default": 15,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño fijo en mm (sin size_field)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "array",
+    "description": "nombre de cada campo en la leyenda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "colors",
+    "type": "array",
+    "description": "color de cada campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "remove",
+    "type": "boolean",
+    "description": "quitar los diagramas",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_empty_layer",
+  "description": "Crea una capa nueva VACÍA (shapefile o GeoPackage) de puntos, líneas o polígonos, con su SRC y sus campos, lista para digitalizar a mano (queda en modo edición).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la capa/archivo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "geometry",
+    "type": "string",
+    "description": "puntos | lineas | poligonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "SRC, p. ej. EPSG:6372 (por defecto el del proyecto)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos [{\"name\": \"nombre\", \"type\": \"texto|entero|decimal|fecha\", \"length\": 50}]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "shp | gpkg",
+    "required": false,
+    "default": "gpkg",
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta (por defecto la del proyecto o Documentos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "dms_to_decimal",
+  "description": "Convierte coordenadas escritas como texto en grados-minutos-segundos (p. ej. 37°34'00\"N 126°58'41\"E, o un campo de latitud y otro de longitud) a grados decimales en campos nuevos LAT y LON, y con make_points crea la capa de puntos (EPSG:4326).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa o tabla con las coordenadas en texto",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con las dos coordenadas juntas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lat_field",
+    "type": "string",
+    "description": "campo con la latitud (si vienen separadas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lon_field",
+    "type": "string",
+    "description": "campo con la longitud (si vienen separadas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "west",
+    "type": "boolean",
+    "description": "longitudes al oeste aunque no digan W/O (México: sí)",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "south",
+    "type": "boolean",
+    "description": "latitudes al sur aunque no digan S",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "make_points",
+    "type": "boolean",
+    "description": "crear la capa de puntos",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "kernel_density",
+  "description": "Densidad de Kernel (mapa de calor como ráster) de una capa de puntos, opcionalmente ponderada por un campo (p. ej. población): radio de búsqueda y tamaño de píxel en metros. Resultado en unidades por km² (p. ej. habitantes/km²). Con mask lo recorta a un contorno.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "radius",
+    "type": "number",
+    "description": "radio de búsqueda (m; o km con unit)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "pixel_size",
+    "type": "number",
+    "description": "tamaño del píxel (m)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "weight_field",
+    "type": "string",
+    "description": "campo de peso (p. ej. población)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "m | km (radio y píxel)",
+    "required": false,
+    "default": "m",
+    "enum": null
+   },
+   {
+    "name": "mask",
+    "type": "string",
+    "description": "capa de polígonos para recortar",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "reclassify_raster",
+  "description": "Reclasifica un ráster en clases por límites (Reclasificar por tabla): cada rango de valores pasa a ser 1, 2, 3… (generalización: de continuo a discreto). breaks = límites, p. ej. [50, 200, 1000, 5000] da 5 clases (<50, 50-200, …, >5000). Crea un ráster nuevo con leyenda.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "breaks",
+    "type": "array",
+    "description": "límites de clase en orden",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "array",
+    "description": "nombre de cada clase (opcional)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ramp",
+    "type": "string",
+    "description": "colores (YlOrRd, Greens…)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "raster_to_polygons",
+  "description": "Convierte un ráster de clases (p. ej. reclasificado) a polígonos (Ráster › Conversión › Poligonizar): un polígono por mancha de píxeles iguales, con el valor en el campo DN; dissolve=true une los de la misma clase. Para imágenes o mapas escaneados usa vectorize_image.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa ráster",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "nombre del campo con el valor",
+    "required": false,
+    "default": "DN",
+    "enum": null
+   },
+   {
+    "name": "dissolve",
+    "type": "boolean",
+    "description": "un solo multipolígono por clase",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "pivot_table",
+  "description": "Tabla resumen de doble entrada (como Group Stats o una tabla dinámica): filas = valores de un campo, columnas = valores de otro, celdas = conteo (o suma/promedio de un campo numérico), con totales. Crea una tabla en el proyecto (para ponerla en un layout) y un CSV.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "row_field",
+    "type": "string",
+    "description": "campo de las filas (p. ej. tipo de escuela)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "column_field",
+    "type": "string",
+    "description": "campo de las columnas (p. ej. entidad)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "value_field",
+    "type": "string",
+    "description": "campo numérico (vacío = contar)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "stat",
+    "type": "string",
+    "description": "conteo | suma | media | minimo | maximo",
+    "required": false,
+    "default": "conteo",
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre de la tabla",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "add_layout_table",
+  "description": "Pone en el layout la tabla de atributos de una capa o tabla (p. ej. una tabla resumen), con título y fuente opcionales debajo. Para ordenarla usa sort_field.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa o tabla",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout (vacío = el actual o uno nuevo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título encima de la tabla",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "texto de la fuente debajo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "columns",
+    "type": "array",
+    "description": "columnas a mostrar (vacío = todas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "sort_field",
+    "type": "string",
+    "description": "ordenar por este campo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_rows",
+    "type": "integer",
+    "description": "máximo de filas",
+    "required": false,
+    "default": 40,
     "enum": null
    }
   ]

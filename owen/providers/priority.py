@@ -31,6 +31,10 @@ LEVELS = {
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
+        ("laboratorio", "lab_rules:lab_intent", "ejercicios de Laboratorio de SIG 1 con cualquier capa: marcadores, "
+                                                 "visibilidad por escala, relaciones, formato condicional, alias, "
+                                                 "calculadora de campos, selección por atributos/ubicación, diagramas, "
+                                                 "capa vacía, GMS, kernel, reclasificar, tabla dinámica…"),
         ("recetas", "recipe_rules:recipe_intent", "¿qué recetas hay?, usa la receta X (sólo con la palabra receta)"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
@@ -140,6 +144,22 @@ OVERLAPS = {
     ("practica", "especiales"): "«práctica de pendientes con la carta F14B24»: no es calcular la pendiente de un DEM",
     ("recetas", "especiales"): "«usa la receta de pendientes con la carta F14B24»: con la palabra receta es la receta "
                                "completa (baja la carta, interpola y clasifica), no pedir un DEM",
+    ("laboratorio", "curso"): "«filtra las localidades con población superior a 5,000 habitantes»: el mismo filtro; la "
+                              "regla del laboratorio entiende además «de Jalisco», «entre A y B», «contenga», «X por "
+                              "cada 100 Y» y varias condiciones con y/o",
+    ("laboratorio", "censo"): "«diagramas de pastel de población indígena y no indígena en <capa>»: los campos ya "
+                              "están en una capa del proyecto; no hay que bajar el Censo",
+    ("laboratorio", "poblacion_mx"): "«gráficas de pastel con POBMAS y POBFEM en cada municipio»: diagramas sobre una "
+                                     "capa del proyecto, no el mapa nacional de población",
+    ("laboratorio", "especiales"): "capa vacía para digitalizar, centroides y clases de un ráster: herramientas propias "
+                                   "(create_empty_layer, centroids, set_raster_style discreto) en vez del algoritmo "
+                                   "genérico",
+    ("laboratorio", "interpolacion"): "«clasifica el ráster IDW … en 8 clases»: el nombre de la capa dice IDW pero se "
+                                      "pide pintarla por clases, no interpolar",
+    ("censo", "curso"): "«mapa graduado de densidad de población de X en 7 clases» sin una capa propia con población: "
+                        "datos del Censo; con la capa en el proyecto lo atiende «laboratorio» (antes de los dos)",
+    ("clima", "interpolacion"): "«interpola la precipitación … por IDW» sin una capa de puntos propia que la nombre: mapas "
+                                "de clima con el SMN; con la capa (pluviómetros, estaciones) gana «laboratorio»",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
     ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
     ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "

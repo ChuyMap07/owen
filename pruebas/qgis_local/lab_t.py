@@ -199,6 +199,29 @@ def go():
               lambda r: "4 clases" in r["message"])
         t("poligonizar", "raster_to_polygons", {"layer": "superficie reclasificado", "dissolve": True},
           lambda r: "polígonos" in r["message"])
+        t("reclasificar automático", "reclassify_raster", {"layer": "superficie", "breaks": "5 clases"},
+          lambda r: "5 clases" in r["message"])
+        # recetas nuevas (se expanden como lo hace el agente)
+        from owen.core import recipes as RC
+        ok_r = True
+        for st in RC.expand("zonas_densidad", layer="localidades", options={"interval": 15}):
+            rr = t("receta zonas_densidad · " + st["tool"], st["tool"], st["args"])
+            ok_r = ok_r and rr is not None
+        isl = QgsVectorLayer("Polygon?crs=EPSG:6372&field=NOMBRE:string", "islas_prueba", "memory")
+        fs = []
+        for i, (x, y) in enumerate([(1100000, 1700000), (1130000, 1705000)]):
+            g = QgsFeature(isl.fields()); g.setGeometry(QgsGeometry.fromWkt(
+                "POLYGON((%d %d,%d %d,%d %d,%d %d,%d %d))" % (x, y, x + 8000, y, x + 8000, y + 5000, x, y + 5000, x, y)))
+            g.setAttributes(["Isla %d" % i]); fs.append(g)
+        isl.dataProvider().addFeatures(fs); P.addMapLayer(isl)
+        last = None
+        for st in RC.expand("mar_territorial", layer="islas_prueba"):
+            last = t("receta mar_territorial · " + st["tool"], st["tool"], st["args"])
+        mar = [l for l in P.mapLayers().values() if l.name() != "islas_prueba" and "islas_prueba" in l.name()
+               and l.type() == QgsMapLayer.VectorLayer and l.name().endswith("sin islas_prueba")]
+        a_mar = sum(f.geometry().area() for f in mar[-1].getFeatures()) if mar else 0
+        res.append(("mar territorial = franja sin islas", bool(mar) and 2.0e9 < a_mar < 4.0e9))
+        print("OK " if res[-1][1] else "XX ", "área mar territorial km²", round(a_mar / 1e6), flush=True)
         # 11 estadísticas
         esc = QgsVectorLayer("Point?crs=EPSG:6372&field=entidad:string&field=nombre_act:string&field=sector:string",
                              "escuelas", "memory")

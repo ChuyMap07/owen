@@ -402,14 +402,19 @@ def harvest(name):
                     exec(compile(ast.Module([node], []), path, "exec"), {"BASE": "", "CTX": ""}, ns)
                 except Exception:  # noqa: BLE001 - constantes que dependen de otras cosas
                     pass
-    return [(c[0], c[1]) for c in ns.get("CASES", []) if isinstance(c, tuple) and len(c) >= 2
-            and c[0] in ("es", "en", "pt", "fr") and isinstance(c[1], str)]
+    out = [(c[0], c[1]) for c in ns.get("CASES", []) if isinstance(c, tuple) and len(c) >= 2
+           and c[0] in ("es", "en", "pt", "fr") and isinstance(c[1], str)]
+    # laboratorio_ml.py: (frase, herramientas, args) y NOT_LAB, todo en español
+    out += [("es", c[0]) for c in ns.get("CASES", []) if isinstance(c, tuple) and len(c) == 3 and
+            isinstance(c[0], str) and c[0] not in ("es", "en", "pt", "fr")]
+    out += [("es", t) for t in ns.get("NOT_LAB", []) if isinstance(t, str)]
+    return out
 
 
 def corpus():
     out = []
     for name in ("descargas_ml.py", "smn_ml.py", "clima_ml.py", "sgm_ml.py", "conexiones_ml.py", "paises_ml.py",
-                 "paletas_ml.py", "notas_ml.py", "plugin_ml.py"):
+                 "paletas_ml.py", "notas_ml.py", "plugin_ml.py", "laboratorio_ml.py"):
         out += harvest(name)
     import bateria, bateria_ml
     out += [("es", b[1]) for b in bateria.B]
