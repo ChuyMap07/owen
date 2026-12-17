@@ -64,6 +64,8 @@ CASES = [
     ("Población MX", "es", "mapa de hablantes de lengua indígena por municipio", "make_population_map", ""),
     ("Población MX", "es", "saldo neto migratorio por estado", "make_population_map", ""),
     ("Población MX", "en", "population pyramid of Jalisco", "make_population_map", ""),
+    ("Población MX", "es", "mapa de viviendas con internet de México por estado", "make_population_map", ""),
+    ("Población MX", "es", "crecimiento de la población de Jalisco y Colima por municipio", "make_population_map", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),

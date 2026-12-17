@@ -322,19 +322,23 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers` — HECHO en 2.25.1 (sueltas, como INEGI).
 - 2.37.1: listo para plugins.qgis.org (`scripts/revisar_publicacion.py`, `owen/.secrets.baseline`, guía `docs/PUBLICAR_QGIS.md`).
 - **2.38.0 Fuentes de datos y robustez**: `ui/sources_mexico.py` (`PAGES` marco/censo/cem/usv/conabio, `MexicoPages`: campos, `_args` con errores claros, descarga con `registry.execute` + progreso, Detener = `background.cancel_current`); `ui/sources_dialog.py`: INEGI = QTabWidget (Cartas, Marco, Censo, Relieve (CEM), Uso de suelo; pedido de Chuy: lo de INEGI se queda en INEGI), página CONABIO aparte con icono propio `resources/sources/conabio.svg` (no es su logo). `core/friendly.py` (`message(exc)` red/timeout/HTTP/archivo bloqueado/disco/memoria/ZIP dañado → texto claro; `polish` limpia «<urlopen error…>» de los ToolError y agrega «Lo que ya se bajó se queda guardado…»); `ToolRegistry.execute` lo usa. Batería real +14 «Variantes» (52). Pruebas `pruebas/qgis_local/fuentes_t.py`, `red_t.py` (12 herramientas sin red). `scripts/tr_curso_32.py`.
-- **2.39.0 mapas de población de México** (pedido de Chuy, 16-dic): `core/poblacion.py` (puro: `TOPICS` poblacion/crecimiento/
-  piramide/urbana/indigena/afro/migracion/pea con escala usual y permitidas, `topic_of`, `level_in`, `growth_rate` exponencial entre
-  12-jun-2010 y 15-mar-2020 (nacional 1.18 %), `derive` (DENS, PCT_*, TCMA, SALDO_PCT), `pyramid`/`pyramid_summary`). Datos DENTRO
-  del complemento `resources/censo_mx/` (entidades.csv con grupos quinquenales y migración, municipios.csv, localidades_urbanas.csv
-  ≥2 500 hab con coordenadas, `mexico_contornos.gpkg` Marco 2020 simplificado 800/250 m, 4.6 MB), armados con
-  `scripts/build_poblacion_mx.py` desde ITER 2020 nacional (`…/2020/datosabiertos/iter/iter_00_cpv2020_csv.zip`), ITER 2010 por
-  estado (`…/iter/zip/iter2010/iter_NNdbf10.zip`), Marco 2020 (UPC 889463807469, `mg_2020_integrado.zip`) y el tabulado de
-  migración por la API PxWeb de INEGI (GET `app/tabulados/pxwebapi/api/tabquery?pxq=…`, POST `…/datatable`). `tools/poblacion_tools.py`:
-  `make_population_map(topic, level, state)` → GPKG en `<descargas>/INEGI_Censo/mapas_mexico/`, Jenks o divergente (centro 0 o el
-  promedio nacional), círculos proporcionales (sqrt), pirámide PNG con QPainter (`image` en el chat). Reglas
-  `providers/poblacion_rules.py` en «fuentes» antes de «censo» (con un estado nombrado cede al Censo de ese estado, salvo la
-  pirámide; choques aceptados > censo y > curso). Pruebas `pruebas/poblacion_ml.py` (72), `pruebas/qgis_local/poblacion_t.py`
-  (datos falsos) y `poblacion_real_t.py` (datos reales, renderiza PNG). Batería real +5. `scripts/tr_curso_33.py`.
+- **2.39.0/2.39.1 mapas de población de México** (pedido de Chuy, 16-dic): `core/poblacion.py` (puro: `TOPICS` poblacion/crecimiento/
+  piramide/urbana/indigena/afro/migracion/pea + `info("variable", col)` = cualquier columna de `censo.VARIABLES` (en % si tiene
+  denominador), `topic_of`, `level_in`, `level_for`, `state_keys`, `place_name`, `growth_rate` exponencial entre 12-jun-2010 y
+  15-mar-2020 (nacional 1.18 %), `derive`, `pyramid`/`pyramid_summary`). **REGLA DE CHUY (17-dic): NADA de datos dentro de Owen ni
+  mapas fijos**; 2.39.0 los traía en `resources/censo_mx` y él lo rechazó. 2.39.1: `core/poblacion_data.py` dice qué bajar y cómo leerlo:
+  ITER 2020 nacional (`…/2020/datosabiertos/iter/iter_00_cpv2020_csv.zip`, 36 MB → entidades.csv/municipios.csv con todas las
+  variables + quinquenales, localidades_urbanas.csv ≥2 500 hab; LONGITUD en DMS), ITER 2010 por estado (`…/iter/zip/iter2010/
+  iter_NNdbf10.zip`, DBF, sólo para crecimiento → poblacion_2010.csv), migración por la API PxWeb (GET `app/tabulados/pxwebapi/api/
+  tabquery?pxq=Migracion_Migracion_02_…`, POST `…/datatable`; últimas 3 columnas = 2020 → migracion_2020.csv), Marco 2020 integrado
+  (UPC 889463807469, `mg_2020_integrado.zip` 246 MB → `build_contours` lee 00ent/00mun con /vsizip (ZIP chico, no el CEM) →
+  contornos_2020.gpkg). Todo en `<descargas>/INEGI_Censo/nacional/`, se baja UNA vez (`ensure_data(root, needs, fetch…)` en otro hilo).
+  `tools/poblacion_tools.py`: `make_population_map(topic, variable, level, states, state)` → GPKG en `INEGI_Censo/mapas_mexico/`,
+  con estados elegidos la escala pasa a municipios; Jenks o divergente, círculos proporcionales, pirámide PNG con QPainter.
+  Reglas `providers/poblacion_rules.py` en «fuentes» antes de «censo»: temas de todo el país; variable del Censo + México/por
+  estado/por municipio sin estado nombrado (`_variable_intent`); crecimiento/migración/urbana/pirámide con estados; las demás
+  variables de UN estado siguen en censo_rules. Pruebas `pruebas/poblacion_ml.py` (85), `pruebas/qgis_local/poblacion_t.py`
+  (INEGI falso: ITER, DBF, Marco, PxWeb; cada archivo se baja una vez). Batería real +7. `scripts/tr_curso_33.py`, `tr_curso_34.py`.
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 

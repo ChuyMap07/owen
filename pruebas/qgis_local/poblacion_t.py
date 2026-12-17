@@ -45,67 +45,136 @@ iface=Iface(); qu.iface=iface
 ok=[]
 QgsApplication.messageLog().messageReceived.connect(lambda m,t,l: print('LOG',t,m[:300].replace(chr(10),' '),flush=True) if l>=1 else None)
 mod=__import__("owen"); ow=mod.classFactory(iface); ow.initGui()
-# Mapas de población de México (2.39.0) con datos falsos: 3 estados (cuadros) y 6 municipios en EPSG:6372, tablas
-# como las de resources/censo_mx (scripts/build_poblacion_mx.py) y localidades urbanas con coordenadas.
+# Mapas de población de México (2.39.1): Owen baja de INEGI lo que falte. Aquí INEGI es falso: ITER 2020 (CSV en ZIP),
+# ITER 2010 (DBF en ZIP), Marco 2020 (00ent/00mun en ZIP) y el tabulado de migración (JSON de PxWeb).
+def fake_sources(src):
+    import csv, io, zipfile, shutil
+    from osgeo import ogr, osr
+    from owen.core import poblacion_data as D
+    os.makedirs(src, exist_ok=True)
+    AG = D.AGES
+    cols = ["ENTIDAD","NOM_ENT","MUN","NOM_MUN","LOC","NOM_LOC","LONGITUD","LATITUD"] + D.columns() + D.PYR
+    def rec(ent, nom_ent, mun, nom_mun, loc, nom_loc, pob, k=0, lon="", lat=""):
+        r = {c: "" for c in cols}
+        r.update(ENTIDAD=ent, NOM_ENT=nom_ent, MUN=mun, NOM_MUN=nom_mun, LOC=loc, NOM_LOC=nom_loc, LONGITUD=lon, LATITUD=lat)
+        r.update(POBTOT=pob, POBFEM=pob//2, POBMAS=pob-pob//2, P_3YMAS=int(pob*.95), P_5YMAS=int(pob*.92),
+                 P_12YMAS=int(pob*.8), P3YM_HLI=int(pob*(0.02+0.1*k)), POB_AFRO=int(pob*.02), PEA=int(pob*.5),
+                 TVIVPARHAB=pob//4, VPH_INTER=int(pob/4*(0.3+0.1*k)), GRAPROES=round(8+k, 2))
+        for i, g in enumerate(AG):
+            share = max(0.2, 9-0.45*i)/100.0
+            r["P_%s_M" % g] = int(pob*share*.49); r["P_%s_F" % g] = int(pob*share*.51)
+        return r
+    rows = [rec("00","Estados Unidos Mexicanos","000","","0000","",3300000)]
+    names = {"01": "Aguascalientes", "02": "Baja California", "03": "Baja California Sur"}
+    for i, (e, pe) in enumerate((("01",1200000),("02",1550000),("03",550000))):
+        rows.append(rec(e, names[e], "000", "", "0000", "", pe, i))
+        for m in ("001", "002"):
+            pm = pe//2
+            rows.append(rec(e, names[e], m, "Mun %s%s" % (e, m), "0000", "", pm, i))
+            rows.append(rec(e, names[e], m, "Mun %s%s" % (e, m), "0001", "Ciudad %s%s" % (e, m), int(pm*.7), i,
+                            "102°%02d'00.000\" W" % (10+int(e)*3+int(m)), "21°50'00.000\" N"))
+            rows.append(rec(e, names[e], m, "Mun %s%s" % (e, m), "0002", "Rancho", 300, i, "102°00'00\" W", "22°00'00\" N"))
+    buf = io.StringIO(); w = csv.DictWriter(buf, cols); w.writeheader(); [w.writerow(r) for r in rows]
+    with zipfile.ZipFile(os.path.join(src, "iter_00_cpv2020_csv.zip"), "w") as z:
+        z.writestr("iter_00_cpv2020/conjunto_de_datos/conjunto_de_datos_iter_00CSV20.csv", "\ufeff" + buf.getvalue())
+    # ITER 2010: un DBF por estado
+    for n in range(1, 33):
+        d = os.path.join(src, "t2010_%02d" % n); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+        ds = ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(d)
+        l = ds.CreateLayer("ITER_%02dDBF10" % n, None, ogr.wkbNone)
+        for f in ("ENTIDAD","MUN","LOC","POBTOT"):
+            l.CreateField(ogr.FieldDefn(f, ogr.OFTString))
+        e = "%02d" % n
+        if e in names:
+            base = {"01": 1000000, "02": 1500000, "03": 500000}[e]
+            for m, pob in (("000", base), ("001", base//2), ("002", base//2-1000)):
+                f = ogr.Feature(l.GetLayerDefn()); f.SetField("ENTIDAD", e); f.SetField("MUN", m); f.SetField("LOC", "0000"); f.SetField("POBTOT", str(pob)); l.CreateFeature(f)
+        ds = None
+        with zipfile.ZipFile(os.path.join(src, "iter_%02ddbf10.zip" % n), "w") as z:
+            for fn in os.listdir(d):
+                z.write(os.path.join(d, fn), fn)
+    # Marco 2020
+    d = os.path.join(src, "marco"); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    s6372 = osr.SpatialReference(); s6372.ImportFromEPSG(6372)
+    def sq(x, y, w): return ogr.CreateGeometryFromWkt("POLYGON((%f %f,%f %f,%f %f,%f %f,%f %f))" % (x,y,x+w,y,x+w,y+w,x,y+w,x,y))
+    X0, Y0 = 2400000, 800000
+    for stem, items, w in (("00ent", [("01",0),("02",300000),("03",600000)], 300000),
+                           ("00mun", [("01001",0),("01002",150000),("02001",300000),("02002",450000),("03001",600000),("03002",750000)], 150000)):
+        ds = ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(os.path.join(d, stem + ".shp"))
+        l = ds.CreateLayer(stem, s6372, ogr.wkbPolygon); l.CreateField(ogr.FieldDefn("CVEGEO", ogr.OFTString))
+        for k, x in items:
+            f = ogr.Feature(l.GetLayerDefn()); f.SetField("CVEGEO", k); f.SetGeometry(sq(X0+x, Y0, w)); l.CreateFeature(f)
+        ds = None
+    with zipfile.ZipFile(os.path.join(src, "mg_2020_integrado.zip"), "w") as z:
+        for fn in os.listdir(d):
+            z.write(os.path.join(d, fn), "mg_2020_integrado/conjunto_de_datos/" + fn)
+    stub = ["Estados Unidos Mexicanos"] + [names.get("%02d" % i, "Estado %d" % i) for i in range(1, 33)]
+    data = []
+    for i in range(33):
+        sal = {1: 25000, 2: -30000, 3: 5000}.get(i, 0)
+        for per in range(3):
+            data += ["%s||" % "{:,}".format(50000), "%s||" % "{:,}".format(50000 - sal), "%s||" % "{:,}".format(sal)]
+    mig = {"heading": [{"label": ["2000", "2010", "2020"]}, {"label": ["Inmigrante", "Emigrante", "Saldo neto"]}],
+           "stub": [{"label": stub}], "data": data}
+    with open(os.path.join(src, "datatable.json"), "w") as fh:
+        json.dump(mig, fh)
+
+
 def go():
     try:
-        import shutil, csv
-        from osgeo import ogr, osr
-        from owen.core import settings, poblacion as Pm
-        root="/tmp/pob_dl"; shutil.rmtree(root, ignore_errors=True); settings.set_download_dir(root)
-        data="/tmp/pob_data"; shutil.rmtree(data, ignore_errors=True); os.makedirs(data)
-        s6372=osr.SpatialReference(); s6372.ImportFromEPSG(6372)
-        ds=ogr.GetDriverByName("GPKG").CreateDataSource(os.path.join(data, Pm.GEOMETRY))
-        def sq(x,y,w): return ogr.CreateGeometryFromWkt("MULTIPOLYGON(((%f %f,%f %f,%f %f,%f %f,%f %f)))"%(x,y,x+w,y,x+w,y+w,x,y+w,x,y))
-        X0,Y0=2400000,800000
-        for name, items in (("estados",[("01",0,0),("02",300000,0),("03",600000,0)]),
-                            ("municipios",[("01001",0,0),("01002",150000,0),("02001",300000,0),("02002",450000,0),("03001",600000,0),("03002",750000,0)])):
-            l=ds.CreateLayer(name, s6372, ogr.wkbMultiPolygon); l.CreateField(ogr.FieldDefn("CVEGEO", ogr.OFTString)); l.CreateField(ogr.FieldDefn("AREA_KM2", ogr.OFTReal))
-            for k,x,y in items:
-                w=300000 if name=="estados" else 150000
-                f=ogr.Feature(l.GetLayerDefn()); f.SetField("CVEGEO",k); f.SetField("AREA_KM2", w*w/1e6); f.SetGeometry(sq(X0+x,Y0+y,w)); l.CreateFeature(f)
-        ds=None
-        AG=Pm.AGES
-        scols=["CVEGEO","NOMBRE","AREA_KM2","POB2010","POBTOT","POBFEM","POBMAS","P_3YMAS","P3YM_HLI","POB_AFRO","P_5YMAS","P_12YMAS","PEA","POB_URB","INMIG","EMIG","SALDO"]+["P_%s_%s"%(g,s) for g in AG for s in "MF"]
-        def pyr(tot):
-            out={}
-            for i,g in enumerate(AG):
-                share=max(0.2, 9-0.45*i)/100.0
-                out["P_%s_M"%g]=int(tot*share*0.49); out["P_%s_F"%g]=int(tot*share*0.51)
-            return out
-        rows=[]
-        for k,nm,p10,p20,sal in (("00","Estados Unidos Mexicanos",3000000,3300000,0),("01","Uno",1000000,1200000,25000),("02","Dos",1500000,1550000,-30000),("03","Tres",500000,550000,5000)):
-            r={"CVEGEO":k,"NOMBRE":nm,"AREA_KM2":"","POB2010":p10,"POBTOT":p20,"POBFEM":p20//2,"POBMAS":p20//2,"P_3YMAS":int(p20*.95),"P3YM_HLI":int(p20*(.02 if k!="03" else .3)),
-               "POB_AFRO":int(p20*.02),"P_5YMAS":int(p20*.92),"P_12YMAS":int(p20*.8),"PEA":int(p20*.5),"POB_URB":int(p20*.7),"INMIG":50000,"EMIG":50000-sal,"SALDO":sal}
-            r.update(pyr(p20)); rows.append(r)
-        with open(os.path.join(data,"entidades.csv"),"w",newline="",encoding="utf-8") as fh:
-            w=csv.DictWriter(fh,scols); w.writeheader(); [w.writerow(r) for r in rows]
-        with open(os.path.join(data,"municipios.csv"),"w",newline="",encoding="utf-8") as fh:
-            w=csv.writer(fh); w.writerow(["CVEGEO","NOMBRE","ENTIDAD","AREA_KM2","POB2010","POBTOT","P_3YMAS","P3YM_HLI","POB_AFRO","P_12YMAS","PEA","POB_URB"])
-            for i,k in enumerate(["01001","01002","02001","02002","03001","03002"]):
-                w.writerow([k,"Mun %s"%k,"Estado %s"%k[:2],"",100000+i*1000,120000+i*5000,110000,1000*(i+1)**2,500*i,90000,45000+i*100,60000])
-        with open(os.path.join(data,"localidades_urbanas.csv"),"w",newline="",encoding="utf-8") as fh:
-            w=csv.writer(fh); w.writerow(["CVEGEO","NOMBRE","MUNICIPIO","ENTIDAD","POBTOT","LON","LAT"])
-            w.writerow(["010010001","Ciudad Uno","Mun 1","Uno",800000,-102.29,21.88]); w.writerow(["020010001","Pueblo Dos","Mun 2","Dos",3000,-102.0,22.0])
-        Pm.DATA=data
-        R=ow.get_tools().registry; P=QgsProject.instance()
-        for topic,level in (("poblacion",None),("crecimiento",None),("indigena",None),("indigena","estados"),("afro",None),("pea",None),("migracion",None),("urbana",None),("poblacion","municipios")):
-            r=R.execute("make_population_map",{"topic":topic,"level":level} if level else {"topic":topic})
-            names=[P.mapLayer(i).name() for i in r["layers"]]
-            rend=[P.mapLayer(i).renderer().type() for i in r["layers"]]
-            ok.append(bool(r["layers"]))
-            print("OK" if r["layers"] else "MAL", topic, level, names, rend, "|", r["message"].replace("\n"," / ")[:260])
-        r=R.execute("make_population_map",{"topic":"piramide"}); print("OK piramide", r["image"], os.path.getsize(r["image"]), "|", r["message"].replace("\n"," / ")[:300])
-        r=R.execute("make_population_map",{"topic":"piramide","state":"Uno"}) if False else None
-        try:
-            R.execute("make_population_map",{"topic":"piramide","state":"Narnia"}); print("MAL estado raro")
-        except Exception as e: print("OK error claro:", e)
-        try:
-            R.execute("make_population_map",{"topic":"clima"}); print("MAL tema raro")
-        except Exception as e: print("OK error claro:", str(e)[:120])
-        # repetir no duplica capas
-        n0=len(P.mapLayers()); R.execute("make_population_map",{"topic":"pea"}); print("OK repetido" if len(P.mapLayers())==n0 else "MAL repetido", n0, len(P.mapLayers()))
-        import shutil as sh; sh.copy(r["image"] if r else os.path.join(root,"INEGI_Censo","mapas_mexico","piramide_nacional.png"), "/tmp/piramide.png")
+        import shutil, time as _t, urllib.request
+        from owen.core import settings, marco, poblacion_data as D
+        root = "/tmp/pob_dl"; shutil.rmtree(root, ignore_errors=True); settings.set_download_dir(root)
+        src = "/tmp/pob_src"; shutil.rmtree(src, ignore_errors=True); fake_sources(src)
+        fetched = []
+        def fake_fetch(url, path, progress=None, cancelled=None):
+            fetched.append(os.path.basename(url)); shutil.copy(os.path.join(src, os.path.basename(url)), path)
+            if progress: progress(10, 10)
+        marco._fetch = fake_fetch
+        class Resp:
+            def __init__(s, b): s.b = b
+            def read(s): return s.b
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+        asked = []
+        def fake_open(req, timeout=None):
+            url = req.full_url if hasattr(req, "full_url") else req
+            asked.append(url)
+            if "tabquery" in url: return Resp(b'{"query": "x"}')
+            with open(os.path.join(src, "datatable.json"), "rb") as fh: return Resp(fh.read())
+        urllib.request.urlopen = fake_open
+        R = ow.get_tools().registry; P = QgsProject.instance()
+        cases = [({"topic": "poblacion"}, ["iter_00_cpv2020_csv.zip", "mg_2020_integrado.zip"]),
+                 ({"topic": "crecimiento"}, ["iter_01dbf10.zip"]), ({"topic": "indigena"}, []),
+                 ({"topic": "indigena", "level": "estados"}, []), ({"topic": "afro"}, []), ({"topic": "pea"}, []),
+                 ({"topic": "migracion"}, ["datatable"]), ({"topic": "urbana"}, []),
+                 ({"topic": "poblacion", "level": "municipios"}, []),
+                 ({"variable": "viviendas con internet"}, []), ({"variable": "GRAPROES", "level": "municipios"}, []),
+                 ({"topic": "crecimiento", "states": ["Aguascalientes", "Baja California"]}, []),
+                 ({"topic": "urbana", "state": "Baja California Sur"}, [])]
+        for args, want in cases:
+            n0 = len(fetched) + len(asked)
+            t0 = _t.time()
+            r = R.execute("make_population_map", args)
+            names = [P.mapLayer(i).name() for i in r["layers"]]
+            feats = [P.mapLayer(i).featureCount() for i in r["layers"]]
+            new = fetched[n0 - len(asked):] if False else None
+            got = all(any(w in x for x in fetched + asked) for w in want)
+            good = bool(r["layers"]) and all(feats) and got
+            ok.append(good)
+            print("OK" if good else "MAL", args, names, feats, "%.1fs" % (_t.time() - t0), "|", r["message"].replace("\n", " / ")[:300])
+        print("descargas:", len(fetched), "consultas:", len(asked))
+        ok.append(len([f for f in fetched if "dbf10" in f]) == 32 and fetched.count("iter_00_cpv2020_csv.zip") == 1)
+        print("OK cada archivo se bajó una vez" if ok[-1] else "MAL descargas repetidas", fetched[:4])
+        for a in ({"topic": "piramide"}, {"topic": "piramide", "state": "Baja California"}):
+            r = R.execute("make_population_map", a); print("OK piramide", r["image"], os.path.getsize(r["image"]), "|", r["message"].replace("\n", " / ")[:200])
+        for bad in ({"topic": "piramide", "state": "Narnia"}, {"topic": "clima"}, {"variable": "unicornios"}):
+            try:
+                R.execute("make_population_map", bad); print("MAL", bad)
+            except Exception as e: print("OK error claro:", str(e)[:140])
+        n0 = len(P.mapLayers()); R.execute("make_population_map", {"topic": "pea"}); print("OK repetido" if len(P.mapLayers()) == n0 else "MAL repetido", n0, len(P.mapLayers()))
+        print("carpeta nacional:", sorted(os.listdir(D.folder(root)))[:12])
+        print("TOTAL", sum(ok), "/", len(ok))
     except Exception:
         traceback.print_exc()
     app.quit()

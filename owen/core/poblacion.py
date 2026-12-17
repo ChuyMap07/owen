@@ -1,32 +1,25 @@
-"""Mapas de población de México con el Censo 2020 (y 2010 para el crecimiento). Puro, sin QGIS.
+"""Mapas de población de México con el Censo de INEGI (pedido de Chuy, 16/17-dic-2026). Puro, sin QGIS.
 
-Pedido de Chuy (16-dic-2026): los mapas de un atlas escolar de población, de todo el país:
-- población absoluta y relativa (estatal): habitantes (círculos proporcionales) y densidad (hab/km², coropletas);
-- crecimiento 2010-2020 (estatal): tasa de crecimiento media anual entre las fechas de los dos censos;
-- pirámide de población 2020 (nacional o de un estado): grupos quinquenales por sexo;
-- población urbana 2020 (localidad): localidades de 2 500 habitantes y más, con el % urbano de cada estado de fondo;
-- hablantes de lengua indígena (municipal), población afromexicana (municipal);
-- saldo neto migratorio 2015-2020 (estatal): inmigrantes − emigrantes de 5 años y más;
-- población económicamente activa (estatal): tasa de participación (PEA / población de 12 años y más).
+Temas con nombre (los de un atlas escolar) y cualquier variable del Censo que Owen entiende (`censo.VARIABLES`):
+- población absoluta y relativa: habitantes (círculos proporcionales) y densidad (hab/km², coropletas);
+- crecimiento 2010-2020: tasa de crecimiento media anual entre las fechas de los dos censos;
+- pirámide de población: grupos quinquenales por sexo (del país, de un estado o de un municipio);
+- población urbana: localidades de 2 500 habitantes y más, con el % urbano de cada estado o municipio de fondo;
+- hablantes de lengua indígena, población afromexicana, población económicamente activa, saldo neto migratorio;
+- «variable»: cualquier otra (viviendas con internet, escolaridad, discapacidad…), en % cuando tiene denominador.
+Escala: estados o municipios de todo el país, o sólo de los estados que se pidan.
 
-Los datos van DENTRO del complemento (`resources/censo_mx/`): las tablas nacionales del Censo ya recortadas a lo que
-usan estos mapas y los contornos simplificados de estados y municipios del Marco Geoestadístico. Así el mapa sale sin
-Internet y en segundos (la tabla nacional del ITER pesa cientos de MB). Las tablas se arman con
-`scripts/build_poblacion_mx.py` a partir de los archivos oficiales de INEGI.
+Los datos NO vienen dentro del complemento: `core/poblacion_data.py` dice qué bajar de INEGI y cómo leerlo; Owen
+los baja la primera vez que hacen falta (tools/poblacion_tools.py).
 """
 
 import csv
 import math
-import os
 import re
 from datetime import date
 
+from . import censo
 from .text import normalize
-
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(HERE, "resources", "censo_mx")
-FILES = {"estados": "entidades.csv", "municipios": "municipios.csv", "localidades": "localidades_urbanas.csv"}
-GEOMETRY = "mexico_contornos.gpkg"     # capas «estados» y «municipios» (EPSG:6372, CVEGEO, AREA_KM2)
 
 # Fechas de referencia de los censos (INEGI): 12 de junio de 2010 y 15 de marzo de 2020.
 CENSUS_DATES = {2010: date(2010, 6, 12), 2020: date(2020, 3, 15)}
@@ -69,7 +62,7 @@ TOPICS = {
                   "age pyramid", "piramide etaria", "pyramide des ages"],
     },
     "urbana": {
-        "title": "Población urbana, %(year)s", "level": "localidades", "levels": ["localidades", "estados"],
+        "title": "Población urbana, %(year)s", "level": "localidades", "levels": ["localidades", "estados", "municipios"],
         "field": "PCT_URB", "kind": "puntos", "ramp": "Blues", "label": "% de población urbana",
         "words": ["poblacion urbana", "urbana", "localidades urbanas", "urbanizacion", "urban population",
                   "populacao urbana", "population urbaine"],
@@ -137,20 +130,28 @@ def level_in(text, topic=None):
     return None
 
 
-def level_for(topic, level=None):
-    t = TOPICS[topic]
+def info(topic, variable=None):
+    """Datos del tema; «variable» = cualquier columna del Censo (coropleta en % si tiene denominador)."""
+    if topic != "variable":
+        return TOPICS[topic]
+    name = censo.LABEL.get(variable, variable or "")
+    return {"title": name + ", %(year)s", "level": "estados", "levels": ["estados", "municipios"],
+            "field": variable_field(variable), "kind": "coropleta", "ramp": "YlOrRd",
+            "label": variable_label(variable), "variable": variable}
+
+
+def level_for(topic, level=None, variable=None):
+    t = info(topic, variable)
     if level:
         key = normalize(str(level)).strip()
         for lv, rx in LEVEL_WORDS:
             if key == lv or re.search(rx, key):
-                if lv in t["levels"]:
-                    return lv
-                return t["level"]
+                return lv if lv in t["levels"] else t["level"]
     return t["level"]
 
 
-def title_for(topic, year=2020, place=None):
-    t = TOPICS[topic]["title"] % {"year": year}
+def title_for(topic, year=2020, place=None, variable=None):
+    t = info(topic, variable)["title"] % {"year": year}
     return t + (" — " + place if place else "")
 
 
@@ -172,9 +173,11 @@ def pct(num, den, nd=2):
     return round(100.0 * num / den, nd)
 
 
-def derive(rec, national=None):
+def derive(rec, national=None, variable=None):
     """Campos calculados de una fila (estado o municipio): DENS, PCT_*, TCMA, SALDO_PCT, PCT_NAC."""
     out = dict(rec)
+    if variable and censo.denominator(variable):
+        out["PCT_" + variable] = pct(rec.get(variable), rec.get(censo.denominator(variable)))
     area = rec.get("AREA_KM2")
     if rec.get("POBTOT") is not None and area:
         out["DENS"] = round(rec["POBTOT"] / float(area), 1)
@@ -243,7 +246,7 @@ def _value(v):
 
 
 def read_csv(path):
-    """{CVEGEO: {campo: valor}} de una tabla de `resources/censo_mx`."""
+    """{CVEGEO: {campo: valor}} de una tabla armada por poblacion_data."""
     out = {}
     with open(path, encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
@@ -255,17 +258,14 @@ def read_csv(path):
     return out
 
 
-def table(level, folder=None):
-    path = os.path.join(folder or DATA, FILES["estados" if level == "nacional" else level])
-    if not os.path.isfile(path):
-        raise FileNotFoundError(path)
-    return read_csv(path)
+def variable_field(col):
+    """Campo del mapa para una variable del Censo: % si tiene denominador; si no, el valor (escolaridad…)."""
+    return ("PCT_" + col) if censo.denominator(col) else col
 
 
-def available(folder=None):
-    folder = folder or DATA
-    return all(os.path.isfile(os.path.join(folder, f)) for f in FILES.values()) and \
-        os.path.isfile(os.path.join(folder, GEOMETRY))
+def variable_label(col):
+    name = censo.LABEL.get(col, col)
+    return ("% " + name[0].lower() + name[1:]) if censo.denominator(col) else name
 
 
 def state_key(text):
@@ -275,14 +275,47 @@ def state_key(text):
     return found[0] if found else None
 
 
-def legend_note(topic, level):
-    t = TOPICS[topic]
+def state_keys(values):
+    """Lista de estados (nombres o claves) → (claves, no reconocidos)."""
+    from . import marco
+    if not values:
+        return [], []
+    if isinstance(values, str):
+        values = [v for v in re.split(r"\s*(?:,|;|\by\b|\band\b|\be\b|\bet\b)\s*", values) if v.strip()]
+    keys, bad = [], []
+    for v in values:
+        s = str(v).strip()
+        if re.fullmatch(r"\d{1,2}", s) and 1 <= int(s) <= 32:
+            found = [s.zfill(2)]
+        else:
+            found = [c for c in marco.states_in(s) if c != "00"]
+        if not found:
+            bad.append(s)
+        for c in found:
+            if c not in keys:
+                keys.append(c)
+    return keys, bad
+
+
+def place_name(keys):
+    from . import marco
+    if not keys:
+        return None
+    if len(keys) <= 3:
+        names = [marco.state(k)["short"] for k in keys]
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " y " + names[-1]
+    return "%d estados" % len(keys)
+
+
+def legend_note(topic, level, variable=None):
+    t = info(topic, variable)
     notes = {
         "poblacion": "Colores: densidad (hab/km²); círculos: población total.",
         "crecimiento": "Azul: crece más que el promedio; rojo: crece menos o pierde población. Tasa media anual "
                        "entre el 12 de junio de 2010 y el 15 de marzo de 2020.",
-        "urbana": "Puntos: localidades de 2 500 habitantes y más (tamaño según su población); fondo: %% de la "
-                  "población de cada estado que vive en ellas.",
+        "urbana": ("Puntos: localidades de 2 500 habitantes y más (tamaño según su población); fondo: %% de la "
+                   "población de cada estado o municipio que vive en ellas." if level == "localidades" else
+                   "%% de la población que vive en localidades de 2 500 habitantes y más."),
         "migracion": "Azul: llegan más personas de las que se van (saldo positivo); rojo: se van más de las que llegan. "
                      "Migración entre estados de la población de 5 años y más (dónde vivía en marzo de 2015).",
         "pea": "Población de 12 años y más que trabaja o busca trabajo, como %% de la población de 12 años y más.",

@@ -91,6 +91,22 @@ PLAN = [
     ("pt", "pirâmide etária do México", {"topic": "piramide"}),
     ("fr", "carte de la population afro-mexicaine", {"topic": "afro"}),
     ("fr", "pyramide des âges du Mexique", {"topic": "piramide"}),
+    # variantes (17-dic: «si se le piden variantes… que la descargue y lo haga»)
+    ("es", "mapa de viviendas con internet de México por estado", {"topic": "variable", "variable": "VPH_INTER"}),
+    ("es", "haz un mapa del grado promedio de escolaridad por municipio de todo el país",
+     {"topic": "variable", "variable": "GRAPROES", "level": "municipios"}),
+    ("es", "mapa de viviendas sin agua de México por municipio",
+     {"topic": "variable", "variable": "VPH_AGUAFV", "level": "municipios"}),
+    ("es", "quiero el mapa de la población con discapacidad por estado",
+     {"topic": "variable", "variable": "PCON_DISC"}),
+    ("es", "crecimiento de la población de Jalisco y Colima por municipio",
+     {"topic": "crecimiento", "states": ["Jalisco", "Colima"], "level": "municipios"}),
+    ("es", "haz el mapa del crecimiento de la población de Oaxaca",
+     {"topic": "crecimiento", "states": ["Oaxaca"]}),
+    ("es", "mapa de la población urbana de Nuevo León", {"topic": "urbana", "states": ["Nuevo León"]}),
+    ("es", "mapa del saldo migratorio de los estados del norte: Sonora, Chihuahua, Coahuila y Nuevo León",
+     {"topic": "migracion", "states": ["Sonora", "Chihuahua", "Coahuila", "Nuevo León"]}),
+    ("en", "map of households with internet in Mexico by state", {"topic": "variable", "variable": "VPH_INTER"}),
 ]
 for lang, text, args in PLAN:
     got = R.population_intent(text, normalize(text))
@@ -104,7 +120,9 @@ for lang, text, args in PLAN:
 NONE = ["población por municipio de Colima", "población indígena por municipio de Chiapas",
         "descarga el censo de Jalisco", "selecciona los municipios con población mayor a 1000",
         "calcula la población en la capa estados", "mapa de población de Brasil", "carga las curvas de nivel",
-        "cuál es la población de la capa municipios", "la población"]
+        "cuál es la población de la capa municipios", "la población",
+        "descarga el crecimiento por AGEB de Colima", "viviendas con internet por municipio de Colima",
+        "mapa de viviendas con internet"]
 for text in NONE:
     check("no es de aquí: «%s»" % text, R.population_intent(text, normalize(text)) is None,
           R.population_intent(text, normalize(text)))

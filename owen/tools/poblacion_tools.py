@@ -1,11 +1,12 @@
-"""Mapas de población de México con el Censo 2020 (core/poblacion.py): pedido de Chuy para sus clases.
+"""Mapas de población de México con el Censo de INEGI (core/poblacion.py): pedido de Chuy para sus clases.
 
-- make_population_map(topic, level, state): población absoluta y relativa, crecimiento 2010-2020, población urbana,
-  hablantes de lengua indígena, población afromexicana, saldo neto migratorio y PEA de todo el país, por estado,
-  municipio o localidad; también la pirámide de población (nacional o de un estado) como imagen.
+- make_population_map(topic, variable, level, states, state): población absoluta y relativa, crecimiento 2010-2020,
+  pirámide de población, población urbana, lengua indígena, afromexicana, saldo neto migratorio, PEA o CUALQUIER
+  variable del Censo, de todo el país o de los estados pedidos, por estado, municipio o localidad.
 
-Los datos y contornos vienen dentro del complemento (`resources/censo_mx/`): sin Internet y en segundos. Lo pesado
-(OGR) va en otro hilo; el resultado es un GPKG en `<descargas>/INEGI_Censo/mapas_mexico/`.
+Los datos NO vienen dentro del complemento: la primera vez se bajan de INEGI (core/poblacion_data.py) a
+`<descargas>/INEGI_Censo/nacional/` y después se reusan. Red y OGR van en otro hilo; el resultado es un GPKG en
+`<descargas>/INEGI_Censo/mapas_mexico/`.
 """
 
 import os
@@ -14,15 +15,127 @@ import time
 from .registry import Param, ToolError
 
 
-def _folder():
+def _root():
     from .source_tools import ask_download_dir
     root = ask_download_dir()
     if not root:
-        from ..core import settings
-        root = settings.data_dir()
-    path = os.path.join(os.path.normpath(root), "INEGI_Censo", "mapas_mexico")
+        raise ToolError("No hice el mapa: falta elegir la carpeta de descargas (ahí guardo lo que bajo de INEGI).")
+    return os.path.normpath(root)
+
+
+def _folder(root):
+    path = os.path.join(root, "INEGI_Censo", "mapas_mexico")
     os.makedirs(path, exist_ok=True)
     return path
+
+
+def ensure_data(root, needs, fetch, notify=lambda pct, text: None, cancelled=lambda: False, opener=None):
+    """Baja de INEGI y arma lo que falte. needs ⊂ {tablas, 2010, migracion, contornos}. Va en otro hilo.
+
+    fetch(url, path, progress, cancelled) baja con reanudación (marco._fetch). Devuelve lo que bajó (para el mensaje).
+    """
+    import json as _json
+    import urllib.request
+    import zipfile
+    from ..core import poblacion_data as D
+    p = D.paths(root)
+    os.makedirs(D.folder(root), exist_ok=True)
+    got = []
+
+    def prog(base, span, label):
+        return lambda done, total: notify(base + span * (done / float(total) if total else 0.5),
+                                          "%s (%.1f MB)…" % (label, done / 1048576.0))
+    if "tablas" in needs and not (os.path.exists(p["estados"]) and os.path.exists(p["municipios"])):
+        if not os.path.exists(p["iter2020"]):
+            notify(2, "Bajo de INEGI el Censo 2020 de todo el país (36 MB, sólo esta vez)…")
+            fetch(D.ITER2020, p["iter2020"] + ".part", prog(2, 30, "Bajo el Censo 2020"), cancelled)
+            os.replace(p["iter2020"] + ".part", p["iter2020"])
+            got.append("Censo 2020 nacional (ITER)")
+        notify(33, "Leo el Censo 2020 (2,469 municipios y 190 mil localidades)…")
+        try:
+            st, mu, lo = D.read_2020(p["iter2020"])
+        except (zipfile.BadZipFile, ValueError, KeyError):
+            os.remove(p["iter2020"])
+            raise ToolError("El archivo del Censo 2020 llegó dañado; lo borré. Pídemelo otra vez para bajarlo de nuevo.")
+        D.write_tables(root, st, mu, lo)
+        with open(os.path.join(D.folder(root), D.README), "w", encoding="utf-8") as fh:
+            fh.write(D.readme_text(root))
+    if "2010" in needs and not os.path.exists(p["pob2010"]):
+        os.makedirs(p["iter2010"], exist_ok=True)
+        pop = {}
+        for i in range(1, 33):
+            if cancelled():
+                from ..core.inegi import Cancelled
+                raise Cancelled()
+            z = os.path.join(p["iter2010"], "iter_%02ddbf10.zip" % i)
+            notify(40 + i * 0.6, "Bajo el Censo 2010 de INEGI, estado %d de 32…" % i)
+            if not os.path.exists(z):
+                fetch(D.ITER2010 % i, z + ".part", None, cancelled)
+                os.replace(z + ".part", z)
+            pop.update(D.read_2010(z))
+        pop["00"] = sum(v for k, v in pop.items() if len(k) == 2 and v)
+        D.write_csv(p["pob2010"], [{"CVEGEO": k, "POB2010": v} for k, v in sorted(pop.items())], ["CVEGEO", "POB2010"])
+        got.append("Censo 2010 (32 estados)")
+    if "migracion" in needs and not os.path.exists(p["migracion"]):
+        notify(62, "Pido a INEGI el tabulado de migración entre estados…")
+        ua = {"User-Agent": "Mozilla/5.0 (Owen QGIS)", "Accept": "application/json"}
+        with urllib.request.urlopen(urllib.request.Request(D.migration_query(), headers=ua),  # nosec B310 - INEGI
+                                    timeout=60) as r:
+            query = r.read()
+        req = urllib.request.Request(D.PXWEB + "/datatable", data=query, method="POST",
+                                     headers=dict(ua, **{"Content-Type": "application/json"}))
+        with urllib.request.urlopen(req, timeout=90) as r:  # nosec B310 - INEGI
+            table = D.parse_migration(_json.loads(r.read().decode("utf-8")))
+        rows = [dict(v, CVEGEO=k) for k, v in sorted(table.items()) if not k.startswith("_")]
+        D.write_csv(p["migracion"], rows, ["CVEGEO", "INMIG", "EMIG", "SALDO"])
+        got.append("tabulado de migración %s" % table.get("_year", ""))
+    if "contornos" in needs and not os.path.exists(p["contornos"]):
+        if not os.path.exists(p["marco"]):
+            notify(64, "Bajo de INEGI los contornos de estados y municipios (Marco Geoestadístico 2020, %d MB, sólo "
+                       "esta vez)…" % D.MARCO2020_MB)
+            fetch(D.MARCO2020, p["marco"] + ".part", prog(64, 30, "Bajo el Marco Geoestadístico 2020"), cancelled)
+            os.replace(p["marco"] + ".part", p["marco"])
+            got.append("Marco Geoestadístico 2020 (contornos)")
+        notify(95, "Preparo los contornos de estados y municipios…")
+        build_contours(p["marco"], p["contornos"])
+    return got
+
+
+def build_contours(zpath, out):
+    """GPKG con capas «estados» y «municipios» (CVEGEO, AREA_KM2) del Marco integrado, en EPSG:6372."""
+    import zipfile
+    from osgeo import ogr, osr
+    tmp = out[:-5] + "_tmp.gpkg"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    ds = ogr.GetDriverByName("GPKG").CreateDataSource(tmp)
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(6372)
+    with zipfile.ZipFile(zpath) as z:
+        names = z.namelist()
+        for layer, stem in (("estados", "00ent"), ("municipios", "00mun")):
+            shp = [n for n in names if os.path.basename(n).lower() == stem + ".shp"]
+            if not shp:
+                raise ToolError("El Marco Geoestadístico descargado no trae %s." % stem)
+            src = ogr.Open("/vsizip/%s/%s" % (zpath.replace("\\", "/"), shp[0]))
+            lyr = src.GetLayer(0)
+            dst = ds.CreateLayer(layer, srs, ogr.wkbMultiPolygon, ["FID=fid"])
+            dst.CreateField(ogr.FieldDefn("CVEGEO", ogr.OFTString))
+            dst.CreateField(ogr.FieldDefn("AREA_KM2", ogr.OFTReal))
+            ds.StartTransaction()
+            for f in lyr:
+                g = f.GetGeometryRef()
+                if g is None:
+                    continue
+                o = ogr.Feature(dst.GetLayerDefn())
+                o.SetField("CVEGEO", f.GetField("CVEGEO"))
+                o.SetField("AREA_KM2", round(g.GetArea() / 1e6, 3))
+                o.SetGeometry(ogr.ForceToMultiPolygon(g.Clone()))
+                dst.CreateFeature(o)
+            ds.CommitTransaction()
+            src = None
+    ds = None
+    os.replace(tmp, out)
 
 
 FIELDS = [("NOMBRE", "Nombre"), ("ENTIDAD", "Estado"), ("POBTOT", "Población total 2020"),
@@ -37,19 +150,38 @@ FIELDS = [("NOMBRE", "Nombre"), ("ENTIDAD", "Estado"), ("POBTOT", "Población to
 TEXT = {"NOMBRE", "ENTIDAD", "MUNICIPIO"}
 
 
-def write_layers(topic, level, out):
+def load_tables(root):
+    """Tablas armadas en la carpeta nacional: (estados, municipios) con la población 2010 y la migración ya unidas."""
+    from ..core import poblacion as P
+    from ..core import poblacion_data as D
+    p = D.paths(root)
+    states, muns = P.read_csv(p["estados"]), P.read_csv(p["municipios"])
+    if os.path.exists(p["pob2010"]):
+        for key, rec in P.read_csv(p["pob2010"]).items():
+            tab = states if len(key) == 2 else muns
+            if key in tab:
+                tab[key]["POB2010"] = rec.get("POB2010")
+    if os.path.exists(p["migracion"]):
+        for key, rec in P.read_csv(p["migracion"]).items():
+            if key in states:
+                states[key].update({k: rec.get(k) for k in ("INMIG", "EMIG", "SALDO")})
+    return states, muns
+
+
+def write_layers(root, topic, level, out, states_filter=None, variable=None):
     """GPKG con la capa del mapa (y la de apoyo). Sólo OGR + tablas: va en otro hilo.
 
     Devuelve [(capa, título, campo, tipo)] y {CVEGEO: registro} para el resumen."""
     from osgeo import ogr, osr
     from ..core import poblacion as P
-    src_path = os.path.join(P.DATA, P.GEOMETRY)
-    src = ogr.Open(src_path)
+    from ..core import poblacion_data as D
+    src = ogr.Open(D.paths(root)["contornos"])
     if src is None:
-        raise ToolError("Falta el archivo de contornos de México dentro del complemento (%s). Reinstala Owen."
-                        % P.GEOMETRY)
-    states = P.table("estados")
+        raise ToolError("No pude abrir los contornos de México (%s). Bórralo y pídeme el mapa otra vez."
+                        % D.paths(root)["contornos"])
+    states, muns = load_tables(root)
     national = states.get("00")
+    keep_key = (lambda k: k[:2] in states_filter) if states_filter else (lambda k: True)
     if os.path.exists(out):
         os.remove(out)
     ds = ogr.GetDriverByName("GPKG").CreateDataSource(out)
@@ -73,7 +205,7 @@ def write_layers(topic, level, out):
             rec = rows.get(key)
             if rec is None:
                 continue
-            rec = P.derive(dict(rec, AREA_KM2=rec.get("AREA_KM2") or feat.GetField("AREA_KM2")), national)
+            rec = P.derive(dict(rec, AREA_KM2=feat.GetField("AREA_KM2")), national, variable)
             rows[key] = rec
             o = ogr.Feature(dst.GetLayerDefn())
             o.SetField("CVEGEO", key)
@@ -104,9 +236,10 @@ def write_layers(topic, level, out):
             lyr_in = src.GetLayerByName(centroid_of)
             lyr_in.ResetReading()
             for feat in lyr_in:
-                g = feat.GetGeometryRef()
-                p = g.PointOnSurface() if hasattr(g, "PointOnSurface") else g.Centroid()
-                cent[feat.GetField("CVEGEO")] = p.Clone()
+                if feat.GetField("CVEGEO") in rows:
+                    g = feat.GetGeometryRef()
+                    p = g.PointOnSurface() if hasattr(g, "PointOnSurface") else g.Centroid()
+                    cent[feat.GetField("CVEGEO")] = p.Clone()
         ds.StartTransaction()
         n = 0
         for key in sorted(rows, key=lambda k: -(rows[k].get("POBTOT") or 0)):   # chicos encima de los grandes
@@ -132,23 +265,42 @@ def write_layers(topic, level, out):
         ds.CommitTransaction()
         return n
 
-    t = P.TOPICS[topic]
-    st_rows = {k: v for k, v in states.items() if k != "00"}
-    if level == "localidades":            # urbana: fondo estatal + puntos
-        polygons("estados", "estados", st_rows, [f for f in FIELDS if f[0] in ("NOMBRE", "POBTOT", "POB_URB",
-                                                                               "PCT_URB")])
-        made.append(("estados", "% de población urbana por estado", "PCT_URB", "coropleta"))
-        locs = P.table("localidades")
+    t = P.info(topic, variable)
+    st_rows = {k: v for k, v in states.items() if k != "00" and keep_key(k)}
+    mu_rows = None
+    if level == "localidades":            # urbana: fondo estatal (o municipal si hay estados elegidos) + puntos
+        back = "municipios" if states_filter else "estados"
+        rows = st_rows if back == "estados" else {k: v for k, v in muns.items() if keep_key(k)}
+        fields = [f for f in FIELDS if f[0] in ("NOMBRE", "ENTIDAD", "POBTOT", "POB_URB", "PCT_URB")]
+        if back == "estados":
+            fields = [f for f in fields if f[0] != "ENTIDAD"]
+        polygons(back, back, rows, fields)
+        made.append((back, "% de población urbana por " + ("estado" if back == "estados" else "municipio"),
+                     "PCT_URB", "coropleta"))
+        locs = {k: v for k, v in P.read_csv(D.paths(root)["localidades"]).items() if keep_key(k)}
         points("localidades", locs, [("NOMBRE", "Localidad"), ("MUNICIPIO", "Municipio"), ("ENTIDAD", "Estado"),
                                      ("POBTOT", "Población total 2020")])
         made.insert(0, ("localidades", "Localidades urbanas (2 500 habitantes y más)", "POBTOT", "circulos"))
-        rows = st_rows
     else:
-        rows = st_rows if level == "estados" else P.table("municipios")
-        keep = [f for f in FIELDS if f[0] in ("NOMBRE", "ENTIDAD", "POBTOT", "AREA_KM2", "POB2010")
-                or f[0] == t["field"] or f[0] in _extra(topic)]
         if level == "estados":
-            keep = [f for f in keep if f[0] != "ENTIDAD"]
+            rows = st_rows
+        else:
+            mu_rows = {k: v for k, v in muns.items() if keep_key(k)}
+            rows = mu_rows
+        names = ["NOMBRE", "ENTIDAD", "POBTOT", "AREA_KM2", "POB2010", t["field"]] + _extra(topic)
+        alias = dict(FIELDS)
+        if variable:
+            names += [variable, P.censo.denominator(variable)]
+            alias.setdefault(variable, P.censo.LABEL.get(variable, variable))
+            den = P.censo.denominator(variable)
+            if den:
+                alias.setdefault(den, P.censo.LABEL.get(den, den))
+            alias.setdefault(t["field"], t["label"])
+        keep = []
+        for f in names:
+            if f and f not in [k for k, _a in keep] and not (level == "estados" and f == "ENTIDAD") \
+                    and not (topic != "crecimiento" and f == "POB2010"):
+                keep.append((f, alias.get(f, f)))
         polygons(level, level, rows, keep)
         made.append((level, t["label"], t["field"], t["kind"]))
         if t.get("circles"):
@@ -156,6 +308,9 @@ def write_layers(topic, level, out):
             made.insert(0, (level + "_puntos", "Población total 2020", "POBTOT", "circulos"))
     ds = None
     return made, rows
+
+
+_VAR_TOPIC = {"P3YM_HLI": "indigena", "POB_AFRO": "afro", "PEA": "pea", "POBTOT": "poblacion"}
 
 
 def _extra(topic):
@@ -259,7 +414,7 @@ def register(qtools):
 
     def _style(lyr, field, kind, ramp, rows_values, center=None, label=""):
         from qgis.core import (QgsClassificationJenks, QgsGraduatedSymbolRenderer, QgsProperty, QgsRendererRange,
-                               QgsSingleSymbolRenderer, QgsStyle, QgsSymbol, QgsSymbolLayer,
+                               QgsSingleSymbolRenderer, QgsStyle, QgsSymbol,
                                QgsDataDefinedSizeLegend)
         from qgis.PyQt.QtGui import QColor
         if kind == "circulos":
@@ -317,64 +472,123 @@ def register(qtools):
         lyr.setRenderer(r)
 
     @reg.tool("make_population_map",
-              "Mapas de población de México con el Censo 2020 de INEGI, de todo el país y sin Internet: población "
-              "absoluta y relativa (densidad), crecimiento 2010-2020, pirámide de población (imagen; nacional o de "
-              "un estado), población urbana (localidades de 2 500 y más), hablantes de lengua indígena, población "
-              "afromexicana, saldo neto migratorio 2015-2020 y población económicamente activa. Escala estatal, "
-              "municipal o por localidad según el tema.",
+              "Mapas de población de México con el Censo de INEGI (lo baja la primera vez): población absoluta y "
+              "relativa (densidad), crecimiento 2010-2020, pirámide de población (imagen; nacional o de un estado), "
+              "población urbana (localidades de 2 500 y más), hablantes de lengua indígena, población afromexicana, "
+              "saldo neto migratorio 2015-2020, población económicamente activa o CUALQUIER variable del Censo "
+              "(viviendas con internet, escolaridad, discapacidad…). De todo el país o de los estados pedidos, por "
+              "estado, municipio o localidad.",
               [Param("topic", "string", "poblacion | crecimiento | piramide | urbana | indigena | afro | migracion | "
-                                        "pea"),
+                                        "pea | variable (vacío si das variable)", required=False),
+               Param("variable", "string", "variable del Censo por nombre o clave (VPH_INTER, «escolaridad»…) "
+                                           "para topic=variable", required=False),
                Param("level", "string", "estados | municipios | localidades | nacional (vacío = la escala usual del "
                                         "tema)", required=False),
-               Param("state", "string", "sólo para la pirámide: estado («Colima»); vacío = nacional", required=False)],
+               Param("states", "array", "estados que se quieren («Jalisco», «Colima»); vacío = todo el país",
+                     required=False),
+               Param("state", "string", "un estado (igual que states; para la pirámide de un estado)",
+                     required=False)],
               risk="read",
               aliases={"tema": "topic", "map": "topic", "mapa": "topic", "theme": "topic", "escala": "level",
-                       "nivel": "level", "scale": "level", "estado": "state", "entidad": "state"})
-    def make_population_map(topic, level=None, state=None):
+                       "nivel": "level", "scale": "level", "estado": "state", "entidad": "state",
+                       "estados": "states", "entidades": "states", "variables": "variable", "campo": "variable"})
+    def make_population_map(topic=None, variable=None, level=None, states=None, state=None):
+        from ..core import censo
+        from ..core import marco
         from ..core import poblacion as P
+        from ..core import poblacion_data as D
+        from . import background
         from .source_tools import _in_thread
-        key = topic if topic in P.TOPICS else P.topic_of(str(topic or ""))
-        if not key:
+        if isinstance(variable, (list, tuple)):
+            variable = variable[0] if variable else None
+        key = topic if topic in P.TOPICS or topic == "variable" else P.topic_of(str(topic or ""))
+        if variable and key in (None, "variable", "poblacion"):
+            cols, _bad = censo.resolve_variables([variable])
+            cols = [c for c in cols if c != "POBTOT"] or cols
+            if not cols or _bad:
+                raise ToolError("No reconozco la variable del Censo «%s». Dime cuál (por ejemplo «viviendas con "
+                                "internet», «escolaridad», «población con discapacidad»)." % variable)
+            variable = cols[0]
+            if variable not in D.columns():
+                raise ToolError("La variable %s no está en el Censo por estado y municipio." % variable)
+            key = "variable"
+            if variable in _VAR_TOPIC:             # «P3YM_HLI» = el tema de lengua indígena, con su leyenda
+                key, variable = _VAR_TOPIC[variable], None
+        elif key != "variable":
+            variable = None
+        if not key or (key == "variable" and not variable):
             raise ToolError("¿Qué mapa de población? Puedo hacer: población absoluta y relativa, crecimiento "
                             "2010-2020, pirámide de población, población urbana, lengua indígena, afromexicana, "
-                            "saldo neto migratorio y población económicamente activa.")
-        if not P.available():
-            raise ToolError("Faltan los datos del Censo de México dentro del complemento (resources/censo_mx). "
-                            "Reinstala Owen con el ZIP más nuevo.")
-        lv = P.level_for(key, level)
+                            "saldo neto migratorio, población económicamente activa o cualquier variable del Censo "
+                            "(viviendas con internet, escolaridad…).")
+        wanted = list(states or []) if not isinstance(states, str) else [states]
+        if state:
+            wanted.append(state)
+        cves, bad = P.state_keys(wanted)
+        if bad:
+            raise ToolError("No reconozco el estado «%s»." % bad[0])
+        info = P.info(key, variable)
+        lv = P.level_for(key, level, variable)
+        if cves and not level and lv == "estados" and "municipios" in info["levels"]:
+            lv = "municipios"                      # de un estado se ve por municipio
+        root = _root()
         t0 = time.time()
-        folder = _folder()
+        needs = {"tablas"}
+        if key != "piramide":
+            needs.add("contornos")
+        if key == "crecimiento":
+            needs.add("2010")
+        if key == "migracion":
+            needs.add("migracion")
+        got = _in_thread(lambda: ensure_data(root, needs, marco._fetch, background._notify,
+                                             background.cancel_requested))
+        folder = _folder(root)
+        place = P.place_name(cves)
+        first = ["Bajé de INEGI (sólo esta vez; quedan en %s): %s." % (D.folder(root), ", ".join(got)), ""] \
+            if got else []
         if key == "piramide":
-            cve = P.state_key(state) if state else None
-            if state and not cve:
-                raise ToolError("No reconozco el estado «%s»." % state)
-            states = P.table("estados")
-            rec = states.get(cve or "00")
+            if len(cves) > 1:
+                raise ToolError("Hago una pirámide a la vez: ¿de México o de qué estado?")
+            st_tab, _mu = load_tables(root)
+            rec = st_tab.get(cves[0] if cves else "00")
             rows = P.pyramid(rec or {})
             if not rows:
-                raise ToolError("La tabla del Censo no trae los grupos de edad de %s." % (state or "México"))
-            place = "Estados Unidos Mexicanos" if not cve else rec["NOMBRE"]
-            path = os.path.join(folder, "piramide_%s.png" % ("nacional" if not cve else cve))
-            info = P.pyramid_summary(rows)
-            draw_pyramid(rows, P.title_for(key), "%s · %s habitantes" % (place, "{:,}".format(rec.get("POBTOT") or info["total"])), path)
-            lines = ["Pirámide de población 2020 de %s:" % place, "",
-                     "- 0 a 14 años: %s %%; 15 a 64: %s %%; 65 y más: %s %%." % (info["pct_young"], info["pct_work"],
-                                                                                 info["pct_old"]),
-                     "- %s hombres por cada 100 mujeres; razón de dependencia: %s." % (info["ratio"],
-                                                                                       info["dependency"]),
-                     "- " + info["shape"],
-                     "", "Imagen: %s" % path, "Fuente: %s." % P.SOURCE]
-            return {"message": "\n".join(lines), "image": path, "files": [path], "seconds": round(time.time() - t0, 1)}
-        out = os.path.join(folder, "%s_%s.gpkg" % (key, lv))
+                raise ToolError("La tabla del Censo no trae los grupos de edad de %s." % (place or "México"))
+            name = "Estados Unidos Mexicanos" if not cves else rec["NOMBRE"]
+            path = os.path.join(folder, "piramide_%s.png" % ("nacional" if not cves else cves[0]))
+            summ = P.pyramid_summary(rows)
+            draw_pyramid(rows, P.title_for(key), "%s · %s habitantes" % (
+                name, "{:,}".format(rec.get("POBTOT") or summ["total"])), path)
+            lines = first + ["Pirámide de población 2020 de %s:" % name, "",
+                             "- 0 a 14 años: %s %%; 15 a 64: %s %%; 65 y más: %s %%." % (
+                                 summ["pct_young"], summ["pct_work"], summ["pct_old"]),
+                             "- %s hombres por cada 100 mujeres; razón de dependencia: %s." % (
+                                 summ["ratio"], summ["dependency"]),
+                             "- " + summ["shape"],
+                             "", "Imagen: %s" % path, "Fuente: %s." % P.SOURCE]
+            return {"message": "\n".join(lines), "image": path, "files": [path],
+                    "seconds": round(time.time() - t0, 1)}
+        stem = "%s_%s%s" % (variable or key, lv, ("_" + "-".join(cves)) if cves else "")
+        out = os.path.join(folder, stem + ".gpkg")
         _release(out)
-        made, rows = _in_thread(lambda: write_layers(key, lv, out))
+        made, rows = _in_thread(lambda: write_layers(root, key, lv, out, cves or None, variable))
+        if not rows:
+            raise ToolError("No encontré datos de %s en el Censo." % (place or "México"))
         from qgis.core import QgsProject, QgsVectorLayer
         proj = QgsProject.instance()
         tree = proj.layerTreeRoot()
-        title = P.title_for(key)
+        title = P.title_for(key, place=place, variable=variable)
         ids = []
         alias = dict(FIELDS)
-        nat = P.table("estados").get("00") or {}
+        if variable:
+            alias[variable] = censo.LABEL.get(variable, variable)
+            alias[info["field"]] = info["label"]
+            den = censo.denominator(variable)
+            if den:
+                alias[den] = censo.LABEL.get(den, den)
+        nat = P.read_csv(D.paths(root)["estados"]).get("00") or {}
+        if key == "crecimiento":
+            nat = load_tables(root)[0].get("00") or {}
         center = 0.0
         if key == "crecimiento":
             center = P.growth_rate(nat.get("POB2010"), nat.get("POBTOT")) or 0.0
@@ -391,12 +605,11 @@ def register(qtools):
                     lyr.setFieldAlias(i, alias[f.name()])
             values = []
             for feat in lyr.getFeatures():
-                v = feat[field]
                 try:
-                    values.append(float(v))
-                except (TypeError, ValueError):
+                    values.append(float(feat[field]))
+                except (TypeError, ValueError, KeyError):
                     pass
-            _style(lyr, field, kind, P.TOPICS[key].get("ramp", "Reds"), values, center, alias.get(field, field))
+            _style(lyr, field, kind, info.get("ramp", "Reds"), values, center, alias.get(field, field))
             proj.addMapLayer(lyr, False)
             tree.insertLayer(0, lyr)
             lid = lyr.id()
@@ -413,16 +626,16 @@ def register(qtools):
             canvas.refresh()
         except Exception:  # noqa: BLE001 - sin lienzo (pruebas)
             pass
-        field = P.TOPICS[key].get("field")
-        if lv == "localidades":
-            field = "PCT_URB"
-        ranked = sorted([r for r in rows.values() if r.get(field) is not None], key=lambda r: r[field], reverse=True)
-        unit = "%" if field.startswith(("PCT", "SALDO_PCT", "TCMA")) else ""
+        field = "PCT_URB" if lv == "localidades" else info.get("field")
+        ranked = sorted([r for r in rows.values() if isinstance(r.get(field), (int, float))],
+                        key=lambda r: r[field], reverse=True)
+        unit = field.startswith(("PCT", "SALDO_PCT", "TCMA"))
         fmt = (lambda r: "%s (%s%s)" % (r["NOMBRE"] + (", " + r["ENTIDAD"] if r.get("ENTIDAD") else ""),
-                                        "{:,}".format(round(r[field], 2)) if unit else "{:,}".format(round(r[field])),
-                                        " %" if unit else ""))
-        lines = [{"estados": "Mapa listo: «%s» (por estado).", "municipios": "Mapa listo: «%s» (por municipio).",
-                  "localidades": "Mapa listo: «%s» (por localidad)."}[lv] % title, P.legend_note(key, lv)]
+                                        "{:,}".format(round(r[field], 2)) if unit or isinstance(r[field], float)
+                                        else "{:,}".format(round(r[field])), " %" if unit else ""))
+        per = {"estados": "Mapa listo: «%s» (por estado).", "municipios": "Mapa listo: «%s» (por municipio).",
+               "localidades": "Mapa listo: «%s» (por localidad)."}[lv] % title
+        lines = first + [per, P.legend_note(key, lv, variable)]
         if ranked:
             lines.append("Más alto: %s." % "; ".join(fmt(r) for r in ranked[:3]))
             lines.append("Más bajo: %s." % "; ".join(fmt(r) for r in ranked[-3:][::-1]))
