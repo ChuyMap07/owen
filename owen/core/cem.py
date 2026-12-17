@@ -253,7 +253,8 @@ def chart_bbox(code):
         return None
     con = sqlite3.connect("file:%s?mode=ro" % INDEX_PATH.replace("\\", "/"), uri=True)
     try:
-        row = con.execute("SELECT geom FROM %s WHERE CLAVE = ?" % INDEX_TABLE, (c,)).fetchone()
+        # INDEX_TABLE es una constante del complemento; la clave va como parámetro
+        row = con.execute("SELECT geom FROM %s WHERE CLAVE = ?" % INDEX_TABLE, (c,)).fetchone()  # nosec B608
     finally:
         con.close()
     if not row:

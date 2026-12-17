@@ -26,9 +26,12 @@ LEVELS = {
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
+        ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
+        ("recetas", "recipe_rules:recipe_intent", "¿qué recetas hay?, usa la receta X (sólo con la palabra receta)"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
         ("especiales", "rules:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
@@ -50,6 +53,8 @@ LEVELS = {
         ("cuenca", "workflow_rules:watershed_intent", "delimita la cuenca"),
         ("unir", "workflow_rules:join_intent", "une por atributos"),
         ("lugares", "workflow_rules:_geo_intent", "geocodificar, qué hay cerca"),
+        ("recetas_naturales", "recipe_rules:natural_plan", "mapa de pendientes / relieve sombreado / mapa base de una "
+                                                           "carta, práctica para alumnos (recetas sin decir «receta»)"),
         ("resto_flujos", "workflow_rules:_workflow_rest", "qué sigue, empaquetar, calidad, abrir algoritmos…"),
     ],
     # download_intent (source_rules.py). Lo más específico arriba: el clima usa datos del SMN, el SGM y otros
@@ -59,6 +64,14 @@ LEVELS = {
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("poblacion_mx", "poblacion_rules:population_intent", "mapas de población de todo México (absoluta y "
+                                                               "relativa, crecimiento, pirámide, urbana, indígena, "
+                                                               "afromexicana, migración, PEA)"),
+        ("censo", "censo_rules:censo_intent", "datos del Censo (población, viviendas…) por municipio, localidad, "
+                                              "AGEB o manzana de un estado"),
+        ("uso_suelo", "usv_rules:usv_intent", "uso del suelo y vegetación 1:250 000 por carta, estado o área"),
+        ("conabio", "conabio_rules:conabio_intent", "ANP, regiones prioritarias, ecorregiones, AICAS y Ramsar de "
+                                                     "CONABIO por carta, estado, área o todo el país"),
         ("cem", "mexico_rules:cem_intent", "MDE del Continuo de Elevaciones Mexicano por carta, estado o área"),
         ("marco", "mexico_rules:marco_intent", "estados, municipios, localidades y AGEB del Marco Geoestadístico"),
         ("inegi_indice", "source_rules:index_intent", "índice de cartas 1:50 000 de INEGI"),
@@ -75,10 +88,17 @@ TRANSLATORS = [
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("norma", "layout_rules:to_spanish_phrase"),
+    ("practica", "practice_rules:to_spanish_phrase"),
+    ("recetas", "recipe_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),
     ("sgm", "sgm_rules:to_spanish_phrase"),
     ("paises", "country_rules:to_spanish_phrase"),
+    ("poblacion_mx", "poblacion_rules:to_spanish_phrase"),
+    ("censo", "censo_rules:to_spanish_phrase"),
+    ("uso_suelo", "usv_rules:to_spanish_phrase"),
+    ("conabio", "conabio_rules:to_spanish_phrase"),
     ("cem", "mexico_rules:to_spanish_phrase"),        # también traduce «marco» (mismo módulo)
 ]
 
@@ -94,10 +114,29 @@ OVERLAPS = {
                                    "el país: son de ese país, no de INEGI",
     ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
     ("paises", "inegi_indice"): "«muestra el índice de Perú»",
+    ("poblacion_mx", "censo"): "«pirámide de población de Jalisco»: la pirámide sale de la tabla nacional del Censo "
+                               "dentro del complemento; los mapas de un estado («población por municipio de Jalisco») "
+                               "siguen bajando su Censo",
+    ("poblacion_mx", "curso"): "«mapa de densidad de población de México por estado»: es el mapa nacional del Censo, no "
+                               "el ejercicio de densidad con una capa de polígonos",
+    ("censo", "marco"): "«población por municipio de Oaxaca»: con una variable del Censo (población, viviendas…) son "
+                        "los datos del Censo unidos al Marco; «descarga los municipios de Oaxaca» sigue siendo el Marco",
+    ("uso_suelo", "inegi_descargar"): "«descarga el uso de suelo de la carta F14B24»: con «uso de suelo» es la capa "
+                                      "1:250 000 recortada a esa carta, no la carta topográfica",
+    ("conabio", "inegi_descargar"): "«descarga las áreas protegidas de la carta F14B24»: con un tema de CONABIO (ANP, "
+                                    "regiones prioritarias, Ramsar…) son esas capas en la zona de la carta",
     ("cem", "inegi_descargar"): "«descarga el MDE de la carta F14B24»: con MDE/CEM/relieve es el Continuo de "
                                 "Elevaciones recortado a esa carta, no la carta topográfica",
     ("revisor", "resto_flujos"): "«revisa mi mapa»: revisión cartográfica (título, escala, colores…); «revisa el "
                                  "proyecto» sigue siendo analyze_project",
+    ("recetas_naturales", "especiales"): "«hazme un mapa de pendientes de la F14B24»: con la clave de una carta es la "
+                                         "receta completa (baja, interpola, clasifica), no preguntar por un DEM; «mapa base "
+                                         "de la carta F14B24» son las capas de la carta, no OpenStreetMap",
+    ("practica", "recetas_naturales"): "«arma una práctica de pendientes con la carta F14B24»: con práctica/ejercicio "
+                                        "se bajan los datos y se escribe la hoja; el análisis lo hacen los alumnos",
+    ("practica", "especiales"): "«práctica de pendientes con la carta F14B24»: no es calcular la pendiente de un DEM",
+    ("recetas", "especiales"): "«usa la receta de pendientes con la carta F14B24»: con la palabra receta es la receta "
+                               "completa (baja la carta, interpola y clasifica), no pedir un DEM",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
     ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
     ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "

@@ -138,7 +138,8 @@ def in_bbox(xmin, ymin, xmax, ymax, scale=50000):
 
 # -------------------------------------------------------------------------------------------- red
 def _request(url, timeout=60):
-    return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout)
+    # sólo URLs https fijas del SGM
+    return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout)  # nosec B310
 
 
 def fetch(url, progress=None, cancelled=None, opener=None, tries=4):

@@ -99,10 +99,12 @@ def score(gold_text, pred_text):
     if gold["action"] != "tools":
         result["tools"] = result["args"] = result["action"]
         return result
-    pred_tools = [s.tool for s in pred.steps]
-    result["tools"] = result["action"] and pred_tools == [s["tool"] for s in gold_steps]
-    result["args"] = result["tools"] and all(args_match(g["args"], p.args)
-                                             for g, p in zip(gold_steps, pred.steps))
+    # Herramientas generales (download_data(source=inegi)…) y viejas (download_inegi_charts) cuentan igual.
+    from .toolset import canonical
+    gold_c = [canonical(s["tool"], s.get("args")) for s in gold_steps]
+    pred_c = [canonical(s.tool, s.args) for s in pred.steps]
+    result["tools"] = result["action"] and [t for t, _a in pred_c] == [t for t, _a in gold_c]
+    result["args"] = result["tools"] and all(args_match(g[1], p[1]) for g, p in zip(gold_c, pred_c))
     return result
 
 

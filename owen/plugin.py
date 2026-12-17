@@ -184,6 +184,7 @@ class OwenPlugin:
         except (TypeError, ValueError):
             last = 0.0
         inst = settings.installer()
+        self._check_plugin_version()
         if inst.update_pending():          # ya se sabía de una versión nueva: avisar sin volver a consultar
             self._offer_model_update()
             return
@@ -194,11 +195,32 @@ class OwenPlugin:
 
         def done(_newer):
             settings.set_("last_model_check", str(time.time()))
+            self._check_plugin_version()
             if settings.installer().update_pending():
                 self._offer_model_update()
         self._update_worker.done.connect(done)
         self._update_worker.failed.connect(lambda _e: None)   # sin Internet: se intenta otro día
         self._update_worker.start()
+
+    def _check_plugin_version(self):
+        """Si el catálogo dice que el modelo necesita un complemento más nuevo: aviso (una vez por sesión)."""
+        if getattr(self, "_plugin_notice_shown", False):
+            return
+        try:
+            from .core import plugin_update
+            text = plugin_update.catalog_notice(plugin_update.version(), settings.min_plugin())
+        except Exception:  # noqa: BLE001
+            return
+        if not text:
+            return
+        self._plugin_notice_shown = True
+        try:
+            from qgis.core import Qgis
+            level = Qgis.Warning if hasattr(Qgis, "Warning") else Qgis.MessageLevel.Warning
+        except Exception:  # noqa: BLE001
+            level = 1
+        from .core.i18n import translate_text
+        self.iface.messageBar().pushMessage("Owen", translate_text(text), level, 0)
 
     def _offer_model_update(self):
         from qgis.PyQt.QtWidgets import QPushButton

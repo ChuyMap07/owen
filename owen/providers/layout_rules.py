@@ -1,0 +1,136 @@
+"""Reglas de la plantilla de mapa con norma (A2): «haz un mapa con norma», «layout tipo INEGI», «mapa con mapa de
+ubicación y cuadrícula UTM», «standard map layout», «layout normatizado», «mise en page normalisée».
+
+Entiende es/en/pt/fr directamente (texto ya normalizado, sin acentos) y saca de la frase el título (entre comillas o
+después de «titulado/con el título/que se llame»), la capa («de la capa X», «de municipios»), la hoja, la orientación,
+la escala («1:50 000») y el autor («elaborado por X»). `to_spanish_phrase` deja la forma canónica en español."""
+
+import re
+
+_THING = (r"(?:layouts?|mapas?|maps?|plantillas?|templates?|laminas?|composicion(?:es)?|cartes?|mise en page|"
+          r"maquettes?|modelos?|diseno de impresion|print layout)")
+_NORM = (r"(?:con norma|segun (?:la )?norma|bajo (?:la )?norma|de norma|normad[oa]s?|normalizad[oa]s?|"
+         r"normatizad[oa]s?|normalisee?s?|norma cartografica|normas cartograficas|norma de inegi|"
+         r"(?:tipo|estilo|formato|como (?:los|las|el|la) de(?:l)?|padrao|padrao do|style|like) inegi|inegi[- ]style|"
+         r"standard(?:ized)?|estandar(?:izad[oa])?|oficial|formal|professional|profesional|profissional|"
+         r"normes? cartographiques?|cartographic standards?)")
+_INSET = (r"(?:mapa de (?:ubicacion|localizacion|localizacao|situacion)|recuadro de (?:ubicacion|localizacion)|"
+          r"mapa (?:indice|guia) de (?:ubicacion|localizacion)|(?:locator|inset|location|overview) map|"
+          r"carte de (?:situation|localisation))")
+_MAKE = (r"(?:haz\w*|hace\w*|crea\w*|arma\w*|genera\w*|prepara\w*|disena\w*|elabora\w*|monta\w*|quiero|necesito|"
+         r"dame|ponme|make|create|build|generate|prepare|design|faz|faca|crie|cria\w*|gere|monte|elabore|prepare|"
+         r"fais|faire|cree|creer|genere|prepare|construis|je veux|i want|i need|quero|preciso)")
+_NORM_RX = re.compile(r"\b%s\b.{0,40}\b%s\b|\b%s\b.{0,25}\b%s\b" % (_THING, _NORM, _NORM, _THING))
+_INSET_RX = re.compile(r"\b%s\b" % _INSET)
+_MAKE_RX = re.compile(r"\b%s\b" % _MAKE)
+# Lo que no es una plantilla nueva: revisar o corregir el mapa, descargar, exportar el que ya existe, preguntas.
+_SKIP = re.compile(r"\b(?:revis\w*|review\w*|corrig\w*|corrij\w*|fix\w*|descarg\w*|download\w*|baixe|telecharg\w*|"
+                   r"exporta\w*|export\w*|imprim\w*|print(?! layout)\b|que es\b|what is\b|o que e\b|qu'?est-ce)")
+_GRID_UTM = re.compile(r"\b(?:cuadricula|grid|grade|quadrillage|reticula)\b.{0,15}\butm\b")
+
+_TITLE_RX = [
+    re.compile(r"[«\"“]([^»\"”]{3,80})[»\"”]"),
+    re.compile(r"\b(?:titulad[oa]|con (?:el )?titulo|que se llame|llamad[oa]|titled|called|named|com o titulo|"
+               r"intitulad[oa]|intitulee?|avec le titre|appelee?)\s+(?P<t>.+?)(?:\s*(?:,|;|\.|$)|\s+(?:en|de|con|"
+               r"tamano|hoja|escala|elaborad[oa]|hech[oa] por|por|on|in|with|scale|em|com|sur|avec|echelle)\b)", re.I),
+]
+_SCALE_RX = re.compile(r"\b(?:escala|scale|echelle)?\s*1\s*:\s*(\d{1,3}(?:[ .,]?\d{3})+|\d+)\b")
+_SCALE_WORD = re.compile(r"\b(?:escala|scale|echelle)\s+(?:de\s+|of\s+)?(\d{1,3}(?:[ .,]?\d{3})+|\d{4,})\b")
+_AUTHOR_RX = re.compile(r"\b(?:elaborad[oa] por|hech[oa] por|autor(?:a)?:?|made by|author:?|by|feito por|"
+                        r"elaborado por|realise par|auteur:?)\s+(?P<a>[^,;.]+?)(?:\s*(?:,|;|\.|$)|\s+(?:en|con|de "
+                        r"tamano|escala|with|scale|com|avec)\b)", re.I)
+_LAYER_RX = re.compile(r"\b(?:de|del|of|da|do|des|du)\s+(?:la\s+|el\s+|the\s+|a\s+|o\s+|la\s+)?"
+                       r"(?:capa|layer|camada|couche)\s+(?P<l>[\w\- .]+?)(?:\s*(?:,|;|$)|\s+(?:con|en|tamano|hoja|escala|"
+                       r"titulad\w*|with|on|in|at|scale|titled|com|em|na|a escala|avec|sur|a l|y|and|e|et)\b)", re.I)
+_PAPER_RX = re.compile(r"\b(doble carta|tabloide|carta|oficio|letter|legal|tabloid|a[0-5])\b")
+_ORIENT_RX = re.compile(r"\b(horizontal|vertical|apaisad[oa]|landscape|portrait|paisagem|retrato|paysage)\b")
+
+
+def _title(text):
+    for rx in _TITLE_RX:
+        m = rx.search(text)
+        if m:
+            t = (m.groupdict().get("t") or m.group(1)).strip(" «»\"“”'")
+            if t:
+                return t[:1].upper() + t[1:]
+    return None
+
+
+def _int(s):
+    try:
+        return int(re.sub(r"[ .,]", "", s))
+    except ValueError:
+        return None
+
+
+def normed_intent(text, n, context=None):
+    """("plan", {...}) con create_normed_layout, o None."""
+    if _SKIP.search(n):
+        return None
+    norm = bool(_NORM_RX.search(n))
+    inset = bool(_INSET_RX.search(n))
+    grid = bool(_GRID_UTM.search(n))
+    thing = bool(re.search(r"\b%s\b" % _THING, n))
+    if not (norm or (inset and (thing or _MAKE_RX.search(n))) or (grid and inset)):
+        return None
+    if not norm and not _MAKE_RX.search(n) and not thing:
+        return None
+    # «oficial/formal/profesional» solos son demasiado amplios: piden además el verbo y la palabra mapa/layout
+    if norm and not inset and re.search(r"\b(?:oficial|formal|professional|profesional|profissional|standard|"
+                                        r"estandar)\b", n) and not re.search(r"\bnorm|\binegi\b", n):
+        if not (_MAKE_RX.search(n) and re.search(r"\b(?:layout|plantilla|template|lamina|mise en page|maquette)\b",
+                                                 n)):
+            return None
+    args = {}
+    title = _title(text)
+    if title:
+        args["title"] = title
+    m = _LAYER_RX.search(n)
+    if m:
+        args["layer"] = m.group("l").strip()
+    m = _SCALE_RX.search(n) or _SCALE_WORD.search(n)
+    if m:
+        value = _int(m.group(1))
+        if value and value >= 500:
+            args["scale"] = value
+    m = _AUTHOR_RX.search(text)
+    if m and not re.match(r"(?i)(?:la|el|the|a|o|le)\b", m.group("a").strip()):
+        args["author"] = m.group("a").strip()
+    m = _PAPER_RX.search(n)
+    if m and not re.search(r"\bcarta (?:topografica|geologica)|\bcarta [a-i]\d{2}", n):
+        args["size"] = {"letter": "carta", "tabloid": "doble carta", "tabloide": "doble carta"}.get(m.group(1),
+                                                                                                  m.group(1))
+    m = _ORIENT_RX.search(n)
+    if m:
+        args["orientation"] = "horizontal" if m.group(1) in ("horizontal", "apaisado", "apaisada", "landscape",
+                                                             "paisagem", "paysage") else "vertical"
+    if re.search(r"\bsin (?:mapa de )?(?:ubicacion|localizacion)\b|\bwithout (?:a |the )?(?:locator|inset)", n):
+        args["inset"] = False
+    return "plan", {"message": "Armo el mapa con norma cartográfica: marco, cuadrícula UTM, mapa de ubicación, "
+                               "simbología, escalas, norte y créditos.",
+                    "steps": [{"tool": "create_normed_layout", "args": args}]}
+
+
+def to_spanish_phrase(text, context=None):
+    """en/pt/fr → «haz un layout con norma …» con el título, la capa y la escala de la frase."""
+    from ..core.text import normalize
+    found = normed_intent(text, normalize(text).replace("’", "'"), context)
+    if not found:
+        return None
+    args = found[1]["steps"][0]["args"]
+    out = "haz un layout con norma"
+    if args.get("layer"):
+        out += " de la capa %s" % args["layer"]
+    if args.get("scale"):
+        out += " escala 1:%d" % args["scale"]
+    if args.get("size"):
+        out += " tamaño %s" % args["size"]
+    if args.get("orientation"):
+        out += " " + args["orientation"]
+    if args.get("inset") is False:
+        out += " sin mapa de ubicacion"
+    if args.get("author"):
+        out += " elaborado por %s" % args["author"]
+    if args.get("title"):
+        out += " titulado «%s»" % args["title"]
+    return out

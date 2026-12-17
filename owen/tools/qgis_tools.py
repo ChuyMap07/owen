@@ -76,11 +76,11 @@ class QgisTools:
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,
-                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools)
+                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, normed_layout_tools, practice_tools, general_tools)
         for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, analysis_tools,
                        data_tools, raster_tools, geo_tools, geoai_tools, symbol_tools, code_tool, assist_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools, topology_tools,
-                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools):
+                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, normed_layout_tools, practice_tools, general_tools):
             module.register(self)
 
         @self.registry.tool("describe_tools",
@@ -315,6 +315,18 @@ class QgisTools:
             if line:
                 lines.append(line)
             line = cem.context_line(cem.downloaded(settings.download_dir()))
+            if line:
+                lines.append(line)
+            from ..core import censo
+            line = censo.context_line(censo.downloaded(settings.download_dir()))
+            if line:
+                lines.append(line)
+            from ..core import usv
+            line = usv.context_line(usv.downloaded(settings.download_dir()))
+            if line:
+                lines.append(line)
+            from ..core import conabio
+            line = conabio.context_line(conabio.downloaded(settings.download_dir()))
             if line:
                 lines.append(line)
         except Exception:  # noqa: BLE001

@@ -7,6 +7,7 @@ aparece como índice de nombres; el modelo puede pedir detalles con describe_too
 
 import re
 
+from . import toolset
 from .text import COLORS, normalize
 
 CATEGORIES = {
@@ -33,7 +34,8 @@ CATEGORIES = {
                "open_layout", "set_layout_page_size", "add_layout_guides", "list_layout_items", "add_layout_map",
                "set_layout_map", "add_layout_label", "set_layout_label_text", "add_layout_legend",
                "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
-               "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas"],
+               "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas",
+               "create_normed_layout"],
     "geoproceso": ["convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
@@ -66,13 +68,17 @@ CATEGORIES = {
     "notas": ["remember_note", "list_notes", "forget_note"],
     "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
                 "inegi_charts_for_area", "download_country_sheets", "load_country_layers", "list_country_downloads",
-                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_cem",
-                "list_cem_downloads"],
+                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_census",
+                "list_census_downloads", "download_cem", "list_cem_downloads", "download_land_use",
+                "list_land_use_downloads", "download_conabio", "list_conabio_downloads", "make_population_map"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
     "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "codigo": ["run_pyqgis"],
+    "recetas": ["run_recipe", "list_recipes"],
+    "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
+                  "download_sgm_charts", "download_smn_data"],
     "revision": ["review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
@@ -114,7 +120,8 @@ KEYWORDS = {
                "barra de escala", "norte", "titulo", "imprimi", "pdf", "png", "jpg", "exporta", "guia", "marco",
                "cuadricula", "grid", "logo", "imagen", "carta", "oficio", "a4", "a3", "plano", "lamina",
                "flecha", "rosa de los vientos", "subtitulo", "fuente:", "elementos del", "reticula", "forma",
-               "figura", "rectangulo", "recuadro", "circulo", "elipse", "triangulo", "ovalo", "cuadro"],
+               "figura", "rectangulo", "recuadro", "circulo", "elipse", "triangulo", "ovalo", "cuadro",
+               "norma", "normad", "tipo inegi", "mapa de ubicacion", "mapa de localizacion", "plantilla"],
     "procesos": ["buffer", "area de influencia", "recorta", "clip", "interseccion", "union", "une ", "disuelve",
                  "disolver", "centroide", "reproyecta", "distancia", "calcula", "calculo", "campo calculado",
                  "cuenta", "contar", "poligono", "voronoi", "densidad", "ndvi", "pendiente", "slope", "sombreado",
@@ -128,6 +135,13 @@ KEYWORDS = {
                  "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
                  "estadisticas de uso", "hidrograf", "flujo de trabajo"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
+    "recetas": ["receta", "recetas", "recipe", "recipes", "recette", "recettes", "practica para", "practica de",
+                "pendientes de la carta", "sombreado de la carta", "mapa base de la carta", "layout completo",
+                "mapa de pendientes de", "pendientes de la", "mapa de sombras de", "mapa base de la", "alumnos",
+                "estudiantes", "students", "alunos", "eleves", "slope map of", "mapa de declividade",
+                "carte des pentes"],
+    "practicas": ["practica", "ejercicio", "alumnos", "estudiantes", "exercise", "students", "pratica", "alunos",
+                  "exercice", "eleves"],
     "revision": ["revisa mi mapa", "revisa el mapa", "revisa mi layout", "revisa el layout", "le falta", "que falta",
                  "corrige mi mapa", "corrige el mapa", "arregla mi mapa", "daltonic", "revision cartografica",
                  "modo clase", "a mano", "lo que hiciste", "paso a paso", "review my map", "fix my map",
@@ -201,7 +215,13 @@ KEYWORDS_I18N = {
                 "de cada carta", "all charts", "downloaded charts", "todas as cartas", "cartas baixadas",
                 "toutes les cartes", "cartes telechargees", "cartas", "charts", "les cartes", "the chart",
                 "a carta h", "la carta h", "indice de cartas", "chart index", "colombia", "igac", "brasil", "brazil",
-                "ibge", "peru", "argentina", "ign", "plancha", "planchas", "folha", "folhas", "hoja", "hojas"],
+                "ibge", "peru", "argentina", "ign", "plancha", "planchas", "folha", "folhas", "hoja", "hojas",
+                "censo", "census", "recenseamento", "recensement", "por municipio", "por ageb", "por manzana",
+                "por localidad", "by municipality", "par commune", "uso de suelo", "uso del suelo", "land use",
+                "land cover", "uso do solo", "occupation du sol", "usv", "conabio", "conanp", "areas naturales protegidas",
+                "areas protegidas", "anp", "ramsar", "aicas", "ecorregion", "ecoregion", "regiones prioritarias",
+                "terrestres prioritarias", "hidrologicas prioritarias", "marinas prioritarias", "protected areas",
+                "areas protegidas", "aires protegees"],
     "clima": ["estacion", "estaciones", "smn", "conagua", "climatologic", "weather station", "climate station",
               "estacao", "estacoes", "stations climatolog", "station meteo", "normales climatologicas",
               "datos diarios", "estaciones meteorologicas", "station", "stations", "climograma", "climogram",
@@ -331,17 +351,19 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "practicas"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46
 
 
-def category_scores(request):
+def category_scores(request, api=1):
     """{categoría: puntaje} — cuántas palabras clave distintas aparecen (las largas y las especializadas pesan más)."""
     n = normalize(request)
     scores = {}
     for cat, words in KEYWORDS.items():
+        if cat == "recetas" and api < 2:     # el modelo v7 no conoce las recetas: su enrutado sigue igual
+            continue
         hits = {w for w in words if w in n}
         if hits:
             sc = sum(2 if len(w) >= 7 else 1 for w in hits)
@@ -353,8 +375,8 @@ def category_scores(request):
     return scores
 
 
-def categories_for(request):
-    scores = category_scores(request)
+def categories_for(request, api=1):
+    scores = category_scores(request, api)
     found = sorted(scores, key=lambda c: -scores[c])
     if found:
         top = scores[found[0]]
@@ -365,24 +387,24 @@ def categories_for(request):
     return found or list(DEFAULT_CATEGORIES)
 
 
-def _canonical(names):
+def _canonical(names, api=1):
     """Orden fijo (el de CATEGORIES), sin importar el puntaje: así dos peticiones distintas comparten trozos
     idénticos del prompt y el motor reaprovecha lo ya leído en vez de volver a leerlo todo."""
     pos = {}
     for i, (cat, members) in enumerate(CATEGORIES.items()):
-        for j, nm in enumerate(members):
+        for j, nm in enumerate(toolset.map_category(members, api)):
             pos.setdefault(nm, (i, j))
     tail = (len(CATEGORIES) + 1, 0)
     return sorted(names, key=lambda n: (n == "run_pyqgis",) + pos.get(n, tail))
 
 
-def select_tools(request, available, code_enabled=False, designer=False, wide=False):
+def select_tools(request, available, code_enabled=False, designer=False, wide=False, api=1):
     """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles.
 
     En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
     «agranda» o «cambia el texto» se refieren al layout aunque la frase no lo diga.
     """
-    cats = ["base"] + (["layout"] if designer else []) + categories_for(request)
+    cats = ["base"] + (["layout"] if designer else []) + categories_for(request, api)
     if wide:   # razonamiento Mejorado/Complejo: también las categorías vecinas (peticiones de varios pasos)
         cats += [c for c in ("datos", "capas", "geoproceso", "procesos", "estilo") if c not in cats]
     if code_enabled:
@@ -390,12 +412,12 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     chosen = []
     fixed = 1 + (1 if designer else 0)          # base (y layout en el diseñador) siempre completas
     for i, cat in enumerate(cats):
-        names = [nm for nm in CATEGORIES.get(cat, []) if nm in available and nm not in chosen]
+        names = [nm for nm in toolset.map_category(CATEGORIES.get(cat, []), api) if nm in available and nm not in chosen]
         if i > fixed and len(chosen) + len(names) > MAX_DETAILED and cat != "codigo":
             continue                            # categoría secundaria que ya no cabe: queda en el índice
         chosen += names
     # Herramientas nuevas sin categoría: siempre detalladas.
-    known = {n for names in CATEGORIES.values() for n in names}
+    known = {n for names in CATEGORIES.values() for n in toolset.map_category(names, api)}
     chosen += [n for n in available if n not in known and n not in chosen]
     if not code_enabled:
         chosen = [n for n in chosen if n != "run_pyqgis"]
@@ -403,15 +425,17 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     return chosen, rest
 
 
-def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False):
+def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False, api=1):
+    """api 1 = herramientas de siempre (modelo v7, idéntico a antes); api 2 = generales (ver core/toolset.py)."""
     from .designer import in_designer
     names = registry.names() if available is None else [n for n in registry.names() if n in set(available)]
+    names = toolset.visible(names, api)
     if available is not None and len(names) <= 14:   # modos con pocas herramientas: todas en detalle
         return registry.describe_some(names)
     designer = in_designer(context)
-    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide)
+    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide, api=api)
     if not designer:              # en el diseñador las de layout van primero a propósito
-        chosen = _canonical(chosen)
+        chosen = _canonical(chosen, api)
     if not rest:
         return registry.describe_some(chosen)
     # Primero lo que casi no cambia entre preguntas (el índice completo, siempre igual, y las herramientas

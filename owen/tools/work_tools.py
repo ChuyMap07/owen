@@ -1225,7 +1225,8 @@ print("Polígonos:", sel.featureCount())
                                    "la base cada vez)." % (cname, lyr.name(), lyr.featureCount()),
                         "layers": [lyr.name()]}
         try:
-            res = conn.executeSql(q if not is_select else "SELECT * FROM (%s) AS q LIMIT 20" % q)
+            # la consulta la revisó y confirmó el usuario (check_select)
+            res = conn.executeSql(q if not is_select else "SELECT * FROM (%s) AS q LIMIT 20" % q)  # nosec B608
         except Exception as exc:  # noqa: BLE001
             raise ToolError("PostgreSQL respondió: %s" % str(exc)[:400])
         if is_select:

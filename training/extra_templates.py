@@ -154,9 +154,11 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         return " ".join(reversed(out))
 
     def detailed(conv, tool):
-        names = REGISTRY.names()
-        chosen, _rest = router.select_tools(recent(conv), names, True, designer=bool(conv.project.designer))
-        return tool in chosen
+        from owen.core import toolset
+        api = toolset.DATASET_API
+        names = toolset.visible(REGISTRY.names(), api)
+        chosen, _rest = router.select_tools(recent(conv), names, True, designer=bool(conv.project.designer), api=api)
+        return (toolset.general_of(tool) or tool if api >= 2 else tool) in chosen
 
     def act(conv, message, steps):
         """Usa las herramientas; si alguna no está detallada en el prompt, primero pide sus parámetros."""
@@ -164,6 +166,9 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             missing = []
         else:
             missing = [s["tool"] for s in steps if not detailed(conv, s["tool"])]
+        from owen.core import toolset
+        if toolset.DATASET_API >= 2:     # v8: pide los parámetros de la general, no de la vieja
+            missing = [toolset.general_of(n) or n for n in missing]
         missing = list(dict.fromkeys(missing))
         if missing:
             conv.assistant("tools", "Reviso los parámetros de %s." % ", ".join(missing),
@@ -2214,6 +2219,105 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", msg)
         return conv
 
+    def t_normed(rng):
+        """Plantilla de mapa con norma (create_normed_layout), en es/en/pt/fr. Plan desde las reglas del
+        complemento (título, capa, escala, hoja y autor de la frase)."""
+        from course_templates import _pick_lang
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.sample(["municipios", "rios", "estados", "localidades", "carreteras", "usv"],
+                                             rng.randint(2, 4)))
+        conv = Conv(proj, "course_norm", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        layer = rng.choice(proj.layers).name if proj.layers else "municipios"
+        title = rng.choice(["Municipios de Colima", "Hidrografía de la cuenca", "Práctica 3: pendientes",
+                            "Localidades de Tamaulipas", "Uso de suelo"])
+        scale = rng.choice([20000, 50000, 100000, 250000])
+        T = {"es": ["haz un mapa con norma", "crea un layout tipo INEGI", "arma la plantilla con norma cartográfica",
+                    "quiero un mapa con mapa de ubicación y cuadrícula UTM",
+                    "haz un layout con norma de la capa %s" % layer,
+                    "crea un mapa con norma titulado «%s»" % title,
+                    "haz el layout normado escala 1:%d" % scale,
+                    "arma un mapa tipo INEGI en doble carta vertical elaborado por Jesús Mora",
+                    "mapa con norma sin mapa de ubicación"],
+             "en": ["make an INEGI-style map layout", "create a standard map layout with a locator map",
+                    "make a map with an inset map titled \"%s\"" % title],
+             "pt": ["faça um layout normatizado com mapa de localização", "crie um mapa no padrão do INEGI"],
+             "fr": ["fais une mise en page normalisée avec carte de situation",
+                    "crée une carte aux normes cartographiques"]}[lang]
+        text = rng.choice(T)
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] != "create_normed_layout":
+            return None
+        step = r[1]["steps"][0]
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        act(conv, ("Armo el mapa con norma cartográfica: marco, cuadrícula UTM, mapa de ubicación, simbología, "
+                   "escalas, norte y créditos.", "Building the map to cartographic standard: neatline, UTM grid, "
+                   "location map, legend, scales, north arrow and credits.", "Monto o mapa com norma cartográfica.",
+                   "Je monte la carte selon les normes cartographiques.")[L],
+            [{"tool": step["tool"], "args": step["args"]}])
+        name = step["args"].get("title") or "Mapa de %s" % layer
+        msg = ("Creé el layout con norma '%s' (carta horizontal, escala 1:%s) con marco, cuadrícula UTM cada 5 000 m, "
+               "coordenadas geográficas, mapa de ubicación, título, simbología, escala gráfica y numérica, norte y "
+               "créditos.") % (name, "{:,}".format(step["args"].get("scale") or 50000).replace(",", " "))
+        conv.results((step["tool"], True, {"message": msg}))
+        conv.assistant("answer", msg if L == 0 else (
+            "I created the standard layout '%s' with UTM grid, location map, legend, scales, north arrow and credits."
+            % name, "Criei o layout normatizado '%s' com grade UTM, mapa de localização, legenda, escalas, norte e "
+            "créditos." % name, "J'ai créé la mise en page normalisée '%s' avec quadrillage UTM, carte de situation, "
+            "légende, échelles, nord et crédits." % name)[L - 1])
+        return conv
+
+    def t_practice(rng):
+        """Prácticas para alumnos (write_practice_sheet con los pasos de datos del tema), en es/en/pt/fr. Plan desde
+        las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.sample(["municipios", "rios", "estados", "localidades"], rng.randint(1, 3)))
+        conv = Conv(proj, "course_practice", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        chart = rng.choice(["F14B24", "G14D83", "F13D58", "E14A39", "F14C66"])
+        station = rng.choice(["28001", "14066", "19049", "9020"])
+        geo = rng.choice(["G14-C67", "G14-A61", "F14-D45"])
+        T = {"es": ["arma una práctica de pendientes con la carta %s" % chart,
+                    "prepara un ejercicio de relieve sombreado con la carta %s" % chart,
+                    "haz una práctica de cuenca con la %s para mis alumnos" % chart,
+                    "práctica de lectura de carta topográfica con la %s" % chart,
+                    "arma una práctica de geología con la carta %s" % geo,
+                    "prepara un ejercicio de clima con la estación %s" % station,
+                    "práctica de pendientes con la carta %s profesor Jesús Mora" % chart],
+             "en": ["make a slope exercise for my students with chart %s" % chart,
+                    "prepare a climate exercise with station %s" % station],
+             "pt": ["faça uma prática de relevo com a carta %s" % chart],
+             "fr": ["prépare un TP de climat avec la station %s" % station]}[lang]
+        text = rng.choice(T)
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][-1]["tool"] != "write_practice_sheet":
+            return None
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        act(conv, r[1]["message"] if L == 0 else ("Preparing the practice: I download and load the data and write "
+                                                  "the sheet.", "Preparo a prática: baixo e carrego os dados e "
+                                                  "escrevo a folha.", "Je prépare le TP : je télécharge les données "
+                                                  "et j'écris la fiche.")[L - 1], r[1]["steps"])
+        a = r[1]["steps"][-1]["args"]
+        msg = ("Escribí la hoja de la práctica «Práctica %s %s» con 4 actividades, 3 preguntas y rúbrica: "
+               "D:/Descargas/Practicas/practica/practica.pdf") % (a["topic"], ", ".join(a["codes"]))
+        conv.results(*[(st["tool"], True, {"message": "Listo."}) for st in r[1]["steps"][:-1]],
+                     ("write_practice_sheet", True, {"message": msg}))
+        conv.assistant("answer", msg if L == 0 else (
+            "The practice sheet is ready (PDF) and the data are loaded.", "A folha da prática está pronta (PDF) e os "
+            "dados estão carregados.", "La fiche de TP est prête (PDF) et les données sont chargées.")[L - 1])
+        return conv
+
     def t_sgm_layers(rng):
         """Cargar capas de cartas del SGM ya vectorizadas (load_sgm_layers): contactos, estructuras o fondo, de una
         clave, de la más reciente o de todas. Plan desde las reglas del complemento."""
@@ -2260,6 +2364,76 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", (msg, "I loaded %d SGM layer(s): %s." % (len(names), ", ".join(names)),
                                   "Carreguei %d camada(s) do SGM: %s." % (len(names), ", ".join(names)),
                                   "J'ai chargé %d couche(s) du SGM : %s." % (len(names), ", ".join(names)))[L])
+        return conv
+
+    def t_recipes(rng):
+        """Recetas (2.31.0, sólo para la v8 con --tool-api 2): «usa la receta de pendientes con la carta F14B24»,
+        «¿qué recetas hay?». El plan sale de las reglas del complemento (recipe_rules)."""
+        from course_templates import _pick_lang
+        from owen.core import recipes as R
+        from owen.core import toolset
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        if toolset.DATASET_API < 2:       # el modelo v7 no conoce run_recipe
+            return None
+        kinds = rng.choice([["rios"], ["localidades"], ["cuenca"], ["municipios", "rios"], ["mde"], ["mde", "rios"]])
+        proj = Project(rng, kinds=[k for k in kinds if k != "mde"] or ["cuenca"], raster=True if "mde" in kinds
+                       else None)       # «mde» no es una capa vectorial de scenarios: es el ráster del proyecto
+        conv = Conv(proj, "course_recipes", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        c = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E15C37", "F14D45"])
+        g = rng.choice(["G14-C67", "G14-A61", "F14-D45", "E13-B89"])
+        st = rng.choice(["28001", "28165", "16055", "14066", "19052"])
+        t = rng.choice(["Cuenca del río Pánuco", "Práctica 3", "Uso de suelo de Colima", "Mapa de pendientes"])
+        T = {"es": ["hazme un mapa de pendientes de la %(c)s", "saca las pendientes de la carta %(c)s",
+                    "mapa de pendientes de %(c)s", "calcula las pendientes de la %(c)s", "haz el mapa de sombras de la %(c)s",
+                    "relieve sombreado de la carta %(c)s", "mapa base de la carta %(c)s", "hazme un mapa base con la %(c)s",
+                    "prepara una práctica para mis alumnos", "arma una práctica de cartografía titulada %(t)s",
+                    "haz un layout completo para mis alumnos", "curvas de nivel y sombreado del mde cada 10 m",
+                    "¿qué recetas hay?", "lista las recetas", "¿cuáles son tus recetas?",
+                    "usa la receta de pendientes con la carta %(c)s", "receta pendientes_carta %(c)s",
+                    "haz la receta de sombreado de la carta %(c)s", "usa la receta mapa_base_carta con %(c)s",
+                    "ejecuta la receta geologia_carta con la %(g)s", "usa la receta clima_estacion de la estación %(s)s",
+                    "usa la receta practica_alumnos con título %(t)s", "usa la receta curvas_de_mde de la capa mde cada 10 m"],
+             "en": ["make a slope map of chart %(c)s", "hillshade of chart %(c)s", "base map of chart %(c)s",
+                    "prepare a practice for my students", "what recipes do you have?", "list the recipes",
+                    "use the slope recipe with chart %(c)s",
+                    "run the recipe sombreado_carta for %(c)s", "use the recipe clima_estacion for station %(s)s"],
+             "pt": ["faça um mapa de declividade da carta %(c)s", "prepare uma prática para meus alunos",
+                    "quais receitas você tem?", "use a receita pendientes_carta com a carta %(c)s",
+                    "use a receita mapa_base_carta com %(c)s"],
+             "fr": ["fais une carte des pentes de la carte %(c)s", "prépare un exercice pour mes élèves",
+                    "quelles recettes as-tu ?", "utilise la recette sombreado_carta pour %(c)s",
+                    "utilise la recette pendientes_carta pour la carte %(c)s"]}[lang]
+        text = rng.choice(T) % {"c": c, "g": g, "s": st, "t": t}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in toolset.RECIPE_TOOLS:
+            return None
+        step = r[1]["steps"][0]
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        if step["tool"] == "list_recipes":
+            act(conv, ("Te muestro las recetas.", "Here are the recipes.", "Mostro as receitas.",
+                       "Voici les recettes.")[L], [step])
+            cat = R.catalog()
+            conv.results(("list_recipes", True, {"recipes": cat, "message": "Recetas: " + "; ".join(
+                "%s (%s)" % (x["name"], x["title"]) for x in cat)}))
+            conv.assistant("answer", ("Tengo estas recetas:\n", "I have these recipes:\n", "Tenho estas receitas:\n",
+                                      "J'ai ces recettes :\n")[L] + "\n".join(
+                "- %s: %s" % (x["name"], x["title"]) for x in cat))
+            return conv
+        rec = R.find(step["args"]["name"])
+        intro = r[1].get("message") if L == 0 else None
+        act(conv, intro or ("Uso la receta «%s».", "Using the recipe «%s».", "Uso a receita «%s».",
+                            "J'utilise la recette «%s».")[L] % rec["title"], [step])
+        conv.results(("run_recipe", True, {"message": "\n".join("%s: listo" % s["tool"] for s in rec["steps"])}))
+        conv.assistant("answer", ("Listo: hice la receta «%s» (%d pasos).", "Done: I ran the recipe «%s» (%d steps).",
+                                  "Pronto: fiz a receita «%s» (%d passos).",
+                                  "C'est fait : j'ai suivi la recette «%s» (%d étapes).")[L] % (
+            rec["title"], len(rec["steps"])))
         return conv
 
     def t_mexico(rng):
@@ -2314,6 +2488,171 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         act(conv, say, [{"tool": tool, "args": a}])
         conv.results((tool, True, {"message": msg}))
         conv.assistant("answer", (msg, msg, msg, msg)[L])
+        return conv
+
+    def t_census(rng):
+        """Censo de Población y Vivienda de INEGI unido al Marco Geoestadístico: variable + estado + nivel. Plan desde
+        las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import censo as CE, marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["localidades"], ["municipios"]]))
+        conv = Conv(proj, "course_census", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(M.STATES)[2]
+        V = {"es": ["población", "población indígena", "viviendas sin agua", "viviendas con internet", "escolaridad",
+                    "adultos mayores", "desocupados", "viviendas sin drenaje", "mujeres", "habitantes"],
+             "en": ["population", "indigenous population", "homes with internet", "schooling", "elderly"],
+             "pt": ["população", "população indígena", "escolaridade", "idosos"],
+             "fr": ["population", "scolarité", "personnes âgées"]}[lang]
+        P = {"es": ["por municipio", "por localidad", "por AGEB", "por manzana"],
+             "en": ["by municipality", "by locality", "by AGEB", "by block"],
+             "pt": ["por município", "por localidade", "por AGEB"], "fr": ["par commune", "par localité", "par AGEB"]}[lang]
+        T = {"es": ["%(v)s %(p)s de %(e)s", "mapa de %(v)s %(p)s de %(e)s", "descarga el censo de %(e)s %(p)s",
+                    "dame %(v)s %(p)s de %(e)s", "quiero los datos del censo de %(e)s", "¿qué datos del censo tengo?"],
+             "en": ["%(v)s %(p)s of %(e)s", "map of %(v)s %(p)s of %(e)s", "download the census of %(e)s %(p)s"],
+             "pt": ["%(v)s %(p)s de %(e)s", "mapa de %(v)s %(p)s de %(e)s", "baixe o censo de %(e)s %(p)s"],
+             "fr": ["%(v)s %(p)s de %(e)s", "carte de la %(v)s %(p)s de %(e)s", "télécharge le recensement de %(e)s "
+                                                                              "%(p)s"]}[lang]
+        text = rng.choice(T) % {"v": rng.choice(V), "p": rng.choice(P), "e": e}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_census", "list_census_downloads"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "list_census_downloads":
+            act(conv, ("Reviso los datos del Censo descargados.", "Checking the downloaded Census data.",
+                       "Verifico os dados do Censo baixados.", "Je vérifie les données du recensement.")[L], [step])
+            msg = "Censo descargado: %s (cpv2020): municipios, localidades" % e
+            conv.results((tool, True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        say = ("Bajo el Censo de INEGI y lo uno al Marco Geoestadístico para el mapa.",
+               "Downloading INEGI's Census and joining it to the Geostatistical Framework for the map.",
+               "Baixo o Censo do INEGI e o uno ao Marco Geoestatístico para o mapa.",
+               "Je télécharge le recensement de l'INEGI et je le joins au Cadre géostatistique pour la carte.")[L]
+        per = {"municipios": "por municipio", "localidades": "por localidad", "ageb": "por AGEB",
+               "manzanas": "por manzana"}[a["level"]]
+        cols = a.get("variables") or ["POBTOT"]
+        field = CE.style_field(cols)
+        what = "densidad de población" if field == "DENS" else (
+            "% " + CE.LABEL[field[4:]] if field.startswith("PCT_") else CE.LABEL[field])
+        names = ["«Censo 2020 %s, %s»" % (per, s_) for s_ in a["states"]]
+        msg = "Censo de Población y Vivienda 2020 de INEGI, %s. En el mapa: %s, coloreada por %s." % (
+            per, ", ".join(names), what)
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
+    def t_landuse(rng):
+        """Uso del suelo y vegetación de INEGI 1:250 000 (serie más reciente) por carta 1:50 000 o 1:250 000, estado o
+        área. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["cuenca"], ["municipios"]]))
+        conv = Conv(proj, "course_landuse", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(M.STATES)[2]
+        c = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E15C37", "F14-6", "E13-3", "G14-2", "F13-9"])
+        T = {"es": ["descarga el uso de suelo de la carta %(c)s", "uso de suelo y vegetación de %(e)s",
+                    "mapa de uso del suelo de la %(c)s", "baja el uso de suelo de %(e)s", "dame el uso de suelo de la cuenca",
+                    "el uso de suelo de %(e)s", "quiero la vegetación y uso de suelo de la carta %(c)s",
+                    "¿qué uso de suelo tengo descargado?"],
+             "en": ["land use of chart %(c)s", "download the land use of %(e)s", "land cover map of %(e)s"],
+             "pt": ["uso do solo de %(e)s", "baixe o uso do solo da carta %(c)s"],
+             "fr": ["occupation du sol de la carte %(c)s", "télécharge l'occupation du sol de %(e)s"]}[lang]
+        text = rng.choice(T) % {"c": c, "e": e}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_land_use", "list_land_use_downloads"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "list_land_use_downloads":
+            act(conv, ("Reviso el uso del suelo descargado.", "Checking the downloaded land use.",
+                       "Verifico o uso do solo baixado.", "Je vérifie l'occupation du sol téléchargée.")[L], [step])
+            msg = "Uso del suelo y vegetación: %s (Serie VIII). Capa nacional descargada: Serie VIII." % c
+            conv.results((tool, True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        say = ("Descargo el uso del suelo y vegetación de INEGI (la serie más reciente) recortado a esa zona.",
+               "Downloading INEGI's land use and vegetation (latest series) clipped to that area.",
+               "Baixo o uso do solo e vegetação do INEGI (a série mais recente) recortado para essa área.",
+               "Je télécharge l'occupation du sol de l'INEGI (la série la plus récente) découpée sur cette zone.")[L]
+        where = ", ".join(a.get("codes") or []) or a.get("state") or "Cuenca"
+        msg = ("Uso del suelo y vegetación de INEGI, escala 1:250 000 (Serie VIII): 1 recorte(s).\n- %s: %d polígonos. "
+               "Lo que más hay: agricultura de temporal, selva caducifolia, pastizal cultivado." % (
+                   where, rng.randint(40, 900)))
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
+    def t_conabio(rng):
+        """Capas de CONABIO (ANP, regiones prioritarias, ecorregiones, AICAS, Ramsar) por carta, estado, área o todo el
+        país. Plan desde las reglas del complemento."""
+        from course_templates import _pick_lang
+        from owen.core import conabio as CB
+        from owen.core import marco as M
+        from owen.providers.rules import parse_intent
+        from owen.providers.translate_rules import to_spanish
+        proj = Project(rng, kinds=rng.choice([["rios"], ["cuenca"], ["municipios"]]))
+        conv = Conv(proj, "course_conabio", rng)
+        lang = _pick_lang(rng)
+        conv.lang = lang
+        e = rng.choice(M.STATES)[2]
+        c = rng.choice(["F14B24", "H13A11", "E14A39", "G14C67", "F13D58", "E13B35", "F14-6", "E13-3", "G14-2", "F13-9"])
+        t = rng.choice(["las áreas naturales protegidas", "las ANP", "las regiones terrestres prioritarias",
+                        "las regiones hidrológicas prioritarias", "las ecorregiones", "los sitios Ramsar", "las AICAS",
+                        "las ANP estatales", "los parques nacionales", "las regiones marinas prioritarias",
+                        "las ANP y las regiones terrestres prioritarias"])
+        T = {"es": ["descarga %(t)s de %(e)s", "%(t)s de la carta %(c)s", "baja %(t)s de la %(c)s", "dame %(t)s de la cuenca",
+                    "quiero %(t)s de todo el país", "%(t)s de México", "¿qué capas de CONABIO tengo descargadas?",
+                    "descarga de CONABIO %(t)s de %(e)s"],
+             "en": ["download the protected areas of %(e)s", "ramsar sites of chart %(c)s", "ecoregions of %(e)s"],
+             "pt": ["baixe as áreas naturais protegidas de %(e)s", "áreas protegidas da carta %(c)s"],
+             "fr": ["télécharge les aires protégées de %(e)s", "sites ramsar de la carte %(c)s"]}[lang]
+        text = rng.choice(T) % {"c": c, "e": e, "t": t}
+        ctx = proj.context()
+        sp = text if lang == "es" else to_spanish(text, lang, ctx)
+        r = parse_intent(sp or text, ctx)
+        if not r or r[0] != "plan" or r[1]["steps"][0]["tool"] not in ("download_conabio", "list_conabio_downloads"):
+            return None
+        step = r[1]["steps"][0]
+        tool, a = step["tool"], step["args"]
+        conv.user(vary(text, rng) if lang == "es" else text)
+        L = {"es": 0, "en": 1, "pt": 2, "fr": 3}[lang]
+        if tool == "list_conabio_downloads":
+            act(conv, ("Reviso las capas de CONABIO descargadas.", "Checking the downloaded CONABIO layers.",
+                       "Verifico as camadas da CONABIO baixadas.", "Je vérifie les couches de la CONABIO téléchargées.")[L],
+                [step])
+            msg = "Capas de CONABIO:\n- **Áreas naturales protegidas federales** de %s\n- **Sitios Ramsar** de %s" % (e, c)
+            conv.results((tool, True, {"message": msg}))
+            conv.assistant("answer", msg)
+            return conv
+        say = ("Descargo esas capas de CONABIO para la zona.", "Downloading those CONABIO layers for the area.",
+               "Baixo essas camadas da CONABIO para a área.", "Je télécharge ces couches de la CONABIO pour la zone.")[L]
+        where = " ".join(a.get("codes") or []) or a.get("state") or "Cuenca"
+        lines = ["Capas de CONABIO para %s:" % where]
+        for k in a["themes"]:
+            lines.append("- %s: %d." % (CB.THEME[k]["name"], rng.randint(1, 40)))
+        msg = "\n".join(lines + ["Fuente: geoportal de CONABIO (http://geoportal.conabio.gob.mx/)."])
+        act(conv, say, [{"tool": tool, "args": a}])
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
         return conv
 
     def t_countries(rng):
@@ -2399,6 +2738,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                        ("Done.", "Pronto.", "C'est fait.")[L - 1] + " " + " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

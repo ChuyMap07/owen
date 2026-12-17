@@ -1,0 +1,86 @@
+{
+ "_nota": "Recetas de Owen: flujos de varios pasos que se usan con run_recipe(name). Agregar una receta aquí no cambia lo que el modelo tiene que aprender. Marcadores: {clave} = la primera clave, {claves} = todas, {capa} = la capa, {titulo} = el texto, {intervalo} = options.interval. Las herramientas son las de siempre.",
+ "recetas": [
+  {
+   "name": "pendientes_carta",
+   "title": "Mapa de pendientes de una carta de INEGI",
+   "description": "Baja la carta, carga sus curvas de nivel, interpola un MDE (TIN) y clasifica las pendientes (plano a muy escarpado) con su área.",
+   "needs": ["codes"],
+   "words": ["pendientes", "pendiente", "slope", "declividade", "pentes"],
+   "steps": [
+    {"tool": "download_inegi_charts", "args": {"codes": "{claves}"}},
+    {"tool": "load_inegi_layers", "args": {"what": "curvas de nivel", "codes": "{claves}"}},
+    {"tool": "interpolate", "args": {"layer": "Curvas de nivel {clave}", "method": "tin"}},
+    {"tool": "reclassify_slope", "args": {"dem": "mde interpolado"}}
+   ]
+  },
+  {
+   "name": "sombreado_carta",
+   "title": "Relieve sombreado de una carta de INEGI",
+   "description": "Baja la carta, carga sus curvas de nivel, interpola un MDE (TIN) y hace el sombreado multidireccional.",
+   "needs": ["codes"],
+   "words": ["sombreado", "sombras", "relieve", "hillshade", "sombreamento", "ombrage"],
+   "steps": [
+    {"tool": "download_inegi_charts", "args": {"codes": "{claves}"}},
+    {"tool": "load_inegi_layers", "args": {"what": "curvas de nivel", "codes": "{claves}"}},
+    {"tool": "interpolate", "args": {"layer": "Curvas de nivel {clave}", "method": "tin"}},
+    {"tool": "hillshade", "args": {"dem": "mde interpolado", "multidirectional": true}}
+   ]
+  },
+  {
+   "name": "mapa_base_carta",
+   "title": "Mapa base de una carta de INEGI",
+   "description": "Baja la carta y carga curvas de nivel, ríos, cuerpos de agua, caminos, vialidades y localidades.",
+   "needs": ["codes"],
+   "words": ["mapa base", "base map", "mapa basico"],
+   "steps": [
+    {"tool": "download_inegi_charts", "args": {"codes": "{claves}"}},
+    {"tool": "load_inegi_layers", "args": {"what": "curvas de nivel, ríos, cuerpos de agua, caminos, vialidades y localidades", "codes": "{claves}"}}
+   ]
+  },
+  {
+   "name": "geologia_carta",
+   "title": "Geología de una carta del SGM",
+   "description": "Baja la carta geológico-minera del SGM y la vectoriza (contactos, estructuras y fondo).",
+   "needs": ["codes"],
+   "words": ["geologia", "geologica", "geology", "geologie"],
+   "steps": [
+    {"tool": "download_sgm_charts", "args": {"codes": "{claves}"}}
+   ]
+  },
+  {
+   "name": "clima_estacion",
+   "title": "Climograma y clima de una estación del SMN",
+   "description": "Baja los datos de la estación, hace su climograma (estilo Gaussen) y clasifica su clima (Köppen modificado por García) con la explicación.",
+   "needs": ["codes"],
+   "words": ["climograma", "clima", "climogram", "climate", "climat"],
+   "steps": [
+    {"tool": "download_smn_data", "args": {"stations": "{claves}"}},
+    {"tool": "make_climograph", "args": {"stations": "{claves}"}},
+    {"tool": "classify_climate", "args": {"stations": "{claves}", "explain": true}}
+   ]
+  },
+  {
+   "name": "practica_alumnos",
+   "title": "Práctica para alumnos: layout completo y revisión",
+   "description": "Crea un mapa con norma cartográfica (cuadrícula UTM, mapa de ubicación, simbología, escalas, norte y créditos) y lo revisa como lo haría un profesor de cartografía.",
+   "needs": [],
+   "words": ["practica", "alumnos", "estudiantes", "clase", "layout completo", "students", "alunos", "eleves"],
+   "steps": [
+    {"tool": "create_normed_layout", "args": {"title": "{titulo}"}},
+    {"tool": "review_map", "args": {}}
+   ]
+  },
+  {
+   "name": "curvas_de_mde",
+   "title": "Curvas de nivel y sombreado de un MDE",
+   "description": "Del MDE indicado: curvas de nivel cada {intervalo} m (por omisión 20) y relieve sombreado.",
+   "needs": ["layer"],
+   "words": ["curvas de nivel", "contours", "courbes"],
+   "steps": [
+    {"tool": "contours", "args": {"dem": "{capa}", "interval": "{intervalo}"}},
+    {"tool": "hillshade", "args": {"dem": "{capa}", "multidirectional": true}}
+   ]
+  }
+ ]
+}

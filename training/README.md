@@ -83,3 +83,38 @@ que es la métrica principal. También se muestra el desglose por tipo de tarea,
   usaría si el usuario decide compartirlo; nunca se envía automáticamente.
 - **Modelos base más nuevos.** Basta cambiar `--base` en `train.py` (por ejemplo, un Qwen o Gemma pequeño más reciente).
 - Si las herramientas cambian, ejecuta `export_tool_specs.py` (necesita QGIS) y genera los datos de nuevo.
+
+## v8: herramientas generales y recetas (`--tool-api 2`, desde el complemento 2.31.0)
+
+Desde 2.31.0 hay dos formas de ver las herramientas (`owen/core/toolset.py`):
+
+| API | Qué ve el modelo | Modelo |
+| --- | --- | --- |
+| 1 | Las de siempre (221 nombres: `download_inegi_charts`, `set_categorized_style`, `add_layout_legend`…) | v7 (publicado) |
+| 2 | 187 nombres: las parecidas se juntan en 8 generales con un parámetro (`download_data(source=…)`, `load_downloaded`, `show_data_index`, `list_downloads`, `data_for_area`, `set_style(kind=…)`, `add_layout_item(kind=…)`, `manage_layout(action=…)`) + recetas (`run_recipe`, `list_recipes`) | v8 en adelante |
+
+Las plantillas NO cambian: siguen escribiendo los pasos con los nombres viejos y `generate_dataset.py --tool-api 2`
+los convierte a la forma general (pasos, historial, resultados y textos del prompt). Así una fuente nueva sólo
+necesita su ruta en `toolset.GENERAL` y sus frases, no plantillas nuevas.
+
+Para la v8 (incremental desde `owen-entrenamiento-v7/owen-1.7b-v7-lora`, mismo esquema que v7):
+
+```bash
+python3 training/generate_dataset.py --tool-api 2 --conversations 6000
+python3 training/make_incremental.py --data training/data \
+    --new course_recipes,course_inegi,course_sgm,course_smn,course_countries,course_mexico,designer,layout,categorized,graduated,style,theme_new,cobertura \
+    --replay 2.0 --min-per-template 12
+```
+
+Ojo: con API 2 cambia el índice de herramientas de TODOS los prompts, así que el repaso (2.0×) es lo que le enseña el
+patrón nuevo en todas las plantillas. En `--new` van las plantillas cuyas respuestas usan las generales (fuentes de
+datos, estilos, layouts) y `course_recipes`, lo único totalmente nuevo. Los casos reales
+(`casos_reales.jsonl`) se quedan como están (con su prompt viejo y sus nombres viejos, que siguen funcionando).
+
+Al publicarla: `make_catalog_entry.py … --tool-api 2` agrega `"tool_api": 2` a su entrada del catálogo; con eso Owen
+le muestra las herramientas generales. Sin ese dato (v7) todo sigue como antes. El autoexamen cuenta igual la forma
+vieja y la general (`scoring.canonical`).
+También agrega `"min_plugin"` (la versión de `owen/metadata.txt`, o `--min-plugin X`): con un complemento más
+viejo, Owen avisa «Actualiza el complemento» en vez de fallar con herramientas que no tiene.
+
+Pruebas: `python3 pruebas/generales_t.py` (rutas, ida y vuelta viejo↔general, recetas, prompt de v7 sin cambios).

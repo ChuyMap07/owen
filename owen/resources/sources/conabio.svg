@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 48">
+  <!-- Icono propio de Owen para la fuente CONABIO (no es el logotipo de la institución): una hoja y el nombre -->
+  <path d="M10 38 C10 18 24 8 42 8 C42 28 30 40 10 38 Z" fill="#2e7d32"/>
+  <path d="M12 36 C20 28 28 20 38 12" fill="none" stroke="#e8f5e9" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="50" y="31" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#1b5e20">CONABIO</text>
+</svg>

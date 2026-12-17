@@ -38,7 +38,34 @@ CASES = [
     ("Marco", "es", "¿qué estados y municipios tengo descargados?", "list_marco_downloads", ""),
     ("Marco", "es", "descarga los municipios de {marco}", "download_marco_geo", "marco"),
     ("Marco", "en", "download the states of {marco}", "download_marco_geo", "marco"),
+    ("Censo", "es", "población por municipio de {marco}", "download_census", "marco"),
+    ("Censo", "es", "¿qué datos del censo tengo descargados?", "list_census_downloads", ""),
+    ("Uso de suelo", "es", "¿qué uso de suelo tengo descargado?", "list_land_use_downloads", ""),
+    ("CONABIO", "es", "descarga las ecorregiones de la carta {inegi}", "download_conabio", "inegi"),
     ("CEM", "es", "¿qué recortes del CEM tengo descargados?", "list_cem_downloads", ""),
+    # Variantes (2.38.0): otras formas de pedir lo mismo, con faltas de ortografía y en otros idiomas
+    ("Variantes", "es", "carga las curvs de nivel de {inegi}", "load_inegi_layers", "inegi"),
+    ("Variantes", "es", "quiero las curvas de nivel de la última carta", "load_inegi_layers", "inegi"),
+    ("Variantes", "es", "agrégame los ríos de {inegi}", "load_inegi_layers", "inegi"),
+    ("Variantes", "es", "bájame los municpios de {marco}", "download_marco_geo", "marco"),
+    ("Variantes", "pt", "baixe os municípios de {marco}", "download_marco_geo", "marco"),
+    ("Variantes", "fr", "télécharge les communes de {marco}", "download_marco_geo", "marco"),
+    ("Variantes", "es", "mapa de viviendas sin agua por municipio de {marco}", "download_census", "marco"),
+    ("Variantes", "en", "population by municipality of {marco}", "download_census", "marco"),
+    ("Variantes", "es", "poblacion indigena por municipo de {marco}", "download_census", "marco"),
+    ("Variantes", "es", "¿qué capas de CONABIO tengo descargadas?", "list_conabio_downloads", ""),
+    ("Variantes", "en", "download the ecoregions of chart {inegi}", "download_conabio", "inegi"),
+    ("Variantes", "es", "dame las regiones terrestres prioritarias de {marco}", "download_conabio", "marco"),
+    ("Variantes", "es", "ponme las areas naturales protejidas de {marco}", "download_conabio", "marco"),
+    ("Variantes", "en", "what land use do I have downloaded?", "list_land_use_downloads", ""),
+    # Mapas de población de México (2.39.0): datos dentro del complemento, sin Internet
+    ("Población MX", "es", "Población absoluta y relativa, 2020 (escala: estatal)", "make_population_map", ""),
+    ("Población MX", "es", "Pirámide de población, 2020 (pirámide nacional)", "make_population_map", ""),
+    ("Población MX", "es", "mapa de hablantes de lengua indígena por municipio", "make_population_map", ""),
+    ("Población MX", "es", "saldo neto migratorio por estado", "make_population_map", ""),
+    ("Población MX", "en", "population pyramid of Jalisco", "make_population_map", ""),
+    ("Población MX", "es", "mapa de viviendas con internet de México por estado", "make_population_map", ""),
+    ("Población MX", "es", "crecimiento de la población de Jalisco y Colima por municipio", "make_population_map", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),
@@ -47,11 +74,15 @@ CASES = [
     ("Consulta", "es", "¿cuántos elementos tiene la capa {capa:Curvas}?", "inspect_layer", "inegi"),
     ("Vista", "es", "haz zoom a la capa {capa:Contactos}", "zoom_to_layer", "sgm"),
     ("Layout", "es", "crea un layout carta horizontal con título, leyenda, escala y norte", "create_layout", ""),
+    ("Layout", "es", "haz un mapa con norma con mapa de ubicación", "create_normed_layout", ""),
+    ("Práctica", "es", "arma una práctica de pendientes con la carta {inegi}", "download_inegi_charts", "inegi"),
     ("Revisor", "es", "revisa mi mapa", "review_map", ""),
     ("Revisor", "en", "add what is missing to my layout", "fix_map", ""),
     ("Clase", "es", "activa el modo clase", "set_class_mode", ""),
     ("Clase", "es", "¿cómo lo hago a mano?", "explain_last_steps", ""),
     ("Clase", "fr", "désactive le mode classe", "set_class_mode", ""),
+    ("Recetas", "es", "¿qué recetas hay?", "list_recipes", ""),
+    ("Recetas", "es", "hazme el mapa base de la carta {inegi}", "load_inegi_layers", "inegi"),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
 ]
@@ -190,6 +221,9 @@ def run_case(tools, case, data, created):
     try:
         out = provider.chat(messages)
         reply = parse_response(out, tools.registry.names())
+        from .schema import Step
+        from .toolset import expand       # recetas y herramientas generales → pasos de siempre (como en el chat)
+        reply.steps = [Step(t, a) for st in reply.steps for t, a in expand(st.tool, st.args, tools.registry)]
     except Exception as exc:  # noqa: BLE001
         res.update(estado="FALLA", nota="las reglas no respondieron: %s" % exc, segundos=time.time() - t0)
         return res

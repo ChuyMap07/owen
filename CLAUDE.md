@@ -217,6 +217,93 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   nivel G14D83»/«la segunda» a «¿Con cuál capa…?» completa la petición anterior), `Agent._honest_answer` (no «Ejecuté…» tras PLAN
   RECHAZADO; sin «script» tras «Parámetros desconocidos»), interpolate ignora break_lines = la misma capa. Pruebas
   `pruebas/conversacion_ml.py` (27). `mexico_rules.marco_intent` cede con «complemento/plugin» (plugin_ml 11/11 otra vez).
+- **2.31.0 herramientas generales y recetas** (recomendación «menos herramientas, más generales», 16-dic): `core/toolset.py`
+  (puro; `GENERAL` = 8 generales con rutas selector → herramienta vieja + fijos + renombres: download_data, load_downloaded,
+  show_data_index, list_downloads, data_for_area (`source`), set_style (`kind`), add_layout_item (`kind`), manage_layout
+  (`action`); `expand` cambia general/receta por los pasos viejos ANTES de revisar/confirmar (Agent.expand, también en la
+  batería real), `to_general`/`steps_to_general` lo inverso, `visible`/`map_category` para el enrutador, `rewrite_text`
+  cambia nombres viejos en guías/contexto/resultados, `canonical` para el autoexamen). Las viejas siguen registradas y
+  las reglas las usan. **API**: `settings.tool_api()` lee `"tool_api"` de la entrada del modelo en el catálogo (sin dato = 1):
+  1 = v7, prompt IDÉNTICO a antes (verificado con las 80 frases del curso); 2 = generales (187 nombres en vez de 221).
+  `tools/general_tools.py` (GeneralTool normaliza «Brasil», «norte»…; list_downloads sin fuente junta todas). Recetas:
+  `core/recipes.py` + `resources/recetas/recetas.json` (7: pendientes_carta, sombreado_carta, mapa_base_carta,
+  geologia_carta, clima_estacion, practica_alumnos, curvas_de_mde; marcadores {clave} {claves} {capa} {titulo}
+  {intervalo}); herramientas run_recipe/list_recipes (ocultas en API 1); reglas `providers/recipe_rules.py` en «general»
+  (sólo con la palabra receta; choque aceptado recetas > especiales), así funcionan ya con v7. Router: categoría
+  «recetas» sólo en API 2. Entrenamiento v8: `generate_dataset.py --tool-api 2` (convierte pasos, historial, resultados;
+  `extra_templates.act` pide describe_tools de la general), plantilla `t_recipes` (course_recipes, sólo API 2),
+  `make_catalog_entry.py --tool-api 2`; ver training/README.md «v8». Pruebas `pruebas/generales_t.py` (293).
+  `scripts/tr_curso_25.py`. Batería real +2 (recetas).
+  2.31.1 (Chuy: «nadie dice usa la receta»): `recipe_rules.natural_plan` al FINAL de «flujos» (`recetas_naturales`; choque
+  aceptado > especiales): pendientes/sombreado/mapa base + clave de INEGI, práctica para alumnos, curvas+sombreado de un MDE;
+  cede con TIN/IDW/resolución/CEM y la geología se queda en sgm_rules. Traducción en `natural_to_spanish`. Prioridades 187.
+- **2.32.0 mapa con norma (A2)**: `core/norma.py` (puro: `blocks` medidas de marco/mapa/bloque marginal horizontal a la
+  derecha o vertical abajo, `nice_scale` 1-1.25-1.5-2-2.5-3-4-5-7.5, `utm_zone`, `geo_interval`, `bar_segment`, `inset_extent`,
+  `credits_lines` es/en/pt/fr). `tools/normed_layout_tools.py`: `create_normed_layout(title, layer, size, orientation, scale,
+  author, source, subtitle, inset)` — mapa en UTM si el proyecto está en grados/3857, cuadrícula UTM (líneas, coordenadas dentro)
+  + EPSG:4326 (cebra, grados-minutos fuera), ubicación con `world_map.gpkg` de QGIS (capas ocultas del panel con propiedad
+  `owen_ubicacion`, país que contiene el centro), escala numérica por expresión `item_variables('Mapa')`, fuente con
+  `map_review.guess_sources`; un deshacer quita layout y capas. Reglas `providers/layout_rules.py` (nivel general «norma»
+  después de «clase»; extrae título, capa, escala, hoja, orientación, autor). Pruebas `pruebas/norma_ml.py` (60) y
+  `pruebas/qgis_local/norma_t.py` (QGIS en el contenedor: el revisor lo aprueba). Plantilla `t_normed` (course_norm).
+  Batería real +1. `scripts/tr_curso_26.py`.
+- **2.33.0 prácticas para alumnos (A4)**: `core/practice.py` (puro: `TOPICS` pendientes/relieve/cuenca/lectura (INEGI),
+  geologia (SGM), clima (SMN) con objetivo, conceptos, actividades con menús, preguntas; `topic_of`, `codes_for`, `data_steps`
+  = sólo bajar/cargar, `sheet`, `to_html`, rúbrica 100). `tools/practice_tools.py`: `write_practice_sheet(topic, codes, title,
+  author, course)` → `<descargas>/Practicas/<slug>/practica.html` + `.pdf` (QTextDocument + QPdfWriter, carta). Reglas
+  `providers/practice_rules.py` (nivel general «practica» después de «norma»; choques aceptados > recetas_naturales y
+  especiales; sin clave → ask_info; sin tema → la receta practica_alumnos, que ahora usa create_normed_layout + review_map).
+  Router categoría «practicas» (especial). Pruebas `pruebas/practica_ml.py` (49), `pruebas/qgis_local/practica_t.py`.
+  Plantilla `t_practice` (course_practice). Batería real +1 (escribe en Descargas/Practicas). `scripts/tr_curso_27.py`.
+  La hoja va en español (sus clases); los mensajes del chat sí se traducen.
+- **2.34.0 Censo de INEGI (B3)**: `core/censo.py` (puro: `CENSUSES` del más nuevo al más viejo —hoy sólo cpv2020: ITER
+  `…/ccpv/2020/datosabiertos/iter/iter_{cve}_cpv2020_csv.zip` para municipios/localidades y `…/ageb_manzana/
+  ageb_mza_urbana_{cve}_cpv2020_csv.zip` para AGEB/manzanas; la Encuesta Intercensal 2025 no publica datos abiertos por
+  área—, `VARIABLES` ~28 con alias es/en/pt/fr, `variables_in`, `resolve_variables` (siempre POBTOT), `level_of`, `cvegeo` por
+  nivel, `read_table` (utf-8-sig, «*»/«N/D» → vacío), `denominator`/`percent`/`helpers` (PCT_ = % sobre POBTOT, P_3YMAS,
+  P_15YMAS, P_12YMAS, PEA, TVIVPARHAB o VIVTOT), `style_field`, `downloaded`, `context_line`). `tools/censo_tools.py`:
+  `download_census(states ≤4, level, variables, load)` baja el ZIP a `INEGI_Censo/cpv2020/<CVE>_<Estado>/` (con LEEME), si falta
+  el Marco del estado llama a download_marco_geo(load=False), `join_to_gpkg` (sólo OGR, en otro hilo; CVEGEO recortado a
+  5/9/13/16; localidades = polígonos `l` + puntos `lpr`; AREA_KM2 y DENS en EPSG:6372) → `censo_<nivel>_<hash>.gpkg`, quita
+  antes las capas abiertas de ese archivo (Windows lo bloquea), alias legibles y graduado Jenks YlOrRd por % de la variable
+  pedida o densidad; `list_census_downloads`. Ruta `download_data source=censo` (codes=estados, themes=variables,
+  options.level) y `list_downloads censo`. Reglas `providers/censo_rules.py` en «fuentes» antes de «cem» (sin «censo» exige
+  variable + estado y nada de seleccionar/filtrar/capa del proyecto; choque aceptado censo > marco). Pruebas
+  `pruebas/censo_ml.py` (69), `pruebas/qgis_local/censo_t.py` (ZIP y Marco falsos). Plantilla `t_census` (course_census).
+  Batería real +2. `scripts/tr_curso_28.py`. Corregido `t_recipes` (kind «mde» no existía: rompía `--tool-api 2`).
+- **2.35.0 uso del suelo y vegetación (USV)**: INEGI publicó la **Serie VIII** el 8-dic-2026 (UPC 794551207529, «Capa unión»,
+  ZIP 590 MB con `conjunto_de_datos/usv250s8_union.shp` 1.1 GB + .dbf 1.9 GB, 385 376 polígonos, Albers ITRF92, campos cve_union,
+  TIP_INFO, Tip_Ecov, Tip_veg, Desveg, Fase_vs, Tipages, Comp, TIP_CUL1-3…; Serie VII 889463842781 trae sólo CLAVE/DESCRIPCIO). No
+  hay descargas por carta. `core/usv.py` (puro: `candidates`/`latest` = serie nacional más alta con SHP, `sheet250`/`sheets250_in`/
+  `sheet250_bbox` (3 col × 4 filas por hoja 1:1M; letras D-I = 12-36° N, verificado con el índice del SGM), `label_of` (USV como la
+  leyenda) y `group_of` (GRUPO, 24 clases con `COLOR`), `downloaded`, `context_line`). `tools/usv_tools.py`: `download_land_use(codes
+  1:50k o 1:250k | state | area, load)` — baja la nacional una vez a `INEGI_Uso_Suelo/Serie_VIII/nacional` (reanudable) y hace .qix
+  con ogrinfo; recorta con ogr2ogr EN OTRO PROCESO (`-spat` + `-clipdst` rectángulo o GPKG con el contorno del estado del Marco /
+  la unión del área), `add_fields` (OGR, otro hilo), `recortes/USV_<nombre>.gpkg` + LEEME, categorizado por GRUPO;
+  `list_land_use_downloads`. Ruta `download_data source=uso_suelo` (sinónimos en `normalize_selector`). Reglas
+  `providers/usv_rules.py` en «fuentes» antes de «cem» (choque aceptado uso_suelo > inegi_descargar; cede con cambios/clasificar/
+  calcula/capa del proyecto/otros países). Pruebas `pruebas/usv_ml.py` (61), `pruebas/qgis_local/usv_t.py` (nacional falsa en Albers).
+  Plantilla `t_landuse` (course_landuse). Batería real +1 (sólo la lista: la nacional pesa 600 MB). `scripts/tr_curso_29.py`.
+- **2.36.0 CONABIO**: geoportal WFS `http://geoportal.conabio.gob.mx/geoservices/wfs` (https NO responde; WFS 1.0.0 con bbox
+  lon,lat y `srsName=EPSG:4326`, `outputFormat=application/json`; 1.1.0 con bbox en grados devolvió 0). `core/conabio.py` (puro:
+  `THEMES` anp (ANP federales: capa por fecha «anpsep2026gw»; `latest_anp` prueba DescribeFeatureType de meses más nuevos que
+  `ANP_KNOWN`, caché 7 días `CONABIO/anp_version.json`), anp_estatal `anpest25gw`, rtp `rtp1mgw`, rhp `rhpri4mgw`, rmp `rmpm4mgw`,
+  ecorregiones `ecort08gw` (desecon1-4), aicas `aicas15gw`, ramsar `ramsar16gw`; `themes_in`, `feature_url`, `out_path`
+  `CONABIO/<tema>/<tema>_<zona>.gpkg`). `tools/conabio_tools.py`: `download_conabio(themes, codes|state|area, load)` (carta 1:50k
+  por `cem.chart_bbox`, 1:250k por `usv.sheet250_bbox`, estado = contorno del Marco (lo baja si falta) y se quedan ENTERAS las que lo
+  tocan, «México» = todo el país; GPKG EPSG:6372 con gdal.VectorTranslate en otro hilo; ANP por cat_manejo, ecorregiones
+  categorizadas), `list_conabio_downloads`. Ruta `download_data source=conabio` (sinónimos anp, areas_protegidas…). Reglas
+  `providers/conabio_rules.py` en «fuentes» después de uso_suelo (choque aceptado conabio > inegi_descargar; una capa del proyecto
+  con ese nombre gana salvo «descarga/baja»). Pruebas `pruebas/conabio_ml.py` (51), `pruebas/qgis_local/conabio_t.py` (geoportal
+  simulado). Plantilla `t_conabio` (course_conabio). Batería real +1. `scripts/tr_curso_30.py`.
+- **2.37.0 aviso «Actualiza el complemento» (C3)**: `core/plugin_update.py` (puro: `version()` de metadata.txt, `older`,
+  `required(catalog, model_id)` = mayor `min_plugin` del catálogo o de la entrada del modelo, `catalog_notice`, `looks_new` =
+  nombre con forma de herramienta y sin parecido ≥0.84 a una conocida, `unknown_tool_notice`). `schema.UnknownToolError`
+  (subclase de ParseError con `.name`); `Agent.plugin_version`/`min_plugin` (los pone chat_dock con `settings.min_plugin()`):
+  herramienta nueva + complemento más viejo que `min_plugin` → ERROR con el aviso al primer intento; sin `min_plugin` → reintenta
+  y al final avisa. `plugin._check_plugin_version` (barra de mensajes, una vez por sesión, al revisar el catálogo).
+  `make_catalog_entry.py --min-plugin` (por omisión la versión de metadata.txt): PONERLO al publicar v8. RouteError sugiere
+  actualizar. Pruebas `pruebas/actualizar_ml.py` (26). `scripts/tr_curso_31.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
@@ -237,7 +324,26 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   «¿OLVIDÓ ALGO?» (sección `olvido` de resultado.json). En entrenamientos futuros: mismo esquema, cambiando `--new`.
 - **Orden acordado con el usuario (13-dic-2026)**, el entrenamiento v6 ya terminó y se publicó:
   1) paletas de Sanzo Wada — HECHO en 2.25.0; 2) `load_sgm_layers` — HECHO en 2.25.1 (sueltas, como INEGI).
-- Pendiente: subirlo al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
+- 2.37.1: listo para plugins.qgis.org (`scripts/revisar_publicacion.py`, `owen/.secrets.baseline`, guía `docs/PUBLICAR_QGIS.md`).
+- **2.38.0 Fuentes de datos y robustez**: `ui/sources_mexico.py` (`PAGES` marco/censo/cem/usv/conabio, `MexicoPages`: campos, `_args` con errores claros, descarga con `registry.execute` + progreso, Detener = `background.cancel_current`); `ui/sources_dialog.py`: INEGI = QTabWidget (Cartas, Marco, Censo, Relieve (CEM), Uso de suelo; pedido de Chuy: lo de INEGI se queda en INEGI), página CONABIO aparte con icono propio `resources/sources/conabio.svg` (no es su logo). `core/friendly.py` (`message(exc)` red/timeout/HTTP/archivo bloqueado/disco/memoria/ZIP dañado → texto claro; `polish` limpia «<urlopen error…>» de los ToolError y agrega «Lo que ya se bajó se queda guardado…»); `ToolRegistry.execute` lo usa. Batería real +14 «Variantes» (52). Pruebas `pruebas/qgis_local/fuentes_t.py`, `red_t.py` (12 herramientas sin red). `scripts/tr_curso_32.py`.
+- **2.39.0/2.39.1 mapas de población de México** (pedido de Chuy, 16-dic): `core/poblacion.py` (puro: `TOPICS` poblacion/crecimiento/
+  piramide/urbana/indigena/afro/migracion/pea + `info("variable", col)` = cualquier columna de `censo.VARIABLES` (en % si tiene
+  denominador), `topic_of`, `level_in`, `level_for`, `state_keys`, `place_name`, `growth_rate` exponencial entre 12-jun-2010 y
+  15-mar-2020 (nacional 1.18 %), `derive`, `pyramid`/`pyramid_summary`). **REGLA DE CHUY (17-dic): NADA de datos dentro de Owen ni
+  mapas fijos**; 2.39.0 los traía en `resources/censo_mx` y él lo rechazó. 2.39.1: `core/poblacion_data.py` dice qué bajar y cómo leerlo:
+  ITER 2020 nacional (`…/2020/datosabiertos/iter/iter_00_cpv2020_csv.zip`, 36 MB → entidades.csv/municipios.csv con todas las
+  variables + quinquenales, localidades_urbanas.csv ≥2 500 hab; LONGITUD en DMS), ITER 2010 por estado (`…/iter/zip/iter2010/
+  iter_NNdbf10.zip`, DBF, sólo para crecimiento → poblacion_2010.csv), migración por la API PxWeb (GET `app/tabulados/pxwebapi/api/
+  tabquery?pxq=Migracion_Migracion_02_…`, POST `…/datatable`; últimas 3 columnas = 2020 → migracion_2020.csv), Marco 2020 integrado
+  (UPC 889463807469, `mg_2020_integrado.zip` 246 MB → `build_contours` lee 00ent/00mun con /vsizip (ZIP chico, no el CEM) →
+  contornos_2020.gpkg). Todo en `<descargas>/INEGI_Censo/nacional/`, se baja UNA vez (`ensure_data(root, needs, fetch…)` en otro hilo).
+  `tools/poblacion_tools.py`: `make_population_map(topic, variable, level, states, state)` → GPKG en `INEGI_Censo/mapas_mexico/`,
+  con estados elegidos la escala pasa a municipios; Jenks o divergente, círculos proporcionales, pirámide PNG con QPainter.
+  Reglas `providers/poblacion_rules.py` en «fuentes» antes de «censo»: temas de todo el país; variable del Censo + México/por
+  estado/por municipio sin estado nombrado (`_variable_intent`); crecimiento/migración/urbana/pirámide con estados; las demás
+  variables de UN estado siguen en censo_rules. Pruebas `pruebas/poblacion_ml.py` (85), `pruebas/qgis_local/poblacion_t.py`
+  (INEGI falso: ITER, DBF, Marco, PxWeb; cada archivo se baja una vez). Batería real +7. `scripts/tr_curso_33.py`, `tr_curso_34.py`.
+- Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 
 ## Al terminar un cambio

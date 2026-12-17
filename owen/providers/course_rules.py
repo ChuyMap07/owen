@@ -861,21 +861,21 @@ def postgis_intent(text, n, context):
     t = [_sqlname(l["name"]) for l in named]
     if re.search(r"\bst_intersects\b|\bintersec\w*\b", n) and len(t) >= 2:
         a, b = t[0], t[1]
-        sql = ("SELECT a.*, b.%s AS %s_id FROM %s a JOIN %s b ON ST_Intersects(a.geom, b.geom)" %
-               ("id", b, a, b))
+        # SQL de planes que el usuario ve y confirma antes de ejecutar (run_postgis_sql)
+        sql = "SELECT a.*, b.id AS %s_id FROM %s a JOIN %s b ON ST_Intersects(a.geom, b.geom)" % (b, a, b)  # nosec B608
         return _plan("Consulta espacial en PostGIS: las entidades de %s que intersectan %s." % (a, b),
                      [{"tool": "run_postgis_sql", "args": {"sql": sql, "name": "%s en %s" % (a, b)}}])
     if re.search(r"\bst_area\b|\barea\b", n) and t:
-        sql = "SELECT *, ST_Area(geom::geography) / 10000 AS area_ha FROM %s" % t[0]
+        sql = "SELECT *, ST_Area(geom::geography) / 10000 AS area_ha FROM %s" % t[0]  # nosec B608
         return _plan("Calculo el área (ST_Area, en ha) de %s en PostGIS." % t[0],
                      [{"tool": "run_postgis_sql", "args": {"sql": sql, "name": "%s con área" % t[0]}}])
     if re.search(r"\bst_buffer\b|\bbuffer\b", n) and t:
         d = _num(r"\b(\d+(?:[.,]\d+)?)\s*(?:m|metros)\b", n) or 500
-        sql = "SELECT id, ST_Buffer(geom::geography, %g)::geometry AS geom FROM %s" % (d, t[0])
+        sql = "SELECT id, ST_Buffer(geom::geography, %g)::geometry AS geom FROM %s" % (d, t[0])  # nosec B608
         return _plan("Buffer de %g m (ST_Buffer) de %s en PostGIS." % (d, t[0]),
                      [{"tool": "run_postgis_sql", "args": {"sql": sql, "name": "buffer %g m %s" % (d, t[0])}}])
     if re.search(r"\binvalid\w*|\bst_isvalid|\berror\w* (?:de )?geometri", n) and t:
-        sql = "SELECT id, ST_IsValidReason(geom) AS motivo, geom FROM %s WHERE NOT ST_IsValid(geom)" % t[0]
+        sql = "SELECT id, ST_IsValidReason(geom) AS motivo, geom FROM %s WHERE NOT ST_IsValid(geom)" % t[0]  # nosec B608
         return _plan("Busco geometrías inválidas de %s en PostGIS." % t[0],
                      [{"tool": "run_postgis_sql", "args": {"sql": sql, "name": "inválidas %s" % t[0]}}])
     if re.search(r"\bindice espacial\b|\bgist\b", n) and t:

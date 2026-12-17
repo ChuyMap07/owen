@@ -16,7 +16,7 @@ from .i18n import tr
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
         "describe_algorithm", "search_help", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
-        "list_marco_downloads", "list_cem_downloads",
+        "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
         "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report"}
 
@@ -187,6 +187,21 @@ TEACH = {
                       "Modificar cuadrícula: intervalo y Dibujar coordenadas."]),
     "export_layout": ("Exporté el layout a {format}.", ["En el diseñador: menú Composición › Exportar como PDF (o "
                                                         "imagen)."]),
+    "create_normed_layout": (
+        "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
+        "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "
+        "fecha). Así el mapa se puede leer, medir y citar.",
+        ["Proyecto › Nuevo diseño de impresión; Diseño › Configuración de página para el tamaño de hoja.",
+         "Añadir elemento › Añadir mapa (deja espacio a la derecha para el bloque marginal) y en Propiedades del "
+         "elemento pon el SRC en UTM y una escala redonda (1:50 000).",
+         "Cuadrículas › +: una en UTM (metros) con líneas y otra en EPSG:4326 sólo con marco y coordenadas en grados "
+         "y minutos.",
+         "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
+         "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
+         "créditos: proyección, datum, fuente, autor y fecha."]),
+    "write_practice_sheet": (
+        "Escribí la hoja de la práctica con objetivo, datos, actividades con los menús de QGIS, preguntas y rúbrica; "
+        "los datos ya quedaron cargados para que los alumnos hagan el análisis.", []),
     "review_map": ("Revisé el mapa como en una revisión de cartografía: título, escala, norte, leyenda, fuente, SRC, "
                    "colores y etiquetas.", []),
     "fix_map": ("Corregí lo que el revisor cartográfico podía arreglar solo; lo demás quedó en la lista.",
@@ -198,6 +213,42 @@ TEACH = {
                         "Busca «{algorithm}», llena los parámetros y pulsa Ejecutar."]),
     "download_inegi_charts": ("Bajé de INEGI la carta topográfica 1:50 000 {codes} y la descomprimí en tu carpeta "
                               "de descargas.", []),
+    "download_census": (
+        "Bajé los resultados del Censo de INEGI de ese estado y los uní por la clave geoestadística (CVEGEO) a las "
+        "áreas del Marco Geoestadístico; calculé porcentajes y densidad para no mapear conteos crudos.",
+        ["Capa › Añadir capa › Añadir capa de texto delimitado: el CSV del Censo (conjunto_de_datos).",
+         "En la tabla del CSV crea CVEGEO con la Calculadora de campos: ENTIDAD || MUN (municipios).",
+         "Propiedades de la capa del Marco › Uniones › + : campo de unión CVEGEO en las dos capas.",
+         "Calculadora de campos: porcentaje = 100 * variable / total (p. ej. \"VPH_AGUAFV\" / \"TVIVPARHAB\").",
+         "Propiedades › Simbología › Graduado, modo Cortes naturales (Jenks), 5 clases."]),
+    "download_land_use": (
+        "Bajé una vez la capa nacional de uso del suelo y vegetación de INEGI (1:250 000, la serie más reciente) y la "
+        "recorté a tu zona; agregué los campos USV (tipo) y GRUPO (clase) y la coloreé por clase.",
+        ["Capa › Añadir capa › Añadir capa vectorial: el SHP nacional de INEGI (conjunto_de_datos).",
+         "Vectorial › Geoproceso › Cortar: capa de entrada el uso del suelo, capa de superposición tu área.",
+         "Propiedades › Simbología › Categorizado por el campo de tipo de vegetación (Tip_Ecov) o de uso (Tipages)."]),
+    "download_conabio": (
+        "Pedí al geoportal de CONABIO (servicio WFS) sólo las entidades que caen en tu zona, las guardé como GPKG en "
+        "EPSG:6372 y las coloreé (las ANP federales por categoría de manejo).",
+        ["Capa › Añadir capa › Añadir capa WFS: nueva conexión con http://geoportal.conabio.gob.mx/geoservices/wfs.",
+         "Conectar, elige la capa (p. ej. la de ANP más reciente) y marca «Sólo solicitar entidades que se "
+         "superpongan con la extensión de la vista».",
+         "Clic derecho en la capa › Exportar › Guardar entidades como… GPKG en EPSG:6372.",
+         "Propiedades › Simbología › Categorizado por cat_manejo."]),
+    "make_population_map": (
+        "Uní la tabla nacional del Censo 2020 de INEGI a los contornos de estados o municipios del Marco Geoestadístico, "
+        "calculé el indicador (densidad, porcentaje o tasa) y lo coloreé en clases (cortes naturales; los temas con "
+        "signo, como el saldo migratorio, con colores divergentes alrededor de 0).",
+        ["Descarga el ITER nacional del Censo 2020 (CSV) y el Marco Geoestadístico de INEGI; carga los dos en QGIS.",
+         "En la tabla crea CVEGEO con la Calculadora de campos: ENTIDAD (estados) o ENTIDAD || MUN (municipios), "
+         "sólo las filas de totales (LOC = 0).",
+         "Propiedades de la capa del Marco › Uniones › + : campo de unión CVEGEO en las dos capas.",
+         "Calculadora de campos: indicador = 100 * \"P3YM_HLI\" / \"P_3YMAS\" (o POBTOT / superficie en km² para la "
+         "densidad).",
+         "Propiedades › Simbología › Graduado, modo Cortes naturales (Jenks), 5 clases; para la población absoluta, "
+         "Símbolo sencillo con tamaño definido por datos (círculos proporcionales).",
+         "Pirámide: grupos quinquenales P_0A4_M…P_85YMAS_F como % del total, hombres a la izquierda y mujeres a la "
+         "derecha."]),
     "load_inegi_layers": ("Cargué capas de las cartas de INEGI que ya tenías descargadas.",
                           ["Capa › Añadir capa › Añadir capa vectorial (Ctrl+Shift+V) y elige el .shp de la carpeta "
                            "de la carta."]),
