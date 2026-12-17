@@ -577,7 +577,10 @@ def form_script(q):
     o.selected = q.states.length ? q.states.indexOf(o.value) >= 0 : o.value === 'TODOS';
   }
   if (s.sumo) { try { s.sumo.reload(); } catch (e) {} }
-  $('#csvOutput').prop('checked', true).trigger('change');
+  $('#listOutput').prop('checked', false); $('#mapOutput').prop('checked', false);
+  $('#csvOutput').prop('checked', true);
+  $('.output-label-csv').css('color', '#000'); $('.output-icon-csv').css('opacity', '1');
+  setTimeout(function () { try { $('.modal').modal('hide'); } catch (e) {} }, 400);
   if (!window.__owenHooked) {
     window.__owenHooked = true;
     var orig = window.checkCaptcha;
