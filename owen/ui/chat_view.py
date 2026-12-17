@@ -72,7 +72,7 @@ STEP_LABELS = {
     "db_tables": tr("Tablas de la base"), "preview_db_sql": tr("Probar SQL en la base"),
     "create_query_layer": tr("Crear capa de consulta"),
     "add_layout_shape": tr("Agregar forma al layout"),
-    "review_map": tr("Revisar el mapa"), "create_normed_layout": tr("Mapa con norma"), "write_practice_sheet": tr("Hoja de la práctica"), "download_census": tr("Censo de INEGI"), "download_land_use": tr("Uso de suelo y vegetación"), "download_conabio": tr("Capas de CONABIO"), "make_population_map": tr("Mapa de población de México"), "fix_map": tr("Corregir el mapa"),
+    "review_map": tr("Revisar el mapa"), "create_normed_layout": tr("Mapa con norma"), "write_practice_sheet": tr("Hoja de la práctica"), "download_census": tr("Censo de INEGI"), "download_land_use": tr("Uso de suelo y vegetación"), "download_conabio": tr("Capas de CONABIO"), "download_ssn_quakes": tr("Sismos del SSN"), "make_quake_map": tr("Mapa de sismos"), "quake_summary": tr("Resumen de los sismos"), "list_ssn_downloads": tr("Sismos descargados"), "make_population_map": tr("Mapa de población de México"), "fix_map": tr("Corregir el mapa"),
     "set_class_mode": tr("Modo clase"), "explain_last_steps": tr("Explicar lo que hice"),
     "auto_style": tr("Dar estilo automático"), "find_color_palettes": tr("Buscar paletas de Wada"),
     "apply_color_palette": tr("Aplicar paleta de Wada"),
