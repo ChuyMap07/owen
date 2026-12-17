@@ -29,6 +29,7 @@ SOURCES = [
     {"key": "smn", "name": "SMN · CONAGUA", "tag": "Estaciones climatológicas"},
     {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
     {"key": "conabio", "name": "CONABIO", "tag": "Áreas protegidas y regiones prioritarias"},
+    {"key": "ssn", "name": "SSN · UNAM", "tag": "Sismos de México"},
     {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina"},
 ]
 
@@ -164,6 +165,7 @@ class SourcesDialog(QDialog):
         self.pages.addWidget(self._smn_page())
         self.pages.addWidget(self._sgm_page())
         self.pages.addWidget(self.mx.page(self._mx_spec("conabio")))
+        self.pages.addWidget(self.mx.page(self._mx_spec("ssn")))
         self.pages.addWidget(self._countries_page())
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)

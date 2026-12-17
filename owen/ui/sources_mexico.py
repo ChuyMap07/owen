@@ -31,6 +31,9 @@ PAGES = [
     {"key": "conabio", "tab": "CONABIO", "name": "CONABIO", "tag": "Áreas protegidas y regiones prioritarias",
      "logo": "conabio", "subtitle": "Geoportal del Sistema Nacional de Información sobre Biodiversidad",
      "folder": "CONABIO", "list": "list_conabio_downloads"},
+    {"key": "ssn", "tab": "SSN", "name": "Servicio Sismológico Nacional", "tag": "Sismos de México",
+     "logo": "ssn", "subtitle": "SSN · Instituto de Geofísica, UNAM",
+     "folder": "SSN_Sismos", "list": "list_ssn_downloads"},
 ]
 
 ABOUT = {
@@ -42,9 +45,18 @@ ABOUT = {
            "reanuda si se corta); después cada recorte tarda segundos y no usa Internet.",
     "usv": "La serie más reciente de INEGI (hoy la Serie VIII). La primera vez se baja la capa nacional (600 MB, "
            "una sola vez); después cada recorte tarda segundos. Llega coloreada por clase.",
+    "ssn": "Sismos con fecha, magnitud, profundidad y estado, como puntos (tamaño = magnitud, color = profundidad). "
+           "Los recientes y los fuertes (desde 1900) vienen del SSN; un periodo se pide a EMSC, donde el SSN publica "
+           "sus localizaciones (M≥3). Para los sismos chicos baja el CSV del catálogo del SSN (pide un captcha) y "
+           "déjalo en la carpeta SSN_Sismos: Owen lo usa solo.",
     "conabio": "Sólo lo que cae en la zona, como GeoPackage en EPSG:6372, coloreado. Las ANP federales son la "
                "versión más reciente de la CONANP.",
 }
+SSN_KINDS = [("catalogo", "Sismos de un periodo"), ("recientes", "Sismos de los últimos 7 días"),
+             ("fuertes", "Sismos fuertes desde 1900")]
+SSN_MAPS = [("", "Sólo el mapa por magnitud"), ("densidad", "Mapa de densidad"), ("estado", "Mapa por estado"),
+            ("tiempo", "Mapa por año"), ("perfil", "Perfil de profundidad"), ("grafica", "Gráficas por año y "
+                                                                                     "Gutenberg-Richter")]
 LEVELS = [("estados", "Estados"), ("municipios", "Municipios"), ("localidades", "Localidades"), ("ageb", "AGEB")]
 CENSUS_LEVELS = [("municipios", "Por municipio"), ("localidades", "Por localidad"), ("ageb", "Por AGEB urbana"),
                  ("manzanas", "Por manzana")]
@@ -216,6 +228,37 @@ class MexicoPages:
             grid.addWidget(c, i // 2, i % 2)
         cl.addLayout(grid)
 
+    def _fields_ssn(self, cl, w):
+        r = QHBoxLayout()
+        r.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Qué"))))
+        w["kind"] = QComboBox()
+        for value, label in SSN_KINDS:
+            w["kind"].addItem(tr(label), value)
+        r.addWidget(w["kind"], 1)
+        cl.addLayout(r)
+        r2 = QHBoxLayout()
+        r2.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Periodo"))))
+        w["start"] = QLineEdit()
+        w["start"].setPlaceholderText(tr("desde, p. ej. 2015 o 2017-09-01"))
+        r2.addWidget(w["start"], 1)
+        w["end"] = QLineEdit()
+        w["end"].setPlaceholderText(tr("hasta (vacío = hoy)"))
+        r2.addWidget(w["end"], 1)
+        r2.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Magnitud mínima"))))
+        w["mag"] = QLineEdit()
+        w["mag"].setPlaceholderText("4")
+        w["mag"].setMaximumWidth(60)
+        r2.addWidget(w["mag"])
+        cl.addLayout(r2)
+        self._zone(cl, w, "Estados (vacío = todo México), p. ej. Guerrero, Oaxaca")
+        r3 = QHBoxLayout()
+        r3.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Además"))))
+        w["map"] = QComboBox()
+        for value, label in SSN_MAPS:
+            w["map"].addItem(tr(label), value)
+        r3.addWidget(w["map"], 1)
+        cl.addLayout(r3)
+
     # ------------------------------------------------------------------ acciones
     def _args(self, key):
         w = self.w[key]
@@ -236,6 +279,29 @@ class MexicoPages:
             if w["vars"].text().strip():
                 args["variables"] = [v.strip() for v in w["vars"].text().split(",") if v.strip()]
             return "download_census", args
+        if key == "ssn":
+            args = {"kind": w["kind"].currentData(), "load": True}
+            if w["start"].text().strip():
+                args["start"] = w["start"].text().strip()
+            if w["end"].text().strip():
+                args["end"] = w["end"].text().strip()
+            if w["mag"].text().strip():
+                try:
+                    args["min_mag"] = float(w["mag"].text().replace(",", "."))
+                except ValueError:
+                    raise ValueError(tr("La magnitud mínima debe ser un número, p. ej. 4 o 4.5."))
+            if w["area"].isChecked():
+                from qgis.utils import iface
+                lyr = iface.activeLayer() if iface else None
+                if lyr is None:
+                    raise ValueError(tr("Elige primero en el panel de capas la capa del área."))
+                args["area"] = lyr.name()
+            elif w["zone"].text().strip():
+                states = states_list(w["zone"].text())
+                if not states:
+                    raise ValueError(tr("No reconozco el estado; escribe p. ej. «Guerrero, Oaxaca»."))
+                args["states"] = states
+            return "download_ssn_quakes", args
         tool = {"cem": "download_cem", "usv": "download_land_use", "conabio": "download_conabio"}[key]
         args = {"load": True}
         if w["area"].isChecked():
@@ -295,7 +361,11 @@ class MexicoPages:
         background.set_progress_listener(listen)
         try:
             res = d.qtools.registry.execute(tool, args)
-            w["out"].setHtml(self.md(res.get("message", "")))
+            msg = res.get("message", "")
+            if key == "ssn" and res.get("layers") and w["map"].currentData():
+                more = d.qtools.registry.execute("make_quake_map", {"kind": w["map"].currentData()})
+                msg = more.get("message", "") + "\n\n" + msg
+            w["out"].setHtml(self.md(msg))
             w["status"].setText(tr("Listo."))
         except Exception as exc:  # noqa: BLE001 - el mensaje de la herramienta ya es claro
             w["out"].setHtml(self.md(str(exc)))

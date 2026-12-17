@@ -544,6 +544,8 @@ def register(qtools):
                 _in_thread(lambda: assign_states(recs, src))
             except Exception:  # noqa: BLE001 - el estado es un extra: sin él el mapa sigue
                 pass
+            if cves:
+                recs = [r for r in recs if not r["cve_ent"] or r["cve_ent"] in cves]
         recs.sort(key=lambda r: (r["fecha"], r["hora"]))
         folder = os.path.join(root, ssn.FOLDER)
         os.makedirs(folder, exist_ok=True)
@@ -701,7 +703,7 @@ def register(qtools):
             p = os.path.join(_chart_folder(), "sismos_por_anio_%s.png" % stamp)
             labels = [str(y) for y, _n in years]
             values = [n for _y, n in years]
-            kind = "lineas" if len(years) > 25 else "barras"
+            kind = "lineas" if len(years) > 6 else "barras"
             try:
                 _mpl_chart(kind, labels, values, "Sismos por año — %s" % title, p, "Año", "Sismos")
             except ImportError:

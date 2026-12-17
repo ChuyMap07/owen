@@ -731,11 +731,34 @@ def describe(s, where="México", lang="es"):
         lines.append("- Por magnitud: " + ", ".join("%s: %s" % (k, "{:,}".format(v)) for k, v in s["by_mag"]) + ".")
     if s["gr"]:
         mc, b, err, n = s["gr"]
-        lines.append("- Gutenberg-Richter: el catálogo está completo desde M%s aprox.; valor b = %s ± %s (%d sismos). "
-                     "Un b cerca de 1 es lo normal en zonas de subducción." % (_fmt(mc), _fmt(b, 2), _fmt(err, 2), n))
+        lines.append("- Gutenberg-Richter: el catálogo está completo desde M%s aprox.; valor b = %s ± %s (%d sismos). %s" % (
+            _fmt(mc), _fmt(b, 2), _fmt(err, 2), n,
+            "Un b cerca de 1 es lo normal en zonas de subducción." if 0.6 <= b <= 1.4 else
+            "Es un b poco común (lo normal es cerca de 1): suele pasar cuando el catálogo junta magnitudes de distintas "
+            "escalas o viene recortado; tómalo con cautela y compáralo con el catálogo completo del SSN."))
+    gaps = thin_years(s)
+    if gaps:
+        lines.append("- Ojo: %s tiene(n) muchos menos sismos que los demás años; casi seguro es falta de datos en la "
+                     "fuente, no menos actividad." % ", ".join(str(y) for y in gaps))
     if s["rate5"]:
         lines.append("- En promedio, %s sismos de M5 o más por año en esta zona." % _fmt(s["rate5"]))
     return "\n".join(lines)
+
+
+def thin_years(s):
+    """Años con menos de una cuarta parte de la mediana de sismos (huecos de la fuente), sin contar el año en curso."""
+    years = [(y, c) for y, c in s.get("by_year", []) if y != _dt.date.today().year]
+    if len(years) < 4:
+        return []
+    counts = sorted(c for _y, c in years)
+    med = counts[len(counts) // 2]
+    first, last = s.get("start", ""), s.get("end", "")
+    out = []
+    for y, c in years:
+        partial = (first.startswith(str(y)) and first[5:] > "02-01") or (last.startswith(str(y)) and last[5:] < "11-30")
+        if c < med / 4.0 and not partial:
+            out.append(y)
+    return out
 
 
 def recommendations(s, kind=None, has_states_layer=False, where=""):
@@ -751,7 +774,7 @@ def recommendations(s, kind=None, has_states_layer=False, where=""):
         rec.append("El **mapa por magnitud** (círculos proporcionales coloreados por profundidad) es el clásico para "
                    "explicar la sismicidad.")
     deep = sum(v for k, v in s.get("by_depth", []) if "intermedios" in k)
-    if deep and deep >= 0.1 * n:
+    if deep and deep >= 0.1 * n and kind != "perfil":
         rec.append("Hay %d sismos intermedios (más de 70 km): marcan la placa de Cocos hundiéndose bajo México. "
                    "Un **perfil de profundidad** perpendicular a la costa lo deja ver muy bien en clase." % deep)
     if s.get("gr") and s.get("mag_min") is not None and s["gr"][0] > s["mag_min"] + 0.3:
@@ -761,7 +784,7 @@ def recommendations(s, kind=None, has_states_layer=False, where=""):
         rec.append("El **mapa por estado** cuenta los sismos de cada entidad%s." % (
             "" if has_states_layer else " (necesita los contornos estatales; los bajo del Marco Geoestadístico si "
                                         "no los tienes)"))
-    if len(s.get("by_year", [])) > 3 and kind != "tiempo":
+    if len(s.get("by_year", [])) > 3 and kind not in ("tiempo", "grafica"):
         rec.append("La **gráfica por año** y la de Gutenberg-Richter ayudan a ver cambios en el tiempo y a explicar "
                    "por qué hay muchos sismos chicos y pocos grandes.")
     if s.get("years") and s["years"] > 25 and any("EMSC" in x for x in s.get("sources", [])):

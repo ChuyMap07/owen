@@ -339,6 +339,29 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   estado/por municipio sin estado nombrado (`_variable_intent`); crecimiento/migración/urbana/pirámide con estados; las demás
   variables de UN estado siguen en censo_rules. Pruebas `pruebas/poblacion_ml.py` (85), `pruebas/qgis_local/poblacion_t.py`
   (INEGI falso: ITER, DBF, Marco, PxWeb; cada archivo se baja una vez). Batería real +7. `scripts/tr_curso_33.py`, `tr_curso_34.py`.
+- **2.41.0 sismos del SSN** (pedido de Chuy, 17-dic; otro hilo usa 2.39.x/2.40 para el Censo): `core/ssn.py` (puro: el catálogo
+  del SSN `www2.ssn.unam.mx:8080/catalogo/` pide **reCAPTCHA** → Owen NO lo baja solo; si el usuario deja `SSNMX_catalogo_*.csv`
+  (4 líneas de encabezado, Fecha,Hora,Magnitud,Latitud,Longitud,Profundidad,Referencia,Fecha UTC,Hora UTC,Estatus; 7 de aviso) en
+  `<descargas>/SSN_Sismos/catalogo_ssn`, la carpeta de descargas o ~/Downloads, `find_local_csvs`/`covering_csv` lo usan. Sin CSV:
+  FDSN de EMSC `seismicportal.eu/fdsnws/event/1/query` (formato text; autor «UNM» = SSN, M≥3 aprox., poco antes de 2017; tramos
+  `chunk_days`), USGS con provider=usgs; antes de 1998 se agregan los sismos fuertes. RSS `www.ssn.unam.mx/rss/ultimos-sismos.xml`
+  (~15) y sismos fuertes `www2.ssn.unam.mx:8080/sismos-fuertes/` (659 desde 1900, M≥5.5, datos en inputs ocultos) sin captcha.
+  `ABBR` (abreviaturas del SSN → CVE), `STATE_BBOX`, `region_es`/`state_from_region` (Flinn-Engdahl), `mexico_local` (UTC−6, verano
+  antes de nov-2022), `period_in`/`magnitudes_in`/`depths_in` (es/en/pt/fr), `filter_records`, `dedupe`, `summarize`/`describe`
+  (b de Aki-Utsu con Mc por máxima curvatura +0.2; avisa b raro y años con hueco `thin_years`), `recommendations`,
+  `profile_points`/`auto_profile_line` (celda de 0.5° más llena, perpendicular a la nube)). `tools/ssn_tools.py`:
+  `download_ssn_quakes(kind recientes|fuertes|catalogo, start, end, days, min_mag, max_mag, min_depth, max_depth, states, area,
+  provider, file, load)` → `SSN_Sismos/sismos_<…>.gpkg` (EPSG:4326) + CSV + .json + LEEME; estado por referencia del SSN o, si
+  falta, `assign_states` con `contornos_2020.gpkg` del Censo o el Marco nacional (contiene o más cercano ≤250 km); categorizado por
+  `clase_prof` con tamaño `scale_exp(magnitud…)`. `make_quake_map(kind magnitud|profundidad|densidad|estado|tiempo|grafica|perfil,
+  filtros, line, width_km)` (estado: baja el Marco nacional si no hay contornos; tiempo: controlador temporal con fecha_utc;
+  grafica/perfil: matplotlib), `quake_summary`, `list_ssn_downloads`. Rutas `download_data source=ssn` (codes→states, themes→kind,
+  options) y `list_downloads ssn`. Reglas `providers/ssn_rules.py` PRIMERAS en «fuentes» (cadenas descarga + mapas + resumen en una
+  frase; sin datos nuevos y con sismos en el contexto → sólo mapas/resumen; sin periodo = último año M≥4, o fuertes si M≥5.5).
+  Router categoría «sismos». Página SSN en Fuentes de datos (`sources_mexico.PAGES` + `_fields_ssn`, icono propio
+  `resources/sources/ssn.svg`). Pruebas `pruebas/sismos_ml.py` (116). Batería real +6. Plantilla `t_ssn` (course_ssn) para v8;
+  `scenarios.Project.extra_context`. `scripts/tr_curso_35.py`. Probado en su QGIS: recientes 96 en 2 s; Guerrero+Oaxaca 2015-2025
+  M≥4 = 8,658 sismos en 15 s, perfil (la placa de Cocos se ve clara), por estado, gráficas y resumen.
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 

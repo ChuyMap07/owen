@@ -29,6 +29,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/usv_ml.py` | Uso del suelo y vegetación (2.35.0) sin QGIS: series, cartas 1:250 000, campos USV/GRUPO y reglas es/en/pt/fr. | 61/61 (2.35.0) |
 | `python3 pruebas/poblacion_ml.py` | Mapas de población de México (2.39.1): temas, variables del Censo, estados, escalas, tasa de crecimiento, pirámide, cortes divergentes y reglas es/en/pt/fr. | 85/85 (2.39.1) |
 | `python3 pruebas/conabio_ml.py` | CONABIO (2.36.0) sin QGIS ni red: temas, versión más nueva de las ANP, URL del WFS, carpetas y reglas es/en/pt/fr. | 51/51 (2.36.0) |
+| `python3 pruebas/sismos_ml.py` | Sismos del SSN (2.41.0) sin QGIS ni red: CSV del catálogo, RSS, sismos fuertes, EMSC, USGS, fechas/magnitud/profundidad en el texto, Gutenberg-Richter, perfil, rutas generales y reglas es/en/pt/fr. | 116/116 (2.41.0) |
 | `python3 pruebas/actualizar_ml.py` | Aviso «Actualiza el complemento» (2.37.0): versiones, `min_plugin` del catálogo, herramienta nueva vs. error de dedo, agente y traducciones. | 26/26 (2.37.0) |
 | `python3 pruebas/revisor_ml.py` | Revisor cartográfico y modo clase sin QGIS: ΔE2000 y daltonismo, nombres de leyenda, fuentes por carpeta, informe, guía a mano y reglas en es/en/pt/fr. | 92/92 (2.29.0) |
 
