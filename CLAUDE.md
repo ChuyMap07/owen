@@ -307,7 +307,11 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).
-- Modelo publicado: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
+- Modelo publicado: **v7** (16-dic-2026; `owen-1.7b-v7-Q4_K_M.gguf`, release `modelo-v7`, SHA-256 `6e917633…070526`,
+  verificado al bajarlo de GitHub; catálogo 7, PR #8 de owen-modelos unido). Incremental desde el LoRA de v6 (replay 2.0,
+  mín. 12 por plantilla): herramientas 86→89.3 %, argumentos 77.3→82 %; olvido: lo anterior 78→79.7, lo nuevo 76.9→83.5,
+  no bajó ninguna categoría (sólo two_layer, n=1). Drive `owen-entrenamiento-v7` (su `owen-1.7b-v7-lora` = punto de partida de v8).
+- Modelo anterior: **v6** (13-dic-2026; `owen-1.7b-v6-Q4_K_M.gguf`, release `modelo-v6`, SHA-256 `d76ea6d3…d9c443`,
   verificado al descargarlo de GitHub; catálogo v6). Autoexamen v5→v6: herramientas 78.7→90.7 %, argumentos 66.7→78.7 %;
   olvido: lo anterior 69.8→76, lo nuevo 61.1→83.3; sólo bajó course_plugin_option (n=3, 2→1). Carpeta de Drive
   `owen-entrenamiento-v6` (ahí está `owen-1.7b-v6-lora`, el punto de partida de la v7). v5 anterior: `d0d6ef85…aa116`.
@@ -362,6 +366,15 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   `resources/sources/ssn.svg`). Pruebas `pruebas/sismos_ml.py` (116). Batería real +6. Plantilla `t_ssn` (course_ssn) para v8;
   `scenarios.Project.extra_context`. `scripts/tr_curso_35.py`. Probado en su QGIS: recientes 96 en 2 s; Guerrero+Oaxaca 2015-2025
   M≥4 = 8,658 sismos en 15 s, perfil (la placa de Cocos se ve clara), por estado, gráficas y resumen.
+- **2.41.1 catálogo oficial del SSN con captcha** (pedido de Chuy): `ui/ssn_catalog.py` (`SSNCatalogDialog` con QWebEngineView y perfil
+  persistente `owen_ssn` en `<data_dir>/navegador_ssn`; llena el formulario con `ssn.form_script` (fechas, magnitud/profundidad custom,
+  estados con `ABBR_OF`, salida CSV sin disparar su aviso), cambia `window.checkCaptcha` para pulsar Buscar solo; la respuesta trae
+  `var csvPath`, se baja `catalogo/csv/<csvPath>` con `page.download` y `downloadRequested` (también atrapa el botón del SSN) →
+  `SSN_Sismos/catalogo_ssn/SSNMX_catalogo_<ini>_<fin>_owen_<EDOS>_m<M>.csv` + `.owen.json` con los filtros (`meta_covers`:
+  `covering_csv(..., query)` reutiliza sólo si cubre periodo, magnitud, profundidad y estados). `ssn.needs_official`: provider ssn,
+  o auto con M<3/sin magnitud/antes de 2017; si la ventana se cierra → EMSC con nota. `available()` falso sin QtWebEngine u
+  offscreen. Regla `_OFFICIAL` («catálogo oficial/completo», «con captcha») → provider ssn; combo «Fuente» en Fuentes de datos.
+  Probado en su QGIS: la página se llena sola (captcha sin resolver; la descarga final falta probarla con él). `scripts/tr_curso_36.py`.
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 

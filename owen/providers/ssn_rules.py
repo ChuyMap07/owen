@@ -38,6 +38,8 @@ _RECENT = re.compile(r"\b(?:recientes?|ultimos sismos|ultimo sismo|ultimo temblo
 _STRONG = re.compile(r"\b(?:fuertes|grandes sismos|sismos grandes|terremotos historicos|sismos historicos|historicos|"
                      r"desde 1900|historicals?|historical|major|strong|great earthquakes|forts|historiques|"
                      r"mas fuertes|mas grandes|mas importantes|biggest|largest|maiores|plus forts)\b")
+_OFFICIAL = re.compile(r"\bcatalogo (oficial|completo)\b|\b(oficial|official|officiel) (del|of the|du|do) ssn\b|"
+                       r"\bssn (oficial|official|officiel)\b|\bcon (el )?captcha\b|\bdirecto del ssn\b")
 _SUMMARY = re.compile(r"\b(?:resum\w*|summar\w*|estadistic\w*|statistic\w*|analiza\w*|analy[sz]\w*|analis\w*|"
                       r"recomienda\w*|recomendaci\w*|recommend\w*|sugier\w*|suggest\w*|que puedo hacer|que hago|"
                       r"que me recomiendas|interpreta\w*|explica\w*|explain|describe\w*|cuantos|how many|combien|"
@@ -119,6 +121,8 @@ def query_in(text, n, context=None, today=None):
         args["provider"] = "usgs"
     elif re.search(r"\bemsc\b", n):
         args["provider"] = "emsc"
+    elif _OFFICIAL.search(n):
+        args["provider"] = "ssn"
     m = re.search(r"([A-Za-z]:[\\/][^\"'«»]+?\.csv|\S*ssnmx_catalogo\S*\.csv)", text, re.I)
     if m:
         args["file"] = m.group(1).strip()

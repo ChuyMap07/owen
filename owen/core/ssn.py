@@ -481,12 +481,120 @@ def find_local_csvs(folders):
     return [(p, per) for p, per, _t in out]
 
 
-def covering_csv(found, start, end):
-    """El primer CSV cuyo periodo cubre [start, end] (o el más nuevo sin periodo en el nombre)."""
+def covering_csv(found, start, end, query=None):
+    """El primer CSV cuyo periodo cubre [start, end]. Si Owen lo bajó (trae «<csv>.owen.json» con sus filtros) también
+    debe cubrir la magnitud, la profundidad y los estados de `query` (dict de `catalog_query`)."""
     for p, per in found:
         if per and start and end and per[0] <= start and per[1] >= end:
-            return p
+            meta = read_csv_meta(p)
+            if meta is None or query is None or meta_covers(meta, query):
+                return p
     return None
+
+
+# ------------------------------------------------------------------ catálogo oficial con captcha (ventana de Owen)
+SSN_EARLY_FULL = 2017     # antes de esto EMSC trae pocos sismos chicos del SSN: conviene el catálogo oficial
+
+
+def catalog_query(start, end, mn=None, mx=None, dmin=None, dmax=None, cves=None):
+    """Lo que Owen escribe en el formulario del catálogo del SSN (estados con las abreviaturas del SSN)."""
+    return {"start": start, "end": end, "min_mag": mn, "max_mag": mx, "min_depth": dmin, "max_depth": dmax,
+            "states": [ABBR_OF[c] for c in (cves or []) if c in ABBR_OF]}
+
+
+def needs_official(provider, start, mn):
+    """¿Conviene el catálogo oficial (captcha) en vez de EMSC? Sí si se pide el SSN, sismos chicos o años viejos."""
+    if provider == "ssn":
+        return True
+    if provider != "auto":
+        return False
+    return mn is None or mn < 3 or int((start or "1900")[:4]) < SSN_EARLY_FULL
+
+
+def catalog_name(q):
+    """«SSNMX_catalogo_20150101_20251231_owen_GRO_OAX_m4.csv» (las fechas en el nombre las lee csv_period)."""
+    bits = [q["start"].replace("-", ""), q["end"].replace("-", ""), "owen"]
+    bits += q.get("states") or ["MX"]
+    if q.get("min_mag") is not None:
+        bits.append("m%g" % q["min_mag"])
+    return "SSNMX_catalogo_%s.csv" % "_".join(bits)
+
+
+def read_csv_meta(path):
+    import json
+    try:
+        with open(path + ".owen.json", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def write_csv_meta(path, q):
+    import json
+    with open(path + ".owen.json", "w", encoding="utf-8") as fh:
+        json.dump(q, fh, ensure_ascii=False, indent=1)
+
+
+def meta_covers(meta, q):
+    """¿El CSV bajado con los filtros `meta` contiene todo lo que pide `q`?"""
+    def low_ok(have, want):
+        return have is None or (want is not None and want >= have)
+
+    def high_ok(have, want):
+        return have is None or (want is not None and want <= have)
+    if not (low_ok(meta.get("min_mag"), q.get("min_mag")) and high_ok(meta.get("max_mag"), q.get("max_mag"))):
+        return False
+    if not (low_ok(meta.get("min_depth"), q.get("min_depth")) and high_ok(meta.get("max_depth"), q.get("max_depth"))):
+        return False
+    have = set(meta.get("states") or [])
+    want = set(q.get("states") or [])
+    return not have or (bool(want) and want <= have)
+
+
+def form_script(q):
+    """JavaScript que llena el formulario del catálogo del SSN, pide el CSV y, cuando el usuario resuelve el captcha,
+    pulsa «Buscar» solo. Devuelve 'ok' o el motivo por el que no pudo."""
+    import json
+    return """(function(q){
+  if (typeof jQuery === 'undefined' || !document.getElementById('initialDate')) return 'sin formulario';
+  var $ = jQuery;
+  $('#initialDate').val(q.start); $('#finalDate').val(q.end);
+  $('#localTimezone').prop('checked', true);
+  if (q.min_mag !== null || q.max_mag !== null) {
+    $('#customMagnitudeRange').prop('checked', true).trigger('change');
+    $('#initialMagnitude').val(q.min_mag === null ? 0 : q.min_mag);
+    $('#finalMagnitude').val(q.max_mag === null ? 9.9 : q.max_mag);
+  } else { $('#defaultMagnitudeRange').prop('checked', true).trigger('change'); }
+  if (q.min_depth !== null || q.max_depth !== null) {
+    $('#customDepthRange').prop('checked', true).trigger('change');
+    $('#depthIniInput').val(q.min_depth === null ? 0 : q.min_depth);
+    $('#depthFinInput').val(q.max_depth === null ? 400 : q.max_depth);
+  } else { $('#defaultDepthRange').prop('checked', true).trigger('change'); }
+  $('#statesFilter').prop('checked', true).trigger('change');
+  var s = document.getElementById('states');
+  for (var i = 0; i < s.options.length; i++) {
+    var o = s.options[i];
+    o.selected = q.states.length ? q.states.indexOf(o.value) >= 0 : o.value === 'TODOS';
+  }
+  if (s.sumo) { try { s.sumo.reload(); } catch (e) {} }
+  $('#listOutput').prop('checked', false); $('#mapOutput').prop('checked', false);
+  $('#csvOutput').prop('checked', true);
+  $('.output-label-csv').css('color', '#000'); $('.output-icon-csv').css('opacity', '1');
+  setTimeout(function () { try { $('.modal').modal('hide'); } catch (e) {} }, 400);
+  if (!window.__owenHooked) {
+    window.__owenHooked = true;
+    var orig = window.checkCaptcha;
+    window.checkCaptcha = function () {
+      if (orig) { try { orig(); } catch (e) {} }
+      setTimeout(function () {
+        var b = document.getElementById('inputType'); b.disabled = false; b.click();
+      }, 500);
+    };
+  }
+  var c = document.querySelector('.g-recaptcha');
+  if (c) c.scrollIntoView({block: 'center'});
+  return 'ok';
+})(%s)""" % json.dumps(q)
 
 
 # ------------------------------------------------------------------ fechas, magnitudes y profundidad en el texto
