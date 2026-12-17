@@ -1,8 +1,9 @@
 """Fuente de datos: sismos del Servicio Sismológico Nacional (SSN, UNAM), bajados cuando se piden.
 
 - download_ssn_quakes(kind, start, end, days, min_mag, max_mag, min_depth, max_depth, states, area, provider, file,
-  load): recientes, sismos fuertes desde 1900 o el catálogo de un periodo (CSV del SSN si el usuario lo bajó; si no,
-  las localizaciones del SSN publicadas en EMSC; USGS si se pide). GPKG de puntos + CSV + LEEME en
+  load): recientes, sismos fuertes desde 1900 o el catálogo de un periodo (CSV del SSN ya bajado; si hacen falta
+  sismos chicos, años viejos o provider=ssn, Owen abre el catálogo oficial en una ventana ya llenada y el usuario sólo
+  resuelve el captcha (`ui/ssn_catalog.py`); si no, las localizaciones del SSN publicadas en EMSC; USGS si se pide). GPKG de puntos + CSV + LEEME en
   `<descargas>/SSN_Sismos/`, con estilo de magnitud y profundidad.
 - make_quake_map(layer, kind, …): magnitud, profundidad, densidad, estado (coropletas con los contornos del Marco),
   tiempo (por año + controlador temporal), grafica (por año y Gutenberg-Richter) y perfil (profundidad vs distancia).
@@ -397,8 +398,9 @@ def register(qtools):
     @reg.tool("download_ssn_quakes",
               "Descarga sismos de México del Servicio Sismológico Nacional (SSN, UNAM) y los carga como puntos "
               "(magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes "
-              "desde 1900), catalogo (un periodo: start/end; usa el CSV del catálogo del SSN si el usuario lo bajó, "
-              "si no las localizaciones del SSN publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, "
+              "desde 1900), catalogo (un periodo: start/end; con sismos chicos, años viejos o provider=ssn abre el "
+              "catálogo oficial del SSN y el usuario sólo resuelve el captcha; si no, las localizaciones del SSN "
+              "publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, "
               "max_mag, min_depth, max_depth (km), states (estados) o area (capa). Guarda GPKG, CSV y LEEME en "
               "«SSN_Sismos».",
               [Param("kind", "string", "recientes, fuertes o catalogo", required=False, default="catalogo",
@@ -413,7 +415,7 @@ def register(qtools):
                Param("states", "array", "estados por nombre, clave o abreviatura del SSN; vacío = todo México",
                      required=False),
                Param("area", "string", "capa del área (sus entidades seleccionadas o todas)", required=False),
-               Param("provider", "string", "auto, ssn (sólo el CSV del SSN), emsc o usgs", required=False,
+               Param("provider", "string", "auto, ssn (catálogo oficial, con captcha), emsc o usgs", required=False,
                      default="auto", enum=["auto", "ssn", "emsc", "usgs"]),
                Param("file", "string", "ruta de un CSV del catálogo del SSN", required=False),
                Param("load", "boolean", "cargarlos al mapa", required=False, default=True)],
@@ -490,14 +492,18 @@ def register(qtools):
         else:
             csv_path = file
             if not csv_path and provider in ("auto", "ssn"):
+                query = ssn.catalog_query(start, end, mn, mx, dmin, dmax, cves)
                 found = ssn.find_local_csvs(_local_folders(root))
-                csv_path = ssn.covering_csv(found, start, end)
-                if not csv_path and provider == "ssn":
-                    if found:
-                        csv_path = found[0][0]
-                        notes.append("Usé el CSV del SSN más reciente que encontré; revisa que cubra el periodo.")
-                    else:
+                csv_path = ssn.covering_csv(found, start, end, query)
+                if not csv_path and ssn.needs_official(provider, start, mn):
+                    csv_path = _official_csv(root, query)
+                    if csv_path:
+                        notes.append("Bajé el catálogo oficial del SSN (resolviste el captcha): %s." % csv_path)
+                    elif provider == "ssn":
                         return _ask_for_csv(root, start, end)
+                    else:
+                        notes.append("No se bajó el catálogo oficial del SSN (ventana cerrada o sin respuesta): usé "
+                                     "las localizaciones del SSN publicadas en EMSC.")
             if csv_path:
                 if not os.path.exists(csv_path):
                     raise ToolError("No encuentro el archivo %s." % csv_path)
@@ -580,6 +586,19 @@ def register(qtools):
         lines.append("Fuente: " + "; ".join(x.rstrip(".") for x in sources) + ". " + ssn.CREDIT)
         return {"message": "\n".join(lines), "layers": ids, "files": [out], "count": len(recs),
                 "seconds": round(time.time() - t0, 1)}
+
+    def _official_csv(root, query):
+        """Ventana con la página del SSN ya llenada: el usuario sólo resuelve el captcha. Ruta del CSV o None."""
+        from . import background
+        from ..core import ssn
+        try:
+            from ..ui import ssn_catalog
+        except Exception:  # noqa: BLE001 - sin interfaz (pruebas) o sin QtWebEngine
+            return None
+        if not ssn_catalog.available():
+            return None
+        background._notify(8, "Te abro el catálogo del SSN: sólo resuelve el captcha…")
+        return ssn_catalog.fetch_catalog(query, os.path.join(root, ssn.FOLDER, ssn.CSV_FOLDER))
 
     def _ask_for_csv(root, start, end):
         from ..core import ssn

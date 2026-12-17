@@ -118,6 +118,33 @@ with tempfile.TemporaryDirectory() as tmp:
     check("csv locales", len(found), 1)
     check("cubre", bool(S.covering_csv(found, "2015-01-01", "2016-01-01")), True)
     check("no cubre", S.covering_csv(found, "2005-01-01", "2016-01-01"), None)
+    # catálogo oficial bajado por la ventana (2.41.1): el .owen.json guarda sus filtros
+    q = S.catalog_query("2015-01-01", "2020-12-31", 4, None, None, None, ["12", "20"])
+    check("query estados", q["states"], ["GRO", "OAX"])
+    name = S.catalog_name(q)
+    check("nombre", name, "SSNMX_catalogo_20150101_20201231_owen_GRO_OAX_m4.csv")
+    check("periodo del nombre", S.csv_period(name), ("2015-01-01", "2020-12-31"))
+    p2 = os.path.join(tmp, name)
+    open(p2, "w").write(CSV)
+    S.write_csv_meta(p2, q)
+    os.utime(p2, (2e9, 2e9))
+    found = S.find_local_csvs([tmp])
+    sub = S.catalog_query("2016-01-01", "2017-01-01", 4.5, None, None, None, ["20"])
+    check("cubre subconjunto", S.covering_csv(found, "2016-01-01", "2017-01-01", sub), p2)
+    small = S.catalog_query("2016-01-01", "2017-01-01", 3, None, None, None, ["20"])
+    check("magnitud más chica no", S.covering_csv(found, "2016-01-01", "2017-01-01", small),
+          os.path.join(tmp, "SSNMX_catalogo_20100101_20201231.csv"))
+    other = S.catalog_query("2016-01-01", "2017-01-01", 5, None, None, None, ["07"])
+    check("otro estado no", S.meta_covers(q, other), False)
+    check("todo México no", S.meta_covers(q, S.catalog_query("2016-01-01", "2017-01-01", 5)), False)
+check("oficial: sismos chicos", S.needs_official("auto", "2020-01-01", None), True)
+check("oficial: M2", S.needs_official("auto", "2020-01-01", 2), True)
+check("oficial: años viejos", S.needs_official("auto", "2005-01-01", 4), True)
+check("oficial: EMSC basta", S.needs_official("auto", "2020-01-01", 4), False)
+check("oficial: pedido", S.needs_official("ssn", "2020-01-01", 5), True)
+check("oficial: emsc", S.needs_official("emsc", "1990-01-01", None), False)
+js = S.form_script(q)
+check("script", ('"GRO"' in js, "#csvOutput" in js, "checkCaptcha" in js, "inputType" in js), (True,) * 4)
 
 # --- texto
 T = dt.date(2026, 12, 17)
@@ -224,6 +251,9 @@ RULES = [
     ("sismos del USGS de Colima en 2022", [("download_ssn_quakes", {"start": "2022-01-01", "end": "2022-12-31",
                                                                      "states": ["Colima"], "provider": "usgs"})]),
     ("¿qué sismos tengo descargados?", [("list_ssn_downloads", {})]),
+    ("baja del catálogo oficial del SSN los sismos de Colima de 2020",
+     [("download_ssn_quakes", {"start": "2020-01-01", "end": "2020-12-31", "states": ["Colima"],
+                               "provider": "ssn"})]),
     ("download earthquakes in Jalisco since 2015 magnitude greater than 5",
      [("download_ssn_quakes", {"start": "2015-01-01", "end": TODAY.isoformat(), "min_mag": 5.0,
                                "states": ["Jalisco"]})]),
