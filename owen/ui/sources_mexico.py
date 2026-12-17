@@ -46,14 +46,17 @@ ABOUT = {
     "usv": "La serie más reciente de INEGI (hoy la Serie VIII). La primera vez se baja la capa nacional (600 MB, "
            "una sola vez); después cada recorte tarda segundos. Llega coloreada por clase.",
     "ssn": "Sismos con fecha, magnitud, profundidad y estado, como puntos (tamaño = magnitud, color = profundidad). "
-           "Los recientes y los fuertes (desde 1900) vienen del SSN; un periodo se pide a EMSC, donde el SSN publica "
-           "sus localizaciones (M≥3). Para los sismos chicos baja el CSV del catálogo del SSN (pide un captcha) y "
-           "déjalo en la carpeta SSN_Sismos: Owen lo usa solo.",
+           "Los recientes y los fuertes (desde 1900) vienen del SSN. Para un periodo con sismos chicos o años viejos "
+           "Owen abre el catálogo oficial del SSN ya llenado: tú sólo resuelves el captcha y él sigue solo. Si no, "
+           "lo pide a EMSC, donde el SSN publica sus localizaciones (M≥3).",
     "conabio": "Sólo lo que cae en la zona, como GeoPackage en EPSG:6372, coloreado. Las ANP federales son la "
                "versión más reciente de la CONANP.",
 }
 SSN_KINDS = [("catalogo", "Sismos de un periodo"), ("recientes", "Sismos de los últimos 7 días"),
              ("fuertes", "Sismos fuertes desde 1900")]
+SSN_PROVIDERS = [("auto", "Automático (catálogo oficial si hacen falta sismos chicos o años viejos)"),
+                 ("ssn", "Catálogo oficial del SSN (tú resuelves el captcha)"),
+                 ("emsc", "EMSC (sin captcha, M≥3)"), ("usgs", "USGS")]
 SSN_MAPS = [("", "Sólo el mapa por magnitud"), ("densidad", "Mapa de densidad"), ("estado", "Mapa por estado"),
             ("tiempo", "Mapa por año"), ("perfil", "Perfil de profundidad"), ("grafica", "Gráficas por año y "
                                                                                      "Gutenberg-Richter")]
@@ -250,6 +253,13 @@ class MexicoPages:
         w["mag"].setMaximumWidth(60)
         r2.addWidget(w["mag"])
         cl.addLayout(r2)
+        rp = QHBoxLayout()
+        rp.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Fuente"))))
+        w["provider"] = QComboBox()
+        for value, label in SSN_PROVIDERS:
+            w["provider"].addItem(tr(label), value)
+        rp.addWidget(w["provider"], 1)
+        cl.addLayout(rp)
         self._zone(cl, w, "Estados (vacío = todo México), p. ej. Guerrero, Oaxaca")
         r3 = QHBoxLayout()
         r3.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Además"))))
@@ -281,6 +291,8 @@ class MexicoPages:
             return "download_census", args
         if key == "ssn":
             args = {"kind": w["kind"].currentData(), "load": True}
+            if w["provider"].currentData() != "auto":
+                args["provider"] = w["provider"].currentData()
             if w["start"].text().strip():
                 args["start"] = w["start"].text().strip()
             if w["end"].text().strip():
