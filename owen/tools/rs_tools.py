@@ -68,6 +68,9 @@ def register(qtools):
             qtools._push_undo("capa '%s'" % lyr.name(), lambda: QgsProject.instance().removeMapLayer(lid))
         return lyr
 
+    from . import terrain_profile_tools
+    terrain_profile_tools.register(qtools, _add)
+
     def _raster(ref):
         lyr = qtools.resolve_layer(ref)
         if not isinstance(lyr, QgsRasterLayer):

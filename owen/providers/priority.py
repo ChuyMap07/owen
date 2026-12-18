@@ -23,6 +23,7 @@ LEVELS = {
     "general": [
         ("concepto", "rules:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("renombrar", "rules:_rename_rule", "renombra la capa X a Y"),
+        ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
