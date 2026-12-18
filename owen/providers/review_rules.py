@@ -47,6 +47,8 @@ def review_intent(text, n, context=None):
     review = bool(_REVIEW_RX.search(n)) or (cvd and (bool(re.search(r"\b%s\b" % _MAP, n)) or bool(_COLORS.search(n))))
     if not (fix or add or review):
         return None
+    if review and not fix and re.search(r"\b(?:y|and|e|et)\s+(?:luego\s+|despues\s+)?%s\b" % _FIX, n):
+        fix = True             # «revisa el mapa y corrige lo que esté mal»
     if add:
         scope = "layout" if _LAYOUT_ONLY.search(n) or not re.search(r"\b(?:colou?res|colors|cores|couleurs|"
                                                                    r"etiquetas|labels|rotulos|etiquettes)\b", n) \

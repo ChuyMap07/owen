@@ -274,7 +274,7 @@ def show_stations(qtools=None, situacion=None, estado=None, zoom=False):
             qtools._push_undo("estaciones del SMN", lambda: QgsProject.instance().removeMapLayer(lid))
     else:
         node = QgsProject.instance().layerTreeRoot().findLayer(lyr.id())
-        if node:
+        if node is not None:
             node.setItemVisibilityChecked(True)
     lyr.setSubsetString(subset)
     name = smn.LAYER_NAME + ((" — %s" % st.title()) if st else "") + (
@@ -310,6 +310,23 @@ def _attrs(f):
         v = f[name]
         d[name] = None if v is None or str(v) == "NULL" else v
     return d
+
+
+def _chart_area_layer(code, margin_km=0.0):
+    """Capa en memoria (EPSG:6372) con el rectángulo de una carta 1:50 000 de INEGI, agrandado margin_km."""
+    from qgis.core import QgsCoordinateReferenceSystem, QgsFeature, QgsGeometry, QgsRectangle, QgsVectorLayer
+    from ..core import cem
+    box = cem.chart_bbox(code)
+    if not box:
+        raise ToolError("No encontré la carta %s en el índice 1:50 000 de INEGI." % code)
+    m = margin_km * 1000.0
+    lyr = QgsVectorLayer("Polygon?crs=EPSG:6372", "Carta %s" % code, "memory")
+    lyr.setCrs(QgsCoordinateReferenceSystem("EPSG:6372"))
+    f = QgsFeature()
+    f.setGeometry(QgsGeometry.fromRect(QgsRectangle(box[0] - m, box[1] - m, box[2] + m, box[3] + m)))
+    lyr.dataProvider().addFeatures([f])
+    lyr.updateExtents()
+    return lyr
 
 
 def stations_in_area(area_layer, catalog, situacion=None):
@@ -505,24 +522,38 @@ def register(qtools):
     @reg.tool("smn_stations_for_area",
               "Qué estaciones climatológicas del SMN caen en un polígono (sus entidades seleccionadas o todas): "
               "cuántas operan y sus claves. Sólo informa, no descarga.",
-              [Param("area", "string", "capa de polígonos"),
-               Param("situacion", "string", "sólo «operando» o «suspendida»", required=False)],
+              [Param("area", "string", "capa de polígonos o clave de una carta 1:50 000 de INEGI (F14B24)"),
+               Param("situacion", "string", "sólo «operando» o «suspendida»", required=False),
+               Param("margin_km", "number", "buscar también hasta esta distancia alrededor de la carta",
+                     required=False, default=0)],
               risk="read", aliases={"layer": "area", "capa": "area", "poligono": "area", "polygon": "area",
-                                    "status": "situacion"})
-    def smn_stations_for_area(area, situacion=None):
-        from ..core import settings, smn
+                                    "status": "situacion", "carta": "area", "code": "area", "margen": "margin_km",
+                                    "buffer": "margin_km"})
+    def smn_stations_for_area(area, situacion=None, margin_km=0):
+        from qgis.core import QgsProject
+        from ..core import inegi, settings, smn
         from . import background
         root = _root()
         catalog = ensure_catalog(root, notify=background._notify, cancelled=background.cancel_requested)
-        lyr = qtools.resolve_layer(area, vector=True)
+        code = inegi.valid_code(str(area or "").strip())
+        if code and not QgsProject.instance().mapLayersByName(str(area)):
+            lyr = _chart_area_layer(code, float(margin_km or 0))
+            label = "la carta %s" % code + (" y %g km alrededor" % float(margin_km) if margin_km else "")
+        else:
+            lyr = qtools.resolve_layer(area, vector=True)
+            label = "«%s»" % lyr.name()
         sts = stations_in_area(lyr, catalog, situacion)
+        if not sts and code and not margin_km:
+            lyr = _chart_area_layer(code, 15.0)
+            sts = stations_in_area(lyr, catalog, situacion)
+            label = "la carta %s y 15 km alrededor (dentro de la carta no hay ninguna)" % code
         if not sts:
-            raise ToolError("Ninguna estación del SMN cae en «%s»." % lyr.name())
+            raise ToolError("Ninguna estación del SMN cae en %s." % label)
         ope = [s["CLAVE"] for s in sts if s.get("SITUACION") == "OPERANDO"]
         have = set(smn.downloaded_stations(settings.download_dir()))
         codes = [s["CLAVE"] for s in sts]
         shown = ", ".join(codes[:40]) + (" …" if len(codes) > 40 else "")
-        msg = "En «%s» caen %d estación(es) del SMN (%d operando): %s." % (lyr.name(), len(sts), len(ope), shown)
+        msg = "En %s caen %d estación(es) del SMN (%d operando): %s." % (label, len(sts), len(ope), shown)
         done = [c for c in codes if c in have]
         if done:
             msg += " Con datos descargados: %s." % ", ".join(done)

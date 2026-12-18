@@ -71,6 +71,8 @@ def marco_intent(text, n, context=None):
     if re.search(r"\b(?:complemento|plugin|extension|extensao)\b", n):
         return None          # «carga los municipios con el complemento Índices INEGI»: opción de ese complemento
     levels = marco.levels_in(n)
+    if not levels and re.search(r"\bmarco geoestadistico\b", n):
+        levels = ["estados", "municipios"]      # «descarga el marco geoestadístico de Nuevo León»
     if not levels:
         return None
     if _LIST.search(n) and not marco.states_in(n):
@@ -82,6 +84,11 @@ def marco_intent(text, n, context=None):
     bare = bool(cves) and bool(re.match(r"^\W*(?:los|las|el|la|the|os|as|les)?\s*(?:estados?|municipios?|"
                                         r"localidades|ageb|manzanas|municipalit\w*|communes|municipes)\b", n)) \
         and not _named_layer(text, context)
+    if not bare and (cves or _MX.search(n)) and not _named_layer(text, context) and re.match(
+            r"^\W*(?:carga\w*|agrega\w*|anade\w*|abre|abreme|pon|ponme|muestra\w*|mete\w*|load|add|show|"
+            r"carrega\w*|charge\w*|ajoute\w*)\s+(?:(?:los|las|el|la|the|os|as|les)\s+)?(?:estados?|municipios?|"
+            r"localidades|ageb|manzanas|entidades|limites?|division|states|municipalit\w*|communes|municipes)\b", n):
+        bare = True                             # «carga los estados de México»: el Marco (no una capa del proyecto)
     if not (_DOWN.search(n) or bare) or _OTHER.search(n):
         return None
     national = bool(re.search(r"\b(?:de|of|do|du) (?:la republica|todo el pais|mexico|el pais|the country|"

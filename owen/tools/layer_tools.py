@@ -379,7 +379,9 @@ def register(qtools):
                Param("only_selected", "boolean", "sólo las entidades seleccionadas", required=False, default=False),
                Param("overwrite", "boolean", "sobrescribir si existe", required=False, default=False),
                Param("add_to_project", "boolean", "cargar el archivo guardado", required=False, default=True)],
-              risk=RISK_EDIT)
+              risk=RISK_EDIT, aliases={"selected": "only_selected", "selection": "only_selected",
+                                       "seleccion": "only_selected", "output": "path", "file": "path",
+                                       "formato": "format", "ruta": "path"})
     def export_layer(layer, format="gpkg", path=None, only_selected=False, overwrite=False, add_to_project=True):
         import re
         from qgis.core import QgsCoordinateTransformContext, QgsVectorFileWriter

@@ -43,7 +43,9 @@ def register(qtools):
         if group:
             project().addMapLayer(lyr, False)
             root = project().layerTreeRoot()
-            g = root.findGroup(group) or root.insertGroup(0, group)
+            g = root.findGroup(group)
+            if g is None:
+                g = root.insertGroup(0, group)
             g.addLayer(lyr)
         else:
             project().addMapLayer(lyr)

@@ -257,6 +257,11 @@ _VIEW = re.compile(r"\b(?:a la vista|la vista actual|en la vista|lo que se ve|qu
                    r"al encuadre|a la extension actual|al area visible|a lo visible)\b")
 
 
+_TERRAIN_ALGS = ("native:slope", "native:hillshade", "gdal:contour", "native:aspect", "gdal:slope", "gdal:hillshade",
+                 "gdal:aspect", "native:ruggednessindex")
+_DERIVED = re.compile(r"\b(?:pendientes?|sombreado|hillshade|slope|aspecto|orientacion|curvas|rugosidad)\b")
+
+
 def _knowledge_intent(text, n, context):
     """Geoprocesos del diccionario (core/gis_knowledge) con las capas resueltas por contexto."""
     from ..core import gis_knowledge as gk
@@ -270,6 +275,15 @@ def _knowledge_intent(text, n, context):
     if re.match(r"(?:etiquet|rotul|simboliz|estiliz|filtr|ocult|renombr|elimin|borr|quit|exporta|zoom|acerc|"
                 r"selecciona|pinta|colorea)\w*\b", n):
         return None     # «etiqueta las curvas de nivel…» actúa sobre una capa, no crea curvas nuevas
+    if re.match(r"(?:pon\w*|agrega\w*|anade\w*|muestra\w*|activa\w*)\s+(?:\w+\s+){0,2}(?:etiquetas?|rotulos?|"
+                r"nombres?)\b|(?:cuant[oa]s?|que tantos?|numero de)\b", n):
+        return None     # «ponle etiquetas a las curvas…», «¿cuántas curvas de nivel hay?»: es sobre una capa
+    alg0 = hit[0]
+    if alg0 == "gdal:contour" and context and not re.search(
+            r"\b(?:genera\w*|crea\w*|haz|hazme|haga|hacer|calcula\w*|saca\w*|obten\w*|extrae\w*|traza\w*|"
+            r"dibuja\w*|deriva\w*|construye\w*|cada \d+|a partir|del (?:mde|dem|cem|raster)|intervalo)\b", n) and \
+            any(l["kind"] != "raster" and "curva" in normalize(l["name"]) for l in gk.context_layers(context)):
+        return None     # «pinta las curvas de nivel…» con una capa de curvas cargada: es esa capa
     if re.search(r"\b(?:mapa base|mapas base|basemap|mapa de fondo)\b", n):
         return None     # «mapa base de relieve sombreado de Esri» no es un sombreado del MDE
     alg, label, kind, num, roles = hit
@@ -329,7 +343,16 @@ def _knowledge_intent(text, n, context):
     elif kind == "raster":
         rasters = [l for l in layers if l["kind"] == "raster"]
         named = [l for l in gk.mentioned_layers(n, rasters)]
+        if alg in _TERRAIN_ALGS:
+            # «calcula la pendiente» no es «la capa Pendiente de MDE…»: un producto derivado sólo cuenta si se
+            # nombra completo
+            named = [l for l in named if not _DERIVED.search(normalize(l["name"])) or normalize(l["name"]) in n]
         pick = named[0] if named else (rasters[0] if len(rasters) == 1 else None)
+        if pick is None and alg in _TERRAIN_ALGS:
+            # varios ráster pero uno solo es el MDE (los demás son su pendiente, sombreado…)
+            dems = [l for l in rasters if re.search(r"\b(?:mde|dem|cem|mdt|dtm|srtm|elevaci\w*|altitud\w*|alos)\b",
+                                                      normalize(l["name"])) and not _DERIVED.search(normalize(l["name"]))]
+            pick = dems[0] if len(dems) == 1 else None
         if pick is None:
             return ("ask_info", {"message": "¿Sobre qué ráster (DEM) lo calculo?" if rasters else
                                  "No hay ninguna capa ráster (DEM) en el proyecto; carga una primero."})
@@ -343,6 +366,19 @@ def _knowledge_intent(text, n, context):
             return ("ask_info", {"message": "Para «%s» necesito un dato: %s" % (label, question)})
         params[pname] = value
     params.update(_geo_options(alg, n))
+    k = re.search(r"\b(?:en|con)\s+(\d{1,2}|tres|cuatro|cinco|seis|siete)\s+(?:clases|rangos|categorias|intervalos)\b", n)
+    if alg == "native:slope" and k and context:
+        # «mapa de pendientes en 5 clases»: la pendiente y luego reclasificarla
+        kk = {"tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7}.get(k.group(1)) or int(k.group(1))
+        dem = next((l for l in layers if l["id"] == params["INPUT"]), None)
+        if dem is not None:
+            unit = "porcentaje" if params.get("AS_PERCENT") or re.search(r"\b(?:porcentaje|por ciento|%)", n) \
+                else "grados"
+            return ("plan", {"message": "Calculo la pendiente de «%s» en %s y la reclasifico en %d clases." % (
+                dem["name"], unit, kk), "steps": [
+                {"tool": "slope", "args": {"dem": dem["id"], "unit": unit}},
+                {"tool": "reclassify_raster", "args": {"layer": "Pendiente de %s" % dem["name"],
+                                                       "breaks": "%d clases" % kk}}]})
     return ("geoproc", {"algorithm": alg, "label": label, "params": params})
 
 

@@ -50,6 +50,9 @@ _MOVE_BOTTOM = re.compile(r"\b(?:hasta abajo|al fondo|abajo de tod[oa]s?|debajo 
                           r"por debajo de tod[oa]s?|ultimo lugar)\b")
 _MOVE_ABOVE = re.compile(r"\b(?:encima de|arriba de|por encima de|sobre)\b")
 _MOVE_BELOW = re.compile(r"\b(?:debajo de|abajo de|por debajo de|detras de)\b")
+_MAKE_SHADE = re.compile(r"^(?:haz|hazme|genera\w*|crea\w*|calcula\w*|saca\w*)\s+(?:un|el)\s+(?:relieve\s+)?sombreado"
+                         r"(?:\s+del?\s+(?P<dem>.+?))?\s+y\s+(?:ponlo|ponla|colocalo|metelo|dejalo|mandalo|pasalo)\s+"
+                         r"(?P<pos>debajo|abajo|encima|arriba)\s+de\s+(?P<ref>.+)$")
 _COORDS = re.compile(r"(?<![\d.])(?P<a>-?\d{1,3}\.\d+)\s*[°]?\s*(?:,|;|\s)\s*(?P<b>-?\d{1,3}\.\d+)(?![\d.])")
 _GO = re.compile(r"\b(?:ve|ir|vamos|llevame|zoom|centra\w*|acerca\w*|ubica\w*|coordenadas?|lat|latitud|posicion|punto)\b")
 _SCALE = re.compile(r"\b(?:escala\s+)?1\s*:\s*(?P<s>\d[\d,. ]*\d)\b")
@@ -303,6 +306,9 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
             return _plan("Duplico la capa '%s'." % named[0]["name"], "duplicate_layer", {"layer": named[0]["id"]})
         if _ACTIVE.search(n):
             return _plan("Duplico la capa activa.", "duplicate_layer", {"layer": "capa activa"})
+    made = _make_and_place(n, layers) if not designer else None
+    if made:
+        return made
     if _MOVE_VERB.search(n) and not designer and not re.search(r"\b(?:etiquetas?|layout|leyenda|titulo|norte)\b", n):
         named = gk.mentioned_layers(n, layers)
         if named:
@@ -319,6 +325,9 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
                              {"layer": named[0]["id"], "position": pos, "reference": named[1]["id"]})
 
     # ---- simbología temática
+    theme = _thematic(n, context, layers) if not designer else None
+    if theme:
+        return theme
     if _HEATMAP.search(n) and not re.search(r"\b(?:raster|interpol\w*|kernel|capa nueva)\b", n):
         lyr = _one_layer(n, context, layers, kinds=("point",))
         if lyr:
@@ -523,3 +532,72 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
         if what_text and len(what_text.split()) <= 6 and not selected:
             return "measure_place", {"what": what_text}
     return None
+
+
+def _make_and_place(n, layers):
+    """«haz un sombreado y ponlo debajo de las curvas»: sombreado del MDE y luego moverlo junto a esa capa."""
+    m = _MAKE_SHADE.match(n.strip(" .?!"))
+    if not m:
+        return None
+    rasters = [l for l in layers if l["kind"] == "raster"]
+    named = gk.mentioned_layers(m.group("dem") or "", rasters) if m.group("dem") else []
+    dems = named or [l for l in rasters if re.search(r"\b(?:mde|dem|cem|mdt|srtm|elevaci\w*|altitud\w*)\b",
+                                                     normalize(l["name"])) and not re.search(
+        r"\b(?:pendientes?|sombreado|hillshade|curvas)\b", normalize(l["name"]))]
+    if len(dems) != 1:
+        return None
+    dem = dems[0]
+    out = "Sombreado de %s" % dem["name"]
+    if any(normalize(l["name"]) == normalize(out) for l in layers):
+        return None                       # ya hay uno con ese nombre: moverlo sería ambiguo
+    vectors = [l for l in layers if l["kind"] != "raster"]
+    refs = gk.mentioned_layers(m.group("ref"), vectors)
+    if not refs:
+        return None
+    pos = "debajo" if m.group("pos") in ("debajo", "abajo") else "encima"
+    return "plan", {"message": "Hago el relieve sombreado de «%s» y lo pongo %s de «%s»." % (dem["name"], pos,
+                                                                                         refs[0]["name"]),
+                    "steps": [{"tool": "hillshade", "args": {"dem": dem["id"], "multidirectional": True}},
+                              {"tool": "move_layer", "args": {"layer": out, "position": pos,
+                                                              "reference": refs[0]["id"]}}]}
+
+
+_THEME = re.compile(r"^(?:por favor\s+)?(?:pinta\w*|colorea\w*|simboliza\w*|clasifica\w*|representa\w*|"
+                    r"haz(?:me)? un mapa (?:tematico |coropletico )?de|muestra\w*)\s+(?P<layer>.+?)\s+(?:con (?:una |un )?"
+                    r"(?:rampa|degradado|gama|escala|gradiente)(?: de colou?res?)?\s+)?(?:por|segun|de acuerdo (?:a|con)|"
+                    r"en funcion de|con base en)\s+(?:el |la |su |sus |los |las )?(?:campo |columna )?(?P<field>[\w ]+?)"
+                    r"(?:\s+(?:en|con)\s+(?P<classes>\d+|tres|cuatro|cinco|seis|siete)\s+(?:clases|rangos|intervalos|"
+                    r"categorias|colou?res))?\s*[.?!]*$")
+_NUMWORD = {"tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7}
+
+
+def _thematic(n, context, layers):
+    """«pinta las curvas de nivel con una rampa de colores según la altura», «pinta los municipios por población con
+    5 clases»: graduado si el campo es numérico, categorizado si es texto."""
+    m = _THEME.match(n.strip())
+    if not m or re.search(r"\b(?:paletas?|wada|sanzo|combinacion|mapa de calor|calor|proporcional\w*)\b", n):
+        return None
+    pool = [l for l in layers if l["kind"] != "raster"]
+    named = [l for l in gk.mentioned_layers(m.group("layer"), pool)]
+    if not named:
+        return None
+    lyr = named[0]
+    fields = gk.context_fields(context).get(lyr["id"], [])
+    phrase = m.group("field").strip()
+    field = gk.field_for(fields, phrase) or gk.concept_field(fields, phrase)
+    if not field:
+        return None
+    ftype = dict(fields).get(field, "")
+    numeric = gk.is_numeric_type(ftype)
+    classes = m.group("classes")
+    if classes:
+        classes = int(_NUMWORD.get(classes, classes))
+    if numeric and not re.search(r"\b(?:tipo|categoria|clase)\b", phrase):
+        args = {"layer": lyr["id"], "field": field}
+        if classes:
+            args["classes"] = classes
+        return _plan("Simbología graduada de '%s' por %s%s." % (lyr["name"], field,
+                                                                " en %d clases" % classes if classes else ""),
+                     "set_graduated_style", args)
+    return _plan("Simbología categorizada de '%s' por %s." % (lyr["name"], field), "set_categorized_style",
+                 {"layer": lyr["id"], "field": field})

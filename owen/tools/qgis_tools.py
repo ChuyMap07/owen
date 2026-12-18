@@ -56,7 +56,7 @@ def _rank_layers(layers, request, active, root):
         i, layer = item
         named = bool(phrases) and any(layer_score(ph, layer.name()) >= 0.85 for ph in phrases)
         node = root.findLayer(layer.id())
-        visible = bool(node and node.isVisible())
+        visible = bool(node is not None and node.isVisible())
         return (0 if named else 1 if layer is active else 2 if visible else 3, i)
     return [l for _, l in sorted(enumerate(layers), key=rank)]
 
@@ -266,7 +266,7 @@ class QgisTools:
             layers = _rank_layers(layers, request, active, root)
         for layer in layers[:max_layers]:
             node = root.findLayer(layer.id())
-            vis = "visible" if node and node.isVisible() else "oculta"
+            vis = "visible" if node is not None and node.isVisible() else "oculta"
             desc = "- %s [id=%s] %s, SRC %s, %s" % (layer.name(), layer.id(), _layer_type(layer),
                                                    layer.crs().authid() or "?", vis)
             if _is_vector(layer):
@@ -354,7 +354,7 @@ class QgisTools:
             for l in self.project.mapLayers().values():
                 node = root.findLayer(l.id())
                 item = {"name": l.name(), "id": l.id(), "type": _layer_type(l),
-                        "crs": l.crs().authid(), "visible": bool(node and node.isVisible()),
+                        "crs": l.crs().authid(), "visible": bool(node is not None and node.isVisible()),
                         "source_provider": l.providerType()}
                 if _is_vector(l):
                     item["features"] = l.featureCount()

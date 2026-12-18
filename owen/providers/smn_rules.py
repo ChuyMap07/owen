@@ -11,13 +11,15 @@
 
 import re
 
+from ..core import inegi
+
 from ..core import smn
 
 STATIONS = re.compile(r"\b(?:estacion(?:es)?|stations?|estac(?:ao|oes)|smn|conagua|meteorologic\w*|climatologic\w*|"
                       r"climatologiques?|meteo)\b")
 _STRONG = re.compile(r"\b(?:smn|conagua|climatologic\w*|climatologiques?|meteorologic\w*|weather stations?|"
                      r"stations? meteo\w*|climate stations?)\b")
-_SHOW = re.compile(r"\b(?:muestra\w*|ensena\w*|carga\w*|agrega\w*|anade\w*|pon|ponme|abre|ver|veo|quiero ver|"
+_SHOW = re.compile(r"\b(?:muestra\w*|busca\w*|buscame|localiza\w*|ubica\w*|encuentra\w*|ensena\w*|carga\w*|agrega\w*|anade\w*|pon|ponme|abre|ver|veo|quiero ver|"
                    r"show|load|add|open|display|see|put|mostre|carregue|adicione|abra|affiche|charge|ajoute|montre|"
                    r"voir)\b")
 _DOWN = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alas|ala)|obten\w*|consigue\w*|traeme|actualiz\w*|"
@@ -101,6 +103,17 @@ def smn_intent(text, n, context=None):
     if _WHICH.search(n) and _MINE.search(n) and not codes:
         return "plan", {"message": "Reviso lo que hay descargado del SMN.",
                         "steps": [{"tool": "list_smn_downloads", "args": {}}]}
+    chart = inegi.codes_in(text) if not codes else []
+    if chart and not _DOWN.search(n) and re.search(r"\b(?:que|cuales|cuantas|hay|busca\w*|encuentra\w*|which|what|"
+                                                   r"how many|quais|quelles?)\b", n):
+        near = bool(re.search(r"\b(?:cerca\w*|alrededor|proxim\w*|vecin\w*|near\w*|around|perto|pres|autour)\b", n))
+        args = {"area": chart[0]}
+        if near:
+            args["margin_km"] = 10
+        if sit:
+            args["situacion"] = sit
+        return "plan", {"message": "Busco qué estaciones del SMN hay %s la carta %s." % (
+            "cerca de" if near else "en", chart[0]), "steps": [{"tool": "smn_stations_for_area", "args": args}]}
     area_words = bool(_AREA.search(n)) and not codes
     if _WHICH.search(n) and area_words and not _DOWN.search(n):
         area, name = area_of(text, context)
