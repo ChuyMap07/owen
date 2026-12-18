@@ -12,6 +12,7 @@ from qgis.PyQt.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -212,6 +213,24 @@ def _escape_tags(text):
     return "\n".join(out)
 
 
+_LONG = re.compile(r"[^\s]{28,}")
+_CUT = re.compile(r"([\\/_.,;:=&?-])(?=[^\s])")
+ZWSP = "\u200b"
+
+
+def _breakable(text):
+    """Las rutas y nombres de archivo largos no tienen espacios y QLabel no puede partirlos: el renglón quedaba más
+    ancho que el panel y el chat se cortaba por los dos lados. Se mete un espacio de ancho cero después de los
+    separadores (\\ / _ . -) de las palabras muy largas para que se puedan partir. Los enlaces se dejan igual."""
+    def cut(m):
+        word = m.group(0)
+        if "://" in word or "](" in word or "www." in word:
+            return word
+        word = _CUT.sub(lambda c: c.group(1) + ZWSP, word)
+        return re.sub(r"[^\s\u200b]{24}(?=[^\s\u200b]{4})", lambda c: c.group(0) + ZWSP, word)
+    return _LONG.sub(cut, str(text))
+
+
 def _markdown(label, text):
     """Markdown → texto enriquecido. (Sin interlineado extra: con line-height, QLabel calcula mal su alto y corta
     el final de las respuestas largas.)"""
@@ -220,9 +239,9 @@ def _markdown(label, text):
         fmt = getattr(getattr(Qt, "TextFormat", Qt), "MarkdownText", None)
     if fmt is not None:
         label.setTextFormat(fmt)
-        label.setText(_escape_tags(text))
+        label.setText(_breakable(_escape_tags(text)))
     else:
-        label.setText(html.escape(text).replace("\n", "<br>"))
+        label.setText(_breakable(html.escape(text)).replace("\n", "<br>"))
 
 
 ARG_LABELS = {
@@ -787,7 +806,11 @@ class ChatView(QScrollArea):
         self.setHorizontalScrollBarPolicy(_enum(Qt, "ScrollBarPolicy", "ScrollBarAlwaysOff"))
         inner = QWidget()
         inner.setObjectName("owenChatInner")
+        # El contenido siempre mide lo que mide el panel: sin esto, un renglón que no se puede partir (una ruta larga)
+        # hacía el chat más ancho que el panel, sin barra horizontal, y se cortaba por los lados.
+        inner.setSizePolicy(_enum(QSizePolicy, "Policy", "Ignored"), _enum(QSizePolicy, "Policy", "Preferred"))
         self.box = QVBoxLayout(inner)
+        self.box.setSizeConstraint(_enum(QLayout, "SizeConstraint", "SetNoConstraint"))
         self.box.setContentsMargins(12, 10, 12, 10)
         self.box.setSpacing(8)
         self.box.addStretch(1)
@@ -884,7 +907,7 @@ class ChatView(QScrollArea):
         label = _selectable(QLabel())
         label.setObjectName("userText")
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
-        label.setText(text)
+        label.setText(_breakable(text))
         bl.addWidget(label)
         bubble.setSizePolicy(_enum(QSizePolicy, "Policy", "Maximum"), _enum(QSizePolicy, "Policy", "Preferred"))
         h.addWidget(bubble)
@@ -987,7 +1010,7 @@ class ChatView(QScrollArea):
         self._texts.append(text)
         label = _selectable(QLabel())
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
-        label.setText(text)
+        label.setText(_breakable(text))
         label.setStyleSheet("color: palette(text);")
         return self._add(label)
 
@@ -1055,7 +1078,7 @@ class ChatView(QScrollArea):
         self._texts.append(text)
         label = _selectable(QLabel())
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
-        label.setText(text)
+        label.setText(_breakable(text))
         label.setStyleSheet("color:%s; font-size: 11px;" % (ERROR if error else MUTED))
         return self._add(label)
 
