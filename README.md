@@ -66,9 +66,9 @@ You can also install it from a ZIP: *Plugins › Manage and Install Plugins… �
 
 ### Privacy
 
-Owen does not send your data, layers or conversations anywhere. Sharing error reports with the author is
-**off by default**. If you turn it on, the failed request, the layer and field names and the error are sent.
-Your data, file paths and e-mail addresses are never sent. See [PRIVACIDAD.md](owen/PRIVACIDAD.md).
+The chat runs locally. Sharing reports with the author is **off by default**. If enabled, reports can contain
+requests, conversation history, project context, comments and errors. Owen attempts to mask credentials,
+paths and email addresses. Keep secrets out of the chat. See [PRIVACIDAD.md](owen/PRIVACIDAD.md).
 
 ### For plugin developers
 
@@ -163,9 +163,11 @@ terminar la descarga, borra la anterior.
 
 ### Privacidad
 
-Owen no envía tus datos, capas ni conversaciones. Compartir fallos con el autor viene **apagado**. Si lo
-activas, se envía la petición que falló, los nombres de capas y campos y el error. Nunca se envían tus datos,
-las rutas de tus archivos ni correos. Detalles en [PRIVACIDAD.md](owen/PRIVACIDAD.md).
+[Cómo gestiona Owen las credenciales, los permisos de QGIS y los informes](docs/AUTENTICACION.md)
+
+El chat funciona en tu equipo. Compartir informes viene **desactivado**. Si lo activas, se pueden enviar la
+petición, la conversación, el contexto, los comentarios y el error. Owen intenta ocultar credenciales, rutas y
+correos. Evita escribir secretos en el chat. Detalles en [PRIVACIDAD.md](owen/PRIVACIDAD.md).
 
 ### Colaborar
 

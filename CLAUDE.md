@@ -422,6 +422,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 
+- Autenticación e informes. Ver `docs/AUTENTICACION.md` y `pruebas/privacidad_t.py`. El filtro de informes reconoce campos anidados y vuelve a aplicarse al reintentar.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
