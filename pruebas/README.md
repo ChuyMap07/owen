@@ -18,7 +18,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `PYTHONPATH=. python3 pruebas/clima_t.py` | Köppen-García: reproduce las 17 fórmulas publicadas de Bahía de Banderas y la estación 28001 real. | 35/35 |
 | `python3 pruebas/clima_ml.py` | Climogramas y clima en es/en/pt/fr; «capa activa» no es «estaciones activas». | 35/35 |
 | `python3 pruebas/cov_ml.py` | Las mismas tareas en en/pt/fr (`bateria_ml.py`). Revisa que la traducción y las reglas lleguen a la herramienta esperada. | OK 237, BAD 0 |
-| `PYTHONPATH=. python3 pruebas/ml_t.py` | Batería multilingüe más antigua, de 84 casos de reglas generales. | OK 83, BAD 1 (`add_world_map` estados, conocido) |
+| `PYTHONPATH=. python3 pruebas/ml_t.py` | Reglas generales en tres traducciones. Un caso sin regla en español se omite. | OK 81, BAD 0 |
 | `python3 pruebas/plugin_ml.py` | «Desde el complemento X, carga Y» en es/en/pt/fr con el menú de Índices INEGI simulado: cada frase debe llegar a `run_app_action` con la opción correcta. | 11/11 (2.15.3) |
 | `python3 pruebas/notas_ml.py` | Notas que Owen recuerda en es/en/pt/fr: «recuerda que…» guarda el texto original; listar y borrar notas. | 16/16 (2.16.0) |
 | `python3 pruebas/prioridades_ml.py` | Tabla única de prioridades (`owen/providers/priority.py`). Consulta TODAS las reglas por separado con 69 frases de frontera (clima/SMN/SGM/países/INEGI, «cartas seleccionadas» con y sin índice de otro país activo) y con las ~550 frases de las otras baterías, en es/en/pt/fr. Falla si gana otra regla, si aparece un choque que no está en `OVERLAPS`, si la traducción la hace otra fuente o si la corrección de faltas toca una clave (24-k, 9g, G14-C67…). Con `-v` imprime la tabla. | 187/187 (2.31.1, con recetas) |

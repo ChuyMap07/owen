@@ -22,7 +22,7 @@ TESTS = ROOT / "pruebas"
 # No son pruebas: datos que usan las demás o informes sin resumen.
 SKIP = {"bateria.py", "bateria_ml.py", "chk_tr.py", "ctx_15dic.py", "ctx_usuario_real.py", "cov.py"}
 # Fallos que ya se conocen y están documentados en pruebas/README.md.
-ALLOWED = {"ml_t.py": 1}
+ALLOWED = {}
 
 RATIO = re.compile(r"^(?:.*?:\s*)?(\d+)\s*/\s*(\d+)\s*$")
 BAD = re.compile(r"\b(?:BAD|MAL)\s+(\d+)")

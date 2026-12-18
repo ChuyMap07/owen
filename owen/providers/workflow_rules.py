@@ -560,6 +560,8 @@ def world_map_intent(text, n):
                   r"chile|peru)\b", n)
     if m:
         place = re.sub(r"^(?:de la|del|de|da|do|du)\s+", "", m.group(1).strip())
+        if place == "mexique":  # Sólo el filtro del mapa mundial, no nombres de capas.
+            place = "mexico"
         conts = ("america", "america del norte", "norteamerica", "sudamerica", "america del sur", "europa",
                  "africa", "asia", "oceania", "antartida")
         args["continent" if place in conts else "country"] = place
