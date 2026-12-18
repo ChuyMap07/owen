@@ -1,0 +1,27 @@
+name: Tarea
+description: Algo que hay que hacer en Owen (función nueva, fuente de datos, mejora).
+title: "[Tarea] "
+labels: ["tarea"]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué hay que hacer
+      description: Explícalo como se lo dirías a un compañero.
+    validations:
+      required: true
+  - type: textarea
+    id: por_que
+    attributes:
+      label: Para qué sirve
+      description: Qué podrá pedirle el usuario a Owen cuando esté hecho (ejemplos de frases).
+  - type: textarea
+    id: listo
+    attributes:
+      label: Listo cuando
+      description: Cómo sabremos que está terminado (pruebas, resultado en QGIS…).
+  - type: textarea
+    id: pistas
+    attributes:
+      label: Pistas
+      description: Archivos, servicios o notas de CLAUDE.md que ayuden a empezar.

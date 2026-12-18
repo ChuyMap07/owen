@@ -4,9 +4,18 @@ Owen es un complemento de QGIS (antes «Copiloto») con un asistente de IA **loc
 ejecuta tareas GIS con herramientas tipadas de PyQGIS. Sin claves de API ni cuentas; después de la descarga
 inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com). Licencia GPL v2+.
 
-## El usuario
-- Habla español; geógrafo y cartógrafo, da clases de cartografía. No es programador: explicaciones claras,
-  pasos numerados y archivos listos (ZIP del complemento, cuaderno de Colab).
+## Quién trabaja aquí
+Este archivo es la **única fuente de contexto** para cualquier IA: `AGENTS.md` (Codex y otros) y `GEMINI.md` (Gemini)
+sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos AQUÍ, no en esos dos.
+
+- **Si trabajas para un colaborador** (no para Chuy): sigue `CONTRIBUTING.md`. Una tarea = un Issue = una rama = un PR
+  contra `main`. No subas la versión de `owen/metadata.txt` ni generes ZIP: eso lo hace Chuy al unir. No toques
+  `owen-modelos` ni publiques modelos. Al terminar, agrega tu línea al final de «Estado» (abajo) en el mismo PR.
+- **Si trabajas para Chuy** (el dueño), lee también «El usuario».
+
+## El usuario (Chuy, el dueño)
+- Habla español; geógrafo y cartógrafo independiente (no da clases; «Laboratorio de SIG 1» es material de curso que
+  tiene). No es programador: explicaciones claras, pasos numerados y archivos listos (ZIP del complemento, cuaderno de Colab).
 - Usa **QGIS 4.x (Qt6) en Windows**. Entrena en Colab (T4 casi siempre; A100/G4 rara vez disponibles).
 - Reglas: versión nueva en cada entrega; decirle que reinicie QGIS al instalar; borrar solo con su permiso.
 
@@ -414,6 +423,7 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   Geología MX (repositorio `geologia-mx`).
 
 ## Al terminar un cambio
-1. Sube versión y changelog en `owen/metadata.txt`.
+0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
+1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
 2. `python3 scripts/package.py`.
 3. Commit y push; envía los ZIP al usuario y recuérdale reiniciar QGIS.

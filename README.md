@@ -75,6 +75,13 @@ Your data, file paths and e-mail addresses are never sent. See [PRIVACIDAD.md](o
 Other plugins can give Owen their own actions with `owen.api.register_tool(...)`, or by defining a method
 `owen_extension(self, api)`. Plugins that do neither can still be used through their menus.
 
+### Contributing
+
+Contributions are welcome, by hand or with any AI assistant (Claude, Codex, Gemini…). Read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) (in Spanish): pick an Issue, work on a branch, run
+`python3 scripts/correr_pruebas.py` and open a pull request against `main`. AI assistants share one context file,
+[`CLAUDE.md`](CLAUDE.md) (`AGENTS.md` and `GEMINI.md` point to it).
+
 ### License
 
 GNU GPL v2 or later. Author: **Jesús Mora**.
@@ -159,6 +166,13 @@ terminar la descarga, borra la anterior.
 Owen no envía tus datos, capas ni conversaciones. Compartir fallos con el autor viene **apagado**. Si lo
 activas, se envía la petición que falló, los nombres de capas y campos y el error. Nunca se envían tus datos,
 las rutas de tus archivos ni correos. Detalles en [PRIVACIDAD.md](owen/PRIVACIDAD.md).
+
+### Colaborar
+
+Se aceptan colaboraciones, a mano o con cualquier IA (Claude, Codex, Gemini…). Lee
+[`CONTRIBUTING.md`](CONTRIBUTING.md): toma un Issue, trabaja en una rama, corre `python3 scripts/correr_pruebas.py`
+y abre un PR contra `main`. Todas las IA leen el mismo contexto, [`CLAUDE.md`](CLAUDE.md) (`AGENTS.md` y
+`GEMINI.md` apuntan ahí).
 
 ### Licencia
 

@@ -1,0 +1,30 @@
+name: Error
+description: Owen hizo algo mal, no entendió una petición o se cayó.
+title: "[Error] "
+labels: ["error"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Owen y de QGIS
+      placeholder: "Owen 2.42.6, QGIS 4.0.2, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: pedido
+    attributes:
+      label: Qué le pediste a Owen (la frase exacta)
+    validations:
+      required: true
+  - type: textarea
+    id: paso
+    attributes:
+      label: Qué pasó y qué esperabas
+    validations:
+      required: true
+  - type: textarea
+    id: registro
+    attributes:
+      label: Mensaje de error o registro
+      description: Copia el error de Owen o del panel «Mensajes de registro» de QGIS.
+      render: text
