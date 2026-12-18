@@ -3,6 +3,7 @@ campos): las reglas deben entender la petición, no memorizar el ejercicio. Tamb
 otras reglas. Sin QGIS. Correr desde la raíz: python3 pruebas/laboratorio_ml.py  (-v imprime todo)"""
 import os
 import sys
+os.environ["OWEN_STRICT_RULES"] = "1"     # que un error en una regla se vea aquí
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from owen.core import lab
 from owen.core import understand
@@ -214,6 +215,15 @@ for text in NOT_LAB:
     sp = understand.clean_keep(text, understand.context_names(CTX)) or text
     keys = [k for k, _p, _r in priority.matches(sp, normalize(sp), CTX)]
     check("no laboratorio: " + text, "laboratorio" in keys, False)
+
+# 18-dic: «hola owen» llega a las reglas como frase vacía y select_location_intent tronaba
+for text in ("", "hola owen", "selecciona las"):
+    try:
+        got = L.select_location_intent(text, understand.normalize(text) if hasattr(understand, "normalize") else text,
+                                       "") is None or True
+    except Exception as exc:  # noqa: BLE001
+        got = repr(exc)
+    check("sin error: «%s»" % text, got, True)
 
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

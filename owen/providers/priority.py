@@ -198,8 +198,16 @@ def rules(level):
 
 def first(level, text, n, context=None):
     """La respuesta de la primera regla del nivel que entiende la petición, o None."""
-    for _key, fn in rules(level):
-        found = fn(text, n, context)
+    import os
+    for key, fn in rules(level):
+        try:
+            found = fn(text, n, context)
+        except Exception as exc:  # noqa: BLE001 - una regla con un error no debe tumbar el chat («hola owen», 18-dic)
+            if os.environ.get("OWEN_STRICT_RULES"):      # las pruebas lo encienden para ver el error
+                raise
+            import sys
+            print("Owen: la regla «%s» falló con «%s»: %s" % (key, text[:80], exc), file=sys.stderr)
+            continue
         if found:
             return found
     return None

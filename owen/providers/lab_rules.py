@@ -938,7 +938,9 @@ _PRED = [(r"\bfuera de\b|\bfuera del\b|\bque no (?:esten|caen|caigan) en\b", "fu
 
 def select_location_intent(text, n, context):
     m = re.match(r"^(?:por favor\s+)?(?:selecciona|seleccionar|seleccioname|cuales son|cuantas|cuantos|encuentra|"
-                 r"busca|marca)?\s*(?:a\s+)?(?:todas\s+)?(?:las|los)?\s*(?P<rest>.+)$", n)
+                 r"busca|marca)?\s*(?:a\s+)?(?:todas\s+)?(?:las|los)?\s*(?P<rest>.+)$", n, re.S)
+    if not m:                 # frase vacía o que sólo es «selecciona las»: no es de aquí
+        return None
     rest = m.group("rest")
     if not _LOC_WORDS.search(rest) or re.search(r"\bseleccionad|\bbuffer|\bcrea\b|\bcapa nueva|\bextrae|\bguarda", n):
         return None
