@@ -614,19 +614,42 @@ class GeoAICard(QFrame):
             pass
 
 
+def model_version(model_id):
+    """«owen-1.7b-v8» → «v8» (el nombre corto que se le dice al usuario)."""
+    import re
+    m = re.search(r"(?:^|[-_])(v\d+(?:\.\d+)?)(?:$|[-_])", str(model_id or ""))
+    return m.group(1) if m else str(model_id or "")
+
+
+def _x_text(text):
+    try:
+        from ..core import i18n
+        return i18n.translate_text(text, i18n.lang())
+    except Exception:  # noqa: BLE001
+        return text
+
+
 class StartCard(QFrame):
     """Primera vez: instala el modelo de Owen (y, si se marca, los de IA geoespacial) desde el propio chat, sin abrir
     otra ventana. Muestra el avance ahí mismo; si se cierra con «Ahora no», vuelve a aparecer la próxima vez."""
 
     installed = pyqtSignal()
+    closed = False                   # «Ahora no» o ya instalado
+    downloading = False              # una tarjeta está bajando el modelo: no ofrecer otra
     dismissed_session = False        # «Ahora no»: no volver a mostrarla hasta reiniciar QGIS
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, update=None):
         super().__init__(parent)
         from ..core import settings
         self.setObjectName("planCard")
         self.installer = settings.installer()
         self.model_id = self.installer.official_id()
+        if update is None:                 # ya había un modelo anterior: es una actualización, no la primera vez
+            try:
+                update = self.installer.update_pending()
+            except Exception:  # noqa: BLE001
+                update = False
+        self.update = bool(update)
         try:
             size = float(self.installer.model(self.model_id).get("size_gb") or 1.1)
         except Exception:  # noqa: BLE001
@@ -636,10 +659,19 @@ class StartCard(QFrame):
         v = QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 12)
         v.setSpacing(8)
-        title = QLabel(tr("<span style='font-size:14px'><b>Para empezar, instala el cerebro de Owen</b></span>"))
+        if self.update:
+            title = QLabel(tr("<span style='font-size:14px'><b>Hay un modelo nuevo de Owen: %s</b></span>")
+                           % html.escape(model_version(self.model_id)))
+            info = (tr("Descárgalo desde aquí (%.1f GB) con el botón de abajo; no hace falta ir a Configuración.")
+                    % size) + " " + tr("Mientras se descarga sigues usando el modelo actual. Al terminar, Owen "
+                                       "cambia al nuevo y borra el anterior.")
+        else:
+            title = QLabel(tr("<span style='font-size:14px'><b>Para empezar, instala el cerebro de Owen</b></span>"))
+            info = (tr("Es un modelo abierto de %.1f GB que se descarga una sola vez.") % size) + " " + \
+                tr("Después Owen funciona sin Internet y tus datos no salen de tu computadora.")
         title.setWordWrap(True)
-        self.info = QLabel((tr("Es un modelo abierto de %.1f GB que se descarga una sola vez.") % size) + " " +
-                           tr("Después Owen funciona sin Internet y tus datos no salen de tu computadora."))
+        self.info = QLabel(info)
+        desc = (self.installer.model(self.model_id).get("desc") or "") if self.update else ""
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color:%s;" % MUTED)
         from qgis.PyQt.QtWidgets import QCheckBox
@@ -653,9 +685,13 @@ class StartCard(QFrame):
         ar.setContentsMargins(0, 0, 0, 0)
         ar.addWidget(self.chk_ai, 0, _enum(Qt, "AlignmentFlag", "AlignTop"))
         ar.addWidget(ai_text, 1)
-        self.ai_row.setVisible(GeoAICard().needed())
+        self.ai_row.setVisible(GeoAICard().needed() and not self.update)
+        self.desc = QLabel(_x_text(desc))
+        self.desc.setWordWrap(True)
+        self.desc.setStyleSheet("font-size:11px;")
+        self.desc.setVisible(bool(desc))
         row = QHBoxLayout()
-        self.btn = QPushButton(tr("Instalar"))
+        self.btn = QPushButton(tr("Descargar el modelo nuevo") if self.update else tr("Instalar"))
         self.btn.setObjectName("runBtn")
         self.btn.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
         self.btn.clicked.connect(self._start)
@@ -674,10 +710,11 @@ class StartCard(QFrame):
         self.bar = QProgressBar()
         self.bar.setTextVisible(True)
         self.bar.hide()
-        self.note = QLabel(tr("Sin el modelo, Owen sólo entiende órdenes comunes (reglas)."))
+        self.note = QLabel(tr("También puedes hacerlo después en Configuración › Modelo.") if self.update
+                           else tr("Sin el modelo, Owen sólo entiende órdenes comunes (reglas)."))
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color:%s; font-size:11px;" % MUTED)
-        for wdg in (title, self.info, self.ai_row):
+        for wdg in (title, self.info, self.desc, self.ai_row):
             v.addWidget(wdg)
         v.addLayout(row)
         v.addWidget(self.bar)
@@ -690,7 +727,7 @@ class StartCard(QFrame):
     def needed():
         """Se muestra si Owen usa el modelo local y todavía falta el motor o el modelo."""
         from ..core import settings
-        if StartCard.dismissed_session:
+        if StartCard.dismissed_session or StartCard.downloading:
             return False
         try:
             if settings.mode() != settings.MODE_LOCAL:
@@ -703,7 +740,9 @@ class StartCard(QFrame):
     def _later(self):
         from ..core import settings
         StartCard.dismissed_session = True
-        settings.set_("first_run_done", "true")
+        if not self.update:
+            settings.set_("first_run_done", "true")
+        self.closed = True
         self.hide()
 
     def _start(self):
@@ -722,6 +761,7 @@ class StartCard(QFrame):
         self.bar.show()
         self.bar.setRange(0, 0)
         self.note.setText(tr("Puedes seguir usando QGIS mientras se descarga."))
+        StartCard.downloading = True
         self._worker = InstallWorker(self.installer, self.model_id, self)
         self._worker.progress.connect(self._progress)
         self._worker.finished_ok.connect(self._done)
@@ -742,6 +782,7 @@ class StartCard(QFrame):
             self._worker.cancel()
 
     def _reset_buttons(self):
+        StartCard.downloading = False
         self._worker = None
         self.btn_cancel.hide()
         self.bar.hide()
@@ -774,8 +815,13 @@ class StartCard(QFrame):
         self.btn.hide()
         self.btn_later.hide()
         self.ai_row.hide()
-        self.info.setText(tr("¡Listo! Owen ya funciona sin Internet.") + extra)
+        self.desc.hide()
+        if self.update:
+            self.info.setText(tr("¡Listo! Owen ya usa el modelo nuevo (%s).") % model_version(self.model_id))
+        else:
+            self.info.setText(tr("¡Listo! Owen ya funciona sin Internet.") + extra)
         self.note.hide()
+        self.closed = True
         self.installed.emit()
         QTimer.singleShot(6000, self.hide)
 
@@ -834,10 +880,18 @@ class ChatView(QScrollArea):
 
     def clear(self):
         self.stop_thinking()
+        keep = []
         while self.box.count() > 1:
             item = self.box.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None and getattr(w, "_worker", None) is not None:
+                keep.append(w)              # una descarga del modelo en curso no se corta con «conversación nueva»
+            elif w is not None:
+                w.deleteLater()
+        for w in keep:
+            self.box.insertWidget(self.box.count() - 1, w)
+        if getattr(self, "update_card", None) is not None and self.update_card not in keep:
+            self.update_card = None
         self._texts = []
 
     def text(self):
@@ -879,6 +933,25 @@ class ChatView(QScrollArea):
         self._welcome = self._add(w)
         if callable(getattr(self, "on_empty", None)):
             self.on_empty(True)
+
+    def add_model_update(self):
+        """Avisa en el propio chat que hay un modelo nuevo, con el botón para bajarlo (una tarjeta a la vez)."""
+        if StartCard.downloading:           # ya se está bajando desde otra tarjeta
+            return None
+        cards = [getattr(self, "update_card", None)]
+        if getattr(self, "_welcome", None) is not None:      # la bienvenida sigue a la vista con su tarjeta
+            cards.insert(0, getattr(self, "start_card", None))
+        for card in cards:
+            try:
+                if card is not None and not card.closed:    # ya hay una tarjeta a la vista (o descargando)
+                    return card
+            except RuntimeError:            # se borró con una conversación nueva
+                pass
+        self.update_card = StartCard(update=True)
+        self.update_card.installed.connect(self.model_installed.emit)
+        self._add(self.update_card)
+        self._scroll_bottom()
+        return self.update_card
 
     def _hide_welcome(self):
         if getattr(self, "_welcome", None) is not None and callable(getattr(self, "on_empty", None)):
