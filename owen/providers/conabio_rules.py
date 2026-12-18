@@ -34,6 +34,22 @@ _OTHER = re.compile(r"\b(?:mundo|world|monde|estados unidos|usa|eeuu|united stat
                     r"protected planet)\b")
 
 
+_THEME_LAYER = re.compile(r"\b(?:anps?|protegid\w*|protected|protegees?|region\w*|prioritari\w*|ecorregion\w*|ecoregion\w*|"
+                          r"aicas?|ramsar|reservas?|parques?|sitios?|conabio|conanp)\b")
+
+
+def _theme_layer(text, context):
+    """¿Nombra una capa del proyecto que YA es de ese tema? «las ANP de Colima» con una capa «ANP Colima» sí;
+    «las regiones prioritarias de Tamaulipas» con «Municipios de Tamaulipas» no (sólo comparte el estado)."""
+    from .mexico_rules import _named_layer
+    if not _named_layer(text, context):
+        return False
+    from ..core import gis_knowledge as gk
+    layers = gk.context_layers(context or "")
+    named = gk.mentioned_layers(text, layers) if layers else []
+    return any(_THEME_LAYER.search(marco.plain(l["name"])) for l in named)
+
+
 def conabio_intent(text, n, context=None):
     from .source_rules import _FILE
     from .mexico_rules import _area, _named_layer
@@ -51,7 +67,7 @@ def conabio_intent(text, n, context=None):
                          r"regions?|conabio)\b", n))
     if not (_DOWN.search(n) or bare or named):
         return None
-    if _named_layer(text, context) and not _FETCH.search(n):
+    if _theme_layer(text, context) and not _FETCH.search(n):
         return None                      # «muestra las ANP Colima» = una capa que ya está en el proyecto
     codes = inegi.codes_in(text) + [c for c in usv.sheets250_in(text)]
     cves = [] if codes else [c for c in marco.states_in(n) if c != "00"]
