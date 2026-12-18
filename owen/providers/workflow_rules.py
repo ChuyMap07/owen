@@ -432,7 +432,13 @@ def compare_filter_intent(text, n, context):
         return None
     layers = [l for l in gk.context_layers(context) if l["kind"] in ("point", "line", "polygon")]
     what = m.group("what")
+    want_field = m.group("field")
     named = gk.mentioned_layers(what, layers)
+    if want_field:
+        # «selecciona las curvas de nivel mayores a 2000»: «de nivel» es parte del nombre, no el campo «nivel»
+        longer = gk.mentioned_layers("%s de %s" % (what, want_field), layers)
+        if longer and not any(normalize(f) == want_field for f, _t in _layer_fields(context, longer[0]["id"])):
+            named, want_field = longer[:1], None
     if not named:
         stem = what.split()[0].rstrip("s")[:5]
         named = [l for l in layers if any(t.startswith(stem) for t in re.findall(r"[a-z]{4,}",
@@ -443,7 +449,7 @@ def compare_filter_intent(text, n, context):
     fields = _layer_fields(context, lyr["id"])
     numeric = [f for f, t in fields if re.search(r"int|real|double|float|decimal|numeric", t, re.I)
                and normalize(f) not in ("fid", "id", "objectid")]
-    want = m.group("field")
+    want = want_field
     field = None
     if want:
         field = next((f for f, _t in fields if normalize(f) == want), None) or \
