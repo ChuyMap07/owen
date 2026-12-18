@@ -4,6 +4,8 @@ No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Tod
 
 ## 1. Baterías de reglas (sin QGIS, segundos)
 
+Para correrlas todas y ver si alguna falló: `python3 scripts/correr_pruebas.py` (lo mismo corre GitHub Actions en cada PR).
+
 Estas baterías comprueban qué frases resuelven las reglas sin pasar por el modelo.
 
 | Script | Qué mide | Último resultado (2.15.2) |
