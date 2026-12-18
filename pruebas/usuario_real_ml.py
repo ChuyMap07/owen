@@ -8,7 +8,7 @@ import sys
 _d = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [_d, os.path.dirname(_d)]
 from bateria import CTX  # noqa: E402
-from ctx_usuario_real import CTX2, CTX3, CTX4, CTX5  # noqa: E402
+from ctx_usuario_real import CTX2, CTX3, CTX4, CTX5, CTX6  # noqa: E402
 from owen.providers.rules import parse_intent  # noqa: E402
 from owen.core import concepts  # noqa: E402
 
@@ -51,6 +51,10 @@ CASES = [
     (CTX5, "oculta todas las capas menos las curvas de nivel", "set_layer_visibility", None),
     (CTX5, "crea una capa de puntos nueva llamada Muestreo con un campo nombre", "create_empty_layer",
      lambda r: r[1]["steps"][0]["args"].get("fields") == [{"name": "nombre", "type": "texto"}]),
+]
+CASES += [
+    (CTX6, "haz un mapa de densidad de población de Colima por municipio", "download_census",
+     lambda r: r[1]["steps"][0]["args"]["states"] == ["Colima"]),
 ]
 CONCEPTS = ["qué es una proyección cónica conforme de Lambert?", "explícame qué es un datum",
             "cuál es la diferencia entre raster y vectorial", "qué es UTM?", "qué es la escala de un mapa?"]
