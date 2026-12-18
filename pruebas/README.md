@@ -108,6 +108,11 @@ Al final se limpiaron 17 capas de prueba y el campo `area_ha`.
 
 Las versiones 2.15.1 y 2.15.2 **no** se probaron en su QGIS, porque el MCP no respondía.
 
+### Conversaciones encadenadas
+
+`python pruebas/conversaciones_largas_ml.py` simula tres sesiones de diez turnos con resultados de herramientas
+controlados. También repite una continuación con el historial de herramientas generales de la API 2.
+
 ## 4. PostGIS (opcional)
 
 `import_to_postgis` y `run_postgis_sql` se probaron contra PostgreSQL 16 + PostGIS 3.4 instalado en el contenedor: base `clase`, conexión de QGIS con usuario y contraseña guardados. Hay que recrearlo si se necesita.
