@@ -47,7 +47,15 @@ def _theme_layer(text, context):
     from ..core import gis_knowledge as gk
     layers = gk.context_layers(context or "")
     named = gk.mentioned_layers(text, layers) if layers else []
-    return any(_THEME_LAYER.search(marco.plain(l["name"])) for l in named)
+    cves = [c for c in marco.states_in(text) if c != "00"]
+    words = [w for c in cves for k, _n, _s, syn in marco.STATES if k == c for w in syn]
+
+    def same(layer):
+        name = marco.plain(layer["name"])
+        # Del mismo tema y, si la frase nombra un estado, de ese estado: «Ecorregiones terrestres — F14B13» no es
+        # la capa de «las regiones terrestres prioritarias de Tamaulipas».
+        return bool(_THEME_LAYER.search(name)) and (not words or any(w in name for w in words))
+    return any(same(l) for l in named)
 
 
 def conabio_intent(text, n, context=None):
