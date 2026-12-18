@@ -888,7 +888,9 @@ def register(qtools):
             trans = "; ".join("%s → %s %s" % (nm(a), nm(b), _fmt_area(s)) for a, b, s in st["trans"])
             msg = "Comparé '%s' con '%s': '%s'. Cambió %s y quedó igual %s. Principales cambios: %s." % (
                 lb.name(), la.name(), name, _fmt_area(st[1]), _fmt_area(st[2]), trans or "ninguno")
-        return {"message": msg, "layers": [name]}
+        areas = ([[lbls[i-1], st[i]/10000] for i in (1, 2, 3)] if info["kind"][0] == "focus" else
+                 [["Cambió", st[1]/10000], ["Sin cambio", st[2]/10000]])
+        return {"message": msg, "layers": [name], "areas_ha": areas}
 
     # ------------------------------------------------------------------ superposición ponderada
     @reg.tool("weighted_overlay",
