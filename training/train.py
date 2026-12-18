@@ -52,21 +52,30 @@ def to_dataset(rows, tokenizer, max_chars, max_tokens=None):
     return Dataset.from_dict(data)
 
 
-def evaluate(model, tokenizer, rows, label):
+def evaluate(model, tokenizer, rows, label, max_tokens=7680):
     import torch
     from scoring import score, summarize
     results = []
+    skipped = 0
     start = time.time()
     for i, row in enumerate(rows, 1):
         prompt = render_prompt(tokenizer, row["messages"][:-1])
         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+        # Prompt + respuesta no pueden pasar de la ventana del modelo (si no, Unsloth falla con «size of tensor a
+        # (7680) must match…»). Los ejemplos demasiado largos se saltan igual para el modelo anterior y el nuevo.
+        room = max_tokens - inputs["input_ids"].shape[1]
+        if room < 200:
+            skipped += 1
+            continue
         with torch.no_grad():
-            out = model.generate(**inputs, max_new_tokens=300, do_sample=False,
+            out = model.generate(**inputs, max_new_tokens=min(300, room), do_sample=False,
                                  pad_token_id=tokenizer.eos_token_id)
         pred = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
         results.append((row["meta"]["template"], score(row["messages"][-1]["content"], pred)))
         if i % 25 == 0:
             print("  [%s] %d/%d (%.1fs/ejemplo)" % (label, i, len(rows), (time.time() - start) / i), flush=True)
+    if skipped:
+        print("  [%s] %d ejemplo(s) de prueba saltados por largos" % (label, skipped), flush=True)
     summary = summarize(results)
     print("\n===== %s =====\n%s\n" % (label, summary["report"]))
     return summary
@@ -196,7 +205,7 @@ def main():
             print("Evaluación del modelo base: la reutilizo de %s" % base_file)
         else:
             FastLanguageModel.for_inference(model)
-            base_summary = evaluate(model, tokenizer, test_rows, base_label)
+            base_summary = evaluate(model, tokenizer, test_rows, base_label, args.max_seq)
             try:
                 text = json.dumps(base_summary, ensure_ascii=False)
                 with open(base_file, "w", encoding="utf-8") as fh:
@@ -259,7 +268,7 @@ def main():
     tuned_summary = None
     if test_rows:
         FastLanguageModel.for_inference(model)
-        tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO")
+        tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq)
     forgetting = forgetting_report(base_summary, tuned_summary) if incremental else None
     write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
 
