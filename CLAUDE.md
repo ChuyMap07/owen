@@ -323,6 +323,12 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   --replay 2.0 --min-per-template 12` → 5959 filas = 1954 nuevas + 4005 de repaso de 92 plantillas; desde
   `owen-entrenamiento-v7/owen-1.7b-v7-lora`). Entrega en la carpeta del proyecto `entregas/v8/`. Al publicarla:
   `make_catalog_entry.py --tool-api 2 --min-plugin 2.42.1`.
+- **Modelo v8 PUBLICADO** (18-dic-2026; `owen-1.7b-v8-Q4_K_M.gguf`, release `modelo-v8`, SHA-256 `b24fdd28…40f131`, verificado
+  desde GitHub; catálogo 8 con `tool_api` 2 y `min_plugin` 2.42.1, PR #9 de owen-modelos). v7→v8: herramientas 85.9→93.3 %,
+  argumentos 72.5→82.7 %; olvido: lo anterior 83.8→87.5, lo nuevo 59.4→77.1, no bajó nada. Drive `owen-entrenamiento-v8`
+  (`owen-1.7b-v8-lora` = punto de partida de v9). `train.py` salta ejemplos de prueba que no caben en 7680 tokens (Unsloth fallaba).
+  2.42.4: `Installer.install_model` borra los modelos anteriores al instalar el oficial y `cleanup_old_models` al abrir QGIS;
+  batería real: {marco} = estado más reciente (no el nacional), `{capa:X}` prefiere el nombre que EMPIEZA con X.
 - **2.42.3 aviso de modelo nuevo en el chat** (pedido de Chuy, 18-dic): `StartCard(update=…)` en `ui/chat_view.py` (si
   `installer.update_pending()`: «Hay un modelo nuevo de Owen: v8», descripción del catálogo, botón «Descargar el modelo nuevo»,
   progreso en la tarjeta; al terminar borra el anterior y recarga el proveedor), `ChatView.add_model_update()` (una tarjeta a la
