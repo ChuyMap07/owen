@@ -1,6 +1,7 @@
 """Gestión de capas y proyecto: renombrar, quitar, cargar, SRC, zoom a capa, estadísticas, mapa base."""
 
 import os
+import re
 
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -265,10 +266,24 @@ def register(qtools):
         target = QgsCoordinateReferenceSystem(code)
         if not target.isValid():
             raise ToolError("SRC no válido: %s" % crs)
+        note = ""
+        m = re.fullmatch(r"EPSG:326(1[1-6])", target.authid())
+        if m:
+            # «UTM 13N» con capas de INEGI (ITRF2008): la UTM de ese mismo datum (EPSG:6366-6371). Con WGS84 QGIS
+            # abre «Seleccionar transformación» por cada capa y Owen se queda esperando.
+            itrf = [l for l in project().mapLayers().values()
+                    if l.crs().isValid() and "ITRF2008" in (l.crs().description() or "") + " " +
+                    (l.crs().toProj() or "").upper()]
+            if itrf:
+                alt = QgsCoordinateReferenceSystem("EPSG:%d" % (6366 + int(m.group(1)) - 11))
+                if alt.isValid():
+                    note = (" Usé la UTM con el datum de tus capas de INEGI (ITRF2008) en vez de WGS84: es la misma "
+                            "zona y QGIS no tiene que preguntar qué transformación usar.")
+                    target = alt
         prev = project().crs()
         project().setCrs(target)
         qtools._push_undo("SRC del proyecto", lambda: project().setCrs(prev))
-        return {"message": "SRC del proyecto: %s (%s)." % (target.authid(), target.description())}
+        return {"message": "SRC del proyecto: %s (%s).%s" % (target.authid(), target.description(), note)}
 
     @reg.tool("field_statistics", "Estadísticas de un campo: conteo, suma, media, mínimo, máximo (o valores más comunes).",
               [Param("layer", "string", "capa vectorial"), Param("field", "string", "campo"),
