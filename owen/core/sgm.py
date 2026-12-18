@@ -105,6 +105,24 @@ def codes_in(text):
     return out
 
 
+def by_name(text, scale=50000):
+    """Claves de las cartas cuyo nombre (la primera parte, antes de la coma) aparece en el texto: «la carta
+    geológica de Pachuca» → ["F14-D81"]. Gana el nombre más largo; [] si no hay o hay varias igual de largas."""
+    t = " %s " % re.sub(r"[^a-z0-9]+", " ", plain(text))
+    best, size = [], 0
+    for k, row in index().items():
+        if row["escala"] != scale:
+            continue
+        name = re.sub(r"[^a-z0-9]+", " ", plain(row["nombre"].split(",")[0])).strip()
+        if len(name) < 4 or (" %s " % name) not in t:
+            continue
+        if len(name) > size:
+            best, size = [k], len(name)
+        elif len(name) == size:
+            best.append(k)
+    return best if len(best) == 1 else []
+
+
 def lookup(code):
     """La carta del índice para una clave (acepta «E13-2» si en el índice está como «E13-2-5»)."""
     idx = index()

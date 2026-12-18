@@ -76,7 +76,8 @@ def climate_intent(text, n, context=None):
     codes = smn.stations_in(text)
     from .source_rules import _LATEST, latest_in
     if not codes and _LATEST.search(n):      # «el climograma de la estación que acabas de descargar»
-        last = latest_in(context, "Estaciones del SMN")
+        normal = re.search(r"la m[aá]s reciente con normales: (\d{4,5})", str(context or ""))
+        last = normal.group(1) if normal else latest_in(context, "Estaciones del SMN")
         if last:
             codes = [last]
     args = {}

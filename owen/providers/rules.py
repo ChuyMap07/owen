@@ -888,6 +888,12 @@ class RulesProvider(ModelProvider):
                 args["layout"] = g["old"]
             return _dump("tools", "Renombro el layout a «%s»." % g["new"], [{"tool": "rename_layout", "args": args}])
         if intent == "export":
+            if "Layouts: ninguno" in (getattr(self, "_context", "") or ""):
+                # sin layout no hay nada que exportar: uno sencillo con el mapa de la vista y luego exportarlo
+                return _dump("tools", "No hay layout: armo uno con la vista actual y lo exporto a %s." %
+                             g["format"].upper(),
+                             [{"tool": "create_layout", "args": {"name": "Mapa"}},
+                              {"tool": "export_layout", "args": {"format": g["format"]}}])
             return _dump("tools", "Exporto el layout a %s." % g["format"].upper(),
                          [{"tool": "export_layout", "args": {"format": g["format"]}}])
         if intent == "layout_elements":

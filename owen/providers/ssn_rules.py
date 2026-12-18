@@ -115,6 +115,9 @@ def query_in(text, n, context=None, today=None):
         args["states"] = [marco.state(c)["short"] for c in cves]
     else:
         area, _name = _area(text, n, context)
+        if area and _name and re.search(r"\b(?:sismos?|quakes?|earthquakes?|seismes?|temblores)\b",
+                                        ssn.plain(_name) if hasattr(ssn, "plain") else _name.lower()):
+            area = None                 # «resumen de los sismos»: la capa de sismos no es un área para bajar más
         if area:
             args["area"] = area
     if re.search(r"\busgs\b", n):
