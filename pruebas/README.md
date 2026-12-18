@@ -41,7 +41,11 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 
 ## 2. Herramientas en QGIS real, en el contenedor
 
-Necesita QGIS 4.4 instalado en `/tmp/q44` (conda/micromamba), con el complemento copiado a `$OWEN_PLUGINS/owen`.
+En cada PR se ejecuta `scripts/qgis_ci.py` con las imágenes de QGIS 3.28.15 y 4.0 en Docker.
+Las pruebas usan el directorio temporal del contenedor, un perfil distinto por archivo y red desactivada.
+Los resultados se agrupan por archivo en Actions. El controlador detecta también errores impresos con código cero.
+
+Para el procedimiento manual anterior se necesita QGIS 4.4 instalado en `/tmp/q44` (conda/micromamba), con el complemento copiado a `$OWEN_PLUGINS/owen`.
 
 ```bash
 source pruebas/qgis_local/q44env.sh

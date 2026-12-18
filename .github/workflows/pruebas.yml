@@ -15,3 +15,30 @@ jobs:
           python-version: "3.12"
       - run: pip install numpy openpyxl
       - run: python3 scripts/correr_pruebas.py
+
+  qgis:
+    name: QGIS ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "3.28"
+            imagen: qgis/qgis:final-3_28_15
+          - version: "4.0"
+            imagen: qgis/qgis:4.0-trixie
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ejecutar todas las baterías con QGIS sin pantalla
+        run: |
+          docker run --rm --network none \
+            --volume "$GITHUB_WORKSPACE:/owen:ro" --workdir /owen \
+            --env QT_QPA_PLATFORM=offscreen --env QGIS_PREFIX_PATH=/usr \
+            --env PYTHONPATH=/owen:/usr/share/qgis/python:/usr/share/qgis/python/plugins \
+            --env PYTHONDONTWRITEBYTECODE=1 --env LANG=C.UTF-8 \
+            --entrypoint /usr/bin/python3 "${{ matrix.imagen }}" scripts/qgis_ci.py "${{ matrix.version }}"
