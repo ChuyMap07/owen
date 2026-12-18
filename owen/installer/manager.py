@@ -388,10 +388,23 @@ class Installer:
             # Modelos publicados fuera de Hugging Face (p. ej. GitHub Releases): el hash es obligatorio.
             if not entry.get("sha256"):
                 raise InstallError("El catálogo no trae el SHA-256 de %s; no lo descargo sin verificar." % entry["name"])
-            return download(entry["url"], dest, progress, should_cancel, entry["sha256"], entry["name"])
-        sha = self._expected_sha(entry)
-        url = HF_FILE.format(repo=entry["repo"], file=entry["file"])
-        return download(url, dest, progress, should_cancel, sha, entry["name"])
+            path = download(entry["url"], dest, progress, should_cancel, entry["sha256"], entry["name"])
+        else:
+            sha = self._expected_sha(entry)
+            url = HF_FILE.format(repo=entry["repo"], file=entry["file"])
+            path = download(url, dest, progress, should_cancel, sha, entry["name"])
+        if model_id == self.official_id():
+            # La versión nueva ya está completa y verificada: la anterior sobra, se instale desde donde se instale.
+            # Si el motor aún la tiene abierta (Windows no deja borrarla) se borra al abrir QGIS otra vez.
+            self.remove_others(model_id)
+        return path
+
+    def cleanup_old_models(self):
+        """Al abrir QGIS: si el modelo oficial está instalado, borra versiones anteriores que hayan quedado."""
+        official = self.official_id()
+        if official and self.model_installed(official) and self.installed_others(official):
+            return self.remove_others(official)
+        return []
 
     def import_model(self, model_id, source, progress=None, force=False):
         """Copia un .gguf local (p. ej. descargado de Google Drive) como el modelo indicado.

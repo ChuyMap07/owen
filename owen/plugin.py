@@ -185,6 +185,10 @@ class OwenPlugin:
             last = 0.0
         inst = settings.installer()
         self._check_plugin_version()
+        try:                               # versiones anteriores del modelo que quedaron (p. ej. abiertas al actualizar)
+            inst.cleanup_old_models()
+        except Exception:  # noqa: BLE001
+            pass
         if inst.update_pending():          # ya se sabía de una versión nueva: avisar sin volver a consultar
             self._offer_model_update()
             return

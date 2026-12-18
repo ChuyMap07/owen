@@ -124,5 +124,13 @@ for text in ("download the protected areas of Jalisco", "baixe as áreas naturai
     kind, data = parse_intent(translate(text) or "", "")
     check("traducción " + text, kind == "plan" and data["steps"][0]["tool"], "download_conabio")
 
+# 2.42.4 (batería real): una capa «Municipios de Tamaulipas» sólo comparte el estado; no es la capa del tema
+ctx = ("Capas del proyecto:\n- Municipios de Tamaulipas [id=m_1] vector/MultiPolygon, 43 entidades\n"
+       "- Ecorregiones terrestres — F14B13 [id=e_1] vector/MultiPolygon, 3 entidades")
+for text, theme in (("dame las regiones terrestres prioritarias de Tamaulipas", "rtp"),
+                    ("ponme las areas naturales protegidas de Tamaulipas", "anp")):
+    kind, data = parse_intent(text, ctx)
+    check("con capa del estado: " + text, kind == "plan" and data["steps"][0]["args"].get("themes"), [theme])
+
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

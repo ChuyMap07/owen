@@ -150,8 +150,8 @@ def _data(tools):
         from . import marco
         got = marco.downloaded(folder)
         if got:
-            last = max(got, key=lambda d: d["time"])
-            out["marco"] = last["name"] if last["cve"] != "00" else None
+            states = [d for d in got if d.get("cve") != "00"]     # el nacional no es un estado
+            out["marco"] = max(states, key=lambda d: d["time"])["name"] if states else None
     except Exception:  # noqa: BLE001
         pass
     try:          # el CEM nacional ya descomprimido (sin él, el recorte bajaría ~9 GB)
@@ -174,9 +174,16 @@ def _data(tools):
 def _fill(text, data, created, project):
     """Cambia {inegi}, {capa:Curvas}, {campo:Curvas}… por los valores reales; None si falta algo."""
     def layer_of(word):
-        for lid in reversed(created):
-            lay = project.mapLayer(lid)
-            if lay is not None and word.lower() in lay.name().lower():
+        # Primero la capa cuyo nombre EMPIEZA con la palabra: «{capa:Sismos}» no debe tomar «Resumen Sismos…»
+        # (la tabla dinámica que crea otra prueba), cuyo nombre confunde a las reglas.
+        w = word.lower()
+        layers = [project.mapLayer(lid) for lid in reversed(created)]
+        layers = [lay for lay in layers if lay is not None]
+        for lay in layers:
+            if lay.name().lower().startswith(w):
+                return lay
+        for lay in layers:
+            if w in lay.name().lower():
                 return lay
         return None
 
