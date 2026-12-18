@@ -117,6 +117,11 @@ def sgm_intent(text, n, context=None):
         if last:
             codes = [last]
             n = strip_latest(n)
+    if not codes and re.search(r"\bcartas? geologic\w*(?: minera\w*)? (?:de|del|para)\b", n):
+        codes = sgm.by_name(re.split(r"\bcartas? geologic\w*", text, 1, flags=re.I)[-1] if re.search(
+            r"(?i)cartas? geol", text) else n, 250000 if scale else 50000)
+        if codes and not _DOWN.search(n) and not re.match(r"^\s*(?:la )?carta", n):
+            n = "descarga " + n             # «dame la carta geológica de Pachuca»: bajarla
     if _WHICH.search(n) and _MINE.search(n) and not codes:
         return "plan", {"message": "Reviso las cartas geológicas del SGM descargadas.",
                         "steps": [{"tool": "list_sgm_downloads", "args": {}}]}

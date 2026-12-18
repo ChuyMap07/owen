@@ -64,6 +64,10 @@ def selection_to_layer_intent(text, n, context=None):
     layers = _layers(context)
     lyr = _selection_layer(n, context, layers)
     if lyr is None:
+        if layers and not _selected_ids(context):
+            return ("ask_info", {"message": "No hay nada seleccionado en ninguna capa. Selecciona las entidades "
+                                            "(herramienta Seleccionar, la tabla de atributos o pídemelo, p. ej. "
+                                            "«selecciona los ríos perennes») y vuelve a pedírmelo."})
         return None
     if lyr["id"] not in _selected_ids(context) and _selected_ids(context):
         return None          # nombra una capa sin selección y hay selección en otra: mejor que decida el modelo

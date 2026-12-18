@@ -350,7 +350,7 @@ def register(qtools):
         proj = QgsProject.instance()
         root = proj.layerTreeRoot()
         old = root.findGroup(name)
-        group = old or root.insertGroup(0, name)
+        group = old if old is not None else root.insertGroup(0, name)
         for lid in layer_ids:
             node = root.findLayer(lid)
             if node is None:

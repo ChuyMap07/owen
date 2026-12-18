@@ -93,6 +93,8 @@ def post_check(step, result, qtools, new_ids=()):
     `new_ids`: capas que el paso marcó como resultado (qtools.result_order)."""
     if not isinstance(result, dict):
         return None
+    if step.tool in ("create_empty_layer",):
+        return None                     # vacía a propósito: es para digitalizar
     warnings = []
     refs = list(dict.fromkeys(list(new_ids) + [r for r in (result.get("layers") or []) if isinstance(r, str)]))
     for ref in refs[:4]:

@@ -774,7 +774,7 @@ def _style_layers(group_node, files, legend, period_label):
         ras.setRenderer(QgsPalettedRasterRenderer(ras.dataProvider(), 1, classes))
         add(ras)
         node = group_node.findLayer(ras.id())
-        if node:
+        if node is not None:
             node.setItemVisibilityChecked(False)
 
     def pseudo(path, name, colors_, unit):
@@ -796,7 +796,7 @@ def _style_layers(group_node, files, legend, period_label):
         lyr.setRenderer(QgsSingleBandPseudoColorRenderer(lyr.dataProvider(), 1, sh))
         add(lyr)
         node = group_node.findLayer(lyr.id())
-        if node:
+        if node is not None:
             node.setItemVisibilityChecked(False)
     pseudo(files["t_tif"], "Temperatura media anual (°C)", ["#2c7bb6", "#abd9e9", "#ffffbf", "#fdae61", "#d7191c"],
            "°C")

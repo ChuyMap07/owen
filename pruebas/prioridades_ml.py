@@ -228,7 +228,7 @@ CASES = [
     ("es", "descarga los municipios del Estado de México", "base", "marco", "download_marco_geo"),
     ("es", "descarga las localidades y AGEB de Puebla", "base", "marco", "download_marco_geo"),
     ("es", "quiero los municipios de la CDMX", "base", "marco", "download_marco_geo"),
-    ("es", "descarga el marco geoestadístico de Oaxaca", "base", "!fuentes", None),
+    ("es", "descarga el marco geoestadístico de Oaxaca", "base", "marco", "download_marco_geo"),
     ("en", "download the municipalities of Oaxaca", "base", "marco", "download_marco_geo"),
     ("en", "download the states of Mexico", "base", "marco", "download_marco_geo"),
     ("pt", "baixe os municípios de Sonora", "base", "marco", "download_marco_geo"),

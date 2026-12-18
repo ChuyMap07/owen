@@ -90,7 +90,12 @@ def _coerce(value, type_):
         try:
             return float(value.replace(",", ".").strip())
         except ValueError:
-            return value
+            pass
+        import re
+        scale = re.fullmatch(r"\s*1\s*:\s*(\d{1,3}(?:[ .,]\d{3})+|\d+)\s*", value)
+        if scale:                                # «1:50 000» → 50000 (escalas)
+            return float(re.sub(r"[ .,]", "", scale.group(1)))
+        return value
     elif type_ == "boolean" and isinstance(value, str):
         v = _plain(value)
         return True if v in _TRUE else False if v in _FALSE else value

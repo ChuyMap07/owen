@@ -1190,7 +1190,7 @@ def empty_layer_intent(text, n, context):
         args["crs"] = "EPSG:%d" % (32600 + z)
     if re.search(r"\bshape|\bshp\b", n):
         args["format"] = "shp"
-    fm = re.search(r"\bcon (?:los |el )?campos?\s+(?P<f>.+?)$", text, re.I)
+    fm = re.search(r"\bcon (?:los |el |un |una |dos |tres )?campos?\s+(?:llamad[oa]s?\s+)?(?P<f>.+?)$", text, re.I)
     if fm:
         fields = []
         for part in re.split(r",|\s+y\s+", fm.group("f")):

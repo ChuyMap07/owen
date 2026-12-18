@@ -255,7 +255,7 @@ def mentioned_layers(text, layers):
                 spans.append((starts[hits[0]], starts[hits[0]] + len(words[hits[0]])))
         if spans:
             cands.append((min(s for s, _e in spans), max(e for _s, e in spans),
-                          len(spans) / float(len(tokens)), order, layer))
+                          len(spans) / float(len(tokens)) + 0.01 * min(len(spans), 9), order, layer))
     full = [normalize(c[4]["name"]) for c in cands if c[2] >= 2.0]
     if full:   # con un nombre completo escrito, las coincidencias flojas y sus derivados («Pendiente de X») sobran
         cands = [c for c in cands if c[2] >= 2.0 or

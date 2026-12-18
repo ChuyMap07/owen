@@ -50,6 +50,9 @@ _MOVE_BOTTOM = re.compile(r"\b(?:hasta abajo|al fondo|abajo de tod[oa]s?|debajo 
                           r"por debajo de tod[oa]s?|ultimo lugar)\b")
 _MOVE_ABOVE = re.compile(r"\b(?:encima de|arriba de|por encima de|sobre)\b")
 _MOVE_BELOW = re.compile(r"\b(?:debajo de|abajo de|por debajo de|detras de)\b")
+_MAKE_SHADE = re.compile(r"^(?:haz|hazme|genera\w*|crea\w*|calcula\w*|saca\w*)\s+(?:un|el)\s+(?:relieve\s+)?sombreado"
+                         r"(?:\s+del?\s+(?P<dem>.+?))?\s+y\s+(?:ponlo|ponla|colocalo|metelo|dejalo|mandalo|pasalo)\s+"
+                         r"(?P<pos>debajo|abajo|encima|arriba)\s+de\s+(?P<ref>.+)$")
 _COORDS = re.compile(r"(?<![\d.])(?P<a>-?\d{1,3}\.\d+)\s*[°]?\s*(?:,|;|\s)\s*(?P<b>-?\d{1,3}\.\d+)(?![\d.])")
 _GO = re.compile(r"\b(?:ve|ir|vamos|llevame|zoom|centra\w*|acerca\w*|ubica\w*|coordenadas?|lat|latitud|posicion|punto)\b")
 _SCALE = re.compile(r"\b(?:escala\s+)?1\s*:\s*(?P<s>\d[\d,. ]*\d)\b")
@@ -233,6 +236,10 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
     layers = gk.context_layers(context)
     designer = in_designer(context)
 
+    ops = _layer_ops(n, context, layers) if not designer else None
+    if ops:
+        return ops
+
     # ---- vista y selección
     if _ZOOM_FULL.search(n) and not designer:
         return _plan("Muestro todo el mapa.", "zoom_full", {})
@@ -303,6 +310,9 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
             return _plan("Duplico la capa '%s'." % named[0]["name"], "duplicate_layer", {"layer": named[0]["id"]})
         if _ACTIVE.search(n):
             return _plan("Duplico la capa activa.", "duplicate_layer", {"layer": "capa activa"})
+    made = _make_and_place(n, layers) if not designer else None
+    if made:
+        return made
     if _MOVE_VERB.search(n) and not designer and not re.search(r"\b(?:etiquetas?|layout|leyenda|titulo|norte)\b", n):
         named = gk.mentioned_layers(n, layers)
         if named:
@@ -319,6 +329,9 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
                              {"layer": named[0]["id"], "position": pos, "reference": named[1]["id"]})
 
     # ---- simbología temática
+    theme = _thematic(n, context, layers) if not designer else None
+    if theme:
+        return theme
     if _HEATMAP.search(n) and not re.search(r"\b(?:raster|interpol\w*|kernel|capa nueva)\b", n):
         lyr = _one_layer(n, context, layers, kinds=("point",))
         if lyr:
@@ -367,7 +380,7 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
             return _plan("Calculo estadísticas de '%s' en cada polígono de '%s'." % (ras["name"], polys["name"]),
                          "zonal_statistics", args)
     if _RASTER_STAT.search(n) and not re.search(r"\b(?:por|en cada|de cada|para cada)\b", n):
-        ras = _one_layer(n, context, layers, kinds=("raster",))
+        ras = _one_layer(n, context, layers, kinds=("raster",)) or _dem_layer(n, layers)
         if ras:
             return _plan("Consulto las estadísticas de '%s'." % ras["name"], "raster_statistics",
                          {"layer": ras["id"]})
@@ -522,4 +535,140 @@ def data_intent(text, n, context):  # noqa: C901 - una rama por tipo de petició
             return _plan("Mido %s." % ("'%s'" % lyr["name"] if lyr else "la capa"), "measure_features", args)
         if what_text and len(what_text.split()) <= 6 and not selected:
             return "measure_place", {"what": what_text}
+    return None
+
+
+def _make_and_place(n, layers):
+    """«haz un sombreado y ponlo debajo de las curvas»: sombreado del MDE y luego moverlo junto a esa capa."""
+    m = _MAKE_SHADE.match(n.strip(" .?!"))
+    if not m:
+        return None
+    rasters = [l for l in layers if l["kind"] == "raster"]
+    named = gk.mentioned_layers(m.group("dem") or "", rasters) if m.group("dem") else []
+    dems = named or [l for l in rasters if re.search(r"\b(?:mde|dem|cem|mdt|srtm|elevaci\w*|altitud\w*)\b",
+                                                     normalize(l["name"])) and not re.search(
+        r"\b(?:pendientes?|sombreado|hillshade|curvas)\b", normalize(l["name"]))]
+    if len(dems) != 1:
+        return None
+    dem = dems[0]
+    out = "Sombreado de %s" % dem["name"]
+    if any(normalize(l["name"]) == normalize(out) for l in layers):
+        return None                       # ya hay uno con ese nombre: moverlo sería ambiguo
+    vectors = [l for l in layers if l["kind"] != "raster"]
+    refs = gk.mentioned_layers(m.group("ref"), vectors)
+    if not refs:
+        return None
+    pos = "debajo" if m.group("pos") in ("debajo", "abajo") else "encima"
+    return "plan", {"message": "Hago el relieve sombreado de «%s» y lo pongo %s de «%s»." % (dem["name"], pos,
+                                                                                         refs[0]["name"]),
+                    "steps": [{"tool": "hillshade", "args": {"dem": dem["id"], "multidirectional": True}},
+                              {"tool": "move_layer", "args": {"layer": out, "position": pos,
+                                                              "reference": refs[0]["id"]}}]}
+
+
+_THEME = re.compile(r"^(?:por favor\s+)?(?:pinta\w*|colorea\w*|simboliza\w*|clasifica\w*|representa\w*|"
+                    r"haz(?:me)? un mapa (?:tematico |coropletico )?de|muestra\w*)\s+(?P<layer>.+?)\s+(?:con (?:una |un )?"
+                    r"(?:rampa|degradado|gama|escala|gradiente)(?: de colou?res?)?\s+)?(?:por|segun|de acuerdo (?:a|con)|"
+                    r"en funcion de|con base en)\s+(?:el |la |su |sus |los |las )?(?:campo |columna )?(?P<field>[\w ]+?)"
+                    r"(?:\s+(?:en|con)\s+(?P<classes>\d+|tres|cuatro|cinco|seis|siete)\s+(?:clases|rangos|intervalos|"
+                    r"categorias|colou?res))?\s*[.?!]*$")
+_NUMWORD = {"tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7}
+
+
+def _thematic(n, context, layers):
+    """«pinta las curvas de nivel con una rampa de colores según la altura», «pinta los municipios por población con
+    5 clases»: graduado si el campo es numérico, categorizado si es texto."""
+    m = _THEME.match(n.strip())
+    if not m or re.search(r"\b(?:paletas?|wada|sanzo|combinacion|mapa de calor|calor|proporcional\w*)\b", n):
+        return None
+    pool = [l for l in layers if l["kind"] != "raster"]
+    named = [l for l in gk.mentioned_layers(m.group("layer"), pool)]
+    if not named:
+        return None
+    lyr = named[0]
+    fields = gk.context_fields(context).get(lyr["id"], [])
+    phrase = m.group("field").strip()
+    field = gk.field_for(fields, phrase) or gk.concept_field(fields, phrase)
+    if not field:
+        return None
+    ftype = dict(fields).get(field, "")
+    numeric = gk.is_numeric_type(ftype)
+    classes = m.group("classes")
+    if classes:
+        classes = int(_NUMWORD.get(classes, classes))
+    if numeric and not re.search(r"\b(?:tipo|categoria|clase)\b", phrase):
+        args = {"layer": lyr["id"], "field": field}
+        if classes:
+            args["classes"] = classes
+        return _plan("Simbología graduada de '%s' por %s%s." % (lyr["name"], field,
+                                                                " en %d clases" % classes if classes else ""),
+                     "set_graduated_style", args)
+    return _plan("Simbología categorizada de '%s' por %s." % (lyr["name"], field), "set_categorized_style",
+                 {"layer": lyr["id"], "field": field})
+
+
+def _dem_layer(n, layers):
+    """El MDE cuando la frase dice «el MDE/DEM/CEM» y hay uno solo (los demás ráster son su pendiente, sombreado…)."""
+    if not re.search(r"\b(?:mde|dem|cem|mdt|modelo digital|relieve|elevaciones)\b", n):
+        return None
+    dems = [l for l in layers if l["kind"] == "raster" and re.search(
+        r"\b(?:mde|dem|cem|mdt|dtm|srtm|elevaci\w*|altitud\w*)\b", normalize(l["name"])) and not re.search(
+        r"\b(?:pendientes?|sombreado|hillshade|slope|aspecto|orientacion|curvas)\b", normalize(l["name"]))]
+    return dems[0] if len(dems) == 1 else None
+
+
+_OPACITY = re.compile(r"\b(?:transparen\w*|opacidad|opaco|opaca|translucid\w*)\b")
+_PCT = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s*(?:%|por ?ciento)")
+_ZOOM_TO = re.compile(r"^(?:por favor\s+)?(?:acercate|acerca(?:me)?|zoom|haz zoom|ve|vete|llevame|centra\w*|enfoca\w*|"
+                      r"muestrame donde (?:esta|estan))\s+(?:a|al|en|hacia|sobre|el mapa (?:a|en))\s+(?P<what>.+?)\s*[.?!]*$")
+_ALL_BUT = re.compile(r"^(?:oculta|apaga|esconde|desactiva)\s+todas?\s+(?:las\s+)?(?:capas\s+)?(?:menos|excepto|salvo|"
+                      r"pero no)\s+(?P<keep>.+?)\s*[.?!]*$")
+_TOTAL_AREA = re.compile(r"\b(?:area|superficie) (?:total|que (?:ocupan|cubren|abarcan|suman))\b|\bcuant[oa]s? "
+                         r"(?:km2|km²|kilometros cuadrados|hectareas|ha)\b|\bcuanto (?:mide|miden|ocupan|cubren)\b")
+
+
+def _layer_ops(n, context, layers):
+    """Órdenes sueltas sobre una capa que dice la gente: transparencia, zoom a una capa, ocultar todas menos una,
+    área total de una capa de polígonos."""
+    if not layers:
+        return None
+    if _OPACITY.search(n):
+        named = gk.mentioned_layers(n, layers)
+        pct = _PCT.search(n)
+        if named and pct:
+            v = float(pct.group(1).replace(",", "."))
+            v = max(0.0, min(100.0, v))
+            opacity = (100.0 - v) / 100.0 if re.search(r"\btransparen|\btranslucid", n) else v / 100.0
+            return _plan("Pongo «%s» con %g %% de %s." % (named[0]["name"], v, "transparencia" if
+                                                        re.search(r"\btransparen|\btranslucid", n) else "opacidad"),
+                         "set_layer_opacity", {"layer": named[0]["id"], "opacity": round(opacity, 3)})
+    m = _ZOOM_TO.match(n.strip())
+    if m:
+        what = m.group("what")
+        from ..core import marco
+        for c in marco.states_in(what):          # «acércate a Colima» es el lugar, no la capa «ANP de Colima»
+            for k, _name, _short, syn in marco.STATES:
+                if k == c:
+                    for w in sorted(syn, key=len, reverse=True):
+                        what = re.sub(r"\b%s\b" % re.escape(w), " ", what)
+        named = gk.mentioned_layers(what, layers) if re.search(r"[a-z]{4,}", what) else []
+        if named and not re.search(r"\b(?:seleccion\w*|coordenadas?|marcador)\b", n):
+            return _plan("Me acerco a «%s»." % named[0]["name"], "zoom_to_layer", {"layer": named[0]["id"]})
+    m = _ALL_BUT.match(n.strip())
+    if m:
+        keep = gk.mentioned_layers(m.group("keep"), layers)
+        if keep:
+            ids = {l["id"] for l in keep}
+            steps = [{"tool": "set_layer_visibility", "args": {"layer": l["id"], "visible": False}}
+                     for l in layers if l["id"] not in ids]
+            steps += [{"tool": "set_layer_visibility", "args": {"layer": l["id"], "visible": True}} for l in keep]
+            return "plan", {"message": "Oculto todas las capas menos %s." % ", ".join("«%s»" % l["name"] for l in keep),
+                            "steps": steps}
+    if _TOTAL_AREA.search(n):
+        polys = [l for l in gk.mentioned_layers(n, layers) if l["kind"] == "polygon"]
+        if polys:
+            units = "km2" if re.search(r"\bkm2?\b|km²|kilometros", n) else "m2" if re.search(
+                r"\bm2\b|metros cuadrados", n) else "ha"
+            return _plan("Calculo el área de «%s» (total, mínimo, máximo…) en %s." % (polys[0]["name"], units),
+                         "polygon_areas", {"layer": polys[0]["id"], "units": units})
     return None

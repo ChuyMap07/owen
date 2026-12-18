@@ -38,7 +38,13 @@ def _census_layer(text, context):
     from ..core import gis_knowledge as gk
     layers = gk.context_layers(context or "")
     named = gk.mentioned_layers(text, layers) if layers else []
-    return any(re.search(r"censo|census|poblac|pobtot|habitantes", marco.plain(l["name"])) for l in named)
+    cves = [c for c in marco.states_in(text) if c != "00"]
+    words = [w for c in cves for k, _n, _s, syn in marco.STATES if k == c for w in syn]
+    # «densidad de población de Colima por municipio» con la capa nacional «Población hablante de lengua
+    # indígena» cargada: esa capa no es de Colima, así que sigue siendo bajar el Censo de Colima
+    return any(re.search(r"censo|census|poblac|pobtot|habitantes", marco.plain(l["name"])) and
+               (not words or any(re.search(r"\b%s\b" % re.escape(w), marco.plain(l["name"])) for w in words))
+               for l in named)
 
 
 def censo_intent(text, n, context=None):

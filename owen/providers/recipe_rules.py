@@ -105,6 +105,8 @@ _CLASS = re.compile(r"\b(?:practicas?|ejercicios?|practice|exercise|pratica|exer
                     r"estudiantes?|clase|cartografia|students?|pupils?|class|alunos?|aula|eleves?|cours)\b|"
                     r"\b(?:para|for|pour) (?:mis|my|meus|mes|los|the|os|les) (?:alumn\w*|estudiantes|students|alunos|eleves)\b")
 _CONTOURS = re.compile(r"\b(?:curvas(?: de nivel)?|contours?|courbes(?: de niveau)?|curvas de nivel|isohipsas)\b")
+_PLACE = re.compile(r"\b(?:debajo|abajo|encima|arriba|bajo|sobre|detras|below|under|above|over|sous|dessus)\s+"
+                    r"(?:de\s+)?(?:las?|los?|the|les?|des|as|os)?\s*(?:curvas|contours?|courbes)\b")
 _LOAD_ONLY = re.compile(r"^(?:carga|cargame|agrega|anade|abre|muestra|load|add|open|carregue|carrega|charge|ajoute)\b")
 
 _SAY = {"pendientes_carta": "Hago el mapa de pendientes de la %s: bajo la carta, cargo sus curvas de nivel, interpolo un "
@@ -139,7 +141,7 @@ def natural_intent(text, n, context=None):
         if title:
             args["text"] = title.group("t").strip()
         return "practica_alumnos", args
-    if not codes and _CONTOURS.search(n) and _SHADE.search(n):
+    if not codes and _CONTOURS.search(n) and _SHADE.search(n) and not _PLACE.search(n):
         from .course_rules import _dem
         dem = _dem(n, context or "")
         if dem is None:

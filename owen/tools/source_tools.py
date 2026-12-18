@@ -338,7 +338,7 @@ def show_index(zoom=False, qtools=None):
             qtools._push_undo("índice de cartas", lambda: QgsProject.instance().removeMapLayer(lid))
     else:
         node = QgsProject.instance().layerTreeRoot().findLayer(lyr.id())
-        if node:
+        if node is not None:
             node.setItemVisibilityChecked(True)
     style_index(lyr, done)
     canvas = qtools.active_canvas() if qtools is not None else iface.mapCanvas()

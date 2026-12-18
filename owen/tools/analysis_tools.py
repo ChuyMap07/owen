@@ -123,7 +123,9 @@ def register(qtools):
         order = ["Resultados", "Puntos", "Líneas", "Polígonos", "Tablas", "Ráster", "Mapas base", "Otros"]
         names = sorted(plan, key=lambda g: order.index(g) if g in order else -1)
         for pos, gname in enumerate(names):
-            group = root.findGroup(gname) or root.insertGroup(pos, gname)
+            group = root.findGroup(gname)
+            if group is None:
+                group = root.insertGroup(pos, gname)
             for lyr in plan[gname]:
                 node = root.findLayer(lyr.id())
                 if node is None or node.parent() is group:

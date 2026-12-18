@@ -379,14 +379,28 @@ def context_line(root, limit=15):
         last = latest_station(root)
         if last and len(codes) > 1:
             line += "; la más reciente: %s" % last
+            normal = latest_station(root, normals=True)
+            if normal and normal != last:
+                line += "; la más reciente con normales: %s" % normal
     return line
 
 
-def latest_station(root):
-    """Estación con datos descargados más recientemente (por la fecha de su LEEME), o None."""
+def has_normals(root, code):
+    """¿La carpeta de la estación tiene alguna normal climatológica (nor9120_…, nor8110_…)?"""
+    try:
+        return any(f.lower().startswith("nor") for f in os.listdir(os.path.join(root or "", FOLDER, code)))
+    except OSError:
+        return False
+
+
+def latest_station(root, normals=False):
+    """Estación con datos descargados más recientemente (por la fecha de su LEEME), o None. normals=True: sólo
+    las que tienen normales (las que sirven para climogramas y clasificar el clima)."""
     base = os.path.join(root or "", FOLDER)
     best = None
     for c in downloaded_stations(root):
+        if normals and not has_normals(root, c):
+            continue
         try:
             when = os.path.getmtime(os.path.join(base, c, README))
         except OSError:

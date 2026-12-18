@@ -6,6 +6,7 @@ después de «titulado/con el título/que se llame»), la capa («de la capa X»
 la escala («1:50 000») y el autor («elaborado por X»). `to_spanish_phrase` deja la forma canónica en español."""
 
 import re
+from ..core.text import normalize
 
 _THING = (r"(?:layouts?|mapas?|maps?|plantillas?|templates?|laminas?|composicion(?:es)?|cartes?|mise en page|"
           r"maquettes?|modelos?|diseno de impresion|print layout)")
@@ -13,7 +14,8 @@ _NORM = (r"(?:con norma|segun (?:la )?norma|bajo (?:la )?norma|de norma|normad[o
          r"normatizad[oa]s?|normalisee?s?|norma cartografica|normas cartograficas|norma de inegi|"
          r"(?:tipo|estilo|formato|como (?:los|las|el|la) de(?:l)?|padrao|padrao do|style|like) inegi|inegi[- ]style|"
          r"standard(?:ized)?|estandar(?:izad[oa])?|oficial|formal|professional|profesional|profissional|"
-         r"normes? cartographiques?|cartographic standards?)")
+         r"normes? cartographiques?|cartographic standards?|para imprimir|listo para imprimir|para impresion|"
+         r"para (?:la |mi )?clase|ready to print|print-ready)")
 _INSET = (r"(?:mapa de (?:ubicacion|localizacion|localizacao|situacion)|recuadro de (?:ubicacion|localizacion)|"
           r"mapa (?:indice|guia) de (?:ubicacion|localizacion)|(?:locator|inset|location|overview) map|"
           r"carte de (?:situation|localisation))")
@@ -25,11 +27,13 @@ _INSET_RX = re.compile(r"\b%s\b" % _INSET)
 _MAKE_RX = re.compile(r"\b%s\b" % _MAKE)
 # Lo que no es una plantilla nueva: revisar o corregir el mapa, descargar, exportar el que ya existe, preguntas.
 _SKIP = re.compile(r"\b(?:revis\w*|review\w*|corrig\w*|corrij\w*|fix\w*|descarg\w*|download\w*|baixe|telecharg\w*|"
-                   r"exporta\w*|export\w*|imprim\w*|print(?! layout)\b|que es\b|what is\b|o que e\b|qu'?est-ce)")
+                   r"exporta\w*|export\w*|(?<!para )imprim\w*|print(?! layout)\b|que es\b|what is\b|o que e\b|qu'?est-ce)")
 _GRID_UTM = re.compile(r"\b(?:cuadricula|grid|grade|quadrillage|reticula)\b.{0,15}\butm\b")
 
 _TITLE_RX = [
     re.compile(r"[«\"“]([^»\"”]{3,80})[»\"”]"),
+    re.compile(r"\b(?:con (?:el )?)?t[ií]tulo\s*:?\s+(?!de\b|del\b|y\b)(?P<t>[^,;]+?)\s*(?:[,;]|\.?$|\s+(?:a escala|escala|"
+               r"tama[nñ]o|hoja|elaborad[oa]|hech[oa] por|autor)\b)", re.I),
     re.compile(r"\b(?:titulad[oa]|con (?:el )?titulo|que se llame|llamad[oa]|titled|called|named|com o titulo|"
                r"intitulad[oa]|intitulee?|avec le titre|appelee?)\s+(?P<t>.+?)(?:\s*(?:,|;|\.|$)|\s+(?:en|de|con|"
                r"tamano|hoja|escala|elaborad[oa]|hech[oa] por|por|on|in|with|scale|em|com|sur|avec|echelle)\b)", re.I),
@@ -88,6 +92,21 @@ def normed_intent(text, n, context=None):
     m = _LAYER_RX.search(n)
     if m:
         args["layer"] = m.group("l").strip()
+    elif context:
+        from ..core import gis_knowledge as gk
+        rest = n
+        if title:
+            rest = rest.replace(normalize(title), " ")
+        rest = re.sub(r"\b(?:t[ií]tulo|titulad\w*)\b.*$", " ", rest)
+        layers = gk.context_layers(context)
+        named = gk.mentioned_layers(rest, layers)
+        if not named and re.search(r"\b(?:mde|dem|cem|mdt|relieve|elevacion\w*)\b", rest):
+            named = [l for l in layers if l["kind"] == "raster" and re.search(
+                r"\b(?:mde|dem|cem|mdt|srtm|elevaci\w*)\b", normalize(l["name"])) and not re.search(
+                r"\b(?:pendientes?|sombreado|hillshade)\b", normalize(l["name"]))]
+            named = named if len(named) == 1 else []
+        if named:
+            args["layer"] = named[0]["name"]
     m = _SCALE_RX.search(n) or _SCALE_WORD.search(n)
     if m:
         value = _int(m.group(1))
@@ -96,8 +115,9 @@ def normed_intent(text, n, context=None):
     m = _AUTHOR_RX.search(text)
     if m and not re.match(r"(?i)(?:la|el|the|a|o|le)\b", m.group("a").strip()):
         args["author"] = m.group("a").strip()
-    m = _PAPER_RX.search(n)
-    if m and not re.search(r"\bcarta (?:topografica|geologica)|\bcarta [a-i]\d{2}", n):
+    m = re.search(r"\b(?:tamano|hoja|papel|formato|en|size|taille|tamanho|folha)\s+(doble carta|tabloide|carta|oficio|letter|"
+                  r"legal|tabloid|a[0-5])\b", n) or _PAPER_RX.search(n)
+    if m and (m.group(0) != m.group(1) or not re.search(r"\bcarta (?:topografica|geologica)|\bcarta [a-i]\d{2}", n)):
         args["size"] = {"letter": "carta", "tabloid": "doble carta", "tabloide": "doble carta"}.get(m.group(1),
                                                                                                   m.group(1))
     m = _ORIENT_RX.search(n)

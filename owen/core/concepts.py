@@ -10,6 +10,65 @@ _Q = re.compile(r"[?¿]|^(?:que|por que|porque|como|cual|cuales|cuando|para que|
                 r"por que|pourquoi|quel|quelle|quels|quelles|qu ?est|comment|explica|explicame|explain|explique)\b")
 
 CONCEPTS = [
+    # ---- conceptos básicos de cartografía (pedidos en la prueba como usuario real, 18-dic: el modelo los
+    # contestaba mal, p. ej. «Lambert es equidistante»). Sólo en español: en otros idiomas contesta el modelo.
+    {"id": "lambert",
+     "keys": [r"lambert", r"\b(?:que es|que son|que significa\w*|explica\w*|diferencias?|para que sirve\w*|en que consiste|como funciona|definicion|define|caracteristicas)\b"],
+     "es": ["**Proyección cónica conforme de Lambert (LCC)**",
+            "Es una proyección **cónica** y **conforme**: conserva los ángulos y la forma de áreas pequeñas, pero "
+            "deforma las áreas y las distancias conforme te alejas de los paralelos de referencia.",
+            "Se proyecta sobre un cono que corta la Tierra en **dos paralelos estándar**; sobre ellos la escala es "
+            "exacta, entre ellos queda un poco reducida y fuera de ellos aumenta. Los meridianos son rectas que "
+            "convergen hacia el polo y los paralelos son arcos de círculo.",
+            "Sirve para territorios más anchos de este a oeste que de norte a sur y en latitudes medias. INEGI la "
+            "usa para todo México: **EPSG:6372** (ITRF2008, paralelos estándar 17.5° N y 29.5° N, meridiano central "
+            "102° O). También se usa en cartas aeronáuticas.",
+            "Si necesitas medir áreas de todo el país, usa una proyección equivalente (Albers, como la de uso del "
+            "suelo de INEGI); para trabajo local de detalle, UTM."]},
+    {"id": "datum",
+     "keys": [r"\bdatum|\bdatums\b|\bdatos geodesicos\b", r"\b(?:que es|que son|que significa\w*|explica\w*|diferencias?|para que sirve\w*|en que consiste|como funciona|definicion|define|caracteristicas)\b"],
+     "es": ["**Datum**",
+            "Un datum geodésico es el modelo de referencia con el que se dan las coordenadas: un **elipsoide** (la "
+            "forma y tamaño de la Tierra, p. ej. GRS80 o WGS84) y su **posición y orientación** respecto a la Tierra "
+            "real (cómo está anclado).",
+            "La misma latitud y longitud cae en lugares distintos según el datum: entre NAD27 y ITRF2008 hay en "
+            "México diferencias de hasta ~200 m; entre WGS84 e ITRF2008, de centímetros a pocos metros.",
+            "En México el oficial es **ITRF2008 época 2010.0** (antes ITRF92); las cartas viejas de INEGI y del SGM "
+            "pueden venir en NAD27. En QGIS el datum va dentro del SRC (p. ej. EPSG:6372 = ITRF2008 + Lambert).",
+            "Si dos capas no empalman por algunos metros o cientos de metros, revisa que el SRC (y su datum) de cada "
+            "una esté bien asignado antes de reproyectar."]},
+    {"id": "raster_vector",
+     "keys": [r"raster|raster", r"vector\w*", r"\b(?:que es|que son|que significa\w*|explica\w*|diferencias?|para que sirve\w*|en que consiste|como funciona|definicion|define|caracteristicas)\b"],
+     "es": ["**Ráster y vectorial**",
+            "**Vectorial**: representa objetos discretos con geometrías (puntos, líneas, polígonos) y una tabla de "
+            "atributos. Ej.: localidades, carreteras, municipios, curvas de nivel. Bordes nítidos, ocupa poco, buena "
+            "para medir, consultar y hacer topología.",
+            "**Ráster**: una malla de celdas (píxeles) del mismo tamaño, cada una con un valor. Ej.: MDE, imágenes "
+            "de satélite, pendiente, temperatura. Ideal para fenómenos continuos y álgebra de mapas; su detalle lo "
+            "fija la resolución (15 m, 30 m…).",
+            "Se convierten entre sí: vector → ráster (rasterizar) y ráster → vector (poligonizar, curvas de nivel). "
+            "Elige según el fenómeno: límites y objetos → vectorial; superficies continuas → ráster."]},
+    {"id": "utm",
+     "keys": [r"\butm\b|transversa de mercator|mercator transversa", r"\b(?:que es|que son|que significa\w*|explica\w*|diferencias?|para que sirve\w*|en que consiste|como funciona|definicion|define|caracteristicas)\b"],
+     "es": ["**UTM (Universal Transversa de Mercator)**",
+            "Divide la Tierra en **60 zonas de 6° de longitud**; cada una usa su propia proyección transversa de "
+            "Mercator (conforme), con coordenadas en **metros** (este y norte). México ocupa las zonas 11 a 16.",
+            "Dentro de su zona la deformación es pequeña (factor de escala 0.9996 en el meridiano central), por eso "
+            "sirve para medir distancias y áreas a escala local o regional.",
+            "No la uses para un área que cruza varias zonas (todo México o un estado grande): la deformación crece "
+            "fuera de la zona. Para eso INEGI usa Lambert (EPSG:6372).",
+            "En QGIS: WGS84 / UTM 14N = EPSG:32614; con datum ITRF2008 de INEGI, zona 14N = EPSG:6369 (13N = 6368)."]},
+    {"id": "escala",
+     "keys": [r"\bescala (?:grafica|numerica|de (?:un|el|los) mapas?|cartografica|grande|pequena|chica)\b|\bque es (?:la )?escala\b|"
+              r"\bescala\b.*\b(?:grande|pequena|chica)\b", r"\b(?:que es|que son|que significa\w*|explica\w*|diferencias?|para que sirve\w*|en que consiste|como funciona|definicion|define|caracteristicas)\b"],
+     "es": ["**Escala**",
+            "Es la relación entre una distancia en el mapa y la real. **1:50 000** significa que 1 cm del mapa son "
+            "50 000 cm (500 m) en el terreno.",
+            "**Escala grande** = denominador chico (1:10 000, 1:50 000): área pequeña con mucho detalle. **Escala "
+            "pequeña** = denominador grande (1:1 000 000): área grande con poco detalle.",
+            "La **escala numérica** (1:50 000) deja de ser cierta si amplías o reduces el mapa impreso; la **escala "
+            "gráfica** (barra) sí cambia junto con el dibujo, por eso conviene poner las dos.",
+            "La escala también decide la generalización: a 1:250 000 no caben los mismos detalles que a 1:50 000."]},
     {"id": "densidad_drenaje",
      "keys": [r"densidad de drenaje|drainage density|densidade de drenagem|densite de drainage"],
      "es": ["**Densidad de drenaje alta**",
