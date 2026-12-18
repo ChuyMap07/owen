@@ -272,7 +272,7 @@ RULES_CTX = [
 for text, want in RULES_CTX:
     check("con sismos " + text, plan(text, ctx_q), want)
 for text in ("selecciona los sismos mayores a 5", "etiqueta la capa de sismos con la magnitud",
-             "sismos de Japón de 2011", "¿qué hacer en un sismo?", "mapa de peligro sísmico",
+             "¿qué hacer en un sismo?", "mapa de peligro sísmico",
              "carga las curvas de nivel de la F14B24"):
     got = plan(text, ctx_q)
     check("no ssn " + text, isinstance(got, list) and any(t in ("download_ssn_quakes", "make_quake_map")
@@ -285,5 +285,15 @@ for text, tool in (("download the earthquakes of Oaxaca from 2015 to 2018", "dow
     got = plan(sp)
     check("traducción " + text, isinstance(got, list) and got[0][0], tool)
 
+for text, country in (("sismos de Chile en 2025", "Chile"), ("earthquakes in Peru", "Perú"),
+                      ("sismos de Japón de 2011", "Japón"), ("séismes au Chili en 2022", "Chile"),
+                      ("terremotos no Brasil", "Brasil"), ("sismos fuertes de Colombia", "Colombia")):
+    got = plan(translate(text) or text)[0][1]
+    check(text, (got.get("country"), got["provider"]), (country, "usgs"))
+check("México conserva la ruta normal", plan("sismos de Baja California en 2020")[0][1].get("provider"), None)
+foreign = S.parse_usgs("time,latitude,longitude,depth,mag,place,type\n"
+                       "2025-01-01T01:10:20Z,-33,-71,10,5,Chile,earthquake\n", international=True)
+check("hora UTC y sin entidad mexicana", (foreign[0]["fecha"], foreign[0]["cve_ent"]), ("2025-01-01", ""))
+check("créditos", "SSN" in S.readme_text({"utc": True, "fuente": S.CREDIT_USGS}), False)
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

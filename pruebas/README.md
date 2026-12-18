@@ -108,6 +108,12 @@ Al final se limpiaron 17 capas de prueba y el campo `area_ha`.
 
 Las versiones 2.15.1 y 2.15.2 **no** se probaron en su QGIS, porque el MCP no respondía.
 
+### Sismos por país
+
+`pruebas/sismos_ml.py` comprueba México y el USGS. En `qgis_local/sismos_mundo_t.py` el CSV es simulado y el contorno
+se lee de QGIS. Por país se incluyen sólo epicentros dentro del límite terrestre. Para estudiar también eventos
+mar adentro usa una capa de área que incluya el mar. Las zonas internacionales se expresan en UTC.
+
 ## 4. PostGIS (opcional)
 
 `import_to_postgis` y `run_postgis_sql` se probaron contra PostgreSQL 16 + PostGIS 3.4 instalado en el contenedor: base `clase`, conexión de QGIS con usuario y contraseña guardados. Hay que recrearlo si se necesita.

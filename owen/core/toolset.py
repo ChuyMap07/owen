@@ -48,7 +48,7 @@ GENERAL = {
             "protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o "
             "options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|"
             "fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, "
-            "provider auto|emsc|usgs, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes "
+            "provider auto|emsc|usgs, country para otro país en UTC, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes "
             "opcional)."),
         "params": [
             ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, "

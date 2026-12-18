@@ -13,12 +13,12 @@
 - «¿qué sismos tengo descargados?» → list_ssn_downloads
 - un CSV del catálogo del SSN («SSNMX_catalogo_….csv») → download_ssn_quakes(file=…)
 
-Cede con seleccionar/etiquetar/buffer/campo (una capa que ya está cargada) y con otros países.
+Cede con seleccionar/etiquetar/buffer/campo (una capa que ya está cargada). Para países fuera de México usa USGS.
 """
 
 import re
 
-from ..core import marco, ssn
+from ..core import marco, ssn, quake_regions
 
 _QUAKE = re.compile(r"\b(?:sism\w*|temblor\w*|terremot\w*|epicentr\w*|hipocentr\w*|ssn|sismologic\w*|"
                     r"earthquakes?|quakes?|seism\w*|tremor(?:es)?|sismicidad\w*)\b")
@@ -159,6 +159,8 @@ def _data_asked(args):
 
 
 def _where(args):
+    if args.get("country"):
+        return "de " + args["country"]
     if args.get("states"):
         return "de " + " y ".join(args["states"])
     if args.get("area"):
@@ -196,7 +198,8 @@ def _describe(args):
 
 def ssn_intent(text, n, context=None, today=None):
     from .source_rules import _FILE
-    if not _QUAKE.search(n) or _NOT.search(n) or _OTHER.search(n):
+    countries = quake_regions.places(n) if _QUAKE.search(n) else []
+    if not _QUAKE.search(n) or _NOT.search(n) or (_OTHER.search(n) and not countries and "baja california" not in n):
         return None
     if _EDIT.search(n) and not _FETCH.search(n):
         return None
@@ -206,6 +209,15 @@ def ssn_intent(text, n, context=None, today=None):
         return "plan", {"message": "Reviso los sismos que ya descargaste.",
                         "steps": [{"tool": "list_ssn_downloads", "args": {}}]}
     args = query_in(text, n, context, today)
+    if countries:
+        if len(countries) > 1 or re.search(r"\bmexico\b", n):
+            return "ask_info", {"message": "¿De qué país quieres los sismos primero?"}
+        if args.get("provider") in ("ssn", "emsc") or args.get("file"):
+            return "ask_info", {"message": "Para ese país puedo consultar USGS. ¿Quieres usarlo?"}
+        args.pop("states", None)
+        if not args.get("area"):
+            args["country"] = quake_regions.name(countries[0])
+        args["provider"] = "usgs"
     kinds = kinds_in(n)
     summary = bool(_SUMMARY.search(n))
     have = _has_quakes(context)
@@ -231,7 +243,7 @@ def ssn_intent(text, n, context=None, today=None):
     if args.get("kind") == "catalogo":
         args.pop("days", None) if "start" in args else None
     order = ["kind", "start", "end", "days", "min_mag", "max_mag", "min_depth", "max_depth", "states", "area",
-             "provider", "file"]
+             "country", "provider", "file"]
     clean = {k: args[k] for k in order if k in args}
     if clean.get("kind") == "catalogo":
         clean.pop("kind")
@@ -245,8 +257,11 @@ def ssn_intent(text, n, context=None, today=None):
     if args.get("kind") == "catalogo" and "start" not in args and args.get("days") == 365:
         d += " del último año"
     extra = [_KIND_TEXT[k] for k in kinds if k != "magnitud"]
-    msg = "Descargo %s del Servicio Sismológico Nacional y los pongo en el mapa por magnitud%s." % (
-        d, (" y " + ", ".join("el mapa " + e if not e.startswith("con") else e[4:] for e in extra)) if extra else "")
+    source = {"usgs": "USGS", "emsc": "EMSC"}.get(args.get("provider"))
+    if not source:
+        source = "catálogo disponible para el área" if args.get("area") else "Servicio Sismológico Nacional"
+    msg = "Descargo %s del %s y los pongo en el mapa por magnitud%s." % (
+        d, source, (" y " + ", ".join("el mapa " + e if not e.startswith("con") else e[4:] for e in extra)) if extra else "")
     return "plan", {"message": msg, "steps": steps}
 
 
@@ -280,7 +295,7 @@ def to_spanish_phrase(text, context=None):
     """en/pt/fr → frase en español que ssn_intent entiende (o None si no es de sismos)."""
     from ..core.text import normalize
     n = normalize(text).replace("’", "'")
-    if not _QUAKE.search(n) or _OTHER.search(n):
+    if not _QUAKE.search(n):
         return None
     out = n
     for rx, rep in _TR:
