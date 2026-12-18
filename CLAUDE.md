@@ -323,6 +323,12 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   --replay 2.0 --min-per-template 12` → 5959 filas = 1954 nuevas + 4005 de repaso de 92 plantillas; desde
   `owen-entrenamiento-v7/owen-1.7b-v7-lora`). Entrega en la carpeta del proyecto `entregas/v8/`. Al publicarla:
   `make_catalog_entry.py --tool-api 2 --min-plugin 2.42.1`.
+- **2.42.3 aviso de modelo nuevo en el chat** (pedido de Chuy, 18-dic): `StartCard(update=…)` en `ui/chat_view.py` (si
+  `installer.update_pending()`: «Hay un modelo nuevo de Owen: v8», descripción del catálogo, botón «Descargar el modelo nuevo»,
+  progreso en la tarjeta; al terminar borra el anterior y recarga el proveedor), `ChatView.add_model_update()` (una tarjeta a la
+  vez; `StartCard.downloading` evita dos descargas; «conversación nueva» no borra una tarjeta que está bajando),
+  `model_version(id)`. `plugin._offer_model_update` pone la tarjeta en el chat; si el panel está cerrado, barra con «Abrir el chat».
+  `scripts/tr_curso_38.py`.
 - Base: QGIS 3.28–4.x, Windows/macOS/Linux, multilingüe (es/en/pt/fr con `core/i18n.py`,
   catálogos en `owen/resources/i18n/`), sólo el modelo entrenado (`settings.OFFICIAL_ONLY`) con actualización
   que borra el anterior, informes de fallos opcionales a su Google Drive (Apps Script; la CLAVE es secreta).

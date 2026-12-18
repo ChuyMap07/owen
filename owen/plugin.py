@@ -223,23 +223,35 @@ class OwenPlugin:
         self.iface.messageBar().pushMessage("Owen", translate_text(text), level, 0)
 
     def _offer_model_update(self):
+        """Modelo nuevo publicado: el aviso va DENTRO del chat, con el botón para bajarlo ahí mismo (pedido de
+        Chuy: sin ir a Configuración › Modelo). Si el panel nunca se abrió, una línea en la barra lo abre."""
+        shown = False
+        for surface in [self.main] + list(self.designers.values()):
+            if surface is not None and surface.dock is not None:
+                try:
+                    surface.dock.chat.add_model_update()
+                    shown = True
+                except Exception:  # noqa: BLE001
+                    pass
+        if shown and self.main is not None and self.main.visible():
+            return
+        if getattr(self, "_update_bar_shown", False):
+            return
+        self._update_bar_shown = True
         from qgis.PyQt.QtWidgets import QPushButton
+        from .ui.chat_view import model_version
         inst = settings.installer()
-        size = inst.model(inst.official_id()).get("size_gb", 0)
         bar = self.iface.messageBar()
-        item = bar.createMessage("Owen", tr("Hay una versión nueva del modelo de Owen (%.1f GB). Al actualizar se "
-                                            "instala la nueva y se borra la anterior.") % size)
-        button = QPushButton(tr("Actualizar"))
+        item = bar.createMessage("Owen", tr("Hay un modelo nuevo de Owen (%s). Ábrelo en el chat para "
+                                            "descargarlo.") % model_version(inst.official_id()))
+        button = QPushButton(tr("Abrir el chat"))
 
         def go():
             bar.popWidget(item)
-            from .ui.setup_dialog import SetupDialog
-            dlg = SetupDialog(self.iface.mainWindow())
-            dlg.install()
-            dlg.exec()
-            for surface in [self.main] + list(self.designers.values()):
-                if surface is not None and surface.dock is not None:
-                    surface.dock.reload_provider()
+            self.toggle(True)
+            dock = self.main.dock if self.main is not None else None
+            if dock is not None:
+                dock.chat.add_model_update()
         button.clicked.connect(go)
         item.layout().addWidget(button)
         try:
