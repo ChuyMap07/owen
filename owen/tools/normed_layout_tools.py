@@ -233,8 +233,12 @@ def register(qtools):
             # ---- mapa principal
             mp = QgsLayoutItemMap(lay)
             mp.setId("Mapa")
+            lay.addLayoutItem(mp)
             _place(mp, b["map"])
             mp.setCrs(map_crs)
+            # En 3.28 el mapa nuevo puede tener una extensión inicial vacía.
+            mp.setExtent(map_extent)
+            _place(mp, b["map"])
             mp.zoomToExtent(map_extent)
             wanted = float(scale) if scale else norma.nice_scale(mp.scale())
             if wanted:
@@ -243,7 +247,6 @@ def register(qtools):
                 mp.setLayers(visible)
                 mp.setKeepLayerSet(True)
             mp.setFrameEnabled(True)
-            lay.addLayoutItem(mp)
             # ---- cuadrículas: UTM en metros (líneas, coordenadas dentro del marco) y geográfica en el borde
             ext_utm = QgsCoordinateTransform(map_crs, utm, project).transformBoundingBox(mp.extent())
             step_m = norma.grid_interval_m(min(ext_utm.width(), ext_utm.height()), 4)

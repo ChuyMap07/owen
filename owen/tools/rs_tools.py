@@ -1060,11 +1060,11 @@ def register(qtools):
         out = QgsVectorLayer("MultiPolygon?crs=%s" % res.crs().authid(),
                              "Cambio de uso de suelo %s → %s" % (b.name(), a.name()), "memory")
         try:
-            from qgis.PyQt.QtCore import QMetaType
-            ts, td = QMetaType.Type.QString, QMetaType.Type.Double
-        except (ImportError, AttributeError):
             from qgis.PyQt.QtCore import QVariant
             ts, td = QVariant.String, QVariant.Double
+        except (ImportError, AttributeError):
+            from qgis.PyQt.QtCore import QMetaType
+            ts, td = QMetaType.Type.QString, QMetaType.Type.Double
         pr = out.dataProvider()
         pr.addAttributes([QgsField("uso_ant", ts), QgsField("uso_act", ts), QgsField("cambio", ts),
                           QgsField("area_ha", td)])

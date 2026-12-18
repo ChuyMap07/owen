@@ -76,10 +76,12 @@ def go():
         o=QgsVectorFileWriter.SaveVectorOptions(); o.driverName="GPKG"; QgsVectorFileWriter.writeAsVectorFormatV3(loc,"/tmp/datos/sub/loc.gpkg",P.transformContext(),o)
         import shutil; shutil.copy("/tmp/mde_t.tif","/tmp/datos/mde.tif")
         P.setEllipsoid("EPSG:7019")
-        # conexión postgres de prueba
-        from qgis.core import QgsProviderRegistry, QgsDataSourceUri
-        md=QgsProviderRegistry.instance().providerMetadata("postgres")
-        c=md.createConnection("host=localhost port=5432 dbname=clase user=postgres password=owen sslmode=disable",{"saveUsername":True,"savePassword":True}); md.saveConnection(c,"clase")
+        # Una base desechable de PostGIS sólo cuando se ha configurado explícitamente.
+        if os.environ.get("OWEN_POSTGIS_TEST"):
+            from qgis.core import QgsProviderRegistry
+            md = QgsProviderRegistry.instance().providerMetadata("postgres")
+            c = md.createConnection(os.environ["OWEN_POSTGIS_TEST"], {"saveUsername": True, "savePassword": True})
+            md.saveConnection(c, "clase")
         tests=[("make_output_folder",{"name":"/tmp/res_owen","subfolders":"vectores, rasters, mapas"}),
           ("terrain_ruggedness",{"dem":"mde"}),
           ("convert_geometry",{"layer":"carreteras","to":"puntos"}),("convert_geometry",{"layer":"carreteras","to":"puntos","method":"intervalo","distance":0.05}),
@@ -111,6 +113,9 @@ def go():
           ("run_postgis_sql",{"sql":"UPDATE municipios SET pob = pob + 1 WHERE cve_mun='001'"}),
           ]
         for n,a in tests:
+            if n in ("import_to_postgis", "run_postgis_sql") and not os.environ.get("OWEN_POSTGIS_TEST"):
+                print("PostGIS opcional sin configurar", n)
+                continue
             try: res=R.execute(n,a); print("OK",n,res["message"][:420].replace("\n"," | ")); open("/tmp/allmsgs.txt","a").write(json.dumps(res["message"])+"\n")
             except Exception as e: traceback.print_exc(); print("ERR",n,e)
         print(os.listdir("/tmp/atlas")[:4], os.listdir("/tmp/atlas1"), os.listdir("/tmp/res_owen")[:12])

@@ -32,7 +32,7 @@ def main(version):
                        QT_QPA_PLATFORM="offscreen", OWEN_PLUGINS=str(ROOT), PYTHONUNBUFFERED="1")
             print("::group::" + path.name, flush=True)
             try:
-                p = subprocess.run([sys.executable, str(path)], cwd=ROOT, env=env, timeout=300,
+                p = subprocess.run([sys.executable, str(path)], cwd=profile, env=env, timeout=300,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
                 print(p.stdout)
                 ok = passed(p.returncode, p.stdout)
