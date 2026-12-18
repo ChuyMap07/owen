@@ -36,7 +36,7 @@ CATEGORIES = {
                "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
                "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas",
                "create_normed_layout", "add_layout_table"],
-    "geoproceso": ["convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
+    "geoproceso": ["travel_time_area", "convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
     "terreno": ["interpolate", "triangulate", "delineate_watersheds", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",

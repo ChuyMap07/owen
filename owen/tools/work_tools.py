@@ -65,6 +65,9 @@ def register(qtools):
             raise ToolError("'%s' no es de %s." % (lyr.name(), kinds.get(geom, "ese tipo")))
         return lyr
 
+    from . import travel_tools
+    travel_tools.register(qtools, _add)
+
     def _field(lyr, name, numeric=False):
         if not name:
             return None
