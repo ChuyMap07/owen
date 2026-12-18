@@ -5,7 +5,7 @@
 #   3. en en/pt/fr, que la traducción la haga la misma fuente que después gana en las reglas;
 #   4. que las claves de hojas (24-k, 9g, SF-23-Y-C-IV, G14-C67…) sobrevivan a la corrección de faltas.
 # Correr desde la raíz:  python3 pruebas/prioridades_ml.py      (con -v imprime todos los casos)
-import sys; import os as _o; _d=_o.path.dirname(_o.path.abspath(__file__)); sys.path[:0]=[_d, _o.path.dirname(_d)]
+import sys; import os as _o; _o.environ["OWEN_STRICT_RULES"] = "1"; _d=_o.path.dirname(_o.path.abspath(__file__)); sys.path[:0]=[_d, _o.path.dirname(_d)]
 from bateria import CTX as BASE
 from owen.core import understand
 from owen.providers import priority as P

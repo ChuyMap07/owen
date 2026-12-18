@@ -329,6 +329,9 @@ inicial funciona sin Internet. Autor: **Jesús Mora** (jesusmoralbino7@gmail.com
   (`owen-1.7b-v8-lora` = punto de partida de v9). `train.py` salta ejemplos de prueba que no caben en 7680 tokens (Unsloth fallaba).
   2.42.4: `Installer.install_model` borra los modelos anteriores al instalar el oficial y `cleanup_old_models` al abrir QGIS;
   batería real: {marco} = estado más reciente (no el nacional), `{capa:X}` prefiere el nombre que EMPIEZA con X.
+  2.42.5: «hola owen» tronaba (`lab_rules.select_location_intent` con frase vacía: `m.group` sobre None). `priority.first`
+  ahora salta una regla que lanza una excepción (stderr) salvo con `OWEN_STRICT_RULES=1` (lo ponen prioridades_ml y
+  laboratorio_ml). Batería real +1 «hola owen».
 - **2.42.3 aviso de modelo nuevo en el chat** (pedido de Chuy, 18-dic): `StartCard(update=…)` en `ui/chat_view.py` (si
   `installer.update_pending()`: «Hay un modelo nuevo de Owen: v8», descripción del catálogo, botón «Descargar el modelo nuevo»,
   progreso en la tarjeta; al terminar borra el anterior y recarga el proveedor), `ChatView.add_model_update()` (una tarjeta a la
