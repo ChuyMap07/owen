@@ -43,6 +43,8 @@ GENERAL = {
             "marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), "
             "censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, "
             "indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), "
+            "copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 "
+            "options.start, end y max_cloud), "
             "cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y "
             "vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales "
             "protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o "
@@ -54,7 +56,7 @@ GENERAL = {
             ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, "
                                  "conabio, ssn, argentina, brasil, peru, colombia", True, None,
              ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn",
-              "argentina", "brasil", "peru", "colombia"]),
+              "copernicus_dem", "sentinel2", "worldcover", "argentina", "brasil", "peru", "colombia"]),
             ("codes", "array", "claves (cartas, hojas, estaciones o estados)", False, None, None),
             ("area", "string", "capa de área: baja lo que cae en ella (sus entidades seleccionadas o todas)",
              False, None, None),
@@ -70,6 +72,9 @@ GENERAL = {
             "smn_estaciones": ("download_smn_stations", {}, {}),
             "marco": ("download_marco_geo", {}, {"codes": "states", "themes": "levels"}),
             "censo": ("download_census", {}, {"codes": "states", "themes": "variables"}),
+            "copernicus_dem": ("download_copernicus_dem", {}, {}),
+            "sentinel2": ("download_sentinel2", {}, {}),
+            "worldcover": ("download_worldcover", {}, {}),
             "cem": ("download_cem", {}, {}),
             "uso_suelo": ("download_land_use", {}, {}),
             "conabio": ("download_conabio", {}, {}),

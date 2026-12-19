@@ -3045,6 +3045,25 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_global_raster(rng):
+        proj = Project(rng, kinds=["cuenca"])
+        conv = Conv(proj, "global_raster", rng)
+        key, label = rng.choice([("copernicus_dem", "Copernicus DEM"), ("sentinel2", "Sentinel-2"),
+                                 ("worldcover", "WorldCover")])
+        code = rng.choice(["F14B24", "G14C67", "E14A39"])
+        tool = "download_" + key
+        args = {"codes": [code]}
+        period = ""
+        if key == "sentinel2":
+            period = " entre 2025-01-01 y 2025-01-31"
+            args.update(start="2025-01-01", end="2025-01-31")
+        conv.user("descarga %s de la carta %s%s" % (label, code, period))
+        act(conv, "Descargo el recorte de la fuente mundial.", [{"tool": tool, "args": args}])
+        msg = "%s recortado en UTM." % label
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_global_raster, 8), (t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

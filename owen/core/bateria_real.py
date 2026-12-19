@@ -42,6 +42,9 @@ CASES = [
     ("Censo", "es", "¿qué datos del censo tengo descargados?", "list_census_downloads", ""),
     ("Uso de suelo", "es", "¿qué uso de suelo tengo descargado?", "list_land_use_downloads", ""),
     ("CONABIO", "es", "descarga las ecorregiones de la carta {inegi}", "download_conabio", "inegi"),
+    ("Mundo", "es", "descarga Copernicus DEM de la carta {inegi}", "download_copernicus_dem", "inegi"),
+    ("Mundo", "es", "descarga WorldCover de la carta {inegi}", "download_worldcover", "inegi"),
+    ("Mundo", "es", "descarga Sentinel-2 de {inegi} entre 2025-01-01 y 2025-01-31", "download_sentinel2", "inegi"),
     ("CEM", "es", "¿qué recortes del CEM tengo descargados?", "list_cem_downloads", ""),
     # Variantes (2.38.0): otras formas de pedir lo mismo, con faltas de ortografía y en otros idiomas
     ("Variantes", "es", "carga las curvs de nivel de {inegi}", "load_inegi_layers", "inegi"),
