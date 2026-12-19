@@ -11,8 +11,6 @@ import qgis.utils as qu
 mw=QMainWindow(); mbar=mw.menuBar(); plugm=mbar.addMenu("&Complementos"); vecm=mbar.addMenu("&Vectorial"); mbar.addMenu("&Web")
 tb=QToolBar("Complementos"); mw.addToolBar(tb)
 canvas=QgsMapCanvas(); bar=QgsMessageBar(); c=QWidget(); lay=QVBoxLayout(c); lay.addWidget(bar); lay.addWidget(canvas); mw.setCentralWidget(c)
-# Las pruebas usan escala y extensión. Evitar repintar en paralelo mientras se editan las capas.
-canvas.setRenderFlag(False)
 root=QgsProject.instance().layerTreeRoot(); bridge=QgsLayerTreeMapCanvasBridge(root, canvas)
 view=QgsLayerTreeView(); ltm=QgsLayerTreeModel(root); view.setModel(ltm)
 mw.resize(1400,900); mw.show()
@@ -172,10 +170,19 @@ def go():
         # 07 geoprocesos ampliados
         t("cruces ríos×carreteras", "intersect_layers", {"layer": "rios", "overlay": "carreteras"},
           lambda r: any(l.featureCount() == 3 for l in P.mapLayers().values() if l.name().startswith("Cruces")))
+        from owen.tools import background
+        def aggregated(_result):
+            expected = {}
+            for feature in mun.getFeatures():
+                group = feature["REGION"]
+                expected[group] = expected.get(group, 0) + feature["POB_TOT"]
+            output = next(l for l in P.mapLayers().values() if "agregada" in l.name())
+            actual = {f["REGION"]: f["POB_TOT"] for f in output.getFeatures()}
+            return (background.last_mode == "blocking" and output.featureCount() == 3
+                    and "area_km2" in output.fields().names() and actual == expected)
         t("agregar por región", "dissolve_layer", {"layer": "municipios_son", "field": "REGION",
                                                    "sum_fields": ["POB_TOT", "area_km2"]},
-          lambda r: any(l.featureCount() == 3 and "area_km2" in l.fields().names() for l in P.mapLayers().values()
-                        if "agregada" in l.name()))
+          aggregated)
         # 08 selección por distancia
         t("selección a menos de 5 km", "select_by_location", {"layer": "localidades", "other_layer": "carreteras",
                                                               "distance": 5, "unit": "km"},
