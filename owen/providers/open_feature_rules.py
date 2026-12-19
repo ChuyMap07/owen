@@ -31,7 +31,7 @@ def open_feature_intent(text, n, context=None):
             args["area"] = areas[0]["id"]
         return _plan("Filtro la capa WDPA local y la clasifico por categoría UICN.",
                      [{"tool": "download_biodiversity", "args": args}])
-    if re.search(r"\b(?:riqueza de especies|species richness|riqueza de especies|richesse specifique)\b", n):
+    if re.search(r"\b(?:riqueza de especies|species richness|richesse specifique|cuantas especies)\b", n):
         points = _layers(context, "point")
         hits = _named(n, points) or [l for l in points if "gbif" in l["name"].lower()]
         if len(hits) != 1:
@@ -41,12 +41,24 @@ def open_feature_intent(text, n, context=None):
         if cell:
             args["cell_m"] = int(cell[1]) * (1000 if cell[2] == "km" else 1)
         return _plan("Cuento especies distintas en cada celda.", [{"tool": "species_richness", "args": args}])
-    if not re.search(r"\b(?:descarg\w*|baja\w*|trae|download|get|baixe|telecharge\w*)\b", n):
+    if not re.search(r"\b(?:descarg\w*|baja\w*|trae|download|get|baixe|telecharge\w*)\b", n) and not (
+            "gbif" in n and re.match(r"(?:dame |muestra |quiero )?(?:los )?(?:registros?|observaciones|ocurrencias?|"
+                                     r"occurrences?)\b", n)):
         return None
     osm = bool(re.search(r"\b(?:osm|openstreetmap)\b", n))
-    if not osm and "gbif" not in n:
-        return None
     hits = _named(n, _layers(context, "polygon"))
+    if not osm and "gbif" not in n:
+        # «descarga las calles de la colonia»: sin decir OpenStreetMap, si no es una carta de INEGI ni de otro país.
+        from ..core import inegi
+        if (inegi.codes_in(text) or iso or re.search(r"\b(?:cartas?|inegi|hojas?|folhas?|planchas?|sgm|marco)\b", n)
+                or not [t for t in src.themes(n) if t != "rios"]):
+            return None
+        if len(hits) != 1:
+            if not re.search(r"\b(?:calles?|vialidades|edificios?)\b", n):
+                return None
+            return _ask("Las calles y edificios los bajo de OpenStreetMap para un área de hasta unos 10 × 10 km. "
+                        "¿Qué capa de polígonos uso como área? Para una carta de INEGI dime su clave.")
+        osm = True
     args = {"area": hits[0]["id"]} if len(hits) == 1 else {}
     if osm:
         topics = src.themes(n)
@@ -60,7 +72,12 @@ def open_feature_intent(text, n, context=None):
     group = next((k for k in src.GROUPS if re.search(r"\b%s\b" % k, n)), None)
     if taxon or group:
         args["taxon"] = taxon[1] if taxon else group
+    from ..core import marco
     if not args or len(hits) > 1:
         return _ask("Indica un área, un grupo o el nombre científico entre comillas.")
+    if "area" not in args and (iso or [c for c in marco.states_in(n) if c != "00"]):
+        # «aves de GBIF en Tamaulipas» sin capa: no buscar en todo el mundo sin avisar.
+        return _ask("Para GBIF necesito una capa de polígonos del área; un estado o país entero es demasiado grande. "
+                    "Carga o elige la capa de la zona y vuelve a pedirlo.")
     args["source"] = "gbif"
     return _plan("Consulto los registros de GBIF.", [{"tool": "download_biodiversity", "args": args}])

@@ -28,4 +28,10 @@ def fake(url):
 
 
 assert g.scene([0,0,1,1], "2025-01-01", fetch=fake)[0] == 1
-print("OK 15 BAD 0")
+from owen.providers.rules import parse_intent as _pi
+# Un estado de México usa el contorno del Marco (2.44.2).
+_k, _p = _pi("descarga el relieve de Copernicus de Colima", "")
+assert _k == "plan" and _p["steps"][0] == {"tool": "download_copernicus_dem", "args": {"state": "Colima"}}, _p
+_k, _p = _pi("descarga WorldCover de la carta F14B24", "")
+assert _p["steps"][0]["args"] == {"codes": ["F14B24"]}, _p
+print("OK 17 BAD 0")

@@ -15,7 +15,10 @@ VARIABLES = [("densidad", "densidad|densidade|density"), ("area", "superficie|ar
 
 
 def world_census_intent(text, n, context=None):
-    if not re.search(r"\b(?:censo|census|cnpv|ibge|dane)\b", n):
+    if not re.search(r"\b(?:censo|census|cnpv|ibge|dane|poblacion|populacao|population|habitantes|inhabitants|"
+                     r"viviendas|domicilios|moradias)\b", n):
+        return None
+    if re.search(r"\b(?:folhas?|hojas?|planchas?|cartas?|indice)\b", n):   # «la folha SF-23… del IBGE» = otros países
         return None
     countries = [c for c, pat in [("br", "brasil|brazil|ibge"), ("cl", "chile"), ("co", "colombia|dane")]
                  if re.search(r"\b(?:"+pat+r")\b", n)]
