@@ -28,6 +28,7 @@ LEVELS = {
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
+        ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "

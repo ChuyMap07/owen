@@ -199,6 +199,9 @@ TEACH = {
          "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
          "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
          "créditos: proyección, datum, fuente, autor y fecha."]),
+    "compare_periods": ("Comparé las fechas en orden cronológico y resumí las superficies en hectáreas.",
+                        ["Comprueba que las fechas, clases, bandas y extensión sean comparables.",
+                         "Para imágenes compara el NDVI. Para polígonos cruza las clases con Intersección."]),
     "write_practice_sheet": (
         "Escribí la hoja de la práctica con objetivo, datos, actividades con los menús de QGIS, preguntas y rúbrica; "
         "los datos ya quedaron cargados para que los alumnos hagan el análisis.", []),

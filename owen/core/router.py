@@ -43,7 +43,7 @@ CATEGORIES = {
                 "set_raster_style", "reclassify_slope", "terrain_ruggedness", "find_depressions", "flow_accumulation",
                 "stream_order", "main_channel", "basin_morphometry", "hypsometric_curve", "drainage_density",
                 "raster_calculator"],
-    "teledeteccion": ["load_landsat", "band_composite", "spectral_index", "unsupervised_classification",
+    "teledeteccion": ["compare_periods", "load_landsat", "band_composite", "spectral_index", "unsupervised_classification",
                       "classify_image", "create_training_layer", "vegetation_change", "vegetation_cover",
                       "detect_change", "water_mask", "raster_calculator", "clip_layer", "raster_statistics"],
     "riesgo": ["flood_zones", "landslide_susceptibility", "proximity_map", "weighted_overlay", "landuse_change",
