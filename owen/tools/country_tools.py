@@ -367,7 +367,7 @@ def register(qtools):
               "Colombia (IGAC, planchas como 245), Brasil (IBGE, folhas como SF-23-Y-C-IV, base 1:250 000), Perú "
               "(IGN, hojas de la carta nacional 1:100 000 como 24-k) y Argentina (IGN, cartas como 3560-34-3). Para "
               "cargar las capas después usa load_country_layers.",
-              [Param("country", "string", "país: colombia, brasil, peru, argentina o costa rica"),
+              [Param("country", "string", "país: colombia, brasil, peru, argentina, costa rica o guatemala"),
                Param("codes", "array", "claves de las hojas; sin claves, las seleccionadas en el índice del mapa", required=False),
                Param("themes", "string", "temas a bajar (curvas, ríos, cuerpos de agua, vías, vías férreas, "
                                          "localidades, puntos acotados, vegetación, límites); por omisión todos",
@@ -525,7 +525,7 @@ def register(qtools):
               "Pone en el mapa el índice de hojas de un país (Colombia, Brasil, Perú o Argentina) con su clave; las "
               "descargadas van rellenas. Se baja una sola vez y queda en la carpeta de descargas. Para bajar hojas, "
               "selecciónalas en el índice y usa download_country_sheets sin claves.",
-              [Param("country", "string", "país: colombia, brasil, peru, argentina o costa rica"),
+              [Param("country", "string", "país: colombia, brasil, peru, argentina, costa rica o guatemala"),
                Param("scale", "string", "escala (Argentina: 1:100 000 por omisión, 1:50 000 o 1:500 000)",
                      required=False),
                Param("zoom", "boolean", "acercar el mapa al índice", required=False, default=True),

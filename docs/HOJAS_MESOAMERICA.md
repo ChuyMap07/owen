@@ -15,3 +15,11 @@ Los [servicios de Costa Rica](https://rmgir.proyectomesoamerica.org/server/rest/
 ## Verificación
 
 Con QGIS, ejecuta `pruebas/qgis_local/hojas_t.py` para validar la importación y el recorte con datos de prueba. Define `OWEN_REAL_SHEETS=cr` para consultar los tres servicios en una ventana pequeña cerca de San José. Esta comprobación usa un polígono sintético y evita redistribuir la guía oficial.
+
+## Guatemala
+
+«Muestra el índice de hojas de Guatemala» consulta la [cuadrícula publicada por el IGN](https://ign.gob.gt/geo-indice). Se omiten las celdas vecinas sin clave. La consulta comprobada devolvió 261 hojas con clave. Selecciona la hoja o pide «descarga la hoja 2059-I de Guatemala con sus curvas y ríos».
+
+El corte sigue el índice 1:50 000 del IGN. Los [datos básicos de Guatemala de la RMGIR](https://rmgir.proyectomesoamerica.org/server/rest/services/RMGIR/Guatemala_Datos_B%C3%A1sicos_WGS1984/MapServer) ofrecen curvas 1:250 000 (8) y sólo ríos grandes (28). Aumentar el zoom no añade detalle. Las geometrías de los ríos pueden ser polígonos. Una hoja puede carecer de ríos grandes.
+
+La prueba con servicios en vivo se activa con OWEN_REAL_SHEETS=gt en el mismo archivo de pruebas de QGIS. Consulta Ciudad de Guatemala, descarga ambos temas y comprueba que el GeoPackage contiene registros.

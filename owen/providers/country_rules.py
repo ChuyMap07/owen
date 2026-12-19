@@ -99,6 +99,8 @@ def country_intent(text, n, context=None):
             what = ", ".join(C.THEMES[t][0].lower() for t in themes)
             steps[0]["args"]["themes"] = what
             msg = "Descargo de %s (%s) %s de la %s %s." % (name, c["acronym"], what, c["unit"], ", ".join(codes))
+        if key == "gt":
+            msg += " Curvas 1:250 000 y sólo ríos grandes. El índice es 1:50 000."
         return "plan", {"message": msg, "steps": steps}
     if _DOWN.search(nn) or not themes:
         return None

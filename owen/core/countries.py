@@ -113,6 +113,11 @@ def regional(name, slug, words, example, grid, levels, streams, web, notice):
 
 # Separar los nuevos servicios fijos del catálogo actualizable evita rechazar el catálogo v1.
 REGIONAL = {
+    "gt": regional("Guatemala", "Guatemala", ["guatemala", "guatemalteca", "guatemalteco"], "2059-I",
+                   {"kind":"ign_gt", "url":"https://ign.gob.gt/geo-indice/topograficas-50k.json"},
+                   [8], [28], "https://ign.gob.gt/geo-indice",
+                   "Índice de hojas 1:50 000 del IGN Guatemala. Curvas 1:250 000 y ríos grandes de la RMGIR. "
+                   "Revisa las condiciones de uso de cada institución."),
     "cr": regional("Costa Rica", "Costa_Rica", ["costa rica", "costarricense", "snit"], "3345-I",
                    {"kind":"local"}, [6, 7], [13], "https://www.snitcr.go.cr/",
                    "Guía de hojas del IGN/SNIT aportada localmente. Temas RMGIR, capas 6, 7 y 13. "
@@ -407,7 +412,7 @@ def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=
 def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budget=None):
     kind, url = source
     feats, offset = [], 0
-    page_size = 12 if url.startswith(RMGIR) else PAGE
+    page_size = 64 if url.startswith(RMGIR+"Guatemala_") else 12 if url.startswith(RMGIR) else PAGE
     while True:
         if cancelled and cancelled():
             raise Cancelled()
@@ -575,6 +580,25 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
     if idx["kind"] == "grid":
         return [{"code": code, "name": "", "scale": "1:250 000", "geometry": _rect(brazil_bbox(code))}
                 for code in brazil_index_codes()]
+    if idx["kind"] == "ign_gt":
+        data = _json(idx["url"], opener=opener, cancelled=cancelled, timeout=30)
+        out, seen = [], set()
+        for f in data.get("features", []):
+            props = f.get("properties", {})
+            code = (props.get("n") or "").strip()
+            if not code:  # El visor dibuja celdas vecinas sin clave.
+                continue
+            geom = f.get("geometry") or {}
+            if codes_in("gt", code) != [code] or code in seen or geom.get("type") != "Polygon":
+                raise CountryError("Revisa el formato de la cuadrícula del IGN de Guatemala.")
+            x, y, u, v = _bbox_of(geom)
+            if not (-93 < x < u < -87 and 13 < y < v < 19 and u-x < .6 and v-y < .6):
+                raise CountryError("Coordenadas inesperadas para Guatemala.")
+            seen.add(code)
+            out.append(dict(code=code, name=props.get("t") or "", scale="1:50 000", geometry=geom))
+        if not out:
+            raise CountryError("El Geo-Índice del IGN de Guatemala llegó sin claves.")
+        return out
     if idx["kind"] == "local":
         raise CountryError("En Otros países selecciona Costa Rica y pulsa Importar guía 1:50 000 del IGN.")
     layers = [(l, s) for l, s in idx["layers"] if s == scale]

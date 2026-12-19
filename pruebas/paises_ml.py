@@ -203,4 +203,22 @@ check("Costa Rica en chat", parse_intent("descarga la hoja 3345-I de Costa Rica"
 check("Costa Rica en API 2", toolset.to_general("download_country_sheets", dict(country="Costa Rica",
       codes=["3345-I"]))[1]["source"] == "costa_rica")
 check("Costa Rica con dos temas", set(C.COUNTRIES["cr"]["themes"]) == {"curvas","rios"})
+def ign(url):
+    assert url == "https://ign.gob.gt/geo-indice/topograficas-50k.json"
+    features = [dict(properties={"n": "2059-I", "t": "Ciudad de Guatemala"},
+                     geometry=C._rect([-90.75,14.5,-90.5,14.66667])), dict(properties={"n": ""})]
+    return json.dumps(dict(features=features)).encode()
+
+
+with TemporaryDirectory() as root:
+    grid = C.load_index(root, "gt", opener=ign)
+    check("IGN sin celdas vecinas vacías", len(grid)==1 and grid[0]["code"]=="2059-I")
+    check("Guatemala usa caché", C.find_sheet("gt", "2059-I", root=root)["name"]=="Ciudad de Guatemala")
+for phrase in ("descarga la hoja 2059-I de Guatemala", "download sheet 2059-I of Guatemala",
+               "baixe a folha 2059-I de Guatemala", "télécharge la feuille 2059-I du Guatemala"):
+    act, q = parse_intent(phrase, CTX)
+    step = q["steps"][0]
+    check(phrase, act == "plan" and step["tool"] == "download_country_sheets" and step["args"]["codes"] == ["2059-I"])
+check("Guatemala en API 2", toolset.to_general("download_country_sheets", dict(country="Guatemala",
+      codes=["2059-I"]))[1]["source"] == "guatemala")
 print("%d/%d" % (ok, ok + fail))

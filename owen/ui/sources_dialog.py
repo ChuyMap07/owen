@@ -30,7 +30,7 @@ SOURCES = [
     {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
     {"key": "conabio", "name": "CONABIO", "tag": "Áreas protegidas y regiones prioritarias"},
     {"key": "ssn", "name": "SSN · UNAM", "tag": "Sismos de México"},
-    {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina, Costa Rica"},
+    {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina, Costa Rica, Guatemala"},
 ]
 
 
@@ -987,6 +987,8 @@ class SourcesDialog(QDialog):
         themes = ", ".join(C.THEMES[k][0].lower() for k in C.ORDER if k in c["themes"])
         scale = c.get("scale") or ""
         txt = tr("Escala: %s. Temas: %s.") % (scale or tr("según la hoja"), themes)
+        if self._cty_key() == "gt":
+            txt += " " + tr("Curvas 1:250 000 y sólo ríos grandes. El índice es 1:50 000.")
         if c.get("slow"):
             txt += " " + tr("Su servidor a veces es muy lento.")
         txt += " <a href='%s'>%s</a>" % (c["web"], html.escape(tr("Sitio de la institución")))

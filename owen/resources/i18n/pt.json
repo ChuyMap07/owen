@@ -1040,6 +1040,7 @@
 "Curva hipsométrica de '%s' con curvas cada %g m (%d franjas, de %.0f a %.0f m).": "Curva hipsométrica de '%s' com curvas a cada %g m (%d faixas, de %.0f a %.0f m).",
 "Curva hipsométrica de '%s' con curvas cada %g m (%d franjas, de %.0f a %.0f m). Integral hipsométrica: %.3f → cuenca %s. Tabla: '%s'.": "Curva hipsométrica de '%s' com curvas a cada %g m (%d faixas, de %.0f a %.0f m). Integral hipsométrica: %.3f → bacia %s. Tabela: '%s'.",
 "Curvas %g %s": "Curvas %g %s",
+"Curvas 1:250 000 y sólo ríos grandes. El índice es 1:50 000.": "Curvas a 1:250 000 e apenas rios grandes. Índice a 1:50 000.",
 "Curvas de nivel": "Curvas de nível",
 "Curvas de nivel y sombreado de un MDE": "Curvas de nível e sombreamento de um MDE",
 "Cuéntame qué necesitas con tus palabras y lo hacemos juntos. Antes de cambiar algo te muestro lo que voy a hacer, y si no te gusta solo dime «deshaz».": "Conte o que você precisa com suas palavras e fazemos juntos. Antes de mudar algo eu mostro o que vou fazer, e se não gostar é só dizer «desfaça».",
