@@ -2,6 +2,16 @@
  "_nota": "Recetas de Owen: flujos de varios pasos que se usan con run_recipe(name). Agregar una receta aquí no cambia lo que el modelo tiene que aprender. Marcadores: {clave} = la primera clave, {claves} = todas, {capa} = la capa, {titulo} = el texto, {intervalo} = options.interval. Las herramientas son las de siempre.",
  "recetas": [
   {
+   "name": "atlas_riesgos",
+   "title": "Atlas municipal de riesgos para exploración",
+   "description": "Indicadores históricos, localidades, sismos e inundabilidad. Texto con municipio o clave. Capa opcional de zonas de peligro para cruzar localidades.",
+   "needs": ["text"],
+   "words": ["atlas de riesgos", "atlas municipal de riesgos"],
+   "steps": [
+    {"tool": "municipal_atlas", "args": {"municipality": "{titulo}"}}
+   ]
+  },
+  {
    "name": "pendientes_carta",
    "title": "Mapa de pendientes de una carta de INEGI",
    "description": "Baja la carta, carga sus curvas de nivel, interpola un MDE (TIN) y clasifica las pendientes (plano a muy escarpado) con su área.",

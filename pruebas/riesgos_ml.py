@@ -51,3 +51,16 @@ for inputs in [dict(municipality="01001", state="28"), dict(state="99"), dict(mu
     except ValueError:
         pass
 print("OK 16 BAD 0")
+
+from owen.core import recipes, atlas_mx
+from unittest.mock import patch
+a = args("atlas de riesgos de Reynosa")
+assert recipes.expand(**a) == [{"tool":"municipal_atlas", "args":{"municipality":"reynosa"}}]
+assert args("descarga las zonas de inundación de Reynosa")["flood_only"]
+assert parse_intent("atlas de riesgos municipal", CTX)[0] == "ask_info"
+with patch.object(mx, "raw_bytes", side_effect=OSError()):
+    assert len(atlas_mx.sources("28032", [-99,24,-98,25])["errors"]) == 3
+with patch.object(mx, "raw_bytes", return_value=b'{"features":[]}'):
+    assert not atlas_mx.earthquakes([-99,24,-98,25])[0]
+assert args("atlas de riesgos de Reynosa con cuenca")["zone"] == "cuenca"
+print("OK 6 BAD 0")

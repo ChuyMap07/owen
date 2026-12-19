@@ -6,6 +6,8 @@ from .registry import Param, ToolError, RISK_EDIT
 
 def register(qtools, root):
     from .source_tools import _in_thread
+    from . import atlas_tools
+    atlas_tools.register(qtools, root)
 
     @qtools.registry.tool("download_mx_hazards", "Indicadores históricos de peligros municipales de México, RMGIR.",
                           [Param("municipality", "string", "nombre o clave de cinco dígitos", required=False),

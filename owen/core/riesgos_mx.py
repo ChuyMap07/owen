@@ -21,13 +21,17 @@ NOTICE = ("Indicadores históricos por municipio. Los límites y los años varí
           "No describen el peligro actual ni identifican predios afectados.")
 
 
-def read(url):
+def raw_bytes(url):
     req = Request(url, headers={"User-Agent": "Owen-QGIS/2 (https://github.com/ChuyMap07/owen)"})
     with urlopen(req, timeout=35) as response:  # nosec B310 - URLs propias y parámetros codificados
         raw = response.read(32*1024*1024+1)
     if len(raw) > 32*1024*1024:
         raise ValueError("Respuesta demasiado grande. Reduce la zona.")
-    return json.loads(raw)
+    return raw
+
+
+def read(url):
+    return json.loads(raw_bytes(url))
 
 
 def query(topic, params, get):

@@ -22,6 +22,32 @@ def place(text):
 
 
 def riesgos_intent(text, n, context=None):
+    atlas = re.search(r"\batlas (?:municipal )?de riesgos(?: municipal)?\b", n)
+    flood = re.search(r"\b(?:descarga|baja|trae)\w* (?:las? )?(?:zonas? de inundacion|indice de inundabilidad)\b", n)
+    if atlas or flood:
+        parts = n[(atlas or flood).end():].split(" con ", 1)
+        target = place(parts[0])
+        extras = {}
+        if len(parts) > 1:
+            zones = _named(parts[1], _layers(context, "polygon"))
+            elevation = _named(parts[1], _layers(context, "raster"))
+            if flood or not (zones or elevation) or len(zones) > 1 or len(elevation) > 1:
+                return _ask("Nombra una capa de zona de peligro o un MDE en metros para la consulta del atlas.")
+            if zones:
+                extras["zone"] = zones[0]["id"]
+            if elevation:
+                extras["dem"] = elevation[0]["id"]
+        if not target.get("municipality"):
+            return _ask("Indica un municipio. Por ejemplo «atlas de riesgos de Reynosa, Tamaulipas».")
+        name = ", ".join(target.values())
+        if flood and not atlas:
+            return _plan("Descargo una imagen del índice de inundabilidad ANRI a 100 años como referencia.",
+                         [{"tool": "municipal_atlas", "args": {"municipality": name, "flood_only": True}}])
+        if extras:
+            return _plan("Haré el atlas con las capas indicadas. Revisa la cobertura y las unidades.",
+                         [{"tool": "municipal_atlas", "args": {"municipality": name, **extras}}])
+        return _plan("Prepararé un atlas exploratorio con fechas y limitaciones de cada fuente.",
+                     [{"tool": "run_recipe", "args": {"name": "atlas_riesgos", "text": name}}])
     trigger = re.search(r"\b(?:cenapred|rmgir|atlas nacional de riesgos)\b", n)
     if not trigger:
         return None
