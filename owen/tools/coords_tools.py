@@ -131,6 +131,8 @@ def register(qtools):
 
         xi = pick(x_field, X_HINTS)
         yi = pick(y_field, Y_HINTS, avoid=xi)
+        if xi is not None and xi == yi:
+            raise ToolError("Elige dos columnas distintas para X e Y.")
         if xi is None or yi is None:
             raise ToolError("No encontré las columnas de coordenadas. Columnas: %s. Dime cuáles son X y Y."
                             % ", ".join(header))
@@ -147,6 +149,8 @@ def register(qtools):
         swapped = False
         if not geo and all(abs(x) <= 90 for x in xs) and all(abs(y) <= 180 for y in ys):
             geo, swapped = True, True
+        if swapped and x_field and y_field and crs:
+            swapped = False  # Respetar los ejes elegidos explícitamente, también en un SRC proyectado.
         if swapped:
             pts = [(y, x) for x, y in pts]
             xs, ys = ys, xs
@@ -175,6 +179,10 @@ def register(qtools):
             else:
                 raise ToolError("No pude adivinar el sistema de coordenadas (X de %.2f a %.2f; Y de %.2f a %.2f). "
                                 "Dime cuál es." % (min(xs), max(xs), min(ys), max(ys)))
+        if not target.isValid():
+            raise ToolError("Revisa el sistema de coordenadas antes de crear los puntos.")
+        if target.isGeographic() and any(abs(x) > 180 or abs(y) > 90 for x, y in good) and not swapped:
+            raise ToolError("Los valores quedan fuera del rango geográfico. Revisa X, Y y el SRC.")
         name = name or os.path.splitext(os.path.basename(path))[0]
         lyr = QgsVectorLayer("Point?crs=%s" % target.authid(), name, "memory")
         typed = _typed_fields(lyr, header, rows)
