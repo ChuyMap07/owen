@@ -23,6 +23,8 @@ import unicodedata
 import urllib.parse
 import urllib.request
 
+from . import source_catalog
+
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Owen-QGIS"
 PAGE = 500             # entidades por petición (ArcGIS; las curvas de nivel pesan mucho)
 WFS_PAGE = 10000       # WFS: casi siempre cabe una hoja entera en una sola petición
@@ -96,106 +98,17 @@ def themes_in(text):
 
 
 # ----------------------------------------------------------------------------------------------- países
-IGN_AR = "https://wms.ign.gob.ar/geoserver/ows"
-IBGE = "https://geoservicos.ibge.gov.br/geoserver/ows"
-IGN_PE = "https://www.idep.gob.pe/geoportal/rest/services/SERVICIOS_IGN/"
-IGAC = "https://mapas.igac.gov.co/server/rest/services/"
+COUNTRIES = source_catalog.bundled()
+# Direcciones predeterminadas para extensiones que importan estas constantes.
+IGN_AR, IBGE, IGN_PE, IGAC = (COUNTRIES[key]["server"] for key in ("ar", "br", "pe", "co"))
 
 
-def _wfs(names):
-    return [("wfs", n) for n in names]
+def load_catalog(folder, refresh=False):
+    global COUNTRIES
+    COUNTRIES = source_catalog.load(folder, refresh=refresh)
 
 
-def _ags(base, ids):
-    return [("arcgis", base + "/%d" % i) for i in ids]
 
-
-COUNTRIES = {
-    "ar": {
-        "name": "Argentina", "institution": "Instituto Geográfico Nacional", "acronym": "IGN",
-        "folder": "IGN_Argentina", "unit": "carta", "words": ["argentina", "argentino", "argentinas", "ign argentina",
-                                                               "argentine"],
-        "web": "https://www.ign.gob.ar/", "license": "Datos abiertos del IGN (Argentina); cita la fuente.",
-        "example": "3560-34-3", "server": IGN_AR,
-        "index": {"kind": "wfs", "url": IGN_AR, "field": "carac",
-                  "layers": [("ign:cartas_50000", "1:50 000"), ("ign:cartas_100000", "1:100 000"),
-                             ("ign:cartas_500000", "1:500 000")]},
-        "themes": {
-            "rios": _wfs(["ign:lineas_de_aguas_continentales_perenne",
-                          "ign:lineas_de_aguas_continentales_intermitentes"]),
-            "agua": _wfs(["ign:areas_de_aguas_continentales_perenne", "ign:areas_de_aguas_continentales_intermitente"]),
-            "vias": _wfs(["ign:vial_nacional", "ign:vial_provincial", "ign:vial_terciaria"]),
-            "ferro": _wfs(["ign:lineas_de_transporte_ferroviario_AN010"]),
-            "localidades": _wfs(["ign:localidad_bahra"]),
-            "vegetacion": _wfs(["ign:vegetacion_arborea_EC015"]),
-            "limites": _wfs(["ign:departamento"]),
-        },
-    },
-    "br": {
-        "name": "Brasil", "institution": "Instituto Brasileiro de Geografia e Estatística", "acronym": "IBGE",
-        "folder": "IBGE_Brasil", "unit": "folha", "words": ["brasil", "brazil", "brasileño", "brasileña", "brasileiro",
-                                                            "brasileira", "bresil", "ibge"],
-        "web": "https://www.ibge.gov.br/geociencias/cartas-e-mapas/bases-cartograficas-continuas.html",
-        "license": "IBGE, Base Cartográfica Contínua do Brasil 1:250 000 (BC250, 2025); cita a fonte.",
-        "example": "SF-23-Y-C-IV", "server": IBGE, "scale": "1:250 000 (BC250 2025)",
-        "index": {"kind": "grid"},
-        "themes": {
-            "rios": _wfs(["CCAR:BC250_2025_hid_trecho_drenagem_l"]),
-            "agua": _wfs(["CCAR:BC250_2025_hid_massa_dagua_a"]),
-            "vias": _wfs(["CCAR:BC250_2025_rod_trecho_rodoviario_l"]),
-            "ferro": _wfs(["CCAR:BC250_2025_fer_trecho_ferroviario_l"]),
-            "localidades": _wfs(["CCAR:BC250_2025_lml_cidade_p", "CCAR:BC250_2025_lml_vila_p",
-                                 "CCAR:BC250_2025_lml_aglomerado_rural_p",
-                                 "CCAR:BC250_2025_lml_area_densamente_edificada_a"]),
-            "cotas": _wfs(["CCAR:BC250_2025_rel_ponto_cotado_altimetrico_p", "CCAR:BC250_2025_rel_pico_p"]),
-            "limites": _wfs(["CCAR:BC250_2025_lml_municipio_a"]),
-        },
-    },
-    "pe": {
-        "name": "Perú", "institution": "Instituto Geográfico Nacional", "acronym": "IGN",
-        "folder": "IGN_Peru", "unit": "hoja", "words": ["peru", "peruano", "peruana", "ign peru", "idep", "perou"],
-        "web": "https://www.idep.gob.pe/", "license": "IGN del Perú, Carta Nacional 1:100 000 (IDEP); cita la fuente.",
-        "example": "24-k", "server": IGN_PE, "scale": "1:100 000",
-        "index": {"kind": "arcgis", "field": "CODIGO",
-                  "layers": [(IGN_PE + "CEMPALME_PER%C3%9A100K/FeatureServer/0", "1:100 000")]},
-        "themes": {
-            "rios": _ags(IGN_PE + "HIDROGRAFIA_100K/FeatureServer", [0, 2]),
-            "agua": _ags(IGN_PE + "HIDROGRAFIA_100K/FeatureServer", [1]),
-            "curvas": _ags(IGN_PE + "FISIOGRAFIA_100K/FeatureServer", [1]),
-            "cotas": _ags(IGN_PE + "FISIOGRAFIA_100K/FeatureServer", [0]),
-            "vias": _ags(IGN_PE + "TRANSPORTES_Y_COMUNICACIONES_100K/FeatureServer", [0, 1, 2, 3]),
-            "ferro": _ags(IGN_PE + "TRANSPORTES_Y_COMUNICACIONES_100K/FeatureServer", [6]),
-            "localidades": _ags(IGN_PE + "CULTURAL_100K/FeatureServer", [1]),
-            "construcciones": _ags(IGN_PE + "CULTURAL_100K/FeatureServer", [0]),
-            "vegetacion": _ags(IGN_PE + "VEGETACION_100K/FeatureServer", [0]),
-        },
-    },
-    "co": {
-        "name": "Colombia", "institution": "Instituto Geográfico Agustín Codazzi", "acronym": "IGAC",
-        "folder": "IGAC_Colombia", "unit": "plancha", "words": ["colombia", "colombiano", "colombiana", "igac",
-                                                                 "codazzi", "colombie"],
-        "web": "https://www.colombiaenmapas.gov.co/", "license": "IGAC, cartografía básica (datos abiertos); cita la "
-                                                                 "fuente.",
-        "example": "245", "server": IGAC, "scale": "1:100 000 y 1:25 000", "slow": True,
-        "index": {"kind": "arcgis", "field": "PLANCHA", "quote": True,
-                  "layers": [(IGAC + "carto/carto100000grillaanterior/MapServer/%d" % i, "1:100 000")
-                             for i in (3, 2, 4, 1, 5, 0)],
-                  # cada capa es un origen Gauss (0 insular, 1 oeste-oeste, 2 oeste, 3 central/Bogotá, 4 este,
-                  # 5 este-este, a 3° uno de otro); las planchas del borde de una zona se enciman con las de la
-                  # vecina, así que en el índice se recortan a la franja de su origen
-                  "bands": {"0": None, "1": (-180.0, -78.5775), "2": (-78.5775, -75.5775), "3": (-75.5775, -72.5775),
-                            "4": (-72.5775, -69.5775), "5": (-69.5775, 180.0)}},
-        "themes": {
-            "curvas": [("arcgis", IGAC + "carto/carto100000curvasdenivel/MapServer/0")],
-            "vias": [("arcgis", IGAC + "Datos_Fundamentales_Transporte_100k/MapServer/6")],
-            "ferro": [("arcgis", IGAC + "Datos_Fundamentales_Transporte_100k/MapServer/5")],
-            "rios": _ags(IGAC + "carto/carto25000colombia2017/MapServer", [22, 32]),
-            "agua": _ags(IGAC + "carto/carto25000colombia2017/MapServer", [34, 37, 39]),
-            "construcciones": _ags(IGAC + "carto/carto25000colombia2017/MapServer", [25]),
-            "vegetacion": _ags(IGAC + "carto/carto25000colombia2017/MapServer", [43]),
-        },
-    },
-}
 ORDER_COUNTRIES = ["co", "br", "pe", "ar"]
 
 
@@ -472,7 +385,10 @@ def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budge
                  "bbox": "%.7f,%.7f,%.7f,%.7f,EPSG:4326" % tuple(bbox), "count": WFS_PAGE}
             if offset:
                 q["startIndex"] = offset
-            server = IGN_AR if url.startswith("ign:") else IBGE
+            server = next((c["server"] for c in COUNTRIES.values()
+                           for group in c["themes"].values() if source in group), None)
+            if not server:
+                raise CountryError("La capa WFS ya no figura en el catálogo. Repite la consulta.")
             try:
                 data = _json(server + "?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled,
                              budget=budget)

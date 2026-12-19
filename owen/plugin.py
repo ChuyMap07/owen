@@ -139,6 +139,9 @@ class OwenPlugin:
         # Revisa en segundo plano si se publicó una versión nueva del modelo entrenado (una vez al día).
         try:
             from qgis.PyQt.QtCore import QTimer
+            from .core import countries
+            countries.load_catalog(settings.data_dir())
+            QTimer.singleShot(15000, self._check_sources)
             QTimer.singleShot(20000, self._check_model_update)
             QTimer.singleShot(5000, self._prewarm_engine)
         except Exception:  # noqa: BLE001
@@ -174,6 +177,16 @@ class OwenPlugin:
             except Exception:  # noqa: BLE001 - se intentará al preguntar
                 pass
         threading.Thread(target=run, name="owen-engine", daemon=True).start()
+
+    def _check_sources(self):
+        from .core import countries
+        from .ui.workers import FuncWorker
+        if self.main is None or settings.mode() != settings.MODE_LOCAL:
+            return
+        folder = settings.data_dir()
+        self._source_worker = FuncWorker(lambda: countries.load_catalog(folder, refresh=True),
+                                         self.iface.mainWindow())
+        self._source_worker.start()
 
     def _check_model_update(self):
         import time

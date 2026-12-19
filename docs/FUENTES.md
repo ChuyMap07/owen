@@ -1,0 +1,8 @@
+# Corregir un servicio cartográfico
+
+El archivo [fuentes.json](https://github.com/ChuyMap07/owen-modelos/blob/main/fuentes.json) reúne las definiciones de Argentina, Brasil, Perú y Colombia. Owen lleva una copia inicial en `owen/resources/fuentes.json`. En modo local al abrir QGIS comprueba en segundo plano si han pasado 24 horas desde el último intento. Conserva la última copia válida en el perfil, incluso sin conexión.
+
+1. Crea una rama de `owen-modelos`. Edita el país de `countries` y conserva `version` en 1. Para WFS cambia `server`, la URL del índice si corresponde y los nombres de capa. Para ArcGIS modifica la URL completa de cada servicio afectado en `themes` o en `index.layers`.
+2. Mantén el dominio HTTPS oficial, las claves de temas, el tipo y las escalas. En Colombia conserva el orden de las zonas del índice. El índice brasileño se calcula a partir de la nomenclatura de las hojas. El complemento mantiene bajo control local los nombres de carpetas, traducciones, campos y atribuciones.
+3. Prueba el tema y una hoja de ejemplo antes de abrir el PR. Para ensayar con una copia de desarrollo coloca el JSON de prueba en una carpeta temporal, llama a `countries.load_catalog(carpeta)` y luego a `countries.find_sheet`. En la raíz de Owen ejecuta `python scripts/correr_pruebas.py paises` y `python scripts/correr_pruebas.py catalogo_fuentes`.
+4. Describe la dirección corregida y la prueba en el PR. Un dominio nuevo o un protocolo distinto necesita soporte en el complemento. Esta versión procesa servicios WFS, ArcGIS REST y el índice calculado. STAC y descarga directa requieren adaptadores propios.
