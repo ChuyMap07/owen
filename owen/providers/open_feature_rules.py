@@ -5,13 +5,20 @@ from .course_rules import _layers, _named, _plan, _ask
 
 
 def open_feature_intent(text, n, context=None):
-    if re.search(r"\b(?:wdpa|wdpca|protected planet)\b", n):
+    countries = {"peru": "PER", "colombia": "COL", "chile": "CHL", "brasil": "BRA", "brazil": "BRA",
+                 "mexico": "MEX", "ecuador": "ECU", "argentina": "ARG", "costa rica": "CRI"}
+    iso = next((code for k, code in countries.items() if re.search(r"\b%s\b" % k, n)), None)
+    # «áreas protegidas de Costa Rica»: fuera de México no hay CONABIO, se usa la WDPA local.
+    abroad = iso and iso != "MEX" and re.search(
+        r"\b(?:areas? (?:naturales )?protegidas?|anps?|protected areas?|aires? protegees?)\b", n)
+    if re.search(r"\b(?:wdpa|wdpca|protected planet)\b", n) or abroad:
         layers = _layers(context, "polygon")
         sources = [l for l in layers if re.search(r"wdpca|wdpa|protected planet", l["name"].lower())]
         areas = _named(n, [l for l in layers if l not in sources])
-        countries = {"peru": "PER", "colombia": "COL", "chile": "CHL", "brasil": "BRA", "brazil": "BRA",
-                     "mexico": "MEX", "ecuador": "ECU", "argentina": "ARG", "costa rica": "CRI"}
-        iso = next((code for k, code in countries.items() if re.search(r"\b%s\b" % k, n)), None)
+        if not sources:
+            return _ask("Para áreas protegidas fuera de México uso la base mundial WDPA. Bájala del país en "
+                        "protectedplanet.net (no pide cuenta), cárgala en QGIS y vuelve a pedírmelo. "
+                        "Para México uso CONABIO.")
         code = re.search(r"\b(?:iso3|pais|country|pays)\s+([a-z]{3})\b", n)
         if code:
             iso = code[1].upper()

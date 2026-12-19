@@ -182,6 +182,7 @@ CASES = [
     ("fr", "occupation du sol de la carte F14-6", "base", "uso_suelo", "download_land_use"),
     ("es", "descarga las áreas naturales protegidas de Colima", "base", "conabio", "download_conabio"),
     ("es", "ANP de la carta F14B24", "base", "conabio", "download_conabio"),
+    ("es", "áreas protegidas de Costa Rica", "base", "datos_abiertos", None),
     ("es", "ecorregiones de México", "base", "conabio", "download_conabio"),
     ("es", "dame los sitios Ramsar y las AICAS de Nayarit", "base", "conabio", "download_conabio"),
     ("es", "¿qué capas de CONABIO tengo descargadas?", "base", "conabio", "list_conabio_downloads"),

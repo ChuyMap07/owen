@@ -139,6 +139,8 @@ OVERLAPS = {
                         "los datos del Censo unidos al Marco; «descarga los municipios de Oaxaca» sigue siendo el Marco",
     ("uso_suelo", "inegi_descargar"): "«descarga el uso de suelo de la carta F14B24»: con «uso de suelo» es la capa "
                                       "1:250 000 recortada a esa carta, no la carta topográfica",
+    ("datos_abiertos", "conabio"): "«áreas protegidas de Costa Rica»: fuera de México no hay CONABIO; con otro país "
+                                   "se usa la capa WDPA local (México sigue en CONABIO)",
     ("conabio", "inegi_descargar"): "«descarga las áreas protegidas de la carta F14B24»: con un tema de CONABIO (ANP, "
                                     "regiones prioritarias, Ramsar…) son esas capas en la zona de la carta",
     ("cem", "inegi_descargar"): "«descarga el MDE de la carta F14B24»: con MDE/CEM/relieve es el Continuo de "

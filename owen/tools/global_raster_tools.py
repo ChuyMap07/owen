@@ -100,6 +100,24 @@ def _warp(key, bbox, epsg, polygon, path, start, end, max_cloud, hill):
     return label, [path]
 
 
+def _out(key, name):
+    """Los recortes se quedan en la carpeta de descargas (como INEGI o CONABIO), no en una temporal:
+    una capa en la carpeta temporal se rompe al reiniciar la computadora."""
+    import re
+    from .source_tools import ask_download_dir
+    root = ask_download_dir()
+    if not root:
+        raise ToolError("Selecciona primero la carpeta de descargas.")
+    folder = Path(root) / "Mundo_Raster" / {"copernicus_dem": "Copernicus_DEM", "sentinel2": "Sentinel-2",
+                                            "worldcover": "WorldCover"}[key]
+    folder.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^\w\-]+", "_", normalize(name)).strip("_") or "recorte"
+    path, i = folder / (slug + ".tif"), 2
+    while path.exists():
+        path, i = folder / ("%s_%d.tif" % (slug, i)), i + 1
+    return str(path)
+
+
 def register(qtools):
     common = [Param("area", "string", "capa poligonal, se respeta la selección", required=False),
               Param("codes", "array", "una clave INEGI de 1:50 000", required=False),
@@ -120,8 +138,8 @@ def register(qtools):
             pixel = 30 if key == "copernicus_dem" else 10
             if not 0 < size <= 40000000 * pixel**2 or bbox[1] < -80 or bbox[3] > 84:
                 raise ToolError("El recorte excede 40 millones de celdas o el ámbito UTM. Selecciona un área menor.")
-            path = rkit.out_path(data.SOURCES[key])
-            hill = rkit.out_path("Sombreado Copernicus") if key == "copernicus_dem" else None
+            path = _out(key, data.SOURCES[key])
+            hill = _out(key, "Sombreado Copernicus") if key == "copernicus_dem" else None
             try:
                 label, paths = _in_thread(lambda: _warp(key, bbox, epsg, geom, path, start, end, max_cloud, hill))
             except (OSError, RuntimeError, ValueError, KeyError) as exc:
