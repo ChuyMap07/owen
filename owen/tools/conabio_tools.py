@@ -73,6 +73,8 @@ def write_gpkg(raw, out, layer, clip_wkt=None):
 def register(qtools):
     reg = qtools.registry
 
+    from . import riesgos_tools
+    riesgos_tools.register(qtools, _root)
     from . import open_feature_tools
     open_feature_tools.register(qtools, _root)
 
