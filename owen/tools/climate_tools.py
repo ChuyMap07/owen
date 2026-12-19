@@ -113,7 +113,8 @@ def draw_climograph(normals, result, path, style="gaussen", width=1800, height=1
         coords = " · %.2f°, %.2f°" % (st["lat"], st["lon"])
     alt = (" · %d m" % st["alt"]) if st.get("alt") is not None else ""
     qp.drawText(QRectF(0, 80, width, 34), Qt.AlignmentFlag.AlignHCenter,
-                "%s%s%s · Normales %s (SMN-CONAGUA)" % (place, coords, alt, normals.get("period") or ""))
+                "%s%s%s · Normales %s (%s)" % (place, coords, alt, normals.get("period") or "",
+                                                  normals.get("credit", "SMN-CONAGUA")))
     T, P = sum(t) / 12.0, sum(p)
     qp.setFont(font(26, True))
     qp.setPen(QColor("#111827"))
@@ -248,8 +249,8 @@ def draw_climograph(normals, result, path, style="gaussen", width=1800, height=1
     qp.setFont(font(19))
     qp.setPen(QColor("#6b7280"))
     qp.drawText(QRectF(L, height - 92, W, 60), Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
-                "%s. Fuente: SMN-CONAGUA, normales climatológicas %s. Elaborado con Owen (QGIS)." % (
-                    result["name"], normals.get("period") or ""))
+                "%s. Fuente: %s, normales climatológicas %s. Elaborado con Owen (QGIS)." % (
+                    result["name"], normals.get("credit", "SMN-CONAGUA"), normals.get("period") or ""))
     qp.end()
     if not img.save(path):
         raise ToolError("No pude guardar el climograma en %s." % path)
@@ -331,6 +332,7 @@ def climate_layer(rows, root, period_label):
 
 
 def register(qtools):
+    from . import grid_climate
     reg = qtools.registry
 
     def _root():
@@ -356,7 +358,7 @@ def register(qtools):
               "precipitación y línea de temperatura media; estilo «gaussen» (P = 2T, sombrea los meses secos) o "
               "«clasico» (escalas libres, con máximas y mínimas). Guarda un PNG listo para un layout, el CSV "
               "mensual y la explicación del clima de Köppen-García en la carpeta de la estación.",
-              [Param("stations", "array", "claves de estación, p. ej. [\"28001\"]", required=False),
+              grid_climate.PARAMS + [Param("stations", "array", "claves de estación, p. ej. [\"28001\"]", required=False),
                Param("area", "string", "polígono o «seleccionadas» (estaciones seleccionadas)", required=False),
                Param("style", "string", "«gaussen» (por omisión) o «clasico»", required=False, default="gaussen"),
                Param("period", "string", "normales: 1991-2020 (por omisión, la más reciente), 1981-2010…",
@@ -370,7 +372,15 @@ def register(qtools):
                        "periodo": "period", "normales": "period", "abrir": "open", "poligono": "area",
                        "polygon": "area", "layer": "area", "capa": "area", "xlsx": "excel", "hoja": "excel",
                        "spreadsheet": "excel"})
-    def make_climograph(stations=None, area=None, style="gaussen", period=None, open=True, excel=False):
+    def make_climograph(stations=None, area=None, style="gaussen", period=None, open=True, excel=False,
+                        point=None, source=None, rain_year=None):
+        if point is not None or source or rain_year:
+            if stations or period or excel:
+                raise ToolError("WorldClim usa 1970–2000 y exporta los datos en CSV. Omite la estación y el periodo.")
+            result = grid_climate.report(qtools, _root(), point, area, rain_year, draw_climograph, style)
+            if open:
+                _open(result["path"])
+            return result
         from ..core import climate, smn
         from . import background
         root = _root()
@@ -435,7 +445,7 @@ def register(qtools):
               "(régimen de lluvias, límite de los secos, grupo térmico, P/T, lluvia invernal, oscilación, Ganges, "
               "canícula). Varias (por clave, seleccionadas o las que caen en un polígono): capa de puntos con el "
               "clima de cada una.",
-              [Param("stations", "array", "claves de estación", required=False),
+              grid_climate.PARAMS + [Param("stations", "array", "claves de estación", required=False),
                Param("area", "string", "polígono o «seleccionadas»", required=False),
                Param("explain", "boolean", "explicar paso a paso (una estación)", required=False, default=True),
                Param("period", "string", "normales 1991-2020 (por omisión), 1981-2010…", required=False),
@@ -445,7 +455,12 @@ def register(qtools):
                        "codes": "stations", "station": "stations", "explicar": "explain", "periodo": "period",
                        "poligono": "area", "polygon": "area", "layer": "area", "capa": "area",
                        "status": "situacion"})
-    def classify_climate(stations=None, area=None, explain=True, period=None, situacion=None):
+    def classify_climate(stations=None, area=None, explain=True, period=None, situacion=None,
+                         point=None, source=None, rain_year=None):
+        if point is not None or source or rain_year:
+            if stations or period or situacion:
+                raise ToolError("La malla WorldClim usa las normales 1970–2000. Omite los filtros del SMN.")
+            return grid_climate.report(qtools, _root(), point, area, rain_year)
         from ..core import climate, smn
         from . import background
         root = _root()

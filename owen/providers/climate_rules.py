@@ -66,6 +66,24 @@ def map_intent(text, n, context=None):
 
 
 def climate_intent(text, n, context=None):
+    if re.search(r"\b(?:worldclim|chirps)\b", n) and re.search(r"clima|climog|climate|klima", n):
+        from .course_rules import _ask, _layers, _named, _plan
+        args = {"source": "worldclim"}
+        coords = re.search(r"(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,2}(?:\.\d+)?)", n)
+        areas = _named(n, _layers(context, "polygon"))
+        if coords:
+            args["point"] = [float(coords[1]), float(coords[2])]
+        elif len(areas) == 1:
+            args["area"] = areas[0]["id"]
+        else:
+            return _ask("Indica longitud, latitud en grados decimales o una capa poligonal.")
+        if "chirps" in n:
+            year = re.search(r"\b(?:19|20)\d\d\b", n)
+            if not year:
+                return _ask("¿De qué año completo quieres comparar la precipitación de CHIRPS?")
+            args["rain_year"] = int(year[0])
+        name = "make_climograph" if re.search("climog|climate chart", n) else "classify_climate"
+        return _plan("Consulto una celda de la malla de WorldClim.", [{"tool": name, "args": args}])
     mapped = map_intent(text, n, context)
     if mapped:
         return mapped
