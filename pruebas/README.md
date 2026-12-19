@@ -111,8 +111,7 @@ Las versiones 2.15.1 y 2.15.2 **no** se probaron en su QGIS, porque el MCP no re
 ### Sismos por país
 
 `pruebas/sismos_ml.py` comprueba México y el USGS. En `qgis_local/sismos_mundo_t.py` el CSV es simulado y el contorno
-se lee de QGIS. Por país se incluyen sólo epicentros dentro del límite terrestre. Para estudiar también eventos
-mar adentro usa una capa de área que incluya el mar. Las zonas internacionales se expresan en UTC.
+se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km mar adentro, sin la tierra de los países vecinos. Las zonas internacionales se expresan en UTC.
 
 ## 4. PostGIS (opcional)
 

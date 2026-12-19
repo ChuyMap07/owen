@@ -212,6 +212,10 @@ def ssn_intent(text, n, context=None, today=None):
     if countries:
         if len(countries) > 1 or re.search(r"\bmexico\b", n):
             return "ask_info", {"message": "¿De qué país quieres los sismos primero?"}
+        if args.get("states"):
+            # «sismos en Chiapas cerca de Guatemala»: hay un estado de México; no se cambia de país sin preguntar.
+            return "ask_info", {"message": "¿Quieres los sismos de %s (México) o los de %s?" % (
+                " y ".join(args["states"]), quake_regions.name(countries[0]))}
         if args.get("provider") in ("ssn", "emsc") or args.get("file"):
             return "ask_info", {"message": "Para ese país puedo consultar USGS. ¿Quieres usarlo?"}
         args.pop("states", None)

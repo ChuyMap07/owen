@@ -290,6 +290,7 @@ for text, country in (("sismos de Chile en 2025", "Chile"), ("earthquakes in Per
                       ("terremotos no Brasil", "Brasil"), ("sismos fuertes de Colombia", "Colombia")):
     got = plan(translate(text) or text)[0][1]
     check(text, (got.get("country"), got["provider"]), (country, "usgs"))
+check("estado de México + país pregunta", parse_intent("sismos en Chiapas cerca de Guatemala", "")[0], "ask_info")
 check("México conserva la ruta normal", plan("sismos de Baja California en 2020")[0][1].get("provider"), None)
 foreign = S.parse_usgs("time,latitude,longitude,depth,mag,place,type\n"
                        "2025-01-01T01:10:20Z,-33,-71,10,5,Chile,earthquake\n", international=True)

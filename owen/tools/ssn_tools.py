@@ -450,7 +450,7 @@ def register(qtools):
         cves = _states(states)
         today = _dt.date.today()
         start, end = _date(start), _date(end, end=True)
-        from .quake_regions import boundary, extent, foreign
+        from .quake_regions import with_sea, extent, foreign, SEA_KM
         from ..core import quake_regions as regions
         where, bbox, geom = "México", None, None
         international = False
@@ -458,7 +458,7 @@ def register(qtools):
             iso = regions.iso_code(country)
             if not iso or area or cves or file:
                 raise ToolError("Indica un país admitido o una capa de área, sin mezclar filtros de lugar.")
-            geom = boundary(iso)
+            geom = with_sea(iso)
             where, bbox, international = regions.name(iso), extent(geom), True
         elif area:
             where, bbox, geom = _area(area)
@@ -560,8 +560,12 @@ def register(qtools):
             from qgis.core import QgsGeometry, QgsPointXY
             eng = QgsGeometry.createGeometryEngine(geom.constGet())
             eng.prepareGeometry()
-            recs = [r for r in recs if eng.intersects(QgsGeometry.fromPointXY(
-                QgsPointXY(r["longitud"], r["latitud"])).constGet())]
+
+            def inside(r):
+                # La geometría del punto debe seguir viva mientras GEOS la lee (si no, QGIS se cierra).
+                pt = QgsGeometry.fromPointXY(QgsPointXY(r["longitud"], r["latitud"]))
+                return eng.intersects(pt.constGet())
+            recs = [r for r in recs if inside(r)]
         if not recs:
             return {"message": "No encontré sismos en %s con esas condiciones (%s). Prueba un periodo más largo o una "
                                "magnitud mínima más baja." % (where, _conditions(start, end, mn, mx, dmin, dmax)),
@@ -602,7 +606,7 @@ def register(qtools):
         s = ssn.summarize(recs)
         lines = [ssn.describe(s, where)]
         if international:
-            lines.append("USGS · UTC. Sólo epicentros dentro del contorno de %s." % where)
+            lines.append("USGS · UTC. Epicentros en %s y hasta %d km mar adentro (sin la tierra de países vecinos)." % (where, SEA_KM))
         lines += ["", "Archivo: %s" % out]
         lines += notes
         rec = ssn.recommendations(s, None, bool(src), where)
