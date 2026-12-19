@@ -63,4 +63,11 @@ try:
     raise AssertionError("Se aceptó una página duplicada.")
 except ValueError as e:
     assert "repetido" in str(e)
-print("OK 29 BAD 0")
+from owen.providers.rules import parse_intent as _pi
+# Sin la palabra «censo» (2.44.2).
+for _t, _c, _lvl in [("población de Chile por comuna", "cl", "comunas"), ("habitantes de Colombia por departamento", "co", "departamentos"),
+                     ("population of Brazil by state", "br", "estados")]:
+    _k, _p = _pi(_t, "")
+    assert _k == "plan" and _p["steps"][0]["args"]["country"] == _c and _p["steps"][0]["args"]["level"] == _lvl, (_t, _p)
+assert _pi("población de Colima por municipio", "")[1]["steps"][0]["tool"] == "download_census"
+print("OK 33 BAD 0")
