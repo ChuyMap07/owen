@@ -124,6 +124,11 @@ Las versiones 2.15.1 y 2.15.2 **no** se probaron en su QGIS, porque el MCP no re
 `python pruebas/conversaciones_largas_ml.py` simula tres sesiones de diez turnos con resultados de herramientas
 controlados. También repite una continuación con el historial de herramientas generales de la API 2.
 
+### Sismos por país
+
+`pruebas/sismos_ml.py` comprueba México y el USGS. En `qgis_local/sismos_mundo_t.py` el CSV es simulado y el contorno
+se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km mar adentro, sin la tierra de los países vecinos. Las zonas internacionales se expresan en UTC.
+
 ## 4. PostGIS (opcional)
 
 `import_to_postgis` y `run_postgis_sql` se probaron contra PostgreSQL 16 + PostGIS 3.4 instalado en el contenedor: base `clase`, conexión de QGIS con usuario y contraseña guardados. Hay que recrearlo si se necesita.
