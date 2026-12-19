@@ -29,6 +29,7 @@ LEVELS = {
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("campo", "field_rules:field_intent", "preparar y recibir captura o crear fichas de QField"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
         ("laboratorio", "lab_rules:lab_intent", "ejercicios de Laboratorio de SIG 1 con cualquier capa: marcadores, "

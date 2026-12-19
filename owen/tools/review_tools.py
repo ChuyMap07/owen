@@ -559,6 +559,8 @@ def _review(qtools, layout=None, fix=False, scope="todo"):
 
 def register(qtools):
     reg = qtools.registry
+    from . import field_package
+    field_package.register(qtools)
     common = [Param("layout", "string", "nombre del layout (por defecto el único o el último)", required=False)]
 
     @reg.tool("review_map",
