@@ -15,3 +15,11 @@ Elige el archivo y la hoja o capa. La vista previa muestra las seis primeras fil
 GeoPackage conserva la geometría. También puedes guardar una capa vectorial o su selección en GeoJSON, Excel o CSV con nombre nuevo. Antes de abrir datos de terceros en una hoja de cálculo, revisa las celdas que puedan interpretarse como fórmulas. La vista previa de Owen no ejecuta macros.
 
 La lectura de hojas depende de los [controladores de GDAL](https://gdal.org/en/stable/drivers/vector/xlsx.html) disponibles en QGIS. Si una hoja aparece sin encabezados, pon nombres únicos en la primera fila.
+
+## Revisar antes de unir
+
+Carga una capa con geometría y añade la hoja como tabla. En **Revisar unión** elige destino, origen y sus claves y pulsa **Comparar claves**. Se leen las dos columnas de las capas filtradas completas, incluso si hay una selección. La revisión se detiene al superar 50 000 filas por origen o cinco millones de caracteres por columna. Si hace falta, filtra las capas por una misma zona y vuelve a comparar.
+
+«Revisa antes de unir parcelas con censo por CVE = CODIGO» muestra en el chat cuántas filas coinciden por texto, además de nulos, duplicados y diferencias de formato. Mantén como texto las claves con ceros iniciales. Los recuentos no incluyen ejemplos de valores. Sólo el botón **Unir en el proyecto** aplica la unión tras repetir la comprobación. Se habilita si los tipos coinciden, todas las filas del destino tienen pareja y la tabla tiene claves únicas y completas. Owen usa el prefijo `tabla_`. Puedes deshacer la unión sin modificar las fuentes.
+
+«¿Qué puedo hacer con mi proyecto?» sugiere pasos según las fuentes con errores, capas temporales, ediciones, selecciones, referencias espaciales y tablas disponibles. El diagnóstico lee el estado del proyecto sin cambiarlo.

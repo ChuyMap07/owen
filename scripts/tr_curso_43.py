@@ -57,4 +57,16 @@ Elige el sistema de coordenadas de la tabla.|Select the table coordinate system.
 Esta capa ya está en el proyecto.|The layer is already in the project.|A camada já está no projeto.|La couche est déjà dans le projet.
 No se pudo abrir la capa.|Could not open layer.|Não foi possível abrir a camada.|Impossible d’ouvrir la couche.
 Pon nombres de columna distintos en la primera fila.|Provide unique column names in the first row.|Use nomes distintos na primeira linha.|Indiquez des noms de colonnes distincts à la première ligne.
-Usa letras minúsculas, números y guiones bajos. Empieza con una letra.|Use lowercase letters, digits and underscores. Start with a letter.|Use minúsculas, números e sublinhados. Comece com uma letra.|Utilisez des minuscules, chiffres et tirets bas. Commencez par une lettre.""".splitlines()]
+Usa letras minúsculas, números y guiones bajos. Empieza con una letra.|Use lowercase letters, digits and underscores. Start with a letter.|Use minúsculas, números e sublinhados. Comece com uma letra.|Utilisez des minuscules, chiffres et tirets bas. Commencez par une lettre.
+Revisar unión|Review join|Verificar união|Vérifier la jointure
+Capa de destino|Target layer|Camada de destino|Couche cible
+Clave de la capa|Layer key|Chave da camada|Clé de la couche
+Tabla de origen|Source table|Tabela de origem|Table source
+Clave de la tabla|Table key|Chave da tabela|Clé de la table
+Comparar claves|Compare keys|Comparar chaves|Comparer les clés
+Unir en el proyecto|Join in project|Unir no projeto|Joindre au projet
+Con geometría|Spatial|Com geometria|Avec géométrie
+Tabla|Table|Tabela|Table
+La tabla ya está unida a esta capa.|The table is already joined to this layer.|A tabela já está unida à camada.|Cette table est déjà jointe à la couche.
+¿Qué debo revisar en mi proyecto?|What should I check in my project?|O que devo verificar no projeto?|Que vérifier dans mon projet ?
+Elige dos capas cargadas y sus claves. La revisión utiliza todas las filas.|Choose two loaded layers and their keys. All rows are checked.|Escolha duas camadas e suas chaves. Todas as linhas serão verificadas.|Choisissez deux couches et leurs clés. Toutes les lignes sont vérifiées.""".splitlines()]

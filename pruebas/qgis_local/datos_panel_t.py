@@ -14,7 +14,7 @@ from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 from owen.ui.data_hub import DataHub, data_strip
 from owen.ui import theme, data_icons
 from owen.core import i18n
-from owen.tools import layer_tools, coords_tools, work_tools
+from owen.tools import layer_tools, coords_tools, work_tools, data_tools
 from owen.tools.registry import ToolRegistry, ToolError
 
 
@@ -40,8 +40,9 @@ def test(root):
     reg = ToolRegistry()
     q = SimpleNamespace(registry=reg, mark_result=lambda _: None, _push_undo=lambda *_: None,
                         resolve_layer=lambda ref, **kw: project.mapLayer(ref))
-    for module in (layer_tools, coords_tools, work_tools):
+    for module in (layer_tools, coords_tools, work_tools, data_tools):
         module.register(q)
+    q._field = lambda lyr, name: name
     hub = DataHub(q)
     hub.open_page("excel")
     from qgis.PyQt.QtCore import Qt
@@ -70,6 +71,26 @@ def test(root):
     hub.load_file("excel")
     plain = next(l for l in project.mapLayers().values() if l.id() != layer.id())
     assert plain.featureCount() == 2 and next(plain.getFeatures())["Clave"] == "001"
+    hub.open_page("join")
+    hub.left.setCurrentIndex(hub.left.findData(layer.id()))
+    hub.right.setCurrentIndex(hub.right.findData(plain.id()))
+    assert hub.left.currentText() != hub.right.currentText()
+    assert not hub.apply_join.isEnabled()
+    hub.review()
+    assert hub.apply_join.isEnabled(), hub.review_text.text()
+    assert not layer.vectorJoins() and "001" not in hub.review_text.text()
+    if os.environ.get("OWEN_PANEL_SNAPSHOT"):
+        QgsApplication.processEvents()
+        hub.grab().save(str(folder/"union.png"))
+    hub.lkey.setCurrentIndex(-1)
+    assert not hub.apply_join.isEnabled()
+    hub.lkey.setCurrentText("Clave")
+    hub.review()
+    hub.review(True)
+    assert layer.vectorJoins() and "tabla_Longitud" in layer.fields().names()
+    layer.removeJoin(plain.id())
+    hub.advice()
+    assert "GeoPackage" in hub.review_text.text()
     project.removeMapLayer(plain.id())
     hub.open_page("save")
     destination = root/"puntos.gpkg"

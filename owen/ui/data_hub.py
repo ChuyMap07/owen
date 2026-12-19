@@ -21,7 +21,7 @@ from ..tools.registry import ToolError
 from . import data_icons, theme
 
 PAGES = (("postgres", "PostGIS"), ("pgadmin", "pgAdmin"), ("excel", "Excel y CSV"),
-         ("gpkg", "GeoPackage"), ("save", "Exportar"))
+         ("gpkg", "GeoPackage"), ("save", "Exportar"), ("join", "Revisar unión"))
 PLAIN = getattr(Qt, "TextFormat", Qt).PlainText
 POLICY = getattr(QSizePolicy, "Policy", QSizePolicy)
 
@@ -128,6 +128,7 @@ class DataHub(QDialog):
         self._files("excel")
         self._files("gpkg")
         self._export()
+        self._join()
         self.nav.currentRowChanged.connect(self._change)
 
     def done(self, result):
@@ -185,13 +186,24 @@ class DataHub(QDialog):
             self.perform(self.refresh)
         if idx == 4:
             self._layers(self.output_layer)
+        if idx == 5:
+            self._layers(self.left)
+            self._layers(self.right)
+            if self.right.count() > 1 and self.left.currentData() == self.right.currentData():
+                self.right.setCurrentIndex(1 if self.left.currentIndex() == 0 else 0)
+            self._columns()
 
     def _layers(self, combo):
         old = combo.currentData()
         combo.clear()
-        for layer in QgsProject.instance().mapLayers().values():
+        project = QgsProject.instance()
+        for layer in project.mapLayers().values():
             if isinstance(layer, QgsVectorLayer) and layer.isValid():
-                combo.addItem(layer.name(), layer.id())
+                name = layer.name()
+                if len(project.mapLayersByName(name)) > 1:
+                    role = tr("Con geometría") if layer.isSpatial() else tr("Tabla")
+                    name += " · %s · %s" % (role, layer.id()[-6:])
+                combo.addItem(name, layer.id())
         if combo.findData(old) >= 0:
             combo.setCurrentIndex(combo.findData(old))
 
@@ -371,6 +383,7 @@ class DataHub(QDialog):
             v.addLayout(_row(self.button("Añadir como tabla", partial(self.load_file, key)),
                              self.button("Crear puntos", self.points, True)))
             v.addLayout(_row(self.button("Abrir Excel", partial(self.launch, "excel")),
+                             self.button("Revisar unión", partial(self.open_page, "join")),
                              self.button("Exportar capa", partial(self.open_page, "save"))))
         else:
             v.addLayout(_row(self.button("Añadir al mapa", partial(self.load_file, key), True),
@@ -538,3 +551,72 @@ class DataHub(QDialog):
             result = self.tools.registry.execute("export_layer", dict(layer=layer.id(), format=fmt, path=path,
                            only_selected=self.selected.isChecked(), add_to_project=False, overwrite=False))
             self.message(result["message"])
+
+    def _join(self):
+        v = self.pages["join"]
+        v.addWidget(_text("Elige dos capas cargadas y sus claves. La revisión utiliza todas las filas."))
+        self.left, self.right, self.lkey, self.rkey = (_combo() for _ in range(4))
+        form = QFormLayout()
+        form.addRow(tr("Capa de destino"), self.left)
+        form.addRow(tr("Clave de la capa"), self.lkey)
+        form.addRow(tr("Tabla de origen"), self.right)
+        form.addRow(tr("Clave de la tabla"), self.rkey)
+        v.addLayout(form)
+        self.apply_join = self.button("Unir en el proyecto", partial(self.review, True))
+        v.addLayout(_row(self.button("Comparar claves", self.review, True), self.apply_join))
+        self.review_text = _text("")
+        self.review_text.setWordWrap(True)
+        v.addWidget(self.review_text)
+        v.addStretch(1)
+        v.addWidget(self.button("¿Qué debo revisar en mi proyecto?", self.advice))
+        for combo in (self.left, self.right):
+            combo.currentIndexChanged.connect(self._columns)
+        for combo in (self.lkey, self.rkey):
+            combo.currentIndexChanged.connect(self._invalidate)
+        self._invalidate()
+
+    def advice(self):
+        self._invalidate()
+        self.review_text.setText(translate_text(self.tools.registry.execute("project_next_steps", {})["message"]))
+
+    def _invalidate(self, *_):
+        self.apply_join.setEnabled(False)
+        self.review_text.clear()
+
+    def _columns(self, *_):
+        self._invalidate()
+        for combo, keys in ((self.left, self.lkey), (self.right, self.rkey)):
+            layer = QgsProject.instance().mapLayer(combo.currentData() or "")
+            keys.clear()
+            if layer:
+                keys.addItems(layer.fields().names())
+        common = [self.lkey.itemText(i) for i in range(self.lkey.count())
+                  if self.rkey.findText(self.lkey.itemText(i)) >= 0]
+        hint = field_hint(common, ["cvegeo", "clave", "codigo", "cve", "code"])
+        for keys in (self.lkey, self.rkey):
+            if hint:
+                keys.setCurrentText(hint)
+            elif len(common) == 1:
+                keys.setCurrentText(common[0])
+            else:
+                keys.setCurrentIndex(-1)
+
+    def review(self, apply=False):
+        self._invalidate()
+        args = dict(layer=self.left.currentData(), table=self.right.currentData(),
+                    layer_field=self.lkey.currentText(), table_field=self.rkey.currentText())
+        if not all(args.values()):
+            raise ToolError(tr("Elige dos capas cargadas y sus claves. La revisión utiliza todas las filas."))
+        checked = self.tools.registry.execute("preview_join", args)
+        self.review_text.setText(translate_text(checked["message"]))
+        if not checked["ready"]:
+            return
+        if not apply:
+            self.apply_join.setEnabled(True)
+            return
+        project = QgsProject.instance()
+        dest = project.mapLayer(args["layer"])
+        if any(item.joinLayerId() == args["table"] for item in dest.vectorJoins()):
+            raise ToolError(tr("La tabla ya está unida a esta capa."))
+        result = self.tools.registry.execute("join_table", dict(args, prefix="tabla_"))
+        self.review_text.setText(translate_text(result["message"]))
