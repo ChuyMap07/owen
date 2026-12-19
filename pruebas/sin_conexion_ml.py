@@ -45,6 +45,9 @@ for lang, text in (("es", "baja todo lo de Tamaulipas"), ("es", "prepara un paqu
     assert result["steps"] == [{"tool": "prepare_offline_data", "args": {"state": "28"}}], result
 for text in ("baja los municipios de Tamaulipas", "baja todo lo de Reynosa, Tamaulipas", "sube todo lo de Colima"):
     assert "prepare_offline_data" not in str(parse_intent(text, ""))
+for text in ("descarga todo lo de F14B24", "baja todo lo de la carta F14B24"):
+    assert parse_intent(text, "")[1]["steps"][0]["tool"] == "download_inegi_charts", text
+assert parse_intent("prepara un paquete sin conexión de la zona", "")[0] == "ask_info"
 progress = []
 reg = Registro()
 result = prepare(reg, "Tamaulipas", lambda p, msg: progress.append(p), lambda: False)
@@ -56,4 +59,4 @@ assert len(result["errors"]) == 3 and "Parcial" in result["message"]
 reg = Registro()
 result = prepare(reg, "28", lambda *a: None, lambda: len(reg.calls) == 3)
 assert result["cancelled"] and reg.calls[-1] == "download_inegi_charts"
-print("12 / 12")
+print("15 / 15")

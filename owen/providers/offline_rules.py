@@ -17,6 +17,9 @@ def offline_intent(text, n, context=None):
         return None
     place = re.sub(r"^(?:el )?estado de (?!mexico$)", "", m.group(1))
     states = marco.states_in(place)
+    if not states and not re.search(r"\b(?:paquete|pacote|package|sin conexion|offline)\b", n):
+        # «descarga todo lo de F14B24»: sin estado ni palabra de paquete, es otra fuente (INEGI, SGM…).
+        return None
     if len(states) != 1:
         return "ask_info", {"message": "¿Para qué estado de México preparo el paquete sin conexión?"}
     key = states[0]
