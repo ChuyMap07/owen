@@ -419,6 +419,11 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   o auto con M<3/sin magnitud/antes de 2017; si la ventana se cierra → EMSC con nota. `available()` falso sin QtWebEngine u
   offscreen. Regla `_OFFICIAL` («catálogo oficial/completo», «con captcha») → provider ssn; combo «Fuente» en Fuentes de datos.
   Probado en su QGIS: la página se llena sola (captcha sin resolver; la descarga final falta probarla con él). `scripts/tr_curso_36.py`.
+- **#21 Colombia, verificación del 18 de diciembre de 2026.** Descarga real con `country_tools.download_sheet`
+  en el Python de QGIS 4.0.2 para Windows, en una carpeta nueva. La plancha 245 tardó 47,1 s. Tras el recorte
+  quedaron 597 curvas y 485 entidades de ríos (360 líneas y 125 polígonos). Sin temas fallidos. Los dos
+  servicios 1:25 000 del IGAC (capas 22 y 32) volvieron a responder. Para repetir, ejecuta
+  `scripts/probar_igac.py` con el Python de QGIS. El contenido y los tiempos pueden variar.
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 
