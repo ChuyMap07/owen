@@ -211,7 +211,9 @@ TEACH = {
     "review_map": ("Revisé el mapa como en una revisión de cartografía: título, escala, norte, leyenda, fuente, SRC, "
                    "colores y etiquetas.", []),
     "prepare_field_project": ("Creé una capa con identificador único, fecha, categoría y foto para cada punto.",
-                              ["Copia toda la carpeta y prueba el formulario en el dispositivo sin conexión."]),
+                              ["Copia al dispositivo sólo la carpeta indicada, incluidos el proyecto, los datos y DCIM.",
+                               "Si Owen usó QFieldSync, conserva el original en el equipo.",
+                               "Prueba el formulario y una foto con el dispositivo sin conexión."]),
     "import_field_data": ("Recibí una copia de los puntos y sus fotos. El paquete original se conserva.", []),
     "field_report": ("Generé una ficha por captura con coordenadas y ubicación dentro del conjunto.", []),
     "fix_map": ("Corregí lo que el revisor cartográfico podía arreglar solo; lo demás quedó en la lista.",
