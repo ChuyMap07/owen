@@ -29,6 +29,7 @@ LEVELS = {
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
         ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),

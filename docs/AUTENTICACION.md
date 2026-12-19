@@ -18,9 +18,18 @@ Revisión de Owen 2.42.6. El complemento se ejecuta dentro de QGIS con los permi
 | [Historial de fallos](../owen/core/feedback.py) | `fallos.jsonl` puede contener la consulta, el contexto y los mensajes originales sin los mensajes del sistema. Se guarda antes de filtrar el informe compartido. Evita escribir secretos en el chat y revisa las exportaciones manuales. |
 | [Compartir informes](../owen/core/share.py) | Está desactivado al inicio. Al activarlo, Owen filtra datos, guarda la cola en `por_enviar.jsonl` y envía JSON por HTTPS. Un identificador aleatorio persistente de 12 caracteres agrupa informes. No acredita la identidad. Al desactivar el envío la cola permanece. El botón de prueba puede enviar un ejemplo sintético por separado. |
 | [Recepción en Apps Script](../training/servidor_reportes/Codigo.gs) | La plantilla de `doPost` admite envíos sin credencial individual y valida tamaño, estructura y cuota diaria. Guarda informes en Drive y un resumen en Sheets. |
-| [Descarga del autor](../training/importar_fallos.py) | El importador pasa la clave compartida en la consulta GET. La plantilla `doGet` la compara con `CLAVE`. El marcador del repositorio se debe sustituir en la implementación privada. El complemento no necesita esta clave. |
+| [Descarga del autor](../training/importar_fallos.py) | El importador solicita una clave de descarga en una consola con entrada oculta, valida la dirección del despliegue y la envía en el cuerpo JSON de un POST HTTPS. La plantilla lee OWEN_REPORT_KEY de las propiedades del script. GET no sirve informes. |
 
-Esta revisión describe el código publicado. No se consultaron informes privados ni se verificó la configuración del servidor desplegado. La clave del autor en una URL o en argumentos de terminal puede quedar en registros e historiales. Conviene migrar juntos el importador y Apps Script a una entrada oculta, un secreto configurado fuera del código y una solicitud autenticada sin clave en la URL. [OWASP explica el riesgo de los parámetros sensibles](https://community.owasp.org/vulnerabilities/Information_exposure_through_query_strings_in_url).
+## Migración de la descarga privada
+
+Estas instrucciones corresponden a la plantilla de esta rama. La configuración del despliegue actual no se ha comprobado. No se han consultado informes privados.
+
+1. El propietario configura un secreto nuevo y único en [las propiedades del script](https://developers.google.com/apps-script/guides/properties) con nombre OWEN_REPORT_KEY. Restringe los permisos de edición del proyecto. El complemento y sus usuarios no necesitan conocer esa clave.
+2. Actualiza el código del servidor y publica una versión revisada de la aplicación web. Retira las implementaciones antiguas que permitan descarga por URL y cambia la clave anterior, que puede figurar en registros o historiales. [OWASP explica el riesgo](https://owasp.org/www-community/vulnerabilities/Information_exposure_through_query_strings_in_url).
+3. Usa el importador de la misma rama y verifica que la URL es la de tu propia implementación. Ejecuta python training/importar_fallos.py descargar https://script.google.com/macros/s/ID_DEL_DESPLIEGUE/exec en una terminal privada. Introduce el secreto sólo cuando se solicite. Puedes añadir --desde AAAA-MM-DD.
+4. Apps Script recibe [el cuerpo POST](https://developers.google.com/apps-script/guides/web) y responde mediante [ContentService](https://developers.google.com/apps-script/guides/content). El cliente acepta una redirección HTTPS al dominio de contenido de Google y hace una petición GET sin reenviar el secreto. No imprime esa dirección temporal. La respuesta debe ser JSONL válido. Si no se reciben informes, se conserva la copia existente.
+
+El importador sigue usando un secreto compartido. No distingue usuarios ni emite tokens de acceso o renovación. Los archivos descargados pueden contener texto del usuario. Conserva las carpetas del autor en almacenamiento privado y revisa cada caso antes de incorporarlo al entrenamiento.
 
 ## Comprobación local
 
