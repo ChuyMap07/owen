@@ -4,13 +4,14 @@ import re
 from .course_rules import _ask, _plan
 
 LEVELS = [
+    ("sectores", "setor(?:es)?|sector(?:es|s)?|tracts?"),
     ("manzanas", "manzanas?|quarteiroes|blocks?"), ("zonas", "zonas?|zones?"),
     ("municipios", "municipios?|municipalities|municipalidad(?:es)?"), ("comunas", "comunas?|communes?"),
     ("regiones", "regiones|regions|regioes"), ("departamentos", "departamentos|departments"),
     ("estados", "estados|states|ufs?")]
 VARIABLES = [("densidad", "densidad|densidade|density"), ("area", "superficie|area territorial|land area"),
              ("hombres", "hombres|homens|males|men"), ("mujeres", "mujeres|mulheres|women|females"),
-             ("viviendas", "viviendas|dwellings")]
+             ("viviendas", "viviendas|domicilios|moradias|housing units|dwellings")]
 
 
 def world_census_intent(text, n, context=None):
@@ -26,12 +27,16 @@ def world_census_intent(text, n, context=None):
     year = {"br": "2022", "cl": "2024", "co": "2018"}[c]
     if any(y != year for y in re.findall(r"\b(?:19|20)\d\d\b", n)):
         return _ask("La fuente integrada para ese país corresponde al censo de %s. ¿Quieres usarlo?" % year)
-    if re.search(r"\b(?:setores|sectores|tracts)\b", n):
-        return _ask("Aún no hay sectores censales de Brasil. ¿Quieres municipios de un estado?")
     level = next((k for k, rx in LEVELS if re.search(r"\b(?:"+rx+r")\b", n)),
                  {"br": "estados", "cl": "regiones", "co": "departamentos"}[c])
     var = next((k for k, rx in VARIABLES if re.search(r"\b(?:"+rx+r")\b", n)), "poblacion")
     codes = [s for s in re.findall(r"\b(?:\d{2}|\d{4,5})\b", n) if s != year]
+    if level == "sectores":
+        codes = re.findall(r"\b[0-9]{7}\b", n)
+        if c != "br":
+            return _ask("Elige un nivel territorial del censo de ese país.")
+        if len(codes) != 1:
+            return _ask("¿Cuál es el código de siete dígitos del municipio del IBGE?")
     if (level in ("zonas", "manzanas") and not codes) or (level == "municipios" and c == "br" and not codes):
         return _ask("¿Cuál es el código territorial? Para municipios de Brasil usa los dos dígitos del estado.")
     args = {"country": c, "level": level, "variable": var}

@@ -22,7 +22,13 @@ def test(folder):
     layer = QgsProject.instance().mapLayersByName(out["layers"][0])[0]
     assert layer.renderer().classAttribute() == "poblacion"
     assert next(layer.getFeatures())["poblacion"] == 123 and Path(out["path"]).exists()
-    print("OK", Qgis.QGIS_VERSION, "comuna, capa, población y simbología")
+    obj["features"][0]["properties"]["codigo"] = "312790905000001"
+    with patch.object(census_world, "download", return_value=obj), patch.object(censo_tools, "_root", return_value=folder):
+        out = reg.execute("download_census_country", dict(country="br", level="sectores", code="3127909"))
+    sector = QgsProject.instance().mapLayersByName(out["layers"][0])[0]
+    assert next(sector.getFeatures())["codigo"] == "312790905000001"
+    assert census_world.SECTORS_ZIP in Path(out["path"]).with_name("LEEME.txt").read_text(encoding="utf-8")
+    print("OK", Qgis.QGIS_VERSION, "comuna, sector, población, fuente y simbología")
 
 
 with TemporaryDirectory() as folder:

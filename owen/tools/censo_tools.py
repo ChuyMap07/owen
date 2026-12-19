@@ -167,7 +167,7 @@ def register(qtools):
 
     @reg.tool("download_census_country", "Mapa de población censada por nivel en Brasil, Chile o Colombia.",
               [Param("country", "string", "ISO del país", enum=["br", "cl", "co"]),
-               Param("level", "string", "estados, municipios, regiones, comunas, zonas, departamentos o manzanas"),
+               Param("level", "string", "estados, municipios, sectores de Brasil, regiones, comunas, zonas, departamentos o manzanas"),
                Param("code", "string", "código territorial de la unidad superior", required=False),
                Param("variable", "string", "poblacion, hombres, mujeres, viviendas, area o densidad según el país",
                      required=False, default="poblacion"),
@@ -187,9 +187,13 @@ def register(qtools):
         folder = Path(mkdtemp(dir=root, prefix="Censo_%s_" % country))
         path = folder/(level+".geojson")
         path.write_text(json.dumps(geo, ensure_ascii=False), encoding="utf-8")
-        title = "%s · %s · %s" % (world.CREDIT[country], level, variable)
-        (folder/"LEEME.txt").write_text(title+"\n"+{"br": world.IBGE, "cl": world.CHILE,
-                                                      "co": world.DANE.rsplit("/", 1)[0]}[country]+
+        credit = world.CREDIT[country]
+        source = {"br": world.IBGE, "cl": world.CHILE, "co": world.DANE.rsplit("/", 1)[0]}[country]
+        if country == "br" and level == "sectores":
+            credit = "IBGE · Censo 2022 · Agregados por setores"
+            source = world.SECTORS_WFS+"\n"+world.SECTORS_ZIP+"\nV0001 personas, V0002 viviendas, área en km², densidad en personas/km²."
+        title = "%s · %s · %s" % (credit, level, variable)
+        (folder/"LEEME.txt").write_text(title+"\n"+source+
                                          "\nLos valores ausentes no equivalen a cero. Límites de referencia.",
                                          encoding="utf-8")
         layers = []
