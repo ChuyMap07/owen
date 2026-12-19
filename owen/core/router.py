@@ -39,7 +39,7 @@ CATEGORIES = {
     "geoproceso": ["convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
-    "terreno": ["interpolate", "triangulate", "delineate_watersheds", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
+    "terreno": ["terrain_profile", "viewshed", "georeference_image", "interpolate", "triangulate", "delineate_watersheds", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
                 "set_raster_style", "reclassify_slope", "terrain_ruggedness", "find_depressions", "flow_accumulation",
                 "stream_order", "main_channel", "basin_morphometry", "hypsometric_curve", "drainage_density",
                 "raster_calculator"],
