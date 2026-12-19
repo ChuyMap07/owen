@@ -51,11 +51,11 @@ GENERAL = {
             "protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o "
             "options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|"
             "fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, "
-            "provider auto|emsc|usgs|csn, country para otro país en UTC, file), argentina|brasil|peru|colombia|costa_rica|guatemala (hojas topográficas por clave, themes "
+            "provider auto|emsc|usgs|csn, country para otro país en UTC, file), país de la lista (hojas topográficas por clave, themes "
             "opcional)."),
         "params": [
             ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, "
-                                 "conabio, ssn, argentina, brasil, peru, colombia", True, None,
+                                 "conabio, ssn, argentina, brasil, peru, colombia, costa_rica, guatemala", True, None,
              ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn",
               "copernicus_dem", "sentinel2", "worldcover", "osm", "argentina", "brasil", "peru", "colombia", "costa_rica", "guatemala"]),
             ("codes", "array", "claves (cartas, hojas, estaciones o estados)", False, None, None),
@@ -95,10 +95,10 @@ GENERAL = {
         "description": (
             "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como "
             "«curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, fondo o todo), "
-            "argentina|brasil|peru|colombia|costa_rica|guatemala o paises (what=temas). Sin codes: la carta u hoja más reciente "
+            "país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente "
             "(INEGI: todas); all=true: todas."),
         "params": [
-            ("source", "string", "inegi, sgm, argentina, brasil, peru, colombia o paises", True, None,
+            ("source", "string", "inegi, sgm, argentina, brasil, peru, colombia, costa_rica, guatemala o paises", True, None,
              ["inegi", "sgm", "argentina", "brasil", "peru", "colombia", "costa_rica", "guatemala", "paises"]),
             ("what", "string", "qué capas o temas", False, None, None),
             ("codes", "array", "claves de las cartas u hojas", False, None, None),
@@ -124,9 +124,9 @@ GENERAL = {
         "description": (
             "Muestra en el mapa el índice de una fuente, con lo descargado relleno: inegi (cartas 1:50 000), sgm "
             "(cartas geológicas; scale 50000|250000), smn (estaciones climatológicas; options: situacion, estado), "
-            "argentina|brasil|peru|colombia|costa_rica|guatemala (hojas; scale opcional)."),
+            "país de la lista (hojas; scale opcional)."),
         "params": [
-            ("source", "string", "inegi, sgm, smn, argentina, brasil, peru o colombia", True, None,
+            ("source", "string", "inegi, sgm, smn, argentina, brasil, peru, colombia, costa_rica o guatemala", True, None,
              ["inegi", "sgm", "smn", "argentina", "brasil", "peru", "colombia", "costa_rica", "guatemala"]),
             ("scale", "string", "escala del índice (SGM y países)", False, None, None),
             ("zoom", "boolean", "acercar el mapa al índice", False, None, None),
@@ -148,10 +148,10 @@ GENERAL = {
         "select": "source",
         "risk": "read",
         "description": ("Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, "
-                        "conabio, ssn (sismos), argentina|brasil|peru|colombia|costa_rica|guatemala o paises. Sin source: todo."),
+                        "conabio, ssn (sismos), país de la lista o paises. Sin source: todo."),
         "params": [
             ("source", "string", "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, "
-                                 "peru, colombia, paises o todas",
+                                 "peru, colombia, costa_rica, guatemala, paises o todas",
              False, None, ["inegi", "sgm", "smn", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn", "argentina",
                            "brasil", "peru", "colombia", "costa_rica", "guatemala", "paises", "todas"]),
             ("codes", "array", "sólo estas claves (INEGI)", False, None, None),
