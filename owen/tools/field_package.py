@@ -48,7 +48,7 @@ def _package(folder):
         raise ToolError("Elige la carpeta que contiene el archivo campo.json de Owen.")
 
 
-def _prepare(template, fields, area):
+def _prepare(template, fields, area, qtools, sources, local):
     from osgeo import ogr, osr
     from qgis.core import Qgis, QgsCoordinateReferenceSystem
     extra = [str(s).strip().lower() for s in fields]
@@ -56,6 +56,8 @@ def _prepare(template, fields, area):
             not re.fullmatch("[a-z][a-z0-9_]{0,30}", k) or k in
             ("fid", "geom", "uuid", "fecha", "tipo", "foto", "notas") for k in extra):
         raise ToolError("Elige hasta veinte campos de texto distintos, sin espacios ni acentos.")
+    if (sources or local) and area is None:
+        raise ToolError("Selecciona el área que cubrirá el mapa base.")
     folder = Path(mkdtemp(prefix="Campo_"+template+"_", dir=str(_folder())))
     (folder/"DCIM").mkdir()
     target = folder/"captura.gpkg"
@@ -77,8 +79,12 @@ def _prepare(template, fields, area):
     project.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
     if hasattr(project, "setFilePathStorage"):
         project.setFilePathStorage(Qgis.FilePathType.Relative)
+    manifest = dict(id=uuid4().hex, template=template)
+    if sources or local:
+        from .field_maps import prepare_map
+        manifest["bounds"] = prepare_map(qtools, area, sources, local, folder, project)
     if area is not None:
-        from qgis.core import QgsVectorFileWriter as Writer
+        from qgis.core import QgsVectorFileWriter as Writer, QgsFillSymbol
         if not isinstance(area, QgsVectorLayer):
             raise ToolError("Selecciona una capa vectorial para llevar como referencia local.")
         options = Writer.SaveVectorOptions()
@@ -89,6 +95,10 @@ def _prepare(template, fields, area):
         if int(getattr(error[0], "value", error[0])) != 0:
             raise ToolError("No se pudo crear la referencia local.")
         ref = QgsVectorLayer(path, "Referencia", "ogr")
+        if not ref.isValid():
+            raise ToolError("No pude abrir la referencia local.")
+        if "bounds" in manifest and int(getattr(ref.geometryType(), "value", ref.geometryType())) == 2:
+            ref.renderer().setSymbol(QgsFillSymbol.createSimple({"style": "no", "outline_color": "#cc4c02"}))
         ref.setReadOnly(True)
         ref.setCustomProperty("QFieldSync/action", "copy")
         project.addMapLayer(ref)
@@ -111,9 +121,10 @@ def _prepare(template, fields, area):
     if not project.write():
         raise ToolError("QGIS no pudo guardar el proyecto de campo.")
     project.clear()
-    (folder/"campo.json").write_text(json.dumps(dict(id=uuid4().hex, template=template)), encoding="utf-8")
+    (folder/"campo.json").write_text(json.dumps(manifest), encoding="utf-8")
     return {"message": "Preparé %s. Copia la carpeta completa al dispositivo. Abre campo.qgz y conserva "
-                       "las fotos en DCIM. Incluye la referencia elegida, sin descargar mapas adicionales." % folder,
+                       "las fotos en DCIM. %s" % (folder, "Verifica el mapa base y su cobertura antes de salir."
+                                                      if "bounds" in manifest else "No se añadió mapa base."),
             "folder": str(folder)}
 
 
@@ -183,6 +194,8 @@ def _pdf(root, info, rows):
     path = rkit.out_path("fichas_"+info["template"], ".pdf")
     writer = QPdfWriter(path)
     writer.setResolution(100)
+    from .field_maps import preview
+    base = preview(root, info, _inside)
     painter = QPainter(writer)
     if not painter.isActive():
         raise ToolError("No pude abrir el PDF de salida.")
@@ -204,8 +217,22 @@ def _pdf(root, info, rows):
             painter.drawText(45, 170, str(p.get("notas") or "")[:80])
             painter.drawText(45, 230, "Ubicación en la campaña · Norte arriba")
             painter.fillRect(45, 250, 670, 300, QColor("#e9f1f2"))
+            on_map = False
+            if base:
+                image, (xmin, ymin, xmax, ymax) = base
+                on_map = xmin <= xs[i] <= xmax and ymin <= ys[i] <= ymax
+                if on_map:
+                    painter.drawImage(QRect(45, 250, 670, 300), image)
+                else:
+                    painter.drawText(410, 230, "Fuera del mapa base")
             for j in list(range(len(rows)))+[i]:
-                x, y = 380+(xs[j]-(left+max(xs))/2)*scale, 400-(ys[j]-(top+min(ys))/2)*scale
+                if on_map:
+                    if not xmin <= xs[j] <= xmax or not ymin <= ys[j] <= ymax:
+                        continue
+                    x = 45 + (xs[j]-xmin)*670/(xmax-xmin)
+                    y = 250 + (ymax-ys[j])*300/(ymax-ymin)
+                else:
+                    x, y = 380+(xs[j]-(left+max(xs))/2)*scale, 400-(ys[j]-(top+min(ys))/2)*scale
                 painter.setBrush(QColor("#d74128" if j == i else "#79a7ad"))
                 radius = 8 if j == i else 4
                 painter.drawEllipse(int(x)-radius, int(y)-radius, 2*radius, 2*radius)
@@ -227,9 +254,13 @@ def register(qtools):
     @reg.tool("prepare_field_project", "Prepara proyecto portátil para QField con una capa por archivo.",
               [Param("template", "string", "tema", enum=list(TEMPLATES)),
                Param("area", "string", "capa de referencia local", required=False),
-               Param("fields", "array", "campos de texto adicionales", required=False)], risk=RISK_EDIT)
-    def prepare_field_project(template, area=None, fields=None):
-        return _prepare(template, fields or [], qtools.resolve_layer(area) if area else None)
+               Param("fields", "array", "campos de texto adicionales", required=False),
+               Param("basemap", "array", "capas locales para el mapa base", required=False),
+               Param("support", "array", "descargas opcionales en México (inegi, cem, sgm, usv), pueden ocupar varios GB",
+                     required=False)], risk=RISK_EDIT)
+    def prepare_field_project(template, area=None, fields=None, basemap=None, support=None):
+        return _prepare(template, fields or [], qtools.resolve_layer(area) if area else None,
+                        qtools, support or [], basemap or [])
 
     params = [Param("folder", "string", "carpeta del paquete de captura de Owen")]
 
