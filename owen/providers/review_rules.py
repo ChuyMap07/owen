@@ -39,6 +39,10 @@ _LAYOUT_ONLY = re.compile(r"\b(?:layout|composicion|lamina|maquette|mise en page
 
 def review_intent(text, n, context=None):
     """("plan", {...}) con review_map o fix_map, o None."""
+    if (re.search(r"\b(?:qfield|proyecto de campo|salir a campo|field project|projeto de campo|projet de terrain)\b", n)
+            and re.search(r"\b%s\b" % _REVIEW, n)):
+        return "plan", {"message": "Reviso el proyecto para QField.",
+                        "steps": [{"tool": "review_field_project", "args": {}}]}
     if _SKIP.search(n) or re.search(r"\b[a-i]\d{2}-?[a-d]\d{2}\b|\b\d{1,2}-[a-z]\b", n):
         return None            # «vérifie la carte G14C67»: una carta por su clave, no el mapa del usuario
     cvd = bool(_CVD.search(n))
@@ -73,6 +77,8 @@ def to_spanish_phrase(text, context=None):
     if not found:
         return None
     step = found[1]["steps"][0]
+    if step["tool"] == "review_field_project":
+        return "revisa mi proyecto de campo para QField"
     if step["tool"] == "review_map":
         return "revisa mi mapa"
     scope = step["args"].get("scope")

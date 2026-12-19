@@ -81,7 +81,7 @@ CATEGORIES = {
     "recetas": ["run_recipe", "list_recipes"],
     "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
                   "download_sgm_charts", "download_smn_data"],
-    "revision": ["review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
+    "revision": ["review_field_project", "review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
 KEYWORDS = {
