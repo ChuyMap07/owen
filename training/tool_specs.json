@@ -7232,6 +7232,22 @@
     "required": false,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "basemap",
+    "type": "array",
+    "description": "capas locales para el mapa base",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "support",
+    "type": "array",
+    "description": "descargas opcionales en México (inegi, cem, sgm, usv), pueden ocupar varios GB",
+    "required": false,
+    "default": null,
+    "enum": null
    }
   ]
  },

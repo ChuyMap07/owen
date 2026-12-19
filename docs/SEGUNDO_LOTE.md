@@ -23,4 +23,8 @@ Vista previa sobre los cambios de 2.43.0. Prueba en una copia del proyecto y rei
 
 «Prepara QField para afloramientos» crea un paquete local. También admite uso de suelo, daños, suelos, árboles y GPS. Revisa el proyecto, copia la carpeta al dispositivo y valida el formulario y las fotografías sin conexión. Conserva un respaldo antes de importar. Prueba «recibe de QField "/ruta/carpeta"» y «genera fichas de QField "/ruta/carpeta"» con tu ruta de regreso. La transferencia es manual. Consulta los [formatos de QField](https://docs.qfield.org/reference/data-format/).
 
+Para llevar un mapa sin conexión usa «prepara QField para árboles en cuenca con mapa base ortofoto» con la capa local ortofoto. Para pedir descargas en México usa «prepara QField para GPS en cuenca con apoyos INEGI, CEM, SGM y USV». Enumera sólo las fuentes que quieres. INEGI aporta ríos y caminos, CEM aporta sombreado, SGM aporta geología y USV aporta uso de suelo. Las primeras descargas pueden ocupar varios GB y se cargan en el proyecto. Comprueba el espacio disponible antes de confirmar.
+
+El paquete crea un GeoTIFF de referencia de 2010 × 900 píxeles con la extensión de trabajo y una imagen para las fichas. Es una vista fija a la escala de la campaña. Revisa la cobertura y las superposiciones antes de salir. Cuando una captura cae fuera del mapa base, la ficha lo indica y muestra el croquis de la campaña. Conserva las atribuciones de los proveedores. El empaquetado es portátil y no sustituye una sincronización con cambios concurrentes.
+
 Para preparar v9 sigue la [guía de entrenamiento](../training/README.md#preparar-v9). El adaptador privado v8 se proporciona por separado en Drive. La vista previa sigue funcionando con el modelo actual.
