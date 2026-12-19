@@ -2440,7 +2440,7 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         proj = Project(rng, kinds=["cuenca"])
         conv = Conv(proj, "wdpa_local", rng)
         conv.user("filtra WDPA para el país PER")
-        conv.assistant("ask_info", "Carga una capa local de polígonos WDPA con los campos ISO3 e IUCN_CAT.")
+        conv.assistant("ask", "Carga una capa local de polígonos WDPA con los campos ISO3 e IUCN_CAT.")
         return conv
 
     def t_open_features(rng):
