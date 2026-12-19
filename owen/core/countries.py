@@ -328,7 +328,8 @@ def _get(url, opener=None, timeout=60, tries=3, cancelled=None, budget=None):
             if budget:
                 deadline = min(deadline, budget)
             # req es una URL https de los servicios oficiales de COUNTRIES
-            with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as r:  # nosec B310
+            wait = min(timeout, max(0.1, deadline - time.time()))
+            with urllib.request.urlopen(req, timeout=wait, context=_ssl_context()) as r:  # nosec B310
                 chunks = []
                 while True:
                     if cancelled and cancelled():
@@ -344,7 +345,10 @@ def _get(url, opener=None, timeout=60, tries=3, cancelled=None, budget=None):
         except Exception as exc:  # noqa: BLE001 - se reintenta y se informa al final
             last = exc
             if attempt < tries - 1:
-                time.sleep(min(2 ** (attempt + 1), 8))
+                delay = min(2 ** (attempt + 1), 8)
+                if budget and time.time() + delay >= budget:
+                    break
+                time.sleep(delay)
     raise CountryError("No pude conectar con el servidor (%s): %s" % (urllib.parse.urlparse(url).netloc, last))
 
 
@@ -406,10 +410,31 @@ def find_sheet(country, code, opener=None, cancelled=None):
                                                                          c["acronym"]))
 
 
+def _peru_mirror(source):
+    kind, url = source
+    if kind == "arcgis" and url.startswith((IGN_PE + "CULTURAL_100K/FeatureServer/",
+                                            IGN_PE + "VEGETACION_100K/FeatureServer/")):
+        return ("arcgis", url.replace("/FeatureServer/", "/MapServer/"))
+    return None
+
+
 def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=0, budget=None):
     """GeoJSON (dict) con las entidades de una capa que tocan el rectángulo `bbox` (grados, lon/lat). Si el
     servidor no aguanta la petición (error 500, tiempo agotado), parte el rectángulo en 4 y junta los resultados
     sin repetir entidades (hasta 2 niveles: 16 pedazos)."""
+    mirror = _peru_mirror(source)
+    if mirror and not depth:
+        # Reservar tiempo para MapServer antes de agotar el presupuesto del tema.
+        deadline = budget or (time.time() + 180)
+        midway = time.time() + max(0, deadline - time.time()) / 2
+        try:
+            return _fetch_layer(source, bbox, opener, cancelled, progress, midway)
+        except CountryError:
+            try:
+                return fetch_layer(mirror, bbox, opener, cancelled, progress, budget=deadline)
+            except CountryError as exc:
+                raise CountryError("IGN Perú no entregó la capa en FeatureServer ni en MapServer. "
+                                   "La descarga está incompleta. Puedes reintentar el tema más tarde. %s" % exc) from exc
     try:
         return _fetch_layer(source, bbox, opener, cancelled, progress, budget)
     except Cancelled:
@@ -462,7 +487,9 @@ def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budge
                  "maxAllowableOffset": 0.00003}      # ~3 m: invisible a 1:100 000, aligera mucho las curvas
             data = _json(url + "/query?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled, timeout=60,
                          tries=2, budget=budget)
-        page = data.get("features") or []
+        if not isinstance(data, dict) or not isinstance(data.get("features"), list):
+            raise CountryError("La respuesta no contiene una colección de entidades.")
+        page = data["features"]
         feats.extend(page)
         if progress:
             progress(len(feats))
