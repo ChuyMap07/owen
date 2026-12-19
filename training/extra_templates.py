@@ -2436,6 +2436,13 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             rec["title"], len(rec["steps"])))
         return conv
 
+    def t_wdpa(rng):
+        proj = Project(rng, kinds=["cuenca"])
+        conv = Conv(proj, "wdpa_local", rng)
+        conv.user("filtra WDPA para el país PER")
+        conv.assistant("ask_info", "Carga una capa local de polígonos WDPA con los campos ISO3 e IUCN_CAT.")
+        return conv
+
     def t_open_features(rng):
         proj = Project(rng, kinds=["cuenca"])
         conv = Conv(proj, "open_features", rng)
@@ -3059,6 +3066,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_open_features, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_open_features, 8), (t_wdpa, 4), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

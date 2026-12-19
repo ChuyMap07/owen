@@ -88,6 +88,7 @@ CASES = [
     ("Laboratorio", "es", "reclasifica la {capa:Densidad Kernel} en 5 clases", "reclassify_raster", ""),
     ("Laboratorio", "es", "poligoniza la {capa:reclasificado}", "raster_to_polygons", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
+    ("Mundo", "es", "filtra WDPA para el país PER", "download_biodiversity", ""),
     ("Mundo", "es", "descarga calles OSM de {capa:Cuenca}", "download_osm", ""),
     ("Mundo", "es", "descarga aves de GBIF de {capa:Cuenca}", "download_biodiversity", ""),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),

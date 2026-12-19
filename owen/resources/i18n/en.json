@@ -1490,6 +1490,7 @@
 "Filtrar capa": "Filter layer",
 "Filtraré la capa para mostrar sólo %s.": "I'll filter the layer to show only %s.",
 "Filtro aplicado a '%s': %d entidades visibles.": "Filter applied to '%s': %d features visible.",
+"Filtro la capa WDPA local y la clasifico por categoría UICN.": "Filtering the local WDPA layer by IUCN category.",
 "Filtro quitado de '%s'.": "Filter removed from '%s'.",
 "Filtro «%s» para mostrar sólo %s.": "I'll filter «%s» to show only %s.",
 "Filtro «%s»: %s.": "I'll filter «%s»: %s.",

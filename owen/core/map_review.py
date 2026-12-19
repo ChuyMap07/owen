@@ -278,6 +278,9 @@ def guess_sources(layers, download_dir=None):
         name = str(lay.get("name") or "")
         low = src.lower()
         prov = str(lay.get("provider") or "")
+        if "wdpa" in name.lower() or "wdpca" in name.lower():
+            add("Protected Planet · UNEP-WCMC e IUCN (versión local)")
+            continue
         if "/osm_owen/" in low:
             add("© colaboradores de OpenStreetMap · ODbL")
             continue

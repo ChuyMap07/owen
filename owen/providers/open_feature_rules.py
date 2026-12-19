@@ -5,6 +5,25 @@ from .course_rules import _layers, _named, _plan, _ask
 
 
 def open_feature_intent(text, n, context=None):
+    if re.search(r"\b(?:wdpa|wdpca|protected planet)\b", n):
+        layers = _layers(context, "polygon")
+        sources = [l for l in layers if re.search(r"wdpca|wdpa|protected planet", l["name"].lower())]
+        areas = _named(n, [l for l in layers if l not in sources])
+        countries = {"peru": "PER", "colombia": "COL", "chile": "CHL", "brasil": "BRA", "brazil": "BRA",
+                     "mexico": "MEX", "ecuador": "ECU", "argentina": "ARG", "costa rica": "CRI"}
+        iso = next((code for k, code in countries.items() if re.search(r"\b%s\b" % k, n)), None)
+        code = re.search(r"\b(?:iso3|pais|country|pays)\s+([a-z]{3})\b", n)
+        if code:
+            iso = code[1].upper()
+        if len(sources) != 1 or (not iso and len(areas) != 1):
+            return _ask("Carga una capa de polígonos con WDPA en el nombre e indica el área o país ISO3.")
+        args = {"source": "areas_protegidas", "layer": sources[0]["id"]}
+        if iso:
+            args["country"] = iso
+        if len(areas) == 1:
+            args["area"] = areas[0]["id"]
+        return _plan("Filtro la capa WDPA local y la clasifico por categoría UICN.",
+                     [{"tool": "download_biodiversity", "args": args}])
     if re.search(r"\b(?:riqueza de especies|species richness|riqueza de especies|richesse specifique)\b", n):
         points = _layers(context, "point")
         hits = _named(n, points) or [l for l in points if "gbif" in l["name"].lower()]

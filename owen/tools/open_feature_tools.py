@@ -98,12 +98,26 @@ def register(qtools, root):
                       "© colaboradores de OpenStreetMap · ODbL · https://www.openstreetmap.org/copyright\n"
                       "Overpass · nodos y vías. Las relaciones multipolígono complejas se omiten.", load)
 
-    @reg.tool("download_biodiversity", "Registros georreferenciados de GBIF por taxón o área.",
-              [Param("source", "string", "fuente", enum=["gbif"]),
+    @reg.tool("download_biodiversity", "GBIF por taxón o área. Áreas protegidas por país o área desde una capa WDPA local.",
+              [Param("source", "string", "gbif o areas_protegidas (capa local WDPA)", enum=["gbif", "areas_protegidas"]),
+               Param("layer", "string", "capa local de áreas protegidas", required=False),
+               Param("country", "string", "código ISO de tres letras de WDPA", required=False),
                Param("area", "string", "polígono de consulta", required=False),
                Param("taxon", "string", "nombre científico o grupo", required=False),
                Param("limit", "integer", "máximo de registros", required=False, default=900), load_param])
-    def download_biodiversity(source, area=None, taxon=None, limit=900, load=True):
+    def download_biodiversity(source, area=None, taxon=None, limit=900, load=True, layer=None, country=None):
+        if source == "areas_protegidas":
+            from .protected_areas import extract
+            if not layer or not (area or country) or taxon or not load:
+                raise ToolError("Carga WDPA como capa local e indica un país ISO3 o una capa de área.")
+            geom = _area(qtools, area)[0] if area else None
+            result, count = extract(qtools.resolve_layer(layer), country, geom)
+            _add(qtools, result)
+            return {"message": "WDPA local · %d áreas por categoría UICN en una capa temporal. "
+                               "Conserva la atribución, fecha y condiciones de la versión descargada." % count,
+                    "count": count, "layers": [result.name()]}
+        if layer or country:
+            raise ToolError("Para GBIF elige un taxón o una capa de área.")
         geom, box = _area(qtools, area) if area else (None, None)
         folder = root()
         try:
