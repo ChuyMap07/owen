@@ -70,6 +70,7 @@ LEVELS = {
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("censo_mundial", "census_world_rules:world_census_intent", "IBGE, INE de Chile y DANE"),
         ("poblacion_mx", "poblacion_rules:population_intent", "mapas de población de todo México (absoluta y "
                                                                "relativa, crecimiento, pirámide, urbana, indígena, "
                                                                "afromexicana, migración, PEA)"),

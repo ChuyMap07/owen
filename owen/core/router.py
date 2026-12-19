@@ -68,7 +68,7 @@ CATEGORIES = {
     "notas": ["remember_note", "list_notes", "forget_note"],
     "fuentes": ["download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
                 "inegi_charts_for_area", "download_country_sheets", "load_country_layers", "list_country_downloads",
-                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_census",
+                "show_country_index", "download_census_country", "download_marco_geo", "list_marco_downloads", "download_census",
                 "list_census_downloads", "download_cem", "list_cem_downloads", "download_land_use",
                 "list_land_use_downloads", "download_conabio", "list_conabio_downloads", "make_population_map"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",

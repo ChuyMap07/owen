@@ -2490,6 +2490,19 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", (msg, msg, msg, msg)[L])
         return conv
 
+    def t_world_census(rng):
+        conv = Conv(Project(rng, kinds=["cuenca"]), "world_census", rng)
+        country, level, iso = rng.choice([("Brasil", "estados", "br"), ("Chile", "regiones", "cl"),
+                                          ("Colombia", "departamentos", "co")])
+        conv.user("descarga el censo de %s por %s" % (country, level))
+        tool = "download_census_country"
+        act(conv, "Preparo el mapa del censo.",
+            [{"tool": tool, "args": {"country": iso, "level": level, "variable": "poblacion"}}])
+        msg = "Mapa de población de %s por %s." % (country, level)
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
     def t_census(rng):
         """Censo de Población y Vivienda de INEGI unido al Marco Geoestadístico: variable + estado + nivel. Plan desde
         las reglas del complemento."""
@@ -3045,6 +3058,6 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_world_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES
