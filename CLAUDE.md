@@ -430,6 +430,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - Autenticación e informes. Ver `docs/AUTENTICACION.md` y `pruebas/privacidad_t.py`. El filtro de informes reconoce campos anidados y vuelve a aplicarse al reintentar.
 
+- **2.44.0, vista previa del segundo lote**. Parte de #78 e integra #79 a #86. Revisa los [ejemplos y límites](docs/SEGUNDO_LOTE.md) y la preparación de v9 en `training/README.md`. Siguen pendientes las pruebas en un dispositivo de campo y el entrenamiento en Colab con el adaptador privado.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

@@ -5249,6 +5249,107 @@
   ]
  },
  {
+  "name": "terrain_profile",
+  "description": "Perfil topográfico en PNG y CSV con cruces de unidades geológicas del SGM.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "line",
+    "type": "string",
+    "description": "capa de la traza",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE proyectado con elevaciones en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "exaggeration",
+    "type": "number",
+    "description": "exageración vertical",
+    "required": false,
+    "default": 1,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "viewshed",
+  "description": "Cuenca visual desde un punto sobre un modelo digital de elevación.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "point",
+    "type": "string",
+    "description": "capa del observador",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE proyectado con elevaciones en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height",
+    "type": "number",
+    "description": "altura sobre el suelo en metros",
+    "required": false,
+    "default": 1.7,
+    "enum": null
+   },
+   {
+    "name": "radius",
+    "type": "number",
+    "description": "radio en metros",
+    "required": false,
+    "default": 5000,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "georeference_image",
+  "description": "Ajusta un escaneo por controles de cuadrícula. Produce GeoTIFF y RMS.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "image",
+    "type": "string",
+    "description": "ruta local del escaneo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "points",
+    "type": "array",
+    "description": "controles [columna, fila, X, Y] desde la esquina superior izquierda",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "EPSG de las coordenadas impresas",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "load_landsat",
   "description": "Carga una escena Landsat (4/5/7/8/9) o Sentinel-2 desde la carpeta de bandas (archivos …_B1.TIF … _B7.TIF, …_SR_B4.TIF o …_B04.jp2) como UNA capa multibanda (VRT) donde la banda n es la banda n del sensor, en color natural, y recuerda qué banda es cada una para índices y composiciones. Con varias escenas en la carpeta carga cada una.",
   "risk": "edit",
@@ -5577,6 +5678,40 @@
   ]
  },
  {
+  "name": "compare_periods",
+  "description": "Compara dos fechas de imágenes, clases ráster o polígonos y crea mapa y tabla.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa inicial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa final",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "imágenes multibanda o clases de uso del suelo",
+    "required": false,
+    "default": null,
+    "enum": [
+     "imagenes",
+     "uso"
+    ]
+   }
+  ]
+ },
+ {
   "name": "landuse_change",
   "description": "Cambio de uso de suelo entre dos fechas con capas de POLÍGONOS: cruza ambas, crea una capa de cambios (uso anterior → uso actual, área en ha) simbolizada y una matriz de transiciones con las superficies. (Para rásters de clases usa detect_change.)",
   "risk": "edit",
@@ -5609,6 +5744,48 @@
     "name": "field_after",
     "type": "string",
     "description": "campo en la capa posterior si se llama distinto",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "travel_time_area",
+  "description": "Corredores por intervalos desde un punto en una red vial conectada.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "point",
+    "type": "string",
+    "description": "capa con el punto de partida",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "minutes",
+    "type": "array",
+    "description": "límites en minutos, por ejemplo [5,10,15]",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "pie o auto",
+    "required": false,
+    "default": "pie",
+    "enum": [
+     "pie",
+     "auto"
+    ]
+   },
+   {
+    "name": "network",
+    "type": "string",
+    "description": "capa lineal de calles de OSM o INEGI",
     "required": false,
     "default": null,
     "enum": null
@@ -6474,7 +6651,7 @@
    {
     "name": "area",
     "type": "string",
-    "description": "capa de polígonos",
+    "description": "capa de polígonos o clave de una carta 1:50 000 de INEGI (F14B24)",
     "required": true,
     "default": null,
     "enum": null
@@ -6485,6 +6662,14 @@
     "description": "sólo «operando» o «suspendida»",
     "required": false,
     "default": null,
+    "enum": null
+   },
+   {
+    "name": "margin_km",
+    "type": "number",
+    "description": "buscar también hasta esta distancia alrededor de la carta",
+    "required": false,
+    "default": 0,
     "enum": null
    }
   ]
@@ -6500,6 +6685,32 @@
   "description": "Hace el climograma de estaciones del SMN con sus normales (las baja si faltan): barras de precipitación y línea de temperatura media; estilo «gaussen» (P = 2T, sombrea los meses secos) o «clasico» (escalas libres, con máximas y mínimas). Guarda un PNG listo para un layout, el CSV mensual y la explicación del clima de Köppen-García en la carpeta de la estación.",
   "risk": "read",
   "params": [
+   {
+    "name": "point",
+    "type": "array",
+    "description": "coordenadas [longitud, latitud] en WGS 84",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "worldclim para una celda de la malla global",
+    "required": false,
+    "default": null,
+    "enum": [
+     "worldclim"
+    ]
+   },
+   {
+    "name": "rain_year",
+    "type": "integer",
+    "description": "año de CHIRPS para comparar lluvia mensual",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
    {
     "name": "stations",
     "type": "array",
@@ -6555,6 +6766,32 @@
   "description": "Clasifica el clima con el sistema de Köppen modificado por Enriqueta García a partir de las normales del SMN (las baja si faltan). Una estación: fórmula y explicación paso a paso con sus números (régimen de lluvias, límite de los secos, grupo térmico, P/T, lluvia invernal, oscilación, Ganges, canícula). Varias (por clave, seleccionadas o las que caen en un polígono): capa de puntos con el clima de cada una.",
   "risk": "read",
   "params": [
+   {
+    "name": "point",
+    "type": "array",
+    "description": "coordenadas [longitud, latitud] en WGS 84",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "worldclim para una celda de la malla global",
+    "required": false,
+    "default": null,
+    "enum": [
+     "worldclim"
+    ]
+   },
+   {
+    "name": "rain_year",
+    "type": "integer",
+    "description": "año de CHIRPS para comparar lluvia mensual",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
    {
     "name": "stations",
     "type": "array",
@@ -6961,6 +7198,80 @@
   ]
  },
  {
+  "name": "prepare_field_project",
+  "description": "Prepara proyecto portátil para QField con una capa por archivo.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "template",
+    "type": "string",
+    "description": "tema",
+    "required": true,
+    "default": null,
+    "enum": [
+     "afloramientos",
+     "uso_suelo",
+     "riesgos",
+     "suelos",
+     "arboles",
+     "gps"
+    ]
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de referencia local",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos de texto adicionales",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "import_field_data",
+  "description": "Recibe una vez por carpeta de destino las capturas y sus fotografías.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta del paquete de captura de Owen",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "field_report",
+  "description": "Fichas en PDF por punto, con coordenadas, ubicación y foto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta del paquete de captura de Owen",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "review_field_project",
+  "description": "Revisa capas, formularios, rutas y tamaño para salir a campo con QField.",
+  "risk": "read",
+  "params": []
+ },
+ {
   "name": "review_map",
   "description": "Revisor cartográfico: revisa el mapa como un profesor de cartografía. En el layout: título, escala, norte, leyenda, fuente, textos de relleno y elementos fuera de la hoja; en el mapa: SRC apto para medir, colores que se confunden (también con daltonismo), rampas arcoíris, etiquetas encimadas y leyenda con nombres de archivo/campo, códigos o muchos decimales. Sólo revisa; para corregir usa fix_map.",
   "risk": "read",
@@ -7020,6 +7331,21 @@
   "params": []
  },
  {
+  "name": "prepare_offline_data",
+  "description": "Prepara Marco, cartas INEGI, datos de estaciones SMN y recorte CEM de un estado. La primera descarga del CEM nacional puede superar 9 GB.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "state",
+    "type": "string",
+    "description": "nombre o clave del estado",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_marco_geo",
   "description": "Descarga de INEGI el Marco Geoestadístico (la división en estados y municipios que usa el censo) de la edición MÁS RECIENTE publicada, y carga al mapa los niveles pedidos: estados, municipios, localidades, localidades rurales (puntos), AGEB, manzanas o ejes viales. Por estado (cualquiera de los 32, por nombre o clave) o de todo el país (estados, municipios, localidades y AGEB). Si ya está descargada esa edición no la vuelve a bajar. Queda en «INEGI_Marco_Geoestadistico/<edición>/<CVE>_<Estado>».",
   "risk": "read",
@@ -7057,6 +7383,147 @@
   "description": "Lista los estados del Marco Geoestadístico de INEGI que ya están en la carpeta de descargas y su edición.",
   "risk": "read",
   "params": []
+ },
+ {
+  "name": "download_copernicus_dem",
+  "description": "Recorta Copernicus DEM GLO-30 en UTM por área o carta.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa poligonal, se respeta la selección",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "una clave INEGI de 1:50 000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "country",
+    "type": "string",
+    "description": "ISO del país para zonas pequeñas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al proyecto",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_sentinel2",
+  "description": "Recorta Sentinel-2 L2A en UTM por área o carta.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa poligonal, se respeta la selección",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "una clave INEGI de 1:50 000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "country",
+    "type": "string",
+    "description": "ISO del país para zonas pequeñas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al proyecto",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "inicio AAAA-MM-DD",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "fin AAAA-MM-DD",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_cloud",
+    "type": "number",
+    "description": "máximo de nubes en porcentaje",
+    "required": false,
+    "default": 20,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_worldcover",
+  "description": "Recorta ESA WorldCover 2021 v200 en UTM por área o carta.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa poligonal, se respeta la selección",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "una clave INEGI de 1:50 000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "country",
+    "type": "string",
+    "description": "ISO del país para zonas pequeñas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al proyecto",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "download_cem",
@@ -7102,6 +7569,57 @@
   "description": "Lista los recortes del Continuo de Elevaciones Mexicano (MDE de INEGI) ya hechos y si el CEM nacional ya está descargado.",
   "risk": "read",
   "params": []
+ },
+ {
+  "name": "download_census_country",
+  "description": "Mapa de población censada por nivel en Brasil, Chile o Colombia.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "country",
+    "type": "string",
+    "description": "ISO del país",
+    "required": true,
+    "default": null,
+    "enum": [
+     "br",
+     "cl",
+     "co"
+    ]
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "description": "estados, municipios, regiones, comunas, zonas, departamentos o manzanas",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "code",
+    "type": "string",
+    "description": "código territorial de la unidad superior",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "variable",
+    "type": "string",
+    "description": "poblacion, hombres, mujeres, viviendas, area o densidad según el país",
+    "required": false,
+    "default": "poblacion",
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "cargar y colorear",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "download_census",
@@ -7241,6 +7759,126 @@
   "params": []
  },
  {
+  "name": "download_osm",
+  "description": "Descarga calles, ríos, edificios, hospitales o escuelas de OpenStreetMap.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "themes",
+    "type": "array",
+    "description": "temas de OSM",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_biodiversity",
+  "description": "GBIF por taxón o área. Áreas protegidas por país o área desde una capa WDPA local.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "gbif o areas_protegidas (capa local WDPA)",
+    "required": true,
+    "default": null,
+    "enum": [
+     "gbif",
+     "areas_protegidas"
+    ]
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa local de áreas protegidas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "country",
+    "type": "string",
+    "description": "código ISO de tres letras de WDPA",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "polígono de consulta",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "taxon",
+    "type": "string",
+    "description": "nombre científico o grupo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "limit",
+    "type": "integer",
+    "description": "máximo de registros",
+    "required": false,
+    "default": 900,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "species_richness",
+  "description": "Cuenta especies distintas por celda de una rejilla UTM.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "puntos con speciesKey",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "cell_m",
+    "type": "number",
+    "description": "lado de celda en metros",
+    "required": false,
+    "default": 1000,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_conabio",
   "description": "Descarga capas de biodiversidad del geoportal de CONABIO para una zona de México: anp (áreas naturales protegidas federales, la versión más reciente de la CONANP), anp_estatal, rtp (regiones terrestres prioritarias), rhp (regiones hidrológicas prioritarias), rmp (regiones marinas prioritarias), ecorregiones (terrestres), aicas (áreas de importancia para la conservación de las aves) y ramsar (sitios Ramsar). Zona: cartas 1:50 000 o 1:250 000, un estado («México» = todo el país) o una capa (sus entidades seleccionadas o todas). Deja GPKG en EPSG:6372 en «CONABIO/<tema>» y los carga.",
   "risk": "read",
@@ -7295,7 +7933,7 @@
  },
  {
   "name": "download_ssn_quakes",
-  "description": "Descarga sismos de México del Servicio Sismológico Nacional (SSN, UNAM) y los carga como puntos (magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes desde 1900), catalogo (un periodo: start/end; con sismos chicos, años viejos o provider=ssn abre el catálogo oficial del SSN y el usuario sólo resuelve el captcha; si no, las localizaciones del SSN publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, max_mag, min_depth, max_depth (km), states (estados) o area (capa). Guarda GPKG, CSV y LEEME en «SSN_Sismos».",
+  "description": "Descarga sismos de México o de otro país (country, USGS, UTC) y los carga como puntos (magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes desde 1900), catalogo (un periodo: start/end; con sismos chicos, años viejos o provider=ssn abre el catálogo oficial del SSN y el usuario sólo resuelve el captcha; si no, las localizaciones del SSN publicadas en EMSC; provider=usgs para el USGS). Filtros: min_mag, max_mag, min_depth, max_depth (km), states (estados) o area (capa). Guarda GPKG, CSV y LEEME en «SSN_Sismos».",
   "risk": "read",
   "params": [
    {
@@ -7383,16 +8021,25 @@
     "enum": null
    },
    {
+    "name": "country",
+    "type": "string",
+    "description": "país para el catálogo internacional del USGS",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
     "name": "provider",
     "type": "string",
-    "description": "auto, ssn (catálogo oficial, con captcha), emsc o usgs",
+    "description": "auto, ssn (catálogo oficial, con captcha), emsc usgs o csn (histórico de Chile)",
     "required": false,
     "default": "auto",
     "enum": [
      "auto",
      "ssn",
      "emsc",
-     "usgs"
+     "usgs",
+     "csn"
     ]
    },
    {
@@ -8449,7 +9096,7 @@
  },
  {
   "name": "download_data",
-  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
+  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 options.start, end y max_cloud), osm (calles, edificios, escuelas, hospitales o ríos por area y themes), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs|csn, country para otro país en UTC, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
   "risk": "read",
   "params": [
    {
@@ -8469,6 +9116,10 @@
      "uso_suelo",
      "conabio",
      "ssn",
+     "copernicus_dem",
+     "sentinel2",
+     "worldcover",
+     "osm",
      "argentina",
      "brasil",
      "peru",

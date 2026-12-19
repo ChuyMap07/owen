@@ -106,6 +106,9 @@ def download_national(edition, root, progress=None, cancelled=None):
 def register(qtools):
     reg = qtools.registry
 
+    from . import global_raster_tools
+    global_raster_tools.register(qtools)
+
     def _layer_bbox(layer):
         """Rectángulo en EPSG:6372 de las entidades seleccionadas (o todas) de una capa."""
         from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRectangle

@@ -26,11 +26,14 @@ LEVELS = {
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
+        ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
         ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("campo", "field_rules:field_intent", "preparar y recibir captura o crear fichas de QField"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
         ("traslado", "travel_rules:travel_intent", "isócronas y zonas a N minutos por calles"),
@@ -74,6 +77,7 @@ LEVELS = {
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("censo_mundial", "census_world_rules:world_census_intent", "IBGE, INE de Chile y DANE"),
         ("poblacion_mx", "poblacion_rules:population_intent", "mapas de población de todo México (absoluta y "
                                                                "relativa, crecimiento, pirámide, urbana, indígena, "
                                                                "afromexicana, migración, PEA)"),

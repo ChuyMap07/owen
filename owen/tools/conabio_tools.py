@@ -73,6 +73,9 @@ def write_gpkg(raw, out, layer, clip_wkt=None):
 def register(qtools):
     reg = qtools.registry
 
+    from . import open_feature_tools
+    open_feature_tools.register(qtools, _root)
+
     def _geom_6372(lyr, feats):
         from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsProject
         xf = QgsCoordinateTransform(lyr.crs(), QgsCoordinateReferenceSystem("EPSG:6372"), QgsProject.instance())

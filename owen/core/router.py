@@ -66,10 +66,12 @@ CATEGORIES = {
     "ayuda": ["search_help"],
     "menus": ["list_app_actions", "run_app_action", "read_open_window", "fill_open_window", "describe_plugin"],
     "notas": ["remember_note", "list_notes", "forget_note"],
-    "fuentes": ["prepare_offline_data", "download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
+    "fuentes": ["prepare_offline_data", "download_osm", "download_biodiversity", "species_richness",
+                "download_inegi_charts", "load_inegi_layers", "list_inegi_downloads", "show_inegi_index",
                 "inegi_charts_for_area", "download_country_sheets", "load_country_layers", "list_country_downloads",
-                "show_country_index", "download_marco_geo", "list_marco_downloads", "download_census",
-                "list_census_downloads", "download_cem", "list_cem_downloads", "download_land_use",
+                "show_country_index", "download_census_country", "download_marco_geo", "list_marco_downloads", "download_census",
+                "list_census_downloads", "download_copernicus_dem", "download_sentinel2", "download_worldcover",
+                "download_cem", "list_cem_downloads", "download_land_use",
                 "list_land_use_downloads", "download_conabio", "list_conabio_downloads", "make_population_map"],
     "clima": ["download_smn_stations", "show_smn_stations", "download_smn_data", "smn_stations_for_area",
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
@@ -81,7 +83,7 @@ CATEGORIES = {
     "recetas": ["run_recipe", "list_recipes"],
     "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
                   "download_sgm_charts", "download_smn_data"],
-    "revision": ["review_field_project", "review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
+    "revision": ["prepare_field_project", "import_field_data", "field_report", "review_field_project", "review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
 }
 
 KEYWORDS = {

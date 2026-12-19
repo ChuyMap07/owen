@@ -597,6 +597,8 @@ def _field_layer(layer, project):
 
 def register(qtools):
     reg = qtools.registry
+    from . import field_package
+    field_package.register(qtools)
     common = [Param("layout", "string", "nombre del layout (por defecto el único o el último)", required=False)]
 
     @reg.tool("review_field_project", "Revisa capas, formularios, rutas y tamaño para salir a campo con QField.",

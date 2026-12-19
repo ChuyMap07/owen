@@ -278,6 +278,15 @@ def guess_sources(layers, download_dir=None):
         name = str(lay.get("name") or "")
         low = src.lower()
         prov = str(lay.get("provider") or "")
+        if "wdpa" in name.lower() or "wdpca" in name.lower():
+            add("Protected Planet · UNEP-WCMC e IUCN (versión local)")
+            continue
+        if "/osm_owen/" in low:
+            add("© colaboradores de OpenStreetMap · ODbL")
+            continue
+        if "/gbif_owen/" in low:
+            add("GBIF.org · consultar conjuntos y licencias en LEEME")
+            continue
         if "/sgm_cartas/" in low:
             m = re.search(r"/SGM_Cartas/([A-Z]\d{2}-[A-Z0-9-]+)", src, re.I)
             if m and m.group(1).upper() not in sgm_codes:
