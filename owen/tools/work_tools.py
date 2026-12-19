@@ -22,11 +22,11 @@ LEVELS = {1: "bajo", 2: "medio", 3: "alto"}
 
 def _ftype(kind):
     try:
-        from qgis.PyQt.QtCore import QMetaType
-        return {"int": QMetaType.Type.Int, "double": QMetaType.Type.Double, "str": QMetaType.Type.QString}[kind]
-    except (ImportError, AttributeError):
         from qgis.PyQt.QtCore import QVariant
         return {"int": QVariant.Int, "double": QVariant.Double, "str": QVariant.String}[kind]
+    except (ImportError, AttributeError):
+        from qgis.PyQt.QtCore import QMetaType
+        return {"int": QMetaType.Type.Int, "double": QMetaType.Type.Double, "str": QMetaType.Type.QString}[kind]
 
 
 def _cap(s):
@@ -64,6 +64,9 @@ def register(qtools):
                      QgsWkbTypes.PolygonGeometry: "polígonos"}
             raise ToolError("'%s' no es de %s." % (lyr.name(), kinds.get(geom, "ese tipo")))
         return lyr
+
+    from . import travel_tools
+    travel_tools.register(qtools, _add)
 
     def _field(lyr, name, numeric=False):
         if not name:

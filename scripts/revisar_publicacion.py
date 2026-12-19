@@ -44,6 +44,12 @@ def good(msg):
 
 
 def run(cmd, cwd=None):
+    if os.name == "nt" and cmd[0] == "flake8":
+        import importlib.util
+        if importlib.util.find_spec("flake8") is not None:
+            # Evita el lanzador flake8.exe de otra distribución de Python y sus procesos auxiliares.
+            return subprocess.run([sys.executable, "-m", "flake8", "-j", "1"] + cmd[1:], cwd=cwd,
+                                  capture_output=True, text=True)  # nosec B603
     exe = shutil.which(cmd[0])
     if not exe:
         notes.append("falta %s (pip install %s): no se revisó" % (cmd[0], cmd[0]))

@@ -23,11 +23,11 @@ ORDER_BLUES = ["#c6dbef", "#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#08519c",
 
 def _field_type(kind):
     try:
-        from qgis.PyQt.QtCore import QMetaType
-        return {"int": QMetaType.Type.Int, "double": QMetaType.Type.Double, "str": QMetaType.Type.QString}[kind]
-    except (ImportError, AttributeError):
         from qgis.PyQt.QtCore import QVariant
         return {"int": QVariant.Int, "double": QVariant.Double, "str": QVariant.String}[kind]
+    except (ImportError, AttributeError):
+        from qgis.PyQt.QtCore import QMetaType
+        return {"int": QMetaType.Type.Int, "double": QMetaType.Type.Double, "str": QMetaType.Type.QString}[kind]
 
 
 def register(qtools):

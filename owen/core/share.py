@@ -27,8 +27,14 @@ _SENDING = {"on": False}
 _PATH = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\|/(?:home|Users|mnt|media|tmp|var|opt|srv|root|Volumes)/)"
                    r"[^\s\"'<>|,;]*")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_SECRET = re.compile(r"(?i)((?:token|key|clave|password|contrase[nñ]a|apikey|api_key)[\"']?\s*[:=]\s*[\"']?)"
-                     r"[^\s\"'&,]+")
+_NAMES = (r"(?:access[_-]?token|refresh[_-]?token|id[_-]?token|token|key|clave|password|passwd|pwd|"
+          r"contrase[nñ]a|(?:x[-_])?api[-_]?key|client[_-]?secret|secret|authorization|proxy-authorization|"
+          r"cookie|set-cookie)")
+_FIELD = re.compile(_NAMES, re.I)
+_SECRET = re.compile(r"""(\b""" + _NAMES + r"""["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s"'\x26,;]+)""", re.I)
+_AUTH = re.compile(r"\b(Bearer|Basic)\s+[^\s,;\"'<>]+", re.I)
+_USERINFO = re.compile(r"(\b[a-z][a-z0-9+.-]*://)[^/\s@]+@", re.I)
+_COOKIE = re.compile(r"\b((?:Set-)?Cookie\s*:\s*)[^\r\n]+", re.I)
 
 
 def url():
@@ -69,11 +75,15 @@ def _clean_path(match):
 def anonymize(value):
     """Quita rutas de archivos (deja solo el nombre), correos y claves de cualquier texto anidado."""
     if isinstance(value, str):
+        value = _USERINFO.sub(r"\1<oculto>@", value)
+        value = _COOKIE.sub(r"\1<oculto>", value)
+        value = _AUTH.sub(r"\1 <oculto>", value)
+        value = _SECRET.sub(r"\1<oculto>", value)
         value = _PATH.sub(_clean_path, value)
         value = _EMAIL.sub("<correo>", value)
-        return _SECRET.sub(r"\1<oculto>", value)
+        return value
     if isinstance(value, dict):
-        return {k: anonymize(v) for k, v in value.items()}
+        return {k: "<oculto>" if _FIELD.fullmatch(str(k)) else anonymize(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [anonymize(v) for v in value]
     return value
@@ -167,7 +177,13 @@ def flush(max_items=50):
             keep.extend(lines[i:])
             break
         try:
-            ok = _post(line.strip())
+            if not enabled():
+                keep.extend(lines[i:])
+                break
+            # También pasar por el filtro actual los informes encolados con versiones anteriores.
+            payload = json.loads(line)
+            payload["report"] = anonymize(payload["report"])
+            ok = _post(json.dumps(payload, ensure_ascii=False))
         except Exception:  # noqa: BLE001 - sin Internet, proxy, servidor caído…
             ok = False
         if ok:

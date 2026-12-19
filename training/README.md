@@ -122,3 +122,9 @@ También agrega `"min_plugin"` (la versión de `owen/metadata.txt`, o `--min-plu
 viejo, Owen avisa «Actualiza el complemento» en vez de fallar con herramientas que no tiene.
 
 Pruebas: `python3 pruebas/generales_t.py` (rutas, ida y vuelta viejo↔general, recetas, prompt de v7 sin cambios).
+
+## Preparar v9
+
+Abre el cuaderno [owen_v9_colab.ipynb](owen_v9_colab.ipynb) en una sesión GPU con el ZIP integrado, después de reunir las ramas de fuentes, análisis y trabajo de campo. Necesita el adaptador anterior en Mi unidad dentro de la carpeta owen-entrenamiento-v8/owen-1.7b-v8-lora. Escribe en una subcarpeta nueva de owen-entrenamiento-v9.
+
+Para ensayar la generación sin GPU desde la raíz ejecuta `python training/preparar_v9.py --conversations 180 --out ruta-vacia`. Regenera las especificaciones desde el complemento, comprueba que estén las herramientas de v9, valida los pasos y mezcla los ejemplos nuevos con repaso. La ejecución completa usa 5000 conversaciones de base. El archivo resumen_v9.json registra el reparto por plantilla. El cuaderno utiliza las versiones instalables de las dependencias de Colab y guarda la lista efectiva de cada ejecución.

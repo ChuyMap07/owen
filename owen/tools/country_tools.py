@@ -141,13 +141,19 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
         # un tema que el servidor no da no detiene la hoja entera; si ya falló uno por tiempo, el servidor anda mal y
         # los siguientes esperan menos
         budget = time.time() + (THEME_BUDGET_AFTER_FAIL if failed else THEME_BUDGET)
-        _drop_theme(gpkg, key)
-        for suffix in ("l", "a", "p"):
-            layers.pop("%s_%s" % (key, suffix), None)
         try:
+            collections = []
             for src in c["themes"][key]:
                 coll = _in_thread(lambda s=src: C.fetch_layer(s, sheet["bbox"], cancelled=cancelled, progress=prog,
                                                               budget=budget))
+                collections.append(coll)
+            # Conservar la copia anterior si la red falla o el usuario cancela durante una consulta.
+            if cancelled and cancelled():
+                raise C.Cancelled()
+            _drop_theme(gpkg, key)
+            for suffix in ("l", "a", "p"):
+                layers.pop("%s_%s" % (key, suffix), None)
+            for coll in collections:
                 for suffix, part in _split_by_geometry(coll).items():
                     name = "%s_%s" % (key, suffix)
                     _write(gpkg, name, part, sheet["bbox"])
@@ -419,8 +425,8 @@ def register(qtools):
                 d["title"] or d["code"], d.get("scale") or "", " — ya estaba" if d["already"] else "",
                 parts or "sin entidades en el área", d["folder"]))
             if d.get("failed"):
-                lines.append("  - No se pudo (el servidor no respondió a tiempo): %s. Pídemela otra vez y "
-                             "bajo sólo eso." % ", ".join(C.THEMES[k][0].lower() for k, _e in d["failed"]))
+                for k, reason in d["failed"]:
+                    lines.append("  - %s sin actualizar. %s" % (C.THEMES[k][0], reason))
         for code, err in errors:
             lines.append("- ✗ **%s**: %s" % (code, err))
         if not done:
@@ -431,7 +437,9 @@ def register(qtools):
             msg += "\n\nEl servidor del %s a veces es muy lento: si falló, reintenta más tarde." % c["acronym"]
         return {"message": msg, "folder": root, "seconds": round(time.time() - t0, 1),
                 "sheets": [{"code": d["code"], "folder": d["folder"], "themes": d["themes"]} for d in done],
-                "errors": [{"code": k, "error": e} for k, e in errors]}
+                "errors": [{"code": k, "error": e} for k, e in errors] +
+                          [{"code": d["code"], "theme": k, "error": e}
+                           for d in done for k, e in d["failed"]]}
 
     @reg.tool("load_country_layers",
               "Carga al mapa capas de hojas de otros países YA descargadas con download_country_sheets (curvas, ríos, "

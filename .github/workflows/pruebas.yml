@@ -15,3 +15,37 @@ jobs:
           python-version: "3.12"
       - run: pip install numpy openpyxl
       - run: python3 scripts/correr_pruebas.py
+
+  qgis:
+    name: QGIS ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "3.28"
+            imagen: qgis/qgis:final-3_28_15
+          - version: "4.0"
+            imagen: qgis/qgis:4.0-trixie
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ejecutar todas las baterías con QGIS sin pantalla
+        run: |
+          docker network create --internal pruebas
+          POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export POSTGRES_PASSWORD
+          docker run -d --name bd --network pruebas \
+            -e POSTGRES_PASSWORD -e POSTGRES_DB=clase postgis/postgis:16-3.4
+          docker run --rm --network pruebas \
+            --volume "$GITHUB_WORKSPACE:/owen:ro" --workdir /tmp \
+            --env OWEN_POSTGIS_TEST="host=bd port=5432 dbname=clase user=postgres password=$POSTGRES_PASSWORD sslmode=disable" \
+            --env QT_QPA_PLATFORM=offscreen --env QGIS_PREFIX_PATH=/usr \
+            --env PYTHONPATH=/owen:/usr/share/qgis/python:/usr/share/qgis/python/plugins \
+            --env PYTHONDONTWRITEBYTECODE=1 --env LANG=C.UTF-8 \
+            --entrypoint /usr/bin/python3 "${{ matrix.imagen }}" /owen/scripts/qgis_ci.py "${{ matrix.version }}"

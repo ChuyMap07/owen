@@ -359,7 +359,8 @@ def stations_in_area(area_layer, catalog, situacion=None):
             engine.prepareGeometry()
             for st in catalog.getFeatures(QgsFeatureRequest().setFilterRect(QgsRectangle(g.boundingBox()))):
                 c = str(st["CLAVE"])
-                if c not in seen and engine.intersects(st.geometry().constGet()):
+                point = st.geometry()  # Conservar el propietario del puntero durante intersects.
+                if c not in seen and not point.isNull() and engine.intersects(point.constGet()):
                     seen.add(c)
                     out.append(_attrs(st))
     sit = (situacion or "").lower()

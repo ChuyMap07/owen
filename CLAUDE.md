@@ -419,8 +419,19 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   o auto con M<3/sin magnitud/antes de 2017; si la ventana se cierra → EMSC con nota. `available()` falso sin QtWebEngine u
   offscreen. Regla `_OFFICIAL` («catálogo oficial/completo», «con captcha») → provider ssn; combo «Fuente» en Fuentes de datos.
   Probado en su QGIS: la página se llena sola (captcha sin resolver; la descarga final falta probarla con él). `scripts/tr_curso_36.py`.
+- **#21 Colombia, verificación del 18 de diciembre de 2026.** Descarga real con `country_tools.download_sheet`
+  en el Python de QGIS 4.0.2 para Windows, en una carpeta nueva. La plancha 245 tardó 47,1 s. Tras el recorte
+  quedaron 597 curvas y 485 entidades de ríos (360 líneas y 125 polígonos). Sin temas fallidos. Los dos
+  servicios 1:25 000 del IGAC (capas 22 y 32) volvieron a responder. Para repetir, ejecuta
+  `scripts/probar_igac.py` con el Python de QGIS. El contenido y los tiempos pueden variar.
+- **2.43.0 primer lote de colaboradores** (18/19-dic, Chuy con Codex en su PC; PR #59–#77 + owen-modelos #10, revisados y unidos por un hilo en una rama de integración): ver cada PR. Arreglos del revisor: `offline_rules` no pregunta estado sin palabra de paquete («descarga todo lo de F14B24» sigue en INEGI); `ssn_rules` pregunta con estado de México + otro país; `tools/quake_regions.with_sea` (país + 200 km de mar sin tierra vecina); `ssn_tools` guardaba la geometría del punto sólo como temporal en `eng.intersects(...constGet())` → segfault (también pasaba en main al recortar por área). Revisión: 1178 frases de las baterías dan lo mismo que main salvo 8 cambios buscados; QGIS 4.4 local 18/18 (`scripts/qgis_ci.py 4.4` con PATH a gdalwarp y matplotlib).
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
+
+- Autenticación e informes. Ver `docs/AUTENTICACION.md` y `pruebas/privacidad_t.py`. El filtro de informes reconoce campos anidados y vuelve a aplicarse al reintentar.
+
+- **2.44.0, vista previa del segundo lote**. Parte de #78 e integra #79 a #86. Revisa los [ejemplos y límites](docs/SEGUNDO_LOTE.md) y la preparación de v9 en `training/README.md`. Siguen pendientes las pruebas en un dispositivo de campo y el entrenamiento en Colab con el adaptador privado.
+  Revisión del hilo de Chuy (19-dic): 1217 frases dan lo mismo que 2.43.0 salvo 8 cambios buscados; QGIS 4.4 local 24/24; Copernicus DEM y WorldCover reales (Reynosa) en 1.4 s. Arreglos: `global_raster_tools._out` guarda en `<descargas>/Mundo_Raster/<fuente>` (antes en temporal si no había carpeta de resultados); «áreas protegidas de <otro país>» va a WDPA (`open_feature_rules`, choque aceptado datos_abiertos > conabio) y sin capa WDPA explica cómo bajarla.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

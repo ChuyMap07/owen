@@ -1,0 +1,68 @@
+name: Vigía de fuentes
+
+on:
+  schedule:
+    - cron: '23 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        if: github.event_name == 'schedule'
+        with:
+          script: |
+            const repo = context.repo
+            const prior = await github.rest.actions.listWorkflowRuns({
+              ...repo, workflow_id: 'vigia_fuentes.yml', event: 'schedule', status: 'success', per_page: 2
+            })
+            const run = prior.data.workflow_runs.find(r => r.id !== context.runId)
+            if (run && Date.now() - Date.parse(run.created_at) < 14 * 86400000) core.exportVariable('VIGIA_ANTERIOR', String(run.id))
+      - uses: actions/download-artifact@v4
+        if: env.VIGIA_ANTERIOR != ''
+        with:
+          name: resultados
+          path: vigia/
+          github-token: ${{ github.token }}
+          run-id: ${{ env.VIGIA_ANTERIOR }}
+      - run: python3 scripts/vigia_fuentes.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resultados
+          path: vigia/
+          retention-days: 28
+  avisar:
+    if: github.event_name == 'schedule'
+    needs: consultar
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: resultados
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const sources = JSON.parse(require("fs").readFileSync("avisos.json", "utf8"))
+            if (!sources.length) return
+            const repo = context.repo
+            const issues = await github.paginate(github.rest.issues.listForRepo,
+                {...repo, state: "open", labels: "error", per_page: 100})
+            for (const source of sources) {
+              const title = "[Vigía] Dos semanas con fallos en " + source
+              if (issues.some(i => i.title === title)) continue
+              const run = context.serverUrl + "/" + repo.owner + "/" + repo.repo + "/actions/runs/" + context.runId
+              await github.rest.issues.create({...repo, title, labels: ["error"],
+                  body: "La consulta mínima no respondió con el formato esperado dos lunes seguidos. Verifica el servicio desde QGIS antes de cambiar la fuente. [Resultados](" + run + ")"})
+            }

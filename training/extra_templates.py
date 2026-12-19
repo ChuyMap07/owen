@@ -2436,6 +2436,27 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
             rec["title"], len(rec["steps"])))
         return conv
 
+    def t_wdpa(rng):
+        proj = Project(rng, kinds=["cuenca"])
+        conv = Conv(proj, "wdpa_local", rng)
+        conv.user("filtra WDPA para el país PER")
+        conv.assistant("ask", "Carga una capa local de polígonos WDPA con los campos ISO3 e IUCN_CAT.")
+        return conv
+
+    def t_open_features(rng):
+        proj = Project(rng, kinds=["cuenca"])
+        conv = Conv(proj, "open_features", rng)
+        area = proj.vector()[0]
+        label, tool, args = rng.choice([("calles de OSM", "download_osm", {"themes": ["calles"]}),
+                                        ("aves de GBIF", "download_biodiversity", {"source": "gbif", "taxon": "aves"})])
+        args["area"] = area.id
+        conv.user("descarga %s de %s" % (label, area.name))
+        act(conv, "Consulto el área.", [{"tool": tool, "args": args}])
+        msg = "Descarga de %s terminada. Revisa las fuentes en LEEME." % label
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
     def t_mexico(rng):
         """Marco Geoestadístico (estados, municipios, localidades, AGEB de cualquier estado, edición más reciente) y
         Continuo de Elevaciones Mexicano por carta, estado o área. Plan desde las reglas del complemento."""
@@ -2488,6 +2509,22 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         act(conv, say, [{"tool": tool, "args": a}])
         conv.results((tool, True, {"message": msg}))
         conv.assistant("answer", (msg, msg, msg, msg)[L])
+        return conv
+
+    def t_world_census(rng):
+        conv = Conv(Project(rng, kinds=["cuenca"]), "world_census", rng)
+        country, level, iso = rng.choice([("Brasil", "estados", "br"), ("Chile", "regiones", "cl"),
+                                          ("Colombia", "departamentos", "co"), ("Brasil", "sectores", "br")])
+        args = {"country": iso, "level": level, "variable": "poblacion"}
+        if level == "sectores":
+            args["code"] = rng.choice(["3127909", "3166600"])
+        conv.user(("descarga el censo de %s por %s " % (country, level) + args.get("code", "")).strip())
+        tool = "download_census_country"
+        act(conv, "Preparo el mapa del censo.",
+            [{"tool": tool, "args": args}])
+        msg = "Mapa de población de %s por %s." % (country, level)
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
         return conv
 
     def t_census(rng):
@@ -3045,6 +3082,25 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
         conv.assistant("answer", " ".join(m[2]["message"] for m in res))
         return conv
 
-    EXTRA_TEMPLATES[:] = [(t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
+    def t_global_raster(rng):
+        proj = Project(rng, kinds=["cuenca"])
+        conv = Conv(proj, "global_raster", rng)
+        key, label = rng.choice([("copernicus_dem", "Copernicus DEM"), ("sentinel2", "Sentinel-2"),
+                                 ("worldcover", "WorldCover")])
+        code = rng.choice(["F14B24", "G14C67", "E14A39"])
+        tool = "download_" + key
+        args = {"codes": [code]}
+        period = ""
+        if key == "sentinel2":
+            period = " entre 2025-01-01 y 2025-01-31"
+            args.update(start="2025-01-01", end="2025-01-31")
+        conv.user("descarga %s de la carta %s%s" % (label, code, period))
+        act(conv, "Descargo el recorte de la fuente mundial.", [{"tool": tool, "args": args}])
+        msg = "%s recortado en UTM." % label
+        conv.results((tool, True, {"message": msg}))
+        conv.assistant("answer", msg)
+        return conv
+
+    EXTRA_TEMPLATES[:] = [(t_global_raster, 8), (t_menus, 10), (t_plugin_option, 6), (t_notes, 6), (t_inegi, 7), (t_inegi_load, 8), (t_open_features, 8), (t_wdpa, 4), (t_inegi_area, 7), (t_smn, 10), (t_climate, 12), (t_sgm, 10), (t_connections, 10), (t_wada, 10), (t_review, 10), (t_normed, 8), (t_practice, 8), (t_sgm_layers, 8), (t_countries, 10), (t_mexico, 10), (t_census, 8), (t_world_census, 8), (t_landuse, 8), (t_conabio, 8), (t_ssn, 10), (t_population, 8), (t_lab, 12), (t_recipes, 8), (t_checks, 5), (t_coverage, 45), (t_plugin, 12), (t_vision, 11), (t_code_more, 22), (t_help_more, 18),
                           (t_error_more, 22), (t_ambiguous, 34)]
     return EXTRA_TEMPLATES

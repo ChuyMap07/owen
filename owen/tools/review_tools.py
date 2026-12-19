@@ -557,9 +557,58 @@ def _review(qtools, layout=None, fix=False, scope="todo"):
             "fixed": sum(1 for i in issues if i["corregido"])}
 
 
+def _field_layer(layer, project):
+    import os
+    import sqlite3
+    from pathlib import Path
+    from qgis.core import QgsVectorLayer, QgsProviderRegistry
+    row = dict(name=layer.name(), valid=layer.isValid(), crs=layer.crs().authid())
+    if not row["valid"]:
+        return row
+    provider = layer.providerType()
+    row["online"] = provider.lower() in ("wms", "wfs", "postgres", "arcgisfeatureserver", "arcgismapserver", "wcs")
+    if provider in ("ogr", "gdal", "spatialite"):
+        uri = QgsProviderRegistry.instance().decodeUri(provider, layer.source())
+        path = uri.get("path") or layer.source().split("|")[0]
+        if path.startswith(("/vsicurl", "http:", "https:")):
+            row["online"] = True
+        elif path and os.path.isfile(path):
+            row.update(file=os.path.normcase(os.path.realpath(path)), size=os.path.getsize(path),
+                       absolute=os.path.isabs(project.writePath(path)))
+            if path.lower().endswith(".gpkg"):
+                try:
+                    db = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=0.2)
+                    try:
+                        row["multi"] = bool(db.execute("SELECT 1 FROM gpkg_contents LIMIT 1 OFFSET 1").fetchone())
+                    finally:
+                        db.close()
+                except sqlite3.Error:
+                    row["valid"] = False
+    if isinstance(layer, QgsVectorLayer):
+        form = layer.editFormConfig()
+        layout = form.layout()
+        automatic = int(getattr(layout, "value", layout)) == 0
+        custom = any(layer.editorWidgetSetup(i).type() not in ("", "TextEdit", "Range")
+                     for i in range(len(layer.fields())))
+        row.update(vector=True, form=not automatic or custom,
+                   editable=bool(row.get("file") and layer.supportsEditing() and not layer.readOnly()))
+    return row
+
+
 def register(qtools):
     reg = qtools.registry
+    from . import field_package
+    field_package.register(qtools)
     common = [Param("layout", "string", "nombre del layout (por defecto el único o el último)", required=False)]
+
+    @reg.tool("review_field_project", "Revisa capas, formularios, rutas y tamaño para salir a campo con QField.",
+              [], risk=RISK_READ)
+    def review_field_project():
+        from qgis.core import QgsProject
+        from ..core.field_review import review
+        project = QgsProject.instance()
+        rows = [_field_layer(layer, project) for layer in project.mapLayers().values()]
+        return review(rows, project.crs().authid(), _lang())
 
     @reg.tool("review_map",
               "Revisor cartográfico: revisa el mapa como un profesor de cartografía. En el layout: título, escala, "

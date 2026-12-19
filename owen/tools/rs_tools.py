@@ -68,6 +68,9 @@ def register(qtools):
             qtools._push_undo("capa '%s'" % lyr.name(), lambda: QgsProject.instance().removeMapLayer(lid))
         return lyr
 
+    from . import terrain_profile_tools
+    terrain_profile_tools.register(qtools, _add)
+
     def _raster(ref):
         lyr = qtools.resolve_layer(ref)
         if not isinstance(lyr, QgsRasterLayer):
@@ -616,7 +619,8 @@ def register(qtools):
                            "%.2f.%s Conviene comparar imágenes de la misma época del año (lluvias o secas) para no "
                            "confundir la fenología con deforestación. %s" % (
                                b.name(), info_b or "NDVI", a.name(), info_a or "NDVI", txt, t, poly_msg,
-                               " ".join(notes)), "layers": layers}
+                               " ".join(notes)), "layers": layers,
+                "areas_ha": [[names[v], ha] for v, ha, _ in areas]}
 
     @reg.tool("vegetation_cover",
               "Cobertura vegetal dentro de un área (p. ej. la cuenca) a partir de una imagen multibanda o un NDVI: "
@@ -1019,6 +1023,42 @@ def register(qtools):
                                " ".join(notes)), "layers": [out.name()], "path": path}
 
     # ------------------------------------------------------------------ cambio de uso de suelo (polígonos)
+    @reg.tool("compare_periods", "Compara dos fechas de imágenes, clases ráster o polígonos y crea mapa y tabla.",
+              [Param("before", "string", "capa inicial"), Param("after", "string", "capa final"),
+               Param("kind", "string", "imágenes multibanda o clases de uso del suelo",
+                     required=False, enum=["imagenes", "uso"])], risk=RISK_EDIT)
+    def compare_periods(before, after, kind=None):
+        from qgis.core import QgsFeature
+        b, a = qtools.resolve_layer(before), qtools.resolve_layer(after)
+        if b.id() == a.id() or not b.isValid() or not a.isValid():
+            raise ToolError("Elige dos capas válidas y distintas.")
+        pair = {"before": b.id(), "after": a.id()}
+        if isinstance(b, QgsVectorLayer) and isinstance(a, QgsVectorLayer):
+            if kind == "imagenes" or any(int(getattr(l.geometryType(), "value", l.geometryType())) != 2 for l in (b, a)):
+                raise ToolError("Para uso del suelo necesito dos capas de polígonos.")
+            return reg.execute("landuse_change", pair)
+        if not all(isinstance(l, QgsRasterLayer) for l in (b, a)):
+            raise ToolError("Compara dos imágenes o dos capas del mismo tipo de uso del suelo.")
+        if all(l.bandCount() >= 4 for l in (b, a)) and kind != "uso":
+            out = reg.execute("vegetation_change", pair)
+        elif all(l.bandCount() == 1 for l in (b, a)) and kind != "imagenes":
+            out = reg.execute("detect_change", pair)
+        else:
+            raise ToolError("Usa dos imágenes con rojo e infrarrojo o dos rásters clasificados de una banda.")
+        tab = QgsVectorLayer("None?field=cambio:string(150)&field=area_ha:double",
+                             "Cambios %s → %s" % (b.name(), a.name()), "memory")
+        rows = []
+        for label, area in out["areas_ha"]:
+            f = QgsFeature(tab.fields())
+            f.setAttributes([label, area])
+            rows.append(f)
+        if not tab.dataProvider().addFeatures(rows)[0]:
+            raise ToolError("No se pudo generar la tabla de superficies.")
+        _add(tab, mark=False)
+        out["layers"].append(tab.name())
+        out["message"] += " Tabla de cambios en hectáreas «%s»." % tab.name()
+        return out
+
     @reg.tool("landuse_change",
               "Cambio de uso de suelo entre dos fechas con capas de POLÍGONOS: cruza ambas, crea una capa de "
               "cambios (uso anterior → uso actual, área en ha) simbolizada y una matriz de transiciones con las "
@@ -1060,11 +1100,11 @@ def register(qtools):
         out = QgsVectorLayer("MultiPolygon?crs=%s" % res.crs().authid(),
                              "Cambio de uso de suelo %s → %s" % (b.name(), a.name()), "memory")
         try:
-            from qgis.PyQt.QtCore import QMetaType
-            ts, td = QMetaType.Type.QString, QMetaType.Type.Double
-        except (ImportError, AttributeError):
             from qgis.PyQt.QtCore import QVariant
             ts, td = QVariant.String, QVariant.Double
+        except (ImportError, AttributeError):
+            from qgis.PyQt.QtCore import QMetaType
+            ts, td = QMetaType.Type.QString, QMetaType.Type.Double
         pr = out.dataProvider()
         pr.addAttributes([QgsField("uso_ant", ts), QgsField("uso_act", ts), QgsField("cambio", ts),
                           QgsField("area_ha", td)])

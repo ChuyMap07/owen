@@ -165,6 +165,61 @@ def join_to_gpkg(shps, table, cols, out, layer, level):
 def register(qtools):
     reg = qtools.registry
 
+    @reg.tool("download_census_country", "Mapa de población censada por nivel en Brasil, Chile o Colombia.",
+              [Param("country", "string", "ISO del país", enum=["br", "cl", "co"]),
+               Param("level", "string", "estados, municipios, sectores de Brasil, regiones, comunas, zonas, departamentos o manzanas"),
+               Param("code", "string", "código territorial de la unidad superior", required=False),
+               Param("variable", "string", "poblacion, hombres, mujeres, viviendas, area o densidad según el país",
+                     required=False, default="poblacion"),
+               Param("load", "boolean", "cargar y colorear", required=False, default=True)])
+    def download_census_country(country, level, code=None, variable="poblacion", load=True):
+        import json
+        from pathlib import Path
+        from tempfile import mkdtemp
+        from qgis.core import QgsProject, QgsVectorLayer
+        from ..core import census_world as world
+        from .source_tools import _in_thread
+        root = _root()
+        try:
+            geo = _in_thread(lambda: world.download(country, level, code, variable))
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+            raise ToolError("No pude descargar el censo. %s" % exc)
+        folder = Path(mkdtemp(dir=root, prefix="Censo_%s_" % country))
+        path = folder/(level+".geojson")
+        path.write_text(json.dumps(geo, ensure_ascii=False), encoding="utf-8")
+        credit = world.CREDIT[country]
+        source = {"br": world.IBGE, "cl": world.CHILE, "co": world.DANE.rsplit("/", 1)[0]}[country]
+        if country == "br" and level == "sectores":
+            credit = "IBGE · Censo 2022 · Agregados por setores"
+            source = world.SECTORS_WFS+"\n"+world.SECTORS_ZIP+"\nV0001 personas, V0002 viviendas, área en km², densidad en personas/km²."
+        title = "%s · %s · %s" % (credit, level, variable)
+        (folder/"LEEME.txt").write_text(title+"\n"+source+
+                                         "\nLos valores ausentes no equivalen a cero. Límites de referencia.",
+                                         encoding="utf-8")
+        layers = []
+        if load:
+            from qgis.core import QgsFillSymbol, QgsGraduatedSymbolRenderer, QgsRendererRange
+            layer = QgsVectorLayer(str(path), title, "ogr")
+            if not layer.isValid():
+                raise ToolError("No pude cargar la capa de censo.")
+            vals = [f["properties"][variable] for f in geo["features"] if f["properties"][variable] is not None]
+            lo, hi = min(vals), max(vals)
+            colors = ["#eff3ff", "#bdd7e7", "#6baed6", "#3182bd", "#08519c"] if lo != hi else ["#3182bd"]
+            ranges = []
+            for i, color in enumerate(colors):
+                a = lo+(hi-lo)*i/len(colors)
+                b = lo+(hi-lo)*(i+1)/len(colors)
+                sym = QgsFillSymbol.createSimple({"color": color, "outline_color": "#666666"})
+                ranges.append(QgsRendererRange(a, b, sym, "%g – %g" % (a, b)))
+            layer.setRenderer(QgsGraduatedSymbolRenderer(variable, ranges))
+            QgsProject.instance().addMapLayer(layer)
+            qtools.mark_result(layer)
+            qtools._push_undo(title, lambda lid=layer.id(): QgsProject.instance().removeMapLayer(lid))
+            layers.append(title)
+        missing = sum(1 for f in geo["features"] if f["properties"][variable] is None)
+        return {"message": "%s · %d polígonos, %d sin dato. %s" % (title, len(geo["features"]), missing, path),
+                "layers": layers, "path": str(path), "count": len(geo["features"])}
+
     def _marco_folder(cve, root, level):
         """Carpeta del Marco del estado (la más reciente); si no está, la baja sin cargarla."""
         from ..core import marco, censo

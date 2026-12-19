@@ -45,6 +45,12 @@ def out_path(name, suffix=".tif"):
 
 def run(alg, params):
     import processing
+    if alg in ("native:voronoipolygons", "native:joinbylocationsummary"):
+        from qgis.core import QgsApplication
+        registry = QgsApplication.processingRegistry()
+        old = alg.replace("native:", "qgis:")
+        if not registry.algorithmById(alg) and registry.algorithmById(old):
+            alg = old
     try:
         return processing.run(alg, params)
     except Exception as exc:  # noqa: BLE001

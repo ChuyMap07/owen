@@ -362,7 +362,7 @@ def register(qtools):
         return [os.path.join(root, ssn.FOLDER, ssn.CSV_FOLDER), os.path.join(root, ssn.FOLDER), root,
                 os.path.join(home, "Downloads"), os.path.join(home, "Descargas")]
 
-    def _fetch_fdsn(provider, start, end, bbox, mn, mx, dmin, dmax, notify_base=5, span=70):
+    def _fetch_fdsn(provider, start, end, bbox, mn, mx, dmin, dmax, notify_base=5, span=70, international=False):
         from . import background
         from .source_tools import _in_thread
         from ..core import ssn
@@ -370,13 +370,15 @@ def register(qtools):
         out = []
         for i, (a, b) in enumerate(parts):
             if background.cancel_requested():
-                break
+                raise ToolError("Consulta de sismos cancelada.")
             background._notify(notify_base + span * i / max(1, len(parts)),
                                "Pido a %s los sismos del %s al %s…" % ("EMSC" if provider == "emsc" else "USGS", a, b))
             if provider == "usgs":
                 url = ssn.usgs_url(a, b, bbox, mn, mx, dmin, dmax)
                 txt = _decode(_in_thread(lambda: _get(url)))
-                got = ssn.parse_usgs(txt)
+                got = ssn.parse_usgs(txt, international=international)
+                if len(got) >= 20000:
+                    raise ToolError("El USGS alcanzó el límite de resultados. Acorta el periodo o sube la magnitud.")
             else:
                 url = ssn.emsc_url(a, b, bbox, mn, mx, dmin, dmax)
                 txt = _decode(_in_thread(lambda: _get(url)))
@@ -396,7 +398,7 @@ def register(qtools):
         return ssn.parse_strong(_decode(_in_thread(lambda: _get(ssn.STRONG_URL, timeout=120))))
 
     @reg.tool("download_ssn_quakes",
-              "Descarga sismos de México del Servicio Sismológico Nacional (SSN, UNAM) y los carga como puntos "
+              "Descarga sismos de México o de otro país (country, USGS, UTC) y los carga como puntos "
               "(magnitud = tamaño, profundidad = color). kind: recientes (últimos días; days), fuertes (sismos fuertes "
               "desde 1900), catalogo (un periodo: start/end; con sismos chicos, años viejos o provider=ssn abre el "
               "catálogo oficial del SSN y el usuario sólo resuelve el captcha; si no, las localizaciones del SSN "
@@ -415,8 +417,9 @@ def register(qtools):
                Param("states", "array", "estados por nombre, clave o abreviatura del SSN; vacío = todo México",
                      required=False),
                Param("area", "string", "capa del área (sus entidades seleccionadas o todas)", required=False),
-               Param("provider", "string", "auto, ssn (catálogo oficial, con captcha), emsc o usgs", required=False,
-                     default="auto", enum=["auto", "ssn", "emsc", "usgs"]),
+               Param("country", "string", "país para el catálogo internacional del USGS", required=False),
+               Param("provider", "string", "auto, ssn (catálogo oficial, con captcha), emsc usgs o csn (histórico de Chile)", required=False,
+                     default="auto", enum=["auto", "ssn", "emsc", "usgs", "csn"]),
                Param("file", "string", "ruta de un CSV del catálogo del SSN", required=False),
                Param("load", "boolean", "cargarlos al mapa", required=False, default=True)],
               risk="read",
@@ -429,7 +432,7 @@ def register(qtools):
                        "fuente": "provider", "source": "provider", "archivo": "file", "csv": "file", "path": "file",
                        "cargar": "load", "codes": "states", "themes": "kind"})
     def download_ssn_quakes(kind="catalogo", start=None, end=None, days=None, min_mag=None, max_mag=None,
-                            min_depth=None, max_depth=None, states=None, area=None, provider="auto", file=None,
+                            min_depth=None, max_depth=None, states=None, area=None, provider="auto", file=None, country=None,
                             load=True):
         from . import background
         from .source_tools import _in_thread
@@ -447,6 +450,37 @@ def register(qtools):
         cves = _states(states)
         today = _dt.date.today()
         start, end = _date(start), _date(end, end=True)
+        from .quake_regions import with_sea, extent, foreign, SEA_KM
+        from ..core import quake_regions as regions
+        where, bbox, geom = "México", None, None
+        international = False
+        if provider == "csn":
+            if area or file or cves or (country and regions.iso_code(country) != "CL"):
+                raise ToolError("El catálogo histórico del CSN sólo se consulta para Chile por país.")
+            country = "Chile"
+        if country and ssn.plain(country) not in ("mexico", "mx"):
+            iso = regions.iso_code(country)
+            if not iso or area or cves or file:
+                raise ToolError("Indica un país admitido o una capa de área, sin mezclar filtros de lugar.")
+            geom = with_sea(iso)
+            where, bbox, international = regions.name(iso), extent(geom), True
+        elif area:
+            where, bbox, geom = _area(area)
+            international = not cves and not file and foreign(geom)
+        elif cves:
+            from ..core import marco
+            where = " y ".join(marco.state(c)["short"] for c in cves)
+        if international:
+            if provider not in ("auto", "usgs", "csn"):
+                raise ToolError("Para esta zona elige USGS o la fuente automática.")
+            if provider == "auto":
+                provider = "usgs"
+            if kind == "recientes":
+                days = days or 7
+            if kind == "fuertes":
+                mn = mn if mn is not None else 5.5
+                start = start or "1900-01-01"
+            kind = "catalogo"
         if kind == "recientes":
             n = int(days or 7)
             start = start or (today - _dt.timedelta(days=n)).isoformat()
@@ -460,18 +494,25 @@ def register(qtools):
             end = today.isoformat()
         if start and end and start > end:
             raise ToolError("La fecha inicial (%s) es posterior a la final (%s)." % (start, end))
-        where, bbox, geom = "México", None, None
-        if area:
-            where, bbox, geom = _area(area)
-        elif cves:
-            from ..core import marco
-            where = " y ".join(marco.state(c)["short"] for c in cves)
         qbox = bbox or ssn.bbox_for(cves)
         root = _root()
         t0 = time.time()
         notes, sources = [], []
         recs = []
-        if kind == "recientes":
+        if provider == "csn":
+            from ..core import csn
+            background._notify(10, "Consulto el catálogo histórico del CSN de Chile…")
+            try:
+                recs, first, last = _in_thread(lambda: csn.parse(_get(csn.URL, timeout=120), start, end))
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+            if end < first or start > last:
+                raise ToolError("El catálogo histórico del CSN abarca de %s a %s. Para otras fechas pide USGS."
+                                % (first, last))
+            notes.append("Fechas disponibles en el catálogo histórico del CSN de %s a %s. Magnitud MWconv."
+                         % (first, last))
+            sources.append(csn.CREDIT)
+        elif kind == "recientes":
             background._notify(5, "Leo los últimos sismos del SSN…")
             try:
                 recs += ssn.parse_rss(_decode(_in_thread(lambda: _get(ssn.RSS_URL, timeout=40))))
@@ -525,7 +566,7 @@ def register(qtools):
                     notes.append("Antes de %d sólo hay sismos fuertes (M≥5.5 aprox.) del SSN: no compares esos años "
                                  "con los recientes." % ssn.EMSC_SINCE)
                 if s_eff <= end:
-                    recs += _fetch_fdsn(prov, s_eff, end, qbox, mn, mx, dmin, dmax)
+                    recs += _fetch_fdsn(prov, s_eff, end, qbox, mn, mx, dmin, dmax, international=international)
                 sources.append(ssn.CREDIT_USGS if prov == "usgs" else ssn.CREDIT_EMSC)
                 if prov == "emsc" and (mn is None or mn < 3):
                     notes.append("EMSC trae los sismos de M3 o más. Para los más pequeños baja el catálogo completo del "
@@ -537,13 +578,17 @@ def register(qtools):
             from qgis.core import QgsGeometry, QgsPointXY
             eng = QgsGeometry.createGeometryEngine(geom.constGet())
             eng.prepareGeometry()
-            recs = [r for r in recs if eng.intersects(QgsGeometry.fromPointXY(
-                QgsPointXY(r["longitud"], r["latitud"])).constGet())]
+
+            def inside(r):
+                # La geometría del punto debe seguir viva mientras GEOS la lee (si no, QGIS se cierra).
+                pt = QgsGeometry.fromPointXY(QgsPointXY(r["longitud"], r["latitud"]))
+                return eng.intersects(pt.constGet())
+            recs = [r for r in recs if inside(r)]
         if not recs:
             return {"message": "No encontré sismos en %s con esas condiciones (%s). Prueba un periodo más largo o una "
                                "magnitud mínima más baja." % (where, _conditions(start, end, mn, mx, dmin, dmax)),
                     "layers": [], "files": []}
-        src = states_source(root)
+        src = None if international else states_source(root)
         if src and any(not r["cve_ent"] for r in recs):
             background._notify(80, "Ubico cada sismo en su estado…")
             try:
@@ -556,13 +601,17 @@ def register(qtools):
         folder = os.path.join(root, ssn.FOLDER)
         os.makedirs(folder, exist_ok=True)
         stem = ssn.out_name(kind, start, end, mn, where)
+        if provider == "csn":
+            stem += "_csn"
         out = os.path.join(folder, stem + ".gpkg")
         name = ssn.layer_name(kind, start, end, mn, where)
+        if provider == "csn":
+            name += " · CSN"
         _release(out)
         background._notify(88, "Guardo %s sismos…" % "{:,}".format(len(recs)))
         _in_thread(lambda: write_gpkg(recs, out))
         ssn.write_csv(out[:-5] + ".csv", recs)
-        info = {"capa": name, "que": {"recientes": "sismos recientes", "fuertes": "sismos fuertes",
+        info = {"utc": international, "capa": name, "que": {"recientes": "sismos recientes", "fuertes": "sismos fuertes",
                                       "catalogo": "catálogo de sismos"}[kind],
                 "zona": where, "periodo": "%s a %s" % (recs[0]["fecha"], recs[-1]["fecha"]),
                 "magnitud": _conditions(None, None, mn, mx, None, None), "profundidad":
@@ -578,12 +627,14 @@ def register(qtools):
             ids.append(lyr.id())
         s = ssn.summarize(recs)
         lines = [ssn.describe(s, where)]
+        if international:
+            lines.append("%s · UTC. Epicentros en %s y hasta %d km mar adentro (sin la tierra de países vecinos)." % (provider.upper(), where, SEA_KM))
         lines += ["", "Archivo: %s" % out]
         lines += notes
         rec = ssn.recommendations(s, None, bool(src), where)
         if rec:
             lines += ["", "**Te recomiendo:**"] + ["%d. %s" % (i + 1, x) for i, x in enumerate(rec)]
-        lines.append("Fuente: " + "; ".join(x.rstrip(".") for x in sources) + ". " + ssn.CREDIT)
+        lines.append("Fuente: " + "; ".join(x.rstrip(".") for x in sources) + ("." if international else ". " + ssn.CREDIT))
         return {"message": "\n".join(lines), "layers": ids, "files": [out], "count": len(recs),
                 "seconds": round(time.time() - t0, 1)}
 
@@ -997,6 +1048,8 @@ def register(qtools):
             msg = "Hice %d gráfica(s) de «%s»: sismos por año%s." % (
                 len(images), ttl, " y Gutenberg-Richter (frecuencia acumulada por magnitud)" if len(images) > 1 else "")
         elif kind == "estado":
+            if s.get("sources") in (["USGS"], ["CSN"]) and not any(r["cve_ent"] for r in recs):
+                raise ToolError("El mapa por entidad sólo está disponible para estados de México.")
             pl, out, got, top = _state_map(base, recs, ttl)
             msg = "Mapa de sismos por estado%s: «%s». Más sismos: %s. Archivo: %s" % (got, pl.name(), top, out)
         elif kind == "perfil":
@@ -1046,7 +1099,7 @@ def register(qtools):
         if not got and not csvs:
             return {"message": "Todavía no hay sismos descargados. Pídeme, p. ej., «los sismos de esta semana» o «sismos "
                                "de Guerrero de 2010 a 2020 de magnitud 4 o más».", "items": []}
-        lines = ["Sismos del SSN (%s):" % os.path.join(root, ssn.FOLDER), ""]
+        lines = ["Sismos descargados (%s):" % os.path.join(root, ssn.FOLDER), ""]
         lines += ["- **%s** — %s sismos — %s" % (d["name"], d["n"], d["path"]) for d in
                   sorted(got, key=lambda d: -d["time"])]
         if csvs:

@@ -640,6 +640,11 @@ CHAINS = [
 ]
 
 QUESTION_FORMS = {
+    "escala": ["¿Qué significa la escala de un mapa?", "¿qué indica una escala 1:50 000?"],
+    "datum": ["¿Qué es un datum?", "¿Para qué sirve el datum geodésico?"],
+    "utm": ["¿Qué es UTM?", "¿Qué son las zonas UTM?"],
+    "lambert": ["¿Qué es la proyección Lambert?", "Explica la cónica conforme de Lambert"],
+    "raster_vector": ["¿Qué diferencia hay entre un ráster y un vector?", "Compara datos ráster y vectoriales"],
     "densidad_drenaje": ["¿Qué significa que una cuenca tenga una densidad de drenaje elevada?",
                          "¿qué indica una densidad de drenaje alta?", "What does a high drainage density mean?",
                          "O que significa uma densidade de drenagem alta?", "Que signifie une densité de drainage élevée ?"],
@@ -769,8 +774,9 @@ def setup(Conv, Project, vary, REGISTRY):
 
     def t_course_concept(rng):
         c = rng.choice(CONCEPTS)
-        i = rng.randrange(5)
-        q = QUESTION_FORMS[c["id"]][i]
+        forms = QUESTION_FORMS[c["id"]]
+        i = rng.choice([j for j in range(len(forms)) if _QLANG[j] in c])
+        q = forms[i]
         lang = _QLANG[i]
         p = P(rng, rng.sample(["dem", "cuenca", "rios", "mun"], 2))
         conv = new_conv(p, rng, "course_concept", lang)

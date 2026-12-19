@@ -20,13 +20,13 @@ PALETTE = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a
 
 def _ftype(kind):
     try:
-        from qgis.PyQt.QtCore import QMetaType
-        return {"int": QMetaType.Type.Int, "double": QMetaType.Type.Double, "str": QMetaType.Type.QString,
-                "long": QMetaType.Type.LongLong, "date": QMetaType.Type.QDate}[kind]
-    except (ImportError, AttributeError):
         from qgis.PyQt.QtCore import QVariant
         return {"int": QVariant.Int, "double": QVariant.Double, "str": QVariant.String,
                 "long": QVariant.LongLong, "date": QVariant.Date}[kind]
+    except (ImportError, AttributeError):
+        from qgis.PyQt.QtCore import QMetaType
+        return {"int": QMetaType.Type.Int, "double": QMetaType.Type.Double, "str": QMetaType.Type.QString,
+                "long": QMetaType.Type.LongLong, "date": QMetaType.Type.QDate}[kind]
 
 
 _TYPES = {"texto": "str", "text": "str", "string": "str", "cadena": "str", "str": "str",

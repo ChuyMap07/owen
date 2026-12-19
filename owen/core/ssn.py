@@ -325,21 +325,23 @@ def parse_emsc(text):
     return out
 
 
-def parse_usgs(text):
+def parse_usgs(text, international=False):
     out = []
     for r in csv.DictReader(io.StringIO(text)):
         try:
             utc = _dt.datetime.strptime(r["time"][:19], "%Y-%m-%dT%H:%M:%S")
         except (KeyError, ValueError):
             continue
-        if r.get("type", "earthquake") != "earthquake" or not in_mexico_region(r.get("place", "")):
+        if r.get("type", "earthquake") != "earthquake" or (not international and not in_mexico_region(r.get("place", ""))):
             continue
-        loc = mexico_local(utc)
+        loc = utc if international else mexico_local(utc)
         rec = _record(loc.strftime("%Y-%m-%d"), loc.strftime("%H:%M:%S"), r.get("latitude"), r.get("longitude"),
                       r.get("depth"), r.get("mag"), r.get("place", ""), utc.strftime("%Y-%m-%dT%H:%M:%S"),
                       fuente="USGS", autor=r.get("net", ""), estatus=r.get("status", ""), tipo_mag=r.get("magType"),
                       ev_id=r.get("id", ""), cve=state_from_region(r.get("place", "")))
         if rec:
+            if international:
+                rec.update(cve_ent="", estado="")
             out.append(rec)
     return out
 
@@ -843,7 +845,7 @@ def describe(s, where="México", lang="es"):
             _fmt(mc), _fmt(b, 2), _fmt(err, 2), n,
             "Un b cerca de 1 es lo normal en zonas de subducción." if 0.6 <= b <= 1.4 else
             "Es un b poco común (lo normal es cerca de 1): suele pasar cuando el catálogo junta magnitudes de distintas "
-            "escalas o viene recortado; tómalo con cautela y compáralo con el catálogo completo del SSN."))
+            "escalas o viene recortado. Revisa la cobertura del catálogo antes de interpretarlo."))
     gaps = thin_years(s)
     if gaps:
         lines.append("- Ojo: %s tiene(n) muchos menos sismos que los demás años; casi seguro es falta de datos en la "
@@ -875,6 +877,10 @@ def recommendations(s, kind=None, has_states_layer=False, where=""):
         return ["Amplía el periodo, baja la magnitud mínima o revisa la zona."]
     rec = []
     n = s["n"]
+    if s.get("sources") == ["CSN"]:
+        return ["Compara periodos con cobertura equivalente del catálogo histórico MWconv de Chile."]
+    if s.get("sources") == ["USGS"]:
+        return ["Revisa el periodo cubierto y la magnitud mínima del catálogo USGS antes de comparar zonas."]
     if n > 300 and kind != "densidad":
         rec.append("Son muchos puntos: el **mapa de densidad** («mapa de densidad de los sismos») muestra mejor dónde "
                    "se concentran.")
@@ -944,6 +950,10 @@ def readme_text(info):
     for k in ("que", "zona", "periodo", "magnitud", "profundidad", "sismos", "fuente", "consulta"):
         if info.get(k):
             lines.append("%s: %s" % (k.capitalize(), info[k]))
+    if info.get("utc"):
+        lines += ["", "Fecha y hora en UTC. Profundidad en km. Coordenadas geográficas WGS84.",
+                  "Se conservan los epicentros del país (o del área) y, al pedir un país, hasta 200 km mar adentro.", ""]
+        return "\n".join(lines)
     lines += ["", "Campos: fecha y hora del centro de México, fecha_utc, latitud, longitud, profundidad (km), magnitud,",
               "referencia (la del SSN, p. ej. «15 km al NORESTE de ARRIAGA, CHIS»), estado, clase_prof, clase_mag,",
               "fuente (SSN, SSN vía EMSC, USGS…) y autor de la localización (UNM = SSN).", "",
@@ -980,7 +990,7 @@ def context_line(items, limit=6):
     if not items:
         return ""
     items = sorted(items, key=lambda d: d["time"])[-limit:]
-    return "Sismos del SSN descargados (capas de puntos; usa make_quake_map/quake_summary): %s; la más reciente: %s" % (
+    return "Sismos descargados (capas de puntos; usa make_quake_map/quake_summary): %s; la más reciente: %s" % (
         ", ".join(d["name"] for d in items), items[-1]["name"])
 
 

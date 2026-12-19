@@ -52,6 +52,10 @@ def _notify(pct, text=""):
 
 
 def _no_threading(alg):
+    # En 3.28 y 4.0 la agregación con expresiones sobre una capa editada puede cerrar
+    # QGIS dentro de QgsProcessingAlgRunnerTask. Usar la vía síncrona con progreso.
+    if alg.id() == "native:aggregate":
+        return True
     from qgis.core import QgsProcessingAlgorithm
     flags = alg.flags()
     try:

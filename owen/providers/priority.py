@@ -21,16 +21,22 @@ import inspect
 LEVELS = {
     # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
     "general": [
-        ("concepto", "rules:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
-        ("renombrar", "rules:_rename_rule", "renombra la capa X a Y"),
+        ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
+        ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
+        ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
+        ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
+        ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
-        ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("campo", "field_rules:field_intent", "preparar y recibir captura o crear fichas de QField"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
+        ("traslado", "travel_rules:travel_intent", "isócronas y zonas a N minutos por calles"),
         ("laboratorio", "lab_rules:lab_intent", "ejercicios de Laboratorio de SIG 1 con cualquier capa: marcadores, "
                                                  "visibilidad por escala, relaciones, formato condicional, alias, "
                                                  "calculadora de campos, selección por atributos/ubicación, diagramas, "
@@ -38,14 +44,14 @@ LEVELS = {
         ("recetas", "recipe_rules:recipe_intent", "¿qué recetas hay?, usa la receta X (sólo con la palabra receta)"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
-        ("especiales", "rules:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
+        ("especiales", "gis_commands:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
     ],
     # workflow_intent (workflow_rules.py)
     "flujos": [
         ("notas", "workflow_rules:note_intent", "recuerda que…, borra la nota…"),
         ("fuentes", "@fuentes", "descargar y cargar datos de INEGI, SMN, SGM y otros países; clima"),
         ("complemento", "workflow_rules:plugin_option_intent", "desde el complemento X, carga Y"),
-        ("curso", "course_rules:course_intent", "ejercicios del curso (hidrología, álgebra, PostGIS…)"),
+        ("curso", "course_dispatch:course_intent", "ejercicios del curso (hidrología, álgebra, PostGIS…)"),
         ("interpolacion", "workflow_rules:interpolation_intent", "TIN, IDW"),
         ("cortar", "workflow_rules:cut_intent", "corta una capa con otra"),
         ("recortar_uno", "workflow_rules:clip_one_intent", "recorta por un elemento"),
@@ -64,12 +70,14 @@ LEVELS = {
     # download_intent (source_rules.py). Lo más específico arriba: el clima usa datos del SMN, el SGM y otros
     # países piden su palabra («geológica», el país, «folha»…); INEGI es lo que queda.
     "fuentes": [
+        ("sin_conexion", "offline_rules:offline_intent", "paquete de datos de un estado para trabajar sin red"),
         ("sismos", "ssn_rules:ssn_intent", "sismos del Servicio Sismológico Nacional: recientes, fuertes, catálogo por "
                                            "periodo/magnitud/profundidad/estado, mapas, perfil y resumen"),
         ("clima", "climate_rules:climate_intent", "climograma, clima Köppen-García, mapas de clima"),
         ("smn", "smn_rules:smn_intent", "estaciones climatológicas y sus datos"),
         ("sgm", "sgm_rules:sgm_intent", "cartas geológico-mineras («carta geológica» + clave)"),
         ("paises", "country_rules:country_intent", "hojas de otros países (país, institución o folha)"),
+        ("censo_mundial", "census_world_rules:world_census_intent", "IBGE, INE de Chile y DANE"),
         ("poblacion_mx", "poblacion_rules:population_intent", "mapas de población de todo México (absoluta y "
                                                                "relativa, crecimiento, pirámide, urbana, indígena, "
                                                                "afromexicana, migración, PEA)"),
@@ -97,6 +105,7 @@ TRANSLATORS = [
     ("norma", "layout_rules:to_spanish_phrase"),
     ("practica", "practice_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
+    ("sin_conexion", "offline_rules:to_spanish_phrase"),
     ("sismos", "ssn_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),
@@ -130,6 +139,8 @@ OVERLAPS = {
                         "los datos del Censo unidos al Marco; «descarga los municipios de Oaxaca» sigue siendo el Marco",
     ("uso_suelo", "inegi_descargar"): "«descarga el uso de suelo de la carta F14B24»: con «uso de suelo» es la capa "
                                       "1:250 000 recortada a esa carta, no la carta topográfica",
+    ("datos_abiertos", "conabio"): "«áreas protegidas de Costa Rica»: fuera de México no hay CONABIO; con otro país "
+                                   "se usa la capa WDPA local (México sigue en CONABIO)",
     ("conabio", "inegi_descargar"): "«descarga las áreas protegidas de la carta F14B24»: con un tema de CONABIO (ANP, "
                                     "regiones prioritarias, Ramsar…) son esas capas en la zona de la carta",
     ("cem", "inegi_descargar"): "«descarga el MDE de la carta F14B24»: con MDE/CEM/relieve es el Continuo de "

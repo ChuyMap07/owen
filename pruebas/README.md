@@ -2,6 +2,13 @@
 
 No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Todas se corren desde la raíz del repositorio.
 
+La métrica de #27 se obtiene con `python pruebas/cobertura.py --csv rutas.csv`. Usa el proveedor híbrido
+en modo Acciones con un modelo testigo que sólo registra si fue necesario. Cuenta una vez cada
+combinación de idioma, frase y contexto de las tablas de casos, incluidas las negativas.
+Las frases en tablas antiguas sin idioma se clasifican por su inicio. Se excluyen las comprobaciones
+unitarias internas, las frases sueltas fuera de las tablas y los turnos que necesitan historial.
+Que una regla tome la petición no prueba que el plan sea correcto ni que se ejecute en QGIS.
+
 ## 1. Baterías de reglas (sin QGIS, segundos)
 
 Para correrlas todas y ver si alguna falló: `python3 scripts/correr_pruebas.py` (lo mismo corre GitHub Actions en cada PR).
@@ -18,7 +25,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `PYTHONPATH=. python3 pruebas/clima_t.py` | Köppen-García: reproduce las 17 fórmulas publicadas de Bahía de Banderas y la estación 28001 real. | 35/35 |
 | `python3 pruebas/clima_ml.py` | Climogramas y clima en es/en/pt/fr; «capa activa» no es «estaciones activas». | 35/35 |
 | `python3 pruebas/cov_ml.py` | Las mismas tareas en en/pt/fr (`bateria_ml.py`). Revisa que la traducción y las reglas lleguen a la herramienta esperada. | OK 237, BAD 0 |
-| `PYTHONPATH=. python3 pruebas/ml_t.py` | Batería multilingüe más antigua, de 84 casos de reglas generales. | OK 83, BAD 1 (`add_world_map` estados, conocido) |
+| `PYTHONPATH=. python3 pruebas/ml_t.py` | Reglas generales en tres traducciones. Un caso sin regla en español se omite. | OK 81, BAD 0 |
 | `python3 pruebas/plugin_ml.py` | «Desde el complemento X, carga Y» en es/en/pt/fr con el menú de Índices INEGI simulado: cada frase debe llegar a `run_app_action` con la opción correcta. | 11/11 (2.15.3) |
 | `python3 pruebas/notas_ml.py` | Notas que Owen recuerda en es/en/pt/fr: «recuerda que…» guarda el texto original; listar y borrar notas. | 16/16 (2.16.0) |
 | `python3 pruebas/prioridades_ml.py` | Tabla única de prioridades (`owen/providers/priority.py`). Consulta TODAS las reglas por separado con 69 frases de frontera (clima/SMN/SGM/países/INEGI, «cartas seleccionadas» con y sin índice de otro país activo) y con las ~550 frases de las otras baterías, en es/en/pt/fr. Falla si gana otra regla, si aparece un choque que no está en `OVERLAPS`, si la traducción la hace otra fuente o si la corrección de faltas toca una clave (24-k, 9g, G14-C67…). Con `-v` imprime la tabla. | 187/187 (2.31.1, con recetas) |
@@ -41,7 +48,11 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 
 ## 2. Herramientas en QGIS real, en el contenedor
 
-Necesita QGIS 4.4 instalado en `/tmp/q44` (conda/micromamba), con el complemento copiado a `$OWEN_PLUGINS/owen`.
+En cada PR se ejecuta `scripts/qgis_ci.py` con las imágenes de QGIS 3.28.15 y 4.0 en Docker.
+Las pruebas usan el directorio temporal del contenedor, un perfil distinto por archivo y una red interna sin puertos publicados para la base de PostGIS desechable.
+Los resultados se agrupan por archivo en Actions. El controlador detecta también errores impresos con código cero.
+
+Para el procedimiento manual anterior se necesita QGIS 4.4 instalado en `/tmp/q44` (conda/micromamba), con el complemento copiado a `$OWEN_PLUGINS/owen`.
 
 ```bash
 source pruebas/qgis_local/q44env.sh
@@ -107,6 +118,16 @@ Con 2.15.0 se verificó en su QGIS lo siguiente:
 Al final se limpiaron 17 capas de prueba y el campo `area_ha`.
 
 Las versiones 2.15.1 y 2.15.2 **no** se probaron en su QGIS, porque el MCP no respondía.
+
+### Conversaciones encadenadas
+
+`python pruebas/conversaciones_largas_ml.py` simula tres sesiones de diez turnos con resultados de herramientas
+controlados. También repite una continuación con el historial de herramientas generales de la API 2.
+
+### Sismos por país
+
+`pruebas/sismos_ml.py` comprueba México y el USGS. En `qgis_local/sismos_mundo_t.py` el CSV es simulado y el contorno
+se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km mar adentro, sin la tierra de los países vecinos. Las zonas internacionales se expresan en UTC.
 
 ## 4. PostGIS (opcional)
 
