@@ -88,6 +88,8 @@ CASES = [
     ("Laboratorio", "es", "reclasifica la {capa:Densidad Kernel} en 5 clases", "reclassify_raster", ""),
     ("Laboratorio", "es", "poligoniza la {capa:reclasificado}", "raster_to_polygons", ""),
     ("CEM", "es", "descarga el MDE de la carta {inegi}", "download_cem", "cem"),
+    ("Mundo", "es", "descarga calles OSM de {capa:Cuenca}", "download_osm", ""),
+    ("Mundo", "es", "descarga aves de GBIF de {capa:Cuenca}", "download_biodiversity", ""),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),
     ("Estilo", "es", "pinta la capa {capa:Curvas} de café", "set_layer_color", "inegi"),

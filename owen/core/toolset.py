@@ -43,6 +43,7 @@ GENERAL = {
             "marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), "
             "censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, "
             "indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), "
+            "osm (calles, edificios, escuelas, hospitales o ríos por area y themes), "
             "cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y "
             "vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales "
             "protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o "
@@ -54,7 +55,7 @@ GENERAL = {
             ("source", "string", "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, "
                                  "conabio, ssn, argentina, brasil, peru, colombia", True, None,
              ["inegi", "sgm", "smn", "smn_estaciones", "marco", "censo", "cem", "uso_suelo", "conabio", "ssn",
-              "argentina", "brasil", "peru", "colombia"]),
+              "osm", "argentina", "brasil", "peru", "colombia"]),
             ("codes", "array", "claves (cartas, hojas, estaciones o estados)", False, None, None),
             ("area", "string", "capa de área: baja lo que cae en ella (sus entidades seleccionadas o todas)",
              False, None, None),
@@ -64,6 +65,7 @@ GENERAL = {
             _OPT,
         ],
         "routes": {
+            "osm": ("download_osm", {}, {}),
             "inegi": ("download_inegi_charts", {}, {}),
             "sgm": ("download_sgm_charts", {}, {}),
             "smn": ("download_smn_data", {}, {"codes": "stations", "themes": "kinds"}),
