@@ -10,7 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 NEW = ("v9_", "global_raster", "world_census", "open_features", "wdpa_local")
-REQUIRED = {"terrain_profile", "viewshed", "travel_time_area", "compare_periods", "review_field_project",
+REQUIRED = {"import_field_data", "field_report", "species_richness", "georeference_image", "terrain_profile", "viewshed", "travel_time_area", "compare_periods", "review_field_project",
             "prepare_field_project", "prepare_offline_data", "download_biodiversity", "download_osm",
             "download_census_country", "download_worldcover", "download_copernicus_dem", "download_sentinel2"}
 
@@ -31,8 +31,18 @@ def examples(g, index):
            "- observador [id=pt%d] vector/Point, campos: fid:Integer\n"
            "- MDE [id=dem%d] raster, 1 banda\n"
            "- Sentinel-2 %d [id=b%d] raster, 12 bandas\n"
-           "- Sentinel-2 %d [id=a%d] raster, 12 bandas" %
-           (name, index, index, index, index, year, index, year+5, index))
+           "- Sentinel-2 %d [id=a%d] raster, 12 bandas\n"
+           "- registros GBIF [id=gb%d] vector/Point, campos: speciesKey:Integer, species:String\n"
+           "- cuenca [id=cu%d] vector/Polygon, campos: fid:Integer" %
+           (name, index, index, index, index, year, index, year+5, index, index, index))
+    folder = rng.choice(["D:/Campo/%s_%d" % (title.replace(" ", "_"), year), "C:/QField/salida_%d" % index,
+                         "D:/Descargas/Campo_%s" % city])
+    lon, lat = round(rng.uniform(-110, -88), 3), round(rng.uniform(15, 31), 3)
+    rain = rng.choice([2019, 2020, 2021, 2022, 2023])
+    cells = rng.choice([1, 2, 5, 10])
+    x0, y0 = rng.randint(400000, 700000), rng.randint(2000000, 3000000)
+    crosses = " ".join("[%d,%d,%d,%d]" % (c, r, x0 + c * 10, y0 - r * 10)
+                       for c, r in [(0, 0), (1000, 0), (0, 1000), (1000, 1000)])
     for tool, request in [
             ("terrain_profile", "perfil de terreno sobre %s con exageración %d" % (name, rng.randint(1, 6))),
             ("viewshed", "cuenca visual de observador con radio de %d m" % rng.randint(200, 5000)),
@@ -41,7 +51,17 @@ def examples(g, index):
             ("review_field_project", "revisa mi proyecto de campo en QField"),
             ("prepare_field_project", "prepara QField para " + title),
             ("prepare_offline_data", "prepara un paquete sin conexión de " + city),
-            ("download_ssn_quakes", "sismos de Chile en %d" % year)]:
+            ("download_ssn_quakes", "sismos de Chile en %d" % year),
+            ("import_field_data", rng.choice(["importa las capturas de QField de", "recibe lo que capturé en QField en",
+                                              "sincroniza el paquete de campo de"]) + ' "%s"' % folder),
+            ("field_report", rng.choice(["haz las fichas de campo en PDF de", "fichas PDF de QField de",
+                                         "arma las fichas de campo de"]) + ' "%s"' % folder),
+            ("species_richness", rng.choice(["riqueza de especies de registros GBIF en celdas de %d km",
+                                             "calcula la riqueza de especies con registros GBIF cada %d km"]) % cells),
+            ("georeference_image", 'georreferencia la imagen "D:/Escaneos/carta_%d.tif" EPSG:32614 %s' % (index, crosses)),
+            ("classify_climate", rng.choice(["clima de WorldClim en %s, %s", "qué clima da WorldClim en %s, %s"]) % (lon, lat)),
+            ("make_climograph", "climograma de WorldClim en %s, %s" % (lon, lat)),
+            ("classify_climate", "clima de WorldClim de cuenca con lluvia de CHIRPS %d" % rain)]:
         action, plan = parse_intent(request, ctx)
         if action != "plan" or plan["steps"][0]["tool"] != tool:
             raise RuntimeError("Revisar la regla de %s para %s" % (tool, request))
