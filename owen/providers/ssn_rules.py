@@ -209,6 +209,11 @@ def ssn_intent(text, n, context=None, today=None):
         return "plan", {"message": "Reviso los sismos que ya descargaste.",
                         "steps": [{"tool": "list_ssn_downloads", "args": {}}]}
     args = query_in(text, n, context, today)
+    csn = re.search(r"\bcsn\b|centro sismologico nacional", n)
+    if csn:
+        if countries and countries != ["CL"] or args.get("provider") or args.get("file"):
+            return "ask_info", {"message": "El catálogo histórico del CSN corresponde a Chile. ¿Qué fuente quieres usar?"}
+        countries = ["CL"]
     if countries:
         if len(countries) > 1 or re.search(r"\bmexico\b", n):
             return "ask_info", {"message": "¿De qué país quieres los sismos primero?"}
@@ -219,9 +224,11 @@ def ssn_intent(text, n, context=None, today=None):
         if args.get("provider") in ("ssn", "emsc") or args.get("file"):
             return "ask_info", {"message": "Para ese país puedo consultar USGS. ¿Quieres usarlo?"}
         args.pop("states", None)
+        if csn:
+            args.pop("area", None)
         if not args.get("area"):
             args["country"] = quake_regions.name(countries[0])
-        args["provider"] = "usgs"
+        args["provider"] = "csn" if csn else "usgs"
     kinds = kinds_in(n)
     summary = bool(_SUMMARY.search(n))
     have = _has_quakes(context)
@@ -261,7 +268,7 @@ def ssn_intent(text, n, context=None, today=None):
     if args.get("kind") == "catalogo" and "start" not in args and args.get("days") == 365:
         d += " del último año"
     extra = [_KIND_TEXT[k] for k in kinds if k != "magnitud"]
-    source = {"usgs": "USGS", "emsc": "EMSC"}.get(args.get("provider"))
+    source = {"usgs": "USGS", "emsc": "EMSC", "csn": "catálogo histórico del CSN de Chile"}.get(args.get("provider"))
     if not source:
         source = "catálogo disponible para el área" if args.get("area") else "Servicio Sismológico Nacional"
     msg = "Descargo %s del %s y los pongo en el mapa por magnitud%s." % (

@@ -32,7 +32,14 @@ def test(root):
     layer = QgsVectorLayer(str(gpkg) + "|layername=sismos", "Prueba", "ogr")
     assert layer.isValid() and layer.featureCount() == 2
     assert next(layer.getFeatures())["fuente"] == "USGS"
-    print("OK", Qgis.QGIS_VERSION, "Chile, UTC, mar adentro sin Argentina")
+    raw = (b"datetime,lon,lat,depth,MWconv,id_ori\n"
+           b"2025-01-01 01:00:00,-70.66,-33.45,10,4.2,csn1\n")
+    with patch.object(ssn_tools, "_root", return_value=root), patch.object(ssn_tools, "_get", return_value=raw):
+        report = reg.execute("download_ssn_quakes", dict(country="Chile", provider="csn", start="2025-01-01",
+                                                        end="2025-01-01", load=False))
+    assert report["count"] == 1 and "Universidad de Chile" in report["message"]
+    assert len(list(Path(root).rglob("*.gpkg"))) == 2
+    print("OK", Qgis.QGIS_VERSION, "Chile, UTC, mar adentro sin Argentina, CSN")
 
 
 with TemporaryDirectory() as folder:

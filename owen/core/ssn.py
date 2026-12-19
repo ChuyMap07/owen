@@ -877,6 +877,8 @@ def recommendations(s, kind=None, has_states_layer=False, where=""):
         return ["Amplía el periodo, baja la magnitud mínima o revisa la zona."]
     rec = []
     n = s["n"]
+    if s.get("sources") == ["CSN"]:
+        return ["Compara periodos con cobertura equivalente del catálogo histórico MWconv de Chile."]
     if s.get("sources") == ["USGS"]:
         return ["Revisa el periodo cubierto y la magnitud mínima del catálogo USGS antes de comparar zonas."]
     if n > 300 and kind != "densidad":

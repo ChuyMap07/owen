@@ -418,8 +418,8 @@ def register(qtools):
                      required=False),
                Param("area", "string", "capa del área (sus entidades seleccionadas o todas)", required=False),
                Param("country", "string", "país para el catálogo internacional del USGS", required=False),
-               Param("provider", "string", "auto, ssn (catálogo oficial, con captcha), emsc o usgs", required=False,
-                     default="auto", enum=["auto", "ssn", "emsc", "usgs"]),
+               Param("provider", "string", "auto, ssn (catálogo oficial, con captcha), emsc usgs o csn (histórico de Chile)", required=False,
+                     default="auto", enum=["auto", "ssn", "emsc", "usgs", "csn"]),
                Param("file", "string", "ruta de un CSV del catálogo del SSN", required=False),
                Param("load", "boolean", "cargarlos al mapa", required=False, default=True)],
               risk="read",
@@ -454,6 +454,10 @@ def register(qtools):
         from ..core import quake_regions as regions
         where, bbox, geom = "México", None, None
         international = False
+        if provider == "csn":
+            if area or file or cves or (country and regions.iso_code(country) != "CL"):
+                raise ToolError("El catálogo histórico del CSN sólo se consulta para Chile por país.")
+            country = "Chile"
         if country and ssn.plain(country) not in ("mexico", "mx"):
             iso = regions.iso_code(country)
             if not iso or area or cves or file:
@@ -467,9 +471,10 @@ def register(qtools):
             from ..core import marco
             where = " y ".join(marco.state(c)["short"] for c in cves)
         if international:
-            if provider not in ("auto", "usgs"):
+            if provider not in ("auto", "usgs", "csn"):
                 raise ToolError("Para esta zona elige USGS o la fuente automática.")
-            provider = "usgs"
+            if provider == "auto":
+                provider = "usgs"
             if kind == "recientes":
                 days = days or 7
             if kind == "fuertes":
@@ -494,7 +499,20 @@ def register(qtools):
         t0 = time.time()
         notes, sources = [], []
         recs = []
-        if kind == "recientes":
+        if provider == "csn":
+            from ..core import csn
+            background._notify(10, "Consulto el catálogo histórico del CSN de Chile…")
+            try:
+                recs, first, last = _in_thread(lambda: csn.parse(_get(csn.URL, timeout=120), start, end))
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+            if end < first or start > last:
+                raise ToolError("El catálogo histórico del CSN abarca de %s a %s. Para otras fechas pide USGS."
+                                % (first, last))
+            notes.append("Fechas disponibles en el catálogo histórico del CSN de %s a %s. Magnitud MWconv."
+                         % (first, last))
+            sources.append(csn.CREDIT)
+        elif kind == "recientes":
             background._notify(5, "Leo los últimos sismos del SSN…")
             try:
                 recs += ssn.parse_rss(_decode(_in_thread(lambda: _get(ssn.RSS_URL, timeout=40))))
@@ -583,8 +601,12 @@ def register(qtools):
         folder = os.path.join(root, ssn.FOLDER)
         os.makedirs(folder, exist_ok=True)
         stem = ssn.out_name(kind, start, end, mn, where)
+        if provider == "csn":
+            stem += "_csn"
         out = os.path.join(folder, stem + ".gpkg")
         name = ssn.layer_name(kind, start, end, mn, where)
+        if provider == "csn":
+            name += " · CSN"
         _release(out)
         background._notify(88, "Guardo %s sismos…" % "{:,}".format(len(recs)))
         _in_thread(lambda: write_gpkg(recs, out))
@@ -606,7 +628,7 @@ def register(qtools):
         s = ssn.summarize(recs)
         lines = [ssn.describe(s, where)]
         if international:
-            lines.append("USGS · UTC. Epicentros en %s y hasta %d km mar adentro (sin la tierra de países vecinos)." % (where, SEA_KM))
+            lines.append("%s · UTC. Epicentros en %s y hasta %d km mar adentro (sin la tierra de países vecinos)." % (provider.upper(), where, SEA_KM))
         lines += ["", "Archivo: %s" % out]
         lines += notes
         rec = ssn.recommendations(s, None, bool(src), where)
@@ -1026,7 +1048,7 @@ def register(qtools):
             msg = "Hice %d gráfica(s) de «%s»: sismos por año%s." % (
                 len(images), ttl, " y Gutenberg-Richter (frecuencia acumulada por magnitud)" if len(images) > 1 else "")
         elif kind == "estado":
-            if s.get("sources") == ["USGS"] and not any(r["cve_ent"] for r in recs):
+            if s.get("sources") in (["USGS"], ["CSN"]) and not any(r["cve_ent"] for r in recs):
                 raise ToolError("El mapa por entidad sólo está disponible para estados de México.")
             pl, out, got, top = _state_map(base, recs, ttl)
             msg = "Mapa de sismos por estado%s: «%s». Más sismos: %s. Archivo: %s" % (got, pl.name(), top, out)
