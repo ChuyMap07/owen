@@ -15,7 +15,9 @@ def consulta(url, **kwargs):
     assert url.startswith("https://earthquake.usgs.gov/"), url
     return (b"time,latitude,longitude,depth,mag,place,type\n"
             b"2025-01-01T01:10:20Z,-33.45,-70.66,10,5.1,Chile,earthquake\n"
-            b"2025-01-01T02:10:20Z,-34.61,-68.34,20,5.4,Argentina,earthquake\n")
+            b"2025-01-01T02:10:20Z,-34.61,-68.34,20,5.4,Argentina,earthquake\n"
+            b"2025-01-01T03:10:20Z,-33.00,-72.50,25,5.0,offshore Valparaiso Chile,earthquake\n"
+            b"2025-01-01T04:10:20Z,-38.00,-88.00,15,5.2,far offshore,earthquake\n")
 
 
 def test(root):
@@ -28,7 +30,7 @@ def test(root):
     assert "Servicio Sismológico Nacional" not in out["message"]
     gpkg = next(Path(root).rglob("*.gpkg"))
     layer = QgsVectorLayer(str(gpkg) + "|layername=sismos", "Prueba", "ogr")
-    assert layer.isValid() and layer.featureCount() == 1
+    assert layer.isValid() and layer.featureCount() == 2
     assert next(layer.getFeatures())["fuente"] == "USGS"
     raw = (b"datetime,lon,lat,depth,MWconv,id_ori\n"
            b"2025-01-01 01:00:00,-70.66,-33.45,10,4.2,csn1\n")
@@ -37,7 +39,7 @@ def test(root):
                                                         end="2025-01-01", load=False))
     assert report["count"] == 1 and "Universidad de Chile" in report["message"]
     assert len(list(Path(root).rglob("*.gpkg"))) == 2
-    print("OK", Qgis.QGIS_VERSION, "Chile, UTC y recorte por contorno")
+    print("OK", Qgis.QGIS_VERSION, "Chile, UTC, mar adentro sin Argentina, CSN")
 
 
 with TemporaryDirectory() as folder:

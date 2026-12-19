@@ -952,7 +952,7 @@ def readme_text(info):
             lines.append("%s: %s" % (k.capitalize(), info[k]))
     if info.get("utc"):
         lines += ["", "Fecha y hora en UTC. Profundidad en km. Coordenadas geográficas WGS84.",
-                  "La selección conserva los epicentros dentro del contorno solicitado.", ""]
+                  "Se conservan los epicentros del país (o del área) y, al pedir un país, hasta 200 km mar adentro.", ""]
         return "\n".join(lines)
     lines += ["", "Campos: fecha y hora del centro de México, fecha_utc, latitud, longitud, profundidad (km), magnitud,",
               "referencia (la del SSN, p. ej. «15 km al NORESTE de ARRIAGA, CHIS»), estado, clase_prof, clase_mag,",
