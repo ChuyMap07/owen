@@ -2,6 +2,13 @@
 
 No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Todas se corren desde la raíz del repositorio.
 
+La métrica de #27 se obtiene con `python pruebas/cobertura.py --csv rutas.csv`. Usa el proveedor híbrido
+en modo Acciones con un modelo testigo que sólo registra si fue necesario. Cuenta una vez cada
+combinación de idioma, frase y contexto de las tablas de casos, incluidas las negativas.
+Las frases en tablas antiguas sin idioma se clasifican por su inicio. Se excluyen las comprobaciones
+unitarias internas, las frases sueltas fuera de las tablas y los turnos que necesitan historial.
+Que una regla tome la petición no prueba que el plan sea correcto ni que se ejecute en QGIS.
+
 ## 1. Baterías de reglas (sin QGIS, segundos)
 
 Para correrlas todas y ver si alguna falló: `python3 scripts/correr_pruebas.py` (lo mismo corre GitHub Actions en cada PR).
