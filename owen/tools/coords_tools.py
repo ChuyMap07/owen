@@ -214,11 +214,12 @@ def register(qtools):
     def _typed_fields(lyr, header, rows):
         """Recrea la capa con tipos: número si toda la columna lo es, texto si no (las claves «003» quedan texto)."""
         try:
-            from qgis.PyQt.QtCore import QMetaType
-            T_D, T_S = QMetaType.Type.Double, QMetaType.Type.QString
-        except (ImportError, AttributeError):
+            # En Qt5 existe QMetaType pero QgsField de QGIS 3.28 exige QVariant.
             from qgis.PyQt.QtCore import QVariant
             T_D, T_S = QVariant.Double, QVariant.String
+        except (ImportError, AttributeError):
+            from qgis.PyQt.QtCore import QMetaType
+            T_D, T_S = QMetaType.Type.Double, QMetaType.Type.QString
         out = QgsVectorLayer("Point?crs=%s" % lyr.crs().authid(), lyr.name(), "memory")
         flds = []
         for i, h in enumerate(header):
