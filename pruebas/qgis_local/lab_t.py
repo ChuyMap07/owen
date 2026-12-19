@@ -11,6 +11,8 @@ import qgis.utils as qu
 mw=QMainWindow(); mbar=mw.menuBar(); plugm=mbar.addMenu("&Complementos"); vecm=mbar.addMenu("&Vectorial"); mbar.addMenu("&Web")
 tb=QToolBar("Complementos"); mw.addToolBar(tb)
 canvas=QgsMapCanvas(); bar=QgsMessageBar(); c=QWidget(); lay=QVBoxLayout(c); lay.addWidget(bar); lay.addWidget(canvas); mw.setCentralWidget(c)
+# Las pruebas usan escala y extensión. Evitar repintar en paralelo mientras se editan las capas.
+canvas.setRenderFlag(False)
 root=QgsProject.instance().layerTreeRoot(); bridge=QgsLayerTreeMapCanvasBridge(root, canvas)
 view=QgsLayerTreeView(); ltm=QgsLayerTreeModel(root); view.setModel(ltm)
 mw.resize(1400,900); mw.show()

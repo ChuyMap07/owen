@@ -70,7 +70,8 @@ def _warp(key, bbox, epsg, polygon, path, start, end, max_cloud, hill):
             {"type": "Feature", "properties": {}, "geometry": json.loads(polygon)}]}), encoding="utf-8")
         inputs = [_remote(u) for u in urls]
         if key == "sentinel2":
-            stack = gdal.BuildVRT("", inputs, separate=True, strict=True)
+            # GDAL 3.4 no reconoce strict. Comprobamos que ninguna banda se haya omitido.
+            stack = gdal.BuildVRT("", inputs, separate=True)
             if stack is None or stack.RasterCount != 4:
                 raise ToolError("No se pudieron leer las cuatro bandas de Sentinel.")
             inputs = stack

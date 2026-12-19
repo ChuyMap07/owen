@@ -29,7 +29,7 @@ def main(version):
     for path in files:
         with TemporaryDirectory() as profile:
             env = dict(os.environ, HOME=profile, QGIS_CUSTOM_CONFIG_PATH=profile,
-                       QT_QPA_PLATFORM="offscreen", OWEN_PLUGINS=str(ROOT), PYTHONUNBUFFERED="1")
+                       QT_QPA_PLATFORM="offscreen", OWEN_PLUGINS=str(ROOT), PYTHONUNBUFFERED="1", PYTHONFAULTHANDLER="1")
             print("::group::" + path.name, flush=True)
             try:
                 p = subprocess.run([sys.executable, str(path)], cwd=profile, env=env, timeout=300,
