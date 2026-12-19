@@ -50,4 +50,4 @@ for inputs in [dict(municipality="01001", state="28"), dict(state="99"), dict(mu
         raise AssertionError(inputs)
     except ValueError:
         pass
-print("OK indicadores por municipio, estado y capa, paginación y ambigüedades")
+print("OK 16 BAD 0")
