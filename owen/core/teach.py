@@ -202,6 +202,9 @@ TEACH = {
     "write_practice_sheet": (
         "Escribí la hoja de la práctica con objetivo, datos, actividades con los menús de QGIS, preguntas y rúbrica; "
         "los datos ya quedaron cargados para que los alumnos hagan el análisis.", []),
+    "travel_time_area": ("Calculé la distancia recorrible por la red para cada intervalo a velocidad constante.",
+                         ["Prepara una red con vértices en los cruces y elige el origen.",
+                          "En Processing usa Área de servicio desde punto y convierte las calles en corredores."]),
     "review_map": ("Revisé el mapa como en una revisión de cartografía: título, escala, norte, leyenda, fuente, SRC, "
                    "colores y etiquetas.", []),
     "fix_map": ("Corregí lo que el revisor cartográfico podía arreglar solo; lo demás quedó en la lista.",

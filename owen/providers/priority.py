@@ -32,6 +32,7 @@ LEVELS = {
         ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
+        ("traslado", "travel_rules:travel_intent", "isócronas y zonas a N minutos por calles"),
         ("laboratorio", "lab_rules:lab_intent", "ejercicios de Laboratorio de SIG 1 con cualquier capa: marcadores, "
                                                  "visibilidad por escala, relaciones, formato condicional, alias, "
                                                  "calculadora de campos, selección por atributos/ubicación, diagramas, "
