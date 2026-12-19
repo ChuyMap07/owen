@@ -2514,11 +2514,14 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
     def t_world_census(rng):
         conv = Conv(Project(rng, kinds=["cuenca"]), "world_census", rng)
         country, level, iso = rng.choice([("Brasil", "estados", "br"), ("Chile", "regiones", "cl"),
-                                          ("Colombia", "departamentos", "co")])
-        conv.user("descarga el censo de %s por %s" % (country, level))
+                                          ("Colombia", "departamentos", "co"), ("Brasil", "sectores", "br")])
+        args = {"country": iso, "level": level, "variable": "poblacion"}
+        if level == "sectores":
+            args["code"] = rng.choice(["3127909", "3166600"])
+        conv.user(("descarga el censo de %s por %s " % (country, level) + args.get("code", "")).strip())
         tool = "download_census_country"
         act(conv, "Preparo el mapa del censo.",
-            [{"tool": tool, "args": {"country": iso, "level": level, "variable": "poblacion"}}])
+            [{"tool": tool, "args": args}])
         msg = "Mapa de población de %s por %s." % (country, level)
         conv.results((tool, True, {"message": msg}))
         conv.assistant("answer", msg)

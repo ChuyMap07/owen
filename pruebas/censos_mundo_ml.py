@@ -30,4 +30,37 @@ def fake(url):
 br = w.download("br", "estados", get=fake)["features"]
 assert br[1]["properties"]["poblacion"] == 77 and br[0]["properties"]["poblacion"] is None
 assert w.download("co", "departamentos", get=fake)["features"][0]["properties"]["poblacion"] == 20
-print("OK 22 BAD 0")
+
+from io import BytesIO
+from zipfile import ZipFile
+
+for phrase in ("censo IBGE por setores censitários do município 3127909",
+               "Brazil census by census tracts 3127909", "censo Brasil por sectores de 3127909"):
+    action, plan = parse_intent(phrase, "")
+    assert action == "plan" and plan["steps"][0]["args"] == dict(country="br", level="sectores",
+                                                               code="3127909", variable="poblacion"), plan
+assert parse_intent("Censo Brasil por setores", "")[0] == "ask_info"
+assert parse_intent("Censo Brasil por setores 3127909 domicílios", "")[1]["steps"][0]["args"]["variable"] == "viviendas"
+archive = BytesIO()
+with ZipFile(archive, "w") as z:
+    z.writestr("Agregados_por_setores_basico_BR.csv", "CD_SETOR;AREA_KM2;v0001;v0002\n"
+               "312790905000002;1,2;X;2\n312790905000001;0,5;45;10\n")
+
+
+def sector(url):
+    if url == w.SECTORS_ZIP:
+        return archive.getvalue()
+    assert "cd_mun%3D%273127909%27" in url
+    last = "2" if "startIndex=1" in url else "1"
+    return {"numberMatched": 2, "features": [{"properties": {"cd_setor": "31279090500000"+last,
+            "nm_mun": "Prueba"}, "geometry": {"type": "Polygon"}}]}
+
+
+rows = w.download("br", "sectores", "3127909", "densidad", sector)["features"]
+assert [r["properties"]["densidad"] for r in rows] == [90, None]
+try:
+    w.download("br", "sectores", "3127909", get=lambda url: sector(url.split("startIndex")[0]))
+    raise AssertionError("Se aceptó una página duplicada.")
+except ValueError as e:
+    assert "repetido" in str(e)
+print("OK 29 BAD 0")

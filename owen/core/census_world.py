@@ -23,7 +23,7 @@ def _read(url):
         raw = r.read(32*1024*1024+1)
     if len(raw) > 32*1024*1024:
         raise ValueError("El servidor entregó demasiados datos. Pide una subdivisión menor.")
-    return json.loads(raw)
+    return raw if url == SECTORS_ZIP else json.loads(raw)
 
 
 def _number(value):
@@ -34,7 +34,84 @@ def _number(value):
         return None
 
 
+# La tabla 4714 no desglosa sectores. El archivo básico y la malla definitiva usan CD_SETOR.
+SECTORS_WFS = ("https://geoservicos.ibge.gov.br/geoserver/CGMAT/ows?service=WFS&version=2.0.0"
+               "&request=GetFeature&typeNames=CGMAT:qg_2022_600_setcensitario__v02"
+               "&outputFormat=application/json&srsName=EPSG:4326")
+SECTORS_ZIP = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/"
+               "Agregados_por_Setor_csv/Agregados_por_setores_basico_BR_20260520.zip")
+
+
+def _sector_values(code, raw):
+    import csv
+    from io import BytesIO, TextIOWrapper
+    from zipfile import ZipFile, BadZipFile
+    rows = {}
+    try:
+        with ZipFile(BytesIO(raw)) as z:
+            member = z.getinfo("Agregados_por_setores_basico_BR.csv")
+            if member.file_size > 200*1024*1024:
+                raise ValueError("El archivo de sectores supera los 200 MiB descomprimidos.")
+            with z.open(member) as source, TextIOWrapper(source, encoding="latin-1", newline="") as f:
+                reader = csv.reader(f, delimiter=";")
+                header = [name.lower() for name in next(reader, [])]
+                idx = [header.index(k) for k in ("cd_setor", "area_km2", "v0001", "v0002")]
+                for row in reader:
+                    if not row or not row[idx[0]].startswith(code):
+                        continue
+                    key, area, pop, homes = (row[i] for i in idx)
+                    if key in rows or not re.fullmatch("[0-9]{15}", key):
+                        raise ValueError("Clave de sector duplicada o inválida.")
+                    km, persons = _number(area.replace(",", ".")), _number(pop)
+                    rows[key] = dict(area=km, poblacion=persons, viviendas=_number(homes),
+                                     densidad=persons/km if persons is not None and km else None)
+    except (BadZipFile, KeyError, IndexError) as exc:
+        raise ValueError("El formato del archivo básico de sectores del IBGE cambió.") from exc
+    return rows
+
+
+def _sectors(code, variable, get):
+    if not re.fullmatch("[0-9]{7}", code):
+        raise ValueError("Se necesita el código municipal de siete dígitos del IBGE.")
+    if variable not in ("poblacion", "viviendas", "area", "densidad"):
+        raise ValueError("Para sectores elige población, viviendas, superficie o densidad.")
+    features = []
+    seen = set()
+    for _ in range(120):
+        params = dict(count=100, sortBy="cd_setor", cql_filter="cd_mun='%s'" % code, startIndex=len(features))
+        result = get(SECTORS_WFS+"&"+urlencode(params))
+        expected = int(result["numberMatched"])
+        if expected > 12000:
+            raise ValueError("El municipio supera el límite de 12 000 sectores.")
+        batch = result["features"]
+        for item in batch:
+            attrs = item["properties"]
+            key = str(attrs["cd_setor"])
+            if not item.get("geometry") or not key.startswith(code) or key in seen:
+                raise ValueError("El IBGE devolvió un sector ajeno, repetido o sin geometría.")
+            seen.add(key)
+            features.append(item)
+        if len(features) == expected:
+            break
+        if not batch:
+            raise ValueError("El IBGE entregó una malla incompleta.")
+    else:
+        raise ValueError("No se completó la consulta de sectores.")
+    if not features:
+        raise ValueError("No se encontraron sectores. Verifica el código municipal del IBGE.")
+    values = _sector_values(code, get(SECTORS_ZIP))
+    if seen != set(values):
+        raise ValueError("La malla y el archivo de sectores del IBGE tienen distintas claves. Revisa la edición.")
+    for item in features:
+        attrs = item["properties"]
+        key = str(attrs["cd_setor"])
+        item["properties"] = {"codigo": key, "nombre": attrs["nm_mun"], variable: values[key][variable]}
+    return features
+
+
 def brazil(level, code, variable, get):
+    if level == "sectores":
+        return _sectors(code, variable, get)
     if variable not in BR:
         raise ValueError("Para Brasil elige población, superficie o densidad.")
     if level == "estados":
