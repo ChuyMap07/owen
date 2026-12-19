@@ -64,6 +64,7 @@ LEVELS = {
     # download_intent (source_rules.py). Lo más específico arriba: el clima usa datos del SMN, el SGM y otros
     # países piden su palabra («geológica», el país, «folha»…); INEGI es lo que queda.
     "fuentes": [
+        ("sin_conexion", "offline_rules:offline_intent", "paquete de datos de un estado para trabajar sin red"),
         ("sismos", "ssn_rules:ssn_intent", "sismos del Servicio Sismológico Nacional: recientes, fuertes, catálogo por "
                                            "periodo/magnitud/profundidad/estado, mapas, perfil y resumen"),
         ("clima", "climate_rules:climate_intent", "climograma, clima Köppen-García, mapas de clima"),
@@ -97,6 +98,7 @@ TRANSLATORS = [
     ("norma", "layout_rules:to_spanish_phrase"),
     ("practica", "practice_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
+    ("sin_conexion", "offline_rules:to_spanish_phrase"),
     ("sismos", "ssn_rules:to_spanish_phrase"),
     ("clima", "climate_rules:to_spanish_phrase"),
     ("smn", "smn_rules:to_spanish_phrase"),

@@ -70,6 +70,8 @@ def load_items(items, qtools=None):
 
 
 def register(qtools):
+    from . import offline_tools
+    offline_tools.register(qtools)
     reg = qtools.registry
 
     def _states(states):
