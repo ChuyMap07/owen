@@ -206,6 +206,15 @@ _BOTH = re.compile(r"\b(?:de |en )?(?:ambas|ambos|las dos|los dos|las 2|los 2|la
 _NUM = {"ambas": 2, "ambos": 2, "dos": 2, "2": 2, "tres": 3, "3": 3}
 
 
+def _inegi_step(step, load_only=False):
+    if not isinstance(step, dict):
+        return False
+    names = ("load_inegi_layers",) if load_only else ("load_inegi_layers", "download_inegi_charts")
+    general = ("load_downloaded",) if load_only else ("load_downloaded", "download_data")
+    return step.get("tool") in names or (step.get("tool") in general and
+                                          (step.get("args") or {}).get("source") == "inegi")
+
+
 def with_recent_codes(messages):
     """«agrega las curvas de nivel de las 2» / «… de ambas»: las claves de INEGI de la petición anterior que las
     nombró (o del plan que las descargó). Sin esto las reglas tomaban sólo la carta más reciente. Devuelve los
@@ -226,9 +235,13 @@ def with_recent_codes(messages):
         if what:
             return _replace_last(messages, history[-1], "carga %s de %s" % (what, ", ".join(codes_here)))
         return messages
-    if not m or codes_here or not inegi.themes_in(text):
+    other = re.fullmatch(r"(?:y )?(?:ahora )?(?:de )?la otra(?: carta)?[.!?]*", n)
+    previous = _previous_load(history[:-1], details=True) if other else None
+    if other and (not previous or len(previous.get("codes") or []) != 1):
         return messages
-    want = next((v for k, v in _NUM.items() if re.search(r"\b%s\b" % k, m.group(0))), 2)
+    if not other and (not m or codes_here or not inegi.themes_in(text)):
+        return messages
+    want = 2 if other else next((v for k, v in _NUM.items() if re.search(r"\b%s\b" % k, m.group(0))), 2)
     codes = None
     for msg in reversed(history[:-1]):
         found = []
@@ -238,15 +251,23 @@ def with_recent_codes(messages):
             except (TypeError, ValueError):
                 data = None
             for st in (data or {}).get("steps") or [] if isinstance(data, dict) else []:
-                if isinstance(st, dict) and st.get("tool") in ("download_inegi_charts", "load_inegi_layers"):
+                if _inegi_step(st):
                     found += [c for c in (st.get("args") or {}).get("codes") or [] if c not in found]
         elif _is_plain_user(msg):
             found = inegi.codes_in(msg["content"])
         if len(found) >= 2:
+            if other and len(found) != 2:
+                return messages
             codes = found[:want] if len(found) >= want else None
             break
     if not codes:
         return messages
+    if other:
+        current = previous["codes"][0]
+        if current not in codes:
+            return messages
+        target = next(c for c in codes if c != current)
+        return _replace_last(messages, history[-1], "carga %s de %s" % (previous["what"], target))
     start, end = m.span()
     # se reescribe sobre el texto normalizado para no depender de acentos/mayúsculas del original
     return _replace_last(messages, history[-1], (n[:start] + " de " + ", ".join(codes) + n[end:]).replace("  ", " "))
@@ -259,7 +280,7 @@ def _replace_last(messages, last, content):
     return out
 
 
-def _previous_load(history):
+def _previous_load(history, details=False):
     """Los temas («curvas de nivel») de la última carga de INEGI de la petición anterior, o None."""
     for msg in reversed(history):
         if _is_plain_user(msg):
@@ -271,8 +292,8 @@ def _previous_load(history):
         except (TypeError, ValueError):
             continue
         for st in (data.get("steps") or []) if isinstance(data, dict) else []:
-            if isinstance(st, dict) and st.get("tool") == "load_inegi_layers" and (st.get("args") or {}).get("what"):
-                return st["args"]["what"]
+            if _inegi_step(st, load_only=True) and (st.get("args") or {}).get("what"):
+                return st["args"] if details else st["args"]["what"]
     return None
 
 
