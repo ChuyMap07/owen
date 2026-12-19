@@ -21,14 +21,14 @@ import inspect
 LEVELS = {
     # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
     "general": [
-        ("concepto", "rules:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
-        ("renombrar", "rules:_rename_rule", "renombra la capa X a Y"),
+        ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
+        ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
-        ("disenador", "rules:_designer_rule", "órdenes dentro del diseñador de layouts"),
+        ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
         ("seleccion", "selection_rules:selection_intent", "lo seleccionado a capa nueva, recortar con lo "
                                                              "seleccionado, capas temporales a permanentes"),
         ("laboratorio", "lab_rules:lab_intent", "ejercicios de Laboratorio de SIG 1 con cualquier capa: marcadores, "
@@ -38,14 +38,14 @@ LEVELS = {
         ("recetas", "recipe_rules:recipe_intent", "¿qué recetas hay?, usa la receta X (sólo con la palabra receta)"),
         ("planificador", "rules:_planner_rule", "peticiones de varios pasos («recorta… y luego…»)"),
         ("flujos", "@flujos", "notas, fuentes de datos, complementos, ejercicios del curso…"),
-        ("especiales", "rules:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
+        ("especiales", "gis_commands:_special_rest", "buffer, selección por ubicación, datos, mapa base, vistas…"),
     ],
     # workflow_intent (workflow_rules.py)
     "flujos": [
         ("notas", "workflow_rules:note_intent", "recuerda que…, borra la nota…"),
         ("fuentes", "@fuentes", "descargar y cargar datos de INEGI, SMN, SGM y otros países; clima"),
         ("complemento", "workflow_rules:plugin_option_intent", "desde el complemento X, carga Y"),
-        ("curso", "course_rules:course_intent", "ejercicios del curso (hidrología, álgebra, PostGIS…)"),
+        ("curso", "course_dispatch:course_intent", "ejercicios del curso (hidrología, álgebra, PostGIS…)"),
         ("interpolacion", "workflow_rules:interpolation_intent", "TIN, IDW"),
         ("cortar", "workflow_rules:cut_intent", "corta una capa con otra"),
         ("recortar_uno", "workflow_rules:clip_one_intent", "recorta por un elemento"),
