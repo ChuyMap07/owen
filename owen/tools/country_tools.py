@@ -30,7 +30,7 @@ def _split_by_geometry(collection):
     return out
 
 
-def _write(gpkg, layer, collection, bbox):
+def _write(gpkg, layer, collection, bbox, polygon=None):
     """Agrega las entidades a la capa `layer` del GeoPackage, recortadas al rectángulo de la hoja."""
     from osgeo import gdal
     gdal.UseExceptions()
@@ -40,8 +40,11 @@ def _write(gpkg, layer, collection, bbox):
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(collection, fh)
         exists = os.path.isfile(gpkg)
-        base = ["-addfields", "-nlt", "PROMOTE_TO_MULTI", "-clipsrc"] + ["%.8f" % v for v in bbox] + \
-            ["-a_srs", "EPSG:4326"]
+        clip = ["%.8f" % v for v in bbox]
+        if polygon:
+            from osgeo import ogr
+            clip = [ogr.CreateGeometryFromJson(json.dumps(polygon)).ExportToWkt()]
+        base = ["-addfields", "-nlt", "PROMOTE_TO_MULTI", "-clipsrc"] + clip + ["-a_srs", "EPSG:4326"]
         # todo en una sola transacción (rápido); «-skipfailures» hace una por entidad (100 veces más lento), así
         # que sólo se usa si algo no entra (la transacción fallida no deja nada escrito)
         try:
@@ -105,7 +108,7 @@ def _save_meta(path, country, sheet, gpkg, layers, counts, c):
 def download_sheet(country, code, root, themes=None, notify=None, cancelled=None, base=0.0, span=100.0):
     """Baja una hoja; devuelve {"code", "title", "folder", "gpkg", "themes": {tema: n}, "already": bool}."""
     c = C.COUNTRIES[country]
-    sheet = _in_thread(lambda: C.find_sheet(country, code, cancelled=cancelled))
+    sheet = _in_thread(lambda: C.find_sheet(country, code, cancelled=cancelled, root=root))
     folder = C.sheet_folder(root, country, sheet["code"])
     os.makedirs(folder, exist_ok=True)
     gpkg = os.path.join(folder, "%s.gpkg" % os.path.basename(folder))
@@ -156,7 +159,7 @@ def download_sheet(country, code, root, themes=None, notify=None, cancelled=None
             for coll in collections:
                 for suffix, part in _split_by_geometry(coll).items():
                     name = "%s_%s" % (key, suffix)
-                    _write(gpkg, name, part, sheet["bbox"])
+                    _write(gpkg, name, part, sheet["bbox"], sheet["geometry"] if country in C.REGIONAL else None)
                     layers[name] = key
         except C.Cancelled:
             raise
@@ -345,6 +348,11 @@ def register(qtools):
         out = []
         for code in codes or []:
             code = str(code).strip()
+            if key in C.REGIONAL:
+                keys = C.codes_in(key, code)
+                if len(keys) != 1:
+                    raise ToolError("Comprueba la clave de hoja en el índice.")
+                code = keys[0]
             if key == "br":
                 code = code.upper().replace(" ", "-")
             elif key == "pe":
@@ -359,7 +367,7 @@ def register(qtools):
               "Colombia (IGAC, planchas como 245), Brasil (IBGE, folhas como SF-23-Y-C-IV, base 1:250 000), Perú "
               "(IGN, hojas de la carta nacional 1:100 000 como 24-k) y Argentina (IGN, cartas como 3560-34-3). Para "
               "cargar las capas después usa load_country_layers.",
-              [Param("country", "string", "país: colombia, brasil, peru o argentina"),
+              [Param("country", "string", "país: colombia, brasil, peru, argentina o costa rica"),
                Param("codes", "array", "claves de las hojas; sin claves, las seleccionadas en el índice del mapa", required=False),
                Param("themes", "string", "temas a bajar (curvas, ríos, cuerpos de agua, vías, vías férreas, "
                                          "localidades, puntos acotados, vegetación, límites); por omisión todos",
@@ -517,7 +525,7 @@ def register(qtools):
               "Pone en el mapa el índice de hojas de un país (Colombia, Brasil, Perú o Argentina) con su clave; las "
               "descargadas van rellenas. Se baja una sola vez y queda en la carpeta de descargas. Para bajar hojas, "
               "selecciónalas en el índice y usa download_country_sheets sin claves.",
-              [Param("country", "string", "país: colombia, brasil, peru o argentina"),
+              [Param("country", "string", "país: colombia, brasil, peru, argentina o costa rica"),
                Param("scale", "string", "escala (Argentina: 1:100 000 por omisión, 1:50 000 o 1:500 000)",
                      required=False),
                Param("zoom", "boolean", "acercar el mapa al índice", required=False, default=True),

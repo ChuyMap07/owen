@@ -30,7 +30,7 @@ SOURCES = [
     {"key": "sgm", "name": "SGM", "tag": "Cartas geológico-mineras"},
     {"key": "conabio", "name": "CONABIO", "tag": "Áreas protegidas y regiones prioritarias"},
     {"key": "ssn", "name": "SSN · UNAM", "tag": "Sismos de México"},
-    {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina"},
+    {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina, Costa Rica"},
 ]
 
 
@@ -930,6 +930,9 @@ class SourcesDialog(QDialog):
         _theme.set_class(self.cty_idx, "secondary")
         self.cty_idx.clicked.connect(self._cty_index)
         r2.addWidget(self.cty_idx)
+        self.cty_import = QPushButton(tr("Importar guía 1:50 000"))
+        self.cty_import.clicked.connect(self._cty_import)
+        r2.addWidget(self.cty_import)
         b_list = QPushButton(tr("Ver lo descargado"))
         _theme.set_class(b_list, "secondary")
         b_list.clicked.connect(self._cty_list)
@@ -979,6 +982,7 @@ class SourcesDialog(QDialog):
 
     def _cty_info(self, *_a):
         from ..core import countries as C
+        self.cty_import.setVisible(self._cty_key() == "cr")
         c = C.COUNTRIES[self._cty_key()]
         themes = ", ".join(C.THEMES[k][0].lower() for k in C.ORDER if k in c["themes"])
         scale = c.get("scale") or ""
@@ -1005,6 +1009,38 @@ class SourcesDialog(QDialog):
         from ..core import countries as C
         res = self.qtools.registry.get("list_country_downloads").func(country=C.COUNTRIES[self._cty_key()]["name"])
         self.cty_out.setHtml(_md_html(res["message"]))
+
+    def _cty_import(self):
+        if self._busy or self._cty_key() != "cr":
+            return
+        from qgis.PyQt.QtWidgets import QInputDialog, QFileDialog, QMessageBox
+        from ..core import settings, countries as C
+        from ..tools.local_sheet_index import open_guide, import_guide
+        from ..tools.source_tools import ask_download_dir
+        if not ask_download_dir(self):
+            return
+        root = settings.download_dir()
+        title = tr("Importar guía 1:50 000")
+        path, _ = QFileDialog.getOpenFileName(self, title, "", "IGN (*.shp *.geojson *.json *.gpkg)")
+        if not path:
+            return
+        try:
+            layer = open_guide(path)
+            fields = layer.fields().names()
+            field, ok = QInputDialog.getItem(self, title, tr("Columna con la clave de hoja"), fields, 0, False)
+            if not ok:
+                return
+            buttons = getattr(QMessageBox, "StandardButton", QMessageBox)
+            if os.path.exists(C.index_cache(root, "cr", "1:50 000")) and QMessageBox.question(
+                    self, title, tr("¿Reemplazar la copia local del índice de Costa Rica?"),
+                    buttons.Yes | buttons.No, buttons.No) != buttons.Yes:
+                return
+            import_guide(root, layer, field)
+        except Exception as exc:
+            self.cty_status.setText(tr("No se pudo completar."))
+            self.cty_out.setPlainText(str(exc))
+            return
+        self._cty_index()
 
     def _cty_index(self):
         if self._busy:

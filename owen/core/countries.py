@@ -98,18 +98,38 @@ def themes_in(text):
 
 
 # ----------------------------------------------------------------------------------------------- países
-COUNTRIES = source_catalog.bundled()
+RMGIR = "https://rmgir.proyectomesoamerica.org/server/rest/services/RMGIR/"
+
+
+def regional(name, slug, words, example, grid, levels, streams, web, notice):
+    server = RMGIR+slug+"_Datos_B%C3%A1sicos_WGS1984/MapServer/"
+    def layers(ids):
+        return [("arcgis", server+str(i)) for i in ids]
+    return dict(name=name, institution="Red Mesoamericana de Gestión Integral de Riesgos",
+                acronym="RMGIR", folder="RMGIR_"+slug, unit="hoja", words=words, example=example,
+                server=server, index=grid, themes=dict(curvas=layers(levels), rios=layers(streams)),
+                web=web, license=notice, scale="1:50 000 (índice)", slow=True)
+
+
+# Separar los nuevos servicios fijos del catálogo actualizable evita rechazar el catálogo v1.
+REGIONAL = {
+    "cr": regional("Costa Rica", "Costa_Rica", ["costa rica", "costarricense", "snit"], "3345-I",
+                   {"kind":"local"}, [6, 7], [13], "https://www.snitcr.go.cr/",
+                   "Guía de hojas del IGN/SNIT aportada localmente. Temas RMGIR, capas 6, 7 y 13. "
+                   "Conserva los créditos y revisa los términos de cada institución."),
+}
+COUNTRIES = {**source_catalog.bundled(), **REGIONAL}
 # Direcciones predeterminadas para extensiones que importan estas constantes.
 IGN_AR, IBGE, IGN_PE, IGAC = (COUNTRIES[key]["server"] for key in ("ar", "br", "pe", "co"))
 
 
 def load_catalog(folder, refresh=False):
     global COUNTRIES
-    COUNTRIES = source_catalog.load(folder, refresh=refresh)
+    COUNTRIES = {**source_catalog.load(folder, refresh=refresh), **REGIONAL}
 
 
 
-ORDER_COUNTRIES = ["co", "br", "pe", "ar"]
+ORDER_COUNTRIES = ["co", "br", "pe", "ar", *REGIONAL]
 
 
 def country_in(text):
@@ -132,6 +152,8 @@ _CO = re.compile(r"\b(?:plancha|planchas|hoja|hojas|sheet|folha)?\s*(\d{1,3}[A-Z
 def codes_in(country, text):
     """Claves de hoja con la forma de ese país."""
     t = str(text or "")
+    if country in REGIONAL:
+        return [a+"-"+b.upper() for a, b in re.findall(r"\b([0-9]{4})[ -]?(IV|III|II|I|[1-4])\b", t, re.I)]
     if country == "br":
         out = []
         for m in _BR.finditer(t):
@@ -291,10 +313,20 @@ def _bbox_of(geom):
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
 
 
-def find_sheet(country, code, opener=None, cancelled=None):
+def find_sheet(country, code, opener=None, cancelled=None, root=None):
     """{"code", "title", "scale", "bbox", "geometry"} de una hoja; CountryError si no existe."""
     c = COUNTRIES[country]
     idx = c["index"]
+    if country in REGIONAL:
+        if not root:
+            raise CountryError("Elige primero una carpeta de descargas.")
+        keys = codes_in(country, code)
+        items = load_index(root, country, opener=opener, cancelled=cancelled)
+        matches = [i for i in items if keys == [i["code"]]]
+        if len(matches) != 1:
+            raise CountryError("La clave no figura en el índice. Revisa la numeración de la hoja.")
+        item = matches[0]
+        return dict(item, title="Hoja "+item["code"]+" "+item["name"], bbox=_bbox_of(item["geometry"]))
     if idx["kind"] == "grid":
         box = brazil_bbox(code)
         geom = {"type": "Polygon", "coordinates": [[[box[0], box[1]], [box[2], box[1]], [box[2], box[3]],
@@ -375,6 +407,7 @@ def fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, depth=
 def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budget=None):
     kind, url = source
     feats, offset = [], 0
+    page_size = 12 if url.startswith(RMGIR) else PAGE
     while True:
         if cancelled and cancelled():
             raise Cancelled()
@@ -399,7 +432,7 @@ def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budge
         else:
             q = {"geometry": "%.7f,%.7f,%.7f,%.7f" % tuple(bbox), "geometryType": "esriGeometryEnvelope",
                  "inSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": "*", "outSR": 4326,
-                 "f": "geojson", "resultOffset": offset, "resultRecordCount": PAGE, "geometryPrecision": 6,
+                 "f": "geojson", "resultOffset": offset, "resultRecordCount": page_size, "geometryPrecision": 6,
                  "maxAllowableOffset": 0.00003}      # ~3 m: invisible a 1:100 000, aligera mucho las curvas
             data = _json(url + "/query?" + urllib.parse.urlencode(q), opener=opener, cancelled=cancelled, timeout=60,
                          tries=2, budget=budget)
@@ -409,7 +442,7 @@ def _fetch_layer(source, bbox, opener=None, cancelled=None, progress=None, budge
         feats.extend(page)
         if progress:
             progress(len(feats))
-        more = len(page) >= (WFS_PAGE if kind == "wfs" else PAGE) or \
+        more = len(page) >= (WFS_PAGE if kind == "wfs" else page_size) or \
             (data.get("properties") or {}).get("exceededTransferLimit") or data.get("exceededTransferLimit")
         if not page or not more or len(feats) >= MAX_FEATURES:
             break
@@ -492,6 +525,8 @@ def index_scales(country):
     idx = COUNTRIES[country]["index"]
     if idx["kind"] == "grid":
         return ["1:250 000"]
+    if country in REGIONAL:
+        return ["1:50 000"]
     if country == "ar":
         return ["1:100 000", "1:50 000", "1:500 000"]
     return [idx["layers"][0][1]]
@@ -540,6 +575,8 @@ def fetch_index(country, scale=None, opener=None, cancelled=None, progress=None)
     if idx["kind"] == "grid":
         return [{"code": code, "name": "", "scale": "1:250 000", "geometry": _rect(brazil_bbox(code))}
                 for code in brazil_index_codes()]
+    if idx["kind"] == "local":
+        raise CountryError("En Otros países selecciona Costa Rica y pulsa Importar guía 1:50 000 del IGN.")
     layers = [(l, s) for l, s in idx["layers"] if s == scale]
     # Colombia: una capa por origen de coordenadas (central, oeste, este…); juntas cubren el país
     out, seen, missing = [], set(), []
@@ -670,6 +707,10 @@ def load_index(root, country, scale=None, refresh=False, opener=None, cancelled=
         except (OSError, ValueError, KeyError):
             pass
     items = fetch_index(country, scale, opener=opener, cancelled=cancelled, progress=progress)   # PartialIndex sube
+    return save_index(path, items)
+
+
+def save_index(path, items):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump({"type": "FeatureCollection", "owen_version": INDEX_VERSION, "features": [

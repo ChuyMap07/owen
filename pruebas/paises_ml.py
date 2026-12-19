@@ -175,11 +175,11 @@ def _co_opener(url):
     return json.dumps({"type": "FeatureCollection", "features": f}).encode()
 try:
     C.load_index(_tmp, "co", refresh=True, opener=_co_opener)
-    ok = False
+    complete = False
 except C.PartialIndex as e:
-    ok = e.missing == 1 and e.total == 6 and sorted(i["code"] for i in e.items) == ["1", "11", "245", "31", "41", "51"] \
+    complete = e.missing == 1 and e.total == 6 and sorted(i["code"] for i in e.items) == ["1", "11", "245", "31", "41", "51"] \
         and not _o.path.exists(C.index_cache(_tmp, "co", "1:100 000"))
-check("Colombia: junta los 6 orígenes, sin repetir, y si falta uno no lo guarda", ok)
+check("Colombia: junta los 6 orígenes, sin repetir, y si falta uno no lo guarda", complete)
 _g = {"type": "Polygon", "coordinates": [[[-72.9778, 11.4638], [-72.5177, 11.4659], [-72.5197, 11.8253],
                                           [-72.9764, 11.8274], [-72.9778, 11.4638]]]}
 _c = C.clip_to_band(_g, (-75.5775, -72.5775))
@@ -192,4 +192,15 @@ for t, tool in (("descarga la carta F14B24", "download_inegi_charts"), ("carga l
     r = parse_intent(t, CTXP)
     steps = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
     check("sigue siendo México: %s" % t, bool(steps) and steps[0]["tool"] == tool)
+from tempfile import TemporaryDirectory
+from owen.core import toolset
+with TemporaryDirectory() as root:
+    sheet = dict(code="3345-I", name="Ensayo", scale="1:50 000", geometry=C._rect([-84.1,9.925,-84.09,9.935]))
+    C.save_index(C.index_cache(root, "cr", sheet["scale"]), [sheet])
+    check("Costa Rica lee la guía local", C.find_sheet("cr", "3345 I", root=root)["name"] == "Ensayo")
+check("Costa Rica en chat", parse_intent("descarga la hoja 3345-I de Costa Rica", CTX)[1]["steps"][0]["args"]
+      == {"country":"Costa Rica", "codes":["3345-I"]})
+check("Costa Rica en API 2", toolset.to_general("download_country_sheets", dict(country="Costa Rica",
+      codes=["3345-I"]))[1]["source"] == "costa_rica")
+check("Costa Rica con dos temas", set(C.COUNTRIES["cr"]["themes"]) == {"curvas","rios"})
 print("%d/%d" % (ok, ok + fail))
