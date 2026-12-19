@@ -159,8 +159,12 @@ def register(qtools, add):
             raise ToolError("Revisa la altura, el radio y que el punto esté en una celda válida del MDE.")
         ds = rkit.open_ds(raster)
         path = rkit.out_path("cuenca_visual")
-        out = gdal.ViewshedGenerate(ds.GetRasterBand(1), "GTiff", path, ["COMPRESS=LZW"], p.x(), p.y(),
-                                    height, 0, 1, 0, 255, 255, 0.85714, gdal.GVM_Edge, radius)
+        args = (p.x(), p.y(), height, 0, 1, 0, 255, 255, 0.85714, gdal.GVM_Edge, radius)
+        try:
+            out = gdal.ViewshedGenerate(ds.GetRasterBand(1), "GTiff", path, ["COMPRESS=LZW"], *args)
+        except TypeError:
+            # GDAL 3.4 (QGIS 3.28) no acepta una lista en creationOptions: sin compresión.
+            out = gdal.ViewshedGenerate(ds.GetRasterBand(1), "GTiff", path, None, *args)
         if out is None:
             raise ToolError("GDAL no pudo calcular la cuenca visual.")
         out = None

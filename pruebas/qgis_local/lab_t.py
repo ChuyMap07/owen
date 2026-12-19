@@ -254,3 +254,8 @@ def go():
 
 QTimer.singleShot(200, go)
 app.exec()
+# Al salir, Python destruía capas y layouts después que QGIS y a veces se cerraba con «bad_alloc» o segfault
+# (las 40 pruebas ya habían pasado). Se limpia el proyecto y se sale sin el desmontaje de Python.
+QgsProject.instance().clear()
+sys.stdout.flush()
+os._exit(0)
