@@ -424,6 +424,7 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   quedaron 597 curvas y 485 entidades de ríos (360 líneas y 125 polígonos). Sin temas fallidos. Los dos
   servicios 1:25 000 del IGAC (capas 22 y 32) volvieron a responder. Para repetir, ejecuta
   `scripts/probar_igac.py` con el Python de QGIS. El contenido y los tiempos pueden variar.
+- **2.43.0 primer lote de colaboradores** (18/19-dic, Chuy con Codex en su PC; PR #59–#77 + owen-modelos #10, revisados y unidos por un hilo en una rama de integración): ver cada PR. Arreglos del revisor: `offline_rules` no pregunta estado sin palabra de paquete («descarga todo lo de F14B24» sigue en INEGI); `ssn_rules` pregunta con estado de México + otro país; `tools/quake_regions.with_sea` (país + 200 km de mar sin tierra vecina); `ssn_tools` guardaba la geometría del punto sólo como temporal en `eng.intersects(...constGet())` → segfault (también pasaba en main al recortar por área). Revisión: 1178 frases de las baterías dan lo mismo que main salvo 8 cambios buscados; QGIS 4.4 local 18/18 (`scripts/qgis_ci.py 4.4` con PATH a gdalwarp y matplotlib).
 - Pendiente: que Chuy lo suba al repositorio de complementos de QGIS (OSGeo ID del usuario), complemento hermano
   Geología MX (repositorio `geologia-mx`).
 
