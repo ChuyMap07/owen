@@ -246,6 +246,7 @@ def _markdown(label, text):
 
 
 ARG_LABELS = {
+    "distance": "distancia", "dissolve": "disolver",
     "layer": "capa", "field": "campo", "values": "valores", "expression": tr("expresión"), "color": "color",
     "new_name": tr("nuevo nombre"), "name": "nombre", "size": tr("tamaño"), "orientation": tr("orientación"),
     "offsets_mm": tr("guías (mm)"), "edges": "bordes", "text": "texto", "format": "formato", "scale": "escala",
@@ -280,8 +281,10 @@ def _value(key, v):
         if v == "mde interpolado":
             return tr("el MDE recién interpolado")
         return _LAYER_NAME[0](v) or v
+    if key == "unit" and v in ("grados", "porcentaje"):
+        return tr(v)
     if isinstance(v, bool):
-        return tr("sí") if v else "no"
+        return tr("sí") if v else tr("no")
     if isinstance(v, list):
         return ", ".join(str(x) for x in v)
     if isinstance(v, dict):

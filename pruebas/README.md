@@ -154,5 +154,10 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 ### Calidad de resultados de v11
 
-- calidad_v11_t.py verifica los límites de la muestra, criterios según la unidad y petición explícita en cuatro idiomas.
-- qgis_local/calidad_v11_t.py prueba geometrías vacías e inválidas, recuento, capas homónimas, NoData y la pausa de un lote en el panel.
+- `calidad_v11_t.py` verifica los límites de la muestra, criterios según la unidad y petición explícita en cuatro idiomas.
+- `qgis_local/calidad_v11_t.py` prueba geometrías vacías e inválidas, recuento, capas homónimas, NoData y la pausa de un lote en el panel.
+
+### Mis automatizaciones de v11
+
+- `automatizaciones_v11_t.py` valida el formato, los límites y los pasos de las cuatro plantillas.
+- `qgis_local/automatizaciones_v11_t.py` comprueba la persistencia sin capas, cancelación, cambios de proyecto, nombres repetidos y ejecución en un proyecto temporal.

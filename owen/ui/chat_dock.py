@@ -344,8 +344,12 @@ class ChatDock(QDockWidget):
         from .chat_view import set_layer_name_resolver
 
         def _layer_name(ref):
-            lyr = QgsProject.instance().mapLayer(ref)
-            return lyr.name() if lyr is not None else None
+            project = QgsProject.instance()
+            lyr = project.mapLayer(ref)
+            if lyr is None:
+                return None
+            name = lyr.name()
+            return name + " · " + lyr.id()[-8:] if len(project.mapLayersByName(name)) > 1 else name
 
         set_layer_name_resolver(_layer_name)
         QgsProject.instance().cleared.connect(self._project_closed)
@@ -526,6 +530,14 @@ class ChatDock(QDockWidget):
         self.mode_chip.setPopupMode(_enum_dock(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
         self.mode_chip.setStyleSheet(self.mode_chip.styleSheet() + _NO_ARROW)
         chips.addWidget(self.mode_chip)
+        self.flows = QToolButton()
+        self.flows.setObjectName("chipBtn")
+        self.flows.setIcon(icons.flow_icon(self._t["text_chip"], 15))
+        self.flows.setToolButtonStyle(_enum_dock(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
+        self.flows.setText(tr("Automatizar"))
+        self.flows.setToolTip(tr("Mis automatizaciones"))
+        self.flows.clicked.connect(self.open_automations)
+        chips.addWidget(self.flows)
         self.reason_chip = QToolButton()
         self.reason_chip.setObjectName("chipBtn")
         rmenu = QMenu(self.reason_chip)
@@ -1097,6 +1109,36 @@ class ChatDock(QDockWidget):
         self._plan_card.run.connect(self._confirm_plan)
         self._plan_card.cancel.connect(self._reject_plan)
 
+    def open_automations(self):
+        from .automations import Automations
+        if self.busy or self._checkpoint or self.mode != modes.ACCIONES:
+            self._note(tr("Termina o descarta el plan actual antes de abrir otro."))
+            return
+        dialog = Automations(self.tools, self)
+        try:
+            if (getattr(dialog, "exec", None) or dialog.exec_)() and dialog.proposal:
+                self._prepare_automation(dialog.proposal)
+        finally:
+            dialog.deleteLater()
+
+    def _prepare_automation(self, steps):
+        from ..core.resume import checkpoint
+        if self.busy or self._checkpoint or self.mode != modes.ACCIONES:
+            return
+        # Reutiliza las comprobaciones de la reanudación, aquí con cero pasos aplicados.
+        cp = checkpoint({"steps": steps, "results": []}, self.tools)
+        if not cp:
+            self._note(tr("Las capas cambiaron. Revisa la selección."), "#c62828")
+            return
+        title = tr("Mis automatizaciones")
+        self.chat.add_user(title)
+        self.agent.start_turn(title)
+        self.agent.full_context = self._last_context = None
+        self._turn_steps = []
+        self._turn_created = []
+        self._checkpoint = cp
+        self._review_remaining(automation=True)
+
     def _discard_remaining(self):
         self._checkpoint = None
         self._reviewing_resume = False
@@ -1124,7 +1166,7 @@ class ChatDock(QDockWidget):
         self._discard_remaining()
         return None
 
-    def _review_remaining(self):
+    def _review_remaining(self, _checked=False, *, automation=False):
         from ..core.agent import Decision
         if self.busy or self._checkpoint is None:
             return
@@ -1133,7 +1175,10 @@ class ChatDock(QDockWidget):
             cp = self._checkpoint
             self._reviewing_resume = True
             self.resume_row.hide()
-            label = tr("Reanudar desde el paso %d de %d. Revisa las entradas antes de aplicar.") % (cp.done + 1, cp.total)
+            if automation:
+                label = tr("Automatización de %d pasos. Revisa las entradas y los parámetros.") % cp.total
+            else:
+                label = tr("Reanudar desde el paso %d de %d. Revisa las entradas antes de aplicar.") % (cp.done + 1, cp.total)
             self._show_plan(Decision(CONFIRM, label, steps))
 
     def _confirm_plan(self):
@@ -1512,7 +1557,7 @@ class ChatDock(QDockWidget):
                     fields = [str(f.get("name")) for f in data.get("fields", []) if isinstance(f, dict)]
                     if fields:
                         text += "\n" + ", ".join(fields[:30]) + ("…" if len(fields) > 30 else "")
-                elif data.get("message"):
+                elif last["tool"] != "verify_result" and data.get("message"):
                     text += "\n" + str(data["message"])
             self.agent.record_answer(text)
             self._note(text)
@@ -1526,6 +1571,7 @@ class ChatDock(QDockWidget):
         self.mode_chip.setIcon(icons.mode_icon(m["icon"], self._t["text_chip"], 14))
         self.mode_chip.setToolButtonStyle(_enum_dock(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
         self.mode_chip.setText("%s  ▾" % m["label"])
+        self.flows.setVisible(self.mode == modes.ACCIONES and self.layout_target is None)
         self.mode_chip.setToolTip(m["card"])
         r = modes.REASONING[self.reasoning]
         self.reason_chip.setText("%s  ▾" % r["label"])
