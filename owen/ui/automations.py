@@ -70,7 +70,9 @@ class Automations(QDialog):
         header.setStyleSheet("font-size: 19px; font-weight: bold;")
         self.series = QPushButton(tr("Tendencia de NDVI"))
         self.series.clicked.connect(self.open_series)
-        self.header = _line(header, self.series)
+        self.maps = QPushButton(tr("Mapa comparativo"))
+        self.maps.clicked.connect(lambda: self.subplan(PairDialog(self.tools, self)))
+        self.header = _line(header, self.series, self.maps)
         layout.addLayout(self.header)
         layout.addWidget(_label("Guarda los parámetros en este perfil y elige las capas cada vez que los uses."))
         self.saved = _Picker()
@@ -287,5 +289,64 @@ class Automations(QDialog):
             self.proposal = A.plan(self.config(), ids)
         except ValueError:
             self.status.setText(tr("Revisa los parámetros y el código EPSG."))
+            return
+        self.accept()
+
+
+class PairDialog(QDialog):
+    """Elección explícita de los dos paneles y de la fuente de los datos."""
+    def __init__(self, tools, parent=None):
+        super().__init__(parent)
+        self.setObjectName("OwenPair")
+        self.setWindowTitle(tr("Mapa comparativo"))
+        self.setStyleSheet(theme.dialog_qss(theme.tokens(self), self.objectName()))
+        self.proposal = None
+        self.resize(530, 315)
+        box = QVBoxLayout(self)
+        form = QFormLayout()
+        self.title = QLineEdit()
+        self.title.setMaxLength(70)
+        self.source = QLineEdit()
+        self.source.setMaxLength(110)
+        self.left, self.right = _Picker(), _Picker()
+        from ..core.result_review import _local
+        for picker in (self.left, self.right):
+            picker.addItem("—", "")
+            for layer in sorted(tools.project.mapLayers().values(), key=lambda l: l.name().casefold()):
+                if layer.isValid() and _local(layer) and layer.isSpatial() and layer.crs().isValid():
+                    name = layer.name()
+                    if len(tools.project.mapLayersByName(name)) > 1:
+                        name += " · " + layer.id()[-8:]
+                    picker.addItem(name, layer.id())
+        box.addWidget(_label("Dos mapas en A3 con la misma escala y el SRC del proyecto."))
+        form.addRow(tr("Título"), self.title)
+        form.addRow(tr("Izquierda"), self.left)
+        form.addRow(tr("Derecha"), self.right)
+        form.addRow(tr("Fuente"), self.source)
+        box.addLayout(form)
+        self.info = _label("Revisa que ambas capas tengan una simbología comparable.")
+        box.addWidget(self.info)
+        close = QPushButton(tr("Cancelar"))
+        close.clicked.connect(self.reject)
+        run = QPushButton(tr("Revisar plan"))
+        theme.set_class(run, "primary")
+        run.clicked.connect(self.prepare)
+        box.addLayout(_line(close, run))
+        tools.project.cleared.connect(self.reject)
+
+    def prepare(self):
+        from ..core.map_pair import caption
+        from ..core.schema import Step
+        from ..tools.registry import ToolError
+        left, right = self.left.currentData(), self.right.currentData()
+        if not left or not right or left == right:
+            self.info.setText(tr("Elige dos capas locales distintas con extensión y SRC válidos."))
+            return
+        try:
+            self.proposal = [Step("comparison_layout", dict(left=left, right=right,
+                                                           title=caption(self.title.text(), 70),
+                                                           source=caption(self.source.text(), 110)))]
+        except ToolError as exc:
+            self.info.setText(tr(str(exc)))
             return
         self.accept()

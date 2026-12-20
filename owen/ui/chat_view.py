@@ -65,6 +65,7 @@ STEP_LABELS = {
     "select_by_location": tr("Seleccionar por ubicación"), "export_layer": tr("Guardar capa"),
     "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
     "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
+    "comparison_layout": tr("Mapa comparativo"),
     "ndvi_trend": tr("Tendencia de NDVI"),
     "verify_result": tr("Comprobar resultado"),
     "check_data_quality": tr("Revisar la calidad de los datos"), "fix_topology": tr("Corregir topología"), "delineate_watersheds": tr("Delimitar cuencas"), "edit_fields": tr("Cambiar campos"),
@@ -247,6 +248,7 @@ def _markdown(label, text):
 
 
 ARG_LABELS = {
+    "left": "Izquierda", "right": "Derecha", "source": "Fuente",
     "distance": "distancia", "dissolve": "disolver",
     "layer": "capa", "field": "campo", "values": "valores", "expression": tr("expresión"), "color": "color",
     "new_name": tr("nuevo nombre"), "name": "nombre", "size": tr("tamaño"), "orientation": tr("orientación"),
@@ -277,7 +279,7 @@ def set_layer_name_resolver(func):
 
 
 def _value(key, v):
-    if key in ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
+    if key in ("left", "right", "layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
                "points", "nir", "red", "other_layer", "break_lines", "dem", "mask", "join", "table", "outlet") and isinstance(v, str):
         if v == "mde interpolado":
             return tr("el MDE recién interpolado")
@@ -307,7 +309,7 @@ def describe_args(args, limit=160):
     parts = ["%s: %s" % (tr(ARG_LABELS.get(k, k)), _value(k, v)) for k, v in args.items()
              if k not in ("code", "item_id")]
     text = " · ".join(parts)
-    return text if len(text) <= limit else text[:limit] + "…"
+    return text if {"left", "right", "source", "title"} <= args.keys() or len(text) <= limit else text[:limit] + "…"
 
 
 def _code_label(code):

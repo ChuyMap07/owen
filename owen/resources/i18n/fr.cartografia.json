@@ -1,0 +1,15 @@
+{
+  "Mapa comparativo": "Carte comparative",
+  "Dos mapas en A3 con la misma escala y el SRC del proyecto.": "Deux cartes A3 à la même échelle dans le SCR du projet.",
+  "Izquierda": "Gauche",
+  "Derecha": "Droite",
+  "Fuente": "Source",
+  "Título": "Titre",
+  "Revisa que ambas capas tengan una simbología comparable.": "Vérifiez que les deux couches ont une symbologie comparable.",
+  "Revisa las extensiones de ambas capas.": "Vérifiez les emprises des deux couches.",
+  "Usa títulos y fuentes breves en texto simple.": "Utilisez des titres et sources courts en texte brut.",
+  "Elige dos capas locales distintas con extensión y SRC válidos.": "Choisissez deux couches locales distinctes avec des emprises et SCR valides.",
+  "No se pudo crear el diseño.": "Création de la mise en page impossible.",
+  "Diseño A3 creado. Revisa textos, leyendas, colores y escala antes de exportar.": "Mise en page A3 créée. Vérifiez les textes, légendes, couleurs et échelle avant l’export.",
+  "Amplía la leyenda de los paneles": "Agrandissez la légende des panneaux"
+}

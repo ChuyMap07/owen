@@ -166,3 +166,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `series_v11_t.py` prueba cronología, fechas inválidas, huecos y pendientes conocidas.
 - `qgis_local/series_v11_t.py` compara GeoTIFF escalados, NoData y una rejilla desplazada en dos bloques.
+
+### Mapa comparativo de v11
+
+- `cartografia_v11_t.py` comprueba proporción, cobertura y validación de títulos.
+- `qgis_local/cartografia_v11_t.py` renderiza un A3, compara escalas y extensiones y deshace un duplicado sin eliminar el original.
