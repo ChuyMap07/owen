@@ -225,10 +225,25 @@ def fix_phrases(text):
     return text
 
 
+# Lo que se copia tal cual: texto entre comillas, rutas con unidad («D:/Campo», «C:\\datos») y direcciones web.
+# Antes «D:/Campo/x» se volvía «de:/Campo/x» (la «d» suelta es la abreviatura de «de») y la ruta ya no existía.
+_VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+')
+
+
 def fix_words(text, names=()):
     """Igual que `clean` pero conserva mayúsculas, acentos y el resto de la frase: sólo cambia las palabras
     mal escritas, abreviadas o coloquiales. Es lo que lee el modelo."""
-    text = fix_phrases(text or "")
+    text = text or ""
+    if _VERBATIM.search(text):
+        parts, last = [], 0
+        for m in _VERBATIM.finditer(text):
+            parts.append(fix_words(text[last:m.start()], names) if text[last:m.start()].strip() else text[last:m.start()])
+            parts.append(m.group(0))
+            last = m.end()
+        tail = text[last:]
+        parts.append(fix_words(tail, names) if tail.strip() else tail)
+        return "".join(parts)
+    text = fix_phrases(text)
     protected = set()
     for name in names:
         protected |= set(_WORD.findall(normalize(name)))

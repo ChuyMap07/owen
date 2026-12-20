@@ -11,11 +11,35 @@ from . import rkit
 from .registry import Param, ToolError
 
 
-def _region(qtools, area, codes, country):
+def _state_layer(qtools, state):
+    """Contorno del estado del Marco Geoestadístico (lo baja sin cargarlo si falta), como CONABIO."""
+    from qgis.core import QgsCoordinateReferenceSystem, QgsVectorLayer
+    from ..core import marco
+    from .source_tools import ask_download_dir
+    s = str(state).strip()
+    cves = [s.zfill(2)] if s.isdigit() and marco.state(s) else [c for c in marco.states_in(s) if c != "00"]
+    if not cves:
+        raise ToolError("No reconozco el estado «%s»." % state)
+    cve, root = cves[0], ask_download_dir()
+    if not root:
+        raise ToolError("Selecciona primero la carpeta de descargas.")
+    have = {d["cve"]: d for d in marco.downloaded(root)}
+    if cve not in have or not marco.layer_file(have[cve]["folder"], cve, "estados"):
+        qtools.registry.get("download_marco_geo").func(states=[cve], levels=["estados"], load=False)
+        have = {d["cve"]: d for d in marco.downloaded(root)}
+    if cve not in have or not marco.layer_file(have[cve]["folder"], cve, "estados"):
+        raise ToolError("No pude obtener el contorno de %s." % marco.state(cve)["short"])
+    lyr = QgsVectorLayer(marco.layer_file(have[cve]["folder"], cve, "estados"), "tmp", "ogr")
+    if not lyr.crs().authid():
+        lyr.setCrs(QgsCoordinateReferenceSystem("EPSG:6372"))
+    return lyr
+
+
+def _region(qtools, area, codes, country, state=None):
     from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry,
                            QgsProject, QgsRectangle, QgsVectorLayer)
-    if sum(map(bool, [area, codes, country])) != 1:
-        raise ToolError("Elige una sola carta, país o capa de polígonos.")
+    if sum(map(bool, [area, codes, country, state])) != 1:
+        raise ToolError("Elige una sola carta, estado, país o capa de polígonos.")
     wgs = QgsCoordinateReferenceSystem("EPSG:4326")
     if codes:
         from ..core import cem
@@ -30,6 +54,9 @@ def _region(qtools, area, codes, country):
             lyr = QgsVectorLayer(db + "|layername=countries", "País", "ogr")
             keys = [k for k in ("iso_a2", "iso_a3", "name", "name_es", "admin") if k in lyr.fields().names()]
             features = (f for f in lyr.getFeatures() if any(normalize(str(f[k])) == normalize(country) for k in keys))
+        elif state:
+            lyr = _state_layer(qtools, state)
+            features = lyr.getFeatures()
         else:
             lyr = qtools.resolve_layer(area)
             if not isinstance(lyr, QgsVectorLayer):
@@ -122,6 +149,7 @@ def register(qtools):
     common = [Param("area", "string", "capa poligonal, se respeta la selección", required=False),
               Param("codes", "array", "una clave INEGI de 1:50 000", required=False),
               Param("country", "string", "ISO del país para zonas pequeñas", required=False),
+              Param("state", "string", "estado de México por nombre o clave (contorno del Marco)", required=False),
               Param("load", "boolean", "añadir al proyecto", required=False, default=True)]
     dates = [Param("start", "string", "inicio AAAA-MM-DD"),
              Param("end", "string", "fin AAAA-MM-DD", required=False),
@@ -130,14 +158,16 @@ def register(qtools):
     def make_tool(key):
         @qtools.registry.tool("download_"+key, "Recorta %s en UTM por área o carta." % data.SOURCES[key],
                               common + (dates if key == "sentinel2" else []))
-        def download(area=None, codes=None, country=None, load=True, start=None, end=None, max_cloud=20):
+        def download(area=None, codes=None, country=None, load=True, start=None, end=None, max_cloud=20, state=None):
             from qgis.core import QgsProject, QgsRasterLayer
             from .source_tools import _in_thread
             from ..core.i18n import tr
-            bbox, epsg, geom, size = _region(qtools, area, codes, country)
+            bbox, epsg, geom, size = _region(qtools, area, codes, country, state)
             pixel = 30 if key == "copernicus_dem" else 10
             if not 0 < size <= 40000000 * pixel**2 or bbox[1] < -80 or bbox[3] > 84:
-                raise ToolError("El recorte excede 40 millones de celdas o el ámbito UTM. Selecciona un área menor.")
+                raise ToolError("El recorte excede 40 millones de celdas (unos %s km² con píxel de %d m) o el ámbito UTM. "
+                                "Selecciona un área menor, por ejemplo una carta o un municipio." % (
+                                    "{:,}".format(int(40 * pixel**2)), pixel))
             path = _out(key, data.SOURCES[key])
             hill = _out(key, "Sombreado Copernicus") if key == "copernicus_dem" else None
             try:
