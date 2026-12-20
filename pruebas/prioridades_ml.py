@@ -104,6 +104,10 @@ CASES = [
     ("es", "recuerda que descargo las cartas en D:/Descargas", "base", "notas", "remember_note"),
     ("en", "remember that I download the charts to D:/Descargas", "base", "notas", "remember_note"),
     # --- revisor cartográfico y modo clase (2.29.0) van antes que los flujos ---
+    ("es", "verifica el último resultado", "base", "resultado", "verify_result"),
+    ("en", "check the active layer", "base", "resultado", "verify_result"),
+    ("pt", "verifique o último resultado", "base", "resultado", "verify_result"),
+    ("fr", "vérifie la couche active", "base", "resultado", "verify_result"),
     ("es", "revisa mi mapa", "base", "revisor", "review_map"),
     ("es", "¿qué le falta a mi mapa?", "base", "revisor", "review_map"),
     ("en", "review my map", "base", "revisor", "review_map"),

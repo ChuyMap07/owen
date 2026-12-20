@@ -159,6 +159,26 @@ def _geo_intent(text, n, context=None):
     return None
 
 
+def translate_verify(text, context=None):
+    n = normalize(text).strip(" .!?¿")
+    if re.fullmatch(r"(?:(?:check|verify|review) (?:the )?(?:last|latest) result|"
+                    r"(?:verifique|confira) (?:o )?ultimo resultado|"
+                    r"(?:verifie|verifier) (?:le )?dernier resultat)", n):
+        return "verifica el ultimo resultado"
+    if re.fullmatch(r"(?:(?:check|verify|review) (?:the )?active layer|"
+                    r"(?:verifique|confira) (?:a )?camada ativa|"
+                    r"(?:verifie|verifier) (?:la )?couche active)", n):
+        return "verifica la capa activa"
+
+
+def verify_intent(text, n, context=None):
+    m = re.fullmatch(r"(?:revisa|verifica|comprueba|valida) (?:el |la )?"
+                     r"(ultimo resultado|resultado final|capa activa)[?.!]*", n)
+    if m:
+        args = {"layer": "capa activa"} if m[1] == "capa activa" else {}
+        return _plan("Compruebo la salida sin modificarla.", [{"tool": "verify_result", "args": args}])
+
+
 def workflow_intent(text, n, context):
     from .priority import first
     return first("flujos", text, n, context)     # el orden está en priority.LEVELS["flujos"]

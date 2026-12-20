@@ -57,7 +57,7 @@ CATEGORIES = {
     "analisis": ["crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
                  "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
-    "calidad": ["check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
+    "calidad": ["verify_result", "check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
     "flujo": ["save_as_model", "open_algorithm", "suggest_next_tools", "search_algorithms", "describe_algorithm"],
     "sql": ["import_to_postgis", "run_postgis_sql", "preview_sql", "create_virtual_layer", "list_db_connections", "db_tables", "preview_db_sql",
             "create_query_layer"],

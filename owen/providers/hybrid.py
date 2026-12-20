@@ -12,7 +12,7 @@ def normalize_text(text):
 
 # Herramientas de consulta cuyo mensaje YA es la respuesta (cifras exactas de la capa). Si el turno terminó en
 # ellas, se contesta con ese mensaje sin otra vuelta al modelo: más rápido y sin riesgo de que copie mal un número.
-ANSWER_TOOLS = {"count_features", "query_features", "summarize_by_field", "measure_features", "raster_statistics"}
+ANSWER_TOOLS = {"verify_result", "count_features", "query_features", "summarize_by_field", "measure_features", "raster_statistics"}
 _RESULTS = "RESULTADOS DE HERRAMIENTAS"
 # Verbos que piden HACER algo con lo consultado (la consulta no es la respuesta final).
 _ACTION = re.compile(r"\b(?:pinta\w*|colorea\w*|selecciona\w*|acerca\w*|zoom|filtra\w*|extrae\w*|crea\w*|exporta\w*|"

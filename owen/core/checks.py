@@ -88,14 +88,31 @@ def pre_check(step, qtools):
     return None
 
 
-def post_check(step, result, qtools, new_ids=()):
+def post_check(step, result, qtools, new_ids=(), expected=None):
     """Revisa lo que dejó el paso: capas nuevas vacías, rásters sin datos, campos calculados todos nulos.
     `new_ids`: capas que el paso marcó como resultado (qtools.result_order)."""
     if not isinstance(result, dict):
         return None
     if step.tool in ("create_empty_layer",):
         return None                     # vacía a propósito: es para digitalizar
+    if step.tool == "verify_result":
+        return "\n".join(result.get("warnings", [])) or None
     warnings = []
+    from . import result_review
+    if new_ids and step.tool in result_review.OUTPUT_TOOLS:
+        # El id identifica la salida nueva aunque ya exista otra capa del mismo nombre.
+        reviews, notes = [], []
+        for ref in list(dict.fromkeys(new_ids))[:4]:
+            layer = qtools.project.mapLayer(ref)
+            info = result_review.inspect(layer, expected)
+            reviews.append(info["counts"])
+            notes.extend(info["checks"])
+            warnings.extend(info["warnings"])
+        if len(set(new_ids)) > 4:
+            warnings.append("Hay más de cuatro salidas. Revisa las restantes antes de continuar.")
+        result["verification"] = reviews
+        result["checks"] = notes
+        return "\n".join(warnings) or None
     refs = list(dict.fromkeys(list(new_ids) + [r for r in (result.get("layers") or []) if isinstance(r, str)]))
     for ref in refs[:4]:
         layer = qtools.project.mapLayer(ref) if isinstance(ref, str) else None

@@ -151,3 +151,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `reanudar_v11_t.py` cubre los límites de reanudación, la copia de pasos y los controles de riesgo.
 - `qgis_local/reanudar_v11_t.py` simula una interrupción de lectura en el panel de QGIS y comprueba confirmación, cancelación, descarte y cambio de proyecto.
+
+### Calidad de resultados de v11
+
+- calidad_v11_t.py verifica los límites de la muestra, criterios según la unidad y petición explícita en cuatro idiomas.
+- qgis_local/calidad_v11_t.py prueba geometrías vacías e inválidas, recuento, capas homónimas, NoData y la pausa de un lote en el panel.

@@ -34,7 +34,11 @@ def test():
     assert decision.kind == CONFIRM and decision.steps[0].tool == "buffer_layer", decision.message
     assert len(project.mapLayers()) == 1 and not tools.result_order
     step = decision.steps[0]
-    tools.registry.execute(step.tool, step.args)
+    from owen.core import checks, result_review
+    expected = result_review.expectation(step, tools)
+    output = tools.registry.execute(step.tool, step.args)
+    assert not checks.post_check(step, output, tools, tools.result_order, expected), output
+    assert output["verification"][0]["sample"] == 2 and expected["count"] == 2
     result = project.mapLayer(tools.result_order[-1])
     assert result.crs().authid() == "EPSG:32614" and result.featureCount() == 2
     assert all(770000 < f.geometry().area() < 790000 for f in result.getFeatures())

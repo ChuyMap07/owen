@@ -1359,14 +1359,17 @@ class ChatDock(QDockWidget):
             problem = checks.pre_check(step, self.tools)
             if problem:                 # saldría mal con seguridad: no se ejecuta y el modelo recibe el motivo
                 raise ToolError(problem)
+            from ..core.result_review import expectation
+            expected = expectation(step, self.tools)
             before = len(self.tools.result_order)
             result = self.tools.registry.execute(step.tool, step.args)
             if self._exec is not ex:
                 return
-            warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:])
+            warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:], expected)
             if warn and isinstance(result, dict):
                 ex["warning"] = warn
-                result["message"] = ((result.get("message") or "") + " " + warn).strip()
+                if not (result.get("message") or "").endswith(warn):
+                    result["message"] = ((result.get("message") or "") + "\n" + warn).strip()
             results.append({"tool": step.tool, "ok": True, "result": result})
             self._turn_steps.append(step.to_dict())
             created = result.get("layers") if isinstance(result, dict) else None
@@ -1375,6 +1378,9 @@ class ChatDock(QDockWidget):
             detail = describe_args(step.args, 400) + ("\n" + msg if msg else "")
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, detail, True, time.time() - t0)
+            if step.tool == "verify_result" or (isinstance(result, dict) and result.get("verification")):
+                self.chat.add_quality(result.get("checks", []), warn)
+                ex["quality_shown"] = bool(warn)
             self._owl(react="step")
             self._class_explain(step)
             if isinstance(result, dict) and result.get("image"):
@@ -1474,7 +1480,17 @@ class ChatDock(QDockWidget):
                 elif done < total:
                     text += " " + tr("Comprueba los cambios y pide un plan nuevo para lo que falta.")
             self.agent.record_answer(text)
-            self._note(text, "#c62828" if failure or ex.get("warning") else None)
+            if ex.get("quality_shown"):
+                if done < total:
+                    self._note(tr("Revisa el resultado del paso %d de %d antes de continuar.") % (done, total))
+            else:
+                self._note(text, "#c62828" if failure or ex.get("warning") else None)
+            return
+        if total == 1 and not failure and ex["steps"][0].tool == "verify_result":
+            self.agent.record_answer(ex["results"][0]["result"]["message"])
+            self._turn_steps = []
+            self._turn_created = []
+            self._set_busy(False)
             return
         if ex["resumed"]:
             # Un tramo aislado no es un ejemplo completo ni debe provocar otro plan del modelo.

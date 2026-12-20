@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from .i18n import tr
 
 # Un paso fallido puede haber dejado efectos parciales. Sólo se repiten consultas locales conocidas.
-_READ = {"list_layers", "inspect_layer", "crs_report", "count_features", "field_statistics",
+_READ = {"verify_result", "list_layers", "inspect_layer", "crs_report", "count_features", "field_statistics",
          "measure_features", "raster_statistics", "summarize_by_field"}
 # Pasos aún sin iniciar. Se vuelven a mostrar al usuario, incluso si son sólo de lectura.
 _LOCAL = _READ | {"buffer_layer", "clip_layer", "reproject_layer", "slope", "hillshade", "aspect",

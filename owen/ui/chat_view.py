@@ -65,6 +65,7 @@ STEP_LABELS = {
     "select_by_location": tr("Seleccionar por ubicación"), "export_layer": tr("Guardar capa"),
     "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
     "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
+    "verify_result": tr("Comprobar resultado"),
     "check_data_quality": tr("Revisar la calidad de los datos"), "fix_topology": tr("Corregir topología"), "delineate_watersheds": tr("Delimitar cuencas"), "edit_fields": tr("Cambiar campos"),
     "open_algorithm": tr("Abrir algoritmo"), "suggest_next_tools": tr("Sugerir siguiente paso"),
     "save_as_model": tr("Guardar como modelo"), "package_project": tr("Empaquetar proyecto"),
@@ -1086,6 +1087,29 @@ class ChatView(QScrollArea):
         label.setText(_breakable(text))
         label.setStyleSheet("color: palette(text);")
         return self._add(label)
+
+    def add_quality(self, checks, warnings):
+        """Resultados de controles reales. Los textos dinámicos se pintan como texto plano."""
+        box = QFrame()
+        box.setObjectName("qualityCard")
+        accent = "#c28920" if warnings else T["accent"]
+        box.setStyleSheet("#qualityCard { background: %s; border: 1px solid %s; border-left: 4px solid %s;"
+                          "border-radius: 9px; }" % (T["bg_surface"], T["border_subtle"], accent))
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(14, 11, 12, 12)
+        lay.setSpacing(7)
+        title = tr("Resultado para revisar") if warnings else tr("Comprobación de la salida")
+        for text, bold in ((title, True), ("\n".join(checks), False), (warnings, True)):
+            if not text:
+                continue
+            label = _selectable(QLabel())
+            label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+            translated = self._x(text)
+            label.setText(_breakable(translated))
+            label.setStyleSheet("background: transparent; border: none; font-weight: %s;" % ("600" if bold else "400"))
+            self._texts.append(translated)
+            lay.addWidget(label)
+        return self._add(box)
 
     def add_lesson(self, text):
         """Modo clase: explicación de un paso o guía para hacerlo a mano (ya viene en el idioma del usuario)."""
