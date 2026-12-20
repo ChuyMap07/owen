@@ -35,7 +35,7 @@ def tpl(row):
     return (row.get("meta") or {}).get("template", "?")
 
 
-def mix(rows, prefixes, replay, min_per_tpl, rng, keep_all=("real",)):
+def mix(rows, prefixes, replay, min_per_tpl, rng, keep_all=("real",), boost=None, factor=1.0):
     new = [r for r in rows if tpl(r).startswith(prefixes)]
     old = [r for r in rows if not tpl(r).startswith(prefixes)]
     keep = [r for r in old if tpl(r) in keep_all]
@@ -49,6 +49,8 @@ def mix(rows, prefixes, replay, min_per_tpl, rng, keep_all=("real",)):
     for t, items in pool.items():
         rng.shuffle(items)
         k = max(min(min_per_tpl, len(items)), round(target * len(items) / total_old))
+        if boost and t in boost:            # plantillas reforzadas: más repaso (hasta agotar las que hay)
+            k = min(len(items), max(k, round(k * factor), min(len(items), min_per_tpl * 3)))
         picked += items[:k]
     out = new + keep + picked
     rng.shuffle(out)
@@ -62,9 +64,12 @@ def main():
     ap.add_argument("--replay", type=float, default=1.5, help="filas de repaso por cada fila nueva")
     ap.add_argument("--min-per-template", type=int, default=8)
     ap.add_argument("--seed", type=int, default=606)
+    ap.add_argument("--boost", default="", help="plantillas de repaso reforzadas (nombres exactos, separados por comas)")
+    ap.add_argument("--boost-factor", type=float, default=2.0, help="cuántas veces más repaso reciben")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     prefixes = tuple(p.strip() for p in args.new.split(",") if p.strip())
+    boost = {b.strip() for b in args.boost.split(",") if b.strip()}
     full = os.path.join(args.data, "completo")
     flag = os.path.join(args.data, ".incremental")
     os.makedirs(full, exist_ok=True)
@@ -79,13 +84,20 @@ def main():
             old = [r for r in rows if not tpl(r).startswith(prefixes)]
             rng.shuffle(new)
             rng.shuffle(old)
+            if boost:   # en la prueba van primero unas cuantas de cada plantilla reforzada, para medirlas con más casos
+                head = []
+                for b in sorted(boost):
+                    head += [r for r in old if tpl(r) == b][:6]
+                ids = {id(r) for r in head}
+                rng.shuffle(head)
+                old = head + [r for r in old if id(r) not in ids]
             n = min(len(new), len(old))
             out = [x for pair in zip(new[:n], old[:n]) for x in pair]   # alternados: cualquier corte queda 50/50
             write(os.path.join(args.data, "test.jsonl"), out)
             print("test: %d (%d nuevos + %d de repaso, alternados)" % (len(out), n, n))
             continue
         out, n_new, n_old, n_tpl = mix(rows, prefixes, args.replay, args.min_per_template if split == "train" else 2,
-                                       rng)
+                                       rng, boost=boost if split == "train" else None, factor=args.boost_factor)
         write(os.path.join(args.data, split + ".jsonl"), out)
         print("%s: %d (%d nuevos + %d de repaso de %d plantillas)" % (split, len(out), n_new, n_old, n_tpl))
     open(flag, "w").write("mezclado\n")
