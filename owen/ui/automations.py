@@ -68,7 +68,10 @@ class Automations(QDialog):
         layout.setSpacing(11)
         header = _label("Mis automatizaciones")
         header.setStyleSheet("font-size: 19px; font-weight: bold;")
-        layout.addWidget(header)
+        self.series = QPushButton(tr("Tendencia de NDVI"))
+        self.series.clicked.connect(self.open_series)
+        self.header = _line(header, self.series)
+        layout.addLayout(self.header)
         layout.addWidget(_label("Guarda los parámetros en este perfil y elige las capas cada vez que los uses."))
         self.saved = _Picker()
         self.saved.setMinimumContentsLength(14)
@@ -127,6 +130,18 @@ class Automations(QDialog):
         self.inputs.itemChanged.connect(self.update_summary)
         self.reload()
         tools.project.cleared.connect(self.reject)
+
+    def open_series(self):
+        from .ndvi_series import SeriesDialog
+        self.subplan(SeriesDialog(self.tools, self))
+
+    def subplan(self, dialog):
+        try:
+            if (getattr(dialog, "exec", None) or dialog.exec_)() and dialog.proposal:
+                self.proposal = dialog.proposal
+                self.accept()
+        finally:
+            dialog.deleteLater()
 
     def reload(self, current=""):
         self.saved.blockSignals(True)

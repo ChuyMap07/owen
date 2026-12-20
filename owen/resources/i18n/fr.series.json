@@ -1,0 +1,16 @@
+{
+  "Tendencia de NDVI": "Tendance du NDVI",
+  "Elige entre 3 y 8 capas NDVI distintas, cada una con su fecha.": "Choisissez 3 à 8 couches NDVI distinctes, chacune avec sa date.",
+  "Usa imágenes de una banda ya alineadas y con las nubes enmascaradas.": "Utilisez des images à une bande alignées et dont les nuages sont masqués.",
+  "Sólo se compararán los píxeles válidos en todas las fechas.": "Seuls les pixels valides à toutes les dates seront comparés.",
+  "AAAA-MM-DD": "AAAA-MM-JJ",
+  "Usa fechas distintas con el formato AAAA-MM-DD.": "Utilisez des dates distinctes au format AAAA-MM-JJ.",
+  "Comprueba que todos los NDVI tengan el mismo SRC, tamaño, origen y resolución.": "Vérifiez le SCR, la taille, l’origine et la résolution des rasters NDVI.",
+  "No se pudo leer una banda de NDVI.": "Lecture d’une bande NDVI impossible.",
+  "No se pudo escribir el ráster temporal.": "Écriture du raster temporaire impossible.",
+  "No hay píxeles NDVI válidos comunes a todas las fechas.": "Aucun pixel NDVI valide en commun à toutes les dates.",
+  "Selecciona capas NDVI locales de una banda con SRC válido.": "Choisissez des couches NDVI locales à une bande avec un SCR valide.",
+  "Cada fecha debe usar un archivo NDVI diferente.": "Utilisez un fichier NDVI distinct pour chaque date.",
+  "NDVI por año · %d de %d píxeles comunes. Medias por fecha": "NDVI par an · %d pixels communs sur %d. Moyennes par date",
+  "Comprueba nubes y estacionalidad antes de interpretar la tendencia.": "Vérifiez les nuages et la saisonnalité avant d’interpréter la tendance."
+}

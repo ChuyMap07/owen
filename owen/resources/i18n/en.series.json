@@ -1,0 +1,16 @@
+{
+  "Tendencia de NDVI": "NDVI trend",
+  "Elige entre 3 y 8 capas NDVI distintas, cada una con su fecha.": "Choose 3 to 8 distinct NDVI layers, each with its own date.",
+  "Usa imágenes de una banda ya alineadas y con las nubes enmascaradas.": "Use aligned single-band images with clouds masked out.",
+  "Sólo se compararán los píxeles válidos en todas las fechas.": "Only pixels valid on every date will be compared.",
+  "AAAA-MM-DD": "YYYY-MM-DD",
+  "Usa fechas distintas con el formato AAAA-MM-DD.": "Use distinct dates in YYYY-MM-DD format.",
+  "Comprueba que todos los NDVI tengan el mismo SRC, tamaño, origen y resolución.": "Check that all NDVI rasters have the same CRS, size, origin and resolution.",
+  "No se pudo leer una banda de NDVI.": "Could not read an NDVI band.",
+  "No se pudo escribir el ráster temporal.": "Could not write the temporary raster.",
+  "No hay píxeles NDVI válidos comunes a todas las fechas.": "No valid NDVI pixels are common to all dates.",
+  "Selecciona capas NDVI locales de una banda con SRC válido.": "Select local single-band NDVI layers with a valid CRS.",
+  "Cada fecha debe usar un archivo NDVI diferente.": "Use a different NDVI file for each date.",
+  "NDVI por año · %d de %d píxeles comunes. Medias por fecha": "NDVI per year · %d of %d common pixels. Means by date",
+  "Comprueba nubes y estacionalidad antes de interpretar la tendencia.": "Check clouds and seasonality before interpreting the trend."
+}

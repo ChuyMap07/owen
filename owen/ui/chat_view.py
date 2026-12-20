@@ -65,6 +65,7 @@ STEP_LABELS = {
     "select_by_location": tr("Seleccionar por ubicación"), "export_layer": tr("Guardar capa"),
     "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
     "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
+    "ndvi_trend": tr("Tendencia de NDVI"),
     "verify_result": tr("Comprobar resultado"),
     "check_data_quality": tr("Revisar la calidad de los datos"), "fix_topology": tr("Corregir topología"), "delineate_watersheds": tr("Delimitar cuencas"), "edit_fields": tr("Cambiar campos"),
     "open_algorithm": tr("Abrir algoritmo"), "suggest_next_tools": tr("Sugerir siguiente paso"),
@@ -300,6 +301,9 @@ def step_title(tool, args=None):
 
 
 def describe_args(args, limit=160):
+    if (isinstance(args.get("layers"), list) and isinstance(args.get("dates"), list)
+            and len(args["layers"]) == len(args["dates"]) and 3 <= len(args["dates"]) <= 8):
+        return " · ".join("%s — %s" % (d, _value("layer", k)) for d, k in zip(args["dates"], args["layers"]))
     parts = ["%s: %s" % (tr(ARG_LABELS.get(k, k)), _value(k, v)) for k, v in args.items()
              if k not in ("code", "item_id")]
     text = " · ".join(parts)

@@ -161,3 +161,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `automatizaciones_v11_t.py` valida el formato, los límites y los pasos de las cuatro plantillas.
 - `qgis_local/automatizaciones_v11_t.py` comprueba la persistencia sin capas, cancelación, cambios de proyecto, nombres repetidos y ejecución en un proyecto temporal.
+
+### Serie temporal de NDVI de v11
+
+- `series_v11_t.py` prueba cronología, fechas inválidas, huecos y pendientes conocidas.
+- `qgis_local/series_v11_t.py` compara GeoTIFF escalados, NoData y una rejilla desplazada en dos bloques.
