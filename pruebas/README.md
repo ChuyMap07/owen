@@ -171,3 +171,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `cartografia_v11_t.py` comprueba proporción, cobertura y validación de títulos.
 - `qgis_local/cartografia_v11_t.py` renderiza un A3, compara escalas y extensiones y deshace un duplicado sin eliminar el original.
+
+### Asistente SQL de PostGIS de v11
+
+- `sql_v11_t.py` verifica tipos, identificadores y límites de las cuatro consultas.
+- `qgis_local/sql_v11_t.py` verifica la interfaz, el cambio de catálogo y los errores sin mostrar la URI. En el contenedor PostGIS de GitHub también ejecuta los cuatro tipos de consulta.

@@ -1,0 +1,13 @@
+{
+  "Asistente SQL": "SQL assistant",
+  "Contar registros": "Count records",
+  "Contar por categoría": "Count by category",
+  "Resumen numérico": "Numeric summary",
+  "Revisar geometrías": "Check geometries",
+  "Campo": "Field",
+  "La consulta puede leer toda la tabla. Se muestran hasta 25 grupos.": "The query may scan the entire table. Up to 25 groups are shown.",
+  "Ejecutar resumen": "Run summary",
+  "No hay campos compatibles con esta operación.": "No compatible fields for this operation.",
+  "La tabla o la consulta cambió. Abre de nuevo el asistente.": "The table or query changed. Reopen the assistant.",
+  "Filas mostradas · %d": "Rows shown · %d"
+}

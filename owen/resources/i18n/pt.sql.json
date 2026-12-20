@@ -1,0 +1,13 @@
+{
+  "Asistente SQL": "Assistente SQL",
+  "Contar registros": "Contar registros",
+  "Contar por categoría": "Contar por categoria",
+  "Resumen numérico": "Resumo numérico",
+  "Revisar geometrías": "Verificar geometrias",
+  "Campo": "Campo",
+  "La consulta puede leer toda la tabla. Se muestran hasta 25 grupos.": "A consulta pode ler a tabela inteira. Até 25 grupos são exibidos.",
+  "Ejecutar resumen": "Executar resumo",
+  "No hay campos compatibles con esta operación.": "Não há campos compatíveis com esta operação.",
+  "La tabla o la consulta cambió. Abre de nuevo el asistente.": "A tabela ou consulta mudou. Abra o assistente novamente.",
+  "Filas mostradas · %d": "Linhas exibidas · %d"
+}
