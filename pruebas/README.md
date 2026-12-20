@@ -134,3 +134,10 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 `import_to_postgis` y `run_postgis_sql` se probaron contra PostgreSQL 16 + PostGIS 3.4 instalado en el contenedor: base `clase`, conexión de QGIS con usuario y contraseña guardados. Hay que recrearlo si se necesita.
 | `python3 pruebas/sgm_t.py` | Fuente SGM sin Internet: claves, índice, ligas, productos, LEEME y descargas. | 18/18 |
 | `python3 pruebas/sgm_ml.py` | Cartas geológicas del SGM en es/en/pt/fr; sin «geológica» sigue siendo INEGI. | 30/30 |
+
+## Owen v11 · Memoria
+
+| Prueba | Cobertura |
+|---|---|
+| `memoria_proyecto_t.py` | Aislamiento por archivo, reapertura, olvido y lectura de archivos dañados. |
+| `qgis_local/memoria_proyecto_t.py` | Proyectos reales, preferencias, datos sensibles y cambio de proyecto con chat abierto. |

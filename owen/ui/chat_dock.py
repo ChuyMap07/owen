@@ -321,7 +321,6 @@ class ChatDock(QDockWidget):
         self.agent.expand = lambda tool, args: toolset.expand(tool, args, reg)
         self.provider = settings.make_provider()
         self._apply_budget()
-        self.memory = settings.memory()
         self.failures = settings.failures()
         try:   # reportes que no se pudieron enviar antes (sin Internet)
             from ..core import share
@@ -345,6 +344,7 @@ class ChatDock(QDockWidget):
             return lyr.name() if lyr is not None else None
 
         set_layer_name_resolver(_layer_name)
+        QgsProject.instance().cleared.connect(self._project_closed)
         self.refresh_status()
         self._warm_started = False
         QTimer.singleShot(2500, self._prewarm)
@@ -779,10 +779,31 @@ class ChatDock(QDockWidget):
         self._warm_started = False
         QTimer.singleShot(500, self._prewarm)
 
+    @property
+    def memory(self):
+        return settings.memory()
+
+    def _project_closed(self):
+        """Descarta también respuestas tardías, aclaraciones y adjuntos del proyecto anterior."""
+        from ..core import teach
+        teach.LAST.update(steps=[], titles=[])
+        self._sent.clear()
+        self.input._recall_i = None
+        self.input.clear()
+        self.clear_attachments()
+        self._last_context = self._last_remembered = self._clarify_request = None
+        self.agent.full_context = self.agent._context = None
+        self.provider = settings.make_provider()
+        self._apply_budget()
+        if self._recorder is not None:
+            self._stop_recording()
+        self.new_conversation()
+
     def new_conversation(self):
         if self._exec is not None:
             from ..tools import background
             background.cancel_current()
+            background.set_progress_listener(None)
             self._exec = None
         self._generation += 1
         self._worker = None
@@ -1262,6 +1283,8 @@ class ChatDock(QDockWidget):
                 raise ToolError(problem)
             before = len(self.tools.result_order)
             result = self.tools.registry.execute(step.tool, step.args)
+            if self._exec is not ex:
+                return
             warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:])
             if warn and isinstance(result, dict):
                 result["message"] = ((result.get("message") or "") + " " + warn).strip()
@@ -1612,8 +1635,9 @@ class ChatDock(QDockWidget):
         from .voice_task import TranscribeWorker
         self.chat.start_thinking(tr("Transcribiendo"))
         worker = TranscribeWorker(audio, settings.voice_value("size", "base"), self)
-        worker.done.connect(lambda text: self._on_transcribed(text))
-        worker.failed.connect(lambda err: (self.chat.stop_thinking(),
+        generation = self._generation
+        worker.done.connect(lambda text: self._on_transcribed(text) if generation == self._generation else None)
+        worker.failed.connect(lambda err: generation == self._generation and (self.chat.stop_thinking(),
                                            self._note("No pude transcribir: %s" % err, "#c62828")))
         worker.finished.connect(worker.deleteLater)
         self._voice_worker = worker

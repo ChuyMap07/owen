@@ -348,12 +348,27 @@ class SetupDialog(QDialog):
         lv = self._page("memoria", tr("Memoria"), tr("Lo que Owen recuerda entre conversaciones. Todo se guarda "
                                                       "sólo en esta computadora."))
         ll = QHBoxLayout()
-        self.chk_learn = QCheckBox(tr("Recordar las peticiones que funcionaron para mejorar (sólo en este equipo)"))
+        self.chk_learn = QCheckBox(tr("Aprender por separado en cada proyecto"))
         ll.addWidget(self.chk_learn, 1)
         self.b_forget = QPushButton()
         self.b_forget.clicked.connect(self.clear_memory)
         ll.addWidget(self.b_forget)
         lv.addLayout(ll)
+        self._scope = settings.memory()
+        info = QLabel(tr("Los ejemplos se guardan en este perfil, separados por archivo de proyecto.")
+                      if self._scope.key else tr("La memoria de este proyecto es temporal."))
+        info.setWordWrap(True)
+        lv.addWidget(info)
+        lv.addWidget(QLabel(tr("Preferencia de este proyecto")))
+        row = QHBoxLayout()
+        self.project_note = QLineEdit(self._scope.note)
+        self.project_note.setMaxLength(350)
+        self.project_note.setPlaceholderText(tr("Ejemplo · Áreas en hectáreas, mapas en A3"))
+        row.addWidget(self.project_note, 1)
+        save_note = QPushButton(tr("Guardar"))
+        save_note.clicked.connect(self._save_project_note)
+        row.addWidget(save_note)
+        lv.addLayout(row)
         self._build_notes(lv)
         lv.addStretch(1)
 
@@ -543,10 +558,17 @@ class SetupDialog(QDialog):
         (getattr(d, "exec", None) or d.exec_)()
         self._show_downloads()
 
+    def _save_project_note(self):
+        if not settings.set_project_note(self._scope, self.project_note.text()):
+            QMessageBox.warning(self, "Owen", tr("Revisa el proyecto activo y evita incluir datos de acceso o rutas."))
+            return
+        self.project_note.setText(self._scope.note)
+        QMessageBox.information(self, "Owen", tr("Preferencia del proyecto actualizada."))
+
     def _build_notes(self, lv):
         """Notas fijas que Owen toma en cuenta en cada petición («trabajo en EPSG:6372»)."""
         from qgis.PyQt.QtWidgets import QListWidget
-        box = QGroupBox(tr("Notas que Owen recuerda"))
+        box = QGroupBox(tr("Notas para todos los proyectos"))
         nv = QVBoxLayout(box)
         info = QLabel(tr("Reglas tuyas que Owen respeta siempre. También puedes decírselo en el chat: "
                          "«recuerda que trabajo en EPSG:6372»."))
@@ -1132,7 +1154,9 @@ class SetupDialog(QDialog):
             QMessageBox.warning(self, "Owen", tr("No se pudo enviar: %s") % msg)
 
     def clear_memory(self):
-        settings.memory().clear()
+        if self._scope is not settings.memory():
+            return
+        self._scope.clear()
         self._refresh_memory()
 
     def save(self):
