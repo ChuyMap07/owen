@@ -122,10 +122,12 @@ def _prepare(template, fields, area, qtools, sources, local):
         raise ToolError("QGIS no pudo guardar el proyecto de campo.")
     project.clear()
     (folder/"campo.json").write_text(json.dumps(manifest), encoding="utf-8")
+    from .field_sync import package
+    packed, note = package(folder, manifest["id"])
     return {"message": "Preparé %s. Copia la carpeta completa al dispositivo. Abre campo.qgz y conserva "
-                       "las fotos en DCIM. %s" % (folder, "Verifica el mapa base y su cobertura antes de salir."
-                                                      if "bounds" in manifest else "No se añadió mapa base."),
-            "folder": str(folder)}
+                       "las fotos en DCIM. %s" % (packed or folder, "Verifica el mapa base y su cobertura antes de salir."
+                                                      if "bounds" in manifest else "No se añadió mapa base.") + " " + note,
+            "folder": str(packed or folder), "original": str(folder), "qfieldsync": bool(packed)}
 
 
 def _read(root):

@@ -5,13 +5,12 @@
  *
  * Instalación (una vez):
  *  1. https://script.google.com › Nuevo proyecto › pega este código › Guardar.
- *  2. Cambia CLAVE por una palabra secreta tuya (sirve para descargar los reportes; no va dentro de Owen).
+ *  2. En Configuración del proyecto, define la propiedad del script OWEN_REPORT_KEY con un secreto único.
  *  3. Implementar › Nueva implementación › tipo «Aplicación web»:
  *       Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario  › Implementar › Autorizar.
- *  4. Copia la URL que termina en /exec y mándasela a Claude (va dentro de Owen).
+ *  4. Usa la URL del despliegue terminada en /exec en el importador.
  * Si cambias el código: Implementar › Gestionar implementaciones › editar › Nueva versión (la URL no cambia).
  */
-const CLAVE = 'cambia-esta-clave';
 const CARPETA = 'Owen reportes';
 const MAX = 600000;          // bytes por reporte
 const MAX_POR_DIA = 3000;    // freno por si alguien abusa de la dirección
@@ -21,6 +20,13 @@ function doPost(e) {
     const body = (e && e.postData && e.postData.contents) || '';
     if (!body || body.length > MAX) return salida({ ok: false, error: 'tamaño' });
     const d = JSON.parse(body);
+    if (d && d.operacion === 'descargar') {
+      const esperada = PropertiesService.getScriptProperties().getProperty('OWEN_REPORT_KEY');
+      if (!esperada || typeof d.clave !== 'string' || d.clave !== esperada) return salida({ ok: false });
+      if (d.desde && !/^\d{4}-\d{2}-\d{2}$/.test(d.desde)) return salida({ ok: false });
+      return descargar(d.desde);
+    }
+    if (!d || d.clave !== undefined || d.operacion !== undefined) return salida({ ok: false });
     if (!d.owen || !d.report || typeof d.report !== 'object') return salida({ ok: false, error: 'formato' });
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -42,15 +48,17 @@ function doPost(e) {
     }
     return salida({ ok: true });
   } catch (err) {
-    return salida({ ok: false, error: String(err).slice(0, 200) });
+    return salida({ ok: false, error: 'servicio' });
   }
 }
 
-/** Descarga: <URL>?clave=TU_CLAVE&desde=AAAA-MM-DD  → todos los reportes como JSONL (uno por renglón). */
-function doGet(e) {
-  const p = (e && e.parameter) || {};
-  if (!p.clave || p.clave !== CLAVE) return salida({ ok: false });
-  const desde = p.desde ? new Date(p.desde + 'T00:00:00Z') : new Date(0);
+/** GET nunca da acceso a los informes. */
+function doGet() {
+  return salida({ ok: false });
+}
+
+function descargar(fecha) {
+  const desde = fecha ? new Date(fecha + 'T00:00:00Z') : new Date(0);
   const lineas = [];
   const it = carpeta().getFiles();
   while (it.hasNext()) {
