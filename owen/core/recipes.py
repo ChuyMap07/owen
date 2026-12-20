@@ -93,6 +93,11 @@ def expand(name, codes=None, layer=None, text=None, options=None, path=None):
         raise RecipeError("La receta '%s' necesita la clave (codes), p. ej. [\"F14B24\"]." % recipe["name"])
     if "layer" in needs and not layer:
         raise RecipeError("La receta '%s' necesita la capa (layer)." % recipe["name"])
+    if "text" in needs and not (text or "").strip():
+        raise RecipeError("Indica un municipio o su clave como texto de la receta.")
     values = {"clave": codes[0] if codes else "", "claves": codes, "capa": layer or "",
               "titulo": text or options.get("title") or "Mapa", "intervalo": options.get("interval") or 20}
-    return [{"tool": s["tool"], "args": _fill(dict(s.get("args") or {}), values)} for s in recipe["steps"]]
+    steps = [{"tool": s["tool"], "args": _fill(dict(s.get("args") or {}), values)} for s in recipe["steps"]]
+    if recipe["name"] == "atlas_riesgos" and layer:
+        steps[0]["args"]["zone"] = layer
+    return steps

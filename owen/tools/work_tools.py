@@ -1143,17 +1143,12 @@ print("Polígonos:", sel.featureCount())
         from qgis.core import QgsProviderRegistry
         md = QgsProviderRegistry.instance().providerMetadata("postgres")
         conns = md.connections() if md else {}
-        if not conns:
-            raise ToolError("No hay conexiones a PostgreSQL en QGIS. Créala en el panel Navegador › PostgreSQL › "
-                            "Nueva conexión (servidor, puerto 5432, base de datos y usuario) y vuelve a pedírmelo.")
-        if connection:
-            for n, c in conns.items():
-                if normalize(n) == normalize(connection):
-                    return c, n
-        if len(conns) == 1 or not connection:
-            n = sorted(conns)[0]
-            return conns[n], n
-        raise ToolError("No existe la conexión '%s'. Conexiones: %s." % (connection, ", ".join(conns)))
+        from ..core.data_access import connection_name
+        try:
+            name = connection_name(conns, connection)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        return conns[name], name
 
     @reg.tool("import_to_postgis",
               "Importa una capa (shp, gpkg o del proyecto) a una base PostgreSQL/PostGIS de una conexión guardada en "

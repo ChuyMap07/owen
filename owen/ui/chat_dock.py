@@ -422,6 +422,10 @@ class ChatDock(QDockWidget):
         hl.addWidget(menu_btn)
         hl.addWidget(self._icon_button("", tr("Ocultar Owen"), self.hide, icons.close_icon(ink, 20, hot)))
         self.setTitleBarWidget(header)
+        if self.layout_target is None:
+            from .data_hub import data_strip
+            self.data_strip = data_strip(self.open_data_hub, self._t)
+            lay.addWidget(self.data_strip)
 
         self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
         self.chat.suggestion.connect(self._send_text)
@@ -1380,6 +1384,16 @@ class ChatDock(QDockWidget):
         from .assist_dialogs import FocusDialog
         d = FocusDialog(self.tools.registry, self)
         (getattr(d, "exec", None) or d.exec_)()
+
+    def open_data_hub(self, page="postgres"):
+        from .data_hub import DataHub
+        dialog = getattr(self, "_data_hub", None)
+        if dialog is None:
+            dialog = self._data_hub = DataHub(self.tools, self, busy=lambda: self.busy)
+        dialog.open_page(page)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def open_sources(self):
         """Ventana sin bloquear el mapa: se puede seleccionar cartas en el índice con ella abierta."""

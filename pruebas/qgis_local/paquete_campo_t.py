@@ -1,6 +1,7 @@
 """Proyectos portátiles, simulación de captura, paquete duplicado y fichas con fotografía."""
 from pathlib import Path
 import sys
+import os
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -52,7 +53,22 @@ def test(folder):
                 assert field_maps._download(qtools, area, src) == [area]
         assert calls == ["download_inegi_charts", "load_inegi_layers", "download_cem",
                          "download_sgm_charts", "download_land_use"]
+        native = os.environ.get("OWEN_TEST_QFIELDSYNC")
+        if native:
+            plugins = Path(native).resolve()
+            sys.path.insert(0, str(plugins))
+            import qfieldsync
+            assert Path(qfieldsync.__file__).resolve().parent == plugins/"qfieldsync"
         result = reg.execute("prepare_field_project", dict(template="gps", area=area.id(), basemap=[area.id()]))
+        if native:
+            assert result["qfieldsync"] and result["folder"] != result["original"], result
+            assert Path(result["original"],"campo.qgz").is_file()
+            assert project.mapLayer(area.id()) == area
+            assert Path(result["folder"], "fuentes.txt").is_file()
+            assert field._package(Path(result["original"]))[1]["id"] == field._package(Path(result["folder"]))[1]["id"]
+            print("OK QFieldSync nativo, proyecto abierto intacto")
+        else:
+            assert result["folder"] == result["original"] and not result["qfieldsync"]
         root = Path(result["folder"])
         assert q.read(str(root/"campo.qgz"))
         assert len(q.mapLayers()) == 3 and all(l.isValid() for l in q.mapLayers().values())

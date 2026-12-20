@@ -1152,3 +1152,11 @@ setor
 setores
 comuna
 comunas
+cenapred
+rmgir
+anri
+postgis
+pgadmin
+qfieldsync
+snit
+inundabilidad

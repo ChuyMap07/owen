@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .venv/
 training/data/
+
+training/fallos_compartidos.jsonl
+training/casos_por_corregir.jsonl
+training/casos_por_corregir.md
+training/data_v10/

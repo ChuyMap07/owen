@@ -2,7 +2,9 @@
 
 Paso 0 — (opcional) bajar los fallos que otras personas compartieron a tu Google Drive:
 
-    python training/importar_fallos.py descargar <URL del script> <tu CLAVE>
+    python training/importar_fallos.py descargar <URL del script>
+
+La clave se solicita sin mostrarla. Configura OWEN_REPORT_KEY en las propiedades del script.
 
 Paso 1 — preparar: en QGIS, ☰ › Modelo… › Exportar fallos (o copia <perfil de QGIS>/owen/fallos.jsonl) y corre
 
@@ -180,23 +182,72 @@ def aplicar(path=PENDING, real=REAL):
         print("  ✗", e)
 
 
-def descargar(url, clave, desde=None, out=None):
-    """Baja los reportes compartidos (los que llegaron a tu Google Drive) como JSONL."""
+def descargar(url, desde=None, out=None):
+    """Pide un secreto en consola y lo envía en el cuerpo de la petición al despliegue elegido."""
+    from datetime import date
+    import getpass
+    import re
+    import tempfile
     import urllib.parse
     import urllib.request
-    q = {"clave": clave}
+    import warnings
+    if not re.fullmatch(r"https://script[.]google[.]com/macros/s/[A-Za-z0-9_-]+/exec", url):
+        raise SystemExit("Usa la URL HTTPS de tu implementación de Apps Script, sin parámetros.")
     if desde:
-        q["desde"] = desde
-    full = url + ("&" if "?" in url else "?") + urllib.parse.urlencode(q)
-    with urllib.request.urlopen(full, timeout=120) as resp:
-        text = resp.read().decode("utf-8")
-    if text.lstrip().startswith('{"ok":false') or text.lstrip().startswith('{"ok": false'):
-        raise SystemExit("La clave no coincide con la del script (CLAVE en Codigo.gs).")
+        try:
+            if date.fromisoformat(desde).isoformat() != desde:
+                raise ValueError
+        except ValueError:
+            raise SystemExit("Usa una fecha válida AAAA-MM-DD.") from None
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            key = getpass.getpass("Clave de descarga de informes: ")
+        except (getpass.GetPassWarning, EOFError):
+            raise SystemExit("Se necesita una consola con entrada oculta.") from None
+    if not key:
+        raise SystemExit("No se indicó la clave.")
+
+    class ContentRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            target = urllib.parse.urlsplit(newurl)
+            if (req.full_url != url or code not in (302, 303) or target.scheme != "https"
+                    or target.netloc != "script.googleusercontent.com"):
+                raise SystemExit("Redirección de informes inesperada.")
+            return urllib.request.Request(newurl, method="GET")
+
+    body = json.dumps({"operacion": "descargar", "clave": key, "desde": desde}).encode("utf8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.build_opener(ContentRedirect()).open(req, timeout=120) as resp:
+            raw = resp.read(64*1024*1024+1)
+    except (OSError, ValueError):
+        raise SystemExit("No se pudo consultar el servicio de informes.") from None
+    if len(raw) > 64*1024*1024:
+        raise SystemExit("La descarga supera 64 MiB. Limita el periodo con --desde.")
+    try:
+        lines = [line for line in raw.decode("utf8").splitlines() if line.strip()]
+        for line in lines:
+            item = json.loads(line)
+            if not isinstance(item, dict) or not isinstance(item.get("report"), dict) or not item.get("owen"):
+                raise ValueError
+    except ValueError:
+        raise SystemExit("Descarga rechazada o respuesta no válida. Comprueba la versión y la clave.") from None
+    if not lines:
+        raise SystemExit("Sin informes. Se conserva la descarga anterior.")
     out = out or os.path.join(HERE, "fallos_compartidos.jsonl")
-    lines = [l for l in text.splitlines() if l.strip()]
-    with open(out, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + ("\n" if lines else ""))
-    print("Bajé %d reporte(s) a %s. Sigue: python training/importar_fallos.py preparar %s" % (len(lines), out, out))
+    with tempfile.NamedTemporaryFile(dir=os.path.dirname(os.path.abspath(out)), mode="w", encoding="utf8",
+                                     delete=False) as stream:
+        temp = stream.name
+        try:
+            stream.write("\n".join(lines)+"\n")
+            stream.close()
+            os.replace(temp, out)
+        finally:
+            if os.path.exists(temp):
+                stream.close()
+                os.unlink(temp)
+    print("Bajé %d informes a %s." % (len(lines), out))
     return out
 
 
@@ -207,13 +258,12 @@ def main():
     p1.add_argument("fallos")
     p0 = sub.add_parser("descargar")
     p0.add_argument("url")
-    p0.add_argument("clave")
     p0.add_argument("--desde", help="AAAA-MM-DD")
     p2 = sub.add_parser("aplicar")
     p2.add_argument("archivo", nargs="?", default=PENDING)
     a = ap.parse_args()
     if a.cmd == "descargar":
-        descargar(a.url, a.clave, a.desde)
+        descargar(a.url, a.desde)
     elif a.cmd == "preparar":
         preparar(a.fallos)
     else:

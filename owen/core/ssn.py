@@ -239,9 +239,11 @@ def parse_ssn_csv(text):
     ix = {"fecha": col("fecha"), "hora": col("hora"), "mag": col("magnitud"), "lat": col("latitud"),
           "lon": col("longitud"), "prof": col("profundidad"), "ref": col("referencia"), "fu": col("fecha utc"),
           "hu": col("hora utc"), "est": col("estatus")}
+    if any(ix[k] is None for k in ("fecha", "mag", "lat", "lon")):
+        raise SSNError("Faltan columnas de fecha, magnitud o coordenadas del SSN.")
     out = []
     for r in rows[1:]:
-        if len(r) < 6 or not re.match(r"\d{4}-\d{2}-\d{2}", (r[ix["fecha"]] or "").strip()):
+        if len(r) < 6 or ix["fecha"] >= len(r) or not re.match(r"\d{4}-\d{2}-\d{2}", (r[ix["fecha"]] or "").strip()):
             continue
 
         def g(k):
@@ -253,6 +255,23 @@ def parse_ssn_csv(text):
         if rec:
             out.append(rec)
     return out
+
+
+def verify_download(path, query):
+    """Confirma que hay sismos utilizables en el periodo antes de poner el CSV en el catálogo local."""
+    # Basta una muestra inicial. No se duplica en memoria todo el archivo en el hilo gráfico.
+    with open(path, "rb") as stream:
+        raw = stream.read(512*1024)
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        content = raw.decode("latin-1")
+    if content.lstrip().startswith("<"):
+        raise SSNError("La respuesta es una página y no un catálogo.")
+    rows = parse_ssn_csv(content)
+    if not any(query["start"] <= r["fecha"][:10] <= query["end"]
+               and -90 <= r["latitud"] <= 90 and -180 <= r["longitud"] <= 180 for r in rows):
+        raise SSNError("Sin registros válidos en el periodo indicado.")
 
 
 def csv_period(name):

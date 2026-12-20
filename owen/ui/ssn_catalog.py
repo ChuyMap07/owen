@@ -8,6 +8,8 @@ captcha. Al resolverlo, Owen pulsa «Buscar», baja el CSV que genera el SSN y l
 `available()` dice si QGIS trae QtWebEngine.
 """
 import os
+import csv
+from uuid import uuid4
 
 from qgis.PyQt.QtCore import QUrl, QTimer
 from qgis.PyQt.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
@@ -68,6 +70,7 @@ class SSNCatalogDialog(QDialog):
         self._submitted = False
         self._loaded_once = False
         self._downloading = False
+        self._active_download = None
         self.setWindowTitle(tr("Catálogo del Servicio Sismológico Nacional"))
         self.resize(1000, 760)
         lay = QVBoxLayout(self)
@@ -152,8 +155,19 @@ class SSNCatalogDialog(QDialog):
 
     def _download(self, item):
         """Cualquier descarga de la página (la que pide Owen o el botón «Descargar CSV» del SSN)."""
-        os.makedirs(self.dest_dir, exist_ok=True)
-        name = ssn.catalog_name(self.query)
+        if self._active_download is not None or self.path:
+            item.cancel()
+            return
+        try:
+            os.makedirs(self.dest_dir, exist_ok=True)
+        except OSError:
+            item.cancel()
+            self._downloading = False
+            self._say(tr("Revisa los permisos de la carpeta de descargas."))
+            return
+        self._active_download = item
+        # El navegador sólo escribe en un archivo provisional. Se conservan los CSV anteriores.
+        name = "descarga_"+uuid4().hex+".part"
         target = os.path.join(self.dest_dir, name)
         self._downloading = True
         if hasattr(item, "setDownloadDirectory"):          # Qt 6
@@ -168,17 +182,39 @@ class SSNCatalogDialog(QDialog):
     def _done(self, item, target):
         if hasattr(item, "isFinished") and not item.isFinished():
             return
-        ok = os.path.exists(target) and os.path.getsize(target) > 0
-        if not ok:
+        if self.path or self._active_download is not item:
+            return
+        self._active_download = None
+        final = os.path.join(self.dest_dir, ssn.catalog_name(self.query))
+        if os.path.exists(final) or os.path.exists(final+".owen.json"):
+            final = os.path.splitext(final)[0]+"_"+uuid4().hex[:12]+".csv"
+        try:
+            if hasattr(item, "state"):
+                enum = getattr(type(item), "DownloadState", type(item))
+                if item.state() != enum.DownloadCompleted:
+                    raise ssn.SSNError("Descarga interrumpida.")
+            ssn.verify_download(target, self.query)
+            # Primero guardar los filtros para que el lector nunca vea un catálogo parcial como si fuera nacional.
+            ssn.write_csv_meta(target, self.query)
+            os.replace(target+".owen.json", final+".owen.json")
+            try:
+                os.replace(target, final)
+            except OSError:
+                os.remove(final+".owen.json")
+                raise
+        except (OSError, ValueError, IndexError, csv.Error, ssn.SSNError):
             self._downloading = False
-            self.error = tr("La descarga del CSV no terminó.")
+            self.error = tr("No se recibió un CSV válido del SSN para el periodo solicitado.")
             self._say(self.error + " " + tr("Vuelve a resolver el captcha o cancela para usar EMSC."))
             return
-        try:
-            ssn.write_csv_meta(target, self.query)
-        except OSError:
-            pass
-        self.path = target
+        finally:
+            for temp in (target, target+".owen.json"):
+                try:
+                    os.remove(temp)
+                except OSError:
+                    pass
+        self.path = final
+        self.error = ""
         self._say(tr("Listo: CSV guardado. Sigo con los sismos…"))
         QTimer.singleShot(300, self.accept)
 
