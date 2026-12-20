@@ -51,12 +51,15 @@ def register(qtools):
             _label(layout, label, (x, 28, 194, 14), 13, True, "left", "Panel "+tag)
             item = QgsLayoutItemMap(layout)
             item.setId("Mapa "+tag)
+            layout.addLayoutItem(item)
             _place(item, (x, 43, 194, 161))
             item.setCrs(crs)
+            # QGIS 3.28 puede iniciar con extensión vacía y devolver NaN para la escala.
+            item.setExtent(extent)
+            _place(item, (x, 43, 194, 161))
             item.setLayers([layer])
             item.setKeepLayerSet(True)
             item.setFrameEnabled(True)
-            layout.addLayoutItem(item)
             item.zoomToExtent(extent)
             legend = QgsLayoutItemLegend(layout)
             legend.setId("Leyenda "+tag)
@@ -75,6 +78,9 @@ def register(qtools):
             legend.setResizeToContents(False)
             _place(legend, (x, 208, 194, 49))
         _label(layout, tr("Fuente") + " · " + source, (12, 264, 396, 10), 11, False, "left", "Fuente")
+        import math
+        if not math.isfinite(item.scale()) or item.scale() <= 0:
+            raise ToolError("Revisa las extensiones de ambas capas.")
         info = "%s   ·   1 : %s   ·   ↑ N" % (crs.authid() or crs.description(), format(round(item.scale()), ",").replace(",", " "))
         _label(layout, info, (12, 276, 396, 10), 11, True, "left", "Referencia")
         layout.refresh()
