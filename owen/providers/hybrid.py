@@ -47,7 +47,7 @@ def direct_answer(messages):
     return json.dumps({"action": "answer", "message": "\n".join(texts)}, ensure_ascii=False)
 
 
-_SKIP = ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario", "PLAN RECHAZADO")
+_SKIP = ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario", "PLAN RECHAZADO", "PLAN EN PAUSA")
 _CONFUSED = re.compile(r"\bno (?:encuentro|entiendo|entendi|tengo (?:una |la )?herramienta|se (?:que|como)|"
                        r"estoy seguro)|no (?:esta|existe|hay) (?:en las herramientas|una herramienta|la herramienta)|"
                        r"herramienta [«\"']?\w+[»\"']? no|que quieres decir|podrias aclarar|no comprendo")

@@ -334,6 +334,8 @@ class ChatDock(QDockWidget):
         self._generation = 0
         self._worker = None
         self._pending = None
+        self._checkpoint = None
+        self._reviewing_resume = False
         self._exec = None  # plan en ejecución: {"steps", "i", "results", "label"}
         self._plan_card = None
         self._t0 = None
@@ -437,6 +439,25 @@ class ChatDock(QDockWidget):
         self.chat.model_installed.connect(self.reload_provider)
         self.chat.explain_error.connect(self.ask_about_error)
         lay.addWidget(self.chat, 1)
+        self.resume_row = QFrame()
+        self.resume_row.setObjectName("planCard")
+        resume_box = QVBoxLayout(self.resume_row)
+        resume_box.setContentsMargins(10, 8, 10, 8)
+        self.resume_label = QLabel()
+        self.resume_label.setWordWrap(True)
+        resume_box.addWidget(self.resume_label)
+        resume_actions = QHBoxLayout()
+        self.review_button = QPushButton(tr("Revisar pendientes"))
+        self.review_button.setObjectName("runBtn")
+        self.review_button.clicked.connect(self._review_remaining)
+        self.discard_button = QPushButton(tr("Descartar"))
+        self.discard_button.setObjectName("cancelBtn")
+        self.discard_button.clicked.connect(self._discard_remaining)
+        resume_actions.addWidget(self.review_button, 1)
+        resume_actions.addWidget(self.discard_button)
+        resume_box.addLayout(resume_actions)
+        self.resume_row.hide()
+        lay.addWidget(self.resume_row)
         # Sugerencias rápidas: sólo con el chat vacío, justo encima de la caja de texto.
         self.prompt_row = QWidget()
         pg = QGridLayout(self.prompt_row)
@@ -802,6 +823,7 @@ class ChatDock(QDockWidget):
         self.new_conversation()
 
     def new_conversation(self):
+        self._discard_remaining()
         if self._exec is not None:
             from ..tools import background
             background.cancel_current()
@@ -867,6 +889,11 @@ class ChatDock(QDockWidget):
         if not text:
             return
         self.input.clear()
+        if self._checkpoint is not None and not self.attachments and text.lower().strip(" .!") in (
+                "continúa", "continua", "reanuda", "reintenta", "resume", "retry", "retomar", "reprendre"):
+            self._review_remaining()
+            return
+        self._discard_remaining()
         if not self._sent or self._sent[-1] != text:
             self._sent.append(text)
             del self._sent[:-50]
@@ -1070,14 +1097,61 @@ class ChatDock(QDockWidget):
         self._plan_card.run.connect(self._confirm_plan)
         self._plan_card.cancel.connect(self._reject_plan)
 
+    def _discard_remaining(self):
+        self._checkpoint = None
+        self._reviewing_resume = False
+        self.resume_row.hide()
+
+    def _validated_remaining(self):
+        from ..core.plan_review import Clarification, review
+        from ..core.guards import check_steps
+        cp = self._checkpoint
+        if cp is None:
+            return None
+        self._configure_turn()
+        problem = cp.problem(self.tools, self._available)
+        if not problem:
+            try:
+                request = self.agent.current_request()
+                steps, _ = review(request, cp.remaining, self.tools, self._available)
+                problem = check_steps(request, steps, getattr(self.agent, "full_context", None),
+                                      "xx" if self.agent.lang_text else "es")
+                if not problem:
+                    return steps
+            except (ToolError, Clarification) as exc:
+                problem = str(exc)
+        self._note(problem, "#c62828")
+        self._discard_remaining()
+        return None
+
+    def _review_remaining(self):
+        from ..core.agent import Decision
+        if self.busy or self._checkpoint is None:
+            return
+        steps = self._validated_remaining()
+        if steps:
+            cp = self._checkpoint
+            self._reviewing_resume = True
+            self.resume_row.hide()
+            label = tr("Reanudar desde el paso %d de %d. Revisa las entradas antes de aplicar.") % (cp.done + 1, cp.total)
+            self._show_plan(Decision(CONFIRM, label, steps))
+
     def _confirm_plan(self):
+        cp = self._checkpoint if self._reviewing_resume else None
+        if cp is not None and not self._validated_remaining():
+            if self._plan_card is not None:
+                self._plan_card.state.setText(tr("Plan caducado"))
+            self._pending = self._plan_card = None
+            self._set_busy(False)
+            return
         steps, self._pending = self._pending, None
         if self._plan_card is not None and self._plan_card.b_run.isVisible():
             self._plan_card.run.disconnect()
             self._plan_card._decide(True)
         self._plan_card = None
         if steps:
-            self._run_steps(steps)
+            self._discard_remaining()
+            self._run_steps(steps, resume=cp)
 
     def _trusted_examples(self, context):
         """Ejemplos de la memoria que siguen teniendo sentido en este proyecto (no se enseñan planes dudosos)."""
@@ -1225,6 +1299,7 @@ class ChatDock(QDockWidget):
                    "Puedes exportarlos en «Modelo…».") % len(self.failures))
 
     def _reject_plan(self):
+        self._discard_remaining()
         if self._pending:
             self._log_failure("plan_cancelado", detail={"pasos": [s.to_dict() for s in self._pending]})
         self._turn_steps = []
@@ -1240,10 +1315,11 @@ class ChatDock(QDockWidget):
     # Los pasos se ejecutan de uno en uno, devolviendo el control a QGIS entre pasos (y durante los algoritmos
     # de Processing, que corren en segundo plano): la interfaz no se congela, se ve «Paso 3/10…» y el botón
     # ■ detiene el plan.
-    def _run_steps(self, steps):
+    def _run_steps(self, steps, resume=None):
         from ..tools import background
         background.reset_cancel()
-        self._exec = {"steps": list(steps), "i": 0, "results": [], "label": ""}
+        self._exec = {"steps": list(steps), "i": 0, "results": [], "label": "",
+                      "offset": resume.done if resume else 0, "resumed": resume is not None}
         self._send_icon(True)
         self.btn_send.setToolTip(tr("Detener"))
         background.set_progress_listener(self._on_step_progress)
@@ -1270,11 +1346,11 @@ class ChatDock(QDockWidget):
             return
         steps, i, results = ex["steps"], ex["i"], ex["results"]
         stopped = background.cancel_requested()
-        if stopped or (results and not results[-1]["ok"]) or i >= len(steps):
+        if stopped or ex.get("warning") or (results and not results[-1]["ok"]) or i >= len(steps):
             self._finish_steps(stopped)
             return
         step = steps[i]
-        ex["label"] = self._step_label(i, len(steps), step)
+        ex["label"] = self._step_label(i + ex["offset"], len(steps) + ex["offset"], step)
         self.chat.start_thinking(ex["label"])
         layout_tools.set_preferred(self.layout_target)
         t0 = time.time()
@@ -1289,6 +1365,7 @@ class ChatDock(QDockWidget):
                 return
             warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:])
             if warn and isinstance(result, dict):
+                ex["warning"] = warn
                 result["message"] = ((result.get("message") or "") + " " + warn).strip()
             results.append({"tool": step.tool, "ok": True, "result": result})
             self._turn_steps.append(step.to_dict())
@@ -1303,6 +1380,8 @@ class ChatDock(QDockWidget):
             if isinstance(result, dict) and result.get("image"):
                 self.chat.add_image(result["image"])
         except ToolError as exc:
+            if self._exec is not ex:
+                return
             self._turn_steps.append({"tool": step.tool, "failed": True})
             if not background.cancel_requested():
                 self._log_failure("error_herramienta", detail={"tool": step.tool, "args": step.args,
@@ -1313,6 +1392,8 @@ class ChatDock(QDockWidget):
                                time.time() - t0)
             self._owl(react="error")
         except Exception as exc:  # noqa: BLE001 - errores inesperados de QGIS
+            if self._exec is not ex:
+                return
             self._turn_steps.append({"tool": step.tool, "failed": True})
             _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
             results.append({"tool": step.tool, "ok": False, "error": tr("Error interno: %s") % exc})
@@ -1363,17 +1444,63 @@ class ChatDock(QDockWidget):
         from ..tools import background
         ex, self._exec = self._exec, None
         background.set_progress_listener(None)
-        done = sum(1 for r in ex["results"] if r["ok"])
-        total = len(ex["steps"])
+        offset = ex["offset"]
+        done = offset + sum(1 for r in ex["results"] if r["ok"])
+        total = offset + len(ex["steps"])
+        failure = ex["results"] and not ex["results"][-1]["ok"]
+        self.agent.record_results(ex["results"])
         if stopped:
             background.reset_cancel()
-            self.agent.record_results(ex["results"])
-            self.agent.record_stopped(done, total)
+        if ex.get("warning") or stopped or (failure and (total > 1 or ex["resumed"])):
+            from ..core.resume import checkpoint
             self._turn_steps = []
+            self._turn_created = []
             self._set_busy(False)
-            self._note(tr("Detenido: se completaron %d de %d paso(s). Lo ya hecho se puede deshacer.") % (done, total))
+            if stopped:
+                self.agent.record_stopped(done, total)
+            else:
+                self.agent.record_paused(done, total)
+            if ex.get("warning"):
+                text = tr("Revisa el resultado del paso %d de %d antes de continuar.") % (done, total)
+                text += " " + ex["warning"]
+            else:
+                text = tr("Pasos completados · %d de %d.") % (done, total)
+                if failure and not stopped:
+                    text += " " + str(ex["results"][-1].get("error", ""))[:300]
+                self._checkpoint = checkpoint(ex, self.tools)
+                if self._checkpoint is not None:
+                    self.resume_label.setText(tr("Plan en pausa · Próximo paso %d de %d") % (done + 1, total))
+                    self.resume_row.show()
+                elif done < total:
+                    text += " " + tr("Comprueba los cambios y pide un plan nuevo para lo que falta.")
+            self.agent.record_answer(text)
+            self._note(text, "#c62828" if failure or ex.get("warning") else None)
             return
-        self.agent.record_results(ex["results"])
+        if ex["resumed"]:
+            # Un tramo aislado no es un ejemplo completo ni debe provocar otro plan del modelo.
+            self._turn_steps = []
+            self._turn_created = []
+            self._set_busy(False)
+            text = tr("Pasos completados · %d de %d.") % (done, total)
+            last = ex["results"][-1]
+            data = last.get("result")
+            if isinstance(data, dict):
+                if last["tool"] == "list_layers":
+                    names = [str(row.get("name")) for row in data.get("layers", []) if isinstance(row, dict)]
+                    text += "\n" + tr("Capas del proyecto (%d)") % len(names)
+                    text += "\n" + ", ".join(names[:30])
+                elif last["tool"] == "inspect_layer":
+                    text += "\n" + " · ".join(str(data[k]) for k in ("name", "type", "crs") if k in data)
+                    if "features" in data:
+                        text += " · " + tr("%d entidades") % data["features"]
+                    fields = [str(f.get("name")) for f in data.get("fields", []) if isinstance(f, dict)]
+                    if fields:
+                        text += "\n" + ", ".join(fields[:30]) + ("…" if len(fields) > 30 else "")
+                elif data.get("message"):
+                    text += "\n" + str(data["message"])
+            self.agent.record_answer(text)
+            self._note(text)
+            return
         self._ask_model()
 
     # ------------------------------------------------------------ modos

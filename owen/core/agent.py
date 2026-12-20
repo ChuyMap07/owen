@@ -38,7 +38,7 @@ def _arity(func):
 _IMAGE_NOTE = re.compile(r"\n?\(Descripción de la imagen adjunta, hecha por el modelo de visión:.*\)\s*$|"
                          r"\n?\[Imagen adjunta: [^\]]*\]", re.S)
 _INTERNAL = ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "El usuario DETUVO",
-             "PLAN RECHAZADO")
+             "PLAN RECHAZADO", "PLAN EN PAUSA")
 
 
 def shrink_context(text, room):
@@ -329,6 +329,11 @@ class Agent:
         self.messages.append({"role": "user", "content":
                               "El usuario DETUVO el plan: se completaron %d de %d paso(s); "
                               "no continúes salvo que lo pida." % (done, total)})
+
+    def record_paused(self, done, total):
+        self.messages.append({"role": "user", "content":
+                              "PLAN EN PAUSA. Se ejecutaron %d de %d pasos. Revisa los resultados. "
+                              "No repitas ni continúes el plan por tu cuenta." % (done, total)})
 
     def record_cancelled(self):
         self.messages.append({"role": "user", "content":

@@ -523,7 +523,7 @@ class PlanCard(QFrame):
         self.b_cancel.setEnabled(False)
         self.b_run.hide()
         self.b_cancel.hide()
-        self.state.setText(tr("✓ Aplicado") if ok else tr("Cancelado: no se cambió nada."))
+        self.state.setText(tr("Plan aprobado") if ok else tr("Plan cancelado"))
         self.state.show()
         (self.run if ok else self.cancel).emit()
 

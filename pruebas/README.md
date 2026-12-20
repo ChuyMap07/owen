@@ -146,3 +146,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `planes_v11_t.py` comprueba aclaraciones, lista completa, validación previa y límite de reintentos.
 - `qgis_local/planes_v11_t.py` comprueba en Processing la proyección y las áreas de dos buffers de 500 m.
+
+### Reanudación de v11
+
+- `reanudar_v11_t.py` cubre los límites de reanudación, la copia de pasos y los controles de riesgo.
+- `qgis_local/reanudar_v11_t.py` simula una interrupción de lectura en el panel de QGIS y comprueba confirmación, cancelación, descarte y cambio de proyecto.
