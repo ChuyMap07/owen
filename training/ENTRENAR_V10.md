@@ -23,3 +23,7 @@ Elige una carpeta nueva en cada ejecución. El registro se extrae en una carpeta
 2. Descarga desde GitHub el ZIP de la revisión integrada y abre `training/owen_v10_colab.ipynb` en una sesión nueva de Colab. El cuaderno requiere el ZIP de código completo. Selecciona una GPU y revisa el consumo previsto.
 3. Comprueba el resumen de las tres particiones antes de entrenar. Se usan la API 2, 5000 conversaciones base y un objetivo de dos filas de repaso por ejemplo nuevo. La prueba alterna grupos nuevos y de repaso. Los resultados se conservan bajo `owen-entrenamiento-v10/<ejecución>`.
 4. Revisa los errores por herramienta e idioma y compara con v9 en los mismos casos reservados. El piloto es sintético. Para valorar la experiencia real todavía hacen falta las pruebas independientes con personas nuevas. La publicación del modelo se gestiona por separado.
+
+## Repaso reforzado del curso
+
+En v9 bajó un poco lo del curso («clases» 82.6 → 78.3 %). `preparar_v10.py` le da el doble de repaso a `course`, `course_ask`, `course_chain` y `course_concept` (`make_incremental.py --boost … --boost-factor 2`) y pone 6 de cada una al principio de la prueba para medirlas mejor. Con 5000 conversaciones quedan 4470 filas de entrenamiento (1300 nuevas y 3170 de repaso de 110 plantillas). Al publicar: `make_catalog_entry.py --tool-api 2 --min-plugin 2.45.0`.

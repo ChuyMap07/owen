@@ -14,6 +14,8 @@ ROOT = HERE.parent
 SPLITS = ("train", "val", "test")
 REPLAY = {"import_field_data", "field_report", "species_richness", "classify_climate",
           "make_climograph", "georeference_image"}
+# Plantillas del curso que bajaron en v9 (clases 82.6 → 78.3 %): reciben el doble de repaso en v10.
+COURSE_BOOST = ("course", "course_ask", "course_chain", "course_concept")
 REQUIRED = {"preview_join", "project_next_steps", "download_mx_hazards", "municipal_atlas", "add_points_from_table",
             "list_db_connections", "download_country_sheets", "run_recipe"}
 CASES = [
@@ -134,7 +136,8 @@ def build(out, conversations=5000, seed=2027):
                     stream.write(g.dumps(row)+"\n")
         del samples
     subprocess.run([sys.executable, str(HERE/"make_incremental.py"), "--data", str(out),
-                    "--new", "v10_,v9_", "--replay", "2", "--min-per-template", "12", "--seed", str(seed)], check=True)
+                    "--new", "v10_,v9_", "--replay", "2", "--min-per-template", "12", "--seed", str(seed),
+                    "--boost", ",".join(COURSE_BOOST), "--boost-factor", "2"], check=True)
     expected = {"v10_"+k for k in ("claves","aclarar","proyecto","peligros","recorte","atlas","inundabilidad",
                                    "guatemala","costa_rica","postgis","excel")} | {"v9_"+k for k in REPLAY}
     for split in SPLITS:
