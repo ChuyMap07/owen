@@ -176,3 +176,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `sql_v11_t.py` verifica tipos, identificadores y límites de las cuatro consultas.
 - `qgis_local/sql_v11_t.py` verifica la interfaz, el cambio de catálogo y los errores sin mostrar la URI. En el contenedor PostGIS de GitHub también ejecuta los cuatro tipos de consulta.
+
+### Pausas entre sesiones de v11
+
+- `sesiones_v11_t.py` comprueba la lista de pasos y parámetros permitidos.
+- `qgis_local/sesiones_v11_t.py` guarda y vuelve a abrir un .qgz, comprueba la numeración, cancela, ejecuta sólo lo pendiente y detecta un cambio en el archivo antes de confirmar.

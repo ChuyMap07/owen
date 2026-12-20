@@ -1,0 +1,7 @@
+# Owen v11 · Pausas entre sesiones
+
+Al detener un plan compatible, pulsa **Guardar pausa para otra sesión**. Se conserva una pausa por archivo local .qgs o .qgz en el perfil de QGIS. Abrir el mismo proyecto en el mismo perfil permite ir a **Acciones → Automatizar → Recuperar pausa**. Se presentan sólo los pasos restantes con su numeración. **Aplicar** vuelve a validar y consume la pausa antes de ejecutar. **Cancelar** conserva la copia guardada. **Descartar** libera la pausa del chat actual. **Borrar pausa** elimina la copia del perfil tras confirmar.
+
+Se admiten hasta 24 pasos pendientes de consulta de capas y SRC, inspección, control, buffer en metros, reproyección a EPSG, pendiente y sombreado. Las entradas deben ser archivos locales compatibles, identificados por id o nombre inequívoco y sin ediciones ni selecciones. Las referencias relativas a la capa activa o al último resultado, el código, el SQL, las exportaciones y las capas en memoria quedan fuera. Guarda el proyecto y las salidas de las que dependa el trabajo antes de crear la pausa.
+
+Se almacenan el número de pasos terminados, los tipos de operación, las opciones permitidas y huellas del proyecto y de las entradas. Se contrastan ruta, identificador, nombre, SRC, filtro, tamaño y fecha de modificación de los archivos. Cambiar de proyecto, mover un archivo o perder una capa puede impedir la recuperación. Las huellas de metadatos no detectan todas las modificaciones de contenido. Revisa siempre la vista previa. Si hay una nueva interrupción, guarda la nueva pausa para conservar el avance.

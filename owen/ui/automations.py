@@ -74,6 +74,16 @@ class Automations(QDialog):
         self.maps.clicked.connect(lambda: self.subplan(PairDialog(self.tools, self)))
         self.header = _line(header, self.series, self.maps)
         layout.addLayout(self.header)
+        from ..core import session_pause
+        self.pause_key = session_pause.key(tools.project)
+        self.recovered = None
+        self.pause_data = settings.get(self.pause_key, "") if self.pause_key else ""
+        if self.pause_data:
+            self.restore = QPushButton(tr("Recuperar pausa"))
+            self.restore.clicked.connect(self.recover)
+            self.erase = QPushButton(tr("Borrar pausa"))
+            self.erase.clicked.connect(self.erase_pause)
+            layout.addLayout(_line(self.restore, self.erase))
         layout.addWidget(_label("Guarda los parámetros en este perfil y elige las capas cada vez que los uses."))
         self.saved = _Picker()
         self.saved.setMinimumContentsLength(14)
@@ -132,6 +142,24 @@ class Automations(QDialog):
         self.inputs.itemChanged.connect(self.update_summary)
         self.reload()
         tools.project.cleared.connect(self.reject)
+
+    def recover(self):
+        from ..core import session_pause
+        try:
+            if settings.get(self.pause_key, "") != self.pause_data:
+                raise ValueError
+            self.recovered = session_pause.decode(self.pause_data, self.tools)
+        except session_pause.ERRORS:
+            self.status.setText(tr("No se puede recuperar la pausa. Revisa el proyecto y los archivos de entrada."))
+            return
+        self.proposal = self.recovered.remaining
+        self.accept()
+
+    def erase_pause(self):
+        if self.confirm("¿Borrar la pausa guardada?") and settings.get(self.pause_key, "") == self.pause_data:
+            settings.set_(self.pause_key, "")
+            self.restore.hide()
+            self.erase.hide()
 
     def open_series(self):
         from .ndvi_series import SeriesDialog

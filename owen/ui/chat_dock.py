@@ -334,6 +334,7 @@ class ChatDock(QDockWidget):
         self._generation = 0
         self._worker = None
         self._pending = None
+        self._saved_pause = None
         self._checkpoint = None
         self._reviewing_resume = False
         self._exec = None  # plan en ejecución: {"steps", "i", "results", "label"}
@@ -460,6 +461,10 @@ class ChatDock(QDockWidget):
         resume_actions.addWidget(self.review_button, 1)
         resume_actions.addWidget(self.discard_button)
         resume_box.addLayout(resume_actions)
+        self.save_pause = QPushButton(tr("Guardar pausa para otra sesión"))
+        self.save_pause.setObjectName("cancelBtn")
+        self.save_pause.clicked.connect(self._save_pause)
+        resume_box.addWidget(self.save_pause)
         self.resume_row.hide()
         lay.addWidget(self.resume_row)
         # Sugerencias rápidas: sólo con el chat vacío, justo encima de la caja de texto.
@@ -1117,29 +1122,56 @@ class ChatDock(QDockWidget):
         dialog = Automations(self.tools, self)
         try:
             if (getattr(dialog, "exec", None) or dialog.exec_)() and dialog.proposal:
-                self._prepare_automation(dialog.proposal)
+                self._prepare_automation(dialog.proposal, dialog.recovered, dialog.pause_data)
         finally:
             dialog.deleteLater()
 
-    def _prepare_automation(self, steps):
+    def _save_pause(self):
+        from ..core import session_pause
+        from qgis.PyQt.QtWidgets import QMessageBox
+        try:
+            cp = self._checkpoint
+            raw = session_pause.encode(cp, self.tools)
+            key = session_pause.key(self.tools.project)
+            previous = settings.get(key, "")
+            if previous and previous != raw:
+                choices = getattr(QMessageBox, "StandardButton", QMessageBox)
+                if QMessageBox.question(self, "Owen", tr("¿Reemplazar la pausa de este proyecto?"),
+                                        choices.Yes | choices.No, choices.No) != choices.Yes:
+                    return
+            if cp is not self._checkpoint or raw != session_pause.encode(cp, self.tools):
+                raise ValueError
+            settings.set_(key, raw)
+            if settings.get(key, "") != raw:
+                raise ValueError
+            self._saved_pause = (key, raw)
+            self.save_pause.hide()
+            self.resume_label.setText(tr("Pausa guardada. Recupérala desde Automatizar."))
+        except session_pause.ERRORS:
+            self.resume_label.setText(tr("Sólo se guardan pasos compatibles de proyectos locales con entradas estables."))
+
+    def _prepare_automation(self, steps, restored=None, raw=None):
         from ..core.resume import checkpoint
         if self.busy or self._checkpoint or self.mode != modes.ACCIONES:
             return
-        # Reutiliza las comprobaciones de la reanudación, aquí con cero pasos aplicados.
-        cp = checkpoint({"steps": steps, "results": []}, self.tools)
+        cp = restored or checkpoint({"steps": steps, "results": []}, self.tools)
         if not cp:
             self._note(tr("Las capas cambiaron. Revisa la selección."), "#c62828")
             return
-        title = tr("Mis automatizaciones")
+        if restored:
+            from ..core import session_pause
+            self._saved_pause = (session_pause.key(self.tools.project), raw)
+        title = tr("Recuperar pausa") if restored else tr("Mis automatizaciones")
         self.chat.add_user(title)
         self.agent.start_turn(title)
         self.agent.full_context = self._last_context = None
         self._turn_steps = []
         self._turn_created = []
         self._checkpoint = cp
-        self._review_remaining(automation=True)
+        self._review_remaining(automation=not restored)
 
     def _discard_remaining(self):
+        self._saved_pause = None
         self._checkpoint = None
         self._reviewing_resume = False
         self.resume_row.hide()
@@ -1152,6 +1184,14 @@ class ChatDock(QDockWidget):
             return None
         self._configure_turn()
         problem = cp.problem(self.tools, self._available)
+        if not problem and self._saved_pause:
+            from ..core import session_pause
+            key, raw = self._saved_pause
+            try:
+                if settings.get(key, "") != raw or session_pause.encode(cp, self.tools) != raw:
+                    raise ValueError
+            except session_pause.ERRORS:
+                problem = tr("No se puede recuperar la pausa. Revisa el proyecto y los archivos de entrada.")
         if not problem:
             try:
                 request = self.agent.current_request()
@@ -1195,6 +1235,19 @@ class ChatDock(QDockWidget):
             self._plan_card._decide(True)
         self._plan_card = None
         if steps:
+            if self._saved_pause:
+                key, raw = self._saved_pause
+                if settings.get(key, "") != raw:
+                    self._discard_remaining()
+                    self._note(tr("Plan caducado"))
+                    self._set_busy(False)
+                    return
+                settings.set_(key, "")
+                if settings.get(key, ""):
+                    self._discard_remaining()
+                    self._note(tr("Plan caducado"))
+                    self._set_busy(False)
+                    return
             self._discard_remaining()
             self._run_steps(steps, resume=cp)
 
@@ -1521,6 +1574,8 @@ class ChatDock(QDockWidget):
                 self._checkpoint = checkpoint(ex, self.tools)
                 if self._checkpoint is not None:
                     self.resume_label.setText(tr("Plan en pausa · Próximo paso %d de %d") % (done + 1, total))
+                    from ..core import session_pause
+                    self.save_pause.setVisible(bool(session_pause.key(self.tools.project)))
                     self.resume_row.show()
                 elif done < total:
                     text += " " + tr("Comprueba los cambios y pide un plan nuevo para lo que falta.")
