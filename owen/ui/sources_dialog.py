@@ -32,6 +32,10 @@ SOURCES = [
     {"key": "ssn", "name": "SSN · UNAM", "tag": "Sismos de México"},
     {"key": "paises", "name": "Otros países", "tag": "Colombia, Brasil, Perú, Argentina, Costa Rica, Guatemala"},
 ]
+# Fuentes que antes sólo se pedían en el chat (ui/sources_world.py): van después de las de México y de «Otros países».
+from .sources_world import PAGES as _WORLD  # noqa: E402
+SOURCES[5:5] = [{"key": p["key"], "name": p["name"], "tag": p["tag"]} for p in _WORLD if p["key"] == "cenapred"]
+SOURCES += [{"key": p["key"], "name": p["name"], "tag": p["tag"]} for p in _WORLD if p["key"] != "cenapred"]
 
 
 def _no_frame():
@@ -148,7 +152,7 @@ class SourcesDialog(QDialog):
         from .logo_tile import logo_card, screen_ratio
         self.nav.setIconSize(QSize(64, 30))
         for s in SOURCES:
-            it = QListWidgetItem(" %s\n %s" % (s["name"], tr(s["tag"])))
+            it = QListWidgetItem(" %s\n %s" % (tr(s["name"]), tr(s["tag"])))
             pix = logo_card(s["key"], 64, 30, screen_ratio(), radius=6, inset=0.14)
             if pix is not None:
                 it.setIcon(QIcon(pix))
@@ -166,7 +170,13 @@ class SourcesDialog(QDialog):
         self.pages.addWidget(self._sgm_page())
         self.pages.addWidget(self.mx.page(self._mx_spec("conabio")))
         self.pages.addWidget(self.mx.page(self._mx_spec("ssn")))
+        from .sources_world import PAGES as world, WorldPages
+        self.world = WorldPages(self, CARD_QSS, MUTED, _head, _fit_summary, _md_html)
+        specs = {p["key"]: p for p in world}
+        self.pages.addWidget(self.world.page(specs["cenapred"]))
         self.pages.addWidget(self._countries_page())
+        for key in ("censos", "mundo", "abiertos"):
+            self.pages.addWidget(self.world.page(specs[key]))
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
