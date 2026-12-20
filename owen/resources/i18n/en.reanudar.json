@@ -1,0 +1,16 @@
+{
+  "Cambió el proyecto o la capa activa. Solicita un plan nuevo para revisar las entradas.": "The project or active layer changed. Request a new plan to check the inputs.",
+  "Hay pasos pendientes que ya no están disponibles. Solicita un plan nuevo.": "Some pending steps are no longer available. Request a new plan.",
+  "Revisar pendientes": "Review remaining steps",
+  "Descartar": "Discard",
+  "Reanudar desde el paso %d de %d. Revisa las entradas antes de aplicar.": "Resume at step %d of %d. Check the inputs before applying.",
+  "Plan caducado": "Plan expired",
+  "Revisa el resultado del paso %d de %d antes de continuar.": "Review the result of step %d of %d before continuing.",
+  "Pasos completados · %d de %d.": "Completed %d of %d steps.",
+  "Plan en pausa · Próximo paso %d de %d": "Plan paused · Next step %d of %d",
+  "Comprueba los cambios y pide un plan nuevo para lo que falta.": "Check the changes and request a new plan for the remaining work.",
+  "Plan aprobado": "Plan approved",
+  "Plan cancelado": "Plan cancelled",
+  "Capas del proyecto (%d)": "Project layers (%d)",
+  "%d entidades": "%d features"
+}

@@ -41,6 +41,17 @@ def _icon(draw, color, size=20, hover=None):
     return icon
 
 
+def flow_icon(color, size=20, hover=None):
+    def draw(p):
+        for x, y in ((3, 3), (15, 15)):
+            p.drawRoundedRect(QRectF(x, y, 6, 6), 1.5, 1.5)
+        p.drawLine(QPointF(6, 9), QPointF(6, 18))
+        p.drawLine(QPointF(6, 18), QPointF(15, 18))
+        p.drawLine(QPointF(9, 6), QPointF(18, 6))
+        p.drawLine(QPointF(18, 6), QPointF(18, 11))
+    return _icon(draw, color, size, hover)
+
+
 def mic_icon(color, size=20, hover=None):
     """Micrófono de línea (cápsula, arco y pie), como el de Claude."""
     def draw(p):

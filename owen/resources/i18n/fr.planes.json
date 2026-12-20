@@ -1,0 +1,11 @@
+{
+  "Indica la capa y una distancia en metros o kilómetros para el área de influencia.": "Indiquez la couche et la distance du tampon en mètres ou kilomètres.",
+  "Revisa el SRC y los parámetros del buffer. Para medir en metros usa una capa en un SRC métrico local.": "Vérifiez le SCR et les paramètres du tampon. Utilisez un SCR métrique local pour les distances en mètres.",
+  "Propongo medir en metros sobre una copia en UTM. La capa original está en grados y se conserva.": "Je propose de mesurer en mètres sur une copie en UTM. La couche originale en degrés sera conservée.",
+  "La herramienta del paso %d no está habilitada.": "L’outil de l’étape %d est désactivé.",
+  "Revisa el paso %d de %d. %s": "Vérifiez l’étape %d sur %d. %s",
+  "Usa valores numéricos finitos.": "Utilisez des nombres finis.",
+  "¿A qué distancia de los ríos busco localidades? Indica un valor en m o km.": "À quelle distance des rivières chercher les localités ? Indiquez une distance en m ou km.",
+  "Indica una distancia positiva en m o km.": "Indiquez une distance positive en m ou km.",
+  "Necesito aclarar estos pasos antes de empezar. %s": "Veuillez préciser ces étapes avant de commencer. %s"
+}

@@ -65,6 +65,9 @@ STEP_LABELS = {
     "select_by_location": tr("Seleccionar por ubicación"), "export_layer": tr("Guardar capa"),
     "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
     "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
+    "comparison_layout": tr("Mapa comparativo"),
+    "ndvi_trend": tr("Tendencia de NDVI"),
+    "verify_result": tr("Comprobar resultado"),
     "check_data_quality": tr("Revisar la calidad de los datos"), "fix_topology": tr("Corregir topología"), "delineate_watersheds": tr("Delimitar cuencas"), "edit_fields": tr("Cambiar campos"),
     "open_algorithm": tr("Abrir algoritmo"), "suggest_next_tools": tr("Sugerir siguiente paso"),
     "save_as_model": tr("Guardar como modelo"), "package_project": tr("Empaquetar proyecto"),
@@ -245,6 +248,8 @@ def _markdown(label, text):
 
 
 ARG_LABELS = {
+    "left": "Izquierda", "right": "Derecha", "source": "Fuente",
+    "distance": "distancia", "dissolve": "disolver",
     "layer": "capa", "field": "campo", "values": "valores", "expression": tr("expresión"), "color": "color",
     "new_name": tr("nuevo nombre"), "name": "nombre", "size": tr("tamaño"), "orientation": tr("orientación"),
     "offsets_mm": tr("guías (mm)"), "edges": "bordes", "text": "texto", "format": "formato", "scale": "escala",
@@ -274,13 +279,15 @@ def set_layer_name_resolver(func):
 
 
 def _value(key, v):
-    if key in ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
+    if key in ("left", "right", "layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
                "points", "nir", "red", "other_layer", "break_lines", "dem", "mask", "join", "table", "outlet") and isinstance(v, str):
         if v == "mde interpolado":
             return tr("el MDE recién interpolado")
         return _LAYER_NAME[0](v) or v
+    if key == "unit" and v in ("grados", "porcentaje"):
+        return tr(v)
     if isinstance(v, bool):
-        return tr("sí") if v else "no"
+        return tr("sí") if v else tr("no")
     if isinstance(v, list):
         return ", ".join(str(x) for x in v)
     if isinstance(v, dict):
@@ -296,10 +303,13 @@ def step_title(tool, args=None):
 
 
 def describe_args(args, limit=160):
+    if (isinstance(args.get("layers"), list) and isinstance(args.get("dates"), list)
+            and len(args["layers"]) == len(args["dates"]) and 3 <= len(args["dates"]) <= 8):
+        return " · ".join("%s — %s" % (d, _value("layer", k)) for d, k in zip(args["dates"], args["layers"]))
     parts = ["%s: %s" % (tr(ARG_LABELS.get(k, k)), _value(k, v)) for k, v in args.items()
              if k not in ("code", "item_id")]
     text = " · ".join(parts)
-    return text if len(text) <= limit else text[:limit] + "…"
+    return text if {"left", "right", "source", "title"} <= args.keys() or len(text) <= limit else text[:limit] + "…"
 
 
 def _code_label(code):
@@ -523,7 +533,7 @@ class PlanCard(QFrame):
         self.b_cancel.setEnabled(False)
         self.b_run.hide()
         self.b_cancel.hide()
-        self.state.setText(tr("✓ Aplicado") if ok else tr("Cancelado: no se cambió nada."))
+        self.state.setText(tr("Plan aprobado") if ok else tr("Plan cancelado"))
         self.state.show()
         (self.run if ok else self.cancel).emit()
 
@@ -1086,6 +1096,29 @@ class ChatView(QScrollArea):
         label.setText(_breakable(text))
         label.setStyleSheet("color: palette(text);")
         return self._add(label)
+
+    def add_quality(self, checks, warnings):
+        """Resultados de controles reales. Los textos dinámicos se pintan como texto plano."""
+        box = QFrame()
+        box.setObjectName("qualityCard")
+        accent = "#c28920" if warnings else T["accent"]
+        box.setStyleSheet("#qualityCard { background: %s; border: 1px solid %s; border-left: 4px solid %s;"
+                          "border-radius: 9px; }" % (T["bg_surface"], T["border_subtle"], accent))
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(14, 11, 12, 12)
+        lay.setSpacing(7)
+        title = tr("Resultado para revisar") if warnings else tr("Comprobación de la salida")
+        for text, bold in ((title, True), ("\n".join(checks), False), (warnings, True)):
+            if not text:
+                continue
+            label = _selectable(QLabel())
+            label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
+            translated = self._x(text)
+            label.setText(_breakable(translated))
+            label.setStyleSheet("background: transparent; border: none; font-weight: %s;" % ("600" if bold else "400"))
+            self._texts.append(translated)
+            lay.addWidget(label)
+        return self._add(box)
 
     def add_lesson(self, text):
         """Modo clase: explicación de un paso o guía para hacerlo a mano (ya viene en el idioma del usuario)."""

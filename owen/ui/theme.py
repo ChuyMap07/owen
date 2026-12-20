@@ -76,7 +76,11 @@ def _asset(name, svg):
     os.makedirs(RESOURCES, exist_ok=True)
     path = os.path.join(RESOURCES, name)
     try:
-        if not os.path.isfile(path) or open(path, encoding="utf-8").read() != svg:
+        previous = None
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as fh:
+                previous = fh.read()
+        if previous != svg:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(svg)
     except OSError:

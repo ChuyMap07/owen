@@ -71,6 +71,7 @@ class QgisTools:
         self.result_order = []   # los mismos ids, del más viejo al más nuevo
         from .view_tools import CanvasTracker
         self.canvases = CanvasTracker(iface)
+        self.project.cleared.connect(self._clear_project)
         self.registry = ToolRegistry()
         self._register()
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
@@ -96,6 +97,11 @@ class QgisTools:
             return out
 
     # ---------------------------------------------------------------- helpers
+    def _clear_project(self):
+        self._undo.clear()
+        self.result_ids.clear()
+        self.result_order.clear()
+
     @property
     def project(self):
         return QgsProject.instance()

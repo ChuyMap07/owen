@@ -1,0 +1,11 @@
+{
+  "Indica la capa y una distancia en metros o kilómetros para el área de influencia.": "Indique a camada e a distância do buffer em metros ou quilômetros.",
+  "Revisa el SRC y los parámetros del buffer. Para medir en metros usa una capa en un SRC métrico local.": "Confira o SRC e os parâmetros do buffer. Use um SRC métrico local para medir em metros.",
+  "Propongo medir en metros sobre una copia en UTM. La capa original está en grados y se conserva.": "Sugiro medir em metros em uma cópia em UTM. A camada original em graus será preservada.",
+  "La herramienta del paso %d no está habilitada.": "A ferramenta da etapa %d está desativada.",
+  "Revisa el paso %d de %d. %s": "Revise a etapa %d de %d. %s",
+  "Usa valores numéricos finitos.": "Use números finitos.",
+  "¿A qué distancia de los ríos busco localidades? Indica un valor en m o km.": "A que distância dos rios devo buscar localidades? Indique um valor em m ou km.",
+  "Indica una distancia positiva en m o km.": "Indique uma distância positiva em m ou km.",
+  "Necesito aclarar estos pasos antes de empezar. %s": "Esclareça estas etapas antes de começar. %s"
+}

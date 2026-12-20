@@ -70,6 +70,8 @@ def register(qtools):
 
     from . import terrain_profile_tools
     terrain_profile_tools.register(qtools, _add)
+    from . import ndvi_series
+    ndvi_series.register(qtools, _add)
 
     def _raster(ref):
         lyr = qtools.resolve_layer(ref)

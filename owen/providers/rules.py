@@ -128,7 +128,7 @@ def _dump(action, message, steps=None):
 def _is_plain_user(msg):
     return msg["role"] == "user" and not msg["content"].startswith(
         ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "El usuario DETUVO",
-        "PLAN RECHAZADO"))
+        "PLAN RECHAZADO", "PLAN EN PAUSA"))
 
 
 def context_of(messages):

@@ -348,12 +348,22 @@ class SetupDialog(QDialog):
         lv = self._page("memoria", tr("Memoria"), tr("Lo que Owen recuerda entre conversaciones. Todo se guarda "
                                                       "sólo en esta computadora."))
         ll = QHBoxLayout()
-        self.chk_learn = QCheckBox(tr("Recordar las peticiones que funcionaron para mejorar (sólo en este equipo)"))
+        self.chk_learn = QCheckBox(tr("Aprender por separado en cada proyecto"))
         ll.addWidget(self.chk_learn, 1)
         self.b_forget = QPushButton()
         self.b_forget.clicked.connect(self.clear_memory)
         ll.addWidget(self.b_forget)
         lv.addLayout(ll)
+        self._scope = settings.memory()
+        info = QLabel(tr("Los ejemplos se guardan en este perfil, separados por archivo de proyecto.")
+                      if self._scope.key else tr("La memoria de este proyecto es temporal."))
+        info.setWordWrap(True)
+        lv.addWidget(info)
+        lv.addWidget(QLabel(tr("Preferencia de este proyecto")))
+        self.project_note = QLineEdit(self._scope.note)
+        self.project_note.setMaxLength(350)
+        self.project_note.setPlaceholderText(tr("Ejemplo · Áreas en hectáreas, mapas en A3"))
+        lv.addWidget(self.project_note)
         self._build_notes(lv)
         lv.addStretch(1)
 
@@ -546,7 +556,7 @@ class SetupDialog(QDialog):
     def _build_notes(self, lv):
         """Notas fijas que Owen toma en cuenta en cada petición («trabajo en EPSG:6372»)."""
         from qgis.PyQt.QtWidgets import QListWidget
-        box = QGroupBox(tr("Notas que Owen recuerda"))
+        box = QGroupBox(tr("Notas para todos los proyectos"))
         nv = QVBoxLayout(box)
         info = QLabel(tr("Reglas tuyas que Owen respeta siempre. También puedes decírselo en el chat: "
                          "«recuerda que trabajo en EPSG:6372»."))
@@ -611,7 +621,18 @@ class SetupDialog(QDialog):
             lv.addWidget(box)
         lv.addStretch(1)
 
+    def _practice(self):
+        from .practice_progress import Practice
+        dialog = Practice(self)
+        try:
+            (getattr(dialog, "exec", None) or dialog.exec_)()
+        finally:
+            dialog.deleteLater()
+
     def _build_learn(self, lv):
+        self.practice = QPushButton(tr("Práctica personalizada"))
+        self.practice.clicked.connect(self._practice)
+        lv.addWidget(self.practice)
         from .shortcuts import EXAMPLES
         for group, phrases in EXAMPLES:
             box = QGroupBox(tr(group))
@@ -802,7 +823,9 @@ class SetupDialog(QDialog):
         self.ollama_panel.setVisible(self.rb_ollama.isChecked() and not settings.OFFICIAL_ONLY)
 
     def _refresh_memory(self):
-        self.b_forget.setText(tr("Olvidar (%d ejemplos)") % len(settings.memory()))
+        count = len(settings.memory())
+        self.b_forget.setText(tr("Olvidar (1 ejemplo)") if count == 1 else tr("Olvidar (%d ejemplos)") % count)
+        self.b_forget.setEnabled(count > 0)
 
     def _refresh_local(self, *_):
         model_id = self.cb_model.currentData()
@@ -1132,10 +1155,16 @@ class SetupDialog(QDialog):
             QMessageBox.warning(self, "Owen", tr("No se pudo enviar: %s") % msg)
 
     def clear_memory(self):
-        settings.memory().clear()
+        if self._scope is not settings.memory():
+            return
+        self._scope.clear()
         self._refresh_memory()
 
     def save(self):
+        if self.project_note.text().strip() != self._scope.note:
+            if not settings.set_project_note(self._scope, self.project_note.text()):
+                QMessageBox.warning(self, "Owen", tr("Revisa el proyecto activo y evita incluir datos de acceso o rutas."))
+                return
         mode = (settings.MODE_RULES if self.rb_rules.isChecked() else
                 settings.MODE_OLLAMA if self.rb_ollama.isChecked() else settings.MODE_LOCAL)
         settings.set_("mode", mode)

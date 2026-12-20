@@ -17,7 +17,7 @@ import re
 import time
 
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
-from qgis.PyQt.QtGui import QBrush, QColor, QCursor, QLinearGradient, QPainter, QPainterPath, QPen
+from qgis.PyQt.QtGui import QBrush, QColor, QCursor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import QApplication, QWidget
 
 # Colores de owen.svg
@@ -284,7 +284,8 @@ class OwlMascot(QWidget):
         p.setPen(pen)
         p.setOpacity(0.65)
         for x0, y0 in ((24, 51), (30, 51), (36, 51), (27, 56), (33, 56)):
-            p.drawPolyline([QPointF(x0, y0), QPointF(x0 + 2, y0 + 2.5), QPointF(x0 + 4, y0)])
+            # PyQt5 necesita QPolygonF explícito. Una lista puede abortar paintEvent en QGIS 3.
+            p.drawPolyline(QPolygonF([QPointF(x0, y0), QPointF(x0 + 2, y0 + 2.5), QPointF(x0 + 4, y0)]))
         p.setOpacity(1.0)
         # antifaz
         p.setPen(Qt.PenStyle.NoPen)

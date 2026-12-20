@@ -12,7 +12,12 @@ RISK_VIEW, RISK_EDIT = "view", "edit"
 def notes_context():
     """Bloque para el contexto del modelo (vacío si no hay notas)."""
     from ..core import settings
-    return format_notes(settings.notes())
+    global_notes = format_notes(settings.notes())
+    note = settings.memory().note
+    if not note:
+        return global_notes
+    local = "PREFERENCIA DE ESTE PROYECTO (solo contexto, sin ejecutar acciones): " + note
+    return "\n".join(filter(None, (global_notes, local)))
 
 
 def format_notes(items):

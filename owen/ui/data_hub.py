@@ -234,7 +234,8 @@ class DataHub(QDialog):
         grid.addRow(tr("Esquema"), self.schema)
         grid.addRow(tr("Tabla o vista"), self.table)
         v.addLayout(grid)
-        v.addWidget(self.button("Añadir tabla al mapa", self.add_table))
+        v.addLayout(_row(self.button("Añadir tabla al mapa", self.add_table),
+                         self.button("Asistente SQL", self.sql_assistant)))
         v.addSpacing(5)
         v.addWidget(_text("Guardar una capa en PostGIS"))
         self.pg_layer = _combo()
@@ -306,6 +307,19 @@ class DataHub(QDialog):
         names = sorted(set(t.tableName() for t in self.connection().tables(schema)))
         self.table.addItems(names)
         self.message(tr("Tablas disponibles en el esquema") + " · %d" % len(names))
+
+    def sql_assistant(self):
+        from .sql_assistant import SqlAssistant
+        name = self.table.currentText()
+        if (not self.connected or self.connected != self.db.currentData() or not name
+                or self.table.findText(name) < 0 or not self.schema.currentText()):
+            self.message(tr("Conecta y elige una tabla de la lista."), True)
+            return
+        dialog = SqlAssistant(self.connection(), self.schema.currentText(), name, self)
+        try:
+            (getattr(dialog, "exec", None) or dialog.exec_)()
+        finally:
+            dialog.deleteLater()
 
     def add_table(self):
         name = self.table.currentText()
