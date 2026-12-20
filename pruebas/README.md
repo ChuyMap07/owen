@@ -196,3 +196,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `versiones_v12_t.py` verifica las seis categorías, límites, preguntas y recuentos en cuatro idiomas.
 - `qgis_local/versiones_v12_t.py` compara puntos y tablas en memoria, con filtros, nulos y SRC distintos.
 - `qgis_local/cambios_v12_t.py` prueba el panel, el filtrado, la confirmación, la revalidación, el mapa y deshacer.
+- `entrenamiento_v12_t.py` comprueba el cuaderno, seis familias, el orden de las entradas y 14 preguntas reservadas.

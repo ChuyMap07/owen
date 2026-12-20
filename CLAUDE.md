@@ -437,6 +437,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, revisión de cambios**. `ui/version_panel.py` permite revisar las diferencias en Datos y conexiones. `map_version_changes` genera una capa temporal reversible, con una categoría por tipo de cambio.
 
+- **v12, preparación incremental**. `training/preparar_v12.py` y `training/owen_v12_colab.ipynb` añaden seis familias, reutilizan el repaso integrado de v11 y reservan 14 casos. El ajuste real queda pendiente del LoRA de v11.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
