@@ -621,7 +621,18 @@ class SetupDialog(QDialog):
             lv.addWidget(box)
         lv.addStretch(1)
 
+    def _practice(self):
+        from .practice_progress import Practice
+        dialog = Practice(self)
+        try:
+            (getattr(dialog, "exec", None) or dialog.exec_)()
+        finally:
+            dialog.deleteLater()
+
     def _build_learn(self, lv):
+        self.practice = QPushButton(tr("Práctica personalizada"))
+        self.practice.clicked.connect(self._practice)
+        lv.addWidget(self.practice)
         from .shortcuts import EXAMPLES
         for group, phrases in EXAMPLES:
             box = QGroupBox(tr(group))

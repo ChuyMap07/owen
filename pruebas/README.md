@@ -181,3 +181,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `sesiones_v11_t.py` comprueba la lista de pasos y parámetros permitidos.
 - `qgis_local/sesiones_v11_t.py` guarda y vuelve a abrir un .qgz, comprueba la numeración, cancela, ejecuta sólo lo pendiente y detecta un cambio en el archivo antes de confirmar.
+
+### Práctica personalizada de v11
+
+- `aprendizaje_v11_t.py` cubre los cinco temas, cuatro niveles, estado dañado y prioridades.
+- `qgis_local/aprendizaje_v11_t.py` prueba números inválidos, puntuación, reapertura y borrado.
