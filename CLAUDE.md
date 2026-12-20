@@ -435,6 +435,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, revisión aislada sobre #114**. `core/version_diff.py`, `tools/version_tools.py` y `providers/version_rules.py` comparan dos cortes locales por clave, atributo y geometría. Sólo se devuelven recuentos al chat. Ver `docs/V12.md`.
 
+- **v12, revisión de cambios**. `ui/version_panel.py` permite revisar las diferencias en Datos y conexiones. `map_version_changes` genera una capa temporal reversible, con una categoría por tipo de cambio.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

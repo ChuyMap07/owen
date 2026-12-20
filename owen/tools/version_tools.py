@@ -3,12 +3,16 @@ import os
 
 from ..core import version_diff as diff
 from ..core.result_review import _local
-from .registry import Param, RISK_READ, ToolError
+from .registry import Param, RISK_EDIT, RISK_READ, ToolError
 
 LAYERS = "Elige dos capas o tablas locales distintas, sin filtros y sin nombres ambiguos."
 FIELDS = "Elige una clave y otro campo con los mismos nombres y tipos en ambas versiones."
 SPATIAL = "Usa dos tablas o dos capas del mismo tipo de geometría y SRC válido e idéntico."
 READ = "No se pudo leer la versión completa. Revisa las fuentes y vuelve a comparar."
+STALE = "La comparación cambió. Revisa la vista previa de nuevo."
+STYLES = {"alta": ("Registro nuevo", "#00886c"), "baja": ("Registro retirado", "#cb4b20"),
+          "atributo": ("Atributo", "#2464b2"), "geometria": ("Geometría", "#a56400"),
+          "ambos": ("Ambos", "#8f439f")}
 
 
 def supported(layer):
@@ -90,6 +94,70 @@ def inspect_versions(project, before, after, key, field):
     return diff.summary(changes, len(old), a.isSpatial()), changes
 
 
+def snapshot(project, args):
+    """Identifica los datos a publicar y el SRC, incluso si sólo cambió su definición."""
+    report, changes = inspect_versions(project, **args)
+    source = resolve(project, args["after"])
+    return report, changes, source.crs().toWkt(), source.wkbType()
+
+
+def add_changes(qtools, args, reviewed=None):
+    from qgis.core import (QgsCategorizedSymbolRenderer, QgsFeature, QgsField, QgsFields, QgsGeometry,
+                           QgsMemoryProviderUtils, QgsRendererCategory, QgsSymbol)
+    from qgis.PyQt.QtGui import QColor
+    from ..core.i18n import tr
+    from .data_tools import _variant
+
+    project = qtools.project
+    current = snapshot(project, args)
+    if reviewed is not None and current != reviewed:
+        raise ToolError(STALE)
+    report, changes, _, wkb_type = current
+    if not changes:
+        return report
+    source = resolve(project, args["after"])
+    fields = QgsFields()
+    for name in ("clave", "cambio", "antes", "despues"):
+        fields.append(QgsField(name, _variant("string")))
+    out = QgsMemoryProviderUtils.createMemoryLayer(tr("Cambios por clave"), fields, wkb_type, source.crs())
+    fail = "No se pudo crear la capa temporal de cambios."
+    if out is None or not out.isValid():
+        raise ToolError(fail)
+    batch = []
+    for change in changes:
+        f = QgsFeature(out.fields())
+        f.setAttributes([str(change.key), change.status] +
+                        [None if value is None else str(value) for value in (change.old, change.new)])
+        if change.wkb:
+            geom = QgsGeometry()
+            geom.fromWkb(change.wkb)
+            if geom.isNull():
+                raise ToolError(fail)
+            f.setGeometry(geom)
+        batch.append(f)
+    if not out.dataProvider().addFeatures(batch)[0] or out.featureCount() != len(batch):
+        raise ToolError(fail)
+    out.updateExtents()
+    if out.isSpatial():
+        cats = []
+        for code, (label, color) in STYLES.items():
+            if report["counts"][code]:
+                symbol = QgsSymbol.defaultSymbol(out.geometryType())
+                if symbol is None:
+                    raise ToolError(fail)
+                symbol.setColor(QColor(color))
+                cats.append(QgsRendererCategory(code, symbol, tr(label)))
+        out.setRenderer(QgsCategorizedSymbolRenderer("cambio", cats))
+    if project.addMapLayer(out) is None:
+        raise ToolError(fail)
+    lid = out.id()
+    qtools.mark_result(out)
+    qtools._push_undo(out.name(), lambda: project.removeMapLayer(lid))
+    report["message"] += "\nCreé una capa temporal con %d cambios." % len(batch)
+    report["layer_id"] = lid
+    return report
+
+
 def register(qtools):
     params = [Param("before", "string", "capa o tabla anterior"),
               Param("after", "string", "capa o tabla nueva"),
@@ -100,3 +168,9 @@ def register(qtools):
                          "Compara un atributo y, en capas espaciales, la geometría exacta.", params, risk=RISK_READ)
     def compare_versions(before, after, key, field):
         return inspect_versions(qtools.project, before, after, key, field)[0]
+
+    @qtools.registry.tool("map_version_changes", "Crea una capa temporal de cambios por clave con los valores "
+                         "anterior y nuevo. Usa la posición nueva salvo en las bajas. Admite tablas.", params,
+                         risk=RISK_EDIT)
+    def map_version_changes(before, after, key, field):
+        return add_changes(qtools, dict(before=before, after=after, key=key, field=field))

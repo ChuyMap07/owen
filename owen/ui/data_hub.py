@@ -21,7 +21,8 @@ from ..tools.registry import ToolError
 from . import data_icons, theme
 
 PAGES = (("postgres", "PostGIS"), ("pgadmin", "pgAdmin"), ("excel", "Excel y CSV"),
-         ("gpkg", "GeoPackage"), ("save", "Exportar"), ("join", "Revisar unión"))
+         ("gpkg", "GeoPackage"), ("save", "Exportar"), ("join", "Revisar unión"),
+         ("versions", "Comparar versiones"))
 PLAIN = getattr(Qt, "TextFormat", Qt).PlainText
 POLICY = getattr(QSizePolicy, "Policy", QSizePolicy)
 
@@ -98,7 +99,7 @@ class DataHub(QDialog):
         middle = QHBoxLayout()
         self.nav = QListWidget()
         self.nav.setIconSize(QSize(24, 24))
-        self.nav.setFixedWidth(178)
+        self.nav.setFixedWidth(max(178, self.nav.fontMetrics().horizontalAdvance(tr("Comparar versiones")) + 62))
         self.nav.setStyleSheet(theme.nav_qss(t, 46))
         self.nav.setSpacing(2)
         self.stack = QStackedWidget()
@@ -129,6 +130,8 @@ class DataHub(QDialog):
         self._files("gpkg")
         self._export()
         self._join()
+        from .version_panel import VersionPanel
+        self.versions = VersionPanel(self)
         self.nav.currentRowChanged.connect(self._change)
 
     def done(self, result):
@@ -139,6 +142,7 @@ class DataHub(QDialog):
             page["label"].setText("")
             page.update(layer=None, path=None, header=None)
         self.db.clear()
+        self.versions.clear()
         self.status.clear()
         super().done(result)
 
@@ -182,6 +186,9 @@ class DataHub(QDialog):
     def _change(self, idx):
         self.stack.setCurrentIndex(idx)
         self.message()
+        self.versions.clear()
+        if idx == list(self.pages).index("versions"):
+            self.versions.refresh()
         if idx == 0:
             self.perform(self.refresh)
         if idx == 4:

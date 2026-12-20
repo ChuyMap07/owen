@@ -44,6 +44,13 @@ for request in ["Compara versiones", "Compara versiones Enero con Junio por foli
 assert parse_intent(requests[0], ctx + "\n- Enero [id=c] vector/Point")[0] == "ask_info"
 for other in ("compara dos periodos", "revisa la union de a con b", "compara el ndvi de a con b"):
     assert not version_intent(other, other, ctx)
+for request in ("Mapa de cambios entre Enero y Junio por folio, campo estado",
+                "Map changes between Enero and Junio by folio field estado",
+                "Mapa de mudanças entre Enero e Junio por folio campo estado",
+                "Carte des changements entre Enero et Junio par folio champ estado"):
+    intent, plan = parse_intent(request, ctx)
+    assert intent == "plan" and plan["steps"][0]["tool"] == "map_version_changes", plan
+assert not version_intent("", "mapa de cambios entre las imagenes a y b", ctx)
 for code in ("en", "pt", "fr"):
     for line in report["message"].splitlines():
         assert translate_text(line, code) != line, line

@@ -5,11 +5,16 @@ from .course_layers import _ask, _fields, _layers, _plan
 
 START = re.compile(r"^(?:compara(?:r)? (?:las )?versiones(?: de)?|(?:revisa )?altas y bajas (?:entre|de)|"
                    r"compare versions|comparar versoes|comparer les versions)\b")
+MAP = re.compile(r"^(?:(?:crea (?:un )?)?mapa de cambios entre|map changes between|"
+                 r"mapa de mudancas entre|carte des changements entre)\b")
 EXAMPLE = "Indica ambas versiones, la clave y el campo. Ejemplo «compara versiones Enero con Junio por folio, campo estado»."
 
 
 def version_intent(text, n, context=None):
-    start = START.match(n)
+    mapping = MAP.match(n)
+    if mapping and not re.search(r"\s(?:por|by|par|pela)\s", n):
+        return None  # las comparaciones de imágenes y coberturas tienen otras reglas
+    start = mapping or START.match(n)
     if not start:
         return None
     rest = n[start.end():].strip(" .?!")
@@ -33,5 +38,7 @@ def version_intent(text, n, context=None):
         columns.append(pairs[0][0])
     if columns[0] == columns[1]:
         return _ask(EXAMPLE)
-    return _plan("Comparo las versiones sin editar los originales.", [
-        {"tool": "compare_versions", "args": dict(before=a, after=b, key=columns[0], field=columns[1])}])
+    tool = "map_version_changes" if mapping else "compare_versions"
+    message = ("Propongo una capa temporal con la clave y los valores anterior y nuevo." if mapping else
+               "Comparo las versiones sin editar los originales.")
+    return _plan(message, [{"tool": tool, "args": dict(before=a, after=b, key=columns[0], field=columns[1])}])
