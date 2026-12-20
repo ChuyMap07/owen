@@ -147,9 +147,11 @@ class HybridProvider(ModelProvider):
                 # la petición anterior con esa capa (antes el modelo la tomaba como una orden nueva y suelta).
                 asked = _last_ask(messages[users[-2] + 1:users[-1]])
                 name = understand.answered_choice(asked, messages[-1]["content"]) if asked else None
-                if name:
-                    prev = messages[users[-2]]["content"]
-                    combined = "%s (usa la capa «%s»)" % (prev, name)
+                from ..core.planner import complete_distance
+                prev = messages[users[-2]]["content"]
+                completed = complete_distance(prev, asked, messages[-1]["content"])
+                if name or completed:
+                    combined = completed or "%s (usa la capa «%s»)" % (prev, name)
                     self.picked = (prev, combined)
                     rules_msgs[-1]["content"] = combined
                     model_msgs[-1]["content"] = combined

@@ -319,6 +319,8 @@ class ChatDock(QDockWidget):
         self.agent.min_plugin = settings.min_plugin()
         # Herramientas generales y recetas → los pasos de siempre, antes de revisar y confirmar el plan.
         self.agent.expand = lambda tool, args: toolset.expand(tool, args, reg)
+        from ..core.plan_review import review
+        self.agent.review = lambda request, steps, enabled: review(request, steps, tools, enabled)
         self.provider = settings.make_provider()
         self._apply_budget()
         self.failures = settings.failures()

@@ -141,3 +141,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 |---|---|
 | `memoria_proyecto_t.py` | Aislamiento por archivo, reapertura, olvido y lectura de archivos dañados. |
 | `qgis_local/memoria_proyecto_t.py` | Proyectos reales, preferencias, datos sensibles y cambio de proyecto con chat abierto. |
+
+### Planificación y correcciones de v11
+
+- `planes_v11_t.py` comprueba aclaraciones, lista completa, validación previa y límite de reintentos.
+- `qgis_local/planes_v11_t.py` comprueba en Processing la proyección y las áreas de dos buffers de 500 m.
