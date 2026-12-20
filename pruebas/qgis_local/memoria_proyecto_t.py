@@ -44,7 +44,13 @@ def test(folder):
     assert len(dock.memory) == 1 and "Distancias en km" in notes_context()
     setup = SetupDialog()
     assert setup.project_note.text() == "Distancias en km"
+    assert setup.b_forget.isEnabled()
     setup.clear_memory()
+    assert not setup.b_forget.isEnabled()
+    setup.project_note.setText("Superficies en hectáreas")
+    with patch.object(settings, "set_"), patch.object(share, "set_enabled"):
+        setup.save()
+    assert dock.memory.note == "Superficies en hectáreas"
     assert not len(dock.memory) and not Path(data.path).exists()
     setup.close()
     dock.close()

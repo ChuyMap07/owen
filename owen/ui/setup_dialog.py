@@ -360,15 +360,10 @@ class SetupDialog(QDialog):
         info.setWordWrap(True)
         lv.addWidget(info)
         lv.addWidget(QLabel(tr("Preferencia de este proyecto")))
-        row = QHBoxLayout()
         self.project_note = QLineEdit(self._scope.note)
         self.project_note.setMaxLength(350)
         self.project_note.setPlaceholderText(tr("Ejemplo · Áreas en hectáreas, mapas en A3"))
-        row.addWidget(self.project_note, 1)
-        save_note = QPushButton(tr("Guardar"))
-        save_note.clicked.connect(self._save_project_note)
-        row.addWidget(save_note)
-        lv.addLayout(row)
+        lv.addWidget(self.project_note)
         self._build_notes(lv)
         lv.addStretch(1)
 
@@ -557,13 +552,6 @@ class SetupDialog(QDialog):
         d = SourcesDialog(None, self)
         (getattr(d, "exec", None) or d.exec_)()
         self._show_downloads()
-
-    def _save_project_note(self):
-        if not settings.set_project_note(self._scope, self.project_note.text()):
-            QMessageBox.warning(self, "Owen", tr("Revisa el proyecto activo y evita incluir datos de acceso o rutas."))
-            return
-        self.project_note.setText(self._scope.note)
-        QMessageBox.information(self, "Owen", tr("Preferencia del proyecto actualizada."))
 
     def _build_notes(self, lv):
         """Notas fijas que Owen toma en cuenta en cada petición («trabajo en EPSG:6372»)."""
@@ -824,7 +812,9 @@ class SetupDialog(QDialog):
         self.ollama_panel.setVisible(self.rb_ollama.isChecked() and not settings.OFFICIAL_ONLY)
 
     def _refresh_memory(self):
-        self.b_forget.setText(tr("Olvidar (%d ejemplos)") % len(settings.memory()))
+        count = len(settings.memory())
+        self.b_forget.setText(tr("Olvidar (1 ejemplo)") if count == 1 else tr("Olvidar (%d ejemplos)") % count)
+        self.b_forget.setEnabled(count > 0)
 
     def _refresh_local(self, *_):
         model_id = self.cb_model.currentData()
@@ -1160,6 +1150,10 @@ class SetupDialog(QDialog):
         self._refresh_memory()
 
     def save(self):
+        if self.project_note.text().strip() != self._scope.note:
+            if not settings.set_project_note(self._scope, self.project_note.text()):
+                QMessageBox.warning(self, "Owen", tr("Revisa el proyecto activo y evita incluir datos de acceso o rutas."))
+                return
         mode = (settings.MODE_RULES if self.rb_rules.isChecked() else
                 settings.MODE_OLLAMA if self.rb_ollama.isChecked() else settings.MODE_LOCAL)
         settings.set_("mode", mode)
