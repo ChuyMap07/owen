@@ -186,3 +186,7 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 
 - `aprendizaje_v11_t.py` cubre los cinco temas, cuatro niveles, estado dañado y prioridades.
 - `qgis_local/aprendizaje_v11_t.py` prueba números inválidos, puntuación, reapertura y borrado.
+
+### Preparación del entrenamiento de v11
+
+- `entrenamiento_v11_t.py` compila las celdas del cuaderno y genera un piloto sin GPU. Comprueba separación, aclaraciones, cobertura, colisiones de entrada y rechazo de un directorio ocupado.
