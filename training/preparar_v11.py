@@ -21,6 +21,9 @@ import preparar_v9 as v9
 TOPICS = ("calidad", "buffer", "distancia", "lote", "tendencia", "fechas", "mapas", "fuente")
 REQUIRED = {"ndvi_trend", "verify_result", "comparison_layout", "buffer_layer"}
 SPLITS = ("train", "val", "test")
+# Doble repaso: el curso (como en v10) y lo que bajó al evaluar v10 (20-dic-2026):
+# course_concept 50→0, v10_peligros 25→0, cobertura_inspect 100→66.7, geo_new 100→75.
+BOOST = {"course", "course_ask", "course_chain", "course_concept", "v10_peligros", "cobertura_inspect", "geo_new"}
 
 
 def step(tool, **args):
@@ -186,7 +189,7 @@ def build(out, conversations=5000, seed=2028):
         else:
             extra = {}
             if j == 0 and "boost" in inspect.signature(make_incremental.mix).parameters:
-                extra = {"boost": {"course", "course_ask", "course_chain", "course_concept"}, "factor": 2.0}
+                extra = {"boost": BOOST, "factor": 2.0}
             rows, *_ = make_incremental.mix(fresh+replay, ("v11_",), 2.0, 12 if j == 0 else 2, rng, **extra)
         counts = Counter(r["meta"]["template"] for r in rows)
         if (any("v11_"+k not in counts for k in TOPICS)

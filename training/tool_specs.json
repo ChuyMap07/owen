@@ -2349,6 +2349,51 @@
   ]
  },
  {
+  "name": "project_next_steps",
+  "description": "Qué conviene revisar o guardar en el proyecto abierto, sin cambiarlo.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "preview_join",
+  "description": "Compara dos campos de capas cargadas y cuenta claves sin pareja sin crear la unión.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de destino",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "table",
+    "type": "string",
+    "description": "tabla de origen",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer_field",
+    "type": "string",
+    "description": "clave del destino",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "table_field",
+    "type": "string",
+    "description": "clave del origen",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "count_features",
   "description": "Cuenta las entidades de una capa, opcionalmente sólo las que cumplen un filtro (field+values o expression). Úsala para «¿cuántos/cuántas…?».",
   "risk": "read",
@@ -4344,6 +4389,21 @@
   "params": []
  },
  {
+  "name": "verify_result",
+  "description": "Comprueba SRC, extensión y una muestra de geometrías o de la primera banda. Sin argumentos revisa el último resultado de Owen.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "id de la capa o capa activa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "check_data_quality",
   "description": "Revisa la calidad de una capa vectorial: geometrías inválidas, vacías o nulas, geometrías duplicadas, polígonos diminutos (astillas), traslapes entre polígonos, valores nulos por campo y claves repetidas. No cambia nada; dice cómo arreglar cada problema.",
   "risk": "read",
@@ -5343,6 +5403,29 @@
     "name": "crs",
     "type": "string",
     "description": "EPSG de las coordenadas impresas",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "ndvi_trend",
+  "description": "Calcula la tendencia anual de 3 a 8 capas NDVI locales ya calculadas, alineadas y de una banda. Cada capa necesita una fecha de adquisición.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "nombres únicos o ids de capas NDVI",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dates",
+    "type": "array",
+    "description": "fechas AAAA-MM-DD en el orden de las capas",
     "required": true,
     "default": null,
     "enum": null
@@ -7081,7 +7164,7 @@
    {
     "name": "country",
     "type": "string",
-    "description": "país: colombia, brasil, peru o argentina",
+    "description": "país: colombia, brasil, peru, argentina, costa rica o guatemala",
     "required": true,
     "default": null,
     "enum": null
@@ -7151,7 +7234,7 @@
    {
     "name": "country",
     "type": "string",
-    "description": "país: colombia, brasil, peru o argentina",
+    "description": "país: colombia, brasil, peru, argentina, costa rica o guatemala",
     "required": true,
     "default": null,
     "enum": null
@@ -7430,6 +7513,14 @@
     "enum": null
    },
    {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México por nombre o clave (contorno del Marco)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
     "name": "load",
     "type": "boolean",
     "description": "añadir al proyecto",
@@ -7464,6 +7555,14 @@
     "name": "country",
     "type": "string",
     "description": "ISO del país para zonas pequeñas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México por nombre o clave (contorno del Marco)",
     "required": false,
     "default": null,
     "enum": null
@@ -7527,6 +7626,14 @@
     "name": "country",
     "type": "string",
     "description": "ISO del país para zonas pequeñas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México por nombre o clave (contorno del Marco)",
     "required": false,
     "default": null,
     "enum": null
@@ -7773,6 +7880,92 @@
   "description": "Lista los recortes de uso del suelo y vegetación de INEGI ya hechos y si la capa nacional ya está descargada.",
   "risk": "read",
   "params": []
+ },
+ {
+  "name": "municipal_atlas",
+  "description": "Atlas municipal histórico de México con mapas y fuentes.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "municipality",
+    "type": "string",
+    "description": "municipio, estado o clave de cinco dígitos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zone",
+    "type": "string",
+    "description": "capa poligonal de peligro para cruzar localidades",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE local en metros para explorar deslizamientos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "flood_only",
+    "type": "boolean",
+    "description": "sólo imagen ANRI y límite",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_mx_hazards",
+  "description": "Indicadores históricos de peligros municipales de México, RMGIR.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "municipality",
+    "type": "string",
+    "description": "nombre o clave de cinco dígitos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado o clave",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos en lugar de municipio o estado",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "themes",
+    "type": "array",
+    "description": "ciclones, frio, nevadas, granizo, sequia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al proyecto",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "download_osm",
@@ -8199,6 +8392,45 @@
   "description": "Lista los sismos del SSN ya descargados (capas en «SSN_Sismos»).",
   "risk": "read",
   "params": []
+ },
+ {
+  "name": "comparison_layout",
+  "description": "Prepara un diseño comparativo A3 de dos capas locales en el SRC del proyecto con encuadre compartido, leyendas y fuente.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "left",
+    "type": "string",
+    "description": "capa izquierda",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "right",
+    "type": "string",
+    "description": "capa derecha",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título, hasta 70 caracteres",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "créditos, hasta 110 caracteres",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "create_normed_layout",
@@ -9112,13 +9344,13 @@
  },
  {
   "name": "download_data",
-  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 options.start, end y max_cloud), osm (calles, edificios, escuelas, hospitales o ríos por area y themes), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs|csn, country para otro país en UTC, file), argentina|brasil|peru|colombia (hojas topográficas por clave, themes opcional).",
+  "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 options.start, end y max_cloud), osm (calles, edificios, escuelas, hospitales o ríos por area y themes), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs|csn, country para otro país en UTC, file), país de la lista (hojas topográficas por clave, themes opcional).",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, peru, colombia",
+    "description": "de dónde: inegi, sgm, smn, smn_estaciones, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, peru, colombia, costa_rica, guatemala",
     "required": true,
     "default": null,
     "enum": [
@@ -9139,7 +9371,9 @@
      "argentina",
      "brasil",
      "peru",
-     "colombia"
+     "colombia",
+     "costa_rica",
+     "guatemala"
     ]
    },
    {
@@ -9194,13 +9428,13 @@
  },
  {
   "name": "load_downloaded",
-  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, fondo o todo), argentina|brasil|peru|colombia o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
+  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, fondo o todo), país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
   "risk": "edit",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "inegi, sgm, argentina, brasil, peru, colombia o paises",
+    "description": "inegi, sgm, argentina, brasil, peru, colombia, costa_rica, guatemala o paises",
     "required": true,
     "default": null,
     "enum": [
@@ -9210,6 +9444,8 @@
      "brasil",
      "peru",
      "colombia",
+     "costa_rica",
+     "guatemala",
      "paises"
     ]
    },
@@ -9241,13 +9477,13 @@
  },
  {
   "name": "show_data_index",
-  "description": "Muestra en el mapa el índice de una fuente, con lo descargado relleno: inegi (cartas 1:50 000), sgm (cartas geológicas; scale 50000|250000), smn (estaciones climatológicas; options: situacion, estado), argentina|brasil|peru|colombia (hojas; scale opcional).",
+  "description": "Muestra en el mapa el índice de una fuente, con lo descargado relleno: inegi (cartas 1:50 000), sgm (cartas geológicas; scale 50000|250000), smn (estaciones climatológicas; options: situacion, estado), país de la lista (hojas; scale opcional).",
   "risk": "view",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "inegi, sgm, smn, argentina, brasil, peru o colombia",
+    "description": "inegi, sgm, smn, argentina, brasil, peru, colombia, costa_rica o guatemala",
     "required": true,
     "default": null,
     "enum": [
@@ -9257,7 +9493,9 @@
      "argentina",
      "brasil",
      "peru",
-     "colombia"
+     "colombia",
+     "costa_rica",
+     "guatemala"
     ]
    },
    {
@@ -9288,13 +9526,13 @@
  },
  {
   "name": "list_downloads",
-  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn (sismos), argentina|brasil|peru|colombia o paises. Sin source: todo.",
+  "description": "Lista lo que ya está descargado en la carpeta de descargas: inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn (sismos), país de la lista o paises. Sin source: todo.",
   "risk": "read",
   "params": [
    {
     "name": "source",
     "type": "string",
-    "description": "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, peru, colombia, paises o todas",
+    "description": "inegi, sgm, smn, marco, censo, cem, uso_suelo, conabio, ssn, argentina, brasil, peru, colombia, costa_rica, guatemala, paises o todas",
     "required": false,
     "default": null,
     "enum": [
@@ -9311,6 +9549,8 @@
      "brasil",
      "peru",
      "colombia",
+     "costa_rica",
+     "guatemala",
      "paises",
      "todas"
     ]
