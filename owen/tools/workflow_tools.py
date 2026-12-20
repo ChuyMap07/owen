@@ -154,6 +154,14 @@ def register(qtools):
         return {"message": msg, "issues": issues[:40]}
 
     # ================================================================ calidad de datos
+    @reg.tool("verify_result", "Comprueba SRC, extensión y una muestra de geometrías o de la primera banda. "
+              "Sin argumentos revisa el último resultado de Owen.",
+              [Param("layer", "string", "id de la capa o capa activa", required=False)], risk=RISK_READ)
+    def verify_result(layer=None):
+        from ..core.result_review import inspect
+        target = qtools.resolve_layer(layer or "último resultado")
+        return inspect(target)
+
     @reg.tool("check_data_quality",
               "Revisa la calidad de una capa vectorial: geometrías inválidas, vacías o nulas, geometrías "
               "duplicadas, polígonos diminutos (astillas), traslapes entre polígonos, valores nulos por campo y "

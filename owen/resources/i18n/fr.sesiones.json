@@ -1,0 +1,10 @@
+{
+  "Guardar pausa para otra sesión": "Enregistrer la pause pour une autre session",
+  "Recuperar pausa": "Récupérer la pause",
+  "Borrar pausa": "Supprimer la pause",
+  "¿Borrar la pausa guardada?": "Supprimer la pause enregistrée ?",
+  "¿Reemplazar la pausa de este proyecto?": "Remplacer la pause de ce projet ?",
+  "Pausa guardada. Recupérala desde Automatizar.": "Pause enregistrée. Récupérez-la depuis Automatiser.",
+  "Sólo se guardan pasos compatibles de proyectos locales con entradas estables.": "Seules les étapes compatibles de projets locaux avec des entrées stables sont enregistrées.",
+  "No se puede recuperar la pausa. Revisa el proyecto y los archivos de entrada.": "Impossible de récupérer la pause. Vérifiez le projet et les fichiers d’entrée."
+}

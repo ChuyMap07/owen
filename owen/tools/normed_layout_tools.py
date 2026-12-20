@@ -157,6 +157,8 @@ def _country_extent(world, center_wgs):
 
 
 def register(qtools):
+    from . import map_pair
+    map_pair.register(qtools)
     reg = qtools.registry
     sizes = ", ".join(PAPER_SIZES)
 

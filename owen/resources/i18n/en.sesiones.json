@@ -1,0 +1,10 @@
+{
+  "Guardar pausa para otra sesión": "Save pause for another session",
+  "Recuperar pausa": "Restore pause",
+  "Borrar pausa": "Delete pause",
+  "¿Borrar la pausa guardada?": "Delete the saved pause?",
+  "¿Reemplazar la pausa de este proyecto?": "Replace the pause for this project?",
+  "Pausa guardada. Recupérala desde Automatizar.": "Pause saved. Restore it from Automate.",
+  "Sólo se guardan pasos compatibles de proyectos locales con entradas estables.": "Only supported steps in local projects with stable inputs can be saved.",
+  "No se puede recuperar la pausa. Revisa el proyecto y los archivos de entrada.": "Could not restore the pause. Check the project and input files."
+}

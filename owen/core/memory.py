@@ -6,7 +6,9 @@ El archivo JSONL resultante sirve también como conjunto de datos para afinar
 (fine-tuning) futuros modelos especializados en QGIS. Nada sale del equipo.
 """
 
+import hashlib
 import json
+import tempfile
 import os
 import re
 import time
@@ -32,6 +34,26 @@ def worth_remembering(request):
     return len(_tokens(text)) >= 2 and not (_FOLLOW_UP.match(text) and len(text.split()) <= 3)
 
 
+def project_key(filename):
+    """Únicamente proyectos locales guardados. Una URI de almacenamiento puede incluir credenciales."""
+    if not filename or not os.path.isabs(filename) or not filename.lower().endswith((".qgz", ".qgs")):
+        return None
+    try:
+        if not os.path.isfile(filename):
+            return None
+        path = os.path.normcase(os.path.realpath(filename))
+        return hashlib.sha256(os.fsencode(path)).hexdigest()
+    except (OSError, ValueError):
+        return None
+
+
+def _valid(item):
+    return (isinstance(item, dict) and isinstance(item.get("request"), str)
+            and isinstance(item.get("steps"), list) and bool(item["steps"])
+            and all(isinstance(s, dict) and isinstance(s.get("tool"), str)
+                    and isinstance(s.get("args", {}), dict) for s in item["steps"]))
+
+
 class ExampleMemory:
     def __init__(self, path, max_items=500):
         self.path = path
@@ -41,11 +63,13 @@ class ExampleMemory:
     def _load(self):
         if self._items is None:
             self._items = []
-            if os.path.exists(self.path):
-                with open(self.path, encoding="utf-8") as fh:
+            if self.path and os.path.exists(self.path):
+                with open(self.path, encoding="utf-8", errors="replace") as fh:
                     for line in fh:
                         try:
-                            self._items.append(json.loads(line))
+                            item = json.loads(line)
+                            if _valid(item):
+                                self._items.append(item)
                         except ValueError:
                             continue
         return self._items
@@ -61,12 +85,22 @@ class ExampleMemory:
         items[:] = [i for i in items if normalize(i["request"]) != key]
         items.append({"request": request, "steps": steps, "ts": int(time.time())})
         del items[:-self.max_items]
-        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            for item in items:
-                fh.write(json.dumps(item, ensure_ascii=False) + "\n")
-        os.replace(tmp, self.path)
+        self._save(items)
+
+    def _save(self, items):
+        if not self.path:
+            return
+        folder = os.path.dirname(self.path) or "."
+        os.makedirs(folder, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=folder)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                for item in items:
+                    fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+            os.replace(tmp, self.path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
 
     def remove(self, request):
         """Olvida la petición (p. ej. el usuario la deshizo o la marcó con 👎). Devuelve True si existía."""
@@ -76,11 +110,7 @@ class ExampleMemory:
         if len(kept) == len(items):
             return False
         items[:] = kept
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            for item in items:
-                fh.write(json.dumps(item, ensure_ascii=False) + "\n")
-        os.replace(tmp, self.path)
+        self._save(items)
         return True
 
     def similar(self, request, k=3, min_score=0.25):
@@ -102,7 +132,7 @@ class ExampleMemory:
 
     def clear(self):
         self._items = []
-        if os.path.exists(self.path):
+        if self.path and os.path.exists(self.path):
             os.remove(self.path)
 
 
@@ -114,3 +144,29 @@ def format_examples(items):
         lines.append("Petición: %s\nPasos que funcionaron: %s"
                      % (item["request"], json.dumps(item["steps"], ensure_ascii=False)))
     return "\n\n".join(lines)
+
+
+class ProjectMemory(ExampleMemory):
+    """El panel de configuración y el chat comparten la misma caché. path=None es volátil."""
+    def __init__(self, folder, key, allowed):
+        self.key = key
+        self.allowed = allowed
+        self.note = ""
+        super().__init__(os.path.join(folder, "proyectos", key + ".jsonl") if key else None)
+
+    def _allowed(self, request, steps):
+        return (all(s.get("tool") not in ("run_pyqgis", "run_sql", "run_postgis_sql", "preview_db_sql",
+                                         "create_query_layer", "remember_note", "forget_note")
+                    for s in steps) and self.allowed([request, steps]))
+
+    def add(self, request, steps):
+        if request and steps and self._allowed(request, steps):
+            super().add(request, steps)
+
+    def _load(self):
+        if self._items is None:
+            try:
+                self._items = [i for i in super()._load() if self._allowed(i["request"], i["steps"])]
+            except OSError:
+                self._items = []
+        return self._items

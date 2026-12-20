@@ -85,6 +85,14 @@ def catalog(code):
                     data.setdefault(k, v)
             except Exception:  # noqa: BLE001 - el catálogo nunca debe fallar
                 pass
+        if code != "es":
+            from glob import glob
+            for extra in sorted(glob(os.path.join(_DIR, code + ".*.json"))):
+                try:
+                    with open(extra, encoding="utf-8") as fh:
+                        data.update(json.load(fh))
+                except (OSError, ValueError):
+                    continue
         _CATALOG[code] = data
     return _CATALOG[code]
 

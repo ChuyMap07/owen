@@ -17,7 +17,8 @@ ROLE_LABELS = {"basin": "la cuenca (polígono)", "dem": "el modelo de elevación
                "rivers": "la red hidrográfica (líneas)", "landuse": "el uso de suelo y vegetación (polígonos)",
                "localities": "las localidades (puntos)"}
 
-_SPLIT = re.compile(r"[\n;]+|(?<=[a-z0-9)])\.\s+|\.$")
+_SPLIT = re.compile(r"[\n;]+|(?<=[a-z0-9)])\.\s+|\.$|,?\s+(?:y\s+)?(?:luego|despu[eé]s)\s+", re.I)
+_ASK_DISTANCE = "¿A qué distancia de los ríos busco localidades? Indica un valor en m o km."
 _DIST = re.compile(r"(\d+(?:[.,]\d+)?)\s*(km|kilometros?|m|metros?)\b")
 
 # (nombre, regex, papeles necesarios)
@@ -39,21 +40,56 @@ _COMPILED = [(name, re.compile(rx), roles) for name, rx, roles in TASKS]
 
 def split_tasks(text):
     parts = [p.strip(" -•*\t") for p in _SPLIT.split(text or "")]
-    return [p for p in parts if len(p.split()) >= 2]
+    return [p for p in parts if p]
+
+
+def _kind(task):
+    return next((name for name, rx, _r in _COMPILED if rx.search(normalize(task))), None)
+
+
+def _resolve(layers, role, text):
+    kind, hint = gk.ROLE_HINTS[role]
+    candidates = [l for l in layers if l["kind"] == kind]
+    named = [l for l in candidates if re.search(hint, normalize(l["name"]))]
+    if role in ("basin", "landuse"):
+        candidates = named or [l for l in candidates if not re.search(
+            gk.ROLE_HINTS["landuse" if role == "basin" else "basin"][1], normalize(l["name"]))]
+    names = set(normalize(q) for q in re.findall(r'["«]([^"»]+)["»]', text))
+    chosen = [l for l in candidates if normalize(l["name"]) in names]
+    if chosen:
+        return chosen[0] if len(chosen) == 1 else None
+    if len(named) > 1:
+        return None
+    return gk.find_role(layers, role)
 
 
 def looks_like_task_list(text):
-    return len(split_tasks(text)) >= 3
+    tasks = split_tasks(text)
+    return len(tasks) >= 2 and any(_kind(t) for t in tasks)
+
+
+def complete_distance(previous, question, answer):
+    """Sólo completa una tarea sin medida. Una respuesta libre sigue su curso normal."""
+    if question != _ASK_DISTANCE or not _DIST.fullmatch(normalize(answer)):
+        return None
+    tasks = split_tasks(previous)
+    near = [i for i, t in enumerate(tasks) if _kind(t) == "near"]
+    if len(near) != 1 or _DIST.search(normalize(tasks[near[0]])):
+        return None
+    tasks[near[0]] += " a " + answer.strip()
+    return "\n".join(tasks)
 
 
 def plan_tasks(text, context):
     """Devuelve {"action": "tools"|"ask", "message", "steps", "unknown"} o None si no es una lista de tareas."""
     tasks = split_tasks(text)
-    if len(tasks) < 3:
+    if not looks_like_task_list(text):
         return None
     layers = gk.context_layers(context)
-    roles = {r: gk.find_role(layers, r) for r in gk.ROLE_HINTS}
+    roles = {r: _resolve(layers, r, text) for r in gk.ROLE_HINTS}
     steps, done, unknown, missing, results = [], [], [], set(), []
+
+    organize_later = thematic = save = False
 
     def need(*names):
         lacking = [n for n in names if roles.get(n) is None]
@@ -62,7 +98,7 @@ def plan_tasks(text, context):
 
     for task in tasks:
         n = normalize(task)
-        kind = next((name for name, rx, _r in _COMPILED if rx.search(n)), None)
+        kind = _kind(task)
         if kind == "save" and "carpeta" not in n and "producto" not in n and "todo" not in n:
             kind = None
         if kind is None:
@@ -98,8 +134,7 @@ def plan_tasks(text, context):
             steps.append({"tool": "crs_report", "args": {}})
             done.append("revisar SRC")
         elif kind == "organize":
-            organize_later = True  # se hace al final, cuando ya existan los resultados
-            done.append("organizar en grupos")
+            organize_later = True
         elif kind == "slope" and need("dem"):
             steps.append({"tool": "slope", "args": {"dem": roles["dem"]["id"]}})
             results.append(_DEDICATED_OUT["slope"] % roles["dem"]["name"])
@@ -119,9 +154,14 @@ def plan_tasks(text, context):
             done.append("uso de suelo en la cuenca")
         elif kind == "near" and need("localities", "rivers"):
             m = _DIST.search(n)
-            dist = 500.0
-            if m:
-                dist = float(m.group(1).replace(",", ".")) * (1000 if m.group(2).startswith("k") else 1)
+            if (not m or len(_DIST.findall(n)) != 1 or re.search(r"(?:-|\d\s+)\d+[.,]?\d*\s*(?:k?m|metros?)\b", n)
+                    or re.search(r"[.,]\d{3}$", m.group(1))):
+                return {"action": "ask", "steps": [], "unknown": unknown,
+                        "message": _ASK_DISTANCE}
+            dist = float(m.group(1).replace(",", ".")) * (1000 if m.group(2).startswith("k") else 1)
+            if not 0 < dist < float("inf"):
+                return {"action": "ask", "steps": [], "unknown": unknown,
+                        "message": "Indica una distancia positiva en m o km."}
             steps.append({"tool": "near_features", "args": {"layer": roles["localities"]["id"],
                                                             "near_layer": roles["rivers"]["id"],
                                                             "distance_m": int(dist) if dist.is_integer() else dist}})
@@ -129,31 +169,35 @@ def plan_tasks(text, context):
             done.append("localidades a menos de %g m de los ríos" % dist)
         elif kind == "thematic":
             thematic = True
-            done.append("mapas temáticos")
         elif kind == "save":
             save = True
-            done.append("guardar en carpetas")
 
     if missing:
-        names = ", ".join("%s [%s]" % (l["name"], l["kind"]) for l in layers) or "ninguna"
+        kinds = {gk.ROLE_HINTS[role][0] for role in missing}
+        candidates = [l for l in layers if l["kind"] in kinds]
+        names = ", ".join("«%s»" % l["name"] for l in candidates[:10]) or "ninguna"
         return {"action": "ask", "steps": [], "unknown": unknown,
                 "message": "Para este flujo necesito saber cuál es %s. Capas del proyecto: %s. Dímelo y armo el plan."
                            % (" y ".join(ROLE_LABELS[r] for r in sorted(missing)), names)}
-    if "mapas temáticos" in done:
+    if thematic:
         if results:
             args = {"layers": list(results)}
             if roles.get("basin"):
                 args["context_layer"] = roles["basin"]["id"]
             steps.append({"tool": "thematic_maps", "args": args})
+            done.append("mapas temáticos")
         else:
             unknown.append("mapas temáticos (no hay resultados cartografiables en el plan)")
-    if "organizar en grupos" in done:
+    if organize_later:
+        done.append("organizar en grupos")
         steps.append({"tool": "organize_layers", "args": {}})
-    if "guardar en carpetas" in done:
+    if save:
+        done.append("guardar en carpetas")
         steps.append({"tool": "save_products", "args": {}})
+    if unknown and steps:
+        return {"action": "ask", "steps": [], "unknown": unknown,
+                "message": "Necesito aclarar estos pasos antes de empezar. " + " / ".join(unknown)}
     if not steps:
         return None
-    message = "Plan de %d pasos: %s." % (len(steps), ", ".join(done))
-    if unknown:
-        message += " No sé hacer automáticamente: %s." % "; ".join(unknown)
+    message = "Plan de %d pasos. %s." % (len(steps), " · ".join(done))
     return {"action": "tools", "steps": steps, "message": message, "unknown": unknown}

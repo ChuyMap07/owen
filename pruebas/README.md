@@ -134,3 +134,59 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 `import_to_postgis` y `run_postgis_sql` se probaron contra PostgreSQL 16 + PostGIS 3.4 instalado en el contenedor: base `clase`, conexión de QGIS con usuario y contraseña guardados. Hay que recrearlo si se necesita.
 | `python3 pruebas/sgm_t.py` | Fuente SGM sin Internet: claves, índice, ligas, productos, LEEME y descargas. | 18/18 |
 | `python3 pruebas/sgm_ml.py` | Cartas geológicas del SGM en es/en/pt/fr; sin «geológica» sigue siendo INEGI. | 30/30 |
+
+## Owen v11 · Memoria
+
+| Prueba | Cobertura |
+|---|---|
+| `memoria_proyecto_t.py` | Aislamiento por archivo, reapertura, olvido y lectura de archivos dañados. |
+| `qgis_local/memoria_proyecto_t.py` | Proyectos reales, preferencias, datos sensibles y cambio de proyecto con chat abierto. |
+
+### Planificación y correcciones de v11
+
+- `planes_v11_t.py` comprueba aclaraciones, lista completa, validación previa y límite de reintentos.
+- `qgis_local/planes_v11_t.py` comprueba en Processing la proyección y las áreas de dos buffers de 500 m.
+
+### Reanudación de v11
+
+- `reanudar_v11_t.py` cubre los límites de reanudación, la copia de pasos y los controles de riesgo.
+- `qgis_local/reanudar_v11_t.py` simula una interrupción de lectura en el panel de QGIS y comprueba confirmación, cancelación, descarte y cambio de proyecto.
+
+### Calidad de resultados de v11
+
+- `calidad_v11_t.py` verifica los límites de la muestra, criterios según la unidad y petición explícita en cuatro idiomas.
+- `qgis_local/calidad_v11_t.py` prueba geometrías vacías e inválidas, recuento, capas homónimas, NoData y la pausa de un lote en el panel.
+
+### Mis automatizaciones de v11
+
+- `automatizaciones_v11_t.py` valida el formato, los límites y los pasos de las cuatro plantillas.
+- `qgis_local/automatizaciones_v11_t.py` comprueba la persistencia sin capas, cancelación, cambios de proyecto, nombres repetidos y ejecución en un proyecto temporal.
+
+### Serie temporal de NDVI de v11
+
+- `series_v11_t.py` prueba cronología, fechas inválidas, huecos y pendientes conocidas.
+- `qgis_local/series_v11_t.py` compara GeoTIFF escalados, NoData y una rejilla desplazada en dos bloques.
+
+### Mapa comparativo de v11
+
+- `cartografia_v11_t.py` comprueba proporción, cobertura y validación de títulos.
+- `qgis_local/cartografia_v11_t.py` renderiza un A3, compara escalas y extensiones y deshace un duplicado sin eliminar el original.
+
+### Asistente SQL de PostGIS de v11
+
+- `sql_v11_t.py` verifica tipos, identificadores y límites de las cuatro consultas.
+- `qgis_local/sql_v11_t.py` verifica la interfaz, el cambio de catálogo y los errores sin mostrar la URI. En el contenedor PostGIS de GitHub también ejecuta los cuatro tipos de consulta.
+
+### Pausas entre sesiones de v11
+
+- `sesiones_v11_t.py` comprueba la lista de pasos y parámetros permitidos.
+- `qgis_local/sesiones_v11_t.py` guarda y vuelve a abrir un .qgz, comprueba la numeración, cancela, ejecuta sólo lo pendiente y detecta un cambio en el archivo antes de confirmar.
+
+### Práctica personalizada de v11
+
+- `aprendizaje_v11_t.py` cubre los cinco temas, cuatro niveles, estado dañado y prioridades.
+- `qgis_local/aprendizaje_v11_t.py` prueba números inválidos, puntuación, reapertura y borrado.
+
+### Preparación del entrenamiento de v11
+
+- `entrenamiento_v11_t.py` compila las celdas del cuaderno y genera un piloto sin GPU. Comprueba separación, aclaraciones, cobertura, colisiones de entrada y rechazo de un directorio ocupado.

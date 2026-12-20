@@ -11,7 +11,7 @@ from ..providers.llamacpp import LlamaCppProvider
 from ..providers.ollama import DEFAULT_URL, OllamaProvider
 from ..providers.rules import RulesProvider
 from .feedback import FailureLog
-from .memory import ExampleMemory
+from .memory import ProjectMemory, project_key
 
 _PREFIX = "owen/"
 _OLD_PREFIX = "copiloto/"   # versiones anteriores (nombre interno «copiloto»)
@@ -90,8 +90,49 @@ def installer():
                      os.path.join(PLUGIN_DIR, "bundled"))
 
 
+_current_memory = None
+_memory_connected = False
+
+
+def _drop_memory():
+    global _current_memory
+    _current_memory = None
+
+
+def can_remember(value):
+    """Evita aprender rutas, correos, credenciales reconocibles y cadenas de conexión."""
+    import re
+    from .share import anonymize
+    if isinstance(value, str):
+        return not re.search(r"(?i)://|(?:^|\s)(?:authcfg|dbname|host|service)\s*=", value) and anonymize(value) == value
+    if isinstance(value, dict):
+        return (not {"code", "sql", "query", "connection", "uri"}.intersection(value)
+                and anonymize(value) == value and all(can_remember(v) for v in value.values()))
+    return not isinstance(value, (list, tuple)) or all(can_remember(v) for v in value)
+
+
 def memory():
-    return ExampleMemory(os.path.join(data_dir(), "memoria.jsonl"))
+    from qgis.core import QgsProject
+    global _current_memory, _memory_connected
+    project = QgsProject.instance()
+    if not _memory_connected:
+        project.cleared.connect(_drop_memory)
+        _memory_connected = True
+    key = project_key(project.fileName())
+    if _current_memory is None or _current_memory.key != key:
+        _current_memory = ProjectMemory(data_dir(), key, can_remember)
+        if key:
+            _current_memory.note = str(get("project_notes/" + key, "") or "")
+    return _current_memory
+
+
+def set_project_note(mem, text):
+    if mem is not memory() or not can_remember(text):
+        return False
+    mem.note = text.strip()[:350]
+    if mem.key:
+        set_("project_notes/" + mem.key, mem.note)
+    return True
 
 
 def failures():

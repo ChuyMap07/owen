@@ -1,0 +1,11 @@
+{
+  "Indica la capa y una distancia en metros o kilómetros para el área de influencia.": "Specify the layer and a buffer distance in metres or kilometres.",
+  "Revisa el SRC y los parámetros del buffer. Para medir en metros usa una capa en un SRC métrico local.": "Check the CRS and buffer parameters. Use a local metric CRS for distances in metres.",
+  "Propongo medir en metros sobre una copia en UTM. La capa original está en grados y se conserva.": "I suggest measuring in metres on a UTM copy. The original layer in degrees will be preserved.",
+  "La herramienta del paso %d no está habilitada.": "The tool for step %d is disabled.",
+  "Revisa el paso %d de %d. %s": "Check step %d of %d. %s",
+  "Usa valores numéricos finitos.": "Use finite numbers.",
+  "¿A qué distancia de los ríos busco localidades? Indica un valor en m o km.": "How far from the rivers should I look for settlements? Enter a distance in m or km.",
+  "Indica una distancia positiva en m o km.": "Enter a positive distance in m or km.",
+  "Necesito aclarar estos pasos antes de empezar. %s": "Please clarify these steps before we begin. %s"
+}

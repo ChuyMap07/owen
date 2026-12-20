@@ -1,0 +1,13 @@
+{
+  "Asistente SQL": "Assistant SQL",
+  "Contar registros": "Compter les enregistrements",
+  "Contar por categoría": "Compter par catégorie",
+  "Resumen numérico": "Résumé numérique",
+  "Revisar geometrías": "Vérifier les géométries",
+  "Campo": "Champ",
+  "La consulta puede leer toda la tabla. Se muestran hasta 25 grupos.": "La requête peut lire toute la table. Affichage limité à 25 groupes.",
+  "Ejecutar resumen": "Exécuter le résumé",
+  "No hay campos compatibles con esta operación.": "Aucun champ compatible avec cette opération.",
+  "La tabla o la consulta cambió. Abre de nuevo el asistente.": "La table ou la requête a changé. Rouvrez l’assistant.",
+  "Filas mostradas · %d": "Lignes affichées · %d"
+}

@@ -1,0 +1,15 @@
+{
+  "Mapa comparativo": "Comparison map",
+  "Dos mapas en A3 con la misma escala y el SRC del proyecto.": "Two maps on A3 at the same scale in the project CRS.",
+  "Izquierda": "Left",
+  "Derecha": "Right",
+  "Fuente": "Source",
+  "Título": "Title",
+  "Revisa que ambas capas tengan una simbología comparable.": "Check that the two layers have comparable symbology.",
+  "Revisa las extensiones de ambas capas.": "Check the extents of both layers.",
+  "Usa títulos y fuentes breves en texto simple.": "Use short plain text titles and sources.",
+  "Elige dos capas locales distintas con extensión y SRC válidos.": "Choose two different local layers with valid extents and CRS.",
+  "No se pudo crear el diseño.": "Could not create the layout.",
+  "Diseño A3 creado. Revisa textos, leyendas, colores y escala antes de exportar.": "A3 layout created. Check labels, legends, colors and scale before exporting.",
+  "Amplía la leyenda de los paneles": "Enlarge the legend for panels"
+}

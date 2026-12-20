@@ -38,7 +38,7 @@ def _arity(func):
 _IMAGE_NOTE = re.compile(r"\n?\(Descripción de la imagen adjunta, hecha por el modelo de visión:.*\)\s*$|"
                          r"\n?\[Imagen adjunta: [^\]]*\]", re.S)
 _INTERNAL = ("RESULTADOS DE HERRAMIENTAS", "ERROR DE FORMATO", "El usuario CANCELÓ", "El usuario DETUVO",
-             "PLAN RECHAZADO")
+             "PLAN RECHAZADO", "PLAN EN PAUSA")
 
 
 def shrink_context(text, room):
@@ -102,6 +102,7 @@ class Agent:
         self._iterations = 0
         self._retries = 0
         self.tool_api = 1     # 1 = herramientas de siempre; 2 = generales (core/toolset.py)
+        self.review = None    # revisión de parámetros del lote completo antes de la confirmación
         self.expand = None    # función(tool, args) -> [(tool, args)]: generales y recetas → pasos de siempre
         self.plugin_version = ""   # versión del complemento (aviso «actualiza el complemento», core/plugin_update.py)
         self.min_plugin = ""       # la versión mínima que pide el catálogo para el modelo
@@ -206,32 +207,43 @@ class Agent:
                                   "ERROR DE FORMATO: %s. Responde sólo con el objeto JSON del protocolo." % exc})
             return Decision(RETRY, str(exc))
 
-        self._retries = 0
+        problem = None
+        if self.expand is not None and resp.steps:
+            from .schema import Step
+            resp.steps = [Step(t, a) for s in resp.steps for t, a in self.expand(s.tool, s.args)]
+        if self.review and resp.steps:
+            from .plan_review import Clarification, ToolError
+            try:
+                resp.steps, notice = self.review(self.current_request(), resp.steps, self.tool_names)
+                if notice:
+                    resp.message = notice
+            except Clarification as exc:
+                resp.action, resp.steps, resp.message = "ask", [], str(exc)
+            except ToolError as exc:
+                problem = str(exc)
         shown = [s.to_dict() for s in resp.steps]
         if self.tool_api >= 2:     # un plan de las reglas con nombres viejos se guarda como lo escribiría el modelo
             from .toolset import steps_to_general
             shown = steps_to_general(shown)
         self.messages.append({"role": "assistant", "content": json.dumps(
             {"action": resp.action, "message": resp.message, "steps": shown}, ensure_ascii=False)})
-        if self.expand is not None and resp.steps:
-            from .schema import Step
-            resp.steps = [Step(t, a) for s in resp.steps for t, a in self.expand(s.tool, s.args)]
 
         if resp.action == "ask":
             return Decision(ASK, resp.message)
         if resp.action == "answer":
             return self._honest_answer(resp.message)
 
-        problem = check_steps(self.current_request(), resp.steps,
-                              getattr(self, "full_context", None) or getattr(self, "_context", None),
-                              "xx" if self.lang_text else "es")
+        if not problem:
+            problem = check_steps(self.current_request(), resp.steps,
+                                  getattr(self, "full_context", None) or getattr(self, "_context", None),
+                                  "xx" if self.lang_text else "es")
         if problem:
             self._retries += 1
             if self._retries > self.max_retries:
-                return Decision(ERROR, "No pude armar un plan correcto para esta petición. "
-                                       "Intenta decirla de otra forma o en pasos más cortos.")
+                return Decision(ERROR, "No pude armar un plan correcto para esta petición. " + problem)
             self.messages.append({"role": "user", "content": "PLAN RECHAZADO: %s" % problem})
             return Decision(RETRY, problem)
+        self._retries = 0
         self._iterations += 1
         if self._iterations > self.max_iterations:
             return Decision(ERROR, "Se alcanzó el máximo de %d pasos en este turno sin terminar. "
@@ -317,6 +329,11 @@ class Agent:
         self.messages.append({"role": "user", "content":
                               "El usuario DETUVO el plan: se completaron %d de %d paso(s); "
                               "no continúes salvo que lo pida." % (done, total)})
+
+    def record_paused(self, done, total):
+        self.messages.append({"role": "user", "content":
+                              "PLAN EN PAUSA. Se ejecutaron %d de %d pasos. Revisa los resultados. "
+                              "No repitas ni continúes el plan por tu cuenta." % (done, total)})
 
     def record_cancelled(self):
         self.messages.append({"role": "user", "content":
