@@ -190,3 +190,8 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 ### Preparación del entrenamiento de v11
 
 - `entrenamiento_v11_t.py` compila las celdas del cuaderno y genera un piloto sin GPU. Comprueba separación, aclaraciones, cobertura, colisiones de entrada y rechazo de un directorio ocupado.
+
+### Comparación de versiones de v12
+
+- `versiones_v12_t.py` verifica las seis categorías, límites, preguntas y recuentos en cuatro idiomas.
+- `qgis_local/versiones_v12_t.py` compara puntos y tablas en memoria, con filtros, nulos y SRC distintos.

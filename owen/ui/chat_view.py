@@ -66,6 +66,7 @@ STEP_LABELS = {
     "search_help": tr("Buscar en la ayuda"), "preview_sql": tr("Probar la consulta SQL"),
     "create_virtual_layer": tr("Crear capa virtual"), "analyze_project": tr("Revisar el proyecto"),
     "comparison_layout": tr("Mapa comparativo"),
+    "compare_versions": tr("Comparar versiones"),
     "ndvi_trend": tr("Tendencia de NDVI"),
     "verify_result": tr("Comprobar resultado"),
     "check_data_quality": tr("Revisar la calidad de los datos"), "fix_topology": tr("Corregir topología"), "delineate_watersheds": tr("Delimitar cuencas"), "edit_fields": tr("Cambiar campos"),

@@ -26,6 +26,7 @@ LEVELS = {
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),
+        ("versiones", "version_rules:version_intent", "altas y bajas de inventarios por clave"),
         ("diagnostico", "join_review_rules:join_review_intent", "Diagnóstico de proyecto y uniones"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),

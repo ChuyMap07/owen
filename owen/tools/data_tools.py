@@ -149,8 +149,9 @@ def _default_folder():
 
 
 def register(qtools):  # noqa: C901 - una función por herramienta
-    from . import join_review_tools
+    from . import join_review_tools, version_tools
     join_review_tools.register(qtools)
+    version_tools.register(qtools)
     reg = qtools.registry
     project = QgsProject.instance
     target = [

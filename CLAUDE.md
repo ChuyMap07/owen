@@ -433,6 +433,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **2.44.0, vista previa del segundo lote**. Parte de #78 e integra #79 a #86. Revisa los [ejemplos y límites](docs/SEGUNDO_LOTE.md) y la preparación de v9 en `training/README.md`. Siguen pendientes las pruebas en un dispositivo de campo y el entrenamiento en Colab con el adaptador privado.
   Revisión del hilo de Chuy (19-dic): 1217 frases dan lo mismo que 2.43.0 salvo 8 cambios buscados; QGIS 4.4 local 24/24; Copernicus DEM y WorldCover reales (Reynosa) en 1.4 s. Arreglos: `global_raster_tools._out` guarda en `<descargas>/Mundo_Raster/<fuente>` (antes en temporal si no había carpeta de resultados); «áreas protegidas de <otro país>» va a WDPA (`open_feature_rules`, choque aceptado datos_abiertos > conabio) y sin capa WDPA explica cómo bajarla.
 
+- **v12, revisión aislada sobre #114**. `core/version_diff.py`, `tools/version_tools.py` y `providers/version_rules.py` comparan dos cortes locales por clave, atributo y geometría. Sólo se devuelven recuentos al chat. Ver `docs/V12.md`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
