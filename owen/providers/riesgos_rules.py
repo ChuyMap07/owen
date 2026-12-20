@@ -4,8 +4,16 @@ import re
 from .course_rules import _ask, _plan, _layers, _named
 from ..core import riesgos_mx as data
 
-_PATTERNS = {"ciclones": r"ciclon(?:es)?|huracan(?:es)?", "frio": r"frio|bajas temperaturas",
+_PATTERNS = {"ciclones": r"ciclon(?:es)?|huracan(?:es)?", "frio": r"frio|bajas temperaturas|heladas?",
              "nevadas": r"nevadas?", "granizo": r"graniz(?:o|adas?)", "sequia": r"sequias?"}
+_ALL = "|".join(_PATTERNS.values())
+
+
+def _state_only(name):
+    """«en Tamaulipas» nombra el estado; «en Reynosa» un municipio."""
+    from ..core import marco
+    plain = marco.plain(name)
+    return any(plain in syn for _k, _n, _s, syn in marco.STATES)
 
 
 def place(text):
@@ -16,14 +24,15 @@ def place(text):
     parts = [p.strip() for p in name.split(",")]
     if len(parts) == 2 and all(parts):
         return {"municipality": parts[0], "state": parts[1]}
-    if prefix == "estado de ":
+    if prefix == "estado de " or (not prefix and _state_only(name)):
         return {"state": name}
     return {"municipality": name}
 
 
 def riesgos_intent(text, n, context=None):
     atlas = re.search(r"\batlas (?:municipal )?de riesgos(?: municipal)?\b", n)
-    flood = re.search(r"\b(?:descarga|baja|trae)\w* (?:las? )?(?:zonas? de inundacion|indice de inundabilidad)\b", n)
+    flood = re.search(r"\b(?:descarga|baja|trae)\w* (?:(?:el|las?|los) )?(?:zonas? de inundacion|"
+                      r"(?:indice (?:anri )?de )?inundabilidad(?: anri)?)\b", n)
     if atlas or flood:
         parts = n[(atlas or flood).end():].split(" con ", 1)
         target = place(parts[0])
@@ -50,11 +59,17 @@ def riesgos_intent(text, n, context=None):
                      [{"tool": "run_recipe", "args": {"name": "atlas_riesgos", "text": name}}])
     trigger = re.search(r"\b(?:cenapred|rmgir|atlas nacional de riesgos)\b", n)
     if not trigger:
-        return None
+        # «peligro por ciclones en Tamaulipas»: sólo con uno de los cinco temas y un lugar.
+        trigger = re.search(r"\b(?:(?:mapa|indice|indicador(?:es)?) de )?(?:peligro|riesgo)s? (?:de|por) "
+                            r"(?:(?:los|las|el|la) )?(?:" + _ALL + r")\b", n)
+        if not trigger or not re.search(r"\b(?:en|de|del) (?!(?:los |las |el |la )?(?:" + _ALL + r")\b)\w", n[trigger.end():]):
+            return None
     if re.search(r"\b(?:inundaci\w*|inundable\w*|desliz\w*|sism\w*|tsunami\w*|incendio\w*|volcan\w*)\b", n):
         return _ask("Tengo indicadores municipales de ciclones, frío, nevadas, granizo y sequía. ¿Cuál necesitas?")
     layers = _named(n, _layers(context, "polygon"))
-    args = place(n[trigger.end():])
+    # Sin los temas, «de granizo del estado de Puebla» deja sólo el lugar.
+    rest = re.sub(r"\b(?:(?:de|por|y|e|con) )?(?:(?:los|las|el|la) )?(?:" + _ALL + r")\b", " ", n[trigger.end():])
+    args = place(re.sub(r"\s+", " ", rest))
     if len(layers) > 1:
         return _ask("¿Qué capa de polígonos uso como área?")
     if layers and not re.search(r"\b(?:municipio |estado de )", n):

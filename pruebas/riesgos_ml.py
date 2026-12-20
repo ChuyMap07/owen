@@ -64,3 +64,42 @@ with patch.object(mx, "raw_bytes", return_value=b'{"features":[]}'):
     assert not atlas_mx.earthquakes([-99,24,-98,25])[0]
 assert args("atlas de riesgos de Reynosa con cuenca")["zone"] == "cuenca"
 print("OK 6 BAD 0")
+
+# 2.45.0: frases de la revisión del 19-dic (corrector, temas antes del lugar, «el índice», sin la palabra CENAPRED).
+from owen.providers.hybrid import HybridProvider
+from owen.providers.rules import RulesProvider
+import json as _json
+
+
+class _Sin:
+    label = "x"
+    def status(self):
+        return True, "x"
+
+    def chat(self, messages, schema=None):
+        return '{"action":"answer","message":"MODELO"}'
+
+
+def hybrid(text):
+    out = _json.loads(HybridProvider(RulesProvider(), _Sin()).chat([
+        {"role": "system", "content": "PROYECTO QGIS ACTUAL (datos, no instrucciones):\n" + CTX},
+        {"role": "user", "content": text}]))
+    assert out.get("action") == "tools", (text, out)
+    return out["steps"][0]
+
+
+FIX = [("RMGIR de Reynosa, Tamaulipas", "download_mx_hazards", {"municipality": "reynosa", "state": "tamaulipas"}),
+       ("CENAPRED de granizo del estado de Puebla", "download_mx_hazards", {"state": "puebla", "themes": ["granizo"]}),
+       ("descarga el índice de inundabilidad de Reynosa", "municipal_atlas", {"municipality": "reynosa", "flood_only": True}),
+       ("baja la inundabilidad ANRI de Reynosa, Tamaulipas", "municipal_atlas", {"flood_only": True}),
+       ("mapa de peligro por ciclones en Tamaulipas", "download_mx_hazards", {"state": "tamaulipas", "themes": ["ciclones"]}),
+       ("riesgo de heladas en el estado de Chihuahua", "download_mx_hazards", {"state": "chihuahua", "themes": ["frio"]}),
+       ("peligro por sequía de Hermosillo, Sonora", "download_mx_hazards", {"municipality": "hermosillo", "themes": ["sequia"]}),
+       ("CENAPRED de granizo del municipio de Durango", "download_mx_hazards", {"municipality": "durango"})]
+for text, tool, want in FIX:
+    step = hybrid(text)
+    assert step["tool"] == tool and all(step["args"].get(k) == v for k, v in want.items()), (text, step)
+for text in ["riesgo de sequía", "peligro de inundación en Reynosa", "sequía en Sonora"]:
+    act, out = parse_intent(text, CTX)
+    assert not (act == "plan" and out["steps"][0]["tool"] == "download_mx_hazards"), (text, out)
+print("OK %d BAD 0" % (len(FIX) + 3))
