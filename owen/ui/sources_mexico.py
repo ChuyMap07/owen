@@ -91,6 +91,8 @@ def states_list(text):
 class MexicoPages:
     """Arma las páginas y sus acciones dentro de SourcesDialog (usa su qtools, _open, _busy y CARD_QSS)."""
 
+    ABOUT = ABOUT
+
     def __init__(self, dialog, card_qss, muted, head, fit_summary, md_html):
         self.d = dialog
         self.card_qss = card_qss
@@ -121,20 +123,27 @@ class MexicoPages:
         cl = QVBoxLayout(card)
         cl.setContentsMargins(16, 14, 16, 14)
         cl.setSpacing(8)
-        about = QLabel(tr(ABOUT[key]))
+        about = QLabel(tr(self.ABOUT[key]))
         about.setWordWrap(True)
         about.setStyleSheet("color: %s;" % self.muted)
         cl.addWidget(about)
         getattr(self, "_fields_" + key)(cl, w)
+        if spec.get("examples"):
+            ex = QLabel("<i>%s</i> %s" % (html.escape(tr("También desde el chat:")), " · ".join(
+                "«%s»" % html.escape(tr(e)) for e in spec["examples"])))
+            ex.setWordWrap(True)
+            ex.setStyleSheet("color: %s; font-size: 11px;" % self.muted)
+            cl.addWidget(ex)
         row = QHBoxLayout()
         w["btn"] = QPushButton(tr("Descargar"))
         w["btn"].setObjectName("owenPrimary")
         w["btn"].clicked.connect(lambda _=False, k=key: self.download(k))
         row.addWidget(w["btn"])
-        b_list = QPushButton(tr("Ver lo descargado"))
-        _theme.set_class(b_list, "secondary")
-        b_list.clicked.connect(lambda _=False, s=spec: self.show_list(s))
-        row.addWidget(b_list)
+        if spec.get("list"):
+            b_list = QPushButton(tr("Ver lo descargado"))
+            _theme.set_class(b_list, "secondary")
+            b_list.clicked.connect(lambda _=False, s=spec: self.show_list(s))
+            row.addWidget(b_list)
         b_dir = QPushButton(tr("Abrir la carpeta"))
         _theme.set_class(b_dir, "secondary")
         b_dir.clicked.connect(lambda _=False, s=spec: self.open_folder(s))
@@ -414,5 +423,6 @@ class MexicoPages:
         if not root:
             self.w[spec["key"]]["status"].setText(tr("Todavía no eliges la carpeta de descargas."))
             return
-        folder = os.path.join(root, spec["folder"])
-        self.d._open(folder if os.path.isdir(folder) else root)
+        names = spec["folder"] if isinstance(spec["folder"], (list, tuple)) else [spec["folder"]]
+        folders = [os.path.join(root, n) for n in names if os.path.isdir(os.path.join(root, n))]
+        self.d._open(folders[0] if folders else root)

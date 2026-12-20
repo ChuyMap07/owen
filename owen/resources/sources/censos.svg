@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48">
+  <!-- Icono propio de Owen para «Censos de otros países»: tres personas -->
+  <g fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round">
+    <circle cx="24" cy="15" r="5.5"/>
+    <path d="M14 38c0-7 4.5-11.5 10-11.5S34 31 34 38"/>
+    <circle cx="10" cy="20" r="4"/>
+    <path d="M3 37c0-5 3-8 7-8"/>
+    <circle cx="38" cy="20" r="4"/>
+    <path d="M45 37c0-5-3-8-7-8"/>
+  </g>
+  <text x="52" y="31" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#4c1d95">CENSOS</text>
+</svg>

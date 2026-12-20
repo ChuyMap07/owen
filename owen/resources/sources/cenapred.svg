@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48">
+  <!-- Icono propio de Owen para «Peligros de México» (no es el logo del CENAPRED): triángulo de aviso -->
+  <g fill="none" stroke="#b45309" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 7 L42 39 H6 Z"/>
+    <path d="M24 18v10"/>
+  </g>
+  <circle cx="24" cy="33.5" r="1.9" fill="#b45309"/>
+  <text x="48" y="31" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#78350f">RIESGOS</text>
+</svg>
