@@ -22,6 +22,9 @@ def supported(layer):
     if _local(layer):
         return True
     path = layer.source().split("|", 1)[0]
+    if layer.providerType() == "ogr" and path.lower().endswith(".gdb"):
+        from ..core.local_gdb import local_folder
+        return local_folder(path)
     return (layer.providerType() == "ogr" and path.lower().endswith((".csv", ".xlsx", ".xls", ".ods", ".dbf"))
             and not path.lower().startswith(("/vsi", "//", "\\\\")) and "://" not in path and os.path.isfile(path))
 

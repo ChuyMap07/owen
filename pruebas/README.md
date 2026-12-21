@@ -197,3 +197,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `qgis_local/versiones_v12_t.py` compara puntos y tablas en memoria, con filtros, nulos y SRC distintos.
 - `qgis_local/cambios_v12_t.py` prueba el panel, el filtrado, la confirmación, la revalidación, el mapa y deshacer.
 - `entrenamiento_v12_t.py` comprueba el cuaderno, seis familias, el orden de las entradas y 14 preguntas reservadas.
+- `geodatabase_v12_t.py` comprueba rutas. `qgis_local/geodatabase_v12_t.py` verifica lectura, comparación y copia si el GDAL de prueba puede crear geodatabases.

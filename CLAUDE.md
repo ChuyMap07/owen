@@ -439,6 +439,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, preparación incremental**. `training/preparar_v12.py` y `training/owen_v12_colab.ipynb` añaden seis familias, reutilizan el repaso integrado de v11 y reservan 14 casos. El ajuste real queda pendiente del LoRA de v11.
 
+- **v12, geodatabases de archivos**. `core/local_gdb.py` y `ui/data_hub.py` enumeran capas locales con OpenFileGDB y las abren en modo de lectura para comparar versiones o crear copias en GeoPackage.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
