@@ -1,4 +1,4 @@
-"""Añade comparaciones de inventarios y conserva el repaso y los exámenes anteriores."""
+"""Inventarios, búsquedas por zona y complementos con repaso de las versiones anteriores."""
 import argparse
 from collections import Counter
 import json
@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 import preparar_v11 as v11
 
 HERE = Path(__file__).resolve().parent
-TOPICS = ("recuento", "orden", "mapa", "tabla", "clave", "atributo", "medicion", "lineas", "umbral")
+TOPICS = ("recuento", "orden", "mapa", "tabla", "clave", "atributo", "medicion", "lineas", "umbral",
+          "eventos", "estaciones", "zona", "catalogo", "opcion", "ambiguedad")
 EXAM = {"examen12_"+t for t in TOPICS} | {"examen11_"+t for t in v11.TOPICS}
 
 
@@ -58,6 +59,34 @@ def examples(split, i, rng):
          "Propongo líneas temporales.", [v11.step("map_point_shifts", **args)]),
         ("umbral", f'Calcula los desplazamientos entre "{a}" y "{b}" por {key}',
          "¿Qué umbral en metros uso para los desplazamientos?", [])]
+    region = f"Reserva {place} {i}"
+    lid = "res"+str(i)
+    days = rng.choice([1, 3, 5, 7, 10, 15, 30, 60, 90])
+    event, category = rng.choice([("incendios", "wildfires"), ("tormentas", "severeStorms"),
+                                  ("volcanes", "volcanoes"), ("inundaciones", "floods")])
+    ctx = f"SRC del mapa: EPSG:4326\nCapas:\n- {region} [id={lid}] vector/Polygon, campos: zona:String"
+    yield ctx, [
+        ("eventos", f"Busca {event} de NASA EONET en {region} durante los últimos {days} días.",
+         "Propongo enviar los límites a EONET y recortar en QGIS.",
+         [v11.step("search_zone", source="eonet", area=lid, topic=category, days=days)]),
+        ("estaciones", rng.choice(["Consulta METAR en la vista actual.", "Busca estaciones NOAA en el mapa visible.",
+                                   "Muestra informes METAR de la extensión actual.", "Trae METAR del mapa visible."]),
+         "Propongo buscar informes recientes dentro de la vista.",
+         [v11.step("search_zone", source="metar", area="canvas")]),
+        ("zona", f"Busca {event} de NASA EONET de los últimos {days} días.",
+         "¿Uso la vista actual o una capa de polígonos?", [])]
+    plugin = f"{rng.choice(['Control', 'Levantamiento', 'Estudio'])} {place} {i}"
+    option = f"campo{i}:" + rng.choice(["metros", "perfiles", "curvas", "pendientes"])
+    ctx = f"SRC del mapa: EPSG:32614\nCapas:\n- Muestra {i} [id=pt{i}] vector/Point, campos: id:Integer"
+    yield ctx, [
+        ("catalogo", f"¿Qué puede hacer el complemento {plugin}?",
+         "Consultaré las opciones que QGIS reconoce en esta instalación.",
+         [v11.step("list_plugins", plugin=plugin)]),
+        ("opcion", f"Abre el plugin {plugin}: {option}",
+         "Comprobaré el identificador y propondré abrir el formulario para revisarlo.",
+         [v11.step("open_plugin_tool", plugin=plugin, option=option)]),
+        ("ambiguedad", f"Usa el plugin {plugin}. Tiene dos acciones llamadas Calcular. Ejecuta una.",
+         "¿Cuál es la ruta completa o el identificador de la opción que quieres?", [])]
 
 
 def reserved():
@@ -88,6 +117,22 @@ def reserved():
          "Preparo líneas en memoria.", [v11.step("map_point_shifts", threshold_m=8, **args)]),
         ("umbral", "Analiza los desplazamientos de Mojones A a Mojones B por placa. Falta definir la tolerancia.",
          "¿A partir de qué distancia en metros quieres contar desplazamientos?", [])]
+    yield "Capas:\n- Cuenca Alta [id=rio] vector/Polygon, campos: nombre:String", [
+        ("eventos", "Busca inundaciones de EONET dentro de Cuenca Alta de los últimos 12 días.",
+         "Propongo recortar los reportes en la cuenca.",
+         [v11.step("search_zone", source="eonet", area="rio", topic="floods", days=12)]),
+        ("estaciones", "Necesito los informes METAR de la extensión actual.",
+         "Propongo consultar las estaciones de la vista.", [v11.step("search_zone", source="metar", area="canvas")]),
+        ("zona", "Busca los eventos de EONET de los últimos dos días. Aún no te indiqué el lugar.",
+         "¿Qué área debo consultar?", [])]
+    yield "Capas:\n- Red vial [id=red] vector/LineString, campos: calle:String", [
+        ("catalogo", "Describe el plugin Caminos rurales usando lo que hay instalado.",
+         "Compruebo qué opciones están disponibles.", [v11.step("list_plugins", plugin="Caminos rurales")]),
+        ("opcion", "Usa el complemento Senderos para rutas:perfil",
+         "Propongo abrir el formulario para revisar las entradas.",
+         [v11.step("open_plugin_tool", plugin="Senderos", option="rutas:perfil")]),
+        ("ambiguedad", "El plugin Caminos tiene dos opciones Trazar con distinta ruta. Abre una de ellas.",
+         "¿Qué ruta exacta quieres que abra?", [])]
 
 
 def interleave(new, old):
@@ -117,7 +162,7 @@ def build(out, conversations=5000, seed=2029):
                    if not r["meta"]["template"].startswith("examen11_")]
             fresh = []
             for j in range(max(3, conversations//(100, 800, 500)[split])):
-                i = 400000+split*10000+3*j
+                i = 400000+split*10000+5*j
                 for k, case in enumerate(examples(split, i, rng)):
                     fresh.extend(v11.new_rows(g, case, rng, i+k, "v12_"))
             rng.shuffle(fresh)

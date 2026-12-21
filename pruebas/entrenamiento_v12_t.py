@@ -29,8 +29,21 @@ with TemporaryDirectory() as tmp:
             if key.startswith(("v12_", "examen12_")):
                 steps = json.loads(row["messages"][-1]["content"])["steps"]
                 kind = key.split("_", 1)[1]
-                if kind in ("clave", "atributo", "umbral"):
+                if kind in ("clave", "atributo", "umbral", "zona", "ambiguedad"):
                     assert not steps
+                elif kind in ("eventos", "estaciones"):
+                    assert len(steps) == 1 and steps[0]["tool"] == "search_zone"
+                    args = steps[0]["args"]
+                    if kind == "eventos":
+                        assert args["source"] == "eonet" and 1 <= args["days"] <= 90
+                        assert "[id="+args["area"]+"]" in str(row["messages"][:-1])
+                    else:
+                        assert args == {"source": "metar", "area": "canvas"}
+                elif kind in ("catalogo", "opcion"):
+                    assert len(steps) == 1
+                    assert steps[0]["tool"] == ("list_plugins" if kind == "catalogo" else "open_plugin_tool")
+                    args = steps[0]["args"]
+                    assert all(v in row["messages"][-2]["content"] for v in args.values())
                 else:
                     assert len(steps) == 1
                     expected = dict(mapa="map_version_changes", medicion="measure_point_shifts",
@@ -42,11 +55,11 @@ with TemporaryDirectory() as tmp:
     test = target/"test.jsonl"
     exam = gen.v11.load(target/"reserva.jsonl")
     rows = gen.v11.load(test)
-    assert len(exam) == 17 and rows[:17] == exam
+    assert len(exam) == 23 and rows[:len(exam)] == exam
     random.Random(12).shuffle(rows)
     gen.v11.write(test, rows)
     gen.verify(target)
-    assert gen.v11.load(test)[:17] == exam
+    assert gen.v11.load(test)[:len(exam)] == exam
     try:
         gen.build(target, 30)
         raise AssertionError

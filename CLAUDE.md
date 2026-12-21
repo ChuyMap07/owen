@@ -447,6 +447,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, complementos de QGIS**. `tools/plugin_catalog.py` inventaría complementos de Python y asocia acciones y proveedores activos. `ui/plugins_dialog.py` permite filtrar y abrir herramientas. Ver `docs/V12_COMPLEMENTOS.md`.
 
+- **v12, entrenamiento por zona y complementos**. El generador y el cuaderno de Colab incluyen quince familias y 23 casos reservados, con aclaraciones ante zonas ausentes y acciones ambiguas. La generación usa casos sintéticos, sin leer el perfil de QGIS.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
