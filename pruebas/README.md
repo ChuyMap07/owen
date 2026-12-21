@@ -201,3 +201,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `geodatabase_v12_t.py` comprueba rutas. `qgis_local/geodatabase_v12_t.py` verifica lectura, comparación y copia si el GDAL de prueba puede crear geodatabases.
 - `zonas_v12_t.py` valida contratos, coordenadas, fechas y chat. `qgis_local/zonas_v12_t.py` prueba selección, reproyección y guardado sin repetir la consulta.
 - `complementos_v12_t.py` y `qgis_local/complementos_v12_t.py` cubren chat, ambigüedad, cambios de estado, menús, confirmación y un algoritmo registrado durante la sesión.
+- `sitios_v13_t.py` y `qgis_local/sitios_v13_t.py` verifican clasificación, empates, exclusiones, reproyección, preferencias por proyecto, revisión y deshacer.

@@ -449,6 +449,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, entrenamiento por zona y complementos**. El generador y el cuaderno de Colab incluyen quince familias y 23 casos reservados, con aclaraciones ante zonas ausentes y acciones ambiguas. La generación usa casos sintéticos, sin leer el perfil de QGIS.
 
+- **v13, primer análisis guiado**. `tools/site_tools.py` clasifica sitios con demanda, servicios, vías y exclusiones. `ui/site_dialog.py` recuerda los pesos por proyecto si se solicita y vuelve a verificar las fuentes. Ver `docs/V13.md`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

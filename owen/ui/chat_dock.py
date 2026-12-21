@@ -427,6 +427,12 @@ class ChatDock(QDockWidget):
                                        icons.new_chat_icon(ink, 20, hot)))
         hl.addWidget(self._icon_button("", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink, 20, hot)))
         if self.layout_target is None:
+            self.agent_menu = QMenu(self)
+            self.agent_menu.addAction(tr("Priorizar sitios"), self.open_sites)
+            agent_btn = self._icon_button("", tr("Agente de proyecto"), self.open_agent_menu,
+                                          icons.flow_icon(ink, 20, hot))
+            hl.addWidget(agent_btn)
+            self.agent_btn = agent_btn
             hl.addWidget(self._icon_button("", tr("Explorar complementos"), self.open_plugins,
                                            icons.extensions_icon(ink, 20, hot)))
         menu_btn = self._icon_button("", tr("Configuración"), lambda: self.open_settings(),
@@ -1666,6 +1672,14 @@ class ChatDock(QDockWidget):
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
+
+    def open_agent_menu(self):
+        self.agent_menu.popup(self.agent_btn.mapToGlobal(self.agent_btn.rect().bottomLeft()))
+
+    def open_sites(self):
+        if not self.busy:
+            from .site_dialog import SiteDialog
+            SiteDialog(self.tools, self).exec()
 
     def open_plugins(self):
         from .plugins_dialog import PluginsDialog

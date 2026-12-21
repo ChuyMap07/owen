@@ -74,6 +74,8 @@ class QgisTools:
         self.project.cleared.connect(self._clear_project)
         self.registry = ToolRegistry()
         self._register()
+        from . import site_tools
+        site_tools.register(self)
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,
