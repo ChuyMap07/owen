@@ -1,0 +1,116 @@
+"""Protocolo de una sesión privada. Los textos libres nunca se ejecutan aquí."""
+from collections import deque
+from dataclasses import dataclass
+import hmac
+import re
+import secrets
+import time
+import unicodedata
+
+PAIR_SECONDS = 300
+ORDER_SECONDS = 900
+MAX_ORDERS = 10
+
+
+@dataclass(frozen=True)
+class Order:
+    number: int
+    text: str
+    expires: float
+
+
+def private_text(message, now, start):
+    """Sólo órdenes directas, recientes y de una línea, sin reenvíos ni autores delegados."""
+    if not isinstance(message, dict):
+        return None
+    sender, chat = message.get("from"), message.get("chat")
+    if not isinstance(sender, dict) or not isinstance(chat, dict):
+        return None
+    uid, date, text = sender.get("id"), message.get("date"), message.get("text")
+    if (type(uid) is not int or uid <= 0 or sender.get("is_bot") is not False or chat.get("id") != uid
+            or chat.get("type") != "private" or type(date) is not int or not max(start, now-120) <= date <= now+30
+            or not isinstance(text, str) or len(text) > 800 or not text.strip()
+            or any(k in message for k in ("sender_chat", "forward_origin", "forward_date", "via_bot",
+                                          "business_connection_id", "is_automatic_forward"))
+            or any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") for c in text)):
+        return None
+    return uid, text.strip()
+
+
+class Session:
+    def __init__(self, clock=time.time):
+        self.clock = clock
+        self.start = int(clock())
+        self.code = secrets.token_hex(6)
+        self.candidate = self.owner = None
+        self.last = -1
+        self.orders = deque()
+        self.closed = False
+        self.shared = False
+
+    def expire(self):
+        now = self.clock()
+        if self.owner is None and now >= self.start+PAIR_SECONDS:
+            self.close()
+        while self.orders and self.orders[0].expires <= now:
+            self.orders.popleft()
+
+    def close(self):
+        self.code = ""
+        self.candidate = self.owner = None
+        self.shared = False
+        self.orders.clear()
+        self.closed = True
+
+    def approve(self, share_counts=False):
+        self.expire()
+        if self.closed or not self.candidate:
+            return False
+        self.shared = bool(share_counts)
+        self.owner, self.candidate = self.candidate, None
+        self.code = ""
+        return True
+
+    def receive(self, update):
+        self.expire()
+        number = update.get("update_id") if isinstance(update, dict) else None
+        if self.closed or type(number) is not int or number <= self.last:
+            return None
+        self.last = number
+        parsed = private_text(update.get("message"), int(self.clock()), self.start)
+        if not parsed:
+            return None
+        uid, text = parsed
+        if self.owner is None:
+            if self.candidate is None and hmac.compare_digest(text.encode(), ("/vincular "+self.code).encode()):
+                self.candidate = uid
+                self.code = ""
+                return "pair"
+            return None
+        if uid != self.owner:
+            return None
+        command = text.casefold()
+        if command in ("/ayuda", "/start", "ayuda"):
+            return "help"
+        if command in ("/estado", "estado"):
+            return "status"
+        if command in ("/capas", "/seleccion"):
+            return command[1:] if self.shared else "private"
+        if command.startswith("/distancia "):
+            return "distance"
+        if command == "/cancelar":
+            self.orders.clear()
+            return "clear"
+        if command == "/desconectar":
+            self.close()
+            return "stop"
+        if text.startswith("/"):
+            if not command.startswith("/owen "):
+                return "help"
+            text = text[6:].strip()
+        if not text or re.search(r"\b[0-9]{5,}:[a-zA-Z0-9_-]{20,}", text):
+            return "invalid"
+        if len(self.orders) >= MAX_ORDERS:
+            return "full"
+        self.orders.append(Order(number, text, self.clock()+ORDER_SECONDS))
+        return "queued"

@@ -56,6 +56,7 @@ class _Surface:
 
     def remove(self):
         if self.dock is not None:
+            self.dock.disconnect_mobile()
             try:
                 self.remove_dock(self.dock)
             except Exception:  # noqa: BLE001 - la ventana puede estar cerrándose

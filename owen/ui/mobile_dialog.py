@@ -1,0 +1,298 @@
+"""Buzón privado opcional. El hilo de red nunca recibe referencias al mapa ni al agente."""
+import queue
+
+from qgis.PyQt.QtCore import QTimer, Qt
+from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QLineEdit, QListWidget, QMessageBox, QPushButton,
+                                 QVBoxLayout, QWidget)
+from ..core import mobile, telegram_bot
+from ..core.i18n import tr
+from . import theme
+from .data_hub import _row, _text
+
+HELP = ("Usa /estado, /capas, /seleccion o /distancia lat1 lon1 lat2 lon2. Escribe una orden para revisión "
+        "en QGIS. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
+ERRORS = {"invalid": "Telegram rechazó el token. Revísalo en BotFather.",
+          "conflict": "Otro servicio utiliza este bot. Crea uno exclusivo para Owen.",
+          "network": "Se perdió la conexión. Comprueba Internet y vuelve a vincular."}
+
+
+def distance(text):
+    from qgis.core import QgsCoordinateReferenceSystem, QgsDistanceArea, QgsPointXY, QgsProject
+    try:
+        a, b, c, d = map(float, text.split()[1:])
+        if not (-90 <= a <= 90 and -90 <= c <= 90 and -180 <= b <= 180 and -180 <= d <= 180):
+            raise ValueError
+        measure = QgsDistanceArea()
+        measure.setSourceCrs(QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance().transformContext())
+        if not measure.setEllipsoid("WGS84"):
+            raise ValueError
+        meters = measure.measureLine(QgsPointXY(b, a), QgsPointXY(d, c))
+        return tr("Distancia geodésica WGS84 · %.2f m") % meters
+    except (ValueError, RuntimeError, OverflowError):
+        return tr("Usa grados decimales. Ejemplo /distancia 19 -99 20 -99")
+
+
+class MobileDialog(QDialog):
+    def __init__(self, dock):
+        super().__init__(dock)
+        self.dock, self.session, self.poller = dock, None, None
+        self.bot = self.problem = ""
+        self.setProperty("owenPrivate", True)
+        self.setObjectName("OwenMobile")
+        self.setWindowTitle(tr("Owen · Telegram"))
+        self.resize(620, 465)
+        self.setStyleSheet(theme.dialog_qss(theme.tokens(), self.objectName()) + """
+            QListWidget { background: %(bg_field)s; color: %(text_primary)s; border: 1px solid %(border_subtle)s; }
+            QListWidget::item {padding: 7px;}
+            QListWidget::item:selected { background: %(accent_soft)s; color: %(accent_text)s; }
+        """ % theme.tokens())
+        v = QVBoxLayout(self)
+        v.setContentsMargins(19, 16, 19, 18)
+        v.setSpacing(10)
+        heading = _text("Conectar Telegram")
+        heading.setStyleSheet("font-size: 19px; font-weight: bold")
+        v.addWidget(heading)
+        self.setup = QWidget()
+        form = QVBoxLayout(self.setup)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.addWidget(_text("1. En Telegram abre @BotFather y usa /newbot. Crea un bot exclusivo para Owen."))
+        form.addWidget(_text("2. Pega aquí el token de ese bot. Sólo se usa en memoria durante la sesión."))
+        self.token = QLineEdit()
+        self.token.setEchoMode(getattr(QLineEdit, "EchoMode", QLineEdit).Password)
+        self.token.setPlaceholderText(tr("Token de BotFather"))
+        self.connect_btn = theme.set_class(QPushButton(tr("Conectar")), "primary")
+        self.connect_btn.clicked.connect(self.connect_bot)
+        form.addLayout(_row(self.token, self.connect_btn))
+        v.addWidget(self.setup)
+        self.status = _text("")
+        self.status.setTextInteractionFlags(getattr(Qt, "TextInteractionFlag", Qt).TextSelectableByMouse)
+        v.addWidget(self.status)
+        self.counts = QCheckBox(tr("Permitir recuentos de capas y selección sin nombres ni atributos"))
+        v.addWidget(self.counts)
+        self.approve = theme.set_class(QPushButton(tr("Autorizar este chat privado")), "primary")
+        self.approve.clicked.connect(self.pair)
+        v.addWidget(self.approve)
+        v.addWidget(_text("Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
+                          "a tu chat vinculado. Las órdenes libres requieren revisión aquí."))
+        self.inbox = QListWidget()
+        self.inbox.setWordWrap(True)
+        self.inbox.setTextElideMode(getattr(Qt, "TextElideMode", Qt).ElideNone)
+        self.inbox.currentRowChanged.connect(self.selection)
+        v.addWidget(self.inbox, 1)
+        self.detail = _text("")
+        v.addWidget(self.detail)
+        self.forward = theme.set_class(QPushButton(tr("Enviar a Owen para procesar")), "primary")
+        self.drop = QPushButton(tr("Descartar orden"))
+        self.forward.clicked.connect(lambda: self.take(True))
+        self.drop.clicked.connect(lambda: self.take(False))
+        v.addLayout(_row(self.drop, self.forward))
+        self.background = QPushButton(tr("Mantener conectado en segundo plano"))
+        self.background.clicked.connect(self.hide)
+        self.end = QPushButton(tr("Desconectar"))
+        self.end.clicked.connect(self.disconnect_bot)
+        v.addLayout(_row(self.background, self.end))
+        for btn in self.findChildren(QPushButton):
+            btn.setAutoDefault(False)
+        self.timer = QTimer(self)
+        self.timer.setInterval(300)
+        self.timer.timeout.connect(self.tick)
+        dock.tools.project.fileNameChanged.connect(self.disconnect_bot)
+        dock.tools.project.cleared.connect(self.disconnect_bot)
+        self.refresh()
+
+    def reject(self):
+        self.disconnect_bot()
+        super().reject()
+
+    def connect_bot(self):
+        if self.session:
+            return
+        token = self.token.text().strip()
+        self.token.clear()
+        if not telegram_bot.valid_token(token):
+            self.status.setText(tr("Revisa el formato del token."))
+            return
+        self.session = mobile.Session()
+        self.poller = telegram_bot.Poller(token)
+        self.destroyed.connect(self.poller.stop.set)
+        self.problem = ""
+        self.timer.start()
+        self.refresh()
+
+    def disconnect_bot(self, *_):
+        self.timer.stop()
+        if self.poller:
+            self.poller.stop.set()
+            try:
+                self.destroyed.disconnect(self.poller.stop.set)
+            except (TypeError, RuntimeError):
+                pass
+        if self.session:
+            self.session.close()
+        self.session = self.poller = None
+        self.token.clear()
+        self.counts.setChecked(False)
+        self.bot = self.problem = ""
+        self.inbox.clear()
+        self.refresh()
+
+    def reply(self, text):
+        if self.session and self.session.owner:
+            if not self.poller.send(self.session.owner, text):
+                self.problem = tr("Hay demasiadas respuestas pendientes. Espera unos segundos.")
+
+    def pair(self):
+        if self.session and self.session.approve(self.counts.isChecked()):
+            self.reply(tr("Owen vinculado.")+" "+tr(HELP))
+            self.refresh()
+
+    def handle(self, update):
+        s = self.session
+        event = s.receive(update)
+        if event == "stop":
+            self.disconnect_bot()
+            return
+        if not event:
+            return
+        if event == "status":
+            state = tr("Ocupado") if self.dock.busy else tr("Disponible")
+            self.reply(tr("Owen · %s. Órdenes pendientes · %d") % (state, len(s.orders)))
+        elif event == "capas":
+            self.reply(tr("Capas del proyecto · %d") % len(self.dock.tools.project.mapLayers()))
+        elif event == "seleccion":
+            from qgis.core import QgsVectorLayer
+            layer = self.dock.iface.activeLayer()
+            self.reply(tr("Elementos seleccionados en la capa activa · %d") % layer.selectedFeatureCount()
+                       if isinstance(layer, QgsVectorLayer) else tr("No hay una capa vectorial activa."))
+        elif event == "distance":
+            self.reply(distance(update["message"]["text"].strip()))
+        elif event != "pair":
+            answers = {"queued": "Orden recibida. Revísala en QGIS durante los próximos 15 minutos.",
+                       "private": "Los recuentos están desactivados en QGIS.",
+                       "clear": "Se vació la bandeja de órdenes pendientes.",
+                       "full": "Bandeja llena. Revisa las órdenes en QGIS.",
+                       "invalid": "Envía una orden sin credenciales.", "help": HELP}
+            self.reply(tr(answers[event]))
+        self.refresh()
+
+    def tick(self):
+        if not self.session:
+            return
+        self.session.expire()
+        if self.session.closed:
+            self.disconnect_bot()
+            self.status.setText(tr("Vinculación caducada. Vuelve a conectar."))
+            return
+        if self.inbox.count() != len(self.session.orders):
+            self.refresh()
+        for _ in range(20):
+            if self.poller is None:
+                return
+            try:
+                event, data = self.poller.events.get_nowait()
+            except queue.Empty:
+                return
+            if event == "error":
+                self.disconnect_bot()
+                self.status.setText(tr(ERRORS[data]))
+                return
+            if event == "message":
+                self.handle(data)
+                continue
+            if event == "ready":
+                self.bot = data
+            self.problem = tr("Reconectando…") if event == "retry" else ""
+            self.refresh()
+
+    def refresh(self):
+        s = self.session
+        paired = bool(s and s.owner)
+        self.setup.setVisible(not s)
+        self.approve.setVisible(bool(s and s.candidate))
+        self.counts.setVisible(bool(s and s.candidate))
+        self.end.setVisible(bool(s))
+        self.background.setVisible(paired)
+        for w in (self.inbox, self.forward, self.drop, self.detail):
+            w.setVisible(paired)
+        if not s:
+            status = tr("Sin conexión. Cerrar esta ventana desconecta el bot.")
+        elif not self.bot:
+            status = tr("Comprobando el bot…")
+        elif paired:
+            status = tr("Conectado a @%s · chat %d") % (self.bot, s.owner)
+        elif s.candidate:
+            status = tr("Solicitud del chat %d. Autoriza sólo si acabas de enviar el código.") % s.candidate
+        else:
+            status = tr("3. En el chat privado con @%s envía este mensaje antes de 5 minutos.") % self.bot
+            status += "\n/vincular "+s.code
+        self.status.setText(self.problem or status)
+        selected = self.selected()
+        self.inbox.clear()
+        pos = 0
+        if paired:
+            for i, order in enumerate(s.orders):
+                self.inbox.addItem(order.text)
+                self.inbox.item(i).setData(getattr(Qt, "ItemDataRole", Qt).UserRole, order.number)
+                if order.number == selected:
+                    pos = i
+            self.inbox.setCurrentRow(pos)
+        self.selection()
+        label = tr("Telegram · %d pendientes") % len(s.orders) if paired else tr("Conectar Telegram")
+        self.dock.mobile_action.setText(label)
+        self.dock.agent_btn.setToolTip(tr("Agente de proyecto")+" · "+label if paired else tr("Agente de proyecto"))
+
+    def selected(self):
+        item = self.inbox.currentItem()
+        return item.data(getattr(Qt, "ItemDataRole", Qt).UserRole) if item else None
+
+    def selection(self):
+        selected = self.selected() is not None
+        self.forward.setEnabled(selected)
+        self.drop.setEnabled(selected)
+        self.detail.setText(tr("Revisa la orden completa. Se procesará en el chat actual de Owen.") if selected
+                            else tr("Sin órdenes pendientes. Prueba /ayuda desde Telegram."))
+
+    def confirm(self, order):
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(tr("Revisar orden de Telegram"))
+        dialog.setTextFormat(getattr(Qt, "TextFormat", Qt).PlainText)
+        dialog.setText(tr("¿Procesar esta orden en la conversación actual?") + "\n\n" + order.text)
+        buttons = getattr(QMessageBox, "StandardButton", QMessageBox)
+        dialog.setStandardButtons(buttons.Yes | buttons.Cancel)
+        dialog.setDefaultButton(buttons.Cancel)
+        return dialog.exec() == buttons.Yes
+
+    def take(self, process):
+        s = self.session
+        if not s or not s.owner:
+            return
+        number = self.selected()
+        s.expire()
+        order = next((o for o in s.orders if o.number == number), None)
+        if not order:
+            self.refresh()
+            return
+        dock = self.dock
+        def occupied():
+            return (dock.busy or dock.attachments or dock.input.toPlainText() or dock._recorder is not None
+                    or dock._checkpoint is not None)
+        if process and occupied():
+            self.detail.setText(tr("Termina el paso pendiente y deja libre la entrada del chat antes de continuar."))
+            return
+        if process:
+            if not self.confirm(order):
+                return
+            s.expire()
+            if s is not self.session or order not in s.orders or occupied():
+                self.refresh()
+                return
+        s.orders.remove(order)
+        self.refresh()
+        if process:
+            self.hide()
+            dock.show()
+            dock.raise_()
+            dock._send_text(order.text)
+            self.reply(tr("Orden enviada al chat de Owen. Revisa el resultado en QGIS."))
+        else:
+            self.reply(tr("Orden descartada en QGIS."))

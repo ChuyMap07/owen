@@ -451,6 +451,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v13, primer análisis guiado**. `tools/site_tools.py` clasifica sitios con demanda, servicios, vías y exclusiones. `ui/site_dialog.py` recuerda los pesos por proyecto si se solicita y vuelve a verificar las fuentes. Ver `docs/V13.md`.
 
+- **v13, Telegram opcional**. `core/mobile.py`, `core/telegram_bot.py` y `ui/mobile_dialog.py` vinculan un chat privado por sesión. El token no se guarda. Órdenes libres con revisión local y recuentos sólo si el usuario los habilita. Ver `docs/V13_TELEGRAM.md`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

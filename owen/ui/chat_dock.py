@@ -429,6 +429,7 @@ class ChatDock(QDockWidget):
         if self.layout_target is None:
             self.agent_menu = QMenu(self)
             self.agent_menu.addAction(tr("Priorizar sitios"), self.open_sites)
+            self.mobile_action = self.agent_menu.addAction(tr("Conectar Telegram"), self.open_mobile)
             agent_btn = self._icon_button("", tr("Agente de proyecto"), self.open_agent_menu,
                                           icons.flow_icon(ink, 20, hot))
             hl.addWidget(agent_btn)
@@ -834,6 +835,7 @@ class ChatDock(QDockWidget):
 
     def _project_closed(self):
         """Descarta también respuestas tardías, aclaraciones y adjuntos del proyecto anterior."""
+        self.disconnect_mobile()
         from ..core import teach
         teach.LAST.update(steps=[], titles=[])
         self._sent.clear()
@@ -1675,6 +1677,19 @@ class ChatDock(QDockWidget):
 
     def open_agent_menu(self):
         self.agent_menu.popup(self.agent_btn.mapToGlobal(self.agent_btn.rect().bottomLeft()))
+
+    def open_mobile(self):
+        from .mobile_dialog import MobileDialog
+        if getattr(self, "_mobile", None) is None:
+            self._mobile = MobileDialog(self)
+        self._mobile.show()
+        self._mobile.raise_()
+        self._mobile.activateWindow()
+
+    def disconnect_mobile(self):
+        if getattr(self, "_mobile", None) is not None:
+            self._mobile.disconnect_bot()
+            self._mobile.hide()
 
     def open_sites(self):
         if not self.busy:
