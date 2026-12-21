@@ -17,6 +17,9 @@ WA_HELP = ("Consultas · /estado, /capas, /seleccion, /utm lat lon, /distancia l
            "Con aprobación en QGIS · /punto lat lon, /sitios, /fuentes, /complementos, /comparar. "
            "Usa grados WGS84. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
 WA_LOCATION = "También puedes compartir una ubicación fija para revisarla como punto en QGIS."
+REMOTE_HELP = ("Control remoto por una hora. Escribe directamente a Owen. Prueba «Lista las capas». "
+               "Confirma cambios con /aprobar y el código recibido. /cancelar detiene la petición "
+               "y vacía la bandeja. /desconectar cierra la sesión. Usa /estado, /capas o /seleccion.")
 ERRORS = {"invalid": "Telegram rechazó el token. Revísalo en BotFather.",
           "conflict": "Otro servicio utiliza este bot. Crea uno exclusivo para Owen.",
           "network": "Se perdió la conexión. Comprueba Internet y vuelve a vincular."}
@@ -87,13 +90,30 @@ class MobileDialog(QDialog):
         v.addWidget(self.status)
         self.counts = QCheckBox(tr("Permitir recuentos de capas y selección sin nombres ni atributos"))
         v.addWidget(self.counts)
+        self.folder = None
+        if not self.wa:
+            self.remote = QCheckBox(tr("Control remoto durante una hora · enviar mensajes al chat de Owen"))
+            self.remote.toggled.connect(self.refresh)
+            v.addWidget(self.remote)
+            self.permissions = QWidget()
+            options = QVBoxLayout(self.permissions)
+            options.setContentsMargins(0, 0, 0, 0)
+            options.addWidget(_text("Comparte nombres de capas, recuentos y estadísticas con Telegram. "
+                                    "Confirma los cambios en el teléfono. Usa un proyecto sin datos sensibles."))
+            self.answers = QCheckBox(tr("También enviar respuestas libres del modelo, que pueden incluir datos del proyecto"))
+            options.addWidget(self.answers)
+            self.choose = QPushButton()
+            self.choose.clicked.connect(self.choose_folder)
+            options.addWidget(self.choose)
+            v.addWidget(self.permissions)
         self.approve = theme.set_class(QPushButton(tr("Autorizar este chat privado")), "primary")
         self.approve.clicked.connect(self.pair)
         v.addWidget(self.approve)
-        v.addWidget(_text("Meta y el puente reciben los mensajes. Evita datos sensibles. "
+        self.notice = _text("Meta y el puente reciben los mensajes. Evita datos sensibles. "
                           "Usa /ayuda para ver las órdenes disponibles. Los cambios se aprueban aquí." if self.wa else
                           "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
-                          "a tu chat vinculado. Las órdenes libres requieren revisión aquí."))
+                          "a tu chat vinculado. Las órdenes libres requieren revisión aquí.")
+        v.addWidget(self.notice)
         self.inbox = QListWidget()
         self.inbox.setWordWrap(True)
         self.inbox.setTextElideMode(getattr(Qt, "TextElideMode", Qt).ElideNone)
@@ -129,6 +149,24 @@ class MobileDialog(QDialog):
         self.disconnect_bot()
         super().reject()
 
+    def choose_folder(self):
+        import os
+        from qgis.PyQt.QtWidgets import QFileDialog
+        s = self.session
+        if self.folder:
+            self.folder = None
+        elif s and s.candidate:
+            chosen = QFileDialog.getExistingDirectory(self, tr("Carpeta local para exportaciones nuevas"))
+            if chosen and self.session is s and s.candidate:
+                path = os.path.realpath(chosen)
+                if os.path.isdir(path) and not path.startswith(("//", "\\\\")):
+                    self.folder = path
+        self.refresh()
+
+    def turn(self):
+        turn = getattr(self.dock, "_remote_turn", None)
+        return turn if turn and turn.session is self.session else None
+
     def connect_bot(self):
         if self.session:
             return
@@ -153,6 +191,7 @@ class MobileDialog(QDialog):
 
     def disconnect_bot(self, *_):
         self.timer.stop()
+        turn = self.turn()
         if self.poller:
             self.poller.stop.set()
             try:
@@ -162,6 +201,12 @@ class MobileDialog(QDialog):
         if self.session:
             self.session.close()
         self.session = self.poller = None
+        if turn:
+            turn.cancel()
+        self.folder = None
+        if not self.wa:
+            self.remote.setChecked(False)
+            self.answers.setChecked(False)
         self.token.clear()
         if self.wa:
             self.address.clear()
@@ -176,11 +221,15 @@ class MobileDialog(QDialog):
                 self.problem = tr("Hay demasiadas respuestas pendientes. Espera unos segundos.")
 
     def pair(self):
-        if self.session and self.session.approve(self.counts.isChecked()):
+        direct = not self.wa and self.remote.isChecked()
+        if self.session and self.session.approve(self.counts.isChecked(), remote=direct,
+                                                 share_answers=direct and self.answers.isChecked(), folder=self.folder):
             self.reply(tr("Owen vinculado.")+" "+self.guide())
             self.refresh()
 
     def guide(self):
+        if self.session and self.session.remote_until:
+            return tr(REMOTE_HELP)
         return tr(WA_HELP)+" "+tr(WA_LOCATION) if self.wa else tr(HELP)
 
     def handle(self, update):
@@ -191,7 +240,32 @@ class MobileDialog(QDialog):
             return
         if not event:
             return
-        if event == "status":
+        if event == "approve":
+            from .remote_turn import BAD_CODE
+            turn = self.turn()
+            if turn:
+                turn.approve(update["message"]["text"])
+            else:
+                self.reply(tr(BAD_CODE))
+        elif event == "clear" and self.turn():
+            self.turn().cancel()
+        elif event == "queued" and s.remote_until:
+            from .remote_turn import FAIL, RemoteTurn, occupied
+            if occupied(self.dock):
+                self.reply(tr("Owen está ocupado o fuera del modo Acciones. La orden queda para revisión en QGIS."))
+            else:
+                order = s.orders.pop()
+                turn = RemoteTurn(self)
+                try:
+                    self.dock._send_text(order.text, remote=turn)
+                    if self.turn() is None:
+                        self.reply(tr(FAIL))
+                except Exception:
+                    if self.turn():
+                        turn.cancel()
+                    else:
+                        self.reply(tr(FAIL))
+        elif event == "status":
             state = tr("Ocupado") if self.dock.busy else tr("Disponible")
             self.reply(tr("Owen · %s. Órdenes pendientes · %d") % (state, len(s.orders)))
         elif event == "capas":
@@ -204,7 +278,7 @@ class MobileDialog(QDialog):
         elif event == "distance":
             self.reply(distance((update["text"] if self.wa else update["message"]["text"]).strip()))
         elif event == "utm":
-            self.reply(mobile_map.utm(update["text"]))
+            self.reply(mobile_map.utm((update["text"] if self.wa else update["message"]["text"]).strip()))
         elif event == "help":
             self.reply(self.guide())
         elif event != "pair":
@@ -225,6 +299,8 @@ class MobileDialog(QDialog):
             self.disconnect_bot()
             self.status.setText(tr("Vinculación caducada. Vuelve a conectar."))
             return
+        if self.turn():
+            self.turn().tick()
         if self.inbox.count() != len(self.session.orders):
             self.refresh()
         for _ in range(20):
@@ -251,7 +327,18 @@ class MobileDialog(QDialog):
         paired = bool(s and s.owner)
         self.setup.setVisible(not s)
         self.approve.setVisible(bool(s and s.candidate))
-        self.counts.setVisible(bool(s and s.candidate))
+        direct = not self.wa and self.remote.isChecked()
+        self.counts.setVisible(bool(s and s.candidate) and not direct)
+        if not self.wa:
+            self.remote.setVisible(bool(s and s.candidate))
+            self.permissions.setVisible(bool(s and s.candidate and direct))
+            self.choose.setText(tr("Desactivar exportaciones") if self.folder else
+                                tr("Permitir exportaciones en una carpeta…"))
+            self.choose.setToolTip(self.folder or "")
+            self.notice.setVisible(not direct or paired)
+            self.notice.setText(tr(REMOTE_HELP) if direct else tr(
+                "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
+                "a tu chat vinculado. Las órdenes libres requieren revisión aquí."))
         self.end.setVisible(bool(s))
         self.background.setVisible(paired)
         for w in (self.inbox, self.forward, self.drop, self.detail):
@@ -274,6 +361,8 @@ class MobileDialog(QDialog):
             status = tr("Comprobando el bot…")
         elif paired:
             status = tr("Conectado a @%s · chat %d") % (self.bot, s.owner)
+            if s.remote_until:
+                status += " · "+tr("Control remoto activo")
         elif s.candidate:
             status = tr("Solicitud del chat %d. Autoriza sólo si acabas de enviar el código.") % s.candidate
         else:
@@ -299,6 +388,8 @@ class MobileDialog(QDialog):
             self.dock.whatsapp_action.setText(label)
         else:
             label = tr("Telegram · %d pendientes") % len(s.orders) if paired else tr("Conectar Telegram")
+            if paired and s.remote_until:
+                label = tr("Control remoto activo")+" · "+label
             self.dock.mobile_action.setText(label)
         self.dock.agent_btn.setToolTip(tr("Agente de proyecto")+" · "+label if paired else tr("Agente de proyecto"))
 

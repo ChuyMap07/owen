@@ -332,6 +332,7 @@ class ChatDock(QDockWidget):
         self._last_context = None
         self._turn_steps = []
         self._generation = 0
+        self._remote_turn = None
         self._worker = None
         self._pending = None
         self._saved_pause = None
@@ -758,7 +759,8 @@ class ChatDock(QDockWidget):
 
     @property
     def busy(self):
-        return self._worker is not None or self._pending is not None or self._exec is not None
+        return (self._worker is not None or self._pending is not None or self._exec is not None
+                or self._remote_turn is not None)
 
     # ------------------------------------------------------------ acciones
     def refresh_status(self):
@@ -852,6 +854,9 @@ class ChatDock(QDockWidget):
         self.new_conversation()
 
     def new_conversation(self):
+        if self._remote_turn:
+            self._remote_turn.cancel()
+            self._remote_turn = None
         self._discard_remaining()
         if self._exec is not None:
             from ..tools import background
@@ -895,9 +900,9 @@ class ChatDock(QDockWidget):
         if hasattr(self.provider, "reply_lang"):
             self.provider.reply_lang = code
 
-    def _send_text(self, text):
+    def _send_text(self, text, *, remote=None):
         self.input.setPlainText(text)
-        self._on_send_clicked()
+        self._on_send_clicked(remote=remote)
 
     def _on_feedback(self, good):
         if good:
@@ -905,7 +910,7 @@ class ChatDock(QDockWidget):
         else:
             self.report_failure()
 
-    def _on_send_clicked(self):
+    def _on_send_clicked(self, *, remote=None):
         if self._recorder is not None:   # Enter mientras se dicta: termina el dictado
             self._stop_recording()
             return
@@ -940,6 +945,7 @@ class ChatDock(QDockWidget):
                 self.clear_attachments()
             self._ask_vision(text, images)
             return
+        self._remote_turn = remote
         self.agent.start_turn(self._with_attachments(text))
         self._turn_steps = []
         self._turn_created = []
@@ -1056,6 +1062,10 @@ class ChatDock(QDockWidget):
         if generation != self._generation:
             return
         self._worker = None
+        if self._remote_turn:
+            from .remote_turn import FAIL
+            self._remote_turn.finish(tr(FAIL))
+            return
         self._set_busy(False)
         _log("Error del modelo: %s" % error, "Warning")
         self._note(tr("Error del modelo: %s") % error, "#c62828")
@@ -1070,6 +1080,9 @@ class ChatDock(QDockWidget):
             self.chat.stop_thinking()
             self.chat.add_step(tr("Plan de Owen"), plan, True)
         decision = self.agent.on_model_output(text)
+        if self._remote_turn:
+            self._remote_turn.decision(decision)
+            return
         route = getattr(self.provider, "last_route", None)
         if decision.kind in (AUTO, CONFIRM) and self.mode == modes.CODIGO and \
                 any(st.tool == "run_pyqgis" for st in decision.steps):
@@ -1329,6 +1342,8 @@ class ChatDock(QDockWidget):
 
     def _log_failure(self, kind, detail=None, comment=None, request=None, messages=None, context=None,
                      **extra):
+        if self._remote_turn:
+            return
         try:
             entry = self.failures.add(kind, request or self.agent.current_request(),
                                       messages=messages if messages is not None else self.agent.messages[-14:],
@@ -1460,6 +1475,10 @@ class ChatDock(QDockWidget):
             self._finish_steps(stopped)
             return
         step = steps[i]
+        if self._remote_turn and not self._remote_turn.allowed(i, step):
+            ex["stale"] = True
+            self._finish_steps(False)
+            return
         ex["label"] = self._step_label(i + ex["offset"], len(steps) + ex["offset"], step)
         self.chat.start_thinking(ex["label"])
         layout_tools.set_preferred(self.layout_target)
@@ -1567,6 +1586,9 @@ class ChatDock(QDockWidget):
         self.agent.record_results(ex["results"])
         if stopped:
             background.reset_cancel()
+        if self._remote_turn:
+            self._remote_turn.complete(ex, stopped)
+            return
         if ex.get("warning") or stopped or (failure and (total > 1 or ex["resumed"])):
             from ..core.resume import checkpoint
             self._turn_steps = []
@@ -1971,6 +1993,9 @@ class ChatDock(QDockWidget):
     def stop(self):
         """Botón ■: detiene el modelo o el plan en curso."""
         from ..tools import background
+        if self._remote_turn:
+            self._remote_turn.cancel()
+            return True
         if self._exec is not None:
             background.cancel_current()
             self.chat.set_thinking_text(tr("Deteniendo…"))

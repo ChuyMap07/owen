@@ -7,15 +7,41 @@ Cada persona puede vincular su propio bot a un chat privado y una sesión de QGI
 1. En Telegram, abre el [BotFather oficial](https://t.me/BotFather), envía `/newbot` y sigue los pasos de [Telegram](https://core.telegram.org/bots/tutorial). Usa un bot nuevo dedicado a Owen. No compartas el token ni lo envíes como mensaje al bot.
 2. En el panel de Owen abre **Agente de proyecto → Conectar Telegram**. Pega el token en el campo oculto y pulsa **Conectar**. Se borra el campo al iniciar y se comprueba el nombre del bot.
 3. Abre el chat privado con ese bot en tu teléfono. Pulsa Iniciar y envía el mensaje `/vincular` con el código que muestra QGIS. Tienes cinco minutos. El código es de un solo uso.
-4. En QGIS acepta la solicitud sólo si tú acabas de mandar el código. Si no reconoces la solicitud pulsa **Desconectar**. La casilla de recuentos permite compartir dos cantidades sin nombres ni atributos.
+4. En QGIS acepta la solicitud sólo si tú acabas de mandar el código. Si no reconoces la solicitud pulsa **Desconectar**. Antes de aceptar elige entre la bandeja predeterminada y el control remoto de una hora.
 5. Prueba `/ayuda`. Usa **Mantener conectado en segundo plano** si quieres trabajar con el mapa. Vuelve al menú del agente para abrir la bandeja. Cerrar la ventana de Telegram desconecta el bot.
 
-## Qué puedes pedir
+## Escribir en Owen desde el móvil
+
+En QGIS abre un proyecto de prueba, usa **Acciones**, termina los pasos pendientes y deja vacío el cuadro de texto. En el paso 4 marca **Control remoto durante una hora**. Este permiso permite compartir nombres de capas, recuentos y estadísticas. Las respuestas libres del modelo y las exportaciones se autorizan por separado. Elige una carpeta local de confianza si necesitas exportar. Pulsa **Autorizar este chat privado** y luego **Mantener conectado en segundo plano**.
+
+Los mensajes de texto entran en la conversación actual de Owen, con su contexto y el proveedor configurado. El agente revisa el plan completo y aplica las reglas de control remoto incluso si el modelo propone ejecutar algo automáticamente. Los comandos de sesión como `/estado` se resuelven directamente.
+
+| Escribe desde el teléfono | Resultado |
+| --- | --- |
+| Lista las capas | Recibes el total y hasta quince nombres. |
+| Estadísticas del campo poblacion de Escuelas | Recibes cantidad, media, mínimo, máximo y suma si existe ese campo numérico. |
+| Oculta la capa Escuelas | Recibes una propuesta. Escribe `/aprobar` seguido del código de ese mensaje. Sólo vale una vez durante dos minutos. |
+| Crea un buffer de 500 metros alrededor de Escuelas | Owen pide confirmación antes de crear la capa de resultado. |
+| Exporta la capa Escuelas a GeoPackage | Con carpeta autorizada y tras confirmar, guarda un archivo nuevo en el equipo de QGIS. Al teléfono llega sólo el nombre. |
+| `/cancelar` | Vacía la bandeja, invalida la propuesta o solicita detener el trabajo remoto. Conserva los pasos ya completados. |
+
+Usa los nombres de tu proyecto. Con el ejemplo de sitios puedes pedir «Estadísticas del campo poblacion de Alternativas». Si el chat está ocupado o tiene un borrador, la orden espera en la bandeja para revisión local. No se ejecuta al quedar libre. Revisa el estado con `/estado`. Mantén QGIS abierto. Si necesitas terminar antes, envía `/desconectar`.
+
+### Qué autoriza la sesión
+
+- **Consultas automáticas.** Inventario del proyecto, inspección, conteo sin filtro, búsqueda de texto en una capa concreta y estadísticas de un campo numérico. El teléfono recibe un resumen con datos previstos. Las filas y los detalles completos quedan en QGIS.
+- **Confirmación en el teléfono.** Visibilidad, color, buffer de hasta 100 km y exportación completa nueva en GeoPackage o GeoJSON. La carpeta se elige en el escritorio. La propuesta se invalida si se detectan cambios en la capa o caduca el código. Se admiten hasta cuatro pasos con un solo cambio al final.
+- **Revisión en el escritorio.** Los demás planes se rechazan completos. Esto incluye eliminación, sobrescritura, descargas, SQL, Python, ejecución arbitraria de algoritmos, expresiones y control de otros complementos. Para esas tareas inicia una solicitud en el escritorio o vuelve a vincular con la bandeja predeterminada.
+
+Salvo el inventario, usa capas vectoriales locales de hasta 250 000 entidades, sin filtros, edición, uniones ni campos calculados. Elige nombres únicos. Las respuestas libres son opcionales porque pueden incluir datos de la conversación o del proyecto. El filtrado de patrones sensibles no garantiza anonimato. Usa un proyecto y una conversación sin datos confidenciales. El control remoto dura una hora desde la autorización y requiere una nueva vinculación para continuar.
+
+## Bandeja predeterminada
 
 | Mensaje | Respuesta |
 | --- | --- |
 | `/estado` | Disponibilidad de Owen y cantidad de órdenes pendientes. |
 | `/distancia 19 -99 20 -99` | Distancia geodésica en metros calculada con QGIS. Escribe latitud y longitud de cada punto en grados decimales. |
+| `/utm 26.08 -98.29` | Zona y coordenadas UTM para un punto WGS84. |
 | `/capas` o `/seleccion` | Número de capas del proyecto o elementos seleccionados de la capa vectorial activa, si habilitaste recuentos. |
 | `Prioriza sitios para una clínica` | La orden queda en la bandeja para revisión. También se acepta `/owen` seguido del texto. |
 | `/cancelar` | Vacía todas las órdenes pendientes. No interrumpe operaciones ya enviadas al chat. |
@@ -25,7 +51,7 @@ Cada persona puede vincular su propio bot a un chat privado y una sesión de QGI
 
 ## Privacidad y límites
 
-Telegram procesa los mensajes del bot. Evita datos reservados, coordenadas sensibles o credenciales. Owen no usa grupos, mensajes reenviados ni archivos. No activa automáticamente herramientas, Python, SQL, exportaciones o ediciones a partir del texto remoto. Tras la aceptación local se aplican las mismas reglas de conversación y memoria que en el chat de escritorio.
+Telegram procesa los mensajes del bot. Evita datos reservados, coordenadas sensibles o credenciales. Owen no usa grupos, mensajes reenviados ni archivos entrantes. La bandeja predeterminada requiere aceptación local. En control remoto sólo se ejecutan las operaciones indicadas arriba. El texto entra en el historial de conversación de Owen. Los planes del turno remoto no se guardan como ejemplos de aprendizaje.
 
 La [API de bots](https://core.telegram.org/bots/api#getupdates) se consulta por HTTPS saliente. No se abre un puerto ni se configura un webhook. Si el bot tiene un webhook, Owen rechaza la conexión sin quitarlo. No uses el mismo bot en dos equipos. Los mensajes antiguos al iniciar, duplicados o con más de dos minutos de retraso se descartan. Revisa el reloj del equipo si no llegan.
 

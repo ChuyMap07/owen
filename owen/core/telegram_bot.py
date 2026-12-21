@@ -61,7 +61,8 @@ class Poller:
     def send(self, uid, text):
         if not self.stop.is_set() and type(uid) is int and uid > 0:
             try:
-                self.replies.put_nowait({"chat_id": uid, "text": text, "protect_content": True})
+                self.replies.put_nowait({"chat_id": uid, "text": text, "protect_content": True,
+                                         "link_preview_options": {"is_disabled": True}})
                 return True
             except queue.Full:
                 pass

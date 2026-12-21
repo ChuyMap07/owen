@@ -10,6 +10,7 @@ import unicodedata
 PAIR_SECONDS = 300
 ORDER_SECONDS = 900
 MAX_ORDERS = 10
+REMOTE_SECONDS = 3600
 WA_PANELS = ("/sitios", "/fuentes", "/complementos", "/comparar")
 
 
@@ -64,10 +65,14 @@ class Session:
         self.orders = deque()
         self.closed = False
         self.shared = False
+        self.remote_until = 0
+        self.share_answers = False
+        self.folder = None
 
     def expire(self):
         now = self.clock()
-        if self.owner is None and now >= self.start+PAIR_SECONDS:
+        if ((self.owner is None and now >= self.start+PAIR_SECONDS)
+                or (self.remote_until and now >= self.remote_until)):
             self.close()
         while self.orders and self.orders[0].expires <= now:
             self.orders.popleft()
@@ -76,14 +81,22 @@ class Session:
         self.code = ""
         self.candidate = self.owner = None
         self.shared = False
+        self.remote_until = 0
+        self.share_answers = False
+        self.folder = None
         self.orders.clear()
         self.closed = True
 
-    def approve(self, share_counts=False):
+    def approve(self, share_counts=False, *, remote=False, share_answers=False, folder=None):
         self.expire()
         if self.closed or not self.candidate:
             return False
         self.shared = bool(share_counts)
+        if remote and not self.whatsapp:
+            self.remote_until = self.clock()+REMOTE_SECONDS
+            self.shared = True
+            self.share_answers = bool(share_answers)
+            self.folder = folder
         self.owner, self.candidate = self.candidate, None
         self.code = ""
         return True
@@ -122,15 +135,17 @@ class Session:
             return command[1:] if self.shared else "private"
         if command.startswith("/distancia "):
             return "distance"
+        if command.startswith("/utm "):
+            return "utm"
         if command == "/cancelar":
             self.orders.clear()
             return "clear"
         if command == "/desconectar":
             self.close()
             return "stop"
+        if self.remote_until and command.startswith("/aprobar "):
+            return "approve"
         if self.whatsapp:
-            if command.startswith("/utm "):
-                return "utm"
             if command.startswith("/punto "):
                 try:
                     coordinates(command)

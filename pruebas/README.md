@@ -205,3 +205,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `mensajes_v13_t.py` y `qgis_local/mensajes_v13_t.py` usan Telegram simulado para comprobar vinculación, rechazo de otros chats, caducidad, duplicados, cancelación, privacidad, revisión y desconexión.
 - `whatsapp_v13_t.py` simula Meta y conecta el cliente con el puente WSGI en memoria. `qgis_local/whatsapp_v13_t.py` comprueba la bandeja, UTM, aprobación local, cancelación, paneles y creación reversible de un punto, sin enviar mensajes reales.
 - También se comprueban ubicaciones fijas, descarte de dirección y nombre, coordenadas inválidas, duplicados y aprobación de varios puntos mientras llegan o se cancelan órdenes.
+- `remoto_v13_t.py` y `qgis_local/remoto_v13_t.py` verifican el chat de Owen con Telegram simulado, permisos por sesión, resúmenes, aprobación de un solo uso, invalidación de propuestas, exportación local y rechazo de planes restringidos.
