@@ -125,6 +125,7 @@ STEP_LABELS = {
     "read_open_window": tr("Leer la ventana abierta"),
     "fill_open_window": tr("Llenar la ventana"),
     "describe_plugin": tr("Describir complemento"),
+    "search_zone": tr("Buscar por zona"),
     "interpolate": tr("Interpolar superficie"),
     "triangulate": tr("Triangulación de Delaunay"),
 }

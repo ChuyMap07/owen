@@ -154,9 +154,10 @@ class SourcesDialog(QDialog):
                 it.setIcon(QIcon(pix))
             self.nav.addItem(it)
         sv.addWidget(self.nav, 1)
-        soon = QLabel(tr("Más países muy pronto."))
-        soon.setStyleSheet("color: %s; font-size: 11px;" % MUTED)
-        sv.addWidget(soon)
+        self.zones = _theme.set_class(QPushButton(tr("Buscar por zona")), "primary")
+        self.zones.clicked.connect(self._zones)
+        self.zones.setEnabled(self.qtools is not None)
+        sv.addWidget(self.zones)
         outer.addWidget(side)
         from .sources_mexico import MexicoPages
         self.mx = MexicoPages(self, CARD_QSS, MUTED, _head, _fit_summary, _md_html)
@@ -170,6 +171,11 @@ class SourcesDialog(QDialog):
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
+
+    def _zones(self):
+        if not self._busy:
+            from .zone_dialog import ZoneDialog
+            ZoneDialog(self.qtools, self).exec()
 
     @staticmethod
     def _mx_spec(key):

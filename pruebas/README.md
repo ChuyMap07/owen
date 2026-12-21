@@ -199,3 +199,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `entrenamiento_v12_t.py` comprueba el cuaderno, nueve familias, el orden de las entradas y 17 preguntas reservadas.
 - `desplazamientos_v12_t.py` y `qgis_local/desplazamientos_v12_t.py` comprueban umbrales, azimut, orden, cambios tras revisar, SRC, dibujo y deshacer.
 - `geodatabase_v12_t.py` comprueba rutas. `qgis_local/geodatabase_v12_t.py` verifica lectura, comparación y copia si el GDAL de prueba puede crear geodatabases.
+- `zonas_v12_t.py` valida contratos, coordenadas, fechas y chat. `qgis_local/zonas_v12_t.py` prueba selección, reproyección y guardado sin repetir la consulta.

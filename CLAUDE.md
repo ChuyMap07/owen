@@ -443,6 +443,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, desplazamientos de puntos**. `core/point_shifts.py`, `tools/shift_tools.py` y `ui/shift_dialog.py` miden diferencias XY y crean líneas temporales sólo tras confirmar. La preparación de v12 incluye ahora nueve familias y un examen de 17 casos.
 
+- **v12, búsqueda por zona**. `ui/zone_dialog.py` y `tools/zone_tools.py` consultan EONET, METAR, GBIF y OSM. Envían el rectángulo y el filtro, recortan en QGIS y reutilizan la vista previa. Ver `docs/V12_ZONAS.md`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
