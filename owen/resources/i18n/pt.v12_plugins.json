@@ -1,0 +1,23 @@
+{
+  "Explorar complementos": "Explorar complementos",
+  "Abrir herramienta de complemento": "Abrir ferramenta do complemento",
+  "Owen · Complementos de QGIS": "Owen · Complementos do QGIS",
+  "Busca un complemento, una acción o un algoritmo…": "Busque um complemento, ação ou algoritmo…",
+  "Actualizar lista": "Atualizar lista",
+  "Abrir herramienta": "Abrir ferramenta",
+  "%d opciones": "%d opções",
+  "1 opción": "1 opção",
+  "Inactivo": "Inativo",
+  "%d complementos encontrados · Los inactivos se gestionan en QGIS.": "%d complementos encontrados · Gerencie os inativos no QGIS.",
+  "Sin opciones de menú o Processing identificadas.": "Nenhuma opção de menu ou ferramenta de processamento identificada.",
+  "Complemento inactivo. Actívalo en el administrador de complementos de QGIS.": "Complemento inativo. Ative-o no gerenciador de complementos do QGIS.",
+  "Menú": "Menu",
+  " · desactivada": " · desativada",
+  "Abrir formulario de Processing": "Abrir formulário de processamento",
+  "Revisar acción de menú…": "Revisar ação de menu…",
+  "Confirmar acción de complemento": "Confirmar ação do complemento",
+  "Esta acción puede modificar datos de inmediato. ¿Ejecutarla?": "Esta ação pode alterar dados imediatamente. Executar?",
+  "Indica la clave exacta de un complemento instalado.": "Indique o ID exato de um complemento instalado.",
+  "Usa el identificador o la ruta de una sola herramienta de ese complemento.": "Use o ID ou o caminho de uma única ferramenta do complemento.",
+  "Esta opción está desactivada. Revisa la capa activa y la selección.": "Opção desativada. Verifique a camada ativa e a seleção."
+}

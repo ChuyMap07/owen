@@ -23,6 +23,7 @@ LEVELS = {
     "general": [
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
+        ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),

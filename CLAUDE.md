@@ -445,6 +445,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, búsqueda por zona**. `ui/zone_dialog.py` y `tools/zone_tools.py` consultan EONET, METAR, GBIF y OSM. Envían el rectángulo y el filtro, recortan en QGIS y reutilizan la vista previa. Ver `docs/V12_ZONAS.md`.
 
+- **v12, complementos de QGIS**. `tools/plugin_catalog.py` inventaría complementos de Python y asocia acciones y proveedores activos. `ui/plugins_dialog.py` permite filtrar y abrir herramientas. Ver `docs/V12_COMPLEMENTOS.md`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).
