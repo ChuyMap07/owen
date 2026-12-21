@@ -1,9 +1,10 @@
 """Reproyección en copias, exclusión en borde, empates, preferencias y revisión obsoleta."""
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from qgis.core import QgsApplication, QgsFeature, QgsGeometry, QgsProject, QgsVectorLayer
+from qgis.core import NULL, QgsApplication, QgsFeature, QgsGeometry, QgsProject, QgsVectorLayer
 from qgis.PyQt.QtCore import Qt
 from owen.core import i18n
 from owen.ui.site_dialog import SiteDialog
@@ -59,6 +60,20 @@ def test(tmp):
         QgsApplication.processEvents()
         if os.environ.get("OWEN_CAP"):
             assert dlg.grab().save(str(Path(os.environ["OWEN_CAP"])/"sitios13.png"))
+        assert dlg.table.item(0, 7).text() == "6 / 7" and "1 de 6" in dlg.finding.text()
+        dlg.toggle.click()
+        assert dlg.views.currentWidget() == dlg.scenarios and dlg.scenarios.rowCount() == 7
+        assert dlg.scenarios.item(0, 1).text() == "50 / 25 / 25"
+        QgsApplication.processEvents()
+        if os.environ.get("OWEN_CAP"):
+            assert dlg.grab().save(str(Path(os.environ["OWEN_CAP"])/"escenarios13.png"))
+        dlg.step.setValue(60)
+        assert not dlg.reviewed and not dlg.add.isEnabled() and dlg.scenarios.rowCount() == 0
+        dlg.run()
+        assert dlg.scenarios.rowCount() == 1 and "un escenario" in dlg.finding.text(), (
+            dlg.info.text(), dlg.finding.text(), dlg.step.value())
+        dlg.step.setValue(10)
+        dlg.run()
         fid = next(sites.getFeatures()).id()
         assert sites.dataProvider().changeAttributeValues({fid: {0: 2350}})
         dlg.publish()
@@ -69,6 +84,18 @@ def test(tmp):
         out = project.mapLayer(tools.result_order[-1])
         assert out.featureCount() == 5 and out.crs() == sites.crs()
         assert sum(f["excluido"] for f in out.getFeatures()) == 1
+        records = list(out.getFeatures())
+        assert out.renderer().classAttribute() == "grupo"
+        assert {c.value() for c in out.renderer().categories()} == {f["grupo"] for f in records}
+        metadata = json.loads(out.customProperty("owen/escenarios"))
+        assert len(metadata["scenarios"]) == 7 and metadata["step"] == 10
+        for f in records:
+            if f["excluido"]:
+                assert f["grupo"] == "excluido" and f["primero"] == NULL and f["casos"] == NULL
+            else:
+                assert f["mejor"] <= f["orden"] <= f["peor"] and f["casos"] == 7
+                assert f["pts_min"] <= f["puntos"] <= f["pts_max"]
+                assert f["primero"] == sum(f["fid_origen"] in s["leaders"] for s in metadata["scenarios"])
         tools._undo[-1][1]()
         assert len(project.mapLayers()) == 4
         project.setFileName("")

@@ -1,7 +1,7 @@
 """Plan local de ubicación. Lee las fuentes en QGIS y calcula sobre copias sin tocar el proyecto."""
 from dataclasses import dataclass
 import math
-from ..core.site_rank import Site, rank
+from ..core.site_rank import Site, compare
 from ..core.i18n import tr
 from . import version_tools
 from .registry import ToolError, RISK_VIEW
@@ -18,9 +18,12 @@ class Snapshot:
     crs: str
     layers: tuple
     weights: tuple
+    source_ids: tuple
+    demand: str
+    step: int
 
 
-def snapshot(project, ids, demand, weights):
+def snapshot(project, ids, demand, weights, step=10):
     from qgis.core import (Qgis, QgsCoordinateTransform, QgsFeatureRequest, QgsGeometry,
                            QgsWkbTypes, NULL)
     if len(ids) not in (3, 4) or len(set(ids)) != len(ids) or not all(ids):
@@ -75,7 +78,7 @@ def snapshot(project, ids, demand, weights):
         if not rows or len(rows) != count:
             raise ToolError("Revisa las capas vacías o incompletas.")
         copies.append(tuple(sorted(rows)))
-    return Snapshot(crs.toWkt(), tuple(copies), tuple(weights))
+    return Snapshot(crs.toWkt(), tuple(copies), tuple(weights), tuple(ids), demand, step)
 
 
 def _calculate(state):
@@ -119,7 +122,7 @@ def _calculate(state):
                                            for k in indices[2].intersects(g.boundingBox()))
         sites.append(Site(fid, (p.x(), p.y()), demand, *dist, blocked))
     try:
-        return rank(sites, state.weights)
+        return compare(sites, state.weights, state.step)
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
 
@@ -127,34 +130,68 @@ def _calculate(state):
 def review(tools, args):
     from .source_tools import _in_thread
     state = snapshot(tools.project, **args)
-    rows, effective = _in_thread(lambda: _calculate(state))
-    return state, rows, effective
+    return (state, *_in_thread(lambda: _calculate(state)))
+
+
+def _style(layer, groups):
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsMarkerSymbol, QgsRendererCategory
+    categories = []
+    for code, label, shape, color, size in (
+        ("siempre", "Primero en todos los escenarios", "diamond", "#087E67", 4.6),
+        ("a_veces", "Primero en algunos escenarios", "triangle", "#D98217", 4.2),
+        ("base", "Primero sólo evaluado en la base", "diamond", "#684BB2", 4.6),
+        ("resto", "Otros sitios admisibles", "circle", "#467DB0", 3.2),
+        ("excluido", "Excluido", "cross2", "#757B85", 3.3),
+    ):
+        if code in groups:
+            symbol = QgsMarkerSymbol.createSimple({"name": shape, "color": color, "size": str(size),
+                                                   "outline_color": color if code == "excluido" else "#FFFFFF",
+                                                   "outline_width": "0.45" if code == "excluido" else "0.2"})
+            categories.append(QgsRendererCategory(code, symbol, tr(label)))
+    layer.setRenderer(QgsCategorizedSymbolRenderer("grupo", categories))
 
 
 def publish(tools, args, reviewed):
     from qgis.core import QgsFeature, QgsField, QgsGeometry, QgsPointXY, QgsVectorLayer
     from .data_tools import _variant
     from .open_feature_tools import _add
-    state, rows, effective = reviewed
+    import json
+    from dataclasses import asdict
+    state, rows, effective, scenarios, ranges = reviewed
     if snapshot(tools.project, **args) != state:
         raise ToolError(STALE)
     out = QgsVectorLayer("Point", tr("Prioridad de sitios"), "memory")
     out.setCrs(tools.project.mapLayer(args["ids"][0]).crs())
     schema = [("fid_origen", "int"), ("orden", "int"), ("puntos", "double"), ("demanda", "double"),
-              ("servicio_m", "double"), ("via_m", "double"), ("excluido", "int")]
+              ("servicio_m", "double"), ("via_m", "double"), ("excluido", "int"),
+              ("mejor", "int"), ("peor", "int"), ("primero", "int"), ("casos", "int"),
+              ("pts_min", "double"), ("pts_max", "double"), ("grupo", "string")]
     fields = [QgsField(k, _variant(t)) for k, t in schema]
     if not out.dataProvider().addAttributes(fields):
         raise ToolError(version_tools.READ)
     out.updateFields()
-    batch = []
+    batch, groups = [], set()
+    count = len(scenarios)
     for row in rows:
         f = QgsFeature(out.fields())
-        f.setAttributes([row.fid, row.rank, row.score, row.demand, row.service, row.road, int(row.excluded)])
+        r = ranges.get(row.fid)
+        if r is None:
+            values, group = [None]*6, "excluido"
+        else:
+            values = [r.best, r.worst, r.first, count, r.low, r.high]
+            group = ("resto" if not r.first else "base" if count == 1 else
+                     "siempre" if r.first == count else "a_veces")
+        groups.add(group)
+        f.setAttributes([row.fid, row.rank, row.score, row.demand, row.service, row.road,
+                         int(row.excluded), *values, group])
         f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(*row.xy)))
         batch.append(f)
     if not out.dataProvider().addFeatures(batch)[0] or out.featureCount() != len(batch):
         raise ToolError(version_tools.READ)
     out.setCustomProperty("owen/pesos", str(effective))
+    out.setCustomProperty("owen/escenarios", json.dumps({"step": state.step,
+                          "scenarios": [asdict(s) for s in scenarios]}, separators=(",", ":")))
+    _style(out, groups)
     out.updateExtents()
     _add(tools, out)
     return out
