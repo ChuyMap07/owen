@@ -6,14 +6,22 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QLineEdit, QListWidget, QMe
                                  QVBoxLayout, QWidget)
 from ..core import mobile, telegram_bot
 from ..core.i18n import tr
+from ..tools import mobile_map
+from ..tools.registry import ToolError
 from . import theme
 from .data_hub import _row, _text
 
 HELP = ("Usa /estado, /capas, /seleccion o /distancia lat1 lon1 lat2 lon2. Escribe una orden para revisión "
         "en QGIS. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
+WA_HELP = ("Consultas · /estado, /capas, /seleccion, /utm lat lon, /distancia lat1 lon1 lat2 lon2. "
+           "Con aprobación en QGIS · /punto lat lon, /sitios, /fuentes, /complementos, /comparar. "
+           "Usa grados WGS84. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
 ERRORS = {"invalid": "Telegram rechazó el token. Revísalo en BotFather.",
           "conflict": "Otro servicio utiliza este bot. Crea uno exclusivo para Owen.",
           "network": "Se perdió la conexión. Comprueba Internet y vuelve a vincular."}
+WA_ERRORS = {"invalid": "Comprueba la dirección, la versión y la clave del puente de WhatsApp.",
+             "conflict": "Hay otra sesión o esta caducó. Espera 45 segundos y vuelve a vincular.",
+             "network": "No se pudo comunicar con el puente o con Meta. Revisa el servicio y vuelve a vincular."}
 
 
 def distance(text):
@@ -33,13 +41,14 @@ def distance(text):
 
 
 class MobileDialog(QDialog):
-    def __init__(self, dock):
+    def __init__(self, dock, whatsapp=False):
         super().__init__(dock)
+        self.wa = whatsapp
         self.dock, self.session, self.poller = dock, None, None
         self.bot = self.problem = ""
         self.setProperty("owenPrivate", True)
         self.setObjectName("OwenMobile")
-        self.setWindowTitle(tr("Owen · Telegram"))
+        self.setWindowTitle(tr("Owen · WhatsApp" if self.wa else "Owen · Telegram"))
         self.resize(620, 465)
         self.setStyleSheet(theme.dialog_qss(theme.tokens(), self.objectName()) + """
             QListWidget { background: %(bg_field)s; color: %(text_primary)s; border: 1px solid %(border_subtle)s; }
@@ -49,17 +58,25 @@ class MobileDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(19, 16, 19, 18)
         v.setSpacing(10)
-        heading = _text("Conectar Telegram")
+        heading = _text("Conectar WhatsApp" if self.wa else "Conectar Telegram")
         heading.setStyleSheet("font-size: 19px; font-weight: bold")
         v.addWidget(heading)
         self.setup = QWidget()
         form = QVBoxLayout(self.setup)
         form.setContentsMargins(0, 0, 0, 0)
-        form.addWidget(_text("1. En Telegram abre @BotFather y usa /newbot. Crea un bot exclusivo para Owen."))
-        form.addWidget(_text("2. Pega aquí el token de ese bot. Sólo se usa en memoria durante la sesión."))
+        if self.wa:
+            form.addWidget(_text("1. Usa un puente de confianza conectado a WhatsApp Business de Meta. "
+                                 "La cuenta personal envía órdenes al número de la empresa."))
+            self.address = QLineEdit()
+            self.address.setPlaceholderText("https://owen.example.org")
+            form.addWidget(self.address)
+            form.addWidget(_text("2. Introduce la clave del puente de Owen. Conserva las claves de Meta en el servidor."))
+        else:
+            form.addWidget(_text("1. En Telegram abre @BotFather y usa /newbot. Crea un bot exclusivo para Owen."))
+            form.addWidget(_text("2. Pega aquí el token de ese bot. Sólo se usa en memoria durante la sesión."))
         self.token = QLineEdit()
         self.token.setEchoMode(getattr(QLineEdit, "EchoMode", QLineEdit).Password)
-        self.token.setPlaceholderText(tr("Token de BotFather"))
+        self.token.setPlaceholderText(tr("Clave del puente" if self.wa else "Token de BotFather"))
         self.connect_btn = theme.set_class(QPushButton(tr("Conectar")), "primary")
         self.connect_btn.clicked.connect(self.connect_bot)
         form.addLayout(_row(self.token, self.connect_btn))
@@ -72,7 +89,9 @@ class MobileDialog(QDialog):
         self.approve = theme.set_class(QPushButton(tr("Autorizar este chat privado")), "primary")
         self.approve.clicked.connect(self.pair)
         v.addWidget(self.approve)
-        v.addWidget(_text("Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
+        v.addWidget(_text("Meta y el puente reciben los mensajes. Evita datos sensibles. "
+                          "Usa /ayuda para ver las órdenes disponibles. Los cambios se aprueban aquí." if self.wa else
+                          "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
                           "a tu chat vinculado. Las órdenes libres requieren revisión aquí."))
         self.inbox = QListWidget()
         self.inbox.setWordWrap(True)
@@ -81,7 +100,8 @@ class MobileDialog(QDialog):
         v.addWidget(self.inbox, 1)
         self.detail = _text("")
         v.addWidget(self.detail)
-        self.forward = theme.set_class(QPushButton(tr("Enviar a Owen para procesar")), "primary")
+        self.forward = theme.set_class(QPushButton(tr("Revisar en QGIS" if self.wa else
+                                                      "Enviar a Owen para procesar")), "primary")
         self.drop = QPushButton(tr("Descartar orden"))
         self.forward.clicked.connect(lambda: self.take(True))
         self.drop.clicked.connect(lambda: self.take(False))
@@ -109,11 +129,18 @@ class MobileDialog(QDialog):
             return
         token = self.token.text().strip()
         self.token.clear()
-        if not telegram_bot.valid_token(token):
+        if self.wa:
+            from ..core import whatsapp
+            address = self.address.text().strip()
+            self.address.clear()
+            if not whatsapp.valid(address, token):
+                self.status.setText(tr(WA_ERRORS["invalid"]))
+                return
+        elif not telegram_bot.valid_token(token):
             self.status.setText(tr("Revisa el formato del token."))
             return
-        self.session = mobile.Session()
-        self.poller = telegram_bot.Poller(token)
+        self.session = mobile.Session(whatsapp=self.wa)
+        self.poller = whatsapp.Poller(address, token) if self.wa else telegram_bot.Poller(token)
         self.destroyed.connect(self.poller.stop.set)
         self.problem = ""
         self.timer.start()
@@ -131,6 +158,8 @@ class MobileDialog(QDialog):
             self.session.close()
         self.session = self.poller = None
         self.token.clear()
+        if self.wa:
+            self.address.clear()
         self.counts.setChecked(False)
         self.bot = self.problem = ""
         self.inbox.clear()
@@ -143,7 +172,7 @@ class MobileDialog(QDialog):
 
     def pair(self):
         if self.session and self.session.approve(self.counts.isChecked()):
-            self.reply(tr("Owen vinculado.")+" "+tr(HELP))
+            self.reply(tr("Owen vinculado.")+" "+tr(WA_HELP if self.wa else HELP))
             self.refresh()
 
     def handle(self, update):
@@ -165,13 +194,16 @@ class MobileDialog(QDialog):
             self.reply(tr("Elementos seleccionados en la capa activa · %d") % layer.selectedFeatureCount()
                        if isinstance(layer, QgsVectorLayer) else tr("No hay una capa vectorial activa."))
         elif event == "distance":
-            self.reply(distance(update["message"]["text"].strip()))
+            self.reply(distance((update["text"] if self.wa else update["message"]["text"]).strip()))
+        elif event == "utm":
+            self.reply(mobile_map.utm(update["text"]))
         elif event != "pair":
             answers = {"queued": "Orden recibida. Revísala en QGIS durante los próximos 15 minutos.",
                        "private": "Los recuentos están desactivados en QGIS.",
                        "clear": "Se vació la bandeja de órdenes pendientes.",
                        "full": "Bandeja llena. Revisa las órdenes en QGIS.",
-                       "invalid": "Envía una orden sin credenciales.", "help": HELP}
+                       "point_error": "Usa /punto lat lon en grados WGS84. Ejemplo /punto 26.08 -98.29",
+                       "invalid": "Envía una orden sin credenciales.", "help": WA_HELP if self.wa else HELP}
             self.reply(tr(answers[event]))
         self.refresh()
 
@@ -194,7 +226,7 @@ class MobileDialog(QDialog):
                 return
             if event == "error":
                 self.disconnect_bot()
-                self.status.setText(tr(ERRORS[data]))
+                self.status.setText(tr((WA_ERRORS if self.wa else ERRORS)[data]))
                 return
             if event == "message":
                 self.handle(data)
@@ -214,7 +246,19 @@ class MobileDialog(QDialog):
         self.background.setVisible(paired)
         for w in (self.inbox, self.forward, self.drop, self.detail):
             w.setVisible(paired)
-        if not s:
+        if self.wa:
+            if not s:
+                status = tr("Sin conexión. Cerrar esta ventana desconecta WhatsApp.")
+            elif not self.bot:
+                status = tr("Comprobando el puente…")
+            elif paired:
+                status = tr("WhatsApp conectado · remitente terminado en %s") % self.bot
+            elif s.candidate:
+                status = tr("Remitente terminado en %s. Acepta sólo si acabas de enviar el código.") % self.bot
+            else:
+                status = tr("3. Desde la cuenta terminada en %s envía este mensaje al número de la empresa "
+                            "antes de 5 minutos.") % self.bot + "\n/vincular " + s.code
+        elif not s:
             status = tr("Sin conexión. Cerrar esta ventana desconecta el bot.")
         elif not self.bot:
             status = tr("Comprobando el bot…")
@@ -237,8 +281,12 @@ class MobileDialog(QDialog):
                     pos = i
             self.inbox.setCurrentRow(pos)
         self.selection()
-        label = tr("Telegram · %d pendientes") % len(s.orders) if paired else tr("Conectar Telegram")
-        self.dock.mobile_action.setText(label)
+        if self.wa:
+            label = tr("WhatsApp · %d pendientes") % len(s.orders) if paired else tr("Conectar WhatsApp")
+            self.dock.whatsapp_action.setText(label)
+        else:
+            label = tr("Telegram · %d pendientes") % len(s.orders) if paired else tr("Conectar Telegram")
+            self.dock.mobile_action.setText(label)
         self.dock.agent_btn.setToolTip(tr("Agente de proyecto")+" · "+label if paired else tr("Agente de proyecto"))
 
     def selected(self):
@@ -249,14 +297,25 @@ class MobileDialog(QDialog):
         selected = self.selected() is not None
         self.forward.setEnabled(selected)
         self.drop.setEnabled(selected)
-        self.detail.setText(tr("Revisa la orden completa. Se procesará en el chat actual de Owen.") if selected
-                            else tr("Sin órdenes pendientes. Prueba /ayuda desde Telegram."))
+        if selected:
+            self.detail.setText(self.action_hint(self.inbox.currentItem().text()))
+        else:
+            self.detail.setText(tr("Sin órdenes pendientes. Prueba /ayuda desde WhatsApp." if self.wa else
+                                   "Sin órdenes pendientes. Prueba /ayuda desde Telegram."))
+
+    def action_hint(self, text):
+        if not self.wa:
+            return tr("Revisa la orden completa. Se procesará en el chat actual de Owen.")
+        if text.startswith("/punto "):
+            return tr("Se creará una capa temporal con un punto WGS84 (latitud, longitud).")
+        return tr("Se abrirá el panel solicitado. Tú eliges los datos en QGIS.")
 
     def confirm(self, order):
         dialog = QMessageBox(self)
-        dialog.setWindowTitle(tr("Revisar orden de Telegram"))
+        dialog.setWindowTitle(tr("Revisar orden de WhatsApp" if self.wa else "Revisar orden de Telegram"))
         dialog.setTextFormat(getattr(Qt, "TextFormat", Qt).PlainText)
-        dialog.setText(tr("¿Procesar esta orden en la conversación actual?") + "\n\n" + order.text)
+        prompt = self.action_hint(order.text) if self.wa else tr("¿Procesar esta orden en la conversación actual?")
+        dialog.setText(prompt + "\n\n" + order.text)
         buttons = getattr(QMessageBox, "StandardButton", QMessageBox)
         dialog.setStandardButtons(buttons.Yes | buttons.Cancel)
         dialog.setDefaultButton(buttons.Cancel)
@@ -292,6 +351,14 @@ class MobileDialog(QDialog):
             self.hide()
             dock.show()
             dock.raise_()
+            if self.wa:
+                try:
+                    answer = mobile_map.run(dock, order.text)
+                except (ToolError, RuntimeError, ValueError):
+                    answer = tr("No se pudo completar la orden en QGIS.")
+                if s is self.session:
+                    self.reply(answer)
+                return
             dock._send_text(order.text)
             self.reply(tr("Orden enviada al chat de Owen. Revisa el resultado en QGIS."))
         else:

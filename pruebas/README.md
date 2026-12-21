@@ -203,3 +203,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `complementos_v12_t.py` y `qgis_local/complementos_v12_t.py` cubren chat, ambigüedad, cambios de estado, menús, confirmación y un algoritmo registrado durante la sesión.
 - `sitios_v13_t.py` y `qgis_local/sitios_v13_t.py` verifican clasificación, empates, exclusiones, reproyección, preferencias por proyecto, revisión y deshacer.
 - `mensajes_v13_t.py` y `qgis_local/mensajes_v13_t.py` usan Telegram simulado para comprobar vinculación, rechazo de otros chats, caducidad, duplicados, cancelación, privacidad, revisión y desconexión.
+- `whatsapp_v13_t.py` simula Meta y conecta el cliente con el puente WSGI en memoria. `qgis_local/whatsapp_v13_t.py` comprueba la bandeja, UTM, aprobación local, cancelación, paneles y creación reversible de un punto, sin enviar mensajes reales.

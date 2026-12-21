@@ -10,6 +10,17 @@ import unicodedata
 PAIR_SECONDS = 300
 ORDER_SECONDS = 900
 MAX_ORDERS = 10
+WA_PANELS = ("/sitios", "/fuentes", "/complementos", "/comparar")
+
+
+def coordinates(command):
+    parts = command.split()
+    if len(parts) == 3 and all(re.fullmatch(r"[+-]?(?:[0-9]{1,3}(?:\.[0-9]{1,14})?|\.[0-9]{1,14})", s)
+                               for s in parts[1:]):
+        lat, lon = map(float, parts[1:])
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            return lat, lon
+    raise ValueError
 
 
 @dataclass(frozen=True)
@@ -17,6 +28,13 @@ class Order:
     number: int
     text: str
     expires: float
+
+
+def _recent_text(text, date, now, start):
+    if (type(date) is int and max(start, now-120) <= date <= now+30 and
+            isinstance(text, str) and len(text) <= 800 and text.strip() and
+            not any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") for c in text)):
+        return text.strip()
 
 
 def private_text(message, now, start):
@@ -28,18 +46,17 @@ def private_text(message, now, start):
         return None
     uid, date, text = sender.get("id"), message.get("date"), message.get("text")
     if (type(uid) is not int or uid <= 0 or sender.get("is_bot") is not False or chat.get("id") != uid
-            or chat.get("type") != "private" or type(date) is not int or not max(start, now-120) <= date <= now+30
-            or not isinstance(text, str) or len(text) > 800 or not text.strip()
+            or chat.get("type") != "private" or not _recent_text(text, date, now, start)
             or any(k in message for k in ("sender_chat", "forward_origin", "forward_date", "via_bot",
-                                          "business_connection_id", "is_automatic_forward"))
-            or any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") for c in text)):
+                                          "business_connection_id", "is_automatic_forward"))):
         return None
     return uid, text.strip()
 
 
 class Session:
-    def __init__(self, clock=time.time):
+    def __init__(self, clock=time.time, whatsapp=False):
         self.clock = clock
+        self.whatsapp = whatsapp
         self.start = int(clock())
         self.code = secrets.token_hex(6)
         self.candidate = self.owner = None
@@ -77,7 +94,14 @@ class Session:
         if self.closed or type(number) is not int or number <= self.last:
             return None
         self.last = number
-        parsed = private_text(update.get("message"), int(self.clock()), self.start)
+        if self.whatsapp:
+            # El puente ya filtra la cuenta comercial, el número de destino y el único remitente.
+            if set(update) != {"update_id", "date", "text"}:
+                return None
+            text = _recent_text(update["text"], update["date"], int(self.clock()), self.start)
+            parsed = ("whatsapp", text) if text else None
+        else:
+            parsed = private_text(update.get("message"), int(self.clock()), self.start)
         if not parsed:
             return None
         uid, text = parsed
@@ -104,7 +128,18 @@ class Session:
         if command == "/desconectar":
             self.close()
             return "stop"
-        if text.startswith("/"):
+        if self.whatsapp:
+            if command.startswith("/utm "):
+                return "utm"
+            if command.startswith("/punto "):
+                try:
+                    coordinates(command)
+                except ValueError:
+                    return "point_error"
+            elif command not in WA_PANELS:
+                return "help"
+            text = command
+        elif text.startswith("/"):
             if not command.startswith("/owen "):
                 return "help"
             text = text[6:].strip()

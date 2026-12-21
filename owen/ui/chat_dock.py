@@ -430,6 +430,7 @@ class ChatDock(QDockWidget):
             self.agent_menu = QMenu(self)
             self.agent_menu.addAction(tr("Priorizar sitios"), self.open_sites)
             self.mobile_action = self.agent_menu.addAction(tr("Conectar Telegram"), self.open_mobile)
+            self.whatsapp_action = self.agent_menu.addAction(tr("Conectar WhatsApp"), self.open_whatsapp)
             agent_btn = self._icon_button("", tr("Agente de proyecto"), self.open_agent_menu,
                                           icons.flow_icon(ink, 20, hot))
             hl.addWidget(agent_btn)
@@ -1686,7 +1687,18 @@ class ChatDock(QDockWidget):
         self._mobile.raise_()
         self._mobile.activateWindow()
 
+    def open_whatsapp(self):
+        from .mobile_dialog import MobileDialog
+        if getattr(self, "_whatsapp", None) is None:
+            self._whatsapp = MobileDialog(self, whatsapp=True)
+        self._whatsapp.show()
+        self._whatsapp.raise_()
+        self._whatsapp.activateWindow()
+
     def disconnect_mobile(self):
+        if getattr(self, "_whatsapp", None) is not None:
+            self._whatsapp.disconnect_bot()
+            self._whatsapp.hide()
         if getattr(self, "_mobile", None) is not None:
             self._mobile.disconnect_bot()
             self._mobile.hide()
