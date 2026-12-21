@@ -1,0 +1,7 @@
+{
+  "Puntos de campo": "Field points",
+  "Se añadieron %d puntos a una capa temporal. Puedes deshacerlo en QGIS.": "Added %d points to a temporary layer. You can undo this in QGIS.",
+  "También puedes compartir una ubicación fija para revisarla como punto en QGIS.": "You can also share a static location to review as a point in QGIS.",
+  "Revisar %d puntos en una sola capa": "Review %d points in a single layer",
+  "¿Añadir estos %d puntos WGS84 a una capa temporal? Revisa la latitud y la longitud.": "Add these %d WGS84 points to a temporary layer? Check latitude and longitude."
+}

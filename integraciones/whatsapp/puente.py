@@ -60,6 +60,20 @@ def _objects(items):
         yield from (x for x in items if isinstance(x, dict))
 
 
+def content(message):
+    kind = message.get("type")
+    if kind == "text" and isinstance(message.get("text"), dict):
+        return message["text"].get("body")
+    if kind != "location" or not isinstance(message.get("location"), dict):
+        return None
+    # Sólo coordenadas estáticas. Nunca reenviar nombres, direcciones, URL ni descripciones.
+    point = message["location"]
+    lat, lon = point.get("latitude"), point.get("longitude")
+    if (type(lat) in (int, float) and type(lon) in (int, float)
+            and -90 <= lat <= 90 and -180 <= lon <= 180):
+        return "/punto %.8f %.8f" % (lat, lon)
+
+
 def messages(payload, cfg):
     if payload.get("object") != "whatsapp_business_account":
         return
@@ -77,11 +91,11 @@ def messages(payload, cfg):
             for msg in _objects(data.get("messages")):
                 sender = msg.get("from_user_id" if "." in cfg.sender else "from")
                 ctx = msg.get("context", {})
-                if (sender != cfg.sender or msg.get("type") != "text" or "group_id" in msg
+                if (sender != cfg.sender or "group_id" in msg
                         or not isinstance(ctx, dict) or ctx.get("forwarded") or ctx.get("frequently_forwarded")
-                        or "referral" in msg or not isinstance(msg.get("text"), dict)):
+                        or "referral" in msg):
                     continue
-                mid, stamp, text = msg.get("id"), msg.get("timestamp"), msg["text"].get("body")
+                mid, stamp, text = msg.get("id"), msg.get("timestamp"), content(msg)
                 if (_valid(mid, r"[!-~]{1,512}") and _valid(stamp, r"[0-9]{1,12}")
                         and isinstance(text, str) and 1 <= len(text) <= 800):
                     yield mid, int(stamp), text

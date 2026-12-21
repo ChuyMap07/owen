@@ -16,10 +16,20 @@ Desde tu teléfono puedes medir una distancia, convertir coordenadas o dejar lis
 | `/distancia 19 -99 20 -99` | Obtienes la distancia geodésica en metros sobre WGS84. |
 | `/capas` o `/seleccion` | Si das permiso, recibes el total de capas o la cantidad seleccionada en la capa vectorial activa. |
 | `/punto 26.08 -98.29` | Tras revisar y confirmar, Owen añade una capa temporal WGS84. Deshacer la retira. Exporta la capa si quieres conservarla. |
+| Compartir una ubicación fija en el chat | El puente la convierte en una propuesta de punto. Descarta el nombre, dirección y enlaces del mensaje. |
 | `/sitios`, `/fuentes`, `/complementos` o `/comparar` | Tras confirmar, se abre el panel de priorización, fuentes, complementos o comparación de versiones. Elige los datos y las acciones en QGIS. |
 | `/cancelar` o `/desconectar` | Vacía la bandeja o termina la sesión y descarta lo pendiente. |
 
 Envía una orden por mensaje. Usa latitud primero y longitud después, en grados decimales WGS84 con punto. El oeste y el sur llevan signo negativo. Los comandos son los mismos en los cuatro idiomas. Cada orden pendiente caduca a los 15 minutos. La bandeja admite diez.
+
+## Recoger varios puntos durante una visita
+
+1. Tras vincular, abre el menú de adjuntos de WhatsApp, elige **Ubicación** y comparte un punto fijo. También puedes marcar un lugar en el mapa. Usa la función de [ubicación fija](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/location). Owen no hace seguimiento en vivo. Meta y el puente reciben la ubicación antes de la revisión. Usa sólo datos que puedas compartir.
+2. Repite con otros puntos. Con dos o más pendientes aparece **Revisar puntos en una sola capa**. Puedes descartar uno por separado antes de revisar el conjunto. Las órdenes para abrir paneles siguen en la bandeja.
+3. Comprueba la lista completa de coordenadas en QGIS. La aprobación cubre sólo los puntos que aparecen en la lista. Si uno caduca o se cancela mientras revisas, el lote queda sin ejecutar. Los puntos que lleguen durante la revisión esperan tu siguiente aprobación.
+4. La capa temporal incluye `orden` según la recepción, `latitud` y `longitud`. Se usan hasta ocho decimales para las ubicaciones compartidas. La precisión depende de la medición del dispositivo. Deshacer quita el lote completo. Para conservarlo, exporta la capa desde QGIS.
+
+Actualiza tanto el puente como el complemento para recibir ubicaciones compartidas. Si el servidor sólo reconoce texto, usa `/punto` mientras se actualiza.
 
 ## Preparar el puente
 

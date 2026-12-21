@@ -16,6 +16,7 @@ HELP = ("Usa /estado, /capas, /seleccion o /distancia lat1 lon1 lat2 lon2. Escri
 WA_HELP = ("Consultas · /estado, /capas, /seleccion, /utm lat lon, /distancia lat1 lon1 lat2 lon2. "
            "Con aprobación en QGIS · /punto lat lon, /sitios, /fuentes, /complementos, /comparar. "
            "Usa grados WGS84. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
+WA_LOCATION = "También puedes compartir una ubicación fija para revisarla como punto en QGIS."
 ERRORS = {"invalid": "Telegram rechazó el token. Revísalo en BotFather.",
           "conflict": "Otro servicio utiliza este bot. Crea uno exclusivo para Owen.",
           "network": "Se perdió la conexión. Comprueba Internet y vuelve a vincular."}
@@ -106,6 +107,10 @@ class MobileDialog(QDialog):
         self.forward.clicked.connect(lambda: self.take(True))
         self.drop.clicked.connect(lambda: self.take(False))
         v.addLayout(_row(self.drop, self.forward))
+        if self.wa:
+            self.batch = QPushButton()
+            self.batch.clicked.connect(lambda: self.take(True, batch=True))
+            v.addWidget(self.batch)
         self.background = QPushButton(tr("Mantener conectado en segundo plano"))
         self.background.clicked.connect(self.hide)
         self.end = QPushButton(tr("Desconectar"))
@@ -172,8 +177,11 @@ class MobileDialog(QDialog):
 
     def pair(self):
         if self.session and self.session.approve(self.counts.isChecked()):
-            self.reply(tr("Owen vinculado.")+" "+tr(WA_HELP if self.wa else HELP))
+            self.reply(tr("Owen vinculado.")+" "+self.guide())
             self.refresh()
+
+    def guide(self):
+        return tr(WA_HELP)+" "+tr(WA_LOCATION) if self.wa else tr(HELP)
 
     def handle(self, update):
         s = self.session
@@ -197,13 +205,15 @@ class MobileDialog(QDialog):
             self.reply(distance((update["text"] if self.wa else update["message"]["text"]).strip()))
         elif event == "utm":
             self.reply(mobile_map.utm(update["text"]))
+        elif event == "help":
+            self.reply(self.guide())
         elif event != "pair":
             answers = {"queued": "Orden recibida. Revísala en QGIS durante los próximos 15 minutos.",
                        "private": "Los recuentos están desactivados en QGIS.",
                        "clear": "Se vació la bandeja de órdenes pendientes.",
                        "full": "Bandeja llena. Revisa las órdenes en QGIS.",
                        "point_error": "Usa /punto lat lon en grados WGS84. Ejemplo /punto 26.08 -98.29",
-                       "invalid": "Envía una orden sin credenciales.", "help": WA_HELP if self.wa else HELP}
+                       "invalid": "Envía una orden sin credenciales."}
             self.reply(tr(answers[event]))
         self.refresh()
 
@@ -282,6 +292,9 @@ class MobileDialog(QDialog):
             self.inbox.setCurrentRow(pos)
         self.selection()
         if self.wa:
+            n = sum(o.text.startswith("/punto ") for o in s.orders) if paired else 0
+            self.batch.setVisible(n >= 2)
+            self.batch.setText(tr("Revisar %d puntos en una sola capa") % n)
             label = tr("WhatsApp · %d pendientes") % len(s.orders) if paired else tr("Conectar WhatsApp")
             self.dock.whatsapp_action.setText(label)
         else:
@@ -300,8 +313,7 @@ class MobileDialog(QDialog):
         if selected:
             self.detail.setText(self.action_hint(self.inbox.currentItem().text()))
         else:
-            self.detail.setText(tr("Sin órdenes pendientes. Prueba /ayuda desde WhatsApp." if self.wa else
-                                   "Sin órdenes pendientes. Prueba /ayuda desde Telegram."))
+            self.detail.setText(tr(WA_LOCATION) if self.wa else tr("Sin órdenes pendientes. Prueba /ayuda desde Telegram."))
 
     def action_hint(self, text):
         if not self.wa:
@@ -311,24 +323,30 @@ class MobileDialog(QDialog):
         return tr("Se abrirá el panel solicitado. Tú eliges los datos en QGIS.")
 
     def confirm(self, order):
+        prompt = self.action_hint(order.text) if self.wa else tr("¿Procesar esta orden en la conversación actual?")
+        return self.confirm_text(prompt + "\n\n" + order.text)
+
+    def confirm_text(self, text):
         dialog = QMessageBox(self)
         dialog.setWindowTitle(tr("Revisar orden de WhatsApp" if self.wa else "Revisar orden de Telegram"))
         dialog.setTextFormat(getattr(Qt, "TextFormat", Qt).PlainText)
-        prompt = self.action_hint(order.text) if self.wa else tr("¿Procesar esta orden en la conversación actual?")
-        dialog.setText(prompt + "\n\n" + order.text)
+        dialog.setText(text)
         buttons = getattr(QMessageBox, "StandardButton", QMessageBox)
         dialog.setStandardButtons(buttons.Yes | buttons.Cancel)
         dialog.setDefaultButton(buttons.Cancel)
         return dialog.exec() == buttons.Yes
 
-    def take(self, process):
+    def take(self, process, batch=False):
         s = self.session
-        if not s or not s.owner:
+        if not s or not s.owner or (batch and (not self.wa or not process)):
             return
         number = self.selected()
         s.expire()
-        order = next((o for o in s.orders if o.number == number), None)
-        if not order:
+        if batch:
+            orders = [o for o in s.orders if o.text.startswith("/punto ")]
+        else:
+            orders = [o for o in s.orders if o.number == number]
+        if not orders or (batch and len(orders) < 2):
             self.refresh()
             return
         dock = self.dock
@@ -339,13 +357,20 @@ class MobileDialog(QDialog):
             self.detail.setText(tr("Termina el paso pendiente y deja libre la entrada del chat antes de continuar."))
             return
         if process:
-            if not self.confirm(order):
+            if batch:
+                prompt = tr("¿Añadir estos %d puntos WGS84 a una capa temporal? Revisa la latitud y la longitud.") % len(orders)
+                listing = "\n".join("%d. %s" % (i, o.text[7:]) for i, o in enumerate(orders, 1))
+                ok = self.confirm_text(prompt+"\n\n"+listing)
+            else:
+                ok = self.confirm(orders[0])
+            if not ok:
                 return
             s.expire()
-            if s is not self.session or order not in s.orders or occupied():
+            if s is not self.session or any(o not in s.orders for o in orders) or occupied():
                 self.refresh()
                 return
-        s.orders.remove(order)
+        for order in orders:
+            s.orders.remove(order)
         self.refresh()
         if process:
             self.hide()
@@ -353,13 +378,16 @@ class MobileDialog(QDialog):
             dock.raise_()
             if self.wa:
                 try:
-                    answer = mobile_map.run(dock, order.text)
+                    if batch:
+                        answer = mobile_map.add_points(dock.tools, [o.text for o in orders])
+                    else:
+                        answer = mobile_map.run(dock, orders[0].text)
                 except (ToolError, RuntimeError, ValueError):
                     answer = tr("No se pudo completar la orden en QGIS.")
                 if s is self.session:
                     self.reply(answer)
                 return
-            dock._send_text(order.text)
+            dock._send_text(orders[0].text)
             self.reply(tr("Orden enviada al chat de Owen. Revisa el resultado en QGIS."))
         else:
             self.reply(tr("Orden descartada en QGIS."))

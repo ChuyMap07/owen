@@ -457,6 +457,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v13, escenarios de ubicación**. `core/site_rank.compare` transfiere puntos entre criterios activos sobre las mismas mediciones. `tools/site_tools.py` publica intervalos de puesto, escenarios y simbología. Conserva ceros, empates y exclusiones. La frecuencia de primeros puestos no es una probabilidad.
 
+- **v13, ubicaciones de campo**. El puente convierte una ubicación fija en `/punto` y descarta otros campos. La aprobación por lote sólo incluye las órdenes que se mostraron y siguen vigentes. `tools/mobile_map.add_points` crea una sola capa reversible.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

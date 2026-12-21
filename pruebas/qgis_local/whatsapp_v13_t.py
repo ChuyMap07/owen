@@ -12,8 +12,8 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QDialog, QPlainTextEdit, QToolButton
 from owen.core import i18n
 from owen.tools.qgis_tools import QgisTools
-from owen.tools.mobile_map import utm
-from owen.ui.mobile_dialog import MobileDialog, WA_HELP
+from owen.tools.mobile_map import add_points, utm
+from owen.ui.mobile_dialog import MobileDialog, WA_HELP, WA_LOCATION
 
 
 def test():
@@ -76,7 +76,7 @@ def test():
     assert "111319.49" in sent[-1][1]
     for cmd in ("/owen elimina la capa", "Prioriza sitios", "/sitios extra", "/python"):
         send(cmd)
-        assert sent[-1] == ("whatsapp", WA_HELP)
+        assert sent[-1] == ("whatsapp", WA_HELP+" "+WA_LOCATION)
     send("/punto -93 14")
     assert "Ejemplo" in sent[-1][1] and not session.orders
     send("/punto 26.081 -98.295")
@@ -100,6 +100,39 @@ def test():
     send("/punto 10 20")
     with patch.object(dlg, "confirm", side_effect=lambda _: send("/cancelar") or True):
         dlg.take(True)
+    assert not project.mapLayers() and not session.orders
+    try:
+        add_points(dock.tools, ["/punto 0 0", "/punto 90 181"])
+        raise AssertionError
+    except ValueError:
+        pass
+    assert not project.mapLayers()
+    dlg.show()
+    send("/punto 26.08155000 -98.29500000")
+    assert not dlg.batch.isVisible()
+    send("/sitios")
+    send("/punto 26.09413700 -98.31249200")
+    assert dlg.batch.isVisible() and "2 puntos" in dlg.batch.text()
+    capture("campo13")
+    with patch.object(dlg, "confirm_text", return_value=False):
+        dlg.batch.click()
+    assert len(session.orders) == 3 and not project.mapLayers()
+
+    def while_reviewing(prompt):
+        assert "26.08155000" in prompt and "26.09413700" in prompt and "/sitios" not in prompt
+        send("/punto 1 2")
+        return True
+
+    with patch.object(dlg, "confirm_text", side_effect=while_reviewing):
+        dlg.batch.click()
+    layer, = project.mapLayers().values()
+    attrs = sorted(f.attributes() for f in layer.getFeatures())
+    assert attrs == [[1, 26.08155, -98.295], [2, 26.094137, -98.312492]], attrs
+    assert [o.text for o in session.orders] == ["/sitios", "/punto 1 2"]
+    dock.tools._undo[-1][1]()
+    send("/punto 3 4")
+    with patch.object(dlg, "confirm_text", side_effect=lambda _: send("/cancelar") or True):
+        dlg.batch.click()
     assert not project.mapLayers() and not session.orders
     assert not received and panels == ["sitios", "fuentes", "complementos", "versions"]
     assert all(owner == "whatsapp" and "26.081" not in msg for owner, msg in sent)

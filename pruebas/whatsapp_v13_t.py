@@ -86,6 +86,19 @@ assert request("/v1/open", sid)[0] == 200
 assert webhook("2") == 200 and not app.pending
 assert webhook("2", from_user_id=app.cfg.sender) == 200 and len(app.pending) == 1
 assert request("/v1/close", sid)[0] == 200 and not app.pending
+assert request("/v1/open", sid)[0] == 200
+point = dict(latitude=26.08155, longitude=-98.295, name="Privado", address="Privada", url="https://example.org")
+for bad in (None, {}, dict(point, latitude=True), dict(point, longitude="0"), dict(point, latitude=-91),
+            dict(point, longitude=181), dict(point, latitude=float("nan")), dict(point, longitude=float("inf"))):
+    assert webhook("loc", type="location", location=bad, from_user_id=app.cfg.sender) == 200 and not app.pending
+for extra in ({"type": "live_location"}, {"group_id": "a"}, {"context": {"forwarded": True}},
+              {"from_user_id": "MX.000000"}):
+    data = dict({"type": "location", "location": point, "from_user_id": app.cfg.sender}, **extra)
+    assert webhook("loc", **data) == 200 and not app.pending
+for _ in range(2):
+    assert webhook("loc", type="location", location=point, from_user_id=app.cfg.sender) == 200
+assert list(app.pending) == [{"date": clock[0], "update_id": 1, "text": "/punto 26.08155000 -98.29500000"}]
+assert request("/v1/close", sid)[0] == 200 and not app.pending
 for config, field in ((cfg, "to"), (app.cfg, "recipient")):
     with patch("http.client.HTTPSConnection") as fake:
         conn = fake.return_value
