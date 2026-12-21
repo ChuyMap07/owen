@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import preparar_v11 as v11
 
 HERE = Path(__file__).resolve().parent
-TOPICS = ("recuento", "orden", "mapa", "tabla", "clave", "atributo")
+TOPICS = ("recuento", "orden", "mapa", "tabla", "clave", "atributo", "medicion", "lineas", "umbral")
 EXAM = {"examen12_"+t for t in TOPICS} | {"examen11_"+t for t in v11.TOPICS}
 
 
@@ -47,6 +47,17 @@ def examples(split, i, rng):
     yield ctx, [("tabla", f'Revisa las versiones de las tablas "{a}" y "{b}" por {key}, campo {field}. '
                  "No crees una capa.", "Cuento las diferencias en las tablas.",
                  [v11.step("compare_versions", **args)])]
+    a, b = f"Control {place} {i} inicial", f"Control {place} {i} final"
+    ctx, args = context(a, b, key, field, str(i)+"p")
+    args.pop("field")
+    m = args["threshold_m"] = rng.choice([0, 0.25, 0.5, 1.5, 3, 5, 10, 50])
+    yield ctx, [
+        ("medicion", f'Mide desplazamientos entre "{a}" y "{b}" por {key}, más de {m} m',
+         "Cuento los pares que superan el umbral.", [v11.step("measure_point_shifts", **args)]),
+        ("lineas", f'Mapa de desplazamientos entre "{a}" y "{b}" por {key}, más de {m} m',
+         "Propongo líneas temporales.", [v11.step("map_point_shifts", **args)]),
+        ("umbral", f'Calcula los desplazamientos entre "{a}" y "{b}" por {key}',
+         "¿Qué umbral en metros uso para los desplazamientos?", [])]
 
 
 def reserved():
@@ -68,6 +79,15 @@ def reserved():
     yield ctx, [("tabla", "Sólo un resumen de las altas y bajas de Directorio base a Directorio actualizado "
                  "por registro. Revisa turno en las dos tablas.", "Reviso las tablas.",
                  [v11.step("compare_versions", **args)])]
+    ctx, args = context("Mojones A", "Mojones B", "placa", "zona_id", "p")
+    args.pop("field")
+    yield ctx, [
+        ("medicion", "¿Cuántos desplazamientos de Mojones A a Mojones B exceden 2,5 m? Vincula por placa.",
+         "Mido las posiciones por placa.", [v11.step("measure_point_shifts", threshold_m=2.5, **args)]),
+        ("lineas", "Dibuja los desplazamientos mayores de 8 metros de Mojones A a Mojones B usando placa.",
+         "Preparo líneas en memoria.", [v11.step("map_point_shifts", threshold_m=8, **args)]),
+        ("umbral", "Analiza los desplazamientos de Mojones A a Mojones B por placa. Falta definir la tolerancia.",
+         "¿A partir de qué distancia en metros quieres contar desplazamientos?", [])]
 
 
 def interleave(new, old):
@@ -97,7 +117,7 @@ def build(out, conversations=5000, seed=2029):
                    if not r["meta"]["template"].startswith("examen11_")]
             fresh = []
             for j in range(max(3, conversations//(100, 800, 500)[split])):
-                i = 400000+split*10000+2*j
+                i = 400000+split*10000+3*j
                 for k, case in enumerate(examples(split, i, rng)):
                     fresh.extend(v11.new_rows(g, case, rng, i+k, "v12_"))
             rng.shuffle(fresh)

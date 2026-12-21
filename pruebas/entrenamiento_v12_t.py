@@ -29,20 +29,24 @@ with TemporaryDirectory() as tmp:
             if key.startswith(("v12_", "examen12_")):
                 steps = json.loads(row["messages"][-1]["content"])["steps"]
                 kind = key.split("_", 1)[1]
-                if kind in ("clave", "atributo"):
+                if kind in ("clave", "atributo", "umbral"):
                     assert not steps
                 else:
                     assert len(steps) == 1
-                    assert steps[0]["tool"] == ("map_version_changes" if kind == "mapa" else "compare_versions")
+                    expected = dict(mapa="map_version_changes", medicion="measure_point_shifts",
+                                    lineas="map_point_shifts").get(kind, "compare_versions")
+                    assert steps[0]["tool"] == expected
+                    if kind in ("medicion", "lineas"):
+                        assert steps[0]["args"]["threshold_m"] >= 0
                     assert steps[0]["args"]["before"].startswith("fin" if kind == "orden" else "ini")
     test = target/"test.jsonl"
     exam = gen.v11.load(target/"reserva.jsonl")
     rows = gen.v11.load(test)
-    assert len(exam) == 14 and rows[:14] == exam
+    assert len(exam) == 17 and rows[:17] == exam
     random.Random(12).shuffle(rows)
     gen.v11.write(test, rows)
     gen.verify(target)
-    assert gen.v11.load(test)[:14] == exam
+    assert gen.v11.load(test)[:17] == exam
     try:
         gen.build(target, 30)
         raise AssertionError

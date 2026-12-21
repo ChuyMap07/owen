@@ -52,7 +52,8 @@ class VersionPanel(QObject):
         v.addLayout(controls)
         self.run = hub.button("Comparar", self.compare, True)
         self.create = hub.button("Agregar cambios", self.publish)
-        v.addLayout(_row(self.run, self.create))
+        self.displacements = hub.button("Desplazamientos", self.open_shifts)
+        v.addLayout(_row(self.run, self.create, self.displacements))
         self.metrics = []
         for _ in range(4):
             stat = _text("—")
@@ -152,6 +153,22 @@ class VersionPanel(QObject):
     def args(self):
         return dict(before=self.before.currentData(), after=self.after.currentData(),
                     key=self.key.currentText(), field=self.field.currentText())
+
+    def open_shifts(self):
+        from .shift_dialog import ShiftDialog
+        args = self.args()
+        args.pop("field")
+        if not args["before"] or not args["after"] or args["before"] == args["after"]:
+            raise ToolError(versions.LAYERS)
+        if not args["key"]:
+            from ..tools.shift_tools import KEY
+            raise ToolError(KEY)
+        window = ShiftDialog(self.hub, args)
+        try:
+            if (window.exec() if hasattr(window, "exec") else window.exec_()):
+                self.hub.message(window.result_message)
+        finally:
+            window.deleteLater()
 
     def compare(self):
         self.clear()
