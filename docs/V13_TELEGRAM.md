@@ -1,6 +1,6 @@
 # Usar Owen desde Telegram
 
-Cada persona puede vincular su propio bot a un chat privado y una sesión de QGIS. Mantén QGIS abierto y el equipo conectado a Internet. Es opcional y no cambia el funcionamiento local de Owen. Esta versión no incluye WhatsApp.
+Cada persona puede vincular su propio bot a un chat privado y una sesión de QGIS. Mantén QGIS abierto y el equipo conectado a Internet. Es opcional y no cambia el funcionamiento local de Owen. Para compartir ubicaciones fijas o reunir varios puntos en una capa consulta [WhatsApp en Owen](V13_WHATSAPP.md).
 
 ## Primera conexión
 
