@@ -14,15 +14,14 @@ from .i18n import tr
 
 # Herramientas que sólo consultan: no se explican ni entran en la guía a mano.
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
-        "describe_algorithm", "search_help", "find_data_sources", "compare_data_sources", "search_open_portal", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
-        "describe_algorithm", "search_help", "check_report", "work_log", "clear_work_log", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
+        "describe_algorithm", "search_help", "find_data_sources", "compare_data_sources", "search_open_portal", "check_report", "work_log", "clear_work_log",
+        "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
         "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
         "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file", "list_procedures",
         "describe_procedure", "save_procedure", "run_procedure", "export_procedure", "preview_procedure_file", "import_procedure",
-        "delete_procedure"}
-        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file", "review_objects"}
+        "delete_procedure", "review_objects"}
 
 # Herramienta → (por qué, [pasos a mano]). Los pasos vacíos ([]) significan que no hay un menú de QGIS equivalente
 # (lo hace Owen por su cuenta: descargas, paletas de Wada…).
