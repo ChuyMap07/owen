@@ -324,7 +324,8 @@ def _add_labels(lyr, st, k, caps):
             s.placement = _placement("OrderedPositionsAroundPoint")
             s.dist = 1.1 * k
         s.priority = 8
-    s.obstacleSettings().setIsObstacle(False)      # si no, los estados vecinos le quitan el lugar al nombre
+    if caps:        # si los polígonos estorban, los estados vecinos le quitan el lugar al nombre
+        s.obstacleSettings().setIsObstacle(False)
     lyr.setLabeling(QgsVectorLayerSimpleLabeling(s))
     lyr.setLabelsEnabled(True)
     return True
