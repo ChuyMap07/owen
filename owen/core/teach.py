@@ -15,6 +15,7 @@ from .i18n import tr
 # Herramientas que sólo consultan: no se explican ni entran en la guía a mano.
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
         "describe_algorithm", "search_help", "find_data_sources", "compare_data_sources", "search_open_portal", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
+        "describe_algorithm", "search_help", "check_report", "work_log", "clear_work_log", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
         "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
@@ -48,6 +49,10 @@ TEACH = {
         ["Menú Capa › Administrador de fuentes de datos.",
          "Elige el tipo de servicio: WMS/WMTS, WFS/OGC API o Servidor ArcGIS REST.",
          "Pulsa Nueva, pega la dirección y pulsa Conectar.", "Elige la capa y pulsa Añadir."]),
+    "write_report": (
+        "Medí las capas y armé un informe donde cada cifra dice de qué capa salió y cuándo. Lo que falta quedó marcado para que lo escribas tú.",
+        ["Para medir a mano: abre la calculadora de campos y usa $area o $length.",
+         "Exporta el mapa desde el layout: Diseño › Exportar como imagen.", "Pega las cifras y la imagen en tu documento y anota la fuente de cada capa."]),
     "buffer_layer": (
         "Hice un área de influencia (buffer) de {distance} {unit} alrededor de «{layer}»: así se ve qué queda a esa "
         "distancia, por ejemplo la zona de protección de un río o el radio de servicio de una escuela.",

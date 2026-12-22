@@ -2,6 +2,10 @@
 interno («download_inegi_charts») en los pasos y en el plan. Se traducen al cargarlas."""
 
 MORE = {
+    "write_report": "Escribir el informe",
+    "check_report": "Revisar las cifras del informe",
+    "work_log": "Ver la bitácora",
+    "clear_work_log": "Borrar la bitácora",
     "make_layers_permanent": "Hacer permanentes las capas",
     "project_next_steps": "Sugerir qué sigue",
     "preview_join": "Revisar la unión",

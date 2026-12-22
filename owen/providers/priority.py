@@ -26,6 +26,7 @@ LEVELS = {
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
         ("servicios", "world_rules:service_intent", "una dirección web (WMS, WFS, ArcGIS, STAC, CKAN…), un portal de datos o «abre la 3»"),
+        ("informes", "report_rules:report_intent", "informe técnico en Word y PDF, revisar sus cifras, bitácora y origen de una capa"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
@@ -117,6 +118,7 @@ LEVELS = {
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
+    ("informes", "report_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),

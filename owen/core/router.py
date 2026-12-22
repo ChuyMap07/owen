@@ -89,6 +89,7 @@ CATEGORIES = {
     "codigo": ["run_pyqgis"],
     "recetas": ["run_recipe", "list_recipes"],
     "mundo": ["find_data_sources", "compare_data_sources", "download_world_data", "connect_data_service", "search_open_portal"],
+    "informes": ["write_report", "check_report", "work_log", "clear_work_log", "export_layout", "review_map"],
     "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
                   "download_sgm_charts", "download_smn_data"],
     "revision": ["prepare_field_project", "import_field_data", "field_report", "review_field_project", "review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
@@ -159,6 +160,8 @@ KEYWORDS = {
               "cuadricula de poblacion", "cuanta gente vive", "cobertura del suelo de", "https://", "http://", "geoserver", "geoservicio", "wms", "wfs", "wmts",
               "stac", "ckan", "hdx", "datos.gob", "data sources", "night lights", "nighttime lights", "forest loss", "land cover of", "surface water",
               "how many people live", "fontes de dados", "luzes noturnas", "desmatamento", "sources de donnees", "lumieres nocturnes"],
+    "informes": ["informe", "reporte tecnico", "memoria tecnica", "bitacora", "en word", "docx", "como se obtuvo", "report", "in word", "work log",
+                 "relatorio", "em word", "rapport"],
     "archivos": ["dwg", "dxf", "dgn", "autocad", "microstation", "civil 3d", "plano de cad", "archivo cad", "dibujo cad", "libredwg", "arcgis",
                  "esri", ".gdb", "geodatabase", "lyrx", "mapx", "aprx", "mpkx", "lpkx", "ppkx", ".mxd", ".lyr", ".mdb", "cad drawing",
                  "cad file", "cad layer", "arquivo cad", "desenho cad", "fichier cao", "dessin cao", "contornos cerrados", "closed outlines",
@@ -452,6 +455,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
 _SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos", "series", "mundo"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos", "series", "informes"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

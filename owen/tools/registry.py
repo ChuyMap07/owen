@@ -205,6 +205,8 @@ class Tool:
 class ToolRegistry:
     def __init__(self):
         self._tools = {}
+        self.on_done = None        # aviso de cada operación terminada (bitácora); las que llama otra herramienta no cuentan
+        self._depth = 0
 
     def register(self, tool):
         self._tools[tool.name] = tool
@@ -238,8 +240,9 @@ class ToolRegistry:
     def execute(self, name, args):
         tool = self.get(name)
         clean = tool.validate(args)
+        self._depth += 1
         try:
-            return tool.func(**clean)
+            result = tool.func(**clean)
         except ToolError as exc:
             from ..core.friendly import polish
             text = polish(str(exc))
@@ -252,3 +255,11 @@ class ToolRegistry:
             if text is None:
                 raise
             raise ToolError(text) from exc
+        finally:
+            self._depth -= 1
+        if self.on_done is not None and not self._depth:
+            try:
+                self.on_done(name, clean, result)
+            except Exception:  # noqa: BLE001 - la bitácora nunca debe echar a perder un resultado
+                pass
+        return result

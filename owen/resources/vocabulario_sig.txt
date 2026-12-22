@@ -1245,3 +1245,14 @@ comercios
 barrios
 cantones
 condados
+bitacora
+bitácora
+docx
+word
+informe
+informes
+reporte
+reportes
+rastreable
+relatorio
+rapport
