@@ -398,7 +398,29 @@ def _fit_scalebar(lay, width, height=1.3):
             bar.setMaximumBarWidth(width * 0.8)
             # con dos tramos desiguales («0 0.38 0.75») cuesta leerla: uno solo siempre da un número redondo
             bar.setNumberOfSegments(1)
+            mp = bar.linkedMap()
+            prop = _property(mp, "MapScale") if mp is not None else None
+            meters = {"km": 1000.0, "m": 1.0}.get(bar.unitLabel().strip())
+            if prop and meters:             # QGIS acomoda también 9 o 190: con la escala de la página se calcula uno redondo
+                from qgis.core import QgsScaleBarSettings
+                bar.setSegmentSizeMode(_fixed_mode(QgsScaleBarSettings))
+                bar.setMapUnitsPerScaleBarUnit(1.0)
+                _define(bar, "ScalebarSegmentWidth", A.bar_expression(prop, width * 0.8, meters))
             bar.update()
+
+
+def _property(item, key):
+    """Expresión que ya manda en esa propiedad del elemento, o None."""
+    prop = item.dataDefinedProperties().property(_enum(QgsLayoutObject, "DataDefinedProperty", key))
+    return prop.asExpression() if prop is not None and prop.isActive() else None
+
+
+def _fixed_mode(cls):
+    try:
+        return _enum(cls, "SegmentSizeMode", "SegmentSizeFixed")
+    except AttributeError:
+        from qgis.core import Qgis
+        return Qgis.ScaleBarSegmentSizeMode.Fixed
 
 
 def _mode(cls):
@@ -1198,7 +1220,9 @@ def register(qtools):
                 private.append(where)
                 inset.overviews().clear() if hasattr(inset.overviews(), "clear") else inset.overview().setLinkedMap(None)
                 inset.setLayers([where] + [ly for ly in inset.layers() if "países" in ly.name()])
-                ext = _to(cov.extent(), cov.crs(), inset.crs())
+                near = A.main_extent([_parts(f.geometry()) for f in cov.getFeatures()]) if \
+                    cov.geometryType() == QgsWkbTypes.PolygonGeometry and cov.featureCount() <= 3000 else None
+                ext = _to(QgsRectangle(*near) if near else cov.extent(), cov.crs(), inset.crs())
                 ext.scale(1.12)
                 inset.zoomToExtent(ext)
         except Exception:
@@ -1473,7 +1497,15 @@ def register(qtools):
             lay.moveItemToBottom(card)
             colors = _existing_colors(lyr)
             painted = None
-            if colors:
+            if colors and paged and main and str(lyr.customProperty("owen_auto_field") or "") == colors[0].strip('"'):
+                # los colores los puso Owen al bajar el Censo, no la persona: el mapa va con el tema del dashboard
+                theme = "DENS" if main == "POBTOT" and lyr.fields().indexOf("DENS") >= 0 else main
+                legend = _paint(mp, lyr, theme, st, k)
+                if legend:
+                    painted, colors = (label_of(lyr, theme), legend[0], legend[1]), None
+            if painted:
+                pass
+            elif colors:
                 painted = (label_of(lyr, colors[0]) if lyr.fields().indexOf(colors[0]) >= 0 else "", colors[1], colors[2])
             elif D._is_default(lyr) and paged and main and len(values[main]) >= 4:
                 legend = _paint(mp, lyr, main, st, k)

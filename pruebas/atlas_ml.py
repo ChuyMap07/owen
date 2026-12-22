@@ -204,6 +204,10 @@ def main():
     check("nombres sin acentos", A.match_names(["tecoman", "Xyz"], ["Tecomán", "Colima"]), (["Tecomán"], ["Xyz"]))
     check("letras de las hojas", [A.letters(i) for i in (0, 25, 26)], ["A", "Z", "AA"])
     check("cuántas hojas", 10 <= (lambda s: s[0] * s[1])(A.grid_shape(12, 100, 60, 1.4)) <= 20)
+    tecoman = [(774.2, (2293, 745, 2330, 793)), (130.2, (1548, 777, 1563, 793)), (19.2, (1155, 765, 1164, 769))]     # km, INEGI 2026
+    check("las islas lejanas no abren el encuadre", (A.far_parts(tecoman), A.main_extent([tecoman, [(1.0, (2300, 740, 2301, 741))], []])),
+          (True, (2293, 740, 2330, 793)))
+    check("dos partes parecidas se quedan", A.far_parts([(10, (0, 0, 3, 3)), (6, (50, 0, 52, 3))]), False)
     used = set()
     check("archivos sin repetir", len({A.file_name(x, used) for x in ("A/B", "A:B", "A B")}), 3)
     check("un porcentaje no se suma", (A.value_kind("PCT_INTER"), A.value_kind("GRAPROES"), A.value_kind("POBTOT")), ("pct", "mean", "total"))

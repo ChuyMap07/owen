@@ -129,17 +129,39 @@ def frame_geometry(src, target):
             "area(geometry_n(@o, @element))), false)), with_variable('m', array_first(array_filter(array_foreach("
             "generate_series(1, num_geometries(@o)), geometry_n(@o, @element)), area(@element) >= @b * 0.999999)), "
             "collect_geometries(array_filter(array_foreach(generate_series(1, num_geometries(@o)), geometry_n(@o, @element)), "
-            "area(@element) >= @b * 0.1 or distance(@element, @m) <= 0.3 * max(bounds_width(@m), bounds_height(@m))))))))"
+            "area(@element) >= @b * 0.35 or distance(@element, @m) <= if(area(@element) >= @b * 0.1, 5, 0.3) * "
+            "max(bounds_width(@m), bounds_height(@m))))))))"
             % (src, target))
+
+
+def _near_parts(boxes):
+    """Los rectángulos de las partes que no son chicas y lejanas a la mayor."""
+    big, (x0, y0, x1, y1) = max(boxes, key=lambda b: b[0])
+    size = max(x1 - x0, y1 - y0)
+    # isla Socorro es la sexta parte de Tecomán, pero está a 700 km: una parte mediana se queda si no está lejísimos
+    return [b for a, b in boxes if a >= big * 0.35 or
+            max(b[0] - x1, x0 - b[2], b[1] - y1, y0 - b[3]) <= (5 if a >= big * 0.1 else 0.3) * size]
 
 
 def far_parts(boxes):
     """¿Hay partes chicas y lejanas que convenga dejar fuera del encuadre? `boxes` = [(área, (x0, y0, x1, y1))]."""
-    if len(boxes) < 2:
-        return False
-    big, (x0, y0, x1, y1) = max(boxes, key=lambda b: b[0])
-    reach = 0.3 * max(x1 - x0, y1 - y0)
-    return any(a < big * 0.1 and max(b[0] - x1, x0 - b[2], b[1] - y1, y0 - b[3]) > reach for a, b in boxes)
+    return len(boxes) > 1 and len(_near_parts(boxes)) < len(boxes)
+
+
+def main_extent(features):
+    """Rectángulo de todas las entidades sin sus partes chicas y lejanas: las islas Revillagigedo son de Manzanillo, pero
+    con ellas el mapa de ubicación de Colima sería casi puro mar. `features` = [boxes de cada entidad] o None si no hay."""
+    near = [b for boxes in features if boxes for b in _near_parts(boxes)]
+    if not near:
+        return None
+    return min(b[0] for b in near), min(b[1] for b in near), max(b[2] for b in near), max(b[3] for b in near)
+
+
+def bar_expression(scale, width_mm, unit_m=1000.0):
+    """Lo que mide la barra de escala, en sus unidades: el 1, 2 o 5 seguido de ceros más grande que cabe en `width_mm`.
+    `scale` es la expresión con la escala de la página."""
+    return ("with_variable('m', (%s) * %.6f, with_variable('e', 10 ^ floor(log10(@m) + 1e-9), "
+            "@e * if(@m >= 5 * @e, 5, if(@m >= 2 * @e, 2, 1))))" % (scale, width_mm / 1000.0 / unit_m))
 
 
 def scale_expression(width_mm, height_mm, src, target, minimum=500, margin=1.12, geometry=None):

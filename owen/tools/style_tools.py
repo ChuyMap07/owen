@@ -190,11 +190,12 @@ def register(qtools):
         renderer.updateClasses(lyr, max(2, min(int(classes or 5), 12)))
         if not renderer.ranges():
             raise ToolError("No se pudieron calcular clases para '%s'." % field)
+        made = len(renderer.ranges())       # desde setRenderer es de la capa: QGIS puede cambiarlo por otro y borrarlo
         remember(lyr)
         lyr.setRenderer(renderer)
         qtools._refresh(lyr)
         return {"message": ("Graduado '%s' por %s: %d clases (%s, rampa %s)."
-                            % (lyr.name(), field, len(renderer.ranges()), method, ramp_name))
+                            % (lyr.name(), field, made, method, ramp_name))
                 + (" " + note if note else "")}
 
     @reg.tool("set_labels",
