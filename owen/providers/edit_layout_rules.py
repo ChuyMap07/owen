@@ -493,9 +493,47 @@ def _clause(text, context, last=None):
     return None
 
 
+def _palette_change(text, n, context):
+    """«ponle al layout la combinación 120 de Wada (y el título en azul)» → edit_layout_page(palette) y lo demás."""
+    from .palette_rules import split
+    if not (in_designer(context) or re.search(r"\b(?:layouts?|diseno|lamina|composicion)\b", n)) or \
+            re.search(r"\?|\b(?:muestra\w*|ensena\w*|busca\w*|sugiere\w*|recomienda\w*|que paletas?|cuales)\b", n):
+        return None
+    spec, rest = split(text, context)
+    if spec is None:
+        return None
+    if re.search(r"\b(?:quita\w*|sin|elimina\w*)\b", n):
+        return "plan", {"message": "Hago los cambios en el layout.", "steps": [_step("edit_layout_page", palette="no")]}
+    name, rest = _layout_named(rest, normalize(rest), context)
+    step = _step("edit_layout_page", palette=spec)
+    # lo que queda de la primera parte es sólo el verbo y a qué se le pone
+    first = re.match(r"(?i)\s*(?:(?:por favor|ahora|y)\s+)*(?:(?:c[aá]mbia|pon|usa|aplica|dale|p[ií]nta|colorea|haz|deja|quiero)\w*)?\s*"
+                     r"(?:(?:los\s+)?colores\s*)?(?:(?:al?|del?|en|el|la|mi|este|los|las|mapa|layout|dise[nñ]o|l[aá]mina|composici[oó]n|"
+                     r"colores|por|con)\b\s*)*(?:[,;.]\s*|\by\s+|$)", rest)
+    if not first:
+        return None
+    left = rest[first.end():].strip(" ,.")
+    steps = [step]
+    if left:
+        more = edit_intent(left, normalize(left), context)
+        if not more or more[0] != "plan":
+            return None
+        steps += more[1]["steps"]
+    if name:
+        for s in steps:
+            s["args"]["layout"] = name
+    return "plan", {"message": "Hago los cambios en el layout.", "steps": steps}
+
+
 def edit_intent(text, n, context=None):
     """("plan", …) con los cambios al layout, ("ask_info", …) si falta un dato, o None."""
-    if not has_layout(context) or _NOT.search(n) or _CREATE.search(n):
+    if not has_layout(context) or _CREATE.search(n):
+        return None
+    if re.search(r"\bwada\b|\bsanzo\b|\b(?:combinacion|paleta) (?:n\w* )?\d", n):
+        found = _palette_change(text, n, context)
+        if found:
+            return found
+    if _NOT.search(n):
         return None
     clean = re.sub(r"^\s*(?:por favor|porfa(?:vor)?|oye|owen|ahora|mejor|y|tambi[eé]n)[\s,]+", "", text.strip(), flags=re.I)
     m = re.match(r"(?i)en (?:el|mi|este) (?:layout|dise[nñ]o)[\s,:]+(?![«\"'A-Z])", clean)
