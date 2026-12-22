@@ -17,9 +17,9 @@ import os
 import re
 import sys
 
-from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsField, QgsFields,
-                       QgsGeometry, QgsPalettedRasterRenderer, QgsPointXY, QgsProject, QgsRasterLayer,
-                       QgsRectangle, QgsVectorLayer, QgsWkbTypes)
+from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsField,
+                       QgsGeometry, QgsPalettedRasterRenderer, QgsProject, QgsRasterLayer,
+                       QgsRectangle, QgsVectorLayer)
 from qgis.PyQt.QtGui import QColor
 
 from ..core.text import normalize
@@ -172,6 +172,9 @@ def _row_areas(gt, srs_wkt, height):
     return np.full(height, abs(gt[1] * gt[5]) * factor * factor)
 
 
+_REVIEW_TIP = " Un modelo se equivoca: escribe «revisa los objetos» para verlos uno por uno, o compáralos con una capa de referencia."
+
+
 def _python_exe():
     from ..core.pyexe import qgis_python
     return qgis_python() or sys.executable
@@ -179,7 +182,8 @@ def _python_exe():
 
 def register(qtools):
     reg = qtools.registry
-    from . import background
+    from . import background, object_tools
+    object_tools.register(qtools)
     from ..core import settings
 
     # ------------------------------------------------------------------ utilidades
@@ -1036,24 +1040,33 @@ def register(qtools):
 
     @reg.tool("run_ai_model",
               "Aplica un modelo de IA preentrenado ONNX (formato Deepness) a una imagen por teselas: segmentación "
-              "(edificios, caminos, cobertura → ráster de clases) o detección de objetos (árboles, autos, aviones, "
-              "barcos → polígonos con clase y confianza). Remuestrea la imagen a la resolución del modelo. area "
+              "(edificios y caminos → polígonos; cobertura → ráster de clases) o detección de objetos (árboles, autos, aviones, "
+              "barcos → polígonos con clase, confianza y revisión). Remuestrea la imagen a la resolución del modelo. area "
               "'vista' procesa solo lo que se ve en pantalla (recomendado en imágenes grandes).",
               [Param("image", "string", "capa ráster (ortofoto o imagen de satélite, RGB)"),
                Param("model", "string", "modelo del catálogo (arboles, autos, edificios…) o ruta a un .onnx"),
                Param("area", "string", "'vista', una capa de polígonos o vacío para toda la imagen", required=False),
-               Param("confidence", "number", "confianza mínima 0-1 (detección)", required=False),
+               Param("confidence", "number", "confianza mínima 0-1", required=False),
+               Param("output", "string", "poligonos (un polígono por objeto) o raster (mapa de clases)", required=False, default="auto",
+                     enum=["auto", "poligonos", "raster"]),
+               Param("min_area", "number", "superficie mínima del objeto en m²", required=False),
                Param("output_name", "string", "nombre del resultado", required=False)],
               risk=RISK_EDIT, aliases={"layer": "image", "raster": "image", "imagen": "image", "modelo": "model",
                                        "extent": "area", "zona": "area", "mask": "area", "confianza": "confidence",
-                                       "threshold": "confidence", "umbral": "confidence"})
-    def run_ai_model(image, model, area=None, confidence=None, output_name=None):
+                                       "threshold": "confidence", "umbral": "confidence", "salida": "output", "area_minima": "min_area",
+                                       "min_size": "min_area"})
+    def run_ai_model(image, model, area=None, confidence=None, output="auto", min_area=None, output_name=None):
         import importlib.util
         if importlib.util.find_spec("onnxruntime") is None:
             raise ToolError("Falta onnxruntime para usar modelos preentrenados. Puedo instalarlo con "
                             "install_ai_package (unos 15 MB).")
+        if confidence is not None and not 0 < float(confidence) < 1:
+            raise ToolError("La confianza mínima va entre 0 y 1, por ejemplo 0.5.")
+        if min_area is not None and float(min_area) < 0:
+            raise ToolError("La superficie mínima no puede ser negativa.")
         img = _raster(image)
         mpath = _model_path(model)
+        how = (output, min_area, area)
         render_note = ""
         if not _is_local(img):
             # Mapa base o servicio (Google, Esri, WMS/XYZ): se «fotografía» la zona a la resolución del modelo.
@@ -1064,7 +1077,7 @@ def register(qtools):
                 return _infer(path, mpath, None, utm_crs.toWkt(), None, confidence, out_path, progress, canceled)
             info = _run(work, "Modelo %s" % os.path.basename(mpath))
             info["note"] = render_note + info["note"]
-            return _ai_result(info, img, mpath, output_name)
+            return _ai_result(info, img, mpath, output_name, how)
         path = _gdal_path(img)
         # Zona a procesar, en el SRC de la imagen
         bounds = None
@@ -1094,15 +1107,39 @@ def register(qtools):
             return _infer(path, mpath, bounds, crs_wkt, utm, confidence, out_path, progress, canceled)
 
         info = _run(work, "Modelo %s" % os.path.basename(mpath))
-        return _ai_result(info, img, mpath, output_name)
+        return _ai_result(info, img, mpath, output_name, how)
 
-    def _ai_result(info, img, mpath, output_name):
+    def _ai_result(info, img, mpath, output_name, how=("auto", None, None)):
         base = os.path.splitext(os.path.basename(mpath))[0]
         if base in geoai_models.EXPERIMENTAL:
             info["note"] += (" Este modelo es experimental: clasifica bloques de 640 m y fue entrenado con Sentinel-2 "
                              "L1C de Europa (13 bandas, sin corrección atmosférica); con L2A o fuera de Europa se "
                              "equivoca mucho. Para cobertura confiable usa classify_image con tus muestras.")
         name = output_name or "%s en %s" % (base, img.name())
+        from . import object_tools
+        from ..core import objects
+        output, min_area, area = how
+        from .geo_tools import is_view
+        inside = _vector(area) if area and not is_view(area) else None
+        zone = QgsGeometry.fromRect(QgsRectangle(*info["zone"]))
+        single = info["type"] == "segmentation" and info["n_objects"] == 1
+        if output == "poligonos" and info["type"] == "segmentation" and not single:
+            raise ToolError("El modelo '%s' distingue varias clases y entrega un mapa. Úsalo como ráster y conviértelo con vectorize_image." % base)
+        if single and output != "raster":
+            smallest, square = objects.SHAPES.get(base, (10.0, False))
+            smallest = smallest if min_area is None else float(min_area)
+            step = info["res_cm"] / 100.0
+            pixel = info["pixel_m2"]
+            shapes = _run(lambda progress, canceled: objects.trace(info["mask"], info["probability"], info["gt"], info["crs_wkt"], smallest, pixel, canceled),
+                          "Contornos de %s" % base)
+            kind = info["names"][-1]
+            lyr = object_tools.add_objects(qtools, name, info["crs_wkt"],
+                                           [(object_tools._shape(w, step * 1.2, square), kind, c) for w, c in shapes], zone, inside)
+            total = sum(f["area_m2"] or 0 for f in lyr.getFeatures())
+            return {"message": "Apliqué el modelo '%s' a '%s': %d objetos en '%s', %s en total. Quité los de menos de %g m². Los objetos pegados "
+                               "pueden salir unidos en un solo polígono.%s%s" % (
+                                   base, img.name(), lyr.featureCount(), name, _fmt_area(total), smallest, info["note"], _REVIEW_TIP),
+                    "layers": [name], "count": lyr.featureCount()}
         if info["type"] == "segmentation":
             names = info["names"]
             classes = [(i + 1, n, "#00000000" if i == 0 and normalize(n) in ("background", "fondo", "other",
@@ -1115,36 +1152,19 @@ def register(qtools):
                                "%s.%s" % (base, info["tile"], info["res_cm"], img.name(), name, areas or "nada",
                                           info["note"]), "layers": [name]}
         # detección -> polígonos
-        dets, epsg = info["dets"], info["crs_wkt"]
-        lyr = QgsVectorLayer("Polygon", name, "memory")
-        lyr.setCrs(QgsCoordinateReferenceSystem.fromWkt(epsg))
-        prov = lyr.dataProvider()
-        fields = QgsFields()
-        fields.append(QgsField("clase", _STR))
-        fields.append(QgsField("confianza", _DBL))
-        prov.addAttributes(fields)
-        lyr.updateFields()
-        feats = []
-        for (x0, y0, x1, y1, conf, cname) in dets:
-            f = QgsFeature(lyr.fields())
-            f.setGeometry(QgsGeometry.fromRect(QgsRectangle(x0, y0, x1, y1)))
-            f.setAttributes([cname, round(float(conf), 3)])
-            feats.append(f)
-        prov.addFeatures(feats)
-        lyr.updateExtents()
-        from qgis.core import QgsFillSymbol, QgsSingleSymbolRenderer
-        lyr.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
-            {"color": "0,0,0,0", "outline_color": "#ffdd00", "outline_width": "0.6"})))
-        QgsProject.instance().addMapLayer(lyr)
-        qtools.mark_result(lyr)
-        lid = lyr.id()
-        qtools._push_undo("capa '%s'" % name, lambda: QgsProject.instance().removeMapLayer(lid))
+        dets = info["dets"]
+        if min_area:
+            pixel = info["pixel_m2"] / abs(info["gt"][1] * info["gt"][5])
+            dets = [d for d in dets if (d[2] - d[0]) * (d[3] - d[1]) * pixel >= float(min_area)]
+        lyr = object_tools.add_objects(qtools, name, info["crs_wkt"], [
+            (QgsGeometry.fromRect(QgsRectangle(x0, y0, x1, y1)), cname, round(float(conf), 3)) for x0, y0, x1, y1, conf, cname in dets], zone, inside)
+        dets = [(0, 0, 0, 0, 0, f["clase"]) for f in lyr.getFeatures()]
         from collections import Counter
         cnt = Counter(d[5] for d in dets)
         summary = ", ".join("%d %s" % (v, _plural(k) if v != 1 else k) for k, v in cnt.most_common()) or \
             "ningún objeto"
         return {"message": "Apliqué el modelo '%s' (detección, confianza ≥ %.2f) a '%s': %s en '%s'.%s"
-                           % (base, info["conf"], img.name(), summary, name, info["note"]),
+                           % (base, info["conf"], img.name(), summary, name, info["note"] + (_REVIEW_TIP if dets else "")),
                 "layers": [name], "count": len(dets)}
 
     def _is_local(lyr):
@@ -1224,8 +1244,12 @@ def register(qtools):
         import numpy as np
         import onnxruntime as ort
         from osgeo import gdal
-        sess = ort.InferenceSession(mpath, providers=[p for p in ("CUDAExecutionProvider", "CPUExecutionProvider")
-                                                      if p in ort.get_available_providers()])
+        ready = ort.get_available_providers()
+        try:                   # con tarjeta gráfica si su biblioteca está instalada; si falla, con el procesador
+            sess = ort.InferenceSession(mpath, providers=[p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider")
+                                                          if p in ready])
+        except Exception:  # noqa: BLE001
+            sess = ort.InferenceSession(mpath, providers=["CPUExecutionProvider"])
         meta = sess.get_modelmeta().custom_metadata_map
 
         def m(key, default=None):
@@ -1311,6 +1335,7 @@ def register(qtools):
                          "pero con menos detalle encontrará menos objetos. Funciona mejor con imágenes de dron o "
                          "aéreas de esa resolución." % (native * 100, float(res_cm)))
         gt = ds.GetGeoTransform()
+        zone = (gt[0], gt[3] + H * gt[5], gt[0] + W * gt[1], gt[3])
         stride = max(1, int(tile * (1 - overlap / 100.0)))
         margin = (tile - stride) // 2
         ys = list(range(0, max(H - tile, 0) + 1, stride)) or [0]
@@ -1345,6 +1370,8 @@ def register(qtools):
                 raise ToolError("Este modelo es de tipo '%s'; solo uso segmentación y detección." % mtype)
             thr = float(m("seg_thresh", 0.5) or 0.5)
             labels = np.zeros((H, W), dtype=np.uint8)
+            chance = None                    # probabilidad del objeto, si el modelo marca un solo tipo
+            from ..core.objects import probability
             n_out = None
             for y in ys:
                 for x in xs:
@@ -1354,18 +1381,26 @@ def register(qtools):
                     out = np.asarray(sess.run(None, {inp.name: prep(t)})[0])[0]
                     if out.ndim == 2:
                         out = out[None]
-                    if out.shape[0] == 1:          # sigmoide de una clase
-                        lab = (out[0] >= thr).astype(np.uint8) + 1
+                    p = None
+                    if out.shape[0] <= 2:          # fondo y un objeto
+                        p = probability(out)[-1]
+                        cut = float(confidence) if confidence is not None else thr if out.shape[0] == 1 else 0.5
+                        lab = (p >= cut).astype(np.uint8) + 1
                         n_out = 2
                     else:
                         lab = out.argmax(0).astype(np.uint8) + 1
                         n_out = out.shape[0]
                     if lab.shape != (tile, tile):
                         from scipy.ndimage import zoom
-                        lab = zoom(lab, (tile / lab.shape[0], tile / lab.shape[1]), order=0)
+                        k = (tile / lab.shape[0], tile / lab.shape[1])
+                        lab = zoom(lab, k, order=0)
+                        p = None if p is None else zoom(p, k, order=1)
                     y0 = 0 if y == 0 else margin
                     x0 = 0 if x == 0 else margin
                     labels[y + y0:y + th, x + x0:x + tw] = lab[y0:th, x0:tw]
+                    if p is not None:
+                        chance = np.zeros((H, W), dtype="float32") if chance is None else chance
+                        chance[y + y0:y + th, x + x0:x + tw] = p[y0:th, x0:tw]
                     done += 1
                     progress(5 + 90 * done / total, "Tesela %d de %d" % (done, total))
             names = class_names or ["clase %d" % i for i in range(n_out or 2)]
@@ -1381,7 +1416,8 @@ def register(qtools):
             row_area = _row_areas(gt, ds.GetProjection(), H)
             areas = {k: float(((labels == k).sum(1) * row_area).sum()) for k in range(1, len(names) + 1)}
             return {"type": "segmentation", "path": out_path, "names": names, "areas": areas, "tile": tile,
-                    "res_cm": float(res_cm) if res_cm else abs(gt[1]) * 100, "note": note}
+                    "res_cm": float(res_cm) if res_cm else abs(gt[1]) * 100, "note": note, "n_objects": len(names) - 1, "mask": labels == 2,
+                    "probability": chance, "gt": gt, "crs_wkt": ds.GetProjection(), "zone": zone, "pixel_m2": float(row_area.mean())}
         # Detección (YOLO)
         det_type = str(m("det_type", "YOLO_v5_or_v7_default") or "YOLO_v5_or_v7_default").lower()
         conf_t = float(confidence) if confidence is not None else float(m("det_conf", 0.3) or 0.3)
@@ -1433,7 +1469,8 @@ def register(qtools):
                 cname = class_names[int(C[i])] if class_names and int(C[i]) < len(class_names) else \
                     "clase %d" % int(C[i])
                 dets.append((min(mx0, mx1), min(my0, my1), max(mx0, mx1), max(my0, my1), float(S[i]), cname))
-        return {"type": "detection", "dets": dets, "crs_wkt": ds.GetProjection(), "conf": conf_t, "note": note}
+        return {"type": "detection", "dets": dets, "crs_wkt": ds.GetProjection(), "conf": conf_t, "note": note, "zone": zone, "gt": gt,
+                "pixel_m2": float(_row_areas(gt, ds.GetProjection(), H).mean())}
 
     def _merge_cut(B, S, C, T):
         """Quita pedazos de objetos partidos entre teselas: una caja que toca un borde interior de su tesela se
@@ -1508,6 +1545,9 @@ def register(qtools):
     def vectorize_image(image, mode="auto", colors=None, detail="medio", smooth=True, right_angles=False,
                         keep_background=False, features=None, area=None, output_name=None):
         from ..core import vectorize as V
+        ready = qtools.resolve_layer(image)
+        if isinstance(ready, QgsVectorLayer) and ready.fields().indexOf("revision") >= 0:
+            return {"message": "'%s' ya son polígonos: no hace falta vectorizarla." % ready.name(), "layers": [ready.name()]}
         img = _raster(image)
         src_path = img.source().split("|")[0]
         if src_path.lower().endswith(".pdf") and not features and not area:

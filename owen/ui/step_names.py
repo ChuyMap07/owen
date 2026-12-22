@@ -153,6 +153,9 @@ MORE = {
     "preview_procedure_file": "Revisar un archivo de procedimiento",
     "import_procedure": "Importar procedimiento",
     "delete_procedure": "Borrar procedimiento",
+    "evaluate_objects": "Medir los aciertos",
+    "review_objects": "Revisar objetos",
+    "finish_object_review": "Terminar la revisión",
     "list_recipes": "Consultar recetas",
     "run_recipe": "Ejecutar receta",
 }

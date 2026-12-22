@@ -212,3 +212,4 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `informes_ml.py` y `qgis_local/informes_v15_t.py`: informes de la v15 (cifras contra medidas conocidas, Word y PDF, revisión de cifras tras un cambio, bitácora, textos recortados).
 - `cambios_ml.py` y `qgis_local/cambios_v16_t.py`: cambios entre fechas de la v16 (escenas falsas con superficies conocidas, zonas dudosas, puntos de revisión y exactitud contra el ejemplo publicado de Olofsson).
 - `procedimientos_ml.py` y `qgis_local/procedimientos_v17_t.py`: procedimientos de la v17 (grabar, repetir con otras capas, archivos ajenos con código o rutas escondidas, frases, ventana).
+- `objetos_ml.py` y `qgis_local/objetos_v18_t.py`: objetos reconocidos de la v18 (polígonos y confianza con un modelo falso, aciertos contra una referencia, revisión uno por uno, frases).

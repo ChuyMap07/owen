@@ -1269,3 +1269,7 @@ procedure
 procedures
 procedimento
 procedimentos
+iou
+f1
+exhaustividad
+aciertos

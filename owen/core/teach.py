@@ -22,11 +22,28 @@ SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_value
         "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file", "list_procedures",
         "describe_procedure", "save_procedure", "run_procedure", "export_procedure", "preview_procedure_file", "import_procedure",
         "delete_procedure"}
+        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file", "review_objects"}
 
 # Herramienta → (por qué, [pasos a mano]). Los pasos vacíos ([]) significan que no hay un menú de QGIS equivalente
 # (lo hace Owen por su cuenta: descargas, paletas de Wada…).
 _GEO = "Si la capa está en grados (EPSG:4326), reproyéctala antes a metros (UTM o EPSG:6372)."
 TEACH = {
+    "run_ai_model": (
+        "Pasé la imagen por un modelo entrenado con miles de ejemplos. Marca lo que se parece a esos ejemplos, así que también se equivoca: por eso "
+        "cada objeto trae su confianza y queda por revisar.",
+        ["Instala el complemento Deepness y carga el modelo.",
+         "Elige la imagen y la zona, y procesa.",
+         "Ráster › Conversión › Poligonizar convierte el resultado en polígonos."]),
+    "evaluate_objects": (
+        "Comparé cada objeto con la referencia. La precisión dice cuánto de lo marcado es verdad y la exhaustividad cuánto de lo real se encontró. "
+        "Hacen falta las dos: marcar todo da mucha exhaustividad y mala precisión.",
+        ["Caja de herramientas › Intersección entre los objetos y la referencia.",
+         "Con la calculadora de campos divide el área común entre el área de la unión de los dos polígonos.",
+         "Cuenta como acierto lo que pase de 0.5, sin usar dos veces el mismo objeto."]),
+    "finish_object_review": (
+        "Guardé una copia sin lo que marcaste como incorrecto. La precisión sale de lo que revisaste, y su margen depende de cuántos fueron.",
+        ["Abre la tabla de atributos y filtra revision <> 'Incorrecto'.",
+         "Clic derecho en la capa › Exportar › Guardar objetos seleccionados como."]),
     "open_cad": (
         "Abrí el plano «{path}» y separé líneas, polígonos, bloques y textos: un plano de CAD llega con todo revuelto en una sola "
         "capa y así no se puede analizar ni pintar.",
