@@ -21,6 +21,7 @@ from qgis.core import (
 )
 
 from ..core.text import normalize
+from .qgis_tools import own_layers
 from .registry import RISK_EDIT, RISK_READ, Param, ToolError
 
 
@@ -79,7 +80,7 @@ def register(qtools):
         proj_crs = project().crs()
         rows, warnings = [], []
         crs_set = set()
-        for lyr in project().mapLayers().values():
+        for lyr in own_layers(project()):
             crs = lyr.crs()
             rows.append({"layer": lyr.name(), "crs": crs.authid() or "desconocido", "geographic": crs.isGeographic(),
                          "description": crs.description()})
@@ -107,7 +108,7 @@ def register(qtools):
             for gname, refs in groups.items():
                 plan[gname] = [qtools.resolve_layer(r) for r in (refs if isinstance(refs, list) else [refs])]
         else:
-            for lyr in project().mapLayers().values():
+            for lyr in own_layers(project()):
                 if _is_result(qtools, lyr):
                     g = "Resultados"
                 elif isinstance(lyr, QgsRasterLayer):
@@ -337,7 +338,7 @@ def register(qtools):
             os.makedirs(d, exist_ok=True)
         safe = lambda n: re.sub(r"[^\w\- ]+", "_", n).strip() or "capa"  # noqa: E731
         saved = []
-        for lyr in project().mapLayers().values():
+        for lyr in own_layers(project()):
             if only_results and not _is_result(qtools, lyr):
                 continue
             if isinstance(lyr, QgsVectorLayer):

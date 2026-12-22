@@ -5968,6 +5968,14 @@
     "enum": null
    },
    {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
     "name": "size",
     "type": "string",
     "description": "hoja, presentacion, cuadrado o historia",
@@ -6249,6 +6257,14 @@
     "name": "style",
     "type": "string",
     "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»)",
     "required": false,
     "default": null,
     "enum": null
@@ -7555,7 +7571,7 @@
  },
  {
   "name": "apply_color_palette",
-  "description": "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» categoriza la capa por ese campo. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
+  "description": "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» pinta la capa por ese campo: grupos si es texto, clases en degradado si es numérico. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
   "risk": "edit",
   "params": [
    {
@@ -7585,7 +7601,7 @@
    {
     "name": "field",
     "type": "string",
-    "description": "categorizar por este campo (con una sola capa)",
+    "description": "campo a representar (con una sola capa)",
     "required": false,
     "default": null,
     "enum": null
@@ -8273,7 +8289,7 @@
    {
     "name": "colors",
     "type": "string",
-    "description": "pastel (lo normal) | vivo | morada | clasico",
+    "description": "pastel (lo normal) | vivo | morada | clasico | wada y número o colores («wada 120», «wada verdes»)",
     "required": false,
     "default": "pastel",
     "enum": null
@@ -8878,7 +8894,7 @@
  },
  {
   "name": "design_map",
-  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
+  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
   "risk": "edit",
   "params": [
    {
@@ -8997,6 +9013,14 @@
     "name": "ranking",
     "type": "boolean",
     "description": "lista de los valores más altos (mapas por clases)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número de combinación (1 a 348) o cómo son, p. ej. «verdes suaves», «terroso»",
     "required": false,
     "default": null,
     "enum": null
@@ -9315,7 +9339,7 @@
  },
  {
   "name": "edit_layout_page",
-  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico) o focus para resaltar un lugar y apagar lo demás.",
+  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico), palette (colores de Sanzo Wada) o focus para resaltar un lugar y apagar lo demás.",
   "risk": "edit",
   "params": [
    {
@@ -9362,6 +9386,14 @@
     "name": "focus",
     "type": "string",
     "description": "lugar que se resalta; 'no' para quitarlo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»); 'no' para quitarlos",
     "required": false,
     "default": null,
     "enum": null

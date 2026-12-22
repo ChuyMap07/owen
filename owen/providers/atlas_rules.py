@@ -491,8 +491,7 @@ def _existing(text, n, context):
     name = _made(n, context, kind)
     if not name:
         return None
-    board = re.match(r"(?i)dashboard\b", name) or any(x == name and ", dashboard" in rest for x, rest in _layouts(context))
-    tool = "create_dashboard" if board else "create_atlas"
+    tool = "create_dashboard" if _is_board(name, context) else "create_atlas"
     if _PER.search(n) and not re.search(r"\b(?:un|uno|one) (?:pdf|png|archivo|imagen|file)", n):
         return None
     if _EXPORT.search(n) and not re.search(r"\b(?:capa|layer)\b", n):
@@ -558,6 +557,41 @@ def _edit(text, n, context):
 
 def atlas_intent(text, n, context=None):
     """("plan", …) con create_atlas, create_dashboard o export_atlas; pregunta si falta el lugar; None si no es de aquí."""
+    if re.search(r"\bwada\b|\bsanzo\b|\b(?:combinacion|combinacao|combinaison|combination|paleta|palette) (?:n\w* )?\d", n):
+        return _with_palette(text, n, context)
+    return _intent(text, n, context)
+
+
+def _with_palette(text, n, context):
+    """La misma petición sin la paleta, y la paleta como parámetro: «un mapa por cada colonia con la combinación 45 de Wada»."""
+    from .palette_rules import split
+    if not (_DASH.search(n) or _ATLAS.search(n) or _PER.search(n) or _PER2.search(n) or _SERIES.search(n) or _GRID.search(n) or
+            _ONE_EACH.search(n) or _TOP.search(n)):
+        return None
+    spec, rest = split(text, context)
+    if spec is None:
+        return None
+    rn = normalize(rest)
+    found = _intent(rest, rn, context)
+    steps = found[1].get("steps") or [] if found else []
+    if steps and steps[-1]["tool"] in ("create_atlas", "create_dashboard"):
+        steps[-1]["args"]["palette"] = spec
+        return found
+    if found and found[0] != "plan":
+        return found
+    name = _made(n, context, "dashboard" if _DASH.search(n) else "atlas") if _EXISTING.search(n) and not found else None
+    if not name:
+        return None
+    tool = "create_dashboard" if _is_board(name, context) else "create_atlas"
+    return "plan", {"message": "Le pongo esos colores.", "steps": [{"tool": tool, "args": {"layout": name, "palette": spec}}]}
+
+
+def _is_board(name, context):
+    return bool(re.match(r"(?i)dashboard\b", name)) or any(x == name and ", dashboard" in rest for x, rest in _layouts(context))
+
+
+def _intent(text, n, context=None):
+    """Lo mismo, sin paletas."""
     found = _existing(text, n, context)
     if found:
         return "plan", found
@@ -702,6 +736,8 @@ def to_spanish_phrase(text, context=None):
         out += " ocultando el resto"
     if a.get("style"):
         out += " estilo %s" % a["style"]
+    if a.get("palette"):
+        out += " con la combinación %s de Wada" % a["palette"] if a["palette"].isdigit() else " con colores de Wada %s" % a["palette"]
     if a.get("size"):
         out += {"cuadrado": " para redes sociales", "historia": " para historias", "presentacion": " para presentacion"}.get(
             a["size"], " tamaño %s" % a["size"])

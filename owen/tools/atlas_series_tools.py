@@ -47,7 +47,7 @@ from qgis.PyQt.QtGui import QColor, QFontMetricsF
 from ..core import atlas_series as A
 from ..core import map_review as R
 from ..core import map_style as S
-from ..core import norma
+from ..core import norma, wada
 from ..core.text import normalize
 from . import background
 from . import map_design_tools as D
@@ -723,8 +723,14 @@ class _Board:
         self.back = (st["map"] if normalize(st["map"]) != normalize(st["page"]) else "#F1F2F6") if light else st["page"]
         family, _all = D._family("sans")
         soft = FX._mix(st["accent"], self.card, 0.62)
+        series = list(SERIES_DARK if dark else SERIES_LIGHT)
+        if "wada" in st:            # las gráficas con la misma combinación, sin los tonos que se pierden en la tarjeta
+            low, high = (50, 88) if dark else (28, 68)
+            labs = [wada.hex_to_lab(c) for c in S.palette_categories(st, 6)]
+            series = [wada.lab_to_hex((min(max(v[0], low), high), v[1], v[2])) for v in labs]
+            series = [c for c in dict.fromkeys(series) if normalize(c) != normalize(st["accent"])]
         self.look = A.Look(st["ink"], st["muted"], FX._mix(st["rule"], self.card, 0.45), st["accent"], self.card,
-                           [st["accent"]] + list(SERIES_DARK if dark else SERIES_LIGHT), family, soft)
+                           [st["accent"]] + series, family, soft)
 
     def panel(self, rect, name):
         shape = D._block(self.lay, rect, self.card, name)
@@ -809,7 +815,7 @@ def _paint(mp, lyr, field, st, k, categories=None, colors=None):
         n = 5 if len(distinct) >= 10 else 4 if len(distinct) >= 6 else 3
         cuts = [vals[0]] + [vals[min(int(round(len(vals) * i / float(n))), len(vals) - 1)] for i in range(1, n)] + [vals[-1]]
         cuts = sorted(set(cuts))
-        if st.get("effect") == "glow" and st.get("ramp"):
+        if ("wada" in st or st.get("effect") == "glow") and st.get("ramp"):
             ramp = [st["ramp"][int(round(i * (len(st["ramp"]) - 1) / max(len(cuts) - 2.0, 1)))] for i in range(len(cuts) - 1)]
         elif st.get("recolor"):
             ramp = pastel.ramp("pastel", len(cuts) - 1)
@@ -953,12 +959,28 @@ def _export_message(files, path, total, stopped):
 _STYLE_DOC = "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico"
 
 
+def _style_of(o):
+    """(estilo, sus colores, ¿es oscuro?, texto de la combinación de Wada o "")."""
+    key = S.parse_style(o["style"] or "claro")
+    st, note = S.STYLES[key], ""
+    if normalize(str(o["palette"] or "")) in ("no", "ninguna", "ninguno"):
+        o["palette"] = None
+    if o["palette"]:
+        try:
+            st, text = S.with_palette(key, o["palette"])
+        except ValueError as exc:
+            raise ToolError(str(exc))
+        note = " Colores de Sanzo Wada, combinación %s." % text
+    return key, st, st.get("like", key) == "oscuro", note
+
+
 def _shared_params():
     return [Param("names", "array", "sólo estas entidades, por nombre", required=False),
             Param("top", "integer", "sólo las N con el valor más alto de `by`", required=False),
             Param("by", "string", "campo para ordenar o elegir las primeras (-campo = de menor a mayor)", required=False),
             Param("filter", "string", "expresión para limitar las páginas", required=False),
             Param("style", "string", _STYLE_DOC, required=False),
+            Param("palette", "string", "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»)", required=False),
             Param("size", "string", "hoja, presentacion, cuadrado o historia", required=False),
             Param("orientation", "string", "vertical | horizontal", required=False)]
 
@@ -972,7 +994,7 @@ def _export_params():
 
 _ALIASES = {"coverage": "layer", "cobertura": "layer", "campo": "field", "name": "field", "exportar": "export",
             "carpeta": "folder", "path": "folder", "expression": "filter", "titulo": "title", "subtitulo": "subtitle",
-            "estilo": "style", "tamano": "size", "formato": "format", "nombres": "names", "pages": "names",
+            "estilo": "style", "paleta": "palette", "combinacion": "palette", "tamano": "size", "formato": "format", "nombres": "names", "pages": "names",
             "ordenar": "by", "order_by": "by", "escala": "scale", "hojas": "grid", "campos": "fields",
             "variables": "fields", "graficas": "charts", "chart": "charts", "capas": "related"}
 
@@ -1011,11 +1033,11 @@ def register(qtools):
                Param("layout", "string", "layout existente que se vuelve atlas", required=False)] + _export_params(),
               risk=RISK_EDIT, aliases=dict(_ALIASES))
     def create_atlas(layer=None, field=None, title=None, subtitle=None, names=None, top=None, by=None, filter=None, style=None,
-                     size=None, orientation=None, scale=None, same_scale=None, highlight=True, only_feature=False, grid=None,
+                     palette=None, size=None, orientation=None, scale=None, same_scale=None, highlight=True, only_feature=False, grid=None,
                      layers=None, author=None, source=None, layout=None, export=False, format=None, single_pdf=False,
                      folder=None):
         options = dict(layer=layer, field=field, title=title, subtitle=subtitle, names=names, top=top, by=by, filter=filter,
-                       style=style, size=size, orientation=orientation, scale=scale, same_scale=same_scale,
+                       style=style, palette=palette, size=size, orientation=orientation, scale=scale, same_scale=same_scale,
                        highlight=None if highlight else False, only_feature=only_feature or None, grid=grid, layers=layers,
                        author=author, source=source)
         old = resolve_layout(layout) if layout else None
@@ -1094,7 +1116,7 @@ def register(qtools):
             name, len(pages), cov.name()), export, format, single_pdf, folder, len(pages))
 
     def _series(o, old, export, format, single_pdf, folder):
-        o = dict({k: None for k in ("layer", "field", "title", "subtitle", "names", "top", "by", "filter", "style", "size",
+        o = dict({k: None for k in ("layer", "field", "title", "subtitle", "names", "top", "by", "filter", "style", "palette", "size",
                                     "orientation", "scale", "same_scale", "highlight", "only_feature", "grid", "layers",
                                     "author", "source")}, **o)
         project = QgsProject.instance()
@@ -1104,9 +1126,7 @@ def register(qtools):
         if sheets and target is None:
             raise ToolError("¿Qué capa o zona divido en hojas?")
         cov = None if sheets else _coverage(o["layer"])
-        key = S.parse_style(o["style"] or "claro")
-        st = S.STYLES[key]
-        dark = st.get("like", key) == "oscuro"
+        key, st, dark, wada_note = _style_of(o)
         name_field, pages, order, expression = None, [], None, ""
         if cov is not None:
             name_field = _find_field(cov, o["field"]) if o["field"] else _name_field(cov)
@@ -1131,7 +1151,7 @@ def register(qtools):
             else:
                 orient = "horizontal"
         lay, undo = _base(qtools, dict(
-            title=t_long or " ", subtitle=s_long, layer=(cov or target).id(), layers=[ly.id() for ly in use], style=key,
+            title=t_long or " ", subtitle=s_long, layer=(cov or target).id(), layers=[ly.id() for ly in use], style=key, palette=o["palette"],
             size=o["size"] or "carta", orientation=orient, author=o["author"], source=o["source"], ranking=False,
             labels=not o["only_feature"]))
         private = []
@@ -1197,6 +1217,7 @@ def register(qtools):
             message = "Hice el atlas '%s' con una sola página, con estilo %s." % (name, key)
         else:
             message = "Hice el atlas '%s': %d mapas, uno por cada entidad de '%s', con estilo %s." % (name, count, cov.name(), key)
+        message += wada_note
         return _done(lay, name, message, export, format, single_pdf, folder, count)
 
     def _unit_of(lay):
@@ -1256,12 +1277,12 @@ def register(qtools):
                Param("layout", "string", "dashboard existente que se rehace con los cambios", required=False)] + _export_params(),
               risk=RISK_EDIT, aliases=dict(_ALIASES))
     def create_dashboard(layer=None, fields=None, charts=None, related=None, category=None, title=None, subtitle=None,
-                         field=None, summary=None, names=None, top=None, by=None, filter=None, style=None, size=None,
-                         orientation=None, author=None, source=None, layout=None, export=False, format=None,
+                         field=None, summary=None, names=None, top=None, by=None, filter=None, style=None, palette=None,
+                         size=None, orientation=None, author=None, source=None, layout=None, export=False, format=None,
                          single_pdf=False, folder=None):
         o = dict(layer=layer, fields=fields, charts=charts, related=related, category=category, title=title,
                  subtitle=subtitle, field=field, summary=summary, names=names, top=top, by=by, filter=filter, style=style,
-                 size=size, orientation=orientation, author=author, source=source)
+                 palette=palette, size=size, orientation=orientation, author=author, source=source)
         old = None
         if layout:
             old = resolve_layout(layout)
@@ -1273,7 +1294,7 @@ def register(qtools):
                     o[k] = list(before[k]) + [x for x in o[k] if x not in before[k]]
             o = dict(before, **{k: v for k, v in o.items() if v is not None})
             o = dict({k: None for k in ("layer", "fields", "charts", "related", "category", "title", "subtitle", "field",
-                                        "summary", "names", "top", "by", "filter", "style", "size", "orientation",
+                                        "summary", "names", "top", "by", "filter", "style", "palette", "size", "orientation",
                                         "author", "source")}, **o)
         lyr = _coverage(o["layer"])
         lang = _lang()
@@ -1402,9 +1423,7 @@ def register(qtools):
         if not kpis and not panels:
             raise ToolError("'%s' no tiene datos que resumir: ni números, ni categorías, ni capas encima." % lyr.name())
         # ---- layout: el mapa sale de design_map y lo demás se acomoda alrededor
-        key = S.parse_style(o["style"] or "claro")
-        st = S.STYLES[key]
-        dark = st.get("like", key) == "oscuro"
+        key, st, dark, wada_note = _style_of(o)
         if paged:
             t_expr, t_long, s_expr, _s = _titles(lyr, name_field, pages, o["title"], o["subtitle"] or (
                 R.pretty_name(lyr.name()) if R.looks_like_field(lyr.name()) else lyr.name()))
@@ -1413,7 +1432,8 @@ def register(qtools):
             s_expr = o["subtitle"] or w["main"]
         use = _visible(lyr, tuple(r[0] for r in crossed))
         size = o["size"] or "presentacion"
-        lay, undo = _base(qtools, dict(title=t_long or " ", layer=lyr.id(), layers=[ly.id() for ly in use], style=key, size=size,
+        lay, undo = _base(qtools, dict(title=t_long or " ", layer=lyr.id(), layers=[ly.id() for ly in use], style=key,
+                                       palette=o["palette"], size=size,
                                        orientation=o["orientation"] or "horizontal", author=o["author"], source=o["source"],
                                        inset=False, ranking=False, labels=True))
         private = []
@@ -1511,6 +1531,7 @@ def register(qtools):
         if crossed:
             message += " Conté lo que hay dentro de: %s; si esos datos cambian, dime «actualiza el dashboard»." % ", ".join(
                 r[0].name() for r in crossed)
+        message += wada_note
         return _done(lay, name, message, export, format, single_pdf, folder, len(pages) if paged else 1,
                      {"kpis": [x[0] for x in kpis], "charts": [p[0] for p in panels]}) if paged else \
             _single(lay, name, message, export, format, folder, kpis, panels)

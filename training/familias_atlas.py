@@ -5,7 +5,7 @@ capas y los lugares se reparten por split (train, val, test) y el examen reserva
 frases: así se mide si aprendió la idea y no el ejemplo."""
 
 PREFIX = "atlas_"
-TOPICS = ("serie", "elegidos", "primeros", "hojas", "aspecto", "exportar", "tablero", "tablero_datos", "cambiar", "falta",
+TOPICS = ("serie", "elegidos", "primeros", "hojas", "aspecto", "exportar", "tablero", "tablero_datos", "cambiar", "paleta", "falta",
           "descarga", "idioma")
 
 # (polígonos, su singular, puntos o líneas que caen dentro, campo del nombre, campos numéricos)
@@ -62,7 +62,7 @@ def _cases(split, i, rng):
     scale = rng.choice([5000, 10000, 20000, 25000, 50000, 100000])
     style = rng.choice(_STYLES[split])
     paper, orient = rng.choice(["carta", "a4", "a3", "oficio"]), rng.choice(["vertical", "horizontal"])
-    number = rng.choice(numbers)
+    number, wada = rng.choice(numbers), rng.randint(1, 348)
     fmt, single = rng.choice([("pdf", True), ("pdf", False), ("png", None)])
     say = lambda bank: rng.choice(bank[split]).format(u=unit, c=cover)  # noqa: E731
     out = {"format": fmt}
@@ -93,6 +93,9 @@ def _cases(split, i, rng):
                                 ("Agrega una gráfica de dona y una tabla al dashboard", dict(charts=["+dona", "+tabla"])),
                                 ("El dashboard en una hoja %s" % orient, dict(orientation=orient))]),
          "Rehago el dashboard con ese cambio.", None),
+        ("paleta", rng.choice(["%s con la combinación %d de Wada", "%s, usa la paleta %d de Sanzo Wada"]) % (
+            say(_SERIES if i % 2 else _BOARDS), wada), "Lo armo con esos colores de Wada.",
+         [step("create_atlas" if i % 2 else "create_dashboard", layer=pid, palette=str(wada))]),
         ("falta", rng.choice(["Haz un mapa por cada predio", "Quiero un dashboard de los hoteles"]),
          "No veo esa capa en el proyecto. ¿Qué capa uso?", []),
         ("descarga", "Baja los municipios de %s y haz un mapa de cada uno" % (("Colima", "Jalisco", "Nayarit", "Sonora"),
@@ -137,6 +140,13 @@ def reserved():
          [step("create_atlas", layer="manz", top=7, by="PREDIOS")]),
         ("hojas", "Reparte Manzanas catastrales en 10 hojas para imprimirlas.", "Divido la zona en 10 hojas.",
          [step("create_atlas", layer="manz", grid=10)]),
+        ("aspecto", "Una lámina por manzana catastral, que parezca pasada por imprenta antigua, en doble carta parada.", "Hago las láminas con ese diseño.",
+         [step("create_atlas", layer="manz", style="atlas", size="doble carta", orientation="vertical")]),
+        ("paleta", "El tablero de manzanas con la 118 del libro de Wada.", "Armo el dashboard con esos colores.",
+         [step("create_dashboard", layer="manz", palette="118")]),
+        ("falta", "Necesito una lámina de cada invernadero.", "No veo esa capa en el proyecto. ¿Qué capa uso?", []),
+        ("descarga", "No tengo los municipios de Tlaxcala: consíguelos y saca uno por lámina.", "Bajo los municipios de INEGI y hago un mapa de cada uno.",
+         [step("download_data", source="marco", codes=["Tlaxcala"], themes=["municipios"]), step("create_atlas", layer="Municipios de Tlaxcala")]),
         ("exportar", "Guárdame el atlas completo en un único PDF.", "Exporto todas las páginas.",
          [step("export_atlas", layout="Atlas Manzanas catastrales", format="pdf", single_pdf=True)]),
         ("tablero", "Que se vea en un tablero cómo va cada manzana catastral.", "Armo el dashboard.",

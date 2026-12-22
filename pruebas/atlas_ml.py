@@ -34,6 +34,12 @@ MADE = PROJECT.replace("Layouts: ninguno", """Layouts:
 - layout 'Dashboard Colonias': 1 página(s), 279.4 x 215.9 mm, 0 guías, dashboard de 210 páginas""")
 CONTEXTS = {"capas": PROJECT, "hechos": MADE, "vacio": "Layouts: ninguno"}
 CASES = [      # (idioma, proyecto, petición, pasos o acción)
+    ('es', 'capas', 'haz un mapa por cada colonia con la combinación 45 de Wada',
+     [['create_atlas', {'layer': 'Colonias de Reynosa', 'palette': '45'}]]),
+    ('es', 'capas', 'hazme un dashboard de las colonias con una paleta de Wada en azules suaves, en vertical',
+     [['create_dashboard', {'layer': 'Colonias de Reynosa', 'orientation': 'vertical', 'palette': 'azul suave'}]]),
+    ('es', 'hechos', 'ponle al dashboard la combinación 120 de Wada', [['create_dashboard', {'layout': 'Dashboard Colonias', 'palette': '120'}]]),
+    ('en', 'capas', 'make a dashboard of Colonias de Reynosa with Wada palette 88', [['create_dashboard', {'layer': 'Colonias de Reynosa', 'palette': '88'}]]),
     ('es', 'capas', 'hazme un mapa por cada colonia con las escuelas y expórtalo en un solo pdf',
      [['create_atlas',
        {'layer': 'Colonias de Reynosa',

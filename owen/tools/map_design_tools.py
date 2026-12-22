@@ -182,11 +182,14 @@ def _title_size(text, width_mm, k, kind):
 
 
 # ------------------------------------------------------------------------------------------------- estilos del mapa
-def _is_default(lyr):
-    """¿La capa conserva el símbolo sencillo con color al azar que pone QGIS al cargarla?"""
+def _is_default(lyr, any_color=False):
+    """¿La capa conserva el símbolo sencillo con color al azar que pone QGIS al cargarla? Con `any_color` también vale
+    si después le cambiaron el color (al pedir una paleta para todo el mapa)."""
     r = lyr.renderer()
     if r is None or r.type() != "singleSymbol" or r.symbol() is None or r.symbol().symbolLayerCount() != 1:
         return False
+    if any_color and r.symbol().symbolLayer(0).layerType() in ("SimpleLine", "SimpleFill", "SimpleMarker"):
+        return True
     mark = lyr.customProperty("owen_color")
     if mark and QColor(str(mark)) == r.symbol().color():
         return False                                    # color pedido por la persona
@@ -203,9 +206,9 @@ def _is_default(lyr):
     return False
 
 
-def _design_symbol(lyr, st, key, index, k, many=False):
+def _design_symbol(lyr, st, key, index, k, many=False, under=False):
     role = S.role_of(lyr.name())
-    color = S.role_color(role, key)
+    color = S.layer_color(role, st, key)
     geom = lyr.geometryType()
     count = lyr.featureCount()
     if st.get("effect") == "glow":
@@ -222,8 +225,9 @@ def _design_symbol(lyr, st, key, index, k, many=False):
         line = 0.25 if 0 <= count <= 400 else 0.1 if count <= 5000 else 0.04
         if role == "limit":
             return QgsFillSymbol.createSimple({"style": "no", "outline_color": color, "outline_width": 0.4 * k})
-        if many and color is None and key in ("pastel", "recorte", "academico"):
-            tones = st["fills"][:4] if key != "pastel" else ("#A9D3EA", "#F9E58F", "#A6D8B0", "#CFC2E8")
+        if many and color is None and (key in ("pastel", "recorte", "academico") or "wada" in st):
+            tones = [FX._mix(c, st["map"], 0.45 if under else 0.0) for c in st["fills"][:4]] if "wada" in st else \
+                st["fills"][:4] if key != "pastel" else ("#A9D3EA", "#F9E58F", "#A6D8B0", "#CFC2E8")
             sym = FX.neighbor_symbol(lyr, tones, st["border"], (0.12 if st.get("grid") else line) * k)
             if sym is not None:
                 return sym
@@ -610,7 +614,7 @@ def register(qtools):
               "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología "
               "ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas "
               "estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), "
-              "suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. size: %s, o "
+              "suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: %s, o "
               "para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya "
               "existe (hace una copia). No cambia las capas del proyecto." % sizes,
               [Param("title", "string", "título (si no, el del proyecto o la capa principal)", required=False),
@@ -630,23 +634,32 @@ def register(qtools):
                      default=True),
                Param("focus", "string", "lugar que se resalta, p. ej. Jalisco", required=False),
                Param("ranking", "boolean", "lista de los valores más altos (mapas por clases)", required=False),
+               Param("palette", "string", "colores de Sanzo Wada: número de combinación (1 a 348) o cómo son, p. ej. "
+                                          "«verdes suaves», «terroso»", required=False),
                Param("replace", "boolean", "con layout: ponerlo en su lugar en vez de hacer una copia", required=False,
                      default=False),
                Param("keep_colors", "boolean", "dejar los colores tal como están", required=False, default=False)],
               risk=RISK_EDIT, aliases={"titulo": "title", "subtitulo": "subtitle", "capa": "layer", "estilo": "style",
                                        "tamano": "size", "paper": "size", "escala": "scale", "autor": "author",
                                        "fuente": "source", "name": "title", "theme": "style", "enfoque": "focus",
-                                       "resaltar": "focus", "highlight": "focus"})
+                                       "resaltar": "focus", "highlight": "focus", "paleta": "palette", "combinacion": "palette",
+                                       "wada": "palette", "colors": "palette", "colores": "palette"})
     def design_map(title=None, subtitle=None, layer=None, layers=None, layout=None, style="claro", size="carta",
-                   orientation=None, scale=None, author=None, source=None, inset=True, labels=True, focus=None, ranking=None, replace=False,
-                   keep_colors=False):
+                   orientation=None, scale=None, author=None, source=None, inset=True, labels=True, focus=None, ranking=None, palette=None,
+                   replace=False, keep_colors=False):
         from ..core import map_review as R
         lang = _lang()
         t = norma.texts(lang)
         project = QgsProject.instance()
         pcrs = project.crs()
         key = S.parse_style(style)
-        st = S.STYLES[key]
+        st, wada_text = S.STYLES[key], None
+        if palette not in (None, "", False):
+            try:
+                st, wada_text = S.with_palette(key, palette)
+            except ValueError as exc:
+                raise ToolError(str(exc))
+            keep_colors = False
         dark = st.get("like", key) == "oscuro"
         old, base = {}, None
         if layout:
@@ -773,14 +786,16 @@ def register(qtools):
                         ly.geometryType() == QgsWkbTypes.PolygonGeometry]
             has_points = any(isinstance(ly, QgsVectorLayer) and ly.geometryType() == QgsWkbTypes.PointGeometry and
                              _name_field(ly) and 0 < ly.featureCount() <= 60 for ly in visible)
+            # con algo encima, el fondo va más tenue para que se lea lo de arriba
+            over = any(isinstance(ly, QgsVectorLayer) and ly not in polygons for ly in visible)
             for ly in visible:
                 if isinstance(ly, QgsVectorLayer) and ly.renderer() is not None:
                     clone = ly.clone()
                     touched = False
-                    if not keep_colors and _is_default(ly):
+                    if not keep_colors and _is_default(ly, wada_text is not None):
                         index = polygons.index(ly) if ly in polygons else 0
                         clone.setRenderer(QgsSingleSymbolRenderer(
-                            _design_symbol(ly, st, key, index, k, ly in polygons[:1])))
+                            _design_symbol(ly, st, key, index, k, ly in polygons[:1], over)))
                         changed.append(ly.name())
                         touched = True
                     else:
@@ -988,7 +1003,7 @@ def register(qtools):
         import json
         lay.setCustomProperty("owen_design", json.dumps(
             {k2: v for k2, v in (("style", key), ("size", size), ("orientation", orientation), ("focus", focus),
-                                 ("ranking", ranking), ("inset", None if inset else False),
+                                 ("ranking", ranking), ("palette", palette or None), ("inset", None if inset else False),
                                  ("labels", None if labels else False), ("keep_colors", keep_colors or None))
              if v is not None}))
         previous = None
@@ -1019,6 +1034,8 @@ def register(qtools):
                                                                       norma.group_thousands(mp.scale(), lang))
         if base is not None and not replace:
             msg += " Tu layout '%s' quedó como estaba." % base.name()
+        if wada_text:
+            msg += " Colores de Sanzo Wada, combinación %s." % wada_text
         if changed:
             msg += " Puse colores nuevos sólo dentro de este mapa a: %s." % ", ".join(changed[:6])
         if not fits:
