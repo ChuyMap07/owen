@@ -60,6 +60,14 @@ def _title(text):
     return None
 
 
+def _author(text):
+    """«made by Ana» sí; «population by state» no es un autor: con «by» a secas el nombre va con mayúscula."""
+    m = _AUTHOR_RX.search(text)
+    if m and re.match(r"(?i)by\b", m.group(0)) and not m.group("a").strip()[:1].isupper():
+        return None
+    return m
+
+
 def _int(s):
     try:
         return int(re.sub(r"[ .,]", "", s))
@@ -112,7 +120,7 @@ def normed_intent(text, n, context=None):
         value = _int(m.group(1))
         if value and value >= 500:
             args["scale"] = value
-    m = _AUTHOR_RX.search(text)
+    m = _author(text)
     if m and not re.match(r"(?i)(?:la|el|the|a|o|le)\b", m.group("a").strip()):
         args["author"] = m.group("a").strip()
     m = re.search(r"\b(?:tamano|hoja|papel|formato|en|size|taille|tamanho|folha)\s+(doble carta|tabloide|carta|oficio|letter|"
@@ -174,8 +182,8 @@ _STYLE = (r"(?:estilo|modo|tema|fondo|style|mode|theme|tipo)\s+(?:de\s+)?(?P<s>o
           r"recorte(?: de papel)?|recortado|paper ?cut|academic|scientific|statistical|estadistico|brilhante|suico|suisse|academique|"
           r"vintage|claro|blanco|minimalista|moderno|dark|night|light|classic|old|minimal|escuro|antigo|classico|sombre|"
           r"ancien|classique|clair)|(?P<s2>dark|light)[ -](?:style|mode|theme)|"
-          r"(?P<s4>glowing|firefly|paper ?cut|pastel|swiss|academic|brillante|pastel|academico|suizo)[ -](?:style|map)|"
-          r"(?:mapa|carte|layout)\s+(?:en\s+)?(?P<s5>suizo|suisse|academico|academique|brillante|pastel|neon)\b|"
+          r"(?P<s4>glowing|firefly|paper ?cut|pastel|swiss|academic|dark|vintage|minimalist|brillante|pastel|academico|suizo)[ -](?:style|map)|"
+          r"(?:mapa|carte|layout)\s+(?:en\s+)?(?P<s5>suizo|suisse|academico|academique|brillante|pastel|neon|oscuro|sombre|escuro|antiguo|antigo|clasico|minimalista)\b|"
           r"(?:con|en|with|in|com|em|avec)\s+(?:colores\s+|cores\s+|couleurs\s+|soft\s+)?(?P<s6>pastel(?:es)?|recorte de papel|"
           r"efecto (?:de )?(?:brillo|neon|recorte|papel recortado))\b|(?:en|in|em)\s+(?P<s3>oscuro|dark)\b")
 _NOT_DESIGN = re.compile(
@@ -197,7 +205,7 @@ def _design_title(text, n):
     return t[:1].upper() + t[1:]
 
 
-def design_intent(text, n, context=None):
+def design_intent(text, n, context=None, palette=None):
     """("plan", …) con design_map: «hazme un mapa bonito», «mapa estilo atlas», «embellece mi layout», «para Instagram»."""
     if _NOT_DESIGN.search(n) or not re.search(r"\b%s\b" % _MAP, n):
         return None
@@ -206,9 +214,9 @@ def design_intent(text, n, context=None):
     pretty = re.search(r"\b%s\b.{0,12}\b%s\b|\b%s\b.{0,60}\b%s\b" % (_PRETTY, _MAP, _MAP, _PRETTY), n)
     screen = re.search(r"\b%s\b" % _SCREEN, n)
     style = re.search(r"\b(?:%s)" % _STYLE, n)
-    if not (improve or (make and (pretty or screen or style))):
+    if not (improve or palette or (make and (pretty or screen or style))):
         return None
-    args = {}
+    args = {"palette": palette} if palette else {}
     title = _title(text)
     names = re.findall(r"^\s*- layout '(.+?)'", context or "", re.M)
     if improve and names and not title:
@@ -234,7 +242,7 @@ def design_intent(text, n, context=None):
     m = _SCALE_RX.search(n) or _SCALE_WORD.search(n)
     if m and (_int(m.group(1)) or 0) >= 500:
         args["scale"] = _int(m.group(1))
-    m = _AUTHOR_RX.search(text)
+    m = _author(text)
     if m and not re.match(r"(?i)(?:la|el|the|a|o|le)\b", m.group("a").strip()):
         args["author"] = m.group("a").strip()
     if context and "layout" not in args:
@@ -252,10 +260,16 @@ def design_to_spanish(text, context=None):
     found = design_intent(text, normalize(text).replace("’", "'"), context)
     if not found:
         return None
-    a = found[1]["steps"][0]["args"]
+    return spanish_design(found[1]["steps"][0]["args"])
+
+
+def spanish_design(a, field=None):
+    """Frase en español que las reglas entienden, con los datos de design_map."""
     out = "embellece el layout %s" % a["layout"] if a.get("layout") else "haz un mapa bonito"
     if a.get("layer"):
         out += " de la capa %s" % a["layer"]
+    if field:
+        out += " por el campo %s" % field
     if a.get("style"):
         out += " estilo %s" % a["style"]
     if a.get("size"):

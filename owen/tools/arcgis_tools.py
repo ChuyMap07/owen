@@ -1,4 +1,4 @@
-"""Archivos de ArcGIS Pro (2.51.0): geodatabases (.gdb), capas (.lyrx), mapas (.mapx), proyectos (.aprx) y paquetes
+"""Archivos de ArcGIS Pro (2.57.0): geodatabases (.gdb), capas (.lyrx), mapas (.mapx), proyectos (.aprx) y paquetes
 (.lpkx, .mpkx…). Las capas se abren desde sus datos originales, sólo para leer, con la simbología de ArcGIS."""
 
 import os

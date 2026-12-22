@@ -1,4 +1,4 @@
-"""ArcGIS Pro como lector de último recurso (2.51.0): si está instalado en el equipo, su Python convierte lo que QGIS no puede
+"""ArcGIS Pro como lector de último recurso (2.57.0): si está instalado en el equipo, su Python convierte lo que QGIS no puede
 leer (DWG y DGN de cualquier versión, geodatabases móviles y personales). Puro, sin QGIS."""
 
 import json

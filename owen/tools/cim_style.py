@@ -1,4 +1,4 @@
-"""Simbología de ArcGIS Pro (CIM) → simbología de QGIS (2.51.0). Escrito desde la especificación pública del CIM de Esri.
+"""Simbología de ArcGIS Pro (CIM) → simbología de QGIS (2.57.0). Escrito desde la especificación pública del CIM de Esri.
 
 `apply_style(capa, definición)` pone símbolos, clases, rampas, etiquetas, transparencia y escalas, y devuelve la lista de lo
 que no tiene equivalente (así Owen lo dice en vez de callarlo). Los marcadores dibujados con vectores se pasan a SVG dentro

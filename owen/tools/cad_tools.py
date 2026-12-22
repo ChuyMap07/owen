@@ -1,4 +1,4 @@
-"""Planos CAD y archivos de ArcGIS (2.51.0): abrirlos bien, no como una sola capa revuelta.
+"""Planos CAD y archivos de ArcGIS (2.57.0): abrirlos bien, no como una sola capa revuelta.
 
 `open_cad` lee DXF, DWG y DGN y deja un GeoPackage con líneas, polígonos, puntos, bloques y textos aparte, con la capa,
 el color y la elevación de cada objeto, y busca en qué coordenadas está el plano. `inspect_file` dice qué trae un archivo

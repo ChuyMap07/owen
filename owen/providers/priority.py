@@ -139,6 +139,8 @@ OVERLAPS = {
     ("cad_arcgis", "curso"): "«carga …/ríos.dxf»: open_cad ordena el plano; el curso sólo lo agrega",
     ("cad_arcgis", "sgm"): "«open geologia G14-C67.gdb»: el archivo, no la carta descargada",
     ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
+    ("paletas", "diseno"): "«haz un mapa bonito con la combinación 120 de Wada»: las paletas arman el mismo mapa y le ponen los colores",
+    ("paletas", "especiales"): "«haz un mapa bonito con la combinación 120 de Wada»: el mapa completo, no el estilo de una capa",
     ("diseno", "curso"): "«carte style atlas»: el estilo de papel antiguo, no el atlas de una página por entidad",
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
     ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "

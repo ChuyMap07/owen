@@ -9,6 +9,7 @@ core/map_review.py.
 from qgis.core import QgsProject
 
 from ..core import map_review as R
+from .qgis_tools import own_layers
 from .registry import RISK_EDIT, RISK_READ, Param, ToolError
 
 
@@ -607,7 +608,7 @@ def register(qtools):
         from qgis.core import QgsProject
         from ..core.field_review import review
         project = QgsProject.instance()
-        rows = [_field_layer(layer, project) for layer in project.mapLayers().values()]
+        rows = [_field_layer(layer, project) for layer in own_layers(project)]
         return review(rows, project.crs().authid(), _lang())
 
     @reg.tool("review_map",

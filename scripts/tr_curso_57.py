@@ -1,4 +1,4 @@
-"""Textos de la 2.51.0: planos de CAD (DWG, DXF, DGN) y archivos de ArcGIS Pro."""
+"""Textos de la 2.57.0: planos de CAD (DWG, DXF, DGN) y archivos de ArcGIS Pro."""
 T = [tuple(row.split("|")) for row in """Objetos: %d.|Objects: %d.|Objetos: %d.|Objets : %d.
 Capas:|Layers:|Camadas:|Couches :
 Contornos cerrados que pueden ser polígonos (predios, manzanas): %d.|Closed outlines that may be polygons (parcels, blocks): %d.|Contornos fechados que podem ser polígonos (lotes, quadras): %d.|Contours fermés pouvant être des polygones (parcelles, îlots) : %d.

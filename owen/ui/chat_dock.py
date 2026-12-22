@@ -1967,7 +1967,8 @@ class ChatDock(QDockWidget):
 
     def _layer_names(self):
         from qgis.core import QgsProject
-        return [lyr.name() for lyr in QgsProject.instance().mapLayers().values()]
+        from ..tools.qgis_tools import own_layers
+        return [lyr.name() for lyr in own_layers()]
 
     def stop(self):
         """Botón ■: detiene el modelo o el plan en curso."""

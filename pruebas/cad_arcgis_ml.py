@@ -1,4 +1,4 @@
-"""Archivos de CAD y ArcGIS (2.51.0) por el camino COMPLETO del chat, y sus lectores puros (core/cad.py, core/arcgis.py).
+"""Archivos de CAD y ArcGIS (2.57.0) por el camino COMPLETO del chat, y sus lectores puros (core/cad.py, core/arcgis.py).
 
 Cada frase debe dar exactamente estos pasos sin llegar al modelo. Correr desde la raíz: python3 pruebas/cad_arcgis_ml.py"""
 import json

@@ -1,4 +1,4 @@
-"""Archivos de ArcGIS (2.51.0) leídos sin ArcGIS: .lyrx, .mapx, .aprx, paquetes y geodatabases. Puro, sin QGIS.
+"""Archivos de ArcGIS (2.57.0) leídos sin ArcGIS: .lyrx, .mapx, .aprx, paquetes y geodatabases. Puro, sin QGIS.
 
 Los .lyrx y .mapx son JSON (el «CIM» que publica Esri) y un .aprx es un ZIP con muchos CIM: JSON desde Pro 3, XML antes.
 `load()` los deja todos iguales: mapas → capas (en árbol) → definición, y `source_of()` dice de dónde sale cada capa.

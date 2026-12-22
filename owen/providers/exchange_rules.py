@@ -1,4 +1,4 @@
-"""Archivos de CAD y de ArcGIS dichos como se dicen (2.51.0): «abre el plano lotes.dwg», «qué trae catastro.gdb», «sólo la capa
+"""Archivos de CAD y de ArcGIS dichos como se dicen (2.57.0): «abre el plano lotes.dwg», «qué trae catastro.gdb», «sólo la capa
 PREDIOS del dxf», «aplica el estilo uso.lyrx a parcelas», «convierte los contornos cerrados del plano en polígonos».
 
 La señal es el nombre del archivo (o una capa que ya salió de un plano), así que casi no dependen del idioma: los verbos están

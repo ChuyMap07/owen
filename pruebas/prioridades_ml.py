@@ -151,6 +151,8 @@ CASES = [
     # --- mapa con norma (2.32.0) y prácticas para alumnos (2.33.0) ---
     ("es", "hazme un mapa bonito estilo oscuro", "base", "diseno", "design_map"),
     ("es", "embellece mi layout", "base", "diseno", "design_map"),
+    ("es", "haz un mapa bonito con la combinación 120 de Wada", "base", "paletas", "design_map"),
+    ("en", "make a dark map with Sanzo Wada colours 45", "base", "paletas", "design_map"),
     ("en", "make a beautiful map for instagram", "base", "diseno", "design_map"),
     ("pt", "faça um mapa bonito para redes sociais", "base", "diseno", "design_map"),
     ("fr", "fais une belle carte style atlas", "base", "diseno", "design_map"),

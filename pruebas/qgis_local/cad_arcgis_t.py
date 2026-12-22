@@ -1,4 +1,4 @@
-# Planos CAD y archivos de ArcGIS Pro (2.51.0) en QGIS de verdad, con archivos creados aquí mismo.
+# Planos CAD y archivos de ArcGIS Pro (2.57.0) en QGIS de verdad, con archivos creados aquí mismo.
 import json
 import os
 import re

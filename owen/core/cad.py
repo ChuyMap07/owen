@@ -1,4 +1,4 @@
-"""Planos CAD (2.51.0): qué versión es un DWG, DXF o DGN, con qué se puede leer y en qué coordenadas está. Puro, sin QGIS.
+"""Planos CAD (2.57.0): qué versión es un DWG, DXF o DGN, con qué se puede leer y en qué coordenadas está. Puro, sin QGIS.
 
 Lo que se puede leer depende del formato:
 

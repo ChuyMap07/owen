@@ -1,4 +1,4 @@
-"""Ejemplos de entrenamiento de los planos de CAD y archivos de ArcGIS (2.51.0): abrir, revisar, separar, aplicar estilo y preguntar.
+"""Ejemplos de entrenamiento de los planos de CAD y archivos de ArcGIS (2.57.0): abrir, revisar, separar, aplicar estilo y preguntar.
 
 Misma forma que las familias de `preparar_v11.py`: PREFIX, TOPICS, examples(split, i, rng) y reserved(). Los nombres de archivos,
 carpetas y capas se reparten por split (0 train, 1 val, 2 test) para que ninguno se repita entre ellos; el examen reservado está
