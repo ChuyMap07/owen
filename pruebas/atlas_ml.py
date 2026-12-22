@@ -16,6 +16,8 @@ from lote2_usuario_ml import Modelo
 import familias_atlas
 from owen.core import atlas_series as A
 from owen.core import router, understand
+from owen.core.guards import check_steps
+from owen.core.schema import Step
 from owen.core.text import normalize
 from owen.providers.atlas_rules import atlas_intent, to_spanish_phrase
 from owen.providers.hybrid import HybridProvider
@@ -194,6 +196,15 @@ def main():
                   [[s["tool"], s["args"]] for s in found[1]["steps"]][-1], want[-1])
     for text in NOT_HERE:
         check("no es de aquí: " + text, atlas_intent(text, normalize(text), PROJECT), None)
+    # descargar y usar lo descargado, con otras capas abiertas: la revisión no exige que la capa exista antes de bajarla
+    chained = [["download_census", {"states": ["Colima"]}], ["create_dashboard", {"layer": "Censo 2020 por municipio, Colima"}]]
+    check("plan encadenado", check_steps("hazme un dashboard de población de Colima por municipio", [Step(*s) for s in chained], PROJECT), None)
+    check("general", check_steps("un video de los sismos", [Step("download_data", {"source": "ssn"}), Step("make_time_animation", {"layer": "sismos"})], PROJECT), None)
+    check("sin descarga sí se exige", bool(check_steps("un dashboard", [Step(*chained[1])], PROJECT)))
+    check("todas las capas", check_steps("calcula el área de todos los polígonos", [Step("polygon_areas", {"layer": "todas"})], PROJECT), None)
+    for lang, where, text, want in CASES:
+        if lang == "es" and isinstance(want, list):
+            check("la revisión acepta: " + text, check_steps(text, [Step(*s) for s in want], CONTEXTS[where]), None)
     # «¿De qué estado?» → «Colima» completa la petición anterior
     question = json.dumps({"action": "ask", "message": "¿De qué estado? No veo esa capa en el proyecto."}, ensure_ascii=False)
     history = [{"role": "user", "content": "haz un mapa por cada municipio"}, {"role": "assistant", "content": question}]
