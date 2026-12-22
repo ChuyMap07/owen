@@ -239,8 +239,11 @@ def layouts_context():
         pages = l.pageCollection().pages()
         if pages:
             w, h = _page_size_mm(pages[0])
-            lines.append("- layout '%s': %d página(s), %.1f x %.1f mm, %d guías" % (
-                l.name(), len(pages), w, h, len(l.guides().guides())))
+            from .atlas_series_tools import stored
+            kind = "dashboard" if stored(l)[0] == "create_dashboard" else "atlas" if l.atlas().enabled() else ""
+            extra = ", %s%s" % (kind, " de %d páginas" % l.atlas().count() if l.atlas().enabled() else "") if kind else ""
+            lines.append("- layout '%s': %d página(s), %.1f x %.1f mm, %d guías%s" % (
+                l.name(), len(pages), w, h, len(l.guides().guides()), extra))
         else:
             lines.append("- layout '%s'" % l.name())
     return "\n".join(lines)

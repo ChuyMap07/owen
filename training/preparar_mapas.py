@@ -102,9 +102,16 @@ def build(out, conversations=5000, seed=2030):
             rng = random.Random(seed + split)
             old = [r for r in v11.load(previous / (name + ".jsonl")) if not is_exam(r)]
             fresh = []
-            for j in range(max(2, round(ROUNDS[split] * conversations / 5000))):
+            rounds = max(2, round(ROUNDS[split] * conversations / 5000))
+            wanted = {m.PREFIX + t for m in mods for t in m.TOPICS}
+            for j in range(rounds + 40):        # vueltas extra sólo para temas que la prueba dejó sin ejemplo
+                have = {r["meta"]["template"] for r in fresh}
+                if j >= rounds and (split == 2 or wanted <= have):
+                    break
                 for m in mods:
                     for k, case in enumerate(cases(m.examples(split, j, rng))):
+                        if j >= rounds and m.PREFIX + case.topic in have:
+                            continue
                         r = row(g, case, m.PREFIX, rng, 500000 + split * 100000 + j * 100 + k)
                         sig, text = v11.signature(r), r["messages"][-2]["content"]
                         if sig in seen or (split != 2 and text in requests):

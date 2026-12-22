@@ -1200,3 +1200,8 @@ animame
 animalo
 animala
 ffmpeg
+dashboard
+dashboards
+infografia
+infografias
+ranking

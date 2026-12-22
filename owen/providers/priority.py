@@ -27,6 +27,8 @@ LEVELS = {
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
+        ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
+                                              "exportar el atlas, con cualquier capa"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("pastel", "pastel_rules:pastel_intent", "colores pastel en capas y mapas estadísticos del país"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),
@@ -113,6 +115,7 @@ LEVELS = {
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
+    ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
     ("resultado", "workflow_rules:translate_verify"),
@@ -139,21 +142,17 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
-<<<<<<< HEAD
     ("animacion", "curso"): "«haz un timelapse con las capas NDVI»: las capas ya existen; el curso preguntaría de qué imagen "
                             "calcular el NDVI",
     ("animacion", "sismos"): "«haz un gif de los sismos de Guerrero de 2015 a 2025»: baja los sismos con la misma regla y "
                              "después los anima",
-=======
     ("cad_arcgis", "inegi_cargar"): "«abre el plano curvas de nivel.dwg»: el archivo que nombra, no las curvas de una carta",
     ("cad_arcgis", "especiales"): "«abre el plano curvas de nivel.dwg»: tampoco pide crear curvas",
     ("cad_arcgis", "curso"): "«carga …/ríos.dxf»: open_cad ordena el plano; el curso sólo lo agrega",
     ("cad_arcgis", "sgm"): "«open geologia G14-C67.gdb»: el archivo, no la carta descargada",
->>>>>>> origin/main
     ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
     ("paletas", "diseno"): "«haz un mapa bonito con la combinación 120 de Wada»: las paletas arman el mismo mapa y le ponen los colores",
     ("paletas", "especiales"): "«haz un mapa bonito con la combinación 120 de Wada»: el mapa completo, no el estilo de una capa",
-    ("diseno", "curso"): "«carte style atlas»: el estilo de papel antiguo, no el atlas de una página por entidad",
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
     ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "
                                 "«geológica» manda al SGM",

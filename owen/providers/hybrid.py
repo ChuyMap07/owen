@@ -150,6 +150,9 @@ class HybridProvider(ModelProvider):
                 from ..core.planner import complete_distance
                 prev = messages[users[-2]]["content"]
                 completed = complete_distance(prev, asked, messages[-1]["content"])
+                place = understand.answered_state(asked, messages[-1]["content"]) if asked else None
+                if place and not completed and not name:         # «¿De qué estado?» → «Colima»
+                    completed = "%s de %s" % (prev.rstrip(" .!"), place)
                 if name or completed:
                     combined = completed or "%s (usa la capa «%s»)" % (prev, name)
                     self.picked = (prev, combined)

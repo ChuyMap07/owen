@@ -36,8 +36,11 @@ CATEGORIES = {
                "set_layout_map", "add_layout_label", "set_layout_label_text", "add_layout_legend",
                "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
                "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas",
+               "create_dashboard", "export_atlas",
                "create_normed_layout", "design_map", "make_time_animation", "list_time_layers", "comparison_layout", "add_layout_table",
                "edit_layout_item", "edit_layout_legend", "edit_layout_page", "set_layout_text", "remove_map_grid"],
+    "series": ["create_atlas", "create_dashboard", "export_atlas", "edit_layout_page", "set_layout_text", "download_census",
+               "download_marco_geo"],
     "geoproceso": ["travel_time_area", "convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
@@ -132,6 +135,12 @@ KEYWORDS = {
                "flecha", "rosa de los vientos", "subtitulo", "fuente:", "elementos del", "reticula", "forma",
                "figura", "rectangulo", "recuadro", "circulo", "elipse", "triangulo", "ovalo", "cuadro",
                "norma", "normad", "tipo inegi", "mapa de ubicacion", "mapa de localizacion", "plantilla"],
+    "series": ["atlas", "dashboard", "tablero", "panel de indicadores", "panel de control", "panel con", "cuadro de mando",
+               "infografia", "mapas en serie", "mapas en masa", "serie de mapas", "mapa por cada", "mapa para cada", "mapa de cada",
+               "lamina por cada", "pagina por cada", "ficha por cada", "pdf por cada", "por cada municipio", "por cada colonia", "un mapa de todas", "mapas de todos",
+               "mapas de todas", "mapas de los", "mapas de las", "en hojas", "hojas a escala", "map for each", "map per", "map series", "scoreboard",
+               "infographic", "mapa para cada", "painel", "infografico", "em folhas", "carte par", "carte pour chaque",
+               "tableau de bord", "serie de cartes", "en feuilles", "into sheets"],
     "procesos": ["buffer", "area de influencia", "recorta", "clip", "interseccion", "union", "une ", "disuelve",
                  "disolver", "centroide", "reproyecta", "distancia", "calcula", "calculo", "campo calculado",
                  "cuenta", "contar", "poligono", "voronoi", "densidad", "ndvi", "pendiente", "slope", "sombreado",
@@ -424,6 +433,8 @@ def map_tools(request, context=None):
         out.append("make_population_map")
     if re.search(r"\b(?:bivaria\w*|cruza\w*|relaciona\w*|junto con)\b", n):
         out.append("bivariate_map")
+    if _SERIES.search(n) or re.search(r"\b(?:laminas?|hojas?|tableros?|cada)\b", n):
+        out += ["create_atlas", "create_dashboard", "export_atlas"]
     return out
 
 
@@ -434,7 +445,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos", "series"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46
@@ -442,6 +453,13 @@ MAX_WITH_MAPS = 40      # las de mapas tienen muchos parámetros: con ellas cabe
 
 
 _CAD_FILE = re.compile(r"\.(?:dwg|dxf|dgn|gdb|mdb|geodatabase|lyrx?|mapx|aprx|pagx|[mlp]pkx?|mxd)\b")
+_SERIES = re.compile(
+    r"\batlas\b(?! de (?:riesgos?|peligros?))|\bdash ?boards?\b|\btableros?\b|\b(?:en|em) (?:masa|serie)\b.*\bmapas?\b|\bmapas?\b.*\ben (?:masa|serie)\b|"
+    r"\b(?:en|in|into|em) (?:\d+|varias|several) (?:hojas|laminas|sheets|folhas|feuilles)\b|"
+    r"\b(?:mapas?|laminas?|paginas?|hojas?|maps?|pages?|cartes?|folhas?) (?:\w+ )?(?:por|para|de|for|per|of|pour|par) (?:cada|each|every|chaque)?\b.{0,12}"
+    r"\b(?:municip|estado|colonia|cuenca|manzana|block|feature|entidad|localidad|commune)|"
+    r"\b(?:un[ao]?|one|une?|um[a]?) (?:mapa|lamina|pagina|hoja|map|page|carte|folha) (?:\w+ )?(?:por|para|de|for|per|of|pour|par) (?:cada|each|every|chaque)\b|"
+    r"\b(?:one|a) (?:map|page|sheet) per\b")
 
 
 def category_scores(request, api=1):
@@ -457,6 +475,8 @@ def category_scores(request, api=1):
             scores[cat] = sc * (2 if cat in _SPECIAL else 1)
     if "estilo" not in scores and any(c in n for c in _COLOR_WORDS):
         scores["estilo"] = 1
+    if _SERIES.search(n):       # mapas en serie y dashboards: sus tres herramientas siempre detalladas
+        scores["series"] = scores.get("series", 0) + 8
     if re.search(r"\b[a-i]\s?\d{2}\s?[a-d]\s?\d{2}\b", n):   # una clave de carta 1:50 000 (H13A11)
         scores["fuentes"] = scores.get("fuentes", 0) + 6
     if _CAD_FILE.search(n):      # el archivo manda sobre las palabras de su ruta («D:/Descargas/Cuenca.gdb»)
