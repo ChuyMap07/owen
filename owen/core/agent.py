@@ -209,8 +209,12 @@ class Agent:
 
         problem = None
         if self.expand is not None and resp.steps:
+            from .plan_review import Clarification
             from .schema import Step
-            resp.steps = [Step(t, a) for s in resp.steps for t, a in self.expand(s.tool, s.args)]
+            try:
+                resp.steps = [Step(t, a) for s in resp.steps for t, a in self.expand(s.tool, s.args)]
+            except Clarification as exc:
+                resp.action, resp.steps, resp.message = "ask", [], str(exc)
         if self.review and resp.steps:
             from .plan_review import Clarification, ToolError
             try:

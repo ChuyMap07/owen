@@ -40,6 +40,7 @@ class Automations(QDialog):
         super().__init__(parent)
         self.tools = tools
         self.proposal = None
+        self.phrase = ""
         self.setWindowTitle(tr("Mis automatizaciones") + " · Owen")
         self.setObjectName("OwenAutomations")
         t = theme.tokens(self)
@@ -54,8 +55,11 @@ class Automations(QDialog):
         self.series.clicked.connect(self.open_series)
         self.maps = QPushButton(tr("Mapa comparativo"))
         self.maps.clicked.connect(lambda: self.subplan(PairDialog(self.tools, self)))
+        self.procedures = QPushButton(tr("Mis procedimientos"))
+        self.procedures.clicked.connect(self.open_procedures)
         self.header = _line(header, self.series, self.maps)
         layout.addLayout(self.header)
+        layout.addLayout(_line(_label("¿Quieres repetir algo que Owen ya hizo?"), self.procedures))
         from ..core import session_pause
         self.pause_key = session_pause.key(tools.project)
         self.recovered = None
@@ -143,6 +147,16 @@ class Automations(QDialog):
             settings.set_(self.pause_key, "")
             self.restore.hide()
             self.erase.hide()
+
+    def open_procedures(self):
+        from .procedures import Procedures
+        dialog = Procedures(self.tools, self)
+        try:
+            if (getattr(dialog, "exec", None) or dialog.exec_)() and dialog.phrase:
+                self.phrase = dialog.phrase
+                self.accept()
+        finally:
+            dialog.deleteLater()
 
     def open_series(self):
         from .ndvi_series import SeriesDialog

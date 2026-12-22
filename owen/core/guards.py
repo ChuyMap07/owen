@@ -29,6 +29,8 @@ _ALGO_HINTS = [(r"centroide", "centroid"), (r"buffer|bufer|influencia", "buffer"
 def _layer_exists(ref, context):
     if not isinstance(ref, str) or not context:
         return True
+    if ref.startswith("{paso-"):      # la capa que saldrá de un paso anterior (core/procedures.py)
+        return True
     norm = normalize(ref)
     if norm in _ACTIVE_REFS:
         return True
@@ -58,6 +60,8 @@ def check_steps(request, steps, context=None, lang="es"):
     """Devuelve un mensaje de corrección o None si el plan es razonable. Las comprobaciones que dependen de
     cómo se nombra la capa en la petición sólo se hacen en español (los nombres de las capas suelen estarlo)."""
     req = normalize(request)
+    # sus palabras son el nombre de un procedimiento, no lo que se pide: sólo se comprueba que las capas existan
+    saved = bool(re.search(r"\b(?:procedimiento|procedure|procedimento)\b", req))
     brings = False
     for step in steps:
         if step.tool == "undo_last_change" and not _UNDO.search(req):
@@ -73,6 +77,8 @@ def check_steps(request, steps, context=None, lang="es"):
                 return ("La capa '%s' no existe en este proyecto (no copies ejemplos). Capas reales: %s. "
                         "Usa el id de la capa correcta o «capa activa»." % (ref, names))
         brings = brings or bool(_BRINGS.match(step.tool))
+        if saved:
+            continue
         if step.tool == "run_processing":
             alg = normalize(str(step.args.get("algorithm") or step.args.get("name") or ""))
             if re.search(r"\b(?:graduad|coropleta|categoriz|simbolog|etiquet|estilo|colorea|graduated|choropl|"

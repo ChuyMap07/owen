@@ -21,6 +21,7 @@ import inspect
 LEVELS = {
     # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
     "general": [
+        ("procedimientos", "procedure_rules:procedure_intent", "guardar, usar, explicar y compartir los procedimientos del usuario"),
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
@@ -118,6 +119,7 @@ LEVELS = {
 # Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas, revisor, clase) y «fuentes».
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
+    ("procedimientos", "procedure_rules:to_spanish_phrase"),
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
     ("informes", "report_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),

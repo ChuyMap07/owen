@@ -89,3 +89,6 @@ def register(qtools):
             msg = res.get("message") if isinstance(res, dict) else None
             done.append("%s: %s" % (s["tool"], msg or "listo"))
         return {"message": "\n".join(done)}
+
+    from . import procedure_tools
+    procedure_tools.register(qtools)

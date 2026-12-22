@@ -356,6 +356,10 @@ class QgisTools:
             line = conabio.context_line(conabio.downloaded(settings.download_dir()))
             if line:
                 lines.append(line)
+            from ..core import procedures
+            line = procedures.context_line(procedures.library())
+            if line:
+                lines.append(line)
             from ..core import ssn
             line = ssn.context_line(ssn.downloaded(settings.download_dir()))
             if line:
