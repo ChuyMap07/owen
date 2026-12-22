@@ -25,12 +25,12 @@ from qgis.PyQt.QtGui import QColor
 from ..core.text import normalize
 from .registry import RISK_EDIT, RISK_READ, Param, ToolError
 
-try:
-    from qgis.PyQt.QtCore import QMetaType
-    _STR, _DBL = QMetaType.Type.QString, QMetaType.Type.Double
-except Exception:  # noqa: BLE001
+try:                                        # QGIS 3.28 sólo acepta QVariant en QgsField
     from qgis.PyQt.QtCore import QVariant
-    _STR, _DBL = QVariant.String, QVariant.Double
+    _STR = QVariant.String
+except (ImportError, AttributeError):
+    from qgis.PyQt.QtCore import QMetaType
+    _STR = QMetaType.Type.QString
 
 ALLOWED_PACKAGES = {"onnxruntime": "onnxruntime", "scikit-learn": "sklearn", "scipy": "scipy", "pymupdf": "pymupdf",
                     "rapidocr-onnxruntime": "rapidocr_onnxruntime"}

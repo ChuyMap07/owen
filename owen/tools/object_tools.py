@@ -11,12 +11,12 @@ from ..core import objects as O
 from ..core.text import normalize
 from .registry import RISK_EDIT, RISK_VIEW, Param, ToolError
 
-try:
-    from qgis.PyQt.QtCore import QMetaType
-    _STR, _DBL, _INT = QMetaType.Type.QString, QMetaType.Type.Double, QMetaType.Type.Int
-except Exception:  # noqa: BLE001
+try:                                        # QGIS 3.28 sólo acepta QVariant en QgsField
     from qgis.PyQt.QtCore import QVariant
-    _STR, _DBL, _INT = QVariant.String, QVariant.Double, QVariant.Int
+    _STR, _DBL = QVariant.String, QVariant.Double
+except (ImportError, AttributeError):
+    from qgis.PyQt.QtCore import QMetaType
+    _STR, _DBL = QMetaType.Type.QString, QMetaType.Type.Double
 
 ZONE = "owen_zona_ia"            # zona que miró el modelo (WKT en el SRC de la capa)
 _COLORS = {O.PENDING: "#ffcc00", O.GOOD: "#16a34a", O.BAD: "#dc2626", O.DOUBT: "#7c3aed"}
