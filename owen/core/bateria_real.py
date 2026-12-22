@@ -128,6 +128,7 @@ CASES = [
     ("Recetas", "es", "hazme el mapa base de la carta {inegi}", "load_inegi_layers", "inegi"),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
+    ("Procedimientos", "es", "mis procedimientos", "list_procedures", ""),
     ("Control", "es", "hola owen", None, ""),          # 18-dic: un saludo tumbaba el chat (regla con error)
 ]
 

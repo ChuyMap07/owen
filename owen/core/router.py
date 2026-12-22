@@ -88,6 +88,8 @@ CATEGORIES = {
     "archivos": ["inspect_file", "open_cad", "open_arcgis", "apply_arcgis_style", "install_dwg_reader", "add_layer_from_file"],
     "codigo": ["run_pyqgis"],
     "recetas": ["run_recipe", "list_recipes"],
+    "procedimientos": ["run_procedure", "save_procedure", "list_procedures", "describe_procedure", "export_procedure", "preview_procedure_file",
+                       "import_procedure", "delete_procedure"],
     "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
                   "download_sgm_charts", "download_smn_data"],
     "revision": ["prepare_field_project", "import_field_data", "field_report", "review_field_project", "review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
@@ -158,6 +160,7 @@ KEYWORDS = {
                  "cad file", "cad layer", "arquivo cad", "desenho cad", "fichier cao", "dessin cao", "contornos cerrados", "closed outlines",
                  "contornos fechados", "contours fermes", "open_cad", "open_arcgis"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
+    "procedimientos": ["procedimiento", "procedimientos", "procedure", "procedures", "procedimento", "procedimentos"],
     "recetas": ["receta", "recetas", "recipe", "recipes", "recette", "recettes", "practica para", "practica de",
                 "pendientes de la carta", "sombreado de la carta", "mapa base de la carta", "layout completo",
                 "mapa de pendientes de", "pendientes de la", "mapa de sombras de", "mapa base de la", "alumnos",
@@ -445,7 +448,7 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos", "series"}
+_SPECIAL = {"procedimientos", "recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos", "series"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46

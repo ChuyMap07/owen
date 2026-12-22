@@ -308,6 +308,11 @@ def set_layer_name_resolver(func):
 
 
 def _value(key, v):
+    if isinstance(v, str) and v.startswith("{paso-"):
+        from ..core.procedures import TOKEN
+        m = TOKEN.match(v)
+        if m:
+            return tr("el resultado del paso anterior") if m[1] == "1" else tr("el resultado de %d pasos antes") % int(m[1])
     if key in ("left", "right", "layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "table", "reference", "raster", "polygons",
                "points", "nir", "red", "other_layer", "break_lines", "dem", "mask", "join", "table", "outlet") and isinstance(v, str):
         if v == "mde interpolado":

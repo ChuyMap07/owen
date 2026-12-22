@@ -1205,3 +1205,9 @@ dashboards
 infografia
 infografias
 ranking
+procedimiento
+procedimientos
+procedure
+procedures
+procedimento
+procedimentos
