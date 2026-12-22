@@ -7,7 +7,7 @@ del propio símbolo. Medidas en puntos, como en ArcGIS."""
 import base64
 import math
 
-from qgis.core import (QgsCategorizedSymbolRenderer, QgsCentroidFillSymbolLayer, QgsClassificationRange,
+from qgis.core import (QgsCategorizedSymbolRenderer, QgsCentroidFillSymbolLayer,
                        QgsColorRampShader, QgsFillSymbol, QgsFontMarkerSymbolLayer, QgsGradientColorRamp, QgsGradientStop,
                        QgsGraduatedSymbolRenderer, QgsHeatmapRenderer, QgsLinePatternFillSymbolLayer, QgsLineSymbol,
                        QgsMarkerLineSymbolLayer, QgsMarkerSymbol, QgsMultiBandColorRenderer, QgsPalLayerSettings,
@@ -410,8 +410,9 @@ class Converter:
             up = _num(b, "upperBound")
             if math.isinf(low):
                 low = min(up, 0.0)
-            out.append(QgsRendererRange(QgsClassificationRange(str(b.get("label") or "%g – %g" % (low, up)), low, up),
-                                        self.symbol(b.get("symbol"), geometry)))
+            # el constructor con QgsClassificationRange truena en QGIS 3.28: el de (mínimo, máximo, símbolo, etiqueta) sirve en todas
+            out.append(QgsRendererRange(low, up, self.symbol(b.get("symbol"), geometry),
+                                        str(b.get("label") or "%g – %g" % (low, up))))
             low = up
         if not out:
             return None
@@ -431,7 +432,7 @@ class Converter:
                         a, b = low + (high - low) * i / n, low + (high - low) * (i + 1) / n
                         s = sym.clone()
                         s.setColor(ramp.color((i + 0.5) / n))
-                        ranges.append(QgsRendererRange(QgsClassificationRange("%g – %g" % (a, b), a, b), s))
+                        ranges.append(QgsRendererRange(a, b, s, "%g – %g" % (a, b)))
                     out = QgsGraduatedSymbolRenderer(value, ranges)
                     self.note("colores sin clases (los dejé en 10 clases)")
                     return out
