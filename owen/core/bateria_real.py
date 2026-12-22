@@ -141,6 +141,8 @@ CASES = [
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
     ("Control", "es", "hola owen", None, ""),          # 18-dic: un saludo tumbaba el chat (regla con error)
+    ("Cambios", "es", "compara con satélite los cambios de la carta {inegi} entre 2019 y 2024", "satellite_change", ""),
+    ("Cambios", "es", "crea puntos para revisar los cambios", "change_check_points", ""),
 ]
 
 last_report = None       # texto del último informe

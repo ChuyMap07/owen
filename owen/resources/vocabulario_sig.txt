@@ -1256,3 +1256,10 @@ reportes
 rastreable
 relatorio
 rapport
+satelite
+satélite
+satelital
+sentinel
+dudosas
+dudosa
+exactitud
