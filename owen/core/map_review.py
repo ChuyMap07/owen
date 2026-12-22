@@ -273,6 +273,21 @@ def _quake_source(src):
     return noted or "Servicio Sismológico Nacional (SSN, UNAM)"
 
 
+def _world_source(src):
+    """La fuente que anotó `world_tools` junto al archivo; si falta la nota, la de su carpeta."""
+    path = re.split(r"\|", src)[0]
+    try:
+        with open(re.sub(r"\.\w+$", ".json", path), encoding="utf-8") as fh:
+            note = json.load(fh)
+        if note.get("fuente"):
+            return "%s (%s)" % (note["fuente"], note["datos"]) if note.get("datos") else str(note["fuente"])
+    except (OSError, ValueError):
+        pass
+    from .world_data import CREDITS
+    m = re.search(r"/mundo_datos/(\w+)/", path.lower())
+    return CREDITS.get(m[1] if m else "", "Datos abiertos (ver la carpeta Mundo_Datos)")
+
+
 def guess_sources(layers, download_dir=None):
     """Créditos para el bloque de fuente según de dónde vienen las capas del mapa.
 
@@ -293,6 +308,9 @@ def guess_sources(layers, download_dir=None):
         prov = str(lay.get("provider") or "")
         if "wdpa" in name.lower() or "wdpca" in name.lower():
             add("Protected Planet · UNEP-WCMC e IUCN (versión local)")
+            continue
+        if "/mundo_datos/" in low:
+            add(_world_source(src))
             continue
         if "/osm_owen/" in low:
             add("© colaboradores de OpenStreetMap · ODbL")

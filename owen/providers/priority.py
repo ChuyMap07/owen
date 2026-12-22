@@ -25,6 +25,7 @@ LEVELS = {
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
+        ("servicios", "world_rules:service_intent", "una dirección web (WMS, WFS, ArcGIS, STAC, CKAN…), un portal de datos o «abre la 3»"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
@@ -35,6 +36,7 @@ LEVELS = {
         ("versiones", "version_rules:version_intent", "altas y bajas de inventarios por clave"),
         ("diagnostico", "join_review_rules:join_review_intent", "Diagnóstico de proyecto y uniones"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
+        ("mundo", "world_rules:world_intent", "buscador mundial: qué fuentes hay, compararlas y bajar datos sin cuenta"),
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("zona", "zone_rules:zone_intent", "Eventos, estaciones y datos de la vista actual"),
@@ -120,6 +122,7 @@ TRANSLATORS = [
     ("pastel", "pastel_rules:to_spanish_phrase"),
     ("resultado", "workflow_rules:translate_verify"),
     ("revisor", "review_rules:to_spanish_phrase"),
+    ("mundo", "world_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
     ("animacion", "anim_rules:to_spanish_phrase"),
     ("editar_layout", "edit_layout_rules:to_spanish_phrase"),
