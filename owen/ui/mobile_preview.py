@@ -49,6 +49,11 @@ class MapPreview:
         self.dialog = dialog
         self.job = None
         self.next_allowed = 0
+        dialog.destroyed.connect(self._forget)
+
+    def _forget(self, *_):
+        # Qt destruye después a los hijos. En QGIS 3 el destructor del render puede emitir finished.
+        self.job = None
 
     def cancel(self):
         job, self.job = self.job, None
@@ -83,11 +88,10 @@ class MapPreview:
                 dialog.reply(tr(ERROR))
 
         def finished():
-            timer.stop()
-            job.deleteLater()
             if self.job is not job:
                 return
             self.job = None
+            timer.stop()
             if (s is not dialog.session or s.closed or not s.owner or not s.share_map
                     or s.clock() >= s.remote_until):
                 return
@@ -102,4 +106,6 @@ class MapPreview:
         timer.timeout.connect(timeout)
         timer.start(20000)
         job.finished.connect(finished)
+        # La conexión nativa se desconecta con el objeto. No llamar al envoltorio Python al destruirlo.
+        job.finished.connect(job.deleteLater)
         job.start()

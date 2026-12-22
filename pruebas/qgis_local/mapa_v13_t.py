@@ -9,7 +9,7 @@ from unittest.mock import patch
 from qgis.core import (QgsApplication, QgsFeature, QgsGeometry, QgsProject, QgsVectorLayer,
                        QgsRectangle)
 from qgis.gui import QgsMapCanvas
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QCoreApplication, QEvent, Qt
 from qgis.PyQt.QtGui import QImage
 from qgis.PyQt.QtWidgets import QDialog
 from owen.core.mobile import Session
@@ -68,6 +68,10 @@ def test():
     QgsApplication.processEvents()
     assert not preview.job and len(sent) == 1
     dialog.close()
+    dialog.deleteLater()
+    QCoreApplication.sendPostedEvents(None, getattr(QEvent, "Type", QEvent).DeferredDelete)
+    QgsApplication.processEvents()
+    assert preview.job is None and len(sent) == 1
     canvas.setLayers([])
     canvas.close()
 
