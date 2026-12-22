@@ -41,6 +41,7 @@ def connect_button(open_page, colors, sections=()):
         button.hint += ", QField, Telegram"
     button.colors = colors
     menu = QMenu(button)
+    menu.setStyleSheet("QMenu { menu-scrollable: 1; }")     # en pantallas bajas se desplaza; no se parte en columnas
     if sections:
         _menu_title(menu, tr("Datos"), colors)
     for key, label in PAGES:
