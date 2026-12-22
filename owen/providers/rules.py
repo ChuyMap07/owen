@@ -441,6 +441,22 @@ class RulesProvider(ModelProvider):
                     first[0]["args"]["name"] = g["title_text"][:60]     # el layout se llama como su título
                 steps.extend(first)
                 names.append("layout nuevo" if lay.get("create") else "hoja")
+            if lay.get("create") and {"legend", "scalebar", "north"} <= set(g["elements"]):
+                # pide el mapa completo: sale mejor de una vez que pieza por pieza encima del mapa
+                first = steps[0]["args"]
+                args = {"size": first.get("size") or "carta"}
+                if first.get("orientation"):
+                    args["orientation"] = first["orientation"]
+                if g.get("title_text"):
+                    args["title"] = g["title_text"]
+                steps = [{"tool": "design_map", "args": args}]
+                if lay.get("offsets"):
+                    guide = {"offsets_mm": lay["offsets"]}
+                    if lay.get("edges"):
+                        guide["edges"] = lay["edges"]
+                    steps.append({"tool": "add_layout_guides", "args": guide})
+                return _dump("tools", "Hago el mapa completo: título, simbología, ubicación, escala, norte y fuente.",
+                             steps)
             tool_for = {"map": ("add_layout_map", "mapa"), "title": ("add_layout_label", "título"),
                         "legend": ("add_layout_legend", "leyenda"), "scalebar": ("add_layout_scalebar", "escala"),
                         "north": ("add_layout_north_arrow", "norte")}

@@ -33,6 +33,7 @@ LEVELS = {
         ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
+        ("diseno", "layout_rules:design_intent", "mapa bonito, estilo oscuro/atlas, para redes; embellece mi layout"),
         ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
@@ -107,6 +108,7 @@ TRANSLATORS = [
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
+    ("diseno", "layout_rules:design_to_spanish"),
     ("practica", "practice_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
     ("sin_conexion", "offline_rules:to_spanish_phrase"),
@@ -124,6 +126,8 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
+    ("diseno", "curso"): "«carte style atlas»: el estilo de papel antiguo, no el atlas de una página por entidad",
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
     ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "
                                 "«geológica» manda al SGM",

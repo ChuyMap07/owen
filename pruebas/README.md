@@ -32,6 +32,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 
 | `python3 pruebas/generales_t.py` | Herramientas generales y recetas (2.31.0) sin QGIS: cada ruta apunta a una herramienta real, ida y vuelta viejo → general → viejo en 44 llamadas (y ejecutarlas llama a la vieja con lo mismo), grafías del selector («Brasil», «norte»), errores claros, las 7 recetas válidas, el autoexamen cuenta igual ambas formas y el prompt de API 1 (v7) no muestra ninguna general. | 293/293 (2.31.0) |
 | `PYTHONPATH=. python3 pruebas/mexico_t.py` | Marco Geoestadístico y CEM sin Internet: estados por nombre, niveles, edición más reciente (salta agropecuario, cartas y ediciones sin estados), descarga simulada, índice del ZIP por rangos (guardado vs. comprimido), rectángulo de una carta. | 46/46 (2.30.0) |
+| `python3 pruebas/diseno_ml.py` | Mapa con diseño (`design_map`) sin QGIS: contraste de los tres estilos, bloques sin encimarse en papel y pantalla, etiquetas de clases y reglas es/en/pt/fr. | 2.48.0 |
 | `python3 pruebas/norma_ml.py` | Mapa con norma (A2) sin QGIS: escala redonda, zona UTM, bloques de la hoja sin encimarse, créditos y reglas es/en/pt/fr. | 60/60 (2.32.0) |
 | `python3 pruebas/practica_ml.py` | Prácticas para alumnos (A4) sin QGIS: temas, claves, pasos de datos, hoja HTML y reglas es/en/pt/fr. | 49/49 (2.33.0) |
 | `python3 pruebas/censo_ml.py` | Censo de INEGI (B3) sin QGIS: variables, niveles, CVEGEO, lectura del ZIP, porcentajes y reglas es/en/pt/fr. | 69/69 (2.34.0) |

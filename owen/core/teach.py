@@ -187,6 +187,13 @@ TEACH = {
                       "Modificar cuadrícula: intervalo y Dibujar coordenadas."]),
     "export_layout": ("Exporté el layout a {format}.", ["En el diseñador: menú Composición › Exportar como PDF (o "
                                                         "imagen)."]),
+    "design_map": (
+        "Hice un mapa con diseño: el título manda, la simbología va ordenada a un lado, el contexto queda en tonos "
+        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron.",
+        ["Proyecto › Nuevo diseño de impresión y Añadir elemento › Añadir mapa.",
+         "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
+         "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
+         "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
     "create_normed_layout": (
         "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
         "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "

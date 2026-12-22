@@ -126,8 +126,7 @@ CASES = [
      ["field_calculator", "set_graduated_style"], {"classes": 7}),
     ("clasifica geologia por categorías con el campo CLASE", ["set_categorized_style"], {"field": "CLASE"}),
     ("haz un mapa de geología de Michoacán a escala 1:750 000 vertical con leyenda, norte y fuente",
-     ["create_layout", "set_layout_map", "add_layout_label", "add_layout_legend", "add_layout_north_arrow",
-      "add_layout_label"], {}),
+     ["design_map"], {}),
     # 05-06 edición y SRC
     ("crea una capa nueva de líneas llamada senderos en EPSG:32614", ["create_empty_layer"],
      {"geometry": "lineas", "name": "senderos", "crs": "EPSG:32614"}),

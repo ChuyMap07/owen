@@ -154,3 +154,113 @@ def to_spanish_phrase(text, context=None):
     if args.get("title"):
         out += " titulado «%s»" % args["title"]
     return out
+
+
+# ------------------------------------------------------------------ mapa con diseño (design_map, 2.48.0)
+_PRETTY = (r"(?:bonit[oa]s?|bell[oa]s?|hermos[oa]s?|lind[oa]s?|chul[oa]s?|elegantes?|atractiv[oa]s?|estetic[oa]s?|"
+           r"profesional(?:es)?|presentables?|con (?:buen )?diseno|pretty|beautiful|nice|elegant|stylish|professional|"
+           r"good[- ]looking|belos?|elegantes?|profissiona(?:l|is)|jolie?s?|beaux?|belles?|elegante?s?|professionnel\w*)")
+_IMPROVE = (r"(?:embellec\w*|redisen\w*|(?:haz|pon|deja)\w* (?:mas )?(?:bonit|linde|bell|elegant)\w*|"
+            r"mejora\w* (?:el )?(?:diseno|aspecto|apariencia|estetica)(?: de(?:l)?)?|beautify|redesign|"
+            r"improve the (?:design|look)(?: of)?|make (?:my|the|this|it)\b.{0,20}(?:prettier|nicer|beautiful)|embelez\w*|redesenh\w*|"
+            r"melhor\w* (?:o )?(?:design|visual|aparencia)(?: d[eoa])?|embelli\w*|ameliore\w* (?:le )?design(?: d[eu])?)")
+_MAP = r"(?:mapas?|maps?|layouts?|laminas?|composicion(?:es)?|cartes?|mise en page)"
+_SCREEN = (r"(?:para|en|for|on|pour|em|tamano|formato|format|size)\s+(?:mis?\s+|las?\s+|una?\s+|my\s+|a\s+|the\s+|as?\s+|"
+           r"minhas?\s+|les\s+|mes\s+|une\s+|ma\s+)?(?P<w>historias?|story|stories|instagram|facebook|linkedin|tiktok|"
+           r"redes(?: sociales| sociais)?|social media|reseaux(?: sociaux)?|cuadrad[oa]|square|carre|quadrado|"
+           r"presentacion(?:es)?|presentation|apresentacao|diapositivas?|slides?|16[:x]9)")
+_STYLE = (r"(?:estilo|modo|tema|fondo|style|mode|theme|tipo)\s+(?:de\s+)?(?P<s>oscuro|negro|nocturno|atlas|antiguo|clasico|"
+          r"vintage|claro|blanco|minimalista|moderno|dark|night|light|classic|old|minimal|escuro|antigo|classico|sombre|"
+          r"ancien|classique|clair)|(?P<s2>dark|light)[ -](?:style|mode|theme)|(?:en|in|em)\s+(?P<s3>oscuro|dark)\b")
+_NOT_DESIGN = re.compile(
+    r"\b(?:mapas? base|basemaps?|base ?maps?|fond de carte|mapa de calor|heat ?map|interfaz|complemento|plugin|qgis|"
+    r"chat|descarg\w*|download\w*|baix\w*|telecharg\w*|revis\w*|corrig\w*|corrij\w*|exporta\w*|que es|what is|"
+    r"como (?:hago|puedo|se)|how (?:do|can|to)|por que|why)\b")
+
+
+def _design_title(text, n):
+    """«un mapa bonito de los ríos de Colima para redes» → «Ríos de Colima»."""
+    m = re.search(r"\b(?:mapa|map|carte|l[aá]mina|layout)\b(?:\s+(?:muy\s+|m[aá]s\s+)?[\w-]+)??\s+(?:de|del|of|do|da|du|des)\s+"
+                  r"(?P<t>.+?)(?=\s*(?:[,;.]|$)|\s+(?:con|para|en|estilo|modo|tama[nñ]o|a escala|escala|tipo|with|for|in|"
+                  r"style|at|pour|avec|com|em|vertical|horizontal)\b)", text, re.I)
+    if not m:
+        return None
+    t = re.sub(r"^(?:las?|los|el|the|os?|as?|les?|mis?|my)\s+", "", m.group("t").strip(" «»\"“”'"), flags=re.I)
+    if len(t) < 3 or re.search(r"^(?:esto|esta vista|lo que|aqu[ií]|capas?|vista|proyecto|this|view)\b", t, re.I):
+        return None
+    return t[:1].upper() + t[1:]
+
+
+def design_intent(text, n, context=None):
+    """("plan", …) con design_map: «hazme un mapa bonito», «mapa estilo atlas», «embellece mi layout», «para Instagram»."""
+    if _NOT_DESIGN.search(n) or not re.search(r"\b%s\b" % _MAP, n):
+        return None
+    improve = re.search(r"\b%s" % _IMPROVE, n)
+    make = _MAKE_RX.search(n)
+    pretty = re.search(r"\b%s\b.{0,12}\b%s\b|\b%s\b.{0,60}\b%s\b" % (_PRETTY, _MAP, _MAP, _PRETTY), n)
+    screen = re.search(r"\b%s\b" % _SCREEN, n)
+    style = re.search(r"\b(?:%s)" % _STYLE, n)
+    if not (improve or (make and (pretty or screen or style))):
+        return None
+    args = {}
+    title = _title(text)
+    names = re.findall(r"^\s*- layout '(.+?)'", context or "", re.M)
+    if improve and names and not title:
+        named = [x for x in names if normalize(x) in n]
+        args["layout"] = max(named, key=len) if named else names[-1]
+    elif title or _design_title(text, n):
+        args["title"] = title or _design_title(text, n)
+    if style:
+        from ..core.map_style import parse_style
+        args["style"] = parse_style(style.group("s") or style.group("s2") or style.group("s3"))
+    if screen:
+        from ..core.map_style import parse_screen
+        args["size"] = parse_screen(screen.group("w"))[0]
+    else:
+        m = _PAPER_RX.search(n)
+        if m:
+            args["size"] = {"letter": "carta", "tabloid": "doble carta", "tabloide": "doble carta"}.get(m.group(1),
+                                                                                                      m.group(1))
+        m = _ORIENT_RX.search(n)
+        if m:
+            args["orientation"] = "horizontal" if m.group(1) in ("horizontal", "apaisado", "apaisada", "landscape",
+                                                                 "paisagem", "paysage") else "vertical"
+    m = _SCALE_RX.search(n) or _SCALE_WORD.search(n)
+    if m and (_int(m.group(1)) or 0) >= 500:
+        args["scale"] = _int(m.group(1))
+    m = _AUTHOR_RX.search(text)
+    if m and not re.match(r"(?i)(?:la|el|the|a|o|le)\b", m.group("a").strip()):
+        args["author"] = m.group("a").strip()
+    if context and "layout" not in args:
+        from ..core import gis_knowledge as gk
+        rest = n.replace(normalize(title), " ") if title else n
+        named = gk.mentioned_layers(rest, gk.context_layers(context))
+        if len(named) == 1:
+            args["layer"] = named[0]["name"]
+    return "plan", {"message": "Hago el mapa con diseño: título, simbología, ubicación, escala, norte y fuente.",
+                    "steps": [{"tool": "design_map", "args": args}]}
+
+
+def design_to_spanish(text, context=None):
+    """en/pt/fr → «haz un mapa bonito …» con lo que pidió la frase."""
+    found = design_intent(text, normalize(text).replace("’", "'"), context)
+    if not found:
+        return None
+    a = found[1]["steps"][0]["args"]
+    out = "embellece el layout %s" % a["layout"] if a.get("layout") else "haz un mapa bonito"
+    if a.get("layer"):
+        out += " de la capa %s" % a["layer"]
+    if a.get("style"):
+        out += " estilo %s" % a["style"]
+    if a.get("size"):
+        out += {"cuadrado": " para redes sociales", "historia": " para historias",
+                "presentacion": " para presentacion"}.get(a["size"], " tamaño %s" % a["size"])
+    if a.get("orientation"):
+        out += " " + a["orientation"]
+    if a.get("scale"):
+        out += " escala 1:%d" % a["scale"]
+    if a.get("author"):
+        out += " elaborado por %s" % a["author"]
+    if a.get("title"):
+        out += " titulado «%s»" % a["title"]
+    return out

@@ -107,6 +107,7 @@ MORE = {
     "reclassify_raster": "Reclasificar ráster",
     "raster_to_polygons": "Ráster a polígonos",
     "pivot_table": "Tabla dinámica",
+    "design_map": "Mapa con diseño",
     "add_layout_table": "Añadir tabla al layout",
     "download_data": "Descargar datos",
     "load_downloaded": "Cargar lo descargado",

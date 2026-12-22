@@ -8433,6 +8433,125 @@
   ]
  },
  {
+  "name": "design_map",
+  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro o atlas (papel crema). size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título (si no, el del proyecto o la capa principal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa que se muestra completa (si no, la vista actual)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas (si no, las visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout existente que se rediseña",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas",
+    "required": false,
+    "default": "claro",
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja o formato de pantalla",
+    "required": false,
+    "default": "carta",
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal (si no, según el área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "escala, p. ej. 50000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente (si no, se deduce de las capas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inset",
+    "type": "boolean",
+    "description": "incluir el mapa de ubicación",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "boolean",
+    "description": "poner nombres si las capas no tienen etiquetas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "keep_colors",
+    "type": "boolean",
+    "description": "dejar los colores tal como están",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "create_normed_layout",
   "description": "Layout con norma cartográfica (tipo INEGI) en un paso: marco, mapa con cuadrícula UTM y coordenadas geográficas en el borde, y bloque marginal con título, mapa de ubicación, simbología, escala gráfica y numérica (redondeada, p. ej. 1:50 000), norte y créditos (proyección, datum, fuente tomada de los datos, autor y fecha). Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0.",
   "risk": "edit",

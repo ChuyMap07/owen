@@ -501,20 +501,11 @@ def register(qtools):
                Param("item_id", "string", "nombre del elemento (p. ej. 'Título')", required=False)] + pos_params,
               risk=RISK_EDIT)
     def add_layout_label(text, layout=None, font_size=16, bold=True, item_id=None, position=None, x_mm=None, y_mm=None):
-        from qgis.core import QgsTextFormat
-        from qgis.PyQt.QtGui import QFont
+        from .map_design_tools import text_format
         lay = resolve_layout(layout)
         label = QgsLayoutItemLabel(lay)
         label.setText(text)
-        font = QFont()
-        font.setBold(bool(bold))
-        font.setPointSizeF(float(font_size or 16))
-        try:
-            fmt = QgsTextFormat.fromQFont(font)
-            fmt.setSize(float(font_size or 16))
-            label.setTextFormat(fmt)
-        except AttributeError:
-            label.setFont(font)
+        label.setTextFormat(text_format(float(font_size or 16), "#1B2A30", "Bold" if bold else "Normal"))
         center = getattr(Qt, "AlignHCenter", None)
         label.setHAlign(center if center is not None else Qt.AlignmentFlag.AlignHCenter)
         label.adjustSizeToText()
@@ -560,6 +551,8 @@ def register(qtools):
             for node in QgsProject.instance().layerTreeRoot().findLayers():
                 if node.isVisible() and node.layer() is not None:
                     root.addLayer(node.layer())
+        from .map_design_tools import legend_card
+        legend_card(legend)
         lay.addLayoutItem(legend)
         _fit_legend(lay, legend)
         size = legend.sizeWithUnits()
@@ -578,14 +571,14 @@ def register(qtools):
         bar.setStyle(style or "Single Box")
         bar.setLinkedMap(_map_of(lay))
         km = normalize(units or "km").startswith("k")
-        try:
-            from qgis.core import Qgis
-            bar.setUnits(Qgis.DistanceUnit.Kilometers if km else Qgis.DistanceUnit.Meters)
-        except (ImportError, AttributeError):
-            from qgis.core import QgsUnitTypes
-            bar.setUnits(QgsUnitTypes.DistanceKilometers if km else QgsUnitTypes.DistanceMeters)
-        bar.setUnitLabel("km" if km else "m")
-        bar.applyDefaultSize()
+        from ..core import norma
+        from ..core.map_style import STYLES
+        from .map_design_tools import style_scalebar
+        style_scalebar(bar, STYLES["claro"], 1.0, km)       # applyDefaultSize cambiaba los km por metros
+        seg = norma.bar_segment(0.055 * _map_of(lay).scale(), 2)
+        bar.setNumberOfSegmentsLeft(0)
+        bar.setNumberOfSegments(2)
+        bar.setUnitsPerSegment(seg / 1000.0 if km else seg)
         lay.addLayoutItem(bar)
         size = bar.sizeWithUnits()
         _place(lay, bar, size.width(), size.height(), position, x_mm, y_mm, "abajo-derecha")
@@ -598,13 +591,12 @@ def register(qtools):
               risk=RISK_EDIT)
     def add_layout_north_arrow(layout=None, size_mm=15, position=None, x_mm=None, y_mm=None):
         lay = resolve_layout(layout)
-        pic = QgsLayoutItemPicture(lay)
-        pic.setPicturePath(":/images/north_arrows/layout_default_north_arrow.svg")
+        from .map_design_tools import north_arrow
         try:
-            pic.setLinkedMap(_map_of(lay))
+            linked = _map_of(lay)
         except ToolError:
-            pass
-        pic.setId("Norte")
+            linked = None
+        pic = north_arrow(lay, linked, "#1B2A30", "#A9B4B7")
         s = float(size_mm or 15)
         _place(lay, pic, s, s, position, x_mm, y_mm, "arriba-derecha")
         _add_item(qtools, lay, pic, "norte")
