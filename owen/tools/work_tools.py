@@ -771,7 +771,7 @@ def register(qtools):
         return {"message": msg, "layout": lay.name()}
 
     # ------------------------------------------------------------------ procesos en lote
-    VEC_EXT = (".shp", ".gpkg", ".geojson", ".json", ".kml", ".kmz", ".gml", ".tab", ".dxf", ".fgb")
+    VEC_EXT = (".shp", ".gpkg", ".geojson", ".json", ".kml", ".kmz", ".gml", ".tab", ".fgb")
     RAS_EXT = (".tif", ".tiff", ".img", ".jp2", ".asc", ".vrt", ".ecw", ".sid", ".nc", ".hgt", ".dem")
 
     @reg.tool("load_folder",
@@ -787,13 +787,17 @@ def register(qtools):
             raise ToolError("No encuentro la carpeta '%s'." % folder)
         t = normalize(str(types or "todas"))
         exts = VEC_EXT + RAS_EXT if t.startswith(("tod", "all")) else VEC_EXT if t.startswith("vec") else RAS_EXT
-        files = []
+        files, special = [], []         # special: planos CAD y geodatabases, cada uno con su lector
         for root, dirs, fns in os.walk(path):
-            dirs[:] = [d for d in dirs if not d.startswith(".")] if recursive else []
+            special += [os.path.join(root, x) for x in sorted(dirs) if x.lower().endswith(".gdb")] + \
+                [os.path.join(root, x) for x in sorted(fns) if x.lower().endswith((".dxf", ".dwg", ".dgn", ".gdb.zip"))]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not d.lower().endswith(".gdb")] if recursive else []
             for fn in sorted(fns):
                 if fn.lower().endswith(exts) and not fn.lower().endswith("_owen.vrt"):
                     files.append(os.path.join(root, fn))
-        if not files:
+        if exts == RAS_EXT:
+            special = []
+        if not files and not special:
             raise ToolError("En '%s' no hay archivos espaciales." % path)
         group = os.path.basename(os.path.normpath(path)) or path
         added, bad = [], []
@@ -816,6 +820,12 @@ def register(qtools):
                     added.append(lyr.name())
                 else:
                     bad.append(os.path.basename(fp))
+        for fp in special[:40]:
+            tool = "open_arcgis" if ".gdb" in os.path.basename(fp).lower() else "open_cad"
+            try:
+                added += qtools.registry.execute(tool, {"path": fp})["layers"]
+            except ToolError:
+                bad.append(os.path.basename(fp))
         msg = "Cargué %d capa(s) de '%s' en el grupo '%s': %s." % (
             len(added), path, group, ", ".join(added[:25]) + ("…" if len(added) > 25 else ""))
         if bad:

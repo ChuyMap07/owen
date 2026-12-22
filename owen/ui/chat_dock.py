@@ -129,7 +129,7 @@ def _dropped_files(event):
     for url in md.urls():
         if url.isLocalFile():
             path = url.toLocalFile()
-            if os.path.isfile(path):
+            if os.path.isfile(path) or path.rstrip("/").lower().endswith(".gdb"):     # una geodatabase es una carpeta
                 out.append(path)
     return out
 
@@ -709,7 +709,7 @@ class ChatDock(QDockWidget):
         self.attach_label.setText(", ".join(os.path.basename(p) for p in self.attachments))
         self.attach_label.setToolTip("\n".join(self.attachments))
         self.attach_row.show()
-        from ..core import vision
+        from ..core import arcgis, cad, vision
         images = [p for p in new if p.lower().endswith(vision.IMAGE_EXT)]
         pdfs = [p for p in new if p.lower().endswith(".pdf")]
         if images and not pdfs:
@@ -726,6 +726,20 @@ class ChatDock(QDockWidget):
                           "por ejemplo:") % name)
             self.chat.add_options([tr("Agrégalo como puntos"), tr("Agrégalo como puntos, están en UTM 14N"),
                                    tr("Agrégalo como puntos, están en grados")])
+        elif any(cad.EXT_RE.search(p) for p in new) and not pdfs:
+            name = os.path.basename(next(p for p in new if cad.EXT_RE.search(p)))
+            self._note(tr("Recibí «%s». Es un plano de CAD: separo líneas, polígonos, bloques y textos, por ejemplo:") % name)
+            self.chat.add_options([tr("Ábrelo"), tr("Ábrelo separado por capas"), tr("Ábrelo con los contornos cerrados en polígonos"),
+                                   tr("¿Qué trae?")])
+        elif any(arcgis.EXT_RE.search(p.rstrip("/\\")) for p in new) and not pdfs:
+            name = os.path.basename(next(p for p in new if arcgis.EXT_RE.search(p.rstrip("/\\"))).rstrip("/\\"))
+            self._note(tr("Recibí «%s». Es de ArcGIS: lo abro con sus grupos y su simbología, por ejemplo:") % name)
+            options = [tr("Ábrelo"), tr("¿Qué trae?")]
+            if name.lower().endswith((".lyrx", ".lpkx")):
+                options.append(tr("Aplica su estilo a la capa activa"))
+            elif name.lower().endswith((".gdb", ".gdb.zip", ".mdb")):
+                options.append(tr("Ábrelo y pásalo a GeoPackage"))
+            self.chat.add_options(options)
         elif pdfs:
             name = os.path.basename(pdfs[0])
             self._note(tr("Recibí «%s». Dime qué hago con ella, por ejemplo:") % name)

@@ -16,6 +16,7 @@ before it is applied and can be undone.
 - **Analysis and geoprocessing:** buffers, clips, intersections, dissolves, joins, field calculator, statistics,
   raster analysis (slope, contours, NDVI…), and any Processing algorithm, including those from other plugins.
 - **Data:** attribute queries, filters, selections, SQL against GeoPackage/PostGIS, virtual layers, charts.
+- **CAD and ArcGIS Pro files:** open DXF, DWG and DGN drawings split into lines, polygons, blocks and texts, and geodatabases, `.lyrx`, `.aprx` and packages with their symbology ([what it reads and what it cannot](docs/CAD_Y_ARCGIS.md), in Spanish).
 - **Layouts:** create layouts with map, title, legend, scale bar and north arrow, and export them to PDF or images.
 - **Any plugin:** Owen reads the QGIS menus and toolbars (including those of every installed plugin), opens the
   entry you ask for and fills in its window. You review it and press OK yourself.
@@ -126,6 +127,7 @@ portugués y francés: la interfaz sigue el idioma de QGIS y Owen te contesta en
   estadísticas, ráster (pendiente, curvas de nivel, NDVI…) y cualquier algoritmo de Processing, incluidos los de
   otros complementos.
 - **Datos:** consultas a la tabla, filtros, selecciones, SQL a GeoPackage y PostGIS, capas virtuales y gráficas.
+- **Archivos de CAD y ArcGIS Pro:** abre planos DXF, DWG y DGN separando líneas, polígonos, bloques y textos, y geodatabases, `.lyrx`, `.aprx` y paquetes con su simbología ([qué lee y qué no](docs/CAD_Y_ARCGIS.md)).
 - **Layouts:** crea láminas con mapa, título, leyenda, escala y norte, y las exporta a PDF o imagen.
 - **Cualquier complemento:** Owen lee los menús y botones de QGIS y de todos los complementos instalados, abre el
   que pidas y llena su ventana. Tú revisas y presionas Aceptar.

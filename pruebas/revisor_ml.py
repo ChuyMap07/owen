@@ -103,7 +103,8 @@ missing = [t for t, (why, how) in teach.TEACH.items() if "{" in why and any(
               # laboratorio (2.42.0): argumentos de sus herramientas
               "min_scale", "max_scale", "scales", "parent", "child", "parent_field", "child_field", "fields",
               "size_field", "geometry", "lat_field", "radius", "pixel_size", "weight_field", "breaks", "row_field",
-              "column_field", "stat")
+              "column_field", "stat",
+              "path")
     for k in __import__("re").findall(r"\{(\w+)\}", why + " ".join(how)))]
 check("plantillas del modo clase con campos conocidos", not missing, missing)
 

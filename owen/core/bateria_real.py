@@ -94,6 +94,8 @@ CASES = [
     ("Mundo", "es", "filtra {capa:WDPA} para el país PER", "download_biodiversity", ""),
     ("Mundo", "es", "descarga calles OSM de {capa:Cuenca}", "download_osm", ""),
     ("Mundo", "es", "descarga aves de GBIF de {capa:Cuenca}", "download_biodiversity", ""),
+    ("CAD", "es", "¿qué trae «{plano}»?", "inspect_file", "plano"),
+    ("CAD", "es", "abre «{plano}» en UTM 14N con los contornos cerrados en polígonos", "open_cad", "plano"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
     ("Estilo", "es", "aplica la combinación 120 de Wada a {capa:Contactos}", "apply_color_palette", "sgm"),
     ("Estilo", "es", "pinta la capa {capa:Curvas} de café", "set_layer_color", "inegi"),
@@ -129,11 +131,29 @@ last_report = None       # texto del último informe
 state = {"running": False, "results": [], "i": 0}
 
 
+def _sample_drawing():
+    """Un DXF mínimo (dos predios cerrados y un texto) para probar que se abre y se ordena un plano de CAD."""
+    from . import settings
+    def poly(x):
+        corners = [(x, 0), (x + 20, 0), (x + 20, 30), (x, 30)]
+        return "0\nLWPOLYLINE\n8\nPREDIOS\n90\n4\n70\n1\n" + "".join("10\n%d\n20\n%d\n" % (485000 + a, 2160000 + b) for a, b in corners)
+    path = os.path.join(settings.data_dir(), "bateria_real", "plano_prueba.dxf")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="ascii") as fh:
+            fh.write("0\nSECTION\n2\nENTITIES\n" + poly(0) + poly(20) +
+                     "0\nTEXT\n8\nTEXTOS\n10\n485005\n20\n2160010\n40\n2.5\n1\nLOTE 1\n0\nENDSEC\n0\nEOF\n")
+    except OSError:
+        return None
+    return path
+
+
 def _data(tools):
     """Qué hay descargado: la carta, estación, carta geológica y hoja más recientes."""
     from . import countries, inegi, settings, sgm, smn
     folder = settings.download_dir()
-    out = {"inegi": None, "smn": None, "smn_catalogo": False, "sgm": None, "pais": None, "marco": None, "cem": None}
+    out = {"inegi": None, "smn": None, "smn_catalogo": False, "sgm": None, "pais": None, "marco": None, "cem": None,
+           "plano": _sample_drawing()}
     if not folder or not os.path.isdir(folder):
         return out
     try:
@@ -379,6 +399,10 @@ def _cleanup(tools, created, layouts_before, snapshot):
     gone = [i for i in dict.fromkeys(created) if project.mapLayer(i) is not None]
     if gone:
         project.removeMapLayers(gone)
+    root = project.layerTreeRoot()
+    for group in root.findGroups():
+        if "groups" in snapshot and group.name() not in snapshot["groups"] and not group.findLayers():
+            root.removeChildNode(group)
     manager = project.layoutManager()
     for layout in list(manager.layouts()):
         if layout.name() not in layouts_before:
@@ -418,6 +442,7 @@ def start(iface=None, tools=None, cases=None, keep=False, on_progress=None, on_d
         snapshot = {"extent": canvas.extent(), "active": active.id() if active else None}
     except Exception:  # noqa: BLE001
         snapshot = {}
+    snapshot["groups"] = {g.name() for g in tools.project.layerTreeRoot().findGroups()}
     layouts_before = {l.name() for l in project.layoutManager().layouts()}
     try:
         from . import settings

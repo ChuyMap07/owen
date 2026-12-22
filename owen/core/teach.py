@@ -18,12 +18,28 @@ SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_value
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
         "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
-        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report"}
+        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file"}
 
 # Herramienta → (por qué, [pasos a mano]). Los pasos vacíos ([]) significan que no hay un menú de QGIS equivalente
 # (lo hace Owen por su cuenta: descargas, paletas de Wada…).
 _GEO = "Si la capa está en grados (EPSG:4326), reproyéctala antes a metros (UTM o EPSG:6372)."
 TEACH = {
+    "open_cad": (
+        "Abrí el plano «{path}» y separé líneas, polígonos, bloques y textos: un plano de CAD llega con todo revuelto en una sola "
+        "capa y así no se puede analizar ni pintar.",
+        ["Menú Proyecto › Importar/Exportar › Importar capas de DWG/DXF.",
+         "Elige el archivo y un GeoPackage de destino; pulsa Importar.",
+         "Indica el SRC del plano: un DWG o DXF casi nunca lo trae escrito.",
+         "Para los contornos cerrados: Vectorial › Herramientas de geometría › Líneas a polígonos."]),
+    "open_arcgis": (
+        "Abrí «{path}» con sus grupos y su simbología traducida a QGIS.",
+        ["Una geodatabase: menú Capa › Añadir capa › Añadir capa vectorial › Directorio › OpenFileGDB, y elige la carpeta .gdb.",
+         "Un .lyrx, .mapx o .aprx no se abre desde los menús de QGIS: agrega sus datos y rehaz los colores a mano."]),
+    "apply_arcgis_style": (
+        "Traduje la simbología de «{path}» a QGIS y la puse en «{layer}».",
+        ["QGIS no lee .lyrx: abre las propiedades de «{layer}» › Simbología y rehaz las clases con los mismos campos y colores."]),
+    "install_dwg_reader": (
+        "Instalé LibreDWG, un lector libre: QGIS y GDAL por sí solos sólo leen algunos DWG antiguos.", []),
     "buffer_layer": (
         "Hice un área de influencia (buffer) de {distance} {unit} alrededor de «{layer}»: así se ve qué queda a esa "
         "distancia, por ejemplo la zona de protección de un río o el radio de servicio de una escuela.",

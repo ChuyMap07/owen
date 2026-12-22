@@ -227,7 +227,8 @@ def fix_phrases(text):
 
 # Lo que se copia tal cual: texto entre comillas, rutas con unidad («D:/Campo», «C:\\datos») y direcciones web.
 # Antes «D:/Campo/x» se volvía «de:/Campo/x» (la «d» suelta es la abreviatura de «de») y la ruta ya no existía.
-_VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+')
+_VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+|'
+                       r'[\w\-()]+\.(?:dwg|dxf|dgn|gdb|lyrx?|mapx|aprx|[mlp]pkx?|mdb|mxd)\b')
 
 
 def fix_words(text, names=()):
