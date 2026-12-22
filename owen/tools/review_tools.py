@@ -404,6 +404,8 @@ def _check_layout(qtools, lay, layers, fix, issues, checked, undo_from):
         if R.is_placeholder(i.text()):
             issues.append(R.issue("texto", "El texto «%s» parece de relleno." % i.text().strip()[:40],
                                   "Selecciónalo y escribe el texto real (o dime «cambia el título a …»)."))
+    _check_clipped(labels, fix, issues, undo_from)
+    _check_empty_pages(lay, issues)
     if page is not None:
         pw, ph = page.pageSize().width(), page.pageSize().height()
         for i, k in items:
@@ -424,6 +426,42 @@ def _check_layout(qtools, lay, layers, fix, issues, checked, undo_from):
     for legend in [i for i, k in _layout_items(lay) if k == "legend"]:
         _check_legend_names(qtools, legend, fix, issues, undo_from)
     return has_bar or "scalebar" in [k for _i, k in _layout_items(lay)]
+
+
+def _check_clipped(labels, fix, issues, undo):
+    """Textos que no caben en su recuadro: al imprimir salen cortados."""
+    from qgis.core import QgsLayoutSize
+    for label in labels:
+        text = label.currentText().strip()
+        if not text:
+            continue
+        need, has = label.sizeForText(), label.sizeWithUnits()
+        html = getattr(label.mode(), "value", label.mode())
+        lines = max(1.0, need.width() / max(has.width(), 0.1))          # el texto que no cabe a lo ancho baja de renglón
+        height = need.height() if lines <= 1.02 else need.height() * (int(lines) + 1)
+        if int(html) == 1 or has.height() + 0.4 >= height:
+            continue
+        done = False
+        if fix and height <= 60:
+            old = label.sizeWithUnits()
+            label.attemptResize(QgsLayoutSize(has.width(), height + 0.6))
+            undo.append(lambda label=label, old=old: label.attemptResize(old))
+            done = True
+        short = text.split("\n")[0][:40]
+        issues.append(R.issue("texto", ("El texto «%s» salía recortado: agrandé su recuadro." if done else
+                                        "El texto «%s» no cabe en su recuadro y sale recortado.") % short,
+                              None if done else "Agranda el recuadro o usa una letra más chica.", fixed=done, auto=True))
+
+
+def _check_empty_pages(lay, issues):
+    """Hojas sin ningún elemento: salen en blanco en el PDF."""
+    pages = lay.pageCollection()
+    if pages.pageCount() < 2:
+        return
+    for i in range(pages.pageCount()):
+        if not any(k != "page" and item.page() == i for item, k in _layout_items(lay)):
+            issues.append(R.issue("pagina", "La página %d del layout está vacía." % (i + 1),
+                                  "Bórrala: clic derecho sobre la página › Eliminar página."))
 
 
 def _fit_page(qtools, lay, item, kind, pw, ph, undo):

@@ -1205,3 +1205,14 @@ dashboards
 infografia
 infografias
 ranking
+bitacora
+bitácora
+docx
+word
+informe
+informes
+reporte
+reportes
+rastreable
+relatorio
+rapport

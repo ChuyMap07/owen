@@ -79,15 +79,19 @@ class QgisTools:
         self.canvases = CanvasTracker(iface)
         self.project.cleared.connect(self._clear_project)
         self.registry = ToolRegistry()
+        from ..core import settings
+        from ..core.worklog import Worklog
+        self.worklog = Worklog(settings.data_dir)
+        self.registry.on_done = self._log_operation
         self._register()
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,
-                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, general_tools)
+                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, report_tools, general_tools)
         for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, analysis_tools,
                        data_tools, raster_tools, geo_tools, geoai_tools, symbol_tools, code_tool, assist_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools, topology_tools,
-                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, general_tools):
+                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, report_tools, general_tools):
             module.register(self)
 
         @self.registry.tool("describe_tools",
@@ -107,6 +111,17 @@ class QgisTools:
         self._undo.clear()
         self.result_ids.clear()
         self.result_order.clear()
+        self.worklog.forget_session()
+
+    def project_key(self):
+        from ..core.memory import project_key
+        return project_key(self.project.fileName())
+
+    def _log_operation(self, tool, args, result):
+        """Cada operación terminada queda en la bitácora del proyecto, con los nombres de las capas."""
+        from ..core.worklog import entry
+        names = {lid: layer.name() for lid, layer in self.project.mapLayers().items()}
+        self.worklog.add(entry(tool, args, result, names), self.project_key())
 
     @property
     def project(self):
