@@ -273,7 +273,12 @@ def go():
         except background.Cancelled:
             check("detener", set(os.listdir(tmp)) == have, set(os.listdir(tmp)) - have)
         background.reset_cancel()
-        check("no pisa archivos", len({f for f in os.listdir(tmp) if f.startswith("municipios") and f.endswith(".gif")}) >= 4)
+        first = run(layer="municipios")["path"]
+        with open(first, "rb") as fh:
+            before = fh.read()
+        second = run(layer="municipios")["path"]
+        with open(first, "rb") as fh:
+            check("no pisa archivos", second != first and os.path.exists(second) and fh.read() == before, (first, second))
         teach.LANG[0] = "en"
         r = run(layer="chirps")
         check("cuadros en inglés", r["labels"] == ["January 2020", "March 2020"], r["labels"])
