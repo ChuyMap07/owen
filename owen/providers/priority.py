@@ -23,6 +23,8 @@ LEVELS = {
     "general": [
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
+        ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
+                                                          "paquetes): abrir, revisar, separar por capas, poner su estilo"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
@@ -109,6 +111,7 @@ LEVELS = {
 # Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas, revisor, clase) y «fuentes».
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
+    ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
     ("resultado", "workflow_rules:translate_verify"),
@@ -134,6 +137,10 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("cad_arcgis", "inegi_cargar"): "«abre el plano curvas de nivel.dwg»: el archivo que nombra, no las curvas de una carta",
+    ("cad_arcgis", "especiales"): "«abre el plano curvas de nivel.dwg»: tampoco pide crear curvas",
+    ("cad_arcgis", "curso"): "«carga …/ríos.dxf»: open_cad ordena el plano; el curso sólo lo agrega",
+    ("cad_arcgis", "sgm"): "«open geologia G14-C67.gdb»: el archivo, no la carta descargada",
     ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
     ("paletas", "diseno"): "«haz un mapa bonito con la combinación 120 de Wada»: las paletas arman el mismo mapa y le ponen los colores",
     ("paletas", "especiales"): "«haz un mapa bonito con la combinación 120 de Wada»: el mapa completo, no el estilo de una capa",

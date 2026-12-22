@@ -2409,6 +2409,162 @@
   ]
  },
  {
+  "name": "compare_versions",
+  "description": "Cuenta altas, bajas y cambios por clave en dos versiones locales. Compara un atributo y, en capas espaciales, la geometría exacta.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa o tabla anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa o tabla nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "campo de clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "otro campo común a comparar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "map_version_changes",
+  "description": "Crea una capa temporal de cambios por clave con los valores anterior y nuevo. Usa la posición nueva salvo en las bajas. Admite tablas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa o tabla anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa o tabla nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "campo de clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "otro campo común a comparar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "measure_point_shifts",
+  "description": "Cuenta desplazamientos XY que superan el umbral en metros por clave en dos inventarios de puntos. Sólo lectura.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa puntual anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa puntual nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_m",
+    "type": "number",
+    "description": "umbral en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "map_point_shifts",
+  "description": "Crea líneas temporales de desplazamiento entre posiciones anterior y nueva por clave, si superan el umbral en metros.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa puntual anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa puntual nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_m",
+    "type": "number",
+    "description": "umbral en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "count_features",
   "description": "Cuenta las entidades de una capa, opcionalmente sólo las que cumplen un filtro (field+values o expression). Úsala para «¿cuántos/cuántas…?».",
   "risk": "read",
@@ -4869,6 +5025,60 @@
     "type": "string",
     "description": "columna con valores únicos (id)",
     "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_plugins",
+  "description": "Explora complementos instalados de QGIS y sus acciones y algoritmos disponibles. Filtra por tema o por complemento antes de proponer una acción.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "nombre o clave exactos",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "query",
+    "type": "string",
+    "description": "palabras para filtrar",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "description": "sólo activos o sólo inactivos",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_plugin_tool",
+  "description": "Abre el formulario de Processing o activa una acción de un complemento. Una acción de menú puede tener efectos inmediatos. Usa list_plugins para obtener la opción exacta.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "clave del complemento",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "option",
+    "type": "string",
+    "description": "ID de Processing o ruta de menú exacta",
+    "required": true,
     "default": null,
     "enum": null
    }
@@ -8038,6 +8248,66 @@
   ]
  },
  {
+  "name": "search_zone",
+  "description": "Busca en una sola fuente por vista, capa o rectángulo. Envía los límites WGS84, recorta localmente y guarda GeoJSON. EONET son eventos, METAR observaciones recientes.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "servicio",
+    "required": true,
+    "default": null,
+    "enum": [
+     "eonet",
+     "metar",
+     "gbif",
+     "osm"
+    ]
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "canvas para la vista o ID de capa de polígonos (prioriza la selección)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bbox",
+    "type": "array",
+    "description": "en lugar de area, [oeste,sur,este,norte] WGS84",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "EONET wildfires, severeStorms, volcanoes, floods, seaLakeIce, dustHaze, GBIF taxón u OSM un tema",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "days",
+    "type": "integer",
+    "description": "sólo EONET, 1 a 90",
+    "required": false,
+    "default": 30,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "abrir en el mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_osm",
   "description": "Descarga calles, ríos, edificios, hospitales o escuelas de OpenStreetMap.",
   "risk": "read",
@@ -9982,6 +10252,147 @@
     "enum": null
    }
   ]
+ },
+ {
+  "name": "open_arcgis",
+  "description": "Abre archivos de ArcGIS: geodatabase (.gdb, .mdb), capa (.lyrx), mapa (.mapx), proyecto (.aprx) o paquete (.mpkx, .lpkx, .ppkx), con sus grupos y simbología. Dice qué datos faltan y qué no se puede leer.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo o de la carpeta .gdb",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas o tablas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "sólo este mapa del proyecto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "as_gpkg",
+    "type": "boolean",
+    "description": "copiar la geodatabase a GeoPackage para poder editarla",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "apply_arcgis_style",
+  "description": "Pone en una capa del proyecto la simbología y las etiquetas de un archivo .lyrx (o .mapx, .aprx, .lpkx) de ArcGIS Pro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa del proyecto",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo .lyrx",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source_layer",
+    "type": "string",
+    "description": "cuál capa del archivo, si trae varias",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "inspect_file",
+  "description": "Dice qué trae un archivo de CAD (DWG, DXF, DGN) o de ArcGIS (.gdb, .lyrx, .aprx, .mapx, .mpkx, .lpkx) sin cargarlo: versión, capas, objetos, coordenadas, mapas y archivos que faltan.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_cad",
+  "description": "Abre un plano de CAD (DWG de cualquier versión, DXF, DGN) y lo ordena: líneas, polígonos, puntos, bloques y textos en capas aparte, con los colores del plano, los textos rotados y la elevación en un campo. Lo guarda en GeoPackage. También ordena un plano que ya está en el proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo, o la capa del proyecto que viene de un plano",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas del plano",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "split",
+    "type": "string",
+    "description": "tipo (una capa por geometría) | capas (una por cada capa del plano)",
+    "required": false,
+    "default": "tipo",
+    "enum": [
+     "tipo",
+     "capas"
+    ]
+   },
+   {
+    "name": "closed_to_polygons",
+    "type": "boolean",
+    "description": "convertir los contornos cerrados en polígonos (predios, manzanas)",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "sistema de coordenadas del plano, p. ej. EPSG:32614",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "install_dwg_reader",
+  "description": "Descarga e instala LibreDWG, el lector libre para abrir DWG de AutoCAD 2004 a 2018 (una sola vez, sólo Windows).",
+  "risk": "edit",
+  "params": []
  },
  {
   "name": "download_data",

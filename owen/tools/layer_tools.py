@@ -122,7 +122,13 @@ def register(qtools):
               risk=RISK_EDIT)
     def add_layer_from_file(path, name=None):
         path = os.path.expanduser(path)
-        if not os.path.exists(path.split("|")[0]):
+        plain = path.split("|")[0]
+        if "|" not in path and plain.lower().endswith((".dwg", ".dxf", ".dgn")):
+            return qtools.registry.execute("open_cad", {"path": path})
+        from .arcgis_tools import is_arcgis
+        if "|" not in path and is_arcgis(plain):
+            return qtools.registry.execute("open_arcgis", {"path": path})
+        if not os.path.exists(plain):
             raise ToolError("No existe el archivo '%s'." % path)
         name = name or os.path.splitext(os.path.basename(path))[0]
         lyr = QgsVectorLayer(path, name, "ogr")

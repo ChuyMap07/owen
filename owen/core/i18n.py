@@ -125,8 +125,9 @@ def _pattern(template, greedy=False):
     grp = "(.+)" if greedy else "(.+?)"
     # un %s pegado a una palabra («de altura%s») es un añadido opcional: puede venir vacío
     opt = "(.*)" if greedy else "(.*?)"
-    rx = "".join(re.escape(p.replace(_PCT, "%")) + ((opt if p[-1:].isalpha() else grp) if i < len(parts) - 1 else "")
-                 for i, p in enumerate(parts))
+    kinds = [k[-1] for k in _PH.findall(template)]       # un %d sólo es un número («%d textos» no atrapa «3 líneas, 3 textos»)
+    rx = "".join(re.escape(p.replace(_PCT, "%")) + (
+        ("(-?\\d+)" if kinds[i] == "d" else opt if p[-1:].isalpha() else grp) if i < len(parts) - 1 else "") for i, p in enumerate(parts))
     return re.compile("^" + rx + "$", re.S)
 
 
@@ -172,8 +173,21 @@ def _fill(template, values, code=None, depth=0):
                 if any(p is not None for p in parts):
                     done[0] += 1
                     return "; ".join(p if p is not None else v for p, v in zip(parts, value.split("; ")))
+            counted = _counts(value, code, depth + 1)
+            if counted is not None:
+                done[0] += 1
+                return counted
         return value
     return _PH.sub(put, template).replace(_PCT, "%"), done[0]
+
+
+def _counts(value, code, depth=0):
+    """Conteos seguidos («10 líneas, 3 bloques, 7 textos»): se traduce cada uno; None si no empieza con uno conocido."""
+    if depth >= 3 or not re.match(r"\d+ ", value):
+        return None
+    parts = value.split(", ")
+    done = [_one(p, code, depth) for p in parts]
+    return None if done[0] is None else ", ".join(d if d is not None else p for d, p in zip(done, parts))
 
 
 def _one(text, code, depth=0):
@@ -212,7 +226,12 @@ def translate_text(text, code=None):
         return "\n".join(translate_text(line, code) for line in text.split("\n"))
     m = _BULLET.match(text)     # «- », «  - », «1. »: se traduce lo de adentro y se conserva la viñeta
     if m and m.group(1) and m.group(2):
-        return m.group(1) + translate_text(m.group(2), code)
+        out = translate_text(m.group(2), code)
+        item = re.match(r"(.+?): (.+)$", m.group(2)) if out == m.group(2) else None
+        if item:                # «- PREDIOS: 4 líneas», «- Ríos: servicio web»: el nombre se queda, lo demás se traduce
+            tail = _one(item.group(2), code) or _counts(item.group(2), code)
+            out = "%s: %s" % (item.group(1), tail) if tail else out
+        return m.group(1) + out
     parts = _SENT.split(text)
     if len(parts) > 1:      # si cada oración tiene su plantilla, mejor por oraciones (una plantilla con '%s' al
         each = [_one(p.strip(), code) for p in parts]          # final se tragaría las oraciones siguientes)
