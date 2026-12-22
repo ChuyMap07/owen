@@ -5,7 +5,7 @@ En el teléfono ves el mismo chat de QGIS, el mapa y los layouts. Lo que escribe
 ## Conectarlo (una sola vez)
 
 1. Conecta el teléfono y la computadora a la **misma red Wi-Fi**. En campo, conecta la laptop a la zona Wi-Fi del teléfono.
-2. En QGIS abre Owen y pulsa **Agente de proyecto → Conectar QField**. Si Windows pregunta si QGIS puede usar la red, permítelo en **redes privadas**.
+2. En QGIS abre Owen y pulsa **Conexiones** (el icono de enchufe) **→ Conectar QField**. Si Windows pregunta si QGIS puede usar la red, permítelo en **redes privadas**.
 3. En QField abre **Configuración → Complementos → Instalar complemento desde URL** y toca el **icono de código QR** de ese cuadro.
 4. Escanea el código que muestra QGIS y permite el complemento Owen.
 5. En las dos pantallas sale el mismo número. Pulsa **Autorizar** en QGIS.

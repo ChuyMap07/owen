@@ -2,9 +2,9 @@
 opciones y botones de sugerencia. Todas toman los colores de ui/theme.py."""
 
 from qgis.PyQt.QtCore import QRect, QRectF, QSize, Qt
-from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
-from qgis.PyQt.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStyle,
-                                 QStyledItemDelegate, QVBoxLayout, QWidget)
+from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen
+from qgis.PyQt.QtWidgets import (QAbstractSpinBox, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+                                 QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from . import theme
 
@@ -101,6 +101,53 @@ def style_nav(nav, t, height=38):
     nav.setMouseTracking(True)
     nav.setItemDelegate(NavDelegate(t, height, nav))
     return nav
+
+
+class DialogHead(QWidget):
+    """Encabezado de una ventana: icono sobre un cuadro suave, título y una línea que dice para qué sirve."""
+
+    def __init__(self, t, icon, title, hint="", parent=None):
+        super().__init__(parent)
+        self.setSizePolicy(_POLICY.Preferred, _POLICY.Fixed)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 4)
+        row.setSpacing(12)
+        tile = QLabel()
+        tile.setFixedSize(42, 42)
+        tile.setAlignment(_ALIGN.AlignCenter)
+        if callable(icon):              # un creador de ui/icons.py; si no, un QIcon ya hecho
+            tile.setStyleSheet("background: %s; border-radius: 10px;" % t["accent_soft"])
+            tile.setPixmap(icon(t["accent_text"], 22).pixmap(22, 22))
+        else:
+            tile.setPixmap(icon.pixmap(42, 42))
+        row.addWidget(tile, 0, _ALIGN.AlignTop)
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        self.title, self.hint = QLabel(title), QLabel(hint)
+        self.title.setStyleSheet("font-size: 18px; font-weight: 600;")
+        self.hint.setStyleSheet(theme.muted(t, 12))
+        self.hint.setVisible(bool(hint))
+        words.addStretch(1)
+        for label in (self.title, self.hint):
+            label.setTextFormat(getattr(Qt, "TextFormat", Qt).PlainText)
+            label.setWordWrap(True)
+            words.addWidget(label)
+        words.addStretch(1)
+        row.addLayout(words, 1)
+
+
+def finish(dialog, t, buttons=()):
+    """Detalles que la hoja de estilos no alcanza: margen de los campos numéricos e iconos de los botones."""
+    for spin in dialog.findChildren(QAbstractSpinBox):
+        spin.lineEdit().setTextMargins(8, 0, 0, 0)
+    for button, maker in buttons:
+        if button.property("class") == "primary":
+            icon = maker(t["on_accent"], 15)
+            icon.addPixmap(maker(t["text_muted"], 15).pixmap(15, 15), getattr(QIcon, "Mode", QIcon).Disabled)
+            button.setIcon(icon)
+            button.setIconSize(QSize(15, 15))
+        else:
+            theme.outline(button, maker, t)
 
 
 class Switch(QCheckBox):

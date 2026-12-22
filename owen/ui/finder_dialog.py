@@ -9,7 +9,8 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFormLay
 from ..core import services, world_catalog as catalog, world_data as data
 from ..core.friendly import message as friendly
 from ..core.i18n import tr, translate_text
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 from .data_hub import _row, _text
 
 _VIEW = getattr(QAbstractItemView, "EditTrigger", QAbstractItemView)
@@ -41,9 +42,8 @@ class FinderDialog(QDialog):
         box = QVBoxLayout(self)
         box.setContentsMargins(20, 18, 20, 18)
         box.setSpacing(10)
-        title = _text("Buscador mundial")
-        title.setStyleSheet("font-size: 20px; font-weight: bold;")
-        box.addWidget(title)
+        box.addWidget(DialogHead(colors, icons.globe_icon, tr("Buscador mundial"),
+                                 tr("Busca datos de cualquier país o conecta un servicio de mapas.")))
         tabs = QTabWidget()
         tabs.setObjectName("owenSegmented")
         tabs.tabBar().setDrawBase(False)
@@ -59,6 +59,8 @@ class FinderDialog(QDialog):
         foot = _row(self.status, self.stop)
         foot.setStretch(0, 1)
         box.addLayout(foot)
+        finish(self, colors, ((self.find, icons.search_icon), (self.get, icons.download_icon),
+                              (self.page, icons.globe_icon), (self.stop, icons.stop_icon)))
         self.search()
 
     # ------------------------------------------------------------ buscar

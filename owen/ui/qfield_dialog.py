@@ -5,12 +5,13 @@ import queue
 
 from qgis.PyQt.QtCore import QObject, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPixmap
-from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
+from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
                                  QVBoxLayout, QWidget)
 
 from ..core import i18n, phone_link, qfield_link, qr, settings
 from ..core.i18n import tr
-from . import theme
+from . import data_icons, icons, theme
+from .widgets import DialogHead, OptionCard
 from .data_hub import _row, _text
 
 PACKAGE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "qfield")
@@ -299,10 +300,8 @@ class QFieldDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(19, 16, 19, 18)
         v.setSpacing(10)
-        heading = _text("Owen dentro de QField")
-        heading.setStyleSheet("font-size: 19px; font-weight: bold")
-        v.addWidget(heading)
-        v.addWidget(_text("El mismo chat de aquí, el mapa y los layouts, en tu teléfono."))
+        v.addWidget(DialogHead(t, data_icons.icon("qfield"), tr("Owen dentro de QField"),
+                               tr("El mismo chat de aquí, el mapa y los layouts, en tu teléfono.")))
         # --- petición de permiso
         self.ask = QFrame()
         self.ask.setObjectName("ask")
@@ -340,7 +339,9 @@ class QFieldDialog(QDialog):
         line.addWidget(QLabel(tr("Red")))
         line.addWidget(self.network, 1)
         form.addWidget(self.pick)
-        form.addWidget(_text(HELP))
+        tip = _text(HELP)
+        tip.setStyleSheet(theme.muted(t, 11))
+        form.addWidget(tip)
         v.addWidget(self.pairing)
         self.status = _text("")
         v.addWidget(self.status)
@@ -349,15 +350,17 @@ class QFieldDialog(QDialog):
         v.addLayout(self.phones)
         self.add = QPushButton(tr("Conectar otro teléfono"))
         self.add.clicked.connect(self.new_code)
-        v.addLayout(_row(self.add))
+        theme.outline(self.add, icons.phone_icon, t)
+        v.addWidget(self.add)
         options = self.bridge.phones.options
-        self.edits = QCheckBox(tr("Aceptar cambios desde el teléfono"))
+        card = OptionCard(t)
+        self.edits = card.switch(tr("Aceptar cambios desde el teléfono"), "")
         self.edits.setChecked(options.get("edits", True))
-        self.keep = QCheckBox(tr("No suspender esta computadora mientras QGIS esté abierto"))
+        self.keep = card.switch(tr("No suspender esta computadora mientras QGIS esté abierto"), "")
         self.keep.setChecked(options.get("awake", False))
         for w in (self.edits, self.keep):
             w.toggled.connect(self.save_options)
-            v.addWidget(w)
+        v.addWidget(card)
         v.addStretch(1)
         self.timer = QTimer(self)
         self.timer.setInterval(500)
@@ -486,11 +489,17 @@ class QFieldDialog(QDialog):
                 w.hide()
                 w.deleteLater()
             for kid, name, since, online in rows:
-                line = QWidget()
+                t = theme.tokens()
+                line = QFrame()
+                line.setProperty("class", "card")
                 h = QHBoxLayout(line)
-                h.setContentsMargins(0, 0, 0, 0)
-                h.addWidget(_text("%s %s · %s" % ("🟢" if online else "⚪", name, tr("conectado") if online else since)), 1)
-                b = QPushButton(tr("Quitar"))
+                h.setContentsMargins(12, 8, 8, 8)
+                h.setSpacing(10)
+                picture = QLabel()
+                picture.setPixmap(icons.phone_icon(t["accent_text" if online else "text_muted"], 20).pixmap(20, 20))
+                h.addWidget(picture)
+                h.addWidget(_text("%s · %s" % (name, tr("conectado") if online else since)), 1)
+                b = theme.outline(QPushButton(tr("Quitar")), icons.trash_icon, t)
                 b.clicked.connect(lambda _=False, k=kid: self.forget(k))
                 h.addWidget(b)
                 self.phones.addWidget(line)
