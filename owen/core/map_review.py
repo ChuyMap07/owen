@@ -14,6 +14,7 @@ nombres y textos; la parte de QGIS está en tools/review_tools.py. Todo en espa�
 mostrarlos (scripts/tr_curso_24.py).
 """
 
+import json
 import math
 import re
 
@@ -260,6 +261,18 @@ def title_for(layout_name, layer_names, lang=None):
 
 
 # ------------------------------------------------------------------------------------------------------ fuentes
+def _quake_source(src):
+    """Quién localizó esos sismos: lo que quedó anotado en el .json de la descarga; si falta, el SSN."""
+    path = re.sub(r"\.gpkg.*$", ".json", src, flags=re.I | re.S)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            noted = json.load(fh).get("fuente")
+    except (OSError, ValueError, AttributeError):
+        noted = None
+    noted = re.sub(r"\s*\([^()]*(?:\.csv|https?:)[^()]*\)", "", str(noted or ""))      # sin nombres de archivo ni páginas
+    return noted or "Servicio Sismológico Nacional (SSN, UNAM)"
+
+
 def guess_sources(layers, download_dir=None):
     """Créditos para el bloque de fuente según de dónde vienen las capas del mapa.
 
@@ -292,6 +305,9 @@ def guess_sources(layers, download_dir=None):
             if m and m.group(1).upper() not in sgm_codes:
                 sgm_codes.append(m.group(1).upper())
             continue           # índice u otros archivos del SGM: la fuente la dan las cartas
+        if "/ssn_sismos/" in low:
+            add(_quake_source(src))
+            continue
         if "/smn_estaciones/" in low:
             add("Servicio Meteorológico Nacional (SMN-CONAGUA)")
             continue
