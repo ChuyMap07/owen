@@ -3,7 +3,7 @@
 import math
 
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt
-from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
 
 def _canvas(size, scale):
@@ -648,7 +648,7 @@ def search_icon(color, size=20, hover=None):
 def arrow_up_right_icon(color, size=20, hover=None):
     def draw(p):
         p.drawLine(QPointF(6, 18), QPointF(18, 6))
-        p.drawPolyline([QPointF(8.5, 6), QPointF(18, 6), QPointF(18, 15.5)])
+        p.drawPolyline(QPolygonF([QPointF(8.5, 6), QPointF(18, 6), QPointF(18, 15.5)]))
     return _icon(draw, color, size, hover)
 
 
@@ -656,7 +656,7 @@ def trash_icon(color, size=20, hover=None):
     def draw(p):
         p.drawLine(QPointF(4, 6.5), QPointF(20, 6.5))
         p.drawLine(QPointF(9.5, 3.5), QPointF(14.5, 3.5))
-        p.drawPolyline([QPointF(6, 6.5), QPointF(7, 20.5), QPointF(17, 20.5), QPointF(18, 6.5)])
+        p.drawPolyline(QPolygonF([QPointF(6, 6.5), QPointF(7, 20.5), QPointF(17, 20.5), QPointF(18, 6.5)]))
         p.drawLine(QPointF(10.3, 10.5), QPointF(10.3, 16.5))
         p.drawLine(QPointF(13.7, 10.5), QPointF(13.7, 16.5))
     return _icon(draw, color, size, hover)
