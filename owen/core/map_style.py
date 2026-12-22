@@ -1,7 +1,9 @@
 """Estilos de los mapas para imprimir y compartir (2.48.0): colores, letras, medidas y nombres. Puro, sin QGIS.
 
-`tools/map_design_tools.py` usa esto para armar el layout. Tres estilos: «claro» (el de siempre: blanco y con aire),
-«oscuro» (pantallas y presentaciones) y «atlas» (papel crema, títulos con serifa y doble marco). Las capas que todavía
+`tools/map_design_tools.py` usa esto para armar el layout. Estilos: «claro» (el de siempre: blanco y con aire), «oscuro»
+(pantallas y presentaciones) y «atlas» (papel crema, títulos con serifa, doble marco y líneas de agua). Desde 2.49.0,
+con ideas de la cartografía de John Nelson hechas con código propio: «pastel» (mapas estadísticos), «brillo» (líneas y
+puntos que resplandecen), «recorte» (papel recortado con sombra), «académico» (contornos finos y coordenadas) y «suizo» (relieve con luz cálida y bruma). Las capas que todavía
 tienen el color al azar de QGIS reciben uno que combina según lo que son (`role_of`); las demás conservan el suyo.
 """
 
@@ -22,7 +24,7 @@ STYLES = {
         "halo": "#FFFFFF", "north": ("#1B2A30", "#A9B4B7"), "title": "sans",
         "fills": ("#E3D9C2", "#BFD3C1", "#E7C7B0", "#C5CDE0", "#DDC6D6", "#CFD8A8"),
         "relief": ("#6FA287", "#B5CC9B", "#EBE3B5", "#D9B27C", "#B0825F", "#F3EEE8"),
-        "point": "#C8452F", "line": "#7A6A8A",
+        "point": "#C8452F", "line": "#7A6A8A", "coast": "suave",
     },
     "oscuro": {
         "page": "#14191C", "ink": "#F1F5F4", "muted": "#96A4A8", "rule": "#2F3A3F", "accent": "#34D399",
@@ -38,11 +40,60 @@ STYLES = {
         "halo": "#FBF6E9", "north": ("#3A2F25", "#C4B697"), "title": "serif",
         "fills": ("#E8D3A2", "#C9D2A5", "#E5BFA0", "#C3CFCB", "#DDBDB4", "#D6C58A"),
         "relief": ("#8FAE8B", "#C6CE9C", "#EEDFAE", "#DDB57F", "#B98962", "#F8F1E4"),
-        "point": "#A5432D", "line": "#7A5C46",
+        "point": "#A5432D", "line": "#7A5C46", "coast": "lineas",
+    },
+    "pastel": {
+        "page": "#FFFFFF", "ink": "#2F3550", "muted": "#6A7089", "rule": "#DEE1EB", "accent": "#8877C0",
+        "map": "#F6F7FB", "water": "#EAF1F9", "land": "#F6F4EE", "land_line": "#D9D6CC", "border": "#FFFFFF",
+        "halo": "#FFFFFF", "north": ("#2F3550", "#B9BDD0"), "title": "sans",
+        "fills": ("#A9CBE8", "#FBE59A", "#B5DDB0", "#CDB8E4", "#F7C6B0", "#A3DAD4"),
+        "relief": ("#A8D5BA", "#D6E8B5", "#FAF0BC", "#E3CDE3", "#B7A6D8", "#F4F1FA"),
+        "point": "#7C67BC", "line": "#6E9CCF", "like": "claro", "recolor": True, "coast": "suave", "ranking": True,
+    },
+    "brillo": {
+        "page": "#0B0F1A", "ink": "#EEF3FF", "muted": "#8590AD", "rule": "#232B40", "accent": "#5EEAD4",
+        "map": "#0E1322", "water": "#090D17", "land": "#131A2B", "land_line": "#2B3754", "border": "#0E1322",
+        "halo": "#0B0F1A", "north": ("#EEF3FF", "#4A5676"), "title": "sans",
+        "fills": ("#16233A", "#1A2A3A", "#221F3C", "#142B33", "#2A2036", "#1C2B2A"),
+        "relief": ("#0C1B2E", "#143A52", "#1E6470", "#4FA08B", "#C9D98A", "#FFFBE0"),
+        "ramp": ("#17213B", "#24457A", "#2A7FA8", "#45C4B0", "#EAF7A1"),
+        "point": "#FFD166", "line": "#5EEAD4", "like": "oscuro", "recolor": True, "effect": "glow",
+        "edge": "#6C8CFF",
+    },
+    "recorte": {
+        "page": "#F4EFE6", "ink": "#33302B", "muted": "#6A645B", "rule": "#DAD1C2", "accent": "#C65D42",
+        "map": "#DCE9EA", "water": "#C6DEE2", "land": "#FBF7EE", "land_line": "#E2D9C8", "border": "#FFFFFF",
+        "halo": "#FFFDF8", "north": ("#33302B", "#BEB3A2"), "title": "sans",
+        "fills": ("#F2CC8F", "#A7C9A4", "#EBA58C", "#A9BFD6", "#D3B5CF", "#D9CF9B"),
+        "relief": ("#8DB99B", "#C3D3A0", "#F2E3B3", "#E5B98A", "#C98D6B", "#FBF7EE"),
+        "point": "#D1495B", "line": "#4F8A8B", "like": "claro", "effect": "paper",
+    },
+    "academico": {
+        "page": "#FFFFFF", "ink": "#1D1D22", "muted": "#5C5C66", "rule": "#C9C9D2", "accent": "#4B4B7A",
+        "map": "#FFFFFF", "water": "#FFFFFF", "land": "#E8E7EC", "land_line": "#A3A1AE", "border": "#3A3A44",
+        "halo": "#FFFFFF", "north": ("#1D1D22", "#B4B2C2"), "title": "serif",
+        "fills": ("#96CDE6", "#F6DF7C", "#9AD3AC", "#CFC6E6", "#F6CDB4", "#FBF6CE"),
+        "relief": ("#A8D5BA", "#D6E8B5", "#FAF0BC", "#EBCB9A", "#CFA07C", "#F6F1EC"),
+        "point": "#B23A48", "line": "#3F6FA3", "like": "claro", "recolor": True, "grid": True,
+    },
+    "suizo": {
+        "page": "#FCFBF7", "ink": "#2B3440", "muted": "#626B78", "rule": "#D9DAD3", "accent": "#C96F4A",
+        "map": "#EEF1EE", "water": "#C9DDE8", "land": "#EEF0E6", "land_line": "#C3C8BC", "border": "#FBFAF4",
+        "halo": "#FCFBF7", "north": ("#2B3440", "#AEB6BE"), "title": "serif",
+        "fills": ("#DDE3C4", "#C6D8CC", "#EBD6BC", "#CBD5E3", "#DCCBDA", "#E6DFB4"),
+        "relief": ("#A9C6B8", "#C7D6B0", "#E9E4B8", "#F2D3A4", "#E8B48E", "#FBF3EA"),
+        "point": "#B4472E", "line": "#5E7487", "like": "claro", "effect": "swiss", "coast": "suave",
     },
 }
 
 _STYLE_WORDS = (
+    ("brillo", r"brillo\w*|brillantes?|luminos\w*|luciernagas?|neon|firefly|glow\w*|resplandec\w*|lumineu\w*|vagalumes?"),
+    ("recorte", r"recort(?:e|es|ado|ada) de papel|papel recortado|recorte|collage|paper ?cut\w*|cut ?out|papercut|"
+                r"papier (?:decoupe|coupe)|recortado"),
+    ("suizo", r"suiz[oa]|imhof|swiss|suic[oa]|suisse|alpin[oa]"),
+    ("academico", r"academic[oa]s?|tesis|cientific[oa]s?|escolar(?:es)?|academique|thesis|scientific|scholarly|"
+                  r"con coordenadas"),
+    ("pastel", r"pastel(?:es)?|estadistic[oa]|statistical|statistique|estatistic[oa]"),
     ("oscuro", r"oscur\w*|negr[oa]|noche|nocturn\w*|dark|black|night|escur\w*|pret[oa]|sombre|noir\w*"),
     ("atlas", r"atlas|clasic\w*|antigu\w*|vintage|crema|papel|libro|classic\w*|old|cream|antig\w*|ancien\w*|classique"),
     ("claro", r"clar[oa]|blanc[oa]|modern\w*|limpi[oa]|minimalist\w*|sencill\w*|light|white|clean|brancos?|limp[oa]|"
@@ -98,6 +149,9 @@ ROLE_COLOR = {      # papel de la capa → (claro, oscuro, atlas)
     "limit": ("#6B7A80", "#8A999E", "#6B5B47"), "quake": ("#C8452F", "#FB7185", "#A5432D"),
 }
 
+GLOW_COLOR = {"contour": "#7A6BD8", "river": "#4CC9F0", "water": "#12314A", "road": "#FF9F5A", "green": "#17423A",
+              "limit": "#8AA0D8", "quake": "#FF5D8F"}
+
 
 def role_of(name):
     """Papel de la capa según su nombre: «Ríos de Colima» → river; None si no se reconoce."""
@@ -109,7 +163,10 @@ def role_of(name):
 
 
 def role_color(role, style):
-    return ROLE_COLOR[role][("claro", "oscuro", "atlas").index(style)] if role in ROLE_COLOR else None
+    like = STYLES[style].get("like", style)
+    if style == "brillo" and role in GLOW_COLOR:
+        return GLOW_COLOR[role]
+    return ROLE_COLOR[role][("claro", "oscuro", "atlas").index(like)] if role in ROLE_COLOR else None
 
 
 def is_elevation(name):
@@ -127,6 +184,11 @@ def _num(value, lang, decimals):
     if lang == "en":
         return s
     return s.replace(",", "\u202f") if lang in (None, "es") else s.replace(",", "\u202f").replace(".", ",")
+
+
+def number(value, lang=None, decimals=0):
+    """Número con miles separados según el idioma."""
+    return _num(value, lang, decimals)
 
 
 def range_label(low, high, lang=None, unit=""):

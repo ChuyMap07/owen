@@ -35,7 +35,7 @@ for key, st in S.STYLES.items():
     check(key + ": texto secundario legible", contrast(st["muted"], st["page"]) >= 4.5)
     check(key + ": acento legible", contrast(st["accent"], st["page"]) >= 3)
     check(key + ": nombres sobre los rellenos", min(contrast(st["ink"], c) for c in st["fills"]) >= 4.5)
-    check(key + ": mismas claves", set(st), set(S.STYLES["claro"]))
+    check(key + ": claves completas", set(S.STYLES["claro"]) - {"coast"} - set(st), set())
 # cada bloque cabe en la hoja y no se encima, en papel y en pantalla
 PAGES = [(279.4, 215.9, False), (215.9, 279.4, False), (420, 297, False), (841, 1189, False), (148, 210, False)] + \
     [(w, h, True) for w, h in S.SCREENS.values()]

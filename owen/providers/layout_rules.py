@@ -170,8 +170,14 @@ _SCREEN = (r"(?:para|en|for|on|pour|em|tamano|formato|format|size)\s+(?:mis?\s+|
            r"redes(?: sociales| sociais)?|social media|reseaux(?: sociaux)?|cuadrad[oa]|square|carre|quadrado|"
            r"presentacion(?:es)?|presentation|apresentacao|diapositivas?|slides?|16[:x]9)")
 _STYLE = (r"(?:estilo|modo|tema|fondo|style|mode|theme|tipo)\s+(?:de\s+)?(?P<s>oscuro|negro|nocturno|atlas|antiguo|clasico|"
+          r"brillante|brillo|luciernaga|neon|firefly|glow|pastel|academico|cientifico|tesis|suizo|suizo de relieve|imhof|swiss|"
+          r"recorte(?: de papel)?|recortado|paper ?cut|academic|scientific|statistical|estadistico|brilhante|suico|suisse|academique|"
           r"vintage|claro|blanco|minimalista|moderno|dark|night|light|classic|old|minimal|escuro|antigo|classico|sombre|"
-          r"ancien|classique|clair)|(?P<s2>dark|light)[ -](?:style|mode|theme)|(?:en|in|em)\s+(?P<s3>oscuro|dark)\b")
+          r"ancien|classique|clair)|(?P<s2>dark|light)[ -](?:style|mode|theme)|"
+          r"(?P<s4>glowing|firefly|paper ?cut|pastel|swiss|academic|brillante|pastel|academico|suizo)[ -](?:style|map)|"
+          r"(?:mapa|carte|layout)\s+(?:en\s+)?(?P<s5>suizo|suisse|academico|academique|brillante|pastel|neon)\b|"
+          r"(?:con|en|with|in|com|em|avec)\s+(?:colores\s+|cores\s+|couleurs\s+|soft\s+)?(?P<s6>pastel(?:es)?|recorte de papel|"
+          r"efecto (?:de )?(?:brillo|neon|recorte|papel recortado))\b|(?:en|in|em)\s+(?P<s3>oscuro|dark)\b")
 _NOT_DESIGN = re.compile(
     r"\b(?:mapas? base|basemaps?|base ?maps?|fond de carte|mapa de calor|heat ?map|interfaz|complemento|plugin|qgis|"
     r"chat|descarg\w*|download\w*|baix\w*|telecharg\w*|revis\w*|corrig\w*|corrij\w*|exporta\w*|que es|what is|"
@@ -212,7 +218,7 @@ def design_intent(text, n, context=None):
         args["title"] = title or _design_title(text, n)
     if style:
         from ..core.map_style import parse_style
-        args["style"] = parse_style(style.group("s") or style.group("s2") or style.group("s3"))
+        args["style"] = parse_style(next(g for g in style.groups() if g))
     if screen:
         from ..core.map_style import parse_screen
         args["size"] = parse_screen(screen.group("w"))[0]

@@ -183,6 +183,8 @@ def register(qtools):
     map_pair.register(qtools)
     from . import map_design_tools
     map_design_tools.register(qtools)
+    from . import layout_edit_tools
+    layout_edit_tools.register(qtools)
     reg = qtools.registry
     sizes = ", ".join(PAPER_SIZES)
 

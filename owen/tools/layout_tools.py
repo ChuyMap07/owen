@@ -66,6 +66,17 @@ def set_preferred(layout):
     _PREFERRED[0] = layout
 
 
+def _open_layout():
+    """Layout del único diseñador abierto (o del que está al frente)."""
+    try:
+        from qgis.utils import iface
+        windows = [d for d in iface.openLayoutDesigners() if d.window().isVisible()]
+        front = [d for d in windows if d.window().isActiveWindow()] or windows
+        return front[0].masterLayout() if len(front) == 1 else None
+    except Exception:  # noqa: BLE001 - sin interfaz
+        return None
+
+
 def resolve_layout(name=None):
     layouts = _manager().printLayouts()
     if not layouts:
@@ -75,6 +86,9 @@ def resolve_layout(name=None):
     if not name:
         if len(layouts) == 1:
             return layouts[0]
+        shown = _open_layout()              # el que la persona está viendo en el diseñador
+        if shown is not None and shown in layouts:
+            return shown
         last = [l for l in layouts if _LAST_CREATED[0] and l.name() == _LAST_CREATED[0]]
         if last:
             return last[0]
@@ -123,6 +137,31 @@ def _items(lay):
     return [i for i in lay.items() if isinstance(i, QgsLayoutItem) and not isinstance(i, QgsLayoutItemPage)]
 
 
+def _by_role(lay, items, n):
+    """Elementos que no se distinguen por su tipo: título, subtítulo, fuente, créditos, mapa de ubicación."""
+    import re as _re
+    if _re.search(r"ubicacion|localizacion|locator|inset|croquis", n):
+        maps = sorted((i for i in items if _item_kind(i) == "map"),
+                      key=lambda i: i.sizeWithUnits().width() * i.sizeWithUnits().height())
+        named = [i for i in maps if _re.search(r"ubicacion|localizacion", normalize(i.id()))]
+        if named or len(maps) > 1:
+            return (named or maps)[0]
+        raise ToolError("El layout '%s' no tiene mapa de ubicación." % lay.name())
+    if "escala numerica" in n:
+        return next((i for i in items if normalize(i.id()) == "escala numerica"), None)
+    role = "subtitulo" if "subtitul" in n or "subtitle" in n else "titulo" if "titul" in n or "title" in n else \
+        "creditos" if _re.search(r"\b(?:autor|creditos?|fecha)\b", n) else \
+        "fuente" if _re.search(r"\bfuente\b", n) else None
+    if role is None:
+        return None
+    from .layout_edit_tools import find_role
+    found = find_role(lay, role)
+    if found is None and role != "titulo":
+        raise ToolError("El layout '%s' no tiene %s." % (lay.name(), {"subtitulo": "subtítulo", "fuente": "fuente",
+                                                                       "creditos": "autor ni fecha"}[role]))
+    return found
+
+
 def resolve_item(lay, ref=None, kind=None):
     items = _items(lay)
     if ref:
@@ -130,6 +169,9 @@ def resolve_item(lay, ref=None, kind=None):
             if i.id() and normalize(i.id()) == normalize(ref):
                 return i
         n = normalize(ref)
+        special = _by_role(lay, items, n)
+        if special is not None:
+            return special
         for k, words in _KIND_WORDS.items():
             if any(w in n for w in words):
                 kind = k
@@ -140,6 +182,8 @@ def resolve_item(lay, ref=None, kind=None):
                 return next(i for i in items if i.id() == ranked[0][0])
     if kind:
         matches = [i for i in items if _item_kind(i) == kind]
+        if kind == "map":                   # el mapa principal es el más grande, no el de ubicación
+            matches.sort(key=lambda i: -i.sizeWithUnits().width() * i.sizeWithUnits().height())
         if matches:
             return matches[0]
     raise ToolError("No encontré el elemento '%s' en '%s'. Elementos: %s"
@@ -849,9 +893,13 @@ def register(qtools):
         lay = resolve_layout(layout)
         it = resolve_item(lay, item)
         name = it.id() or _item_kind(it)
-        lay.removeLayoutItem(it)
-        return {"message": "Quité '%s' del layout (esto no se puede deshacer desde el chat; usa Ctrl+Z en el "
-                           "diseñador)." % name}
+        from .layout_edit_tools import remove_items
+        gone = [it]
+        if _item_kind(it) == "scalebar":    # el mapa con diseño lleva también la escala escrita
+            gone += [i for i in _items(lay) if normalize(i.id()) == "escala numerica" and
+                     re.search(r"grafica|barra", normalize(item)) is None]
+        qtools._push_undo("elemento '%s'" % name, remove_items(lay, gone))
+        return {"message": "Quité '%s' del layout '%s'." % (name, lay.name())}
 
     @reg.tool("export_layout", "Exporta un layout a PDF, PNG, JPG o SVG.",
               [lay_param, Param("format", "string", "pdf | png | jpg | svg", required=False, default="pdf"),
@@ -870,6 +918,9 @@ def register(qtools):
                 folder = os.path.expanduser("~")
             safe = re.sub(r"[^\w\- ]+", "_", lay.name()).strip() or "layout"
             path = os.path.join(folder, "%s.%s" % (safe, fmt))
+            i = 2
+            while os.path.exists(path) and not overwrite:   # sin ruta pedida no se pisa: «Mapa 2.pdf»
+                path, i = os.path.join(folder, "%s %d.%s" % (safe, i, fmt)), i + 1
         path = os.path.expanduser(path)
         if os.path.exists(path) and not overwrite:
             raise ToolError("Ya existe '%s'. Pide sobrescribirlo o indica otro nombre." % path)
@@ -890,5 +941,21 @@ def register(qtools):
         if result != success:
             raise ToolError("La exportación falló (código %s)." % result)
         return {"message": "Exporté '%s' a %s" % (lay.name(), path), "path": path}
+
+    @reg.tool("remove_map_grid", "Quita la cuadrícula de coordenadas del mapa de un layout.",
+              [Param("layout", "string", "nombre del layout (opcional si sólo hay uno)", required=False)], risk=RISK_EDIT)
+    def remove_map_grid(layout=None):
+        from .layout_edit_tools import snapshot
+        lay = resolve_layout(layout)
+        mp = _map_of(lay)
+        grids = mp.grids().asList()
+        if not grids:
+            raise ToolError("El mapa de '%s' no tiene cuadrícula." % lay.name())
+        undo = snapshot([mp])
+        for g in grids:
+            mp.grids().removeGrid(g.id())
+        mp.refresh()
+        qtools._push_undo("cuadrícula", lambda: (undo(), lay.refresh()))
+        return {"message": "Quité la cuadrícula del mapa de '%s'." % lay.name()}
 
     return reg

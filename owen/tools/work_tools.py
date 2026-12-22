@@ -557,10 +557,12 @@ def register(qtools):
               "field2 'densidad' calcula la densidad de field1 por km². Crea el campo 'bivariado'.",
               [Param("layer", "string", "capa de polígonos"),
                Param("field1", "string", "primera variable (campo o expresión)"),
-               Param("field2", "string", "segunda variable (campo, expresión o 'densidad')")],
+               Param("field2", "string", "segunda variable (campo, expresión o 'densidad')"),
+               Param("palette", "string", "stevens | pastel (amarillo y azul que dan verde)", required=False,
+                     default="stevens")],
               risk=RISK_EDIT, aliases={"var1": "field1", "variable1": "field1", "x": "field1", "var2": "field2",
                                        "variable2": "field2", "y": "field2", "fields": "field1"})
-    def bivariate_map(layer, field1, field2):
+    def bivariate_map(layer, field1, field2, palette="stevens"):
         from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory
         lyr = _vector(layer, QgsWkbTypes.PolygonGeometry)
         if isinstance(field1, list):
@@ -578,6 +580,11 @@ def register(qtools):
         a2, b2, c2 = _terciles({k: v2[k] for k in common})
         codes = {k: "%d-%d" % (c1[k], c2[k]) for k in common}
         target = _write_field(lyr, "bivariado", "str", codes)
+        soft = normalize(str(palette or "")).startswith(("pastel", "suave"))
+        if soft:
+            from ..core.pastel import BIVARIATE as shades
+        else:
+            shades = BIV_COLORS
         cats = []
         counts = {}
         for c in codes.values():
@@ -586,10 +593,15 @@ def register(qtools):
             for j in (1, 2, 3):
                 key = "%d-%d" % (i, j)
                 cats.append(QgsRendererCategory(key, QgsFillSymbol.createSimple(
-                    {"color": BIV_COLORS[(i, j)], "outline_color": "#ffffff", "outline_width": "0.2"}),
+                    {"color": shades[(i, j)], "outline_color": "#ffffff", "outline_width": "0.2"}),
                     "%s %s · %s %s (%d)" % (n1, LEVELS[i], n2, LEVELS[j], counts.get(key, 0))))
         target.setRenderer(QgsCategorizedSymbolRenderer("bivariado", cats))
         target.triggerRepaint()
+        if soft:
+            return {"message": "Mapa bivariado de '%s' en tonos pastel: %s contra %s. Crema = las dos bajas, amarillo = "
+                               "alta sólo la primera, azul = alta sólo la segunda, verde fuerte = altas las dos. La clase "
+                               "quedó en el campo 'bivariado' de '%s'." % (lyr.name(), n1, n2, target.name()),
+                    "layers": [target.name()]}
         return {"message": "Mapa bivariado de '%s': %s (terciles: ≤ %s, ≤ %s, mayor) contra %s (≤ %s, ≤ %s, mayor). "
                            "La esquina gris (1-1) es bajo-bajo, el morado oscuro (3-3) alto-alto, el rosa (3-1) "
                            "alto solo en %s y el turquesa (1-3) alto solo en %s. Clase de cada polígono en el campo "

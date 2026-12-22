@@ -102,6 +102,8 @@ CASES = [
     ("Vista", "es", "haz zoom a la capa {capa:Contactos}", "zoom_to_layer", "sgm"),
     ("Layout", "es", "crea un layout carta horizontal con título, leyenda, escala y norte", "design_map", ""),
     ("Layout", "es", "hazme un mapa bonito estilo oscuro para redes", "design_map", ""),
+    ("Layout", "es", "pinta la capa {capa:Contactos} con colores pastel", "apply_pastel_colors", "sgm"),
+    ("Layout", "es", "haz un mapa estilo recorte de papel", "design_map", ""),
     ("Layout", "es", "haz un mapa con norma con mapa de ubicación", "create_normed_layout", ""),
     ("Práctica", "es", "arma una práctica de pendientes con la carta {inegi}", "download_inegi_charts", "inegi"),
     ("Censos", "es", "descarga el censo 2022 de Brasil por estados", "download_census_country", ""),

@@ -14,6 +14,7 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsFillSymbol,
+    QgsGeometry,
     QgsLayoutItemLabel,
     QgsLayoutItemLegend,
     QgsLayoutItemMap,
@@ -40,6 +41,7 @@ from ..core import norma
 from ..core.paper import PAPER_SIZES, oriented, parse_orientation, parse_paper
 from .layout_tools import _LAST_CREATED, _fit_legend, _item_kind, _items, _manager, _mm, _page_size_mm, \
     layout_names, resolve_layout
+from . import map_effects as FX
 from .normed_layout_tools import INSET_TAG, _country_extent, _enum, _lang, _place, _to_tuple, _world_layers, globe_view
 from .registry import RISK_EDIT, Param, ToolError
 
@@ -200,15 +202,30 @@ def _is_default(lyr):
     return False
 
 
-def _design_symbol(lyr, st, key, index, k):
+def _design_symbol(lyr, st, key, index, k, many=False):
     role = S.role_of(lyr.name())
     color = S.role_color(role, key)
     geom = lyr.geometryType()
     count = lyr.featureCount()
+    if st.get("effect") == "glow":
+        if geom == QgsWkbTypes.PolygonGeometry:
+            thin = 0.16 if 0 <= count <= 400 else 0.06
+            if role == "limit":
+                return FX.glow_fill("0,0,0,0", color, 0.3 * k, k)
+            return FX.glow_fill(color or st["fills"][index % len(st["fills"])], st["edge"], thin * k, k)
+        if geom == QgsWkbTypes.LineGeometry:
+            width = {"contour": 0.08, "river": 0.2, "road": 0.22}.get(role, 0.22) * (0.5 if count > 3000 else 1.0)
+            return FX.glow_line(color or st["line"], width * k, count, k)
+        return FX.glow_point(color or st["point"], (2.0 if 0 <= count <= 150 else 1.3 if count <= 1500 else 0.7) * k, k)
     if geom == QgsWkbTypes.PolygonGeometry:
         line = 0.25 if 0 <= count <= 400 else 0.1 if count <= 5000 else 0.04
         if role == "limit":
             return QgsFillSymbol.createSimple({"style": "no", "outline_color": color, "outline_width": 0.4 * k})
+        if many and color is None and key in ("pastel", "recorte", "academico"):
+            tones = st["fills"][:4] if key != "pastel" else ("#A9D3EA", "#F9E58F", "#A6D8B0", "#CFC2E8")
+            sym = FX.neighbor_symbol(lyr, tones, st["border"], (0.12 if st.get("grid") else line) * k)
+            if sym is not None:
+                return sym
         return QgsFillSymbol.createSimple({
             "color": color or st["fills"][index % len(st["fills"])], "outline_color": st["border"],
             "outline_width": "%g" % ((0 if role == "building" else line) * k),
@@ -371,6 +388,11 @@ def _hypsometric(clone, st, unit_text, lang):
     return True
 
 
+def _z_factor(lyr, denominator):
+    z = 1.0 if denominator < 100000 else 1.5 if denominator < 400000 else 2.5 if denominator < 1500000 else 5.0
+    return z / 111120.0 if lyr.crs().isGeographic() else z      # se calcula en la retícula original: grados → metros
+
+
 def _shade_layer(lyr, denominator, dark):
     """Copia privada del modelo de elevación con sombreado, para fundirla encima de las tintas."""
     from qgis.core import QgsHillshadeRenderer
@@ -379,10 +401,7 @@ def _shade_layer(lyr, denominator, dark):
     if not shade.isValid():
         return None
     r = QgsHillshadeRenderer(shade.dataProvider(), 1, 315, 45)
-    r.setZFactor(1.0 if denominator < 100000 else 1.5 if denominator < 400000 else 2.5 if denominator < 1500000
-                 else 5.0)
-    if lyr.crs().isGeographic():            # el sombreado se calcula en la retícula original: grados → metros
-        r.setZFactor(r.zFactor() / 111120.0)
+    r.setZFactor(_z_factor(lyr, denominator))
     r.setMultiDirectional(denominator >= 400000)
     shade.setRenderer(r)
     mode = "CompositionMode_HardLight" if dark else "CompositionMode_Multiply"
@@ -397,6 +416,24 @@ def _shade_layer(lyr, denominator, dark):
     return shade
 
 
+def _keep_layout(lay):
+    """Función que vuelve a poner el layout que se reemplazó."""
+    from qgis.core import QgsReadWriteContext
+    from qgis.PyQt.QtXml import QDomDocument
+    doc = QDomDocument("owen")
+    doc.appendChild(lay.writeXml(doc, QgsReadWriteContext()))
+
+    def restore():
+        again = QgsPrintLayout(QgsProject.instance())
+        again.readXml(doc.documentElement(), doc, QgsReadWriteContext())
+        _manager().addLayout(again)
+    return restore
+
+
+def _lighter(color):
+    return FX._mix(color, "#FFFFFF", 0.07)
+
+
 def _is_basemap(lyr):
     return lyr.providerType() in ("wms", "arcgismapserver", "vectortile") or type(lyr).__name__ == "QgsVectorTileLayer"
 
@@ -407,9 +444,13 @@ def _context_layers(st, k):
     for lyr in _world_layers(None, None):
         states = "estados" in lyr.name()
         lyr.setName("Contexto - %s" % ("estados" if states else "países"))
-        lyr.renderer().setSymbol(QgsFillSymbol.createSimple({
-            "color": st["land"], "style": "no" if states else "solid", "outline_color": st["land_line"],
-            "outline_width": "%g" % ((0.08 if states else 0.22) * k)}))
+        if states:
+            lyr.renderer().setSymbol(QgsFillSymbol.createSimple({
+                "style": "no", "outline_color": st["land_line"], "outline_width": "%g" % (0.08 * k)}))
+        else:
+            FX.coast(lyr, st, k, 0.22 * k)
+            if st.get("effect") == "paper":
+                FX.paper_effect(lyr.renderer(), k, inner=False)
         out.append(lyr)
     return out             # estados encima de países
 
@@ -565,7 +606,9 @@ def register(qtools):
 
     @reg.tool("design_map",
               "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología "
-              "ordenada, ubicación, escala, norte y fuente. style: claro, oscuro o atlas (papel crema). size: %s, o "
+              "ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas "
+              "estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), "
+              "suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. size: %s, o "
               "para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya "
               "existe (hace una copia). No cambia las capas del proyecto." % sizes,
               [Param("title", "string", "título (si no, el del proyecto o la capa principal)", required=False),
@@ -573,7 +616,8 @@ def register(qtools):
                Param("layer", "string", "capa que se muestra completa (si no, la vista actual)", required=False),
                Param("layers", "array", "sólo estas capas (si no, las visibles)", required=False),
                Param("layout", "string", "layout existente que se rediseña", required=False),
-               Param("style", "string", "claro | oscuro | atlas", required=False, default="claro"),
+               Param("style", "string", "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico", required=False,
+                     default="claro"),
                Param("size", "string", "hoja o formato de pantalla", required=False, default="carta"),
                Param("orientation", "string", "vertical | horizontal (si no, según el área)", required=False),
                Param("scale", "number", "escala, p. ej. 50000", required=False),
@@ -582,12 +626,18 @@ def register(qtools):
                Param("inset", "boolean", "incluir el mapa de ubicación", required=False, default=True),
                Param("labels", "boolean", "poner nombres si las capas no tienen etiquetas", required=False,
                      default=True),
+               Param("focus", "string", "lugar que se resalta, p. ej. Jalisco", required=False),
+               Param("ranking", "boolean", "lista de los valores más altos (mapas por clases)", required=False),
+               Param("replace", "boolean", "con layout: ponerlo en su lugar en vez de hacer una copia", required=False,
+                     default=False),
                Param("keep_colors", "boolean", "dejar los colores tal como están", required=False, default=False)],
               risk=RISK_EDIT, aliases={"titulo": "title", "subtitulo": "subtitle", "capa": "layer", "estilo": "style",
                                        "tamano": "size", "paper": "size", "escala": "scale", "autor": "author",
-                                       "fuente": "source", "name": "title", "theme": "style"})
+                                       "fuente": "source", "name": "title", "theme": "style", "enfoque": "focus",
+                                       "resaltar": "focus", "highlight": "focus"})
     def design_map(title=None, subtitle=None, layer=None, layers=None, layout=None, style="claro", size="carta",
-                   orientation=None, scale=None, author=None, source=None, inset=True, labels=True, keep_colors=False):
+                   orientation=None, scale=None, author=None, source=None, inset=True, labels=True, focus=None, ranking=None, replace=False,
+                   keep_colors=False):
         from ..core import map_review as R
         lang = _lang()
         t = norma.texts(lang)
@@ -595,6 +645,7 @@ def register(qtools):
         pcrs = project.crs()
         key = S.parse_style(style)
         st = S.STYLES[key]
+        dark = st.get("like", key) == "oscuro"
         old, base = {}, None
         if layout:
             base = resolve_layout(layout)
@@ -608,6 +659,20 @@ def register(qtools):
             visible = [qtools.resolve_layer(ref) for ref in layers]
         if not visible:
             raise ToolError("No hay capas visibles: carga o enciende una capa y te hago el mapa.")
+        # ---- lugar que se resalta
+        place = None
+        if focus:
+            finder = _world_layers(qtools, lang)
+            try:
+                place = FX.find_place(focus, visible, finder)
+                if place is not None:
+                    place = (FX.to_crs(QgsGeometry(place[0]), place[1].crs(), pcrs), place[2])
+            finally:
+                for ly in finder:
+                    project.removeMapLayer(ly.id())
+            if place is None:
+                raise ToolError("No encontré «%s» para resaltarlo: revisa el nombre o carga una capa que lo tenga."
+                                % focus)
         # ---- extensión y SRC (los grados y Web Mercator no sirven para medir)
         main_layer = qtools.resolve_layer(layer) if layer else None
         if main_layer is not None:
@@ -618,6 +683,12 @@ def register(qtools):
             extent = QgsCoordinateTransform(old["map"].crs(), pcrs, project).transformBoundingBox(old["map"].extent())
         else:
             extent = _data_extent(visible, pcrs, qtools.active_canvas().extent())
+        if place is not None:
+            box = place[0].boundingBox()
+            wide = max(box.width() / max(extent.width(), 1e-9), box.height() / max(extent.height(), 1e-9))
+            if extent.isEmpty() or not extent.contains(box) or wide < 0.2:      # fuera de la vista o muy chico
+                extent = QgsRectangle(box)
+                extent.scale(2.2)
         if extent.isEmpty() or not extent.isFinite():
             raise ToolError("No hay nada que mostrar: carga una capa o acerca la vista al área del mapa.")
         wgs = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -652,13 +723,23 @@ def register(qtools):
         subtitle = (subtitle or "").strip() or old.get("subtitle") or ""
         author = (author or "").strip() or old.get("author") or ""
         name, i = title, 2
-        while name in layout_names():
+        replace = bool(replace and base is not None)
+        if replace:
+            name = base.name()
+        while name in layout_names() and not replace:
             name, i = "%s %d" % (title, i), i + 1
         width = pw - 24.0 * k
+        screen_small = paper in ("cuadrado", "historia")
         points, lines = _title_size(title, width, k, st["title"])
         world_ok = inset and paper not in ("cuadrado", "historia")
         b = S.frames(pw, ph, k, bool(subtitle), world_ok, lines, _legend_rows(visible))
 
+        if st.get("grid"):                  # lugar para las coordenadas alrededor del mapa
+            x, y, w, h = b["map"]
+            air = 4.2 * k
+            b["map"] = (x + air, y + air, w - 2 * air, h - 2 * air)
+            nx, ny, nw, nh = b["north"]
+            b["north"] = (nx - air, ny + air, nw, nh)
         lay = QgsPrintLayout(project)
         lay.initializeDefaults()
         lay.setName(name)
@@ -697,11 +778,18 @@ def register(qtools):
                     if not keep_colors and _is_default(ly):
                         index = polygons.index(ly) if ly in polygons else 0
                         clone.setRenderer(QgsSingleSymbolRenderer(
-                            _design_symbol(ly, st, key, index, k)))
+                            _design_symbol(ly, st, key, index, k, ly in polygons[:1])))
                         changed.append(ly.name())
                         touched = True
                     else:
                         touched = _tidy_classes(clone, st, lang, k, chars, not keep_colors)
+                        if not keep_colors and st.get("recolor") and FX.recolor(
+                                clone.renderer(), st, key, ly.geometryType(), k, max(ly.featureCount(), 0)):
+                            changed.append(ly.name())
+                            touched = True
+                    if st.get("effect") == "paper" and ly in polygons and not keep_colors:
+                        FX.paper_effect(clone.renderer(), k)
+                        touched = True
                     if labels:
                         point = ly.geometryType() == QgsWkbTypes.PointGeometry
                         if point or (ly in polygons and ly is polygons[0] and not has_points):
@@ -711,11 +799,16 @@ def register(qtools):
                         S.is_elevation(ly.name()) and not _is_basemap(ly):
                     clone = ly.clone()
                     touched = _hypsometric(clone, st, "m", lang)
-                    shade = _shade_layer(ly, denominator, key == "oscuro") if touched else None
-                    if shade is not None:
+                    if not touched:
+                        found_shades = []
+                    elif st.get("effect") == "swiss":
+                        found_shades = FX.swiss_layers(ly, denominator, _z_factor(ly, denominator))
+                    else:
+                        found_shades = [_shade_layer(ly, denominator, dark)]
+                    for shade in [x for x in found_shades if x is not None]:
                         project.addMapLayer(shade, False)
                         private.append(shade)
-                        shades[ly.id()] = shade
+                        shades.setdefault(ly.id(), []).append(shade)
                     changed.append(ly.name())
                 else:
                     continue
@@ -725,9 +818,14 @@ def register(qtools):
                     overrides[ly.id()] = data.xmlData()
             stack = []
             for ly in visible:
-                if ly.id() in shades:
-                    stack.append(shades[ly.id()])
+                stack.extend(shades.get(ly.id(), []))
                 stack.append(ly)
+            if place is not None:
+                veil = FX.spotlight(place[0], pcrs, place[1], st, k, dark)
+                for ly in veil:
+                    project.addMapLayer(ly, False)
+                    private.append(ly)
+                stack = veil + stack
             context = denominator >= CONTEXT_FROM and not any(_is_basemap(ly) for ly in visible)
             if context:
                 land = _context_layers(st, k)
@@ -752,6 +850,9 @@ def register(qtools):
                 outer.setId("Marco")
                 _place(outer, (x - g, y - g, w + 2 * g, h + 2 * g))
                 lay.addLayoutItem(outer)
+            elif st.get("grid"):
+                _frame(mp, st["ink"], 0.25 * k)
+                FX.graticule(mp, st, k)
             else:
                 _frame(mp, st["rule"], 0.2 * k)
             # ---- título
@@ -762,12 +863,47 @@ def register(qtools):
             _text(lay, title, (tx, ty, tw, th), text_format(points, st["ink"], "Bold" if st["title"] == "sans" else
                                                       "DemiBold", st["title"]), "Título")
             if subtitle:
-                _text(lay, subtitle, b["subtitle"], text_format(11 * k, st["muted"]), "Subtítulo")
+                sub = b["subtitle"]
+                _text(lay, subtitle, (sub[0], sub[1] + (1.3 * k if st["title"] == "serif" else 0.0), sub[2], sub[3]),
+                      text_format(11 * k, st["muted"]), "Subtítulo")
             # ---- simbología
             listed = [ly for ly in visible if not _is_basemap(ly)]
             fits = True
+            box = b["legend"]
+            crossed = FX.bivariate_layer(listed)
+            if crossed is not None:
+                data = QgsMapLayerStyle(overrides.get(crossed.id(), ""))
+                drawn = crossed.clone()
+                if overrides.get(crossed.id()):
+                    data.writeToLayer(drawn)
+                used = FX.bivariate_legend(lay, box, drawn.renderer(), st, k, lang) + 4.0 * k
+                listed = [ly for ly in listed if ly is not crossed]
+                box = (box[0], box[1] + used, box[2], max(box[3] - used, 8.0 * k))
+            legend = None
             if listed:
-                _legend, fits = _build_legend(lay, mp, listed, b["legend"], st, k, lang, t["legend"], b["side"])
+                legend, fits = _build_legend(lay, mp, listed, box, st, k, lang, t["legend"], b["side"])
+            if (st.get("ranking") if ranking is None else ranking) and not screen_small and fits:
+                for ly in listed:
+                    if ly not in polygons:
+                        continue
+                    drawn = ly.clone()
+                    if overrides.get(ly.id()):
+                        QgsMapLayerStyle(overrides[ly.id()]).writeToLayer(drawn)
+                    top = FX.top_values(drawn)
+                    if not top:
+                        continue
+                    used = legend.sizeWithUnits()
+                    if b["side"] == "right":
+                        free = (box[0], box[1] + used.height() + 6.0 * k, box[2], box[3] - used.height() - 6.0 * k)
+                    else:
+                        free = (box[0] + used.width() + 8.0 * k, box[1], box[2] - used.width() - 8.0 * k, box[3])
+                    if free[2] >= 34.0 * k and free[3] >= 30.0 * k:
+                        attr = drawn.renderer().classAttribute()
+                        alias = drawn.attributeAlias(drawn.fields().indexOf(attr)) if \
+                            drawn.fields().indexOf(attr) >= 0 else ""
+                        unit = " %" if "%" in alias or attr.upper().startswith("PCT") else ""
+                        FX.ranking(lay, free, top, st, k, lang, unit)
+                    break
             # ---- ubicación
             if world_ok:
                 world = _world_layers(qtools, lang)
@@ -776,7 +912,7 @@ def register(qtools):
                     for ly in world:
                         states = "estados" in ly.name()
                         ly.renderer().setSymbol(QgsFillSymbol.createSimple({
-                            "color": st["land"] if key != "oscuro" else "#2A353A", "style": "no" if states else "solid",
+                            "color": st["land"] if not dark else _lighter(st["land"]), "style": "no" if states else "solid",
                             "outline_color": st["land_line"], "outline_width": "%g" % ((0.05 if states else 0.12) * k)}))
                     ins = QgsLayoutItemMap(lay)
                     ins.setId("Localización")
@@ -845,12 +981,24 @@ def register(qtools):
                 if project.mapLayer(ly.id()) is not None:
                     project.removeMapLayer(ly.id())
             raise
+        import json
+        lay.setCustomProperty("owen_design", json.dumps(
+            {k2: v for k2, v in (("style", key), ("size", size), ("orientation", orientation), ("focus", focus),
+                                 ("ranking", ranking), ("inset", None if inset else False),
+                                 ("labels", None if labels else False), ("keep_colors", keep_colors or None))
+             if v is not None}))
+        previous = None
+        if replace:                         # el anterior se guarda para deshacer
+            previous = _keep_layout(base)
+            _manager().removeLayout(base)
         _manager().addLayout(lay)
         _LAST_CREATED[0] = name
         ids = [ly.id() for ly in private]
 
         def undo(lay=lay, ids=ids):
             _manager().removeLayout(lay)
+            if previous is not None:
+                previous()
             for lid in ids:
                 if QgsProject.instance().mapLayer(lid) is not None:
                     QgsProject.instance().removeMapLayer(lid)
@@ -864,7 +1012,7 @@ def register(qtools):
                  "presentacion": "16:9 para presentación"}.get(paper) or "%s %s" % (paper, orient)
         msg = "Hice el mapa '%s' con estilo %s (%s, escala 1:%s)." % (name, key, shown,
                                                                       norma.group_thousands(mp.scale(), lang))
-        if base is not None:
+        if base is not None and not replace:
             msg += " Tu layout '%s' quedó como estaba." % base.name()
         if changed:
             msg += " Puse colores nuevos sólo dentro de este mapa a: %s." % ", ".join(changed[:6])

@@ -50,7 +50,11 @@ def parse_intent(text, context=None):
     m = _EXPORT.search(n)
     if m and not re.search(r"\bcapa\b", n):
         fmt = "png" if m.group("fmt") == "imagen" else m.group("fmt")
-        return "export", {"format": fmt}
+        found = {"format": fmt}
+        dpi = re.search(r"\b(\d{2,4})\s*(?:dpi|ppp|puntos por pulgada)\b", n)
+        if dpi or re.search(r"\b(?:alta|maxima) (?:resolucion|calidad)\b", n):
+            found["dpi"] = min(int(dpi.group(1)), 1200) if dpi else 600
+        return "export", found
     elements = _elements_intent(text, n, in_designer(context))
     if elements:
         # «crea un layout carta con título, leyenda… y guías a 10 mm»: todo en un solo plan
@@ -429,9 +433,8 @@ class RulesProvider(ModelProvider):
                 return _dump("tools", "No hay layout: armo uno con la vista actual y lo exporto a %s." %
                              g["format"].upper(),
                              [{"tool": "create_layout", "args": {"name": "Mapa"}},
-                              {"tool": "export_layout", "args": {"format": g["format"]}}])
-            return _dump("tools", "Exporto el layout a %s." % g["format"].upper(),
-                         [{"tool": "export_layout", "args": {"format": g["format"]}}])
+                              {"tool": "export_layout", "args": g}])
+            return _dump("tools", "Exporto el layout a %s." % g["format"].upper(), [{"tool": "export_layout", "args": g}])
         if intent == "layout_elements":
             steps, names = [], []
             lay = g.get("layout") or {}

@@ -1402,6 +1402,21 @@
   ]
  },
  {
+  "name": "remove_map_grid",
+  "description": "Quita la cuadrícula de coordenadas del mapa de un layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "set_layer_style",
   "description": "Estilo de símbolo único para TODA la capa: relleno, borde, grosor del borde (mm), tamaño de punto/ancho de línea (mm) y opacidad. Sólo cambia lo que indiques.",
   "risk": "edit",
@@ -6183,6 +6198,14 @@
     "required": true,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "stevens | pastel (amarillo y azul que dan verde)",
+    "required": false,
+    "default": "stevens",
+    "enum": null
    }
   ]
  },
@@ -7118,6 +7141,45 @@
   ]
  },
  {
+  "name": "apply_pastel_colors",
+  "description": "Pinta capas con colores pastel (lila, crema, amarillo, azul y verde), ideales para mapas estadísticos: un campo numérico por clases, un campo de texto por categorías, una capa que ya tiene clases conserva sus cortes, y una capa de polígonos sin campo queda con vecinos de distinto color.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas (por omisión, las vectoriales visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a representar (con una sola capa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "colors",
+    "type": "string",
+    "description": "pastel | vivo | morada | azul | verde | morado | amarillo, o varios",
+    "required": false,
+    "default": "pastel",
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de clases (3 a 9)",
+    "required": false,
+    "default": 5,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "apply_color_palette",
   "description": "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» categoriza la capa por ese campo. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
   "risk": "edit",
@@ -7833,6 +7895,14 @@
     "required": false,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "colors",
+    "type": "string",
+    "description": "pastel (lo normal) | vivo | morada | clasico",
+    "required": false,
+    "default": "pastel",
+    "enum": null
    }
   ]
  },
@@ -8434,7 +8504,7 @@
  },
  {
   "name": "design_map",
-  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro o atlas (papel crema). size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
+  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
   "risk": "edit",
   "params": [
    {
@@ -8480,7 +8550,7 @@
    {
     "name": "style",
     "type": "string",
-    "description": "claro | oscuro | atlas",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
     "required": false,
     "default": "claro",
     "enum": null
@@ -8542,11 +8612,447 @@
     "enum": null
    },
    {
+    "name": "focus",
+    "type": "string",
+    "description": "lugar que se resalta, p. ej. Jalisco",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ranking",
+    "type": "boolean",
+    "description": "lista de los valores más altos (mapas por clases)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "replace",
+    "type": "boolean",
+    "description": "con layout: ponerlo en su lugar en vez de hacer una copia",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
     "name": "keep_colors",
     "type": "boolean",
     "description": "dejar los colores tal como están",
     "required": false,
     "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_layout_item",
+  "description": "Cambia el aspecto o el lugar de un elemento de un layout que ya existe: letra (font, size_pt, size_percent, bold, italic, color, align), fondo y marco, giro, transparencia, bloquear, ocultar, moverlo unos mm, dentro de otro, junto a otro o alineado; columnas de la leyenda; unidades y segmentos de la barra de escala. item: titulo, subtitulo, fuente, leyenda, escala, norte, mapa, ubicacion, logo, o 'textos' para toda la letra.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "item",
+    "type": "string",
+    "description": "elemento, o 'textos' para todos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "font",
+    "type": "string",
+    "description": "tipo de letra, p. ej. Georgia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_pt",
+    "type": "number",
+    "description": "tamaño de letra en puntos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_percent",
+    "type": "number",
+    "description": "tamaño relativo: 125 = más grande, 80 = más chico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bold",
+    "type": "boolean",
+    "description": "negritas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "italic",
+    "type": "boolean",
+    "description": "cursivas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "color de la letra o del dibujo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "align",
+    "type": "string",
+    "description": "izquierda | centro | derecha (texto)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "background",
+    "type": "string",
+    "description": "color de fondo, o 'no' para quitarlo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "frame",
+    "type": "string",
+    "description": "color del marco, 'si' o 'no'",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "frame_width_mm",
+    "type": "number",
+    "description": "grosor del marco",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "0 a 1",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "rotation",
+    "type": "number",
+    "description": "grados (en el mapa gira su contenido)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, centro…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "move_x_mm",
+    "type": "number",
+    "description": "mover a la derecha (negativo: izquierda)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "move_y_mm",
+    "type": "number",
+    "description": "mover hacia abajo (negativo: arriba)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inside",
+    "type": "string",
+    "description": "ponerlo dentro de este elemento (con position)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "next_to",
+    "type": "string",
+    "description": "ponerlo junto a este elemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "side",
+    "type": "string",
+    "description": "abajo | arriba | izquierda | derecha de next_to",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "align_with",
+    "type": "string",
+    "description": "alinearlo con este elemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "edge",
+    "type": "string",
+    "description": "borde que se alinea: izquierda, derecha, arriba, abajo, centro",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "columns",
+    "type": "integer",
+    "description": "columnas de la leyenda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "units",
+    "type": "string",
+    "description": "km | m | mi | ft | nmi (barra de escala)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "segments",
+    "type": "integer",
+    "description": "segmentos de la barra de escala",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zoom_percent",
+    "type": "number",
+    "description": "acercar el mapa: 125 = más cerca, 80 = más lejos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "symbol",
+    "type": "string",
+    "description": "flecha de norte: 'otro' para la siguiente, o un número del 1 al 11",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "visible",
+    "type": "boolean",
+    "description": "mostrar u ocultar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "locked",
+    "type": "boolean",
+    "description": "bloquear para no moverlo sin querer",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_layout_legend",
+  "description": "Cambia el contenido de la leyenda de un layout: quitar capas, dejar sólo algunas, cambiar el nombre con que aparecen, su título, o mostrar sólo lo que se ve en el mapa. No cambia las capas del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título de la leyenda (vacío = sin título)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "remove",
+    "type": "array",
+    "description": "capas o clases que se quitan",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "keep",
+    "type": "array",
+    "description": "dejar sólo estas capas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "rename",
+    "type": "object",
+    "description": "{nombre actual: nombre nuevo} de capas o clases",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_visible",
+    "type": "boolean",
+    "description": "sólo lo que se ve en el mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_layout_page",
+  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico) o focus para resaltar un lugar y apagar lo demás.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "background",
+    "type": "string",
+    "description": "color de la hoja",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja o formato de pantalla",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "estilo del mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "focus",
+    "type": "string",
+    "description": "lugar que se resalta; 'no' para quitarlo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ranking",
+    "type": "boolean",
+    "description": "lista de los valores más altos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inset",
+    "type": "boolean",
+    "description": "mapa de ubicación",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "add_page",
+    "type": "boolean",
+    "description": "agregar una página en blanco",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layout_text",
+  "description": "Pone o cambia un texto de un layout que ya existe según su papel: titulo, subtitulo, fuente (de los datos), autor, fecha o nota. Si no existe lo agrega en su lugar con la letra del mapa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "role",
+    "type": "string",
+    "description": "titulo | subtitulo | fuente | autor | fecha | nota",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "text",
+    "type": "string",
+    "description": "texto (la fecha se pone sola si falta)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "lugar de la nota",
+    "required": false,
+    "default": null,
     "enum": null
    }
   ]
