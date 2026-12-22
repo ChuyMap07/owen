@@ -364,6 +364,64 @@ for _cat, _words in KEYWORDS_I18N.items():
     KEYWORDS.setdefault(_cat, [])
     KEYWORDS[_cat].extend(w for w in _words if w not in KEYWORDS[_cat])
 
+# «hazme un mapa…», «fais une carte…»: un mapa terminado. No lo son el mapa base, el de calor o el de pendientes.
+_MAKE_MAP = re.compile(
+    r"\b(?:haz\w*|hace\w*|quiero|ocupo|arma\w*|necesito|prepara\w*|genera\w*|crea\w*|ayud\w*|saca\w*|disena\w*|monta\w*|dame|entrega\w*|"
+    r"representa\w*|ver|make|create|need|want|design|put together|prepare|build|faca|faz|preciso|monte|crie|quero|fais|faut|cree\w*|veux)\b"
+    r".{0,60}\b(?:mapas?|maps?|cartes?|laminas?|planos?|layouts?|poster|diapositivas?|plantillas?)\b|"
+    r"^\W*(?:un |una |el |a |une |um )?(?:mapas?|maps?|cartes?|laminas?)\b|\b(?:mapa|map|carte)\b.*\b(?:mexico|pais|nacional|country)\b")
+_OTHER_MAP = re.compile(
+    r"\b(?:mapas?|maps?|cartes?) (?:base|de (?:calor|fondo|bits|climas?|pendientes?|sombras|isoyetas|isotermas|densidad|riesgo|cobertura)|"
+    r"mundial|of slopes?|de chaleur)\b|\b(?:base|heat|slope|climate)[ -]?maps?\b|\bfond de carte\b")
+_LOOK = re.compile(
+    r"\b(?:pastel\w*|wada|sanzo|lamina|bivariad\w*|bivariate|layouts?|mise en page|leyenda|simbologia|legend\w*|encabezado|titular|titulos?|subtitulos?|"
+    r"title|titre|rosa de los vientos|barra de escala|escala grafica|scale ?bar|ranking|tonos? (?:suaves?|claros?)|colores (?:suaves|tenues|claros)|"
+    r"(?:colores )?suavecit[oa]s?|elabor[oa]\w*|protagonista|mi nombre|en un mapa|mont\w+ en una hoja)\b")
+# con un layout abierto en el proyecto, estas palabras hablan de él aunque no lo digan («y ahora en oscuro»)
+_ABOUT_LAYOUT = re.compile(
+    r"\b(?:resalt\w*|destac\w*|destaque|ilumin\w*|enfoc\w*|enfoque|apag\w*|opac\w*|atencion|zona|fondo|hoja|pagina|papel|marco|recuadro|cuadricula|"
+    r"reticula|coordenadas|norte|flecha|escala|letras?|textos?|tipografia|negritas?|nota|notita|letrero|fuente|autor|firma|fecha|creditos|logo\w*|"
+    r"mapita|ubicacion|localizacion|columnas|segmentos|tramos|barra|primeros|mayores|mas altos|top|historias?|stories|instagram|facebook|linkedin|redes|"
+    r"diapositiva|presentacion|proyect\w*|imprimir|impresion|vertical|horizontal|estilo|modo|oscur\w*|claro|colores|combinacion|paleta|version|"
+    r"ahora|mejor|tambien|mismo|otro|otra|lo pones|lo quiero|se vea|origen de los datos|cambialo|ponle|mapa|carta|exporta\w*|esquina|arriba|abajo|debajo|dentro)\b")
+
+
+def wants_map(request, context=None):
+    """¿Pide un mapa terminado, o cambiar el aspecto de uno? (aunque no diga «layout» ni nombre el estilo)."""
+    n = normalize(request)
+    if _LOOK.search(n) or (_MAKE_MAP.search(n) and not _OTHER_MAP.search(n)):
+        return True
+    best = max(category_scores(request).values(), default=0)
+    layouts = re.findall(r"^\s*- layout '([^'\n]+)'", context or "", re.M)
+    if _OTHER_MAP.search(n):
+        return False
+    if not best and re.search(r"\b(?:arma\w*|haz\w*|hazme|crea\w*|prepara\w*|disena\w*|make|design|faca|fais)\b", n):
+        return True                         # «arma algo limpio donde se note…»: no habla de otra herramienta
+    if not layouts:
+        return False
+    named = any(re.search(r"\b%s\b" % re.escape(normalize(x)), n) for x in layouts if len(x) > 3)
+    return best < 8 and (named or bool(_ABOUT_LAYOUT.search(n)))
+
+
+def map_tools(request, context=None):
+    """Herramientas de mapas terminados que se describen para esta petición (sólo las que vienen al caso)."""
+    if not wants_map(request, context):
+        return []
+    n = normalize(request)
+    has_layout = bool(re.search(r"^\s*- layout '", context or "", re.M))
+    out = ["design_map", "create_normed_layout"]
+    if has_layout or re.search(r"\b(?:layouts?|leyenda|simbologia|legend\w*|titulos?|title|titre|encabezado|norte|escala)\b", n):
+        out += ["edit_layout_item", "edit_layout_legend", "edit_layout_page", "set_layout_text", "remove_layout_item", "remove_map_grid",
+                "export_layout"]
+    if re.search(r"\b(?:pastel\w*|wada|sanzo|paletas?|palettes?|combinacion\w*|colou?r\w*|cores|couleurs?|tonos?|tons?|suave\w*)\b", n):
+        out += ["apply_pastel_colors", "apply_color_palette", "find_color_palettes"]
+    if re.search(r"\b(?:mexico|mexique|pais|nacional|country|censo|census|poblacion|population|populacao|habitantes|viviendas)\b", n):
+        out.append("make_population_map")
+    if re.search(r"\b(?:bivaria\w*|cruza\w*|relaciona\w*|junto con)\b", n):
+        out.append("bivariate_map")
+    return out
+
+
 DEFAULT_CATEGORIES = ("vista", "estilo", "capas")
 
 
@@ -375,6 +433,7 @@ _SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geo
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46
+MAX_WITH_MAPS = 40      # las de mapas tienen muchos parámetros: con ellas caben menos de las otras
 
 
 def category_scores(request, api=1):
@@ -418,22 +477,24 @@ def _canonical(names, api=1):
     return sorted(names, key=lambda n: (n == "run_pyqgis",) + pos.get(n, tail))
 
 
-def select_tools(request, available, code_enabled=False, designer=False, wide=False, api=1):
+def select_tools(request, available, code_enabled=False, designer=False, wide=False, api=1, maps=()):
     """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles.
 
     En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
     «agranda» o «cambia el texto» se refieren al layout aunque la frase no lo diga.
     """
-    cats = ["base"] + (["layout"] if designer else []) + categories_for(request, api)
+    cats = ["base"] + (["mapas"] if maps else []) + (["layout"] if designer else []) + categories_for(request, api)
     if wide:   # razonamiento Mejorado/Complejo: también las categorías vecinas (peticiones de varios pasos)
         cats += [c for c in ("datos", "capas", "geoproceso", "procesos", "estilo") if c not in cats]
     if code_enabled:
         cats.append("codigo")
     chosen = []
     fixed = 1 + (1 if designer else 0)          # base (y layout en el diseñador) siempre completas
+    limit = MAX_WITH_MAPS if maps else MAX_DETAILED
     for i, cat in enumerate(cats):
-        names = [nm for nm in toolset.map_category(CATEGORIES.get(cat, []), api) if nm in available and nm not in chosen]
-        if i > fixed and len(chosen) + len(names) > MAX_DETAILED and cat != "codigo":
+        members = list(maps) if cat == "mapas" else CATEGORIES.get(cat, [])
+        names = [nm for nm in toolset.map_category(members, api) if nm in available and nm not in chosen]
+        if i > fixed and len(chosen) + len(names) > limit and cat != "codigo":
             continue                            # categoría secundaria que ya no cabe: queda en el índice
         chosen += names
     # Herramientas nuevas sin categoría: siempre detalladas.
@@ -453,7 +514,8 @@ def tools_text(registry, request, code_enabled=False, context=None, available=No
     if available is not None and len(names) <= 14:   # modos con pocas herramientas: todas en detalle
         return registry.describe_some(names)
     designer = in_designer(context)
-    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide, api=api)
+    chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide, api=api,
+                                maps=map_tools(request, context) if api >= 2 else ())
     if not designer:              # en el diseñador las de layout van primero a propósito
         chosen = _canonical(chosen, api)
     if not rest:

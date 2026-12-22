@@ -76,6 +76,12 @@ def interpolate(stops, count):
 def ramp(name="pastel", count=5, diverging=False):
     """Colores de la rampa. `name`: pastel, azul, amarillo, verde, morado, o varios («azul y amarillo»)."""
     n = normalize(str(name or "pastel"))
+    if "wada" in n:
+        from . import wada
+        spec = n.replace("sanzo", " ").replace("wada", " ").strip()
+        pid = int(spec) if spec.isdigit() else wada.number_in(spec)
+        base = [c["hex"] for c in (wada.palette(pid) or wada.palette(wada.pick(1, spec)[0][0]))["colors"]]
+        return interpolate(wada.diverging(base), count) if diverging else wada.spread(base, count)
     if diverging:
         both = set(colors_in(n))
         return interpolate(DIVERGING["azul-amarillo" if both == {"azul", "amarillo"} else "pastel"], count)

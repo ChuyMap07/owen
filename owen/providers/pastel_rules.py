@@ -23,6 +23,21 @@ def strip(text):
     return re.sub(r"\s{2,}", " ", _PHRASE.sub(" ", text)).strip(" ,.")
 
 
+def field_of(text, layer):
+    """Campo nombrado en la frase («por POBTOT», «según la población») que existe en la capa del contexto."""
+    from .lab_rules import field_in
+    fields = layer.get("fields") or []
+    for m in _FIELD.finditer(text):
+        want = normalize(m.group(1))
+        exact = [f for f in fields if normalize(f[0] if isinstance(f, (list, tuple)) else f) == want]
+        field = exact[0] if exact else None
+        if field is None and fields and isinstance(fields[0], (list, tuple)):
+            field = field_in(m.group(1), fields, layer["name"])
+        if field:
+            return field[0] if isinstance(field, (list, tuple)) else field
+    return None
+
+
 def pastel_intent(text, n, context=None):
     """("plan", …) con make_population_map o apply_pastel_colors; None si la frase no pide pastel."""
     vivid = re.search(r"\bcolores vivos\b", n)
@@ -60,17 +75,9 @@ def pastel_intent(text, n, context=None):
         elif cols and len(cols) < 4:
             args["colors"] = " y ".join(cols)
         if len(named) == 1:
-            for m in _FIELD.finditer(rest):
-                from .lab_rules import field_in
-                fields = named[0].get("fields") or []
-                want = normalize(m.group(1))
-                exact = [f for f in fields if normalize(f[0] if isinstance(f, (list, tuple)) else f) == want]
-                field = exact[0] if exact else None
-                if field is None and fields and isinstance(fields[0], (list, tuple)):
-                    field = field_in(m.group(1), fields, named[0]["name"])
-                if field:
-                    args["field"] = field[0] if isinstance(field, (list, tuple)) else field
-                    break
+            field = field_of(rest, named[0])
+            if field:
+                args["field"] = field
         if len(args["layers"]) == 1 and re.search(r"\b(?:mapa|map|carte)\b", n):
             return "plan", {"message": "Pongo los colores pastel y armo el mapa.",
                             "steps": [{"tool": "apply_pastel_colors", "args": args},

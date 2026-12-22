@@ -24,14 +24,105 @@ _FIELD = re.compile(r"\b(?:por|by|par|pelo|pela)\s+(?:el\s+|the\s+|le\s+|o\s+)?(
                     r"([A-Za-z_][\w]*)", re.I)
 
 
+# Lo que puede acompañar a la palabra clave dentro de la misma idea: «con una paleta de Wada en verdes suaves»
+_GLUE = set("a al an avec colores color cores cor couleurs couleur colors colours colour com con da das de del des dictionary do dos du e el em en "
+            "and et y la las le les lo los na no numero number num n o of os para pela por the tons tones tono tonos tonalidades "
+            "su sus un una une uma usa usando using use utilisant utilizando with in aux gama paleta paletas palette palettes "
+            "combinacion combinaciones combinacao combinaison combination muy mas tipo style estilo japonesa japanese japonaise "
+            "armonica armonicos harmonica harmonious bonita bonitos elegante sanzo wada book libro diccionario".split())
+_START = {"con", "en", "usando", "with", "using", "in", "com", "em", "avec", "utilizando", "utilisant", "usa", "use", "a"}
+_MAP_WORD = re.compile(r"\b(?:mapas?|maps?|cartes?|laminas?|layouts?|composicion|mise en page|diseno)\b")
+_NEW_MAP = re.compile(
+    r"\b(?:haz\w*|crea\w*|arma\w*|genera\w*|prepara\w*|disena\w*|elabora\w*|quiero|necesito|dame|make|create|build|design|"
+    r"prepare|i want|i need|faca|faz|crie|gere|monte|quero|fais|cree|creer|genere|je veux)\b(?:\s+\w+){0,5}?\s+"
+    r"(?:mapas?|maps?|cartes?|laminas?|layouts?|composicion|mise en page)\b|"
+    r"^(?:(?:un|una|a|um|uma|une)\s+)?(?:mapas?|map|carte|lamina)\b|\b(?:embellec\w*|redisen\w*|beautify|redesign|embelez\w*|redesenh\w*|embelli\w*)\b")
+_LAYOUT = re.compile(r"\b(?:layouts?|laminas?|mise en page|composicion|diseno)\b")
+
+
+def split(text, context=None):
+    """(paleta, frase sin la paleta): «haz un mapa bonito de los ríos con una paleta de Wada en verdes» →
+    («verde», «haz un mapa bonito de los ríos»). (None, texto) si la frase no nombra una paleta de Wada."""
+    words = [(m.start(), m.end(), normalize(m.group(0))) for m in re.finditer(r"[\w#º°.]+", text)]
+    flat = normalize(text)
+    if not _TRIGGER.search(flat):
+        return None, text
+    tone = {w for group in (wada.FAMILIES, wada.MOODS) for ws in group.values() for w in ws}
+    keys = [i for i, w in enumerate(words) if w[2].strip(".") in ("wada", "sanzo")] or \
+        [i for i, w in enumerate(words) if re.match(r"(?:combina|palet)", w[2])]
+    if not keys:
+        return None, text
+
+    def belongs(i):
+        w = words[i][2].strip(".")
+        gap = text[words[i - 1][1]:words[i][0]] if i else ""
+        return (w in _GLUE or w in tone or re.match(r"#?\d{1,3}$", w)) and "«" not in gap and '"' not in gap
+    a = b = keys[0]
+    while a > 0 and belongs(a - 1) and not re.search(r"[;:]", text[words[a - 1][1]:words[a][0]]):
+        a -= 1
+        if words[a][2] in ("con", "with", "com", "avec", "usando", "using", "utilizando", "utilisant"):
+            break
+    while b + 1 < len(words) and belongs(b + 1) and not re.search(r"[;:.»\"]", text[words[b][1]:words[b + 1][0]]):
+        b += 1
+    while b > keys[-1] and words[b][2] in _GLUE and words[b][2] not in tone:
+        b -= 1                              # «… verdes para Instagram»: el «para» es de lo que sigue
+    while a < keys[0] and words[a][2] in ("de", "del", "la", "el", "los", "las", "y", "o") and a and \
+            words[a - 1][2] not in _START:
+        a += 1
+    piece = text[words[a][0]:words[b][1]]
+    bare = re.search(r"(?<![\d:])\d{1,3}(?![\d:])", piece)
+    pid = wada.number_in(piece) or (int(bare.group(0)) if bare and 1 <= int(bare.group(0)) <= wada.TOTAL else None)
+    rest = (text[:words[a][0]].rstrip(" ,") + " " + text[words[b][1]:].lstrip(" ")).strip()
+    return ("%d" % pid if pid else _query(normalize(piece)) or "wada"), re.sub(r"\s+([,.;])", r"\1", rest).strip(" ,")
+
+
+def _map_plan(text, n, context):
+    """Un mapa completo con colores de Wada: de población, de una capa por un campo o con diseño."""
+    if not (_NEW_MAP.search(n) and _MAP_WORD.search(n)) or re.search(r"\b(?:estiliz\w*|style|stylise\w*) (?:el |the |la |o )?"
+                                                                      r"(?:mapa|map|carte)\b", n):
+        return None
+    spec, rest = split(text, context)
+    if spec is None:
+        return None
+    from .layout_rules import design_intent
+    from .poblacion_rules import population_intent
+    rn = normalize(rest)
+    found = population_intent(rest, rn, context)
+    if found and found[0] == "plan" and any(s["tool"] == "make_population_map" for s in found[1]["steps"]):
+        for s in found[1]["steps"]:
+            if s["tool"] == "make_population_map":
+                s["args"]["colors"] = "wada" if spec == "wada" else "wada " + spec
+        return found
+    found = design_intent(rest, rn, context, palette=spec)
+    if not found:
+        return None
+    steps = found[1]["steps"]
+    from ..core import gis_knowledge as gk
+    named = gk.mentioned_layers(rn, gk.context_layers(context)) if context else []
+    if len(named) == 1 and "layout" not in steps[0]["args"]:
+        from .pastel_rules import field_of
+        field = field_of(rest, named[0])
+        if field:
+            pick = {"palette": int(spec)} if spec.isdigit() else {} if spec == "wada" else {"query": spec}
+            steps.insert(0, {"tool": "apply_color_palette", "args": dict(pick, layers=[named[0]["name"]], field=field)})
+    return found
+
+
 def _query(text):
     fams, moods = wada.terms_in(text)
-    return " ".join(fams + moods + wada.names_in(text))
+    plain = {w for ws in wada.FAMILIES.values() for w in ws}        # «blue» a secas es la familia, no el tono «Blue»
+    return " ".join(fams + moods + [c for c in wada.names_in(text) if normalize(c) not in plain])
 
 
 def palette_intent(text, n, context=None):
     if not _TRIGGER.search(n):
         return None
+    if re.search(r"\bwada\b|\bsanzo\b|\d", n) or _NEW_MAP.search(n):
+        found = _map_plan(text, n, context)
+        if found:
+            return found
+        if _LAYOUT.search(n) and not _FIND.search(n) and re.search(r"^\s*- layout '", context or "", re.M):
+            return None                     # el layout que ya existe: edit_layout_rules
     pid = wada.number_in(text)
     layers = []
     if context:
@@ -95,8 +186,21 @@ def to_spanish_phrase(text, context=None):
     found = palette_intent(text, n, context)
     if not found:
         return None
-    step = found[1]["steps"][0]
+    step = found[1]["steps"][-1]
     a = step["args"]
+    if step["tool"] in ("design_map", "make_population_map") or _NEW_MAP.search(n):
+        spec, rest = split(text, context)
+        spec = spec or "wada"
+        tail = " con la combinacion %s de wada" % spec if spec.isdigit() else \
+            " con una paleta de wada" + ("" if spec == "wada" else " " + spec)
+        from .poblacion_rules import to_spanish_phrase as people
+        base = people(rest, context)
+        if base:
+            return base + tail
+    if step["tool"] == "design_map":
+        from .layout_rules import spanish_design
+        field = found[1]["steps"][0]["args"].get("field")
+        return spanish_design(a, field) + tail
     if step["tool"] == "find_color_palettes":
         out = "muestra paletas de wada"
         if a.get("query"):

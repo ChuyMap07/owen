@@ -223,13 +223,13 @@ def register(qtools):
     @reg.tool("apply_color_palette",
               "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por "
               "categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de "
-              "símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» categoriza la capa por "
-              "ese campo. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
+              "símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» pinta la capa por "
+              "ese campo: grupos si es texto, clases en degradado si es numérico. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
               [Param("palette", "integer", "número de combinación de Wada (1 a 348)", required=False),
                Param("query", "string", "si no hay número: qué colores o carácter (p. ej. «azules suaves», "
                                         "«terroso», «contraste»)", required=False),
                Param("layers", "array", "capas a estilizar (por omisión, las vectoriales visibles)", required=False),
-               Param("field", "string", "categorizar por este campo (con una sola capa)", required=False)],
+               Param("field", "string", "campo a representar (con una sola capa)", required=False)],
               risk=RISK_EDIT,
               aliases={"paleta": "palette", "combinacion": "palette", "numero": "palette", "id": "palette",
                        "colores": "query", "busqueda": "query", "estilo": "query", "capa": "layers",
@@ -264,9 +264,30 @@ def register(qtools):
                 values = sorted(lyr2.uniqueValues(lyr2.fields().indexOf(fname)), key=lambda v: str(v))
                 if not values:
                     raise ToolError("El campo '%s' no tiene valores en '%s'." % (fname, lyr2.name()))
+                if lyr2.fields().at(lyr2.fields().indexOf(fname)).isNumeric() and len(values) > 12:
+                    # muchos números distintos: clases en degradado, no un color para cada uno
+                    from qgis.core import QgsClassificationJenks
+                    from ..core import map_style
+                    from .normed_layout_tools import _lang
+                    new = QgsGraduatedSymbolRenderer(fname)
+                    new.setSourceSymbol(QgsSymbol.defaultSymbol(lyr2.geometryType()))
+                    new.setClassificationMethod(QgsClassificationJenks())
+                    new.updateClasses(lyr2, 5)
+                    ids, _base, _names = wada.pick(1, query or "", pid)
+                    ranges = new.ranges()
+                    hexes = wada.spread([c["hex"] for c in wada.palette(ids[0])["colors"]], len(ranges))
+                    for k, rg in enumerate(ranges):
+                        new.updateRangeSymbol(k, _paint(rg.symbol().clone(), hexes[k], geom))
+                        new.updateRangeLabel(k, map_style.range_label(rg.lowerValue(), rg.upperValue(), _lang()))
+                    remember(lyr2)
+                    lyr2.setRenderer(new)
+                    qtools._refresh(lyr2)
+                    used_ids.add(ids[0])
+                    done.append("«%s» por %s (%d clases en degradado)" % (lyr2.name(), fname, len(ranges)))
+                    continue
                 if len(values) > 60:
-                    raise ToolError("«%s» tiene %d valores distintos: demasiados para una paleta de Wada (usa "
-                                    "set_graduated_style si es numérico)." % (fname, len(values)))
+                    raise ToolError("«%s» tiene %d valores distintos: demasiados para una paleta de Wada."
+                                    % (fname, len(values)))
                 ids, hexes, _names = wada.pick(len(values), query or "", pid)
                 cats = QgsCategorizedSymbolRenderer.createCategories(values, QgsSymbol.defaultSymbol(lyr2.geometryType()),
                                                                      lyr2, fname)
