@@ -7,7 +7,7 @@ aparece como índice de nombres; el modelo puede pedir detalles con describe_too
 
 import re
 
-from . import timeline, toolset
+from . import site_study, timeline, toolset
 from .text import COLORS, normalize
 
 CATEGORIES = {
@@ -59,7 +59,7 @@ CATEGORIES = {
               "weighted_overlay", "run_ai_model", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
               "clip_layer", "raster_statistics"],
     "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
-    "analisis": ["open_site_planner", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+    "analisis": ["site_study", "open_site_planner", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
                  "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
     "calidad": ["verify_result", "check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
@@ -150,7 +150,8 @@ KEYWORDS = {
                  "teselas", "malla", "grilla", "hexagon", "join", "unir", "spatial", "espacial", "area", "longitud",
                  "repara", "corrig", "geometr", "invalid", "envolvente", "convex", "aleatori", "centro de cada",
                  "bufer", "centroide"],
-    "analisis": ["prioriza sitios", "mejores sitios", "mejores zonas", "ubicaciones candidatas",
+    "analisis": ["prioriza sitios", "mejores sitios", "mejores zonas", "mejor lugar", "mejores lugares", "ubicaciones candidatas",
+                 "donde conviene", "donde pon", "donde constru", "donde falta", "donde hace falta", "estudio de ubicacion",
                  "cuenca", "drenaje", "uso de suelo", "vegetacion", "localidades", "proxim", "cercan", "tematic",
                  "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
                  "estadisticas de uso", "hidrograf", "flujo de trabajo"],
@@ -311,7 +312,8 @@ KEYWORDS_I18N = {
                  "converta", "simplifique", "junte", "extraia", "tampon", "decoupe", "intersection", "fusionne",
                  "centroide", "reprojet", "calcule", "compte", "polygone", "traitement", "algorithme", "convertis",
                  "simplifie", "extrais"],
-    "analisis": ["basin", "watershed", "drainage", "land use", "vegetation", "nearest", "thematic", "folder",
+    "analisis": ["best place", "best location", "best site", "where should", "melhores locais", "onde conv", "meilleurs endroits",
+                 "basin", "watershed", "drainage", "land use", "vegetation", "nearest", "thematic", "folder",
                  "products", "organize", "groups", "workflow", "bacia", "drenagem", "uso do solo", "vegetacao",
                  "tematic", "pasta", "organize", "bassin", "occupation du sol", "thematique", "dossier", "organise"],
     "codigo": ["code", "python", "pyqgis", "script", "codigo"],
@@ -531,6 +533,8 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     # «Quiero ver cómo cambia con los años» no trae palabras de ninguna categoría: la animación va detallada.
     if timeline.over_time(normalize(request)):
         chosen += [nm for nm in ("make_time_animation", "list_time_layers") if nm in available and nm not in chosen]
+    if site_study.siting(normalize(request)):         # «¿dónde haría falta un centro de salud?»
+        chosen += [nm for nm in ("site_study", "open_site_planner") if nm in available and nm not in chosen]
     # Herramientas nuevas sin categoría: siempre detalladas.
     known = {n for names in CATEGORIES.values() for n in toolset.map_category(names, api)}
     chosen += [n for n in available if n not in known and n not in chosen]

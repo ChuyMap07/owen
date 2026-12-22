@@ -18,19 +18,19 @@
   "Puntos": "Points",
   "Evaluar sitios": "Évaluer les sites",
   "Añadir capa temporal": "Ajouter une couche temporaire",
-  "Usa puntos en un SRC local en metros y capas completas. Suma de pesos · %d %%": "Utilisez un SCR local en mètres et des couches entières. Total des poids · %d %%",
   "Excluido": "Exclu",
   "Pesos efectivos de demanda, servicio y vía · %.2f %%, %.2f %%, %.2f %%. Se omiten criterios constantes. El resultado es relativo a estos sitios.": "Poids effectifs de demande, service et route · %.2f %%, %.2f %%, %.2f %%. Les critères constants sont ignorés. Le classement est relatif à ces sites.",
   "Creé una capa temporal con %d sitios.": "Couche temporaire créée avec %d sites.",
   "Prioridad de sitios": "Priorité des sites",
   "Los datos cambiaron. Vuelve a evaluar antes de añadir la capa.": "Données modifiées. Réévaluez avant d’ajouter la couche.",
   "Elige sitios, servicios y vías en capas locales distintas sin filtros.": "Utilisez des couches locales distinctes et sans filtre pour sites, services et voies.",
-  "La capa de sitios necesita un SRC proyectado local en metros.": "Les sites exigent un SCR projeté local en mètres.",
   "Se necesitan al menos dos sitios fuera de las exclusiones.": "Deux sites au moins doivent être hors des exclusions.",
   "Los criterios con peso son idénticos en todos los sitios admisibles.": "Les critères pondérés sont identiques pour tous les sites admissibles.",
   "Cada sitio necesita una demanda numérica válida de cero o más.": "Chaque site nécessite une demande numérique positive ou nulle.",
   "Elige un campo numérico de demanda en los sitios.": "Choisissez un champ numérique de demande pour les sites.",
   "Revisa las capas vacías o incompletas.": "Vérifiez les couches vides ou incomplètes.",
-  "Usa hasta 500 sitios, 10 000 elementos por capa de referencia y 250 000 vértices en total.": "Limite de 500 sites, 10 000 entités par couche et 250 000 sommets au total.",
-  "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar.": "Géométries vides ou non valides. Corrigez la couche et réessayez."
+  "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar.": "Géométries vides ou non valides. Corrigez la couche et réessayez.",
+  "Usa puntos y capas completas; mido en metros sobre copias. Suma de pesos · %d %%": "Utilisez des points et des couches complètes ; je mesure en mètres sur des copies. Somme des poids · %d %%",
+  "No pude pasar las capas a metros. Revisa que tengan su sistema de coordenadas y que los sitios sean de una misma región.": "Je n’ai pas pu passer les couches en mètres. Vérifiez qu’elles ont un système de coordonnées et que les sites sont dans une même région.",
+  "Usa hasta 500 sitios, 60 000 elementos por capa de referencia y 1 500 000 vértices en total.": "Utilisez jusqu’à 500 sites, 60 000 entités par couche de référence et 1 500 000 sommets au total."
 }

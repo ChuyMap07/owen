@@ -380,6 +380,19 @@ def answered_state(question, reply):
     return None if len(left.split()) > 1 else state(cves[0])["short"]
 
 
+def answered_place(question, reply):
+    """Si Owen preguntó «¿En qué municipio…?» y contestaron sólo con el lugar («Reynosa», «en Celaya, Guanajuato»), el lugar."""
+    if "¿En qué municipio" not in (question or ""):
+        return None
+    r = (reply or "").strip(" .!¡¿?")
+    if not r or len(r.split()) > 9 or re.search(r"\d(?!\d{4}$)", r):
+        return None
+    if re.match(r"(?:no|si|ok|cancela\w*|olvida\w*|deja\w*|gracias|mejor|pinta\w*|abre|carga|descarga\w*|quita\w*|haz\w*|donde|que|cual|"
+                r"como|cuant\w*|usa\w*|con|la capa|mi capa)\b", normalize(r)):
+        return None
+    return re.sub(r"^(?:(?:en|de|del|es|para) )?(?:(?:el )?municipio de |la ciudad de )?", "", r, flags=re.I).strip() or None
+
+
 def answered_choice(question, reply):
     """Si Owen preguntó «¿Con cuál capa…? Encontré varias: «A», «B»» y el usuario contestó con una de ellas
     («curvas de nivel G14D83», «la de G14D83», «B»), el nombre elegido; si no, None."""

@@ -236,6 +236,16 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "site_study": (
+        "Comparé los lugares con tres criterios medidos en metros y personas: cuánta gente vive cerca, qué tan lejos está el servicio "
+        "que ya existe y qué tan cerca pasa una vía. Cada uno se lleva a la misma escala (0 a 1) antes de sumarlo con su peso; si no, "
+        "los metros pesarían más que las personas sólo por ser números más grandes.",
+        ["Vectorial › Herramientas de geometría › Centroides, sobre la capa de población por AGEB.",
+         "Vectorial › Herramientas de geoproceso › Buffer con tu radio de atención, y Unir atributos por localización (resumen) para sumar "
+         "la población.",
+         "Caja de herramientas › Distancia al eje más próximo (línea a eje), hacia los servicios que ya existen y hacia las vías.",
+         "Calculadora de campos: lleva cada criterio a la escala 0–1 con (valor − mínimo) / (máximo − mínimo) y suma cada uno por su peso.",
+         "Cambia los pesos y repite la suma: si el primer lugar cambia, la decisión depende de lo que más te importe."]),
     "make_time_animation": (
         "Hice una animación: un mapa por cada fecha con la misma área, la misma simbología y las mismas clases. Si cada "
         "cuadro tuviera sus propias clases, un color significaría algo distinto cada año y el cambio no se podría comparar.",

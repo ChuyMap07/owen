@@ -76,6 +76,9 @@ CASES = [
     ("Sismos", "es", "resume los sismos y dime qué me recomiendas", "quake_summary", ""),
     ("Sismos", "en", "earthquakes of Oaxaca in 2023 magnitude greater than 5", "download_ssn_quakes", ""),
     ("Sismos", "es", "¿qué sismos tengo descargados?", "list_ssn_downloads", ""),
+    # Estudio de ubicación (2.59.0): usa el Censo del estado si ya está descargado y OpenStreetMap
+    ("Sitios", "es", "¿dónde conviene poner una clínica en Colima, Colima?", "site_study", ""),
+    ("Sitios", "es", "ahora con más peso a la población", "site_study", ""),
     # Laboratorio de SIG 1 (2.42.0): ejercicios de clase con los sismos que bajó la batería (otros datos)
     ("Laboratorio", "es", "selecciona los {capa:Sismos} con magnitud entre 4.5 y 6", "select_features", ""),
     ("Laboratorio", "es", "resalta en amarillo las filas de {capa:Sismos} cuya magnitud sea mayor a 5",
