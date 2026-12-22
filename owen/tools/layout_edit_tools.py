@@ -695,7 +695,14 @@ def register(qtools):
                 opts.pop("focus")
             if size and not orient:
                 opts.pop("orientation", None)
-            out = reg.execute("design_map", dict(opts, layout=lay.name(), replace=bool(made)))
+            if opts.get("tool"):            # mapas en serie y dashboards: se rehacen con su propia herramienta
+                change = {n: v for n, v in (("style", style), ("orientation", orient), ("size", size)) if v is not None}
+                if not change:
+                    raise ToolError("En un atlas o dashboard puedo cambiar el estilo, la hoja y la orientación; cada página ya "
+                                    "resalta su propio lugar.")
+                out = reg.execute(opts["tool"], dict(change, layout=lay.name()))
+            else:
+                out = reg.execute("design_map", dict(opts, layout=lay.name(), replace=bool(made)))
             messages.append(out["message"])
             lay = resolve_layout(out["layout"])
             pages = lay.pageCollection()
@@ -744,6 +751,11 @@ def register(qtools):
             text = norma.date_text(None, lang)
         if not text:
             raise ToolError("¿Qué texto pongo?")
+        if "{" in text and lay.atlas().enabled() and lay.atlas().coverageLayer() is not None:
+            from ..core.atlas_series import template      # «Municipio de {nombre}»: cambia con cada página
+            from .atlas_series_tools import _name_field
+            cover = lay.atlas().coverageLayer()
+            text = template(text, [f.name() for f in cover.fields()], _name_field(cover))
         pw, ph = _page_size_mm(lay.pageCollection().pages()[0])
         k = min(max(min(pw, ph) / 215.9, 0.62), 4.0)
         title = find_role(lay, "titulo")

@@ -5891,6 +5891,443 @@
   ]
  },
  {
+  "name": "create_atlas",
+  "description": "Mapas en serie (atlas): un mapa por cada entidad de una capa (cada municipio, cuenca, ruta o escuela) con su nombre de título, la entidad resaltada, escala propia, simbología y ubicación. names, top+by o filter eligen páginas; grid divide una zona en N hojas (o a la escala dada). export=true las guarda todas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de cobertura (una página por entidad)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con el nombre de cada página",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título; acepta {campo}, p. ej. Municipio de {NOMGEO}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo; acepta {campo}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "names",
+    "type": "array",
+    "description": "sólo estas entidades, por nombre",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "top",
+    "type": "integer",
+    "description": "sólo las N con el valor más alto de `by`",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "by",
+    "type": "string",
+    "description": "campo para ordenar o elegir las primeras (-campo = de menor a mayor)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "filter",
+    "type": "string",
+    "description": "expresión para limitar las páginas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja, presentacion, cuadrado o historia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "la misma escala en todas, p. ej. 50000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "same_scale",
+    "type": "boolean",
+    "description": "una sola escala en la que quepan todas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "highlight",
+    "type": "boolean",
+    "description": "resaltar la entidad de cada página",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "only_feature",
+    "type": "boolean",
+    "description": "ocultar lo que queda fuera de la entidad",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "grid",
+    "type": "integer",
+    "description": "dividir la capa en estas hojas (0 = las que pida la escala)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas del mapa (si no, las visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout existente que se vuelve atlas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "export",
+    "type": "boolean",
+    "description": "exportar todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_atlas",
+  "description": "Exporta todas las páginas de un atlas o dashboard que ya existe: un PDF con todas (single_pdf=true) o un archivo por página en pdf, png, jpg o svg con el nombre de cada entidad.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout con atlas (si no, el último)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": "pdf",
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dpi",
+    "type": "integer",
+    "description": "resolución",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_dashboard",
+  "description": "Dashboard (tablero) en un layout: tarjetas con cifras, mapa, gráficas y tablas de cualquier capa. Con polígonos hace una página por entidad con el atlas y todo cambia en cada una (lugar que ocupa, evolución, lo que hay dentro de otras capas); summary=true o una capa de puntos o líneas da una sola hoja con el resumen.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa del dashboard",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos para las cifras (si no, los más importantes)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "charts",
+    "type": "array",
+    "description": "linea | barras | dona | ranking | categorias | tabla (si no, según los datos); +dona la suma a las que hay",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "related",
+    "type": "array",
+    "description": "capas que se cuentan dentro de cada entidad, p. ej. escuelas; +ríos la suma",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "category",
+    "type": "string",
+    "description": "campo de categorías",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título; acepta {campo}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con el nombre de cada entidad",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "summary",
+    "type": "boolean",
+    "description": "una sola hoja con el total de la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "names",
+    "type": "array",
+    "description": "sólo estas entidades, por nombre",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "top",
+    "type": "integer",
+    "description": "sólo las N con el valor más alto de `by`",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "by",
+    "type": "string",
+    "description": "campo para ordenar o elegir las primeras (-campo = de menor a mayor)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "filter",
+    "type": "string",
+    "description": "expresión para limitar las páginas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja, presentacion, cuadrado o historia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "dashboard existente que se rehace con los cambios",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "export",
+    "type": "boolean",
+    "description": "exportar todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "make_output_folder",
   "description": "Crea una carpeta de resultados (con subcarpetas opcionales, p. ej. 'vectores, rasters, mapas') junto al proyecto o en Documentos y hace que los resultados de Owen se guarden ahí.",
   "risk": "edit",
@@ -6242,69 +6679,6 @@
     "name": "invert",
     "type": "array",
     "description": "variables donde un valor alto es 'peor' (restan en el índice)",
-    "required": false,
-    "default": null,
-    "enum": null
-   }
-  ]
- },
- {
-  "name": "create_atlas",
-  "description": "Atlas cartográfico: un mapa por cada entidad de una capa (p. ej. cada municipio) con título del nombre, leyenda, escala y norte. Usa el layout indicado o crea uno tamaño carta. Con export=true exporta un PDF por entidad (o uno solo con todas las páginas si single_pdf=true) a 300 dpi.",
-  "risk": "edit",
-  "params": [
-   {
-    "name": "layer",
-    "type": "string",
-    "description": "capa de cobertura (una página por entidad)",
-    "required": true,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "field",
-    "type": "string",
-    "description": "campo con el nombre de cada página",
-    "required": false,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "layout",
-    "type": "string",
-    "description": "layout a usar (vacío = crear uno)",
-    "required": false,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "export",
-    "type": "boolean",
-    "description": "exportar los PDF",
-    "required": false,
-    "default": false,
-    "enum": null
-   },
-   {
-    "name": "single_pdf",
-    "type": "boolean",
-    "description": "un solo PDF con todas las páginas",
-    "required": false,
-    "default": false,
-    "enum": null
-   },
-   {
-    "name": "folder",
-    "type": "string",
-    "description": "carpeta de salida de los PDF",
-    "required": false,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "filter",
-    "type": "string",
-    "description": "expresión para limitar las páginas",
     "required": false,
     "default": null,
     "enum": null

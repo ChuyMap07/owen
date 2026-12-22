@@ -12,23 +12,6 @@ def carto_intent(text, n, context):
         return None
     polys = _layers(context, "polygon")
     tgt = next(iter(_named(n, polys)), None)
-    # atlas / PDF por entidad
-    m = re.search(r"\batlas\b|\b(?:un )?(?:mapa|pdf|lamina)s? (?:en pdf )?(?:por|para) cada (\w+)|\bpdf por (\w+)", n)
-    if m:
-        word = next((g for g in m.groups() if g), None)
-        cov = tgt or next((l for l in polys if word and normalize(l["name"])[:5] == word[:5]), None) or \
-            next((l for l in polys if re.search(r"municip", normalize(l["name"]))
-                  and re.search(r"municip", n)), None)
-        if not cov:
-            return _ask("¿Qué capa recorre el atlas (una página por entidad)?")
-        args = {"layer": cov["id"]}
-        if re.search(r"\bpdf\b|\bexporta", n):
-            args["export"] = True
-            if re.search(r"\bun solo pdf\b|\bun pdf con todas|\ben un (?:solo )?archivo\b", n):
-                args["single_pdf"] = True
-        return _plan("Armo un atlas con una página por cada entidad de «%s»%s." % (
-            cov["name"], " y exporto los PDF" if args.get("export") else ""),
-            [{"tool": "create_atlas", "args": args}])
     # bivariado
     if re.search(r"\bbivariad\w*|\bbivariant\w*", n):
         if not tgt:

@@ -48,6 +48,7 @@ from .registry import RISK_EDIT, Param, ToolError
 RESOURCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
 CONTEXT_FROM = 1500000      # de 1:1 500 000 en adelante los países de QGIS empatan bien con los datos
 _FONTS_READY = []
+QUIET = [False]             # los mapas en serie y los dashboards abren el diseñador hasta que terminan de armarlo
 
 
 def load_fonts():
@@ -533,6 +534,7 @@ def _legend_formats(legend, st, size, k):
             legend.rstyle(comp).setTextFormat(fmt)
         except AttributeError:
             legend.setStyleFont(comp, fmt.font())
+            legend.setFontColor(QColor(st["ink"]))      # QGIS 3.28 tiene un solo color para toda la leyenda
     ratio = size / 8.5
     legend.setSymbolHeight(3.6 * ratio)
     legend.setSymbolWidth(6.4 * ratio)
@@ -924,6 +926,8 @@ def register(qtools):
                     ins.setCrs(crs)
                     ins.setLayers(world if country is not None and main.width() < 12 else world[1:])
                     ins.setKeepLayerSet(True)
+                    ins.setExtent(ext)          # en QGIS 3.28 zoomToExtent sin una extensión previa deja el recuadro en blanco
+                    _place(ins, b["inset"])
                     ins.zoomToExtent(ext)
                     ins.setBackgroundColor(QColor(st["water"]))
                     _frame(ins, st["rule"] if key != "atlas" else st["ink"], 0.2 * k)
@@ -1005,7 +1009,8 @@ def register(qtools):
 
         qtools._push_undo("mapa '%s'" % name, undo)
         try:
-            qtools.iface.openLayoutDesigner(lay)
+            if not QUIET[0]:
+                qtools.iface.openLayoutDesigner(lay)
         except Exception:  # noqa: BLE001
             pass
         shown = {"cuadrado": "cuadrado para redes", "historia": "vertical para historias",
