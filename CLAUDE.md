@@ -459,6 +459,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v12, entrenamiento por zona y complementos**. El generador y el cuaderno de Colab incluyen quince familias y 23 casos reservados, con aclaraciones ante zonas ausentes y acciones ambiguas. La generación usa casos sintéticos, sin leer el perfil de QGIS.
 
+- **2.54.0 Owen v12 integrado** (22-dic, lote de Codex PR #116–#123 encadenados sobre `codex/v12-base`, unidos de una vez sobre 2.49.1; 2.50–2.53 quedaron apartadas para otros hilos). Choques con el rediseño resueltos en `ui/data_hub.py` (`style_nav` + ancho para «Comparar versiones») y `ui/sources_dialog.py` (botón «Buscar por zona» + «Más países muy pronto»). Arreglos del revisor: categoría propia «versiones» en el router (compare_versions, map_version_changes, measure/map_point_shifts; metidas en «datos» empujaban esa categoría fuera del detalle en API 1 y `generales_t` fallaba); `zone_rules` acepta «vista del mapa/esta vista/en pantalla» y el nombre EONET/METAR sin verbo; eonet/metar/noaa/geodatabase/openfilegdb/quickosm en `vocabulario_sig.txt` (el corrector cambiaba EONET→«bonet», METAR→«mentar»). «compara Enero con Junio por folio» sin la palabra «versiones» sigue yendo al modelo. El paquete de entrenamiento v12 espera a los hilos 2.50–2.53.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

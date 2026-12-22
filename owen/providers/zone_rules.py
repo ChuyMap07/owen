@@ -14,11 +14,13 @@ EVENTS = {
 
 
 def zone_intent(text, n, context=None):
-    if not re.search(r"\b(?:busca\w*|descarg\w*|trae|muestra\w*|carga\w*|consulta\w*|find|show|download|"
-                     r"mostr\w*|baixe|cherche\w*|affiche\w*|telecharge\w*)\b", n):
+    named = re.search(r"\b(?:eonet|metar)\b", n)   # el nombre del servicio basta, sin verbo
+    if not named and not re.search(r"\b(?:busca\w*|descarg\w*|trae|muestra\w*|carga\w*|consulta\w*|find|show|"
+                                   r"download|mostr\w*|baixe|cherche\w*|affiche\w*|telecharge\w*)\b", n):
         return None
-    visible = re.search(r"\b(?:vista actual|mapa visible|extension actual|lienzo|current (?:view|extent)|"
-                        r"vista atual|vue actuelle|canvas)\b", n)
+    visible = re.search(r"\b(?:vista actual|vista del mapa|esta vista|mapa visible|area visible|en pantalla|"
+                        r"extension actual|lienzo|current (?:view|extent)|map view|vista atual|vista do mapa|"
+                        r"vue actuelle|vue de la carte|canvas)\b", n)
     topics = [k for k, rx in EVENTS.items() if re.search(r"\b(?:"+rx+r")\b", n)]
     sources = []
     if "eonet" in n or (topics and ("nasa" in n or visible)):
