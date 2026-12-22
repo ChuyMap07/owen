@@ -150,6 +150,7 @@ CASES = [
     ("gif de los incendios de 2018 a 2021, sin que se acumulen, colores pastel y que se titule Fuego en la sierra",
      {"format": "gif", "style": "pastel", "mode": "periodo", "title": "Fuego en la sierra", "layer": "incendios",
       "start": "2018-01-01", "end": "2021-12-31"}),
+    ("anima los incendios con colores pastel", {"style": "pastel", "layer": "incendios"}),
     ("anima los incendios semana a semana", {"step": "semana", "layer": "incendios"}),
     ("haz un gif de los huracanes", {"format": "gif", "layer": "huracanes"}),      # no está: la herramienta lo dirá
     ("make an animated map of incendios by month", {"step": "mes", "layer": "incendios"}),

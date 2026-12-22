@@ -6,7 +6,7 @@ El estilo pastel de un layout lo atienden layout_rules (mapa nuevo) y edit_layou
 
 import re
 
-from ..core import pastel
+from ..core import pastel, timeline
 from ..core.text import normalize
 
 _PHRASE = re.compile(
@@ -26,7 +26,7 @@ def strip(text):
 def pastel_intent(text, n, context=None):
     """("plan", …) con make_population_map o apply_pastel_colors; None si la frase no pide pastel."""
     vivid = re.search(r"\bcolores vivos\b", n)
-    if not (pastel.mentions(n) or vivid) or re.search(r"\?$|^(?:que|como|cual)\b|\bwada\b|\bsanzo\b", n):
+    if not (pastel.mentions(n) or vivid) or timeline.STRONG.search(n) or re.search(r"\?$|^(?:que|como|cual)\b|\bwada\b|\bsanzo\b", n):
         return None
     if re.search(r"\bbivariad\w*|\bbivariate\b", n):
         from .course_maps import carto_intent
@@ -88,7 +88,7 @@ def pastel_intent(text, n, context=None):
 def to_spanish_phrase(text, context=None):
     """en/pt/fr con «pastel» → la forma española, conservando capa y campo."""
     n = normalize(text)
-    if not pastel.mentions(n) or re.search(r"\b(?:layout|mise en page)\b", n):
+    if not pastel.mentions(n) or timeline.STRONG.search(n) or re.search(r"\b(?:layout|mise en page)\b", n):
         return None
     if re.search(r"\b(?:style|estilo)\b", n):
         return None
