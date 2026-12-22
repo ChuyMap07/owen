@@ -46,6 +46,10 @@ Solo en estos casos:
 4. **Datos externos** cuando pides buscar un lugar o descargar datos de una fuente. El servicio
    recibe los parámetros necesarios para la búsqueda, que pueden incluir la zona y las fechas.
 
+5. **Telegram**, sólo si conectas tu teléfono. Telegram recibe los mensajes, las respuestas, las imágenes, los
+   archivos y las ubicaciones de ese chat. Las notas de voz se transcriben en tu equipo. El token del bot se guarda
+   únicamente si pides recordar el teléfono (cifrado en Windows) y se borra al desconectar.
+
 Consulta [cómo se gestionan las credenciales y los informes](https://github.com/ChuyMap07/owen/blob/main/docs/AUTENTICACION.md) en el repositorio.
 
 Owen bloquea los algoritmos de Processing que descargan datos de Internet. Después de la instalación, Owen

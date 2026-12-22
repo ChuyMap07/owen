@@ -440,7 +440,9 @@ class ChatDock(QDockWidget):
             self.agent_menu = QMenu(self)
             self.agent_menu.addAction(tr("Priorizar sitios"), self.open_sites)
             self.mobile_action = self.agent_menu.addAction(tr("Conectar Telegram"), self.open_mobile)
-            self.whatsapp_action = self.agent_menu.addAction(tr("Conectar WhatsApp"), self.open_whatsapp)
+            # WhatsApp necesita un número de empresa en Meta y un servidor propio: queda aparte, para quien ya los tenga.
+            more = self.agent_menu.addMenu(tr("Otras conexiones"))
+            self.whatsapp_action = more.addAction(tr("Conectar WhatsApp"), self.open_whatsapp)
             agent_btn = self._icon_button("", tr("Agente de proyecto"), self.open_agent_menu,
                                           icons.flow_icon(ink, 20, hot))
             hl.addWidget(agent_btn)
@@ -887,7 +889,7 @@ class ChatDock(QDockWidget):
 
     def _project_closed(self):
         """Descarta también respuestas tardías, aclaraciones y adjuntos del proyecto anterior."""
-        self.disconnect_mobile()
+        self.disconnect_mobile(keep=True)
         from ..core import teach
         teach.LAST.update(steps=[], titles=[])
         self._sent.clear()
@@ -1114,8 +1116,7 @@ class ChatDock(QDockWidget):
             return
         self._worker = None
         if self._remote_turn:
-            from .remote_turn import FAIL
-            self._remote_turn.finish(tr(FAIL))
+            self._remote_turn.failed()
             return
         self._set_busy(False)
         _log("Error del modelo: %s" % error, "Warning")
@@ -1772,11 +1773,24 @@ class ChatDock(QDockWidget):
         self._whatsapp.raise_()
         self._whatsapp.activateWindow()
 
-    def disconnect_mobile(self):
+    def resume_mobile(self):
+        """Al abrir QGIS: vuelve a conectar el teléfono que el usuario pidió recordar."""
+        from ..core import phone_link
+        if self.layout_target is None and getattr(self, "_mobile", None) is None:
+            record = phone_link.load(settings.data_dir())
+            if record:
+                from .mobile_dialog import MobileDialog
+                self._mobile = MobileDialog(self)
+                self._mobile.resume(record)
+
+    def disconnect_mobile(self, keep=False):
+        """`keep`: sólo cambió el proyecto, así que el teléfono recordado sigue conectado."""
         if getattr(self, "_whatsapp", None) is not None:
             self._whatsapp.disconnect_bot()
             self._whatsapp.hide()
         if getattr(self, "_mobile", None) is not None:
+            if keep and self._mobile.project_changed():
+                return
             self._mobile.disconnect_bot()
             self._mobile.hide()
 

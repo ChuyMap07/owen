@@ -8,16 +8,17 @@ from ..core.result_review import _local
 
 ERROR = "No pude generar el mapa. Revisa la vista y las capas en QGIS."
 LOCAL = "Para compartir el mapa usa sólo capas locales visibles y una vista con extensión válida."
+NOTHING = "No hay capas visibles en el mapa. Pide que muestre alguna o que haga zoom a una capa."
 WAIT = "Owen está ocupado o acaba de preparar un mapa. Intenta de nuevo en unos segundos."
 
 
-def _view(canvas):
+def _view(canvas, web=False):
     settings = QgsMapSettings(canvas.mapSettings())
     layers = settings.layers()
     size = settings.outputSize()
     if (not settings.hasValidSettings() or not layers or len(layers) > 40
             or min(size.width(), size.height()) < 1 or max(size.width(), size.height()) > 10*min(size.width(), size.height())
-            or any(not l.isValid() or not _local(l) for l in layers)):
+            or any(not l.isValid() or not (web or _local(l)) for l in layers)):
         raise ValueError
     identity = (settings.extent().toString(12), settings.rotation(), settings.destinationCrs().toWkt(),
                 tuple((l.id(), l.source()) for l in layers))
@@ -29,8 +30,8 @@ def _view(canvas):
     return settings, identity
 
 
-def jpeg(image):
-    if image.isNull() or max(image.width(), image.height()) > 1200:
+def jpeg(image, side=1200):
+    if image.isNull() or max(image.width(), image.height()) > side:
         raise ValueError
     buffer = QBuffer()
     if not buffer.open(getattr(QIODevice, "OpenModeFlag", QIODevice).WriteOnly):
@@ -60,7 +61,8 @@ class MapPreview:
         if job:
             job.cancelWithoutBlocking()
 
-    def request(self):
+    def request(self, caption=""):
+        """Con control completo también valen los mapas base web: al teléfono sólo va la imagen ya dibujada."""
         dialog = self.dialog
         s = dialog.session
         if not s or not s.owner or not s.share_map or s.whatsapp or s.clock() >= s.remote_until:
@@ -68,15 +70,15 @@ class MapPreview:
         if dialog.dock.busy or self.job or s.clock() < self.next_allowed:
             dialog.reply(tr(WAIT))
             return
-        self.next_allowed = s.clock()+10
+        self.next_allowed = s.clock()+(3 if s.full else 10)
         try:
             canvas = dialog.dock.iface.mapCanvas()
-            settings, identity = _view(canvas)
+            settings, identity = _view(canvas, s.full)
             job = QgsMapRendererParallelJob(settings)
             job.setParent(dialog)
             self.job = job
         except Exception:
-            dialog.reply(tr(LOCAL))
+            dialog.reply(tr(NOTHING if s.full else LOCAL))
             return
 
         timer = QTimer(job)
@@ -96,15 +98,17 @@ class MapPreview:
                     or s.clock() >= s.remote_until):
                 return
             try:
-                if job.errors() or identity != _view(canvas)[1]:
+                if (job.errors() and not s.full) or identity != _view(canvas, s.full)[1]:
                     raise ValueError
-                if not dialog.poller.send_map(s.owner, jpeg(job.renderedImage())):
+                image = jpeg(job.renderedImage())
+                if not (dialog.poller.send_map(s.owner, image, caption) if caption else
+                        dialog.poller.send_map(s.owner, image)):
                     raise ValueError
             except Exception:
                 dialog.reply(tr(ERROR))
 
         timer.timeout.connect(timeout)
-        timer.start(20000)
+        timer.start(45000 if s.full else 20000)
         job.finished.connect(finished)
         # La conexión nativa se desconecta con el objeto. No llamar al envoltorio Python al destruirlo.
         job.finished.connect(job.deleteLater)

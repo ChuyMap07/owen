@@ -72,6 +72,8 @@ bot.setProperty("text", "@PruebaBot")
 window.mockPosition(26.08, -98.29)
 plugin.usePosition(False)
 assert message.property("text") == "/utm 26.0800000 -98.2900000"
+plugin.usePosition("save")
+assert message.property("text") == "/punto 26.0800000 -98.2900000 "
 plugin.usePosition(True)
 assert plugin.property("startPoint")
 window.mockPosition(26.09, -98.30)

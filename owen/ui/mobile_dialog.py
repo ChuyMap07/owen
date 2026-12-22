@@ -2,9 +2,9 @@
 import queue
 
 from qgis.PyQt.QtCore import QTimer, Qt
-from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QLineEdit, QListWidget, QMessageBox, QPushButton,
+from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QLabel, QLineEdit, QListWidget, QMessageBox, QPushButton,
                                  QVBoxLayout, QWidget)
-from ..core import mobile, telegram_bot
+from ..core import mobile, phone_link, settings, telegram_bot
 from ..core.i18n import tr
 from ..tools import mobile_map
 from ..tools.registry import ToolError
@@ -20,6 +20,19 @@ WA_LOCATION = "También puedes compartir una ubicación fija para revisarla como
 REMOTE_HELP = ("Control remoto por una hora. Escribe directamente a Owen. Prueba «Lista las capas». "
                "Confirma cambios con /aprobar y el código recibido. /cancelar detiene la petición "
                "y vacía la bandeja. /desconectar cierra la sesión. Usa /estado, /capas o /seleccion.")
+FULL_HELP = ("Escríbeme como en el chat de QGIS, o manda una nota de voz. Te enseño el plan y espero tu «Aceptar» "
+             "antes de cambiar algo.\n\nEjemplos\n"
+             "• Descarga la carta F14B24 y carga las curvas de nivel\n"
+             "• Haz un mapa de los municipios de Colima\n"
+             "• Mándame el mapa\n"
+             "• Mándame el layout en PDF\n"
+             "• Mándame la capa Municipios en KML")
+FIELD_HELP = "En campo, comparte tu ubicación para guardar un punto y después manda una foto con su comentario."
+MENU = (("mapa", "Ver el mapa de QGIS"), ("capas", "Cuántas capas hay"), ("proyectos", "Abrir un proyecto reciente"),
+        ("archivos", "Recibir los últimos archivos"), ("deshacer", "Deshacer lo último que hizo Owen"),
+        ("estado", "Qué está haciendo Owen"), ("cancelar", "Detener lo que está haciendo"),
+        ("ayuda", "Qué puedo pedir"), ("desconectar", "Dejar de controlar QGIS desde aquí"))
+FIELD_MINUTES = 15          # una foto y una ubicación mandadas en este lapso son del mismo punto
 ERRORS = {"invalid": "Telegram rechazó el token. Revísalo en BotFather.",
           "conflict": "Otro servicio utiliza este bot. Crea uno exclusivo para Owen.",
           "network": "Se perdió la conexión. Comprueba Internet y vuelve a vincular."}
@@ -42,6 +55,28 @@ def distance(text):
         return tr("Distancia geodésica WGS84 · %.2f m") % meters
     except (ValueError, RuntimeError, OverflowError):
         return tr("Usa grados decimales. Ejemplo /distancia 19 -99 20 -99")
+
+
+def _open_url(url):
+    from qgis.PyQt.QtCore import QUrl
+    from qgis.PyQt.QtGui import QDesktopServices
+    QDesktopServices.openUrl(QUrl(url))
+
+
+def recent_projects():
+    """[(clave, nombre, ruta)] de los proyectos recientes de QGIS que siguen en su carpeta."""
+    import hashlib
+    import os
+    from qgis.core import QgsSettings
+    found = QgsSettings()
+    found.beginGroup("UI/recentProjects")
+    out = []
+    for group in sorted((g for g in found.childGroups() if g.isdigit()), key=int):
+        path = str(found.value(group+"/path", "") or "")
+        if os.path.isfile(path):
+            name = os.path.splitext(os.path.basename(path))[0]
+            out.append((hashlib.sha256(path.encode()).hexdigest()[:12], name, path))
+    return out
 
 
 class MobileDialog(QDialog):
@@ -77,6 +112,9 @@ class MobileDialog(QDialog):
             form.addWidget(_text("2. Introduce la clave del puente de Owen. Conserva las claves de Meta en el servidor."))
         else:
             form.addWidget(_text("1. En Telegram abre @BotFather y usa /newbot. Crea un bot exclusivo para Owen."))
+            father = QPushButton(tr("Abrir BotFather en este equipo"))
+            father.clicked.connect(lambda: _open_url("https://t.me/BotFather"))
+            form.addLayout(_row(father))
             form.addWidget(_text("2. Pega aquí el token de ese bot. Sólo se usa en memoria durante la sesión."))
         self.token = QLineEdit()
         self.token.setEchoMode(getattr(QLineEdit, "EchoMode", QLineEdit).Password)
@@ -88,6 +126,10 @@ class MobileDialog(QDialog):
         self.status = _text("")
         self.status.setTextInteractionFlags(getattr(Qt, "TextInteractionFlag", Qt).TextSelectableByMouse)
         v.addWidget(self.status)
+        self.qr = QLabel()
+        self.qr.setAlignment(getattr(Qt, "AlignmentFlag", Qt).AlignCenter)
+        self.qr.hide()
+        v.addWidget(self.qr)
         self.counts = QCheckBox(tr("Permitir recuentos de capas y selección sin nombres ni atributos"))
         v.addWidget(self.counts)
         self.folder = None
@@ -109,7 +151,27 @@ class MobileDialog(QDialog):
             self.choose = QPushButton()
             self.choose.clicked.connect(self.choose_folder)
             options.addWidget(self.choose)
+            self.full = QCheckBox(tr("Control completo · pedir desde el teléfono lo mismo que en este chat"))
+            self.full.setToolTip(tr("Los cambios esperan tu «Aceptar» en el teléfono. Código, SQL, instalaciones y "
+                                    "borrados sólo se hacen frente a QGIS."))
+            self.full.toggled.connect(self.full_toggled)
+            options.addWidget(self.full)
+            self.extra = QWidget()
+            more = QVBoxLayout(self.extra)
+            more.setContentsMargins(18, 0, 0, 0)
+            self.files = QCheckBox(tr("Mandar al teléfono los mapas y archivos que haga Owen"))
+            self.field = QCheckBox(tr("Guardar como puntos las ubicaciones y fotos que mande"))
+            self.keep = QCheckBox(tr("Recordar este teléfono y conectarlo solo al abrir QGIS"))
+            self.keep.setToolTip(tr("El token se guarda cifrado para tu usuario de Windows. En otros sistemas, en un "
+                                    "archivo que sólo tú puedes leer. Desconectar lo borra."))
+            self.awake = QCheckBox(tr("No dejar que el equipo se suspenda mientras esté conectado"))
+            self.keep.toggled.connect(self.refresh)
+            for box in (self.files, self.field, self.keep, self.awake):
+                more.addWidget(box)
+            options.addWidget(self.extra)
             v.addWidget(self.permissions)
+            self.awake_guard = phone_link.Awake()
+            self._reset_field()
         self.approve = theme.set_class(QPushButton(tr("Autorizar este chat privado")), "primary")
         self.approve.clicked.connect(self.pair)
         v.addWidget(self.approve)
@@ -138,20 +200,70 @@ class MobileDialog(QDialog):
         self.background = QPushButton(tr("Mantener conectado en segundo plano"))
         self.background.clicked.connect(self.hide)
         self.end = QPushButton(tr("Desconectar"))
-        self.end.clicked.connect(self.disconnect_bot)
+        self.end.clicked.connect(self.forget)
         v.addLayout(_row(self.background, self.end))
         for btn in self.findChildren(QPushButton):
             btn.setAutoDefault(False)
         self.timer = QTimer(self)
         self.timer.setInterval(300)
         self.timer.timeout.connect(self.tick)
-        dock.tools.project.fileNameChanged.connect(self.disconnect_bot)
-        dock.tools.project.cleared.connect(self.disconnect_bot)
+        dock.tools.project.fileNameChanged.connect(self.project_event)
+        dock.tools.project.cleared.connect(self.project_event)
         self.refresh()
 
     def reject(self):
-        self.disconnect_bot()
+        if not (self.session and self.session.keep):     # el teléfono recordado sigue aunque se cierre la ventana
+            self.disconnect_bot()
         super().reject()
+
+    def _reset_field(self):
+        self.last_files, self.spot, self.photo = [], None, None
+        self.modal_since = self.typed = self.told_late = 0
+        self.modal = None
+
+    def full_toggled(self, on):
+        for box in (self.maps, self.files, self.field, self.keep, self.awake):
+            box.setChecked(on)
+        self.refresh()
+
+    def project_event(self, *_):
+        if not self.project_changed():
+            self.disconnect_bot()
+
+    def project_changed(self):
+        """El teléfono recordado no depende del proyecto. Lo pendiente era para el anterior y se descarta."""
+        s = self.session
+        if self.wa or not s or not s.keep or not s.owner:
+            return False
+        if self.dock._exec is None:
+            if self.turn():
+                self.turn().cancel()
+            s.orders.clear()
+        self.spot = self.photo = None
+        return True
+
+    def resume(self, record):
+        if self.session:
+            return
+        self.session = mobile.Session.restore(record)
+        self.poller = telegram_bot.Poller(record["token"], persistent=True)
+        self.restored = True
+        self.awake_guard.set(bool(record.get("awake")))
+        self.begin()
+
+    def begin(self):
+        if not self.wa:
+            self.poller.protect = not self.session.full
+        self.destroyed.connect(self.poller.stop.set)
+        self.problem = ""
+        self.timer.start()
+        self.refresh()
+
+    def forget(self, *_):
+        """Desconectar a propósito también olvida el teléfono."""
+        if not self.wa:
+            phone_link.forget(settings.data_dir())
+        self.disconnect_bot()
 
     def choose_folder(self):
         import os
@@ -188,16 +300,19 @@ class MobileDialog(QDialog):
             return
         self.session = mobile.Session(whatsapp=self.wa)
         self.poller = whatsapp.Poller(address, token) if self.wa else telegram_bot.Poller(token)
-        self.destroyed.connect(self.poller.stop.set)
-        self.problem = ""
-        self.timer.start()
-        self.refresh()
+        self._token = None if self.wa else token     # sólo hasta autorizar, por si se pide recordar el teléfono
+        self.restored = False
+        self.begin()
 
     def disconnect_bot(self, *_):
         self.timer.stop()
         if not self.wa:
             self.preview.cancel()
+            self.full.setChecked(False)
             self.maps.setChecked(False)
+            self.awake_guard.set(False)
+            self._reset_field()
+        self._token = None
         turn = self.turn()
         if self.poller:
             self.poller.stop.set()
@@ -231,12 +346,31 @@ class MobileDialog(QDialog):
 
     def pair(self):
         direct = not self.wa and self.remote.isChecked()
-        if self.session and self.session.approve(self.counts.isChecked(), remote=direct, share_map=direct and self.maps.isChecked(),
-                                                 share_answers=direct and self.answers.isChecked(), folder=self.folder):
+        full = direct and self.full.isChecked()
+        s = self.session
+        if s and s.approve(self.counts.isChecked(), remote=direct, share_map=direct and self.maps.isChecked(),
+                           share_answers=direct and self.answers.isChecked(), folder=self.folder, full=full,
+                           keep=full and self.keep.isChecked(), field=full and self.field.isChecked(),
+                           share_files=full and self.files.isChecked()):
+            if full:
+                self.poller.protect = False      # son sus propios mapas: que los pueda guardar y reenviar
+                self.poller.persistent = True    # un corte de Internet no obliga a volver al escritorio
+                self.poller.menu(s.owner, [(c, tr(d)) for c, d in MENU])
+                self.awake_guard.set(self.awake.isChecked())
+            if s.keep:
+                options = {k: getattr(s, k) for k in phone_link.FLAGS if k != "awake"}
+                try:
+                    phone_link.save(settings.data_dir(), self._token, s.owner,
+                                    dict(options, awake=self.awake.isChecked()), s.folder)
+                except (OSError, AttributeError):
+                    self.problem = tr("No pude guardar la conexión. Seguirá activa hasta que cierres QGIS.")
+            self._token = None
             self.reply(tr("Owen vinculado.")+" "+self.guide())
             self.refresh()
 
     def guide(self):
+        if self.session and self.session.full:
+            return tr(FULL_HELP)+("\n\n"+tr(FIELD_HELP) if self.session.field else "")
         if self.session and self.session.remote_until:
             return tr(REMOTE_HELP)+(" "+tr("Usa /mapa para recibir una imagen.") if self.session.share_map else "")
         return tr(WA_HELP)+" "+tr(WA_LOCATION) if self.wa else tr(HELP)
@@ -245,9 +379,12 @@ class MobileDialog(QDialog):
         s = self.session
         event = s.receive(update)
         if event == "stop":
-            self.disconnect_bot()
+            self.forget()
             return
         if not event:
+            return
+        if s.full and self.handle_full(event, update):
+            self.refresh()
             return
         if event == "clear" and not self.wa:
             self.preview.cancel()
@@ -311,6 +448,366 @@ class MobileDialog(QDialog):
             self.reply(tr(answers[event]))
         self.refresh()
 
+    # ------------------------------------------------------------------ control completo
+    def handle_full(self, event, update):
+        """Lo que sólo existe con control completo. True si ya quedó atendido."""
+        message = update.get("message") or {}
+        turn = self.turn()
+        if event == "late":
+            return True                 # el aviso va en tick(), uno solo aunque lleguen varios mensajes
+        if event == "button":
+            data = update["callback_query"]["data"]
+            if data.startswith("ow:go:"):
+                self.go(data[6:])
+                return True
+            if data.startswith("ow:pr:"):
+                self.open_project(data[6:])
+                return True
+        elif event == "media":
+            self.media(mobile.media(message), message)
+            return True
+        elif event == "field":
+            self.field_text(message["text"].strip())
+            return True
+        elif event in ("deshacer", "proyectos", "archivos"):
+            self.go({"deshacer": "undo", "proyectos": "projects", "archivos": "files"}[event])
+            return True
+        elif event == "clear" and not turn and self.dock._pending is not None:
+            self.dock._reject_plan()    # un plan que quedó esperando frente a QGIS
+        elif event == "queued":
+            if turn and turn.answer(self.session.orders[-1].text):
+                self.session.orders.pop()
+                return True
+            self.next_order()
+            return True
+        return False
+
+    def next_order(self):
+        """Atiende la orden más antigua si Owen está libre. Si no, se queda en la fila y corre al terminar."""
+        from .remote_turn import FAIL, RemoteTurn, occupied
+        s, dock = self.session, self.dock
+        turn = self.turn()
+        if turn and turn.proposal and turn.proposal.code:
+            turn.finish(tr("Descarté el plan anterior y sigo con tu nueva petición."))
+        if not s.orders:
+            return
+        text = s.orders[0].text
+        from ..core.remote_full import send_intent
+        wanted = send_intent(text)
+        if occupied(dock, full=True):
+            if dock._pending is not None and not self.turn():
+                self.reply(tr("En QGIS quedó un plan esperando respuesta. Manda /cancelar para descartarlo y seguir."))
+            elif s.orders[-1].number not in getattr(self, "_told", ()):
+                self._told = {o.number for o in s.orders}
+                self.reply(tr("Estoy ocupado. Tu orden quedó en la fila (%d) y la hago al terminar.") % len(s.orders))
+            return
+        s.orders.popleft()
+        if wanted and self.send_wanted(wanted):
+            return
+        from ..core import modes
+        draft = dock.input.toPlainText()
+        if dock.mode != modes.ACCIONES:
+            dock.set_mode(modes.ACCIONES)
+        turn = RemoteTurn(self)
+        try:
+            dock._send_text(text, remote=turn)
+            if self.turn() is not turn:          # sin motor instalado, por ejemplo
+                self.reply(tr(FAIL))
+        except Exception:
+            if self.turn():
+                turn.cancel()
+            else:
+                self.reply(tr(FAIL))
+        finally:
+            if draft:
+                dock.input.setPlainText(draft)
+
+    def go(self, what):
+        from ..tools.registry import ToolError
+        if what == "map":
+            self.show_map()
+        elif what == "files":
+            self.send_wanted(("files",))
+        elif what == "undo":
+            if self.dock.busy:
+                self.reply(tr("Espera a que termine lo que estoy haciendo, o manda /cancelar."))
+                return
+            from ..core.remote_full import clean
+            try:
+                self.reply(clean(self.dock.tools.registry.execute("undo_last_change", {})["message"]),
+                           [[{"text": tr("Ver el mapa"), "callback_data": "ow:go:map"}]])
+            except (ToolError, RuntimeError) as exc:
+                self.reply(clean(exc) or tr("No pude deshacerlo."))
+        elif what == "close":
+            self.close_modal()
+        elif what == "projects":
+            rows = [[{"text": name[:60], "callback_data": "ow:pr:"+key}] for key, name, _p in recent_projects()[:8]]
+            self.reply(tr("¿Qué proyecto abro?") if rows else tr("No hay proyectos recientes en QGIS."), rows or None)
+
+    def show_map(self):
+        if self.session.share_map:
+            title = self.dock.tools.project.title() or self.dock.tools.project.baseName()
+            self.preview.request(title)
+        else:
+            self.reply(tr("Compartir el mapa está desactivado en QGIS."))
+
+    def open_project(self, key):
+        path = next((p for k, _n, p in recent_projects() if k == key), None)
+        project = self.dock.tools.project
+        if self.dock.busy:
+            self.reply(tr("Espera a que termine lo que estoy haciendo, o manda /cancelar."))
+        elif not path:
+            self.reply(tr("Ese proyecto ya no está en su carpeta."))
+        elif project.isDirty() and project.mapLayers():
+            self.reply(tr("El proyecto abierto tiene cambios sin guardar. Escribe «guarda el proyecto» y vuelve a elegir."))
+        else:
+            self.modal_since = 0
+            self.watch_until = self.session.clock()+120
+
+            def run():
+                self.dock.iface.addProject(path)
+                self.reply(tr("Abrí el proyecto. Capas · %d") % len(project.mapLayers()),
+                           [[{"text": tr("Ver el mapa"), "callback_data": "ow:go:map"}]])
+            QTimer.singleShot(0, run)
+
+    def after_buttons(self, results):
+        """Botones para seguir después de una respuesta, según lo que se hizo."""
+        row = []
+        if any(r["ok"] for r in results):
+            if self.session and self.session.share_map:
+                row.append({"text": tr("Ver el mapa"), "callback_data": "ow:go:map"})
+            names = [r["tool"] for r in results if r["ok"]]
+            registry = self.dock.tools.registry
+            if any(n in registry.names() and registry.risk_of(n) == "edit" for n in names) and self.dock.tools._undo:
+                row.append({"text": tr("Deshacer"), "callback_data": "ow:go:undo"})
+        return [row] if row else None
+
+    def deliver(self, results, layouts):
+        """Al terminar un turno: manda los documentos nuevos y una imagen del layout que se hizo o cambió."""
+        from ..core.remote_full import files_of
+        auto, rest = files_of(results)
+        if auto or rest:
+            self.last_files = auto+rest
+        if not self.session or not self.session.share_files:
+            return
+        self.send_files(auto[:5])
+        if any(p.lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".svg")) for p in auto):
+            return
+        manager = self.dock.tools.project.layoutManager()
+        names = [r["result"]["layout"] for r in results if r["ok"] and isinstance(r.get("result"), dict)
+                 and isinstance(r["result"].get("layout"), str) and self.risky(r["tool"])]
+        names += [l.name() for l in manager.printLayouts() if l.name() not in layouts]
+        layout = manager.layoutByName(names[-1]) if names else None
+        if layout is not None:
+            from ..tools.phone_tools import layout_jpeg
+            try:
+                self.poller.send_map(self.session.owner, layout_jpeg(layout), layout.name())
+            except (ValueError, RuntimeError, AttributeError):
+                pass
+
+    def risky(self, tool):
+        registry = self.dock.tools.registry
+        return tool in registry.names() and registry.risk_of(tool) == "edit"
+
+    def send_files(self, paths):
+        import os
+        big = []
+        for path in paths:
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                continue
+            if 0 < size <= telegram_bot.MAX_UPLOAD:
+                self.poller.send_file(self.session.owner, path)
+            else:
+                big.append(os.path.basename(path))
+        if big:
+            self.reply(tr("Quedó en tu equipo, pero pesa más de lo que admite Telegram: %s") % ", ".join(big))
+
+    def send_wanted(self, wanted):
+        """«Mándame el mapa», «el layout», «la capa…» o «los archivos». False si Owen debe contestar como siempre."""
+        from ..core.remote_full import clean
+        from ..tools import phone_tools
+        kind = wanted[0]
+        if kind == "map":
+            self.show_map()
+            return True
+        if not self.session.share_files:
+            self.reply(tr("Mandar archivos está desactivado en QGIS."))
+            return True
+        if kind == "files":
+            if self.last_files:
+                self.send_files(self.last_files[:8])
+            else:
+                self.reply(tr("Todavía no he hecho archivos en esta sesión."))
+            return True
+        try:
+            self.send_files([phone_tools.export(self.dock.tools, *wanted)])
+        except (ToolError, RuntimeError, KeyError) as exc:
+            self.reply(clean(exc))
+        return True
+
+    # ---------------------------------------------------------- lo que manda el teléfono
+    def media(self, item, message):
+        s = self.session
+        if item["kind"] == "voice":
+            from ..core import voice
+            size = settings.voice_value("size", "base")
+            if not voice.dictation_ready() or not voice.model_downloaded(size):
+                self.reply(tr("Para entenderte por voz, activa el dictado en QGIS: Configuración › Voz. "
+                              "Mientras, escríbeme."))
+            elif item["big"] or item["seconds"] > 120:
+                self.reply(tr("Manda notas de voz de hasta dos minutos."))
+            else:
+                self.poller.fetch(s.owner, item["file"], {"kind": "voice", "size": size})
+            return
+        if not s.field:
+            self.reply(tr("Guardar ubicaciones y fotos está desactivado en QGIS."))
+        elif item["kind"] == "location":
+            self.save_spot(item["lat"], item["lon"], accuracy=item["accuracy"])
+        elif item["big"]:
+            self.reply(tr("La foto pesa más de 20 MB. Mándala como foto, no como archivo."))
+        else:
+            self.poller.fetch(s.owner, item["file"], {"kind": "photo", "note": item["note"], "suffix": item["suffix"]})
+
+    def recent(self, thing):
+        return thing if thing and self.session.clock()-thing["time"] < 60*FIELD_MINUTES else None
+
+    def save_spot(self, lat, lon, note="", accuracy=None):
+        from ..tools import phone_tools
+        photo = self.recent(self.photo) or {}
+        try:
+            fid, total = phone_tools.add_point(self.dock.tools, lat, lon, note or photo.get("note", ""),
+                                               photo.get("path", ""), accuracy)
+        except (ToolError, RuntimeError, OSError):
+            self.reply(tr("No pude guardar el punto. Revisa QGIS."))
+            return
+        self.photo = None
+        self.spot = {"fid": fid, "lat": lat, "lon": lon, "photo": photo.get("path"), "time": self.session.clock()}
+        self.reply(tr("Punto guardado en «Puntos del teléfono» (%d en total).") % total+" "+(
+            tr("Le puse la foto que mandaste.") if photo else
+            tr("Manda una foto con comentario, o escribe /nota y el texto, para completarlo.")))
+
+    def field_text(self, text):
+        verb, _, rest = text.partition(" ")
+        rest = rest.strip()
+        if verb.lower() == "/punto":
+            parts = rest.replace(",", " ").split(None, 2)
+            try:
+                lat, lon = mobile.coordinates("/punto "+" ".join(parts[:2]))
+            except ValueError:
+                self.reply(tr("Usa /punto lat lon en grados WGS84. Ejemplo /punto 26.08 -98.29"))
+                return
+            self.save_spot(lat, lon, parts[2] if len(parts) > 2 else "")
+            return
+        spot = self.recent(self.spot)
+        if not spot:
+            self.reply(tr("Primero comparte una ubicación."))
+            return
+        self.complete_spot(spot, nota=rest)
+
+    def complete_spot(self, spot, **values):
+        from ..tools import phone_tools
+        try:
+            if values.get("foto") and spot["photo"]:    # segunda foto del mismo lugar: otro punto igual
+                spot["fid"], _n = phone_tools.add_point(self.dock.tools, spot["lat"], spot["lon"])
+            phone_tools.update_point(self.dock.tools, spot["fid"], **values)
+        except (ToolError, RuntimeError, OSError):
+            self.reply(tr("No pude guardar el punto. Revisa QGIS."))
+            return
+        spot["photo"] = values.get("foto") or spot["photo"]
+        self.reply(tr("Listo, lo agregué al último punto."))
+
+    def received(self, tag, data):
+        """Un archivo del dueño ya bajado por el hilo de red."""
+        if not data:
+            self.reply(tr("No pude recibir el archivo. Vuelve a mandarlo."))
+            return
+        if tag["kind"] == "voice":
+            from .workers import FuncWorker
+            from ..core import voice
+            worker = FuncWorker(lambda: voice.transcribe_bytes(data, tag["size"]), self)
+            session = self.session
+            worker.done.connect(lambda text: self.heard(session, text))
+            worker.failed.connect(lambda _e: self.heard(session, ""))
+            worker.finished.connect(worker.deleteLater)
+            worker.start()
+            return
+        from ..tools import phone_tools
+        try:
+            path = phone_tools.save_photo(data, tag["suffix"])
+            place = phone_tools.photo_place(path)
+        except (ToolError, RuntimeError, OSError):
+            self.reply(tr("No pude guardar la foto."))
+            return
+        spot = self.recent(self.spot)
+        if place:
+            self.photo = {"path": path, "note": tag["note"], "time": self.session.clock()}
+            self.save_spot(*place)
+        elif spot:
+            self.complete_spot(spot, foto=path, nota=tag["note"])
+        else:
+            self.photo = {"path": path, "note": tag["note"], "time": self.session.clock()}
+            self.reply(tr("Guardé la foto. Comparte tu ubicación en los próximos %d minutos para ponerla en el mapa.")
+                       % FIELD_MINUTES)
+
+    def heard(self, session, text):
+        if session is not self.session or session.closed:
+            return
+        text = " ".join(str(text or "").split())[:800]
+        if not text:
+            self.reply(tr("No entendí la nota de voz. Intenta de nuevo o escríbeme."))
+            return
+        self.reply(tr("Entendí: «%s»") % text)
+        event = session.push(text)
+        if event == "queued":
+            turn = self.turn()
+            if turn and turn.answer(text):
+                session.orders.pop()
+            elif session.full:
+                self.next_order()
+        self.refresh()
+
+    # ---------------------------------------------------------- vigilancia
+    def watch(self):
+        """Cada tick con control completo: fila, avisos de escritura y ventanas que bloquean QGIS."""
+        from qgis.PyQt.QtWidgets import QApplication
+        s = self.session
+        now = s.clock()
+        if s.late and now-self.told_late > 3:
+            n, s.late, self.told_late = s.late, 0, now
+            self.reply(tr("Llegaron %d mensajes mientras QGIS estaba cerrado o el equipo suspendido. No los hice: "
+                          "vuelve a mandar lo que todavía quieras.") % n)
+        turn = self.turn()
+        waiting = turn and turn.proposal and turn.proposal.code
+        if turn and not waiting and now-self.typed > 5:
+            self.typed = now
+            self.poller.typing(s.owner)
+        modal = QApplication.activeModalWidget()
+        if modal is None or modal is self or not (turn or now < getattr(self, "watch_until", 0)):
+            self.modal, self.modal_since = None, 0
+        elif not self.modal_since:
+            self.modal_since = now
+        elif self.modal is not modal and now-self.modal_since >= 3:
+            from ..core.remote_full import clean
+            self.modal = modal
+            text = getattr(modal, "text", None)
+            detail = text() if callable(text) else ""
+            self.reply(tr("QGIS abrió una ventana y espera respuesta: %s") % clean(
+                " · ".join(t for t in (modal.windowTitle(), detail if isinstance(detail, str) else "") if t), 400),
+                [[{"text": tr("Cerrar esa ventana"), "callback_data": "ow:go:close"}]])
+        if s.orders and not self.dock.busy and modal is None:
+            self.next_order()
+
+    def close_modal(self):
+        from qgis.PyQt.QtWidgets import QApplication
+        modal = QApplication.activeModalWidget()
+        if modal is None or modal is self:
+            self.reply(tr("Ya no hay ninguna ventana abierta."))
+        else:
+            modal.reject() if isinstance(modal, QDialog) else modal.close()
+            self.reply(tr("Cerré la ventana."))
+
     def tick(self):
         if not self.session:
             return
@@ -321,6 +818,8 @@ class MobileDialog(QDialog):
             return
         if self.turn():
             self.turn().tick()
+        if self.session.full and self.session.owner and self.poller:
+            self.watch()
         if self.inbox.count() != len(self.session.orders):
             self.refresh()
         for _ in range(20):
@@ -331,14 +830,27 @@ class MobileDialog(QDialog):
             except queue.Empty:
                 return
             if event == "error":
+                if data == "invalid" and not self.wa:      # token revocado: no insistir al abrir QGIS
+                    phone_link.forget(settings.data_dir())
                 self.disconnect_bot()
                 self.status.setText(tr((WA_ERRORS if self.wa else ERRORS)[data]))
                 return
             if event == "message":
                 self.handle(data)
                 continue
+            if event == "file":
+                if self.session and self.session.owner:
+                    self.received(*data)
+                continue
+            if event == "lost":
+                self.problem = tr("Un mensaje no llegó al teléfono.")
+                self.refresh()
+                continue
             if event == "ready":
                 self.bot = data
+                if self.restored:
+                    self.poller.menu(self.session.owner, [(c, tr(d)) for c, d in MENU])
+                    self.reply(tr("QGIS está abierto y te escucho. Manda /proyectos para abrir uno, o escríbeme."))
             self.problem = tr("Reconectando…") if event == "retry" else ""
             self.refresh()
 
@@ -350,6 +862,13 @@ class MobileDialog(QDialog):
         direct = not self.wa and self.remote.isChecked()
         self.counts.setVisible(bool(s and s.candidate) and not direct)
         if not self.wa:
+            full = direct and self.full.isChecked()
+            self.remote.setText(tr("Control remoto · enviar mensajes al chat de Owen") if full and self.keep.isChecked()
+                                else tr("Control remoto durante una hora · enviar mensajes al chat de Owen"))
+            self.extra.setVisible(full)
+            self.answers.setVisible(not full)
+            self.choose.setVisible(not full)
+            self.show_qr(s)
             self.remote.setVisible(bool(s and s.candidate))
             self.permissions.setVisible(bool(s and s.candidate and direct))
             self.choose.setText(tr("Desactivar exportaciones") if self.folder else
@@ -382,12 +901,13 @@ class MobileDialog(QDialog):
         elif paired:
             status = tr("Conectado a @%s · chat %d") % (self.bot, s.owner)
             if s.remote_until:
-                status += " · "+tr("Control remoto activo")
+                status += " · "+tr("Control completo" if s.full else "Control remoto activo")
         elif s.candidate:
             status = tr("Solicitud del chat %d. Autoriza sólo si acabas de enviar el código.") % s.candidate
         else:
             status = tr("3. En el chat privado con @%s envía este mensaje antes de 5 minutos.") % self.bot
             status += "\n/vincular "+s.code
+            status += "\n"+tr("O escanea este código con la cámara del teléfono y pulsa Iniciar.")
         self.status.setText(self.problem or status)
         selected = self.selected()
         self.inbox.clear()
@@ -412,6 +932,24 @@ class MobileDialog(QDialog):
                 label = tr("Control remoto activo")+" · "+label
             self.dock.mobile_action.setText(label)
         self.dock.agent_btn.setToolTip(tr("Agente de proyecto")+" · "+label if paired else tr("Agente de proyecto"))
+
+    def show_qr(self, s):
+        """Código QR que abre el bot en el teléfono con el código de vinculación ya puesto."""
+        text = "https://t.me/%s?start=%s" % (self.bot, s.code) if s and s.code and self.bot else ""
+        self.qr.setVisible(bool(text))
+        if text and self.qr.property("owenText") != text:
+            from qgis.PyQt.QtGui import QImage, QPixmap
+            from ..core import qr
+            rows = qr.matrix(text)
+            side = qr.SIZE+8
+            image = QImage(side, side, getattr(QImage, "Format", QImage).Format_RGB32)
+            image.fill(0xFFFFFFFF)
+            for r, row in enumerate(rows):
+                for c, dark in enumerate(row):
+                    if dark:
+                        image.setPixel(c+4, r+4, 0xFF000000)
+            self.qr.setPixmap(QPixmap.fromImage(image.scaled(side*4, side*4)))
+        self.qr.setProperty("owenText", text)
 
     def selected(self):
         item = self.inbox.currentItem()

@@ -47,7 +47,9 @@ Item {
             error = qsTr("Activa el posicionamiento en QField y espera una ubicación válida.")
             return
         }
-        if (!measure) {
+        if (measure === "save") {
+            message.text = "/punto " + point + " "
+        } else if (!measure) {
             message.text = "/utm " + point
         } else if (startPoint.length === 0) {
             startPoint = point
@@ -159,6 +161,13 @@ Item {
                         Layout.fillWidth: true
                         Layout.minimumHeight: 44
                         onClicked: plugin.usePosition(false)
+                    }
+                    Button {
+                        text: qsTr("Guardar punto")
+                        Layout.fillWidth: true
+                        Layout.columnSpan: 2
+                        Layout.minimumHeight: 44
+                        onClicked: plugin.usePosition("save")
                     }
                     Button {
                         text: plugin.startPoint ? qsTr("Punto B") : qsTr("Punto A")

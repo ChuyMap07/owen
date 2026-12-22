@@ -155,6 +155,7 @@ class OwenPlugin:
             QTimer.singleShot(15000, self._check_sources)
             QTimer.singleShot(20000, self._check_model_update)
             QTimer.singleShot(5000, self._prewarm_engine)
+            QTimer.singleShot(8000, self._resume_phone)
         except Exception:  # noqa: BLE001
             pass
         # Asistente de errores: botón «Preguntar a Owen» cuando falla un geoproceso o un script.
@@ -164,6 +165,20 @@ class OwenPlugin:
             self.error_watcher = ErrorWatcher(self.iface, self.ask_about_error, self.iface.mainWindow())
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             self.error_watcher = None
+
+    def _resume_phone(self):
+        """Vuelve a conectar el teléfono recordado, sin abrir el panel si está cerrado."""
+        try:
+            from .core import phone_link
+            if self.main is None or phone_link.load(settings.data_dir()) is None:
+                return
+            hidden = self.main.dock is None
+            dock = self.main.ensure_dock()
+            if hidden:
+                dock.hide()
+            dock.resume_mobile()
+        except Exception:  # noqa: BLE001 - nunca estorbar al abrir QGIS
+            pass
 
     def _move_models(self):
         """Copia en segundo plano los modelos de <perfil>/owen/models a la carpeta de Owen junto a las descargas.
