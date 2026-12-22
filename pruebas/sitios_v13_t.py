@@ -39,8 +39,7 @@ for values, delta in ((sites, 0), (sites, 101), (sites, True), (sites, 1.5), (si
         raise AssertionError
     except ValueError:
         pass
-for text in ("Prioriza sitios para una escuela", "Encuentra las mejores zonas para construir un hospital en Reynosa",
-             "Compara escenarios de sitios", "Analiza la sensibilidad de mis ubicaciones",
+for text in ("Prioriza sitios para una escuela", "Compara escenarios de sitios", "Analiza la sensibilidad de mis ubicaciones",
              "¿Qué pasa si cambio los pesos de los sitios?", "Compare site scenarios",
              "Comparar cenários de locais", "Comparer les scénarios de sites",
              "Rank sites", "Priorize locais", "Classer les sites"):

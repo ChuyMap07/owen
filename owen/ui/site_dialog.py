@@ -1,6 +1,6 @@
 """Decisiones de ubicación con vista previa y pesos locales por proyecto."""
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFormLayout,
-                                 QHeaderView, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
+                                 QHeaderView, QLineEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
                                  QStackedWidget, QVBoxLayout, QWidget)
 from ..core import settings
 from ..core.memory import project_key
@@ -30,8 +30,9 @@ def _fill(table, index, values):
 
 
 class SiteDialog(QDialog):
-    def __init__(self, tools, parent=None):
+    def __init__(self, tools, parent=None, ask=False):
         super().__init__(parent)
+        self.request = ""
         self.tools, self.busy, self.reviewed, self.result_text = tools, False, None, ""
         self.key = project_key(tools.project.fileName())
         self.pref = "site_weights/" + (self.key or "")
@@ -50,6 +51,8 @@ class SiteDialog(QDialog):
         v.addWidget(title)
         v.addWidget(_text("Se favorece mayor demanda, mayor distancia al servicio existente y menor distancia "
                           "a la vía. Son distancias en línea recta, sin tiempos de viaje."))
+        if ask:
+            v.addLayout(self.finder())
         self.form = QWidget()
         v.addWidget(self.form)
         form = QFormLayout(self.form)
@@ -118,6 +121,27 @@ class SiteDialog(QDialog):
         v.addLayout(_row(self.evaluate, self.toggle, self.add))
         self.reset()
 
+    def finder(self):
+        """«Que Owen consiga los datos»: arma la petición y la contesta el chat, con su confirmación de siempre."""
+        from ..core.site_study import SERVICES
+        self.service, self.town = QComboBox(), QLineEdit()
+        for key, info in SERVICES.items():
+            self.service.addItem(tr(info[0]).capitalize(), key)
+        self.town.setPlaceholderText(tr("Municipio y estado, p. ej. Reynosa, Tamaulipas"))
+        go = theme.set_class(QPushButton(tr("Buscar los datos y comparar")), "secondary")
+        go.setAutoDefault(False)
+        go.setEnabled(False)
+        self.town.textChanged.connect(lambda text: go.setEnabled(bool(text.strip())))
+        go.clicked.connect(self.find)
+        return _row(_text("¿No tienes las capas? Yo las consigo:"), self.service, self.town, go)
+
+    def find(self):
+        from ..core.site_study import SERVICES
+        if self.busy or not self.town.text().strip():
+            return
+        self.request = "¿Dónde conviene poner %s en %s?" % (SERVICES[self.service.currentData()][0], self.town.text().strip())
+        self.accept()
+
     def view(self, index):
         self.views.setCurrentIndex(index)
         self.toggle.setText(tr("Volver a sitios" if index else "Comparar escenarios"))
@@ -151,7 +175,7 @@ class SiteDialog(QDialog):
         self.add.setEnabled(False)
         total = sum(w.value() for w in self.weights)
         self.evaluate.setEnabled(total == 100)
-        self.info.setText(tr("Usa puntos en un SRC local en metros y capas completas. Suma de pesos · %d %%") % total)
+        self.info.setText(tr("Usa puntos y capas completas; mido en metros sobre copias. Suma de pesos · %d %%") % total)
 
     def reject(self):
         if not self.busy:

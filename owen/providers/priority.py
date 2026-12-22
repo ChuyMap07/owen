@@ -26,7 +26,7 @@ LEVELS = {
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
-        ("sitios", "site_rules:site_intent", "priorizar sitios candidatos con pesos y exclusiones"),
+        ("sitios", "site_rules:site_intent", "dónde conviene poner un servicio (busca los datos) y comparar sitios propios"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
                                               "exportar el atlas, con cualquier capa"),
@@ -116,6 +116,7 @@ LEVELS = {
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
+    ("sitios", "site_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
@@ -143,6 +144,8 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("sitios", "censo"): "«mejores zonas para una primaria en Zapopan, Jalisco con la población del censo»: el estudio completo, que "
+                         "baja el Censo él mismo",
     ("animacion", "curso"): "«haz un timelapse con las capas NDVI»: las capas ya existen; el curso preguntaría de qué imagen "
                             "calcular el NDVI",
     ("animacion", "sismos"): "«haz un gif de los sismos de Guerrero de 2015 a 2025»: baja los sismos con la misma regla y "

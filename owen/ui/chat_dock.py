@@ -1783,7 +1783,10 @@ class ChatDock(QDockWidget):
     def open_sites(self):
         if not self.busy:
             from .site_dialog import SiteDialog
-            SiteDialog(self.tools, self).exec()
+            dlg = SiteDialog(self.tools, self, ask=True)
+            dlg.exec()
+            if dlg.request:
+                self._send_text(dlg.request)
 
     def open_plugins(self):
         from .plugins_dialog import PluginsDialog

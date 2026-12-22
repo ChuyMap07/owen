@@ -7,8 +7,8 @@ from . import version_tools
 from .registry import ToolError, RISK_VIEW
 
 STALE = "Los datos cambiaron. Vuelve a evaluar antes de añadir la capa."
-LIMIT = "Usa hasta 500 sitios, 10 000 elementos por capa de referencia y 250 000 vértices en total."
-METERS = "La capa de sitios necesita un SRC proyectado local en metros."
+LIMIT = "Usa hasta 500 sitios, 60 000 elementos por capa de referencia y 1 500 000 vértices en total."
+METERS = "No pude pasar las capas a metros. Revisa que tengan su sistema de coordenadas y que los sitios sean de una misma región."
 MISSING = "Elige sitios, servicios y vías en capas locales distintas sin filtros."
 INVALID = "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar."
 
@@ -23,21 +23,31 @@ class Snapshot:
     step: int
 
 
-def snapshot(project, ids, demand, weights, step=10):
-    from qgis.core import (Qgis, QgsCoordinateTransform, QgsFeatureRequest, QgsGeometry,
-                           QgsWkbTypes, NULL)
-    if len(ids) not in (3, 4) or len(set(ids)) != len(ids) or not all(ids):
-        raise ToolError(MISSING)
-    layers = [version_tools.resolve(project, k) for k in ids]
-    crs = layers[0].crs()
+def metric_crs(layer, project):
+    """SRC para medir: el de la capa si ya está en metros; si está en grados o en Web Mercator, su zona UTM (en copias)."""
+    from qgis.core import Qgis
+    from .site_study_tools import _utm
+    crs = layer.crs()
     try:
         meters = Qgis.DistanceUnit.Meters
     except AttributeError:
         from qgis.core import QgsUnitTypes
         meters = QgsUnitTypes.DistanceMeters
-    if (not crs.isValid() or crs.isGeographic() or crs.mapUnits() != meters or
-            not crs.toWkt().startswith(("PROJCS[", "PROJCRS[")) or crs.authid() == "EPSG:3857"):
+    if not crs.isValid():
         raise ToolError(METERS)
+    if (crs.isGeographic() or crs.mapUnits() != meters or crs.authid() == "EPSG:3857" or
+            not crs.toWkt().startswith(("PROJCS[", "PROJCRS["))):
+        crs = _utm(layer.extent(), crs, project)[0]
+    return crs
+
+
+def snapshot(project, ids, demand, weights, step=10):
+    from qgis.core import (QgsCoordinateTransform, QgsFeatureRequest, QgsGeometry,
+                           QgsWkbTypes, NULL)
+    if len(ids) not in (3, 4) or len(set(ids)) != len(ids) or not all(ids):
+        raise ToolError(MISSING)
+    layers = [version_tools.resolve(project, k) for k in ids]
+    crs = metric_crs(layers[0], project)
     if demand not in version_tools.columns(layers[0]):
         raise ToolError("Elige un campo numérico de demanda en los sitios.")
     copies, vertices = [], 0
@@ -48,7 +58,7 @@ def snapshot(project, ids, demand, weights, step=10):
         transform = QgsCoordinateTransform(layer.crs(), crs, project) if crs != layer.crs() else None
         if transform and not transform.isValid():
             raise ToolError(METERS)
-        limit = 10000 if i else 500
+        limit = 60000 if i else 500
         count = layer.featureCount()
         if count > limit:
             raise ToolError(LIMIT)
@@ -60,7 +70,7 @@ def snapshot(project, ids, demand, weights, step=10):
             if g.isNull() or g.isEmpty():
                 raise ToolError(tr(INVALID)+" "+layer.name())
             vertices += g.constGet().nCoordinates()
-            if vertices > 250000 or len(rows) >= limit:
+            if vertices > 1500000 or len(rows) >= limit:
                 raise ToolError(LIMIT)
             if transform:
                 try:
@@ -161,7 +171,7 @@ def publish(tools, args, reviewed):
     if snapshot(tools.project, **args) != state:
         raise ToolError(STALE)
     out = QgsVectorLayer("Point", tr("Prioridad de sitios"), "memory")
-    out.setCrs(tools.project.mapLayer(args["ids"][0]).crs())
+    out.setCrs(metric_crs(tools.project.mapLayer(args["ids"][0]), tools.project))
     schema = [("fid_origen", "int"), ("orden", "int"), ("puntos", "double"), ("demanda", "double"),
               ("servicio_m", "double"), ("via_m", "double"), ("excluido", "int"),
               ("mejor", "int"), ("peor", "int"), ("primero", "int"), ("casos", "int"),

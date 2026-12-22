@@ -216,6 +216,13 @@ CASES = [
     ("en", "download the protected areas of Jalisco", "base", "conabio", "download_conabio"),
     ("pt", "baixe as áreas naturais protegidas de Oaxaca", "base", "conabio", "download_conabio"),
     ("fr", "télécharge les aires protégées de la carte F14B24", "base", "conabio", "download_conabio"),
+    # --- estudio de ubicación (2.59.0) ---
+    ("es", "¿dónde conviene poner una clínica en Reynosa?", "base", "sitios", "site_study"),
+    ("es", "mejores zonas para una primaria en Zapopan, Jalisco con la población del censo", "base", "sitios", "site_study"),
+    ("es", "prioriza sitios para una escuela", "base", "sitios", "open_site_planner"),
+    ("en", "where should I put a pharmacy in Celaya, Guanajuato?", "base", "sitios", "site_study"),
+    ("fr", "où faut-il construire une école à Reynosa ?", "base", "sitios", "site_study"),
+    ("es", "descarga los hospitales de Reynosa de OSM", "base", "datos_abiertos", None),
     # --- mapas de población de México (2.39.0) ---
     ("es", "Población absoluta y relativa, 2020 (escala: estatal)", "base", "poblacion_mx", "make_population_map"),
     ("es", "Crecimiento de la población, 2010-2020 (escala: estatal)", "base", "poblacion_mx", "make_population_map"),

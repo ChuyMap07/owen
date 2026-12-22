@@ -18,19 +18,19 @@
   "Puntos": "Points",
   "Evaluar sitios": "Evaluate sites",
   "Añadir capa temporal": "Add temporary layer",
-  "Usa puntos en un SRC local en metros y capas completas. Suma de pesos · %d %%": "Use points in a local metric CRS and complete layers. Weight total · %d %%",
   "Excluido": "Excluded",
   "Pesos efectivos de demanda, servicio y vía · %.2f %%, %.2f %%, %.2f %%. Se omiten criterios constantes. El resultado es relativo a estos sitios.": "Effective weights for demand, service and road · %.2f %%, %.2f %%, %.2f %%. Constant criteria are ignored. Results are relative to these sites.",
   "Creé una capa temporal con %d sitios.": "Created a temporary layer with %d sites.",
   "Prioridad de sitios": "Site priority",
   "Los datos cambiaron. Vuelve a evaluar antes de añadir la capa.": "Data changed. Reassess before adding the layer.",
   "Elige sitios, servicios y vías en capas locales distintas sin filtros.": "Pick distinct unfiltered local layers for sites, services and roads.",
-  "La capa de sitios necesita un SRC proyectado local en metros.": "Sites require a local projected CRS in metres.",
   "Se necesitan al menos dos sitios fuera de las exclusiones.": "At least two sites must remain outside exclusion zones.",
   "Los criterios con peso son idénticos en todos los sitios admisibles.": "All eligible sites have identical weighted criteria.",
   "Cada sitio necesita una demanda numérica válida de cero o más.": "Each site needs a numeric demand value of zero or more.",
   "Elige un campo numérico de demanda en los sitios.": "Choose a numeric demand field for sites.",
   "Revisa las capas vacías o incompletas.": "Check empty or incomplete layers.",
-  "Usa hasta 500 sitios, 10 000 elementos por capa de referencia y 250 000 vértices en total.": "Use up to 500 sites, 10,000 features per reference layer and 250,000 vertices in total.",
-  "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar.": "Empty or invalid geometries. Repair the layer and try again."
+  "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar.": "Empty or invalid geometries. Repair the layer and try again.",
+  "Usa puntos y capas completas; mido en metros sobre copias. Suma de pesos · %d %%": "Use points and complete layers; I measure in metres on copies. Weight total · %d %%",
+  "No pude pasar las capas a metros. Revisa que tengan su sistema de coordenadas y que los sitios sean de una misma región.": "I could not convert the layers to metres. Check that they have a coordinate system and that the sites are in the same region.",
+  "Usa hasta 500 sitios, 60 000 elementos por capa de referencia y 1 500 000 vértices en total.": "Use up to 500 sites, 60,000 features per reference layer and 1,500,000 vertices in total."
 }

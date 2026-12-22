@@ -18,19 +18,19 @@
   "Puntos": "Pontos",
   "Evaluar sitios": "Avaliar locais",
   "Añadir capa temporal": "Adicionar camada temporária",
-  "Usa puntos en un SRC local en metros y capas completas. Suma de pesos · %d %%": "Use pontos em SRC local em metros e camadas completas. Soma dos pesos · %d %%",
   "Excluido": "Excluído",
   "Pesos efectivos de demanda, servicio y vía · %.2f %%, %.2f %%, %.2f %%. Se omiten criterios constantes. El resultado es relativo a estos sitios.": "Pesos efetivos de demanda, serviço e via · %.2f %%, %.2f %%, %.2f %%. Critérios constantes são ignorados. Resultado relativo a estes locais.",
   "Creé una capa temporal con %d sitios.": "Criei uma camada temporária com %d locais.",
   "Prioridad de sitios": "Prioridade de locais",
   "Los datos cambiaron. Vuelve a evaluar antes de añadir la capa.": "Os dados mudaram. Reavalie antes de adicionar a camada.",
   "Elige sitios, servicios y vías en capas locales distintas sin filtros.": "Use camadas locais diferentes e sem filtros para locais, serviços e vias.",
-  "La capa de sitios necesita un SRC proyectado local en metros.": "Os locais precisam de SRC projetado local em metros.",
   "Se necesitan al menos dos sitios fuera de las exclusiones.": "Pelo menos dois locais devem estar fora das exclusões.",
   "Los criterios con peso son idénticos en todos los sitios admisibles.": "Todos os locais elegíveis têm critérios ponderados idênticos.",
   "Cada sitio necesita una demanda numérica válida de cero o más.": "A demanda de cada local deve ser numérica e não negativa.",
   "Elige un campo numérico de demanda en los sitios.": "Escolha um campo de demanda numérico nos locais.",
   "Revisa las capas vacías o incompletas.": "Confira as camadas vazias ou incompletas.",
-  "Usa hasta 500 sitios, 10 000 elementos por capa de referencia y 250 000 vértices en total.": "Use até 500 locais, 10.000 elementos por camada e 250.000 vértices no total.",
-  "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar.": "Geometrias vazias ou inválidas. Corrija a camada e tente de novo."
+  "Hay geometrías vacías o inválidas. Corrige la capa indicada y vuelve a evaluar.": "Geometrias vazias ou inválidas. Corrija a camada e tente de novo.",
+  "Usa puntos y capas completas; mido en metros sobre copias. Suma de pesos · %d %%": "Use pontos e camadas completas; meço em metros sobre cópias. Soma dos pesos · %d %%",
+  "No pude pasar las capas a metros. Revisa que tengan su sistema de coordenadas y que los sitios sean de una misma región.": "Não consegui passar as camadas para metros. Verifique se têm sistema de coordenadas e se os locais são da mesma região.",
+  "Usa hasta 500 sitios, 60 000 elementos por capa de referencia y 1 500 000 vértices en total.": "Use até 500 locais, 60 000 elementos por camada de referência e 1 500 000 vértices no total."
 }
