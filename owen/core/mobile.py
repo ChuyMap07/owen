@@ -110,6 +110,19 @@ class Session:
         if self.closed or type(number) is not int or number <= self.last:
             return None
         self.last = number
+        if "callback_query" in update:
+            q = update["callback_query"]
+            if (self.whatsapp or not self.remote_until or not self.owner or "message" in update
+                    or not isinstance(q, dict) or "inline_message_id" in q):
+                return None
+            user, msg, data = q.get("from"), q.get("message"), q.get("data")
+            chat = msg.get("chat") if isinstance(msg, dict) else None
+            if (not isinstance(user, dict) or user.get("is_bot") is not False or user.get("id") != self.owner
+                    or not isinstance(chat, dict) or chat.get("type") != "private" or chat.get("id") != self.owner
+                    or type(msg.get("date")) is not int or not self.start <= msg["date"] <= self.clock()+30
+                    or not isinstance(data, str) or not re.fullmatch(r"ow:(ok|edit|cancel):[0-9a-f]{24}", data)):
+                return None
+            return "button"
         if self.whatsapp:
             # El puente ya filtra la cuenta comercial, el número de destino y el único remitente.
             if set(update) != {"update_id", "date", "text"}:

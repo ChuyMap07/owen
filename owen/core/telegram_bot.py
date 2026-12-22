@@ -31,7 +31,8 @@ def _photo(body):
 
 
 def call(token, method, body):
-    if not valid_token(token) or method not in ("getMe", "getWebhookInfo", "getUpdates", "sendMessage", "sendPhoto"):
+    if not valid_token(token) or method not in ("getMe", "getWebhookInfo", "getUpdates", "sendMessage",
+                                                "sendPhoto", "answerCallbackQuery"):
         raise BotError("invalid")
     connection = http.client.HTTPSConnection("api.telegram.org", timeout=18)
     try:
@@ -75,11 +76,14 @@ class Poller:
             except queue.Full:
                 pass
 
-    def send(self, uid, text):
+    def send(self, uid, text, keyboard=None):
         if not self.stop.is_set() and type(uid) is int and uid > 0:
             try:
-                self.replies.put_nowait({"chat_id": uid, "text": text, "protect_content": True,
-                                         "link_preview_options": {"is_disabled": True}})
+                message = {"chat_id": uid, "text": text, "protect_content": True,
+                           "link_preview_options": {"is_disabled": True}}
+                if keyboard:
+                    message["reply_markup"] = {"inline_keyboard": keyboard}
+                self.replies.put_nowait(message)
                 return True
             except queue.Full:
                 pass
@@ -121,7 +125,7 @@ class Poller:
                             return
                     if self.stop.is_set():
                         return
-                    updates = request(token, "getUpdates", {"allowed_updates": ["message"], "limit": 20,
+                    updates = request(token, "getUpdates", {"allowed_updates": ["message", "callback_query"], "limit": 20,
                                                             "timeout": 5, "offset": offset})
                     if not isinstance(updates, list):
                         raise BotError("network")
@@ -129,6 +133,19 @@ class Poller:
                         number = update.get("update_id")
                         if type(number) is int and number >= offset:
                             offset = number+1
+                            if "callback_query" in update:
+                                q = update["callback_query"]
+                                if not isinstance(q, dict) or not isinstance(q.get("id"), str):
+                                    continue
+                                try:
+                                    request(token, "answerCallbackQuery", {"callback_query_id": q["id"]})
+                                except BotError:
+                                    continue  # No aplicar un botón que Telegram ya no reconoce.
+                                msg = q.get("message")
+                                source = msg.get("from") if isinstance(msg, dict) else None
+                                if (not isinstance(source, dict) or source.get("is_bot") is not True
+                                        or type(me.get("id")) is not int or source.get("id") != me["id"]):
+                                    continue
                             self._emit(("message", update))
                     if failures:
                         self._emit(("online", None))

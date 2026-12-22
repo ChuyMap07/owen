@@ -222,9 +222,11 @@ class MobileDialog(QDialog):
         self.inbox.clear()
         self.refresh()
 
-    def reply(self, text):
+    def reply(self, text, keyboard=None):
         if self.session and self.session.owner:
-            if not self.poller.send(self.session.owner, text):
+            owner = self.session.owner
+            sent = self.poller.send(owner, text, keyboard) if keyboard else self.poller.send(owner, text)
+            if not sent:
                 self.problem = tr("Hay demasiadas respuestas pendientes. Espera unos segundos.")
 
     def pair(self):
@@ -253,10 +255,12 @@ class MobileDialog(QDialog):
             self.preview.request()
         elif event == "no_map":
             self.reply(tr("Compartir el mapa está desactivado en QGIS."))
-        elif event == "approve":
+        elif event in ("approve", "button"):
             from .remote_turn import BAD_CODE
             turn = self.turn()
-            if turn:
+            if turn and event == "button":
+                turn.button(update["callback_query"]["data"])
+            elif turn:
                 turn.approve(update["message"]["text"])
             else:
                 self.reply(tr(BAD_CODE))

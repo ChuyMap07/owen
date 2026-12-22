@@ -38,7 +38,13 @@ def test(tmp):
     dock.show()
     dock.mobile_action.trigger()
     sent = []
-    poll = SimpleNamespace(events=Queue(), stop=Event(), send=lambda uid, t: sent.append((uid, t)) or True)
+    keys = []
+    def record(uid, text, buttons=None):
+        if buttons:
+            keys.append({b["text"]: b["callback_data"] for b in buttons[0]})
+        sent.append((uid, text))
+        return True
+    poll = SimpleNamespace(events=Queue(), stop=Event(), send=record)
     dlg.token.setText("123456:"+"a"*32)
     with patch("owen.ui.mobile_dialog.telegram_bot.Poller", return_value=poll):
         dlg.connect_bot()
@@ -49,6 +55,12 @@ def test(tmp):
         msg = {"chat": {"id": uid, "type": "private"}, "from": {"id": uid, "is_bot": False},
                "date": int(s.clock()), "text": text}
         poll.events.put(("message", {"message": msg, "update_id": s.last+1}))
+        dlg.tick()
+
+    def tap(data, uid=101):
+        msg = {"chat": {"id": 101, "type": "private"}, "date": int(s.clock())}
+        cb = {"from": {"id": uid, "is_bot": False}, "message": msg, "data": data}
+        poll.events.put(("message", {"callback_query": cb, "update_id": s.last+1}))
         dlg.tick()
 
     def wait(condition):
@@ -96,6 +108,17 @@ def test(tmp):
     send(token)
     assert len(project.mapLayers()) == 1 and not dock.busy
     node = project.layerTreeRoot().findLayer(layer.id())
+    propose("Oculta la capa Escuelas")
+    old = keys[-1]
+    tap(old["Aceptar"], 102)
+    assert node.isVisible() and dock.busy
+    tap(old["Modificar"])
+    assert node.isVisible() and not dock.busy and "petición completa" in sent[-1][1]
+    propose("Oculta la capa Escuelas")
+    tap(old["Aceptar"])
+    assert node.isVisible() and dock.busy
+    tap(keys[-1]["Cancelar"])
+    assert node.isVisible() and not dock.busy
     token = propose("Oculta la capa Escuelas")
     assert node.isVisible()
     send(token, uid=102)
@@ -120,7 +143,7 @@ def test(tmp):
     send(token)
     assert not node.isVisible() and not dock.busy
     token = propose("Pinta la capa Escuelas de azul")
-    send(token)
+    tap(keys[-1]["Aceptar"])
     wait(lambda: not dock.busy)
     assert layer.renderer().symbol().color().blue() > layer.renderer().symbol().color().red()
     token = propose("Exporta la capa Escuelas a GeoPackage")

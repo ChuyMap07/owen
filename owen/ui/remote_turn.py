@@ -86,7 +86,7 @@ class RemoteTurn:
                 self.dock.chat.stop_thinking()
                 self.dock.chat.add_assistant(tr("Esperando confirmación en Telegram.")+"\n"+
                                              "\n".join(a.preview for a in self.proposal.actions))
-                self.reply(self.proposal.prompt())
+                self.dialog.reply(self.proposal.prompt(), self.proposal.keyboard())
             else:
                 self.execute()
         else:
@@ -98,6 +98,20 @@ class RemoteTurn:
             self.reply(tr(BAD_CODE))
             return
         self.execute()
+
+    def button(self, data):
+        if not self.current() or self.dock._exec is not None or not self.proposal:
+            self.reply(tr(BAD_CODE))
+            return
+        choice = self.proposal.button(data)
+        if choice == "ok":
+            self.execute()
+        elif choice == "cancel":
+            self.cancel()
+        elif choice == "edit":
+            self.finish(tr("Descarté la propuesta. Escribe la petición completa con los cambios y te mostraré el nuevo plan."))
+        else:
+            self.reply(tr(BAD_CODE))
 
     def execute(self):
         try:

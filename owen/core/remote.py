@@ -133,6 +133,7 @@ class Proposal:
         _check(1 <= len(steps) <= 4 and all(s.tool in READ for s in steps[:-1]))
         self.actions = [prepare(tools, s, session.folder) for s in steps]
         self.code = secrets.token_hex(4) if steps[-1].tool in APPROVE else ""
+        self.button_id = secrets.token_hex(12) if self.code else ""
         self.until = session.clock()+120
         self.session = session
         self.project = tools.project.fileName()
@@ -151,6 +152,7 @@ class Proposal:
 
     def release(self):
         self.code = ""
+        self.button_id = ""
         for layer, name in self.signals:
             try:
                 getattr(layer, name).disconnect(self.invalidate)
@@ -166,12 +168,27 @@ class Proposal:
         if self.code and self.session.clock() < self.until and hmac.compare_digest(
                 ("/aprobar "+self.code).encode(), text.strip().casefold().encode()):
             self.code = ""
+            self.button_id = ""
             return True
         return False
 
+    def keyboard(self):
+        if not self.code:
+            return None
+        return [[{"text": tr(label), "callback_data": "ow:"+action+":"+self.button_id}
+                 for action, label in (("ok", "Aceptar"), ("edit", "Modificar"), ("cancel", "Cancelar"))]]
+
+    def button(self, data):
+        if not self.code or self.session.closed or self.session.clock() >= self.until:
+            return None
+        for action in ("ok", "edit", "cancel"):
+            if hmac.compare_digest(data.encode(), ("ow:"+action+":"+self.button_id).encode()):
+                self.code = self.button_id = ""
+                return action
+
     def prompt(self):
         return ("\n".join(a.preview for a in self.actions)+"\n"+
-                tr("Confirma en dos minutos o usa /cancelar.")+"\n/aprobar "+self.code)
+                tr("Elige una opción en dos minutos. También puedes escribir")+"\n/aprobar "+self.code)
 
 
 def summary(tool, data):

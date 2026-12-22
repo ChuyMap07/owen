@@ -20,13 +20,17 @@ Los mensajes de texto entran en la conversación actual de Owen, con su contexto
 | --- | --- |
 | Lista las capas | Recibes el total y hasta quince nombres. |
 | Estadísticas del campo poblacion de Escuelas | Recibes cantidad, media, mínimo, máximo y suma si existe ese campo numérico. |
-| Oculta la capa Escuelas | Recibes una propuesta. Escribe `/aprobar` seguido del código de ese mensaje. Sólo vale una vez durante dos minutos. |
+| Oculta la capa Escuelas | Recibes una propuesta. Pulsa **Aceptar**, **Modificar** o **Cancelar**. Sólo vale una vez durante dos minutos. |
 | Crea un buffer de 500 metros alrededor de Escuelas | Owen pide confirmación antes de crear la capa de resultado. |
 | Exporta la capa Escuelas a GeoPackage | Con carpeta autorizada y tras confirmar, guarda un archivo nuevo en el equipo de QGIS. Al teléfono llega sólo el nombre. |
 | `/mapa` | Si activaste el permiso de imagen, recibes una vista del mapa con las capas locales visibles. |
 | `/cancelar` | Vacía la bandeja, invalida la propuesta o solicita detener el trabajo remoto. Conserva los pasos ya completados. |
 
 Usa los nombres de tu proyecto. Con el ejemplo de sitios puedes pedir «Estadísticas del campo poblacion de Alternativas». Si el chat está ocupado o tiene un borrador, la orden espera en la bandeja para revisión local. No se ejecuta al quedar libre. Revisa el estado con `/estado`. Mantén QGIS abierto. Si necesitas terminar antes, envía `/desconectar`.
+
+### Elegir desde el teléfono
+
+Lee la capa y los parámetros antes de pulsar **Aceptar**. **Modificar** descarta el plan anterior y pide una instrucción completa nueva. Por ejemplo, cambia «Crea un buffer de 500 metros alrededor de Escuelas» por «Crea un buffer de 200 metros alrededor de Escuelas». **Cancelar** descarta esa propuesta. Los botones viejos pueden seguir visibles, pero ya no se pueden usar. Si tu cliente no muestra los [botones de Telegram](https://core.telegram.org/bots/api#inlinekeyboardbutton), envía `/aprobar` con el código del mensaje o usa `/cancelar`.
 
 ### Qué autoriza la sesión
 
