@@ -1,0 +1,8 @@
+{
+  "No pude generar el mapa. Revisa la vista y las capas en QGIS.": "Não foi possível gerar o mapa. Confira a vista e as camadas no QGIS.",
+  "Para compartir el mapa usa sólo capas locales visibles y una vista con extensión válida.": "Para compartilhar o mapa, exiba apenas camadas locais e use uma extensão válida.",
+  "Owen está ocupado o acaba de preparar un mapa. Intenta de nuevo en unos segundos.": "Owen está ocupado ou acabou de gerar um mapa. Tente novamente em alguns segundos.",
+  "Permitir /mapa · enviar la vista con capas y etiquetas visibles a Telegram": "Permitir /mapa · enviar a vista com as camadas e rótulos visíveis ao Telegram",
+  "Usa /mapa para recibir una imagen.": "Use /mapa para receber uma imagem.",
+  "Compartir el mapa está desactivado en QGIS.": "Compartilhar o mapa está desativado no QGIS."
+}

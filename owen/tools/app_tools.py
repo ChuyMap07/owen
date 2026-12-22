@@ -383,11 +383,16 @@ def _value(w, kind):
 
 
 def read_fields(root):
-    from qgis.PyQt.QtWidgets import QAbstractButton, QDialogButtonBox, QPushButton, QWidget
+    from qgis.PyQt.QtWidgets import QAbstractButton, QDialogButtonBox, QLineEdit, QPushButton, QWidget
+    _FIELDS.clear()
+    if root.window().property("owenPrivate"):
+        raise ToolError("Esta ventana contiene datos privados y no admite automatización.")
     labels, lab_widgets = _label_map(root)
     fields, used = [], {}
-    _FIELDS.clear()
     for w in root.findChildren(QWidget):
+        if w.window().property("owenPrivate") or (isinstance(w, QLineEdit) and
+                w.echoMode() != getattr(QLineEdit, "EchoMode", QLineEdit).Normal):
+            continue
         kind = _kind(w)
         if kind is None or not w.isVisibleTo(root) or (kind == "texto" and _inside_compound(w, root)):
             continue

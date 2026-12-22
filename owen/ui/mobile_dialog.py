@@ -1,0 +1,504 @@
+"""Buzón privado opcional. El hilo de red nunca recibe referencias al mapa ni al agente."""
+import queue
+
+from qgis.PyQt.QtCore import QTimer, Qt
+from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QLineEdit, QListWidget, QMessageBox, QPushButton,
+                                 QVBoxLayout, QWidget)
+from ..core import mobile, telegram_bot
+from ..core.i18n import tr
+from ..tools import mobile_map
+from ..tools.registry import ToolError
+from . import theme
+from .data_hub import _row, _text
+
+HELP = ("Usa /estado, /capas, /seleccion o /distancia lat1 lon1 lat2 lon2. Escribe una orden para revisión "
+        "en QGIS. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
+WA_HELP = ("Consultas · /estado, /capas, /seleccion, /utm lat lon, /distancia lat1 lon1 lat2 lon2. "
+           "Con aprobación en QGIS · /punto lat lon, /sitios, /fuentes, /complementos, /comparar. "
+           "Usa grados WGS84. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
+WA_LOCATION = "También puedes compartir una ubicación fija para revisarla como punto en QGIS."
+REMOTE_HELP = ("Control remoto por una hora. Escribe directamente a Owen. Prueba «Lista las capas». "
+               "Confirma cambios con /aprobar y el código recibido. /cancelar detiene la petición "
+               "y vacía la bandeja. /desconectar cierra la sesión. Usa /estado, /capas o /seleccion.")
+ERRORS = {"invalid": "Telegram rechazó el token. Revísalo en BotFather.",
+          "conflict": "Otro servicio utiliza este bot. Crea uno exclusivo para Owen.",
+          "network": "Se perdió la conexión. Comprueba Internet y vuelve a vincular."}
+WA_ERRORS = {"invalid": "Comprueba la dirección, la versión y la clave del puente de WhatsApp.",
+             "conflict": "Hay otra sesión o esta caducó. Espera 45 segundos y vuelve a vincular.",
+             "network": "No se pudo comunicar con el puente o con Meta. Revisa el servicio y vuelve a vincular."}
+
+
+def distance(text):
+    from qgis.core import QgsCoordinateReferenceSystem, QgsDistanceArea, QgsPointXY, QgsProject
+    try:
+        a, b, c, d = map(float, text.split()[1:])
+        if not (-90 <= a <= 90 and -90 <= c <= 90 and -180 <= b <= 180 and -180 <= d <= 180):
+            raise ValueError
+        measure = QgsDistanceArea()
+        measure.setSourceCrs(QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance().transformContext())
+        if not measure.setEllipsoid("WGS84"):
+            raise ValueError
+        meters = measure.measureLine(QgsPointXY(b, a), QgsPointXY(d, c))
+        return tr("Distancia geodésica WGS84 · %.2f m") % meters
+    except (ValueError, RuntimeError, OverflowError):
+        return tr("Usa grados decimales. Ejemplo /distancia 19 -99 20 -99")
+
+
+class MobileDialog(QDialog):
+    def __init__(self, dock, whatsapp=False):
+        super().__init__(dock)
+        self.wa = whatsapp
+        self.dock, self.session, self.poller = dock, None, None
+        self.bot = self.problem = ""
+        self.setProperty("owenPrivate", True)
+        self.setObjectName("OwenMobile")
+        self.setWindowTitle(tr("Owen · WhatsApp" if self.wa else "Owen · Telegram"))
+        self.resize(620, 465)
+        self.setStyleSheet(theme.dialog_qss(theme.tokens(), self.objectName()) + """
+            QListWidget { background: %(bg_field)s; color: %(text_primary)s; border: 1px solid %(border_subtle)s; }
+            QListWidget::item {padding: 7px;}
+            QListWidget::item:selected { background: %(accent_soft)s; color: %(accent_text)s; }
+        """ % theme.tokens())
+        v = QVBoxLayout(self)
+        v.setContentsMargins(19, 16, 19, 18)
+        v.setSpacing(10)
+        heading = _text("Conectar WhatsApp" if self.wa else "Conectar Telegram")
+        heading.setStyleSheet("font-size: 19px; font-weight: bold")
+        v.addWidget(heading)
+        self.setup = QWidget()
+        form = QVBoxLayout(self.setup)
+        form.setContentsMargins(0, 0, 0, 0)
+        if self.wa:
+            form.addWidget(_text("1. Usa un puente de confianza conectado a WhatsApp Business de Meta. "
+                                 "La cuenta personal envía órdenes al número de la empresa."))
+            self.address = QLineEdit()
+            self.address.setPlaceholderText("https://owen.example.org")
+            form.addWidget(self.address)
+            form.addWidget(_text("2. Introduce la clave del puente de Owen. Conserva las claves de Meta en el servidor."))
+        else:
+            form.addWidget(_text("1. En Telegram abre @BotFather y usa /newbot. Crea un bot exclusivo para Owen."))
+            form.addWidget(_text("2. Pega aquí el token de ese bot. Sólo se usa en memoria durante la sesión."))
+        self.token = QLineEdit()
+        self.token.setEchoMode(getattr(QLineEdit, "EchoMode", QLineEdit).Password)
+        self.token.setPlaceholderText(tr("Clave del puente" if self.wa else "Token de BotFather"))
+        self.connect_btn = theme.set_class(QPushButton(tr("Conectar")), "primary")
+        self.connect_btn.clicked.connect(self.connect_bot)
+        form.addLayout(_row(self.token, self.connect_btn))
+        v.addWidget(self.setup)
+        self.status = _text("")
+        self.status.setTextInteractionFlags(getattr(Qt, "TextInteractionFlag", Qt).TextSelectableByMouse)
+        v.addWidget(self.status)
+        self.counts = QCheckBox(tr("Permitir recuentos de capas y selección sin nombres ni atributos"))
+        v.addWidget(self.counts)
+        self.folder = None
+        if not self.wa:
+            from .mobile_preview import MapPreview
+            self.preview = MapPreview(self)
+            self.remote = QCheckBox(tr("Control remoto durante una hora · enviar mensajes al chat de Owen"))
+            self.remote.toggled.connect(self.refresh)
+            v.addWidget(self.remote)
+            self.permissions = QWidget()
+            options = QVBoxLayout(self.permissions)
+            options.setContentsMargins(0, 0, 0, 0)
+            options.addWidget(_text("Comparte nombres de capas, recuentos y estadísticas con Telegram. "
+                                    "Confirma los cambios en el teléfono. Usa un proyecto sin datos sensibles."))
+            self.answers = QCheckBox(tr("También enviar respuestas libres del modelo, que pueden incluir datos del proyecto"))
+            options.addWidget(self.answers)
+            self.maps = QCheckBox(tr("Permitir /mapa · enviar la vista con capas y etiquetas visibles a Telegram"))
+            options.addWidget(self.maps)
+            self.choose = QPushButton()
+            self.choose.clicked.connect(self.choose_folder)
+            options.addWidget(self.choose)
+            v.addWidget(self.permissions)
+        self.approve = theme.set_class(QPushButton(tr("Autorizar este chat privado")), "primary")
+        self.approve.clicked.connect(self.pair)
+        v.addWidget(self.approve)
+        self.notice = _text("Meta y el puente reciben los mensajes. Evita datos sensibles. "
+                          "Usa /ayuda para ver las órdenes disponibles. Los cambios se aprueban aquí." if self.wa else
+                          "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
+                          "a tu chat vinculado. Las órdenes libres requieren revisión aquí.")
+        v.addWidget(self.notice)
+        self.inbox = QListWidget()
+        self.inbox.setWordWrap(True)
+        self.inbox.setTextElideMode(getattr(Qt, "TextElideMode", Qt).ElideNone)
+        self.inbox.currentRowChanged.connect(self.selection)
+        v.addWidget(self.inbox, 1)
+        self.detail = _text("")
+        v.addWidget(self.detail)
+        self.forward = theme.set_class(QPushButton(tr("Revisar en QGIS" if self.wa else
+                                                      "Enviar a Owen para procesar")), "primary")
+        self.drop = QPushButton(tr("Descartar orden"))
+        self.forward.clicked.connect(lambda: self.take(True))
+        self.drop.clicked.connect(lambda: self.take(False))
+        v.addLayout(_row(self.drop, self.forward))
+        if self.wa:
+            self.batch = QPushButton()
+            self.batch.clicked.connect(lambda: self.take(True, batch=True))
+            v.addWidget(self.batch)
+        self.background = QPushButton(tr("Mantener conectado en segundo plano"))
+        self.background.clicked.connect(self.hide)
+        self.end = QPushButton(tr("Desconectar"))
+        self.end.clicked.connect(self.disconnect_bot)
+        v.addLayout(_row(self.background, self.end))
+        for btn in self.findChildren(QPushButton):
+            btn.setAutoDefault(False)
+        self.timer = QTimer(self)
+        self.timer.setInterval(300)
+        self.timer.timeout.connect(self.tick)
+        dock.tools.project.fileNameChanged.connect(self.disconnect_bot)
+        dock.tools.project.cleared.connect(self.disconnect_bot)
+        self.refresh()
+
+    def reject(self):
+        self.disconnect_bot()
+        super().reject()
+
+    def choose_folder(self):
+        import os
+        from qgis.PyQt.QtWidgets import QFileDialog
+        s = self.session
+        if self.folder:
+            self.folder = None
+        elif s and s.candidate:
+            chosen = QFileDialog.getExistingDirectory(self, tr("Carpeta local para exportaciones nuevas"))
+            if chosen and self.session is s and s.candidate:
+                path = os.path.realpath(chosen)
+                if os.path.isdir(path) and not path.startswith(("//", "\\\\")):
+                    self.folder = path
+        self.refresh()
+
+    def turn(self):
+        turn = getattr(self.dock, "_remote_turn", None)
+        return turn if turn and turn.session is self.session else None
+
+    def connect_bot(self):
+        if self.session:
+            return
+        token = self.token.text().strip()
+        self.token.clear()
+        if self.wa:
+            from ..core import whatsapp
+            address = self.address.text().strip()
+            self.address.clear()
+            if not whatsapp.valid(address, token):
+                self.status.setText(tr(WA_ERRORS["invalid"]))
+                return
+        elif not telegram_bot.valid_token(token):
+            self.status.setText(tr("Revisa el formato del token."))
+            return
+        self.session = mobile.Session(whatsapp=self.wa)
+        self.poller = whatsapp.Poller(address, token) if self.wa else telegram_bot.Poller(token)
+        self.destroyed.connect(self.poller.stop.set)
+        self.problem = ""
+        self.timer.start()
+        self.refresh()
+
+    def disconnect_bot(self, *_):
+        self.timer.stop()
+        if not self.wa:
+            self.preview.cancel()
+            self.maps.setChecked(False)
+        turn = self.turn()
+        if self.poller:
+            self.poller.stop.set()
+            try:
+                self.destroyed.disconnect(self.poller.stop.set)
+            except (TypeError, RuntimeError):
+                pass
+        if self.session:
+            self.session.close()
+        self.session = self.poller = None
+        if turn:
+            turn.cancel()
+        self.folder = None
+        if not self.wa:
+            self.remote.setChecked(False)
+            self.answers.setChecked(False)
+        self.token.clear()
+        if self.wa:
+            self.address.clear()
+        self.counts.setChecked(False)
+        self.bot = self.problem = ""
+        self.inbox.clear()
+        self.refresh()
+
+    def reply(self, text, keyboard=None):
+        if self.session and self.session.owner:
+            owner = self.session.owner
+            sent = self.poller.send(owner, text, keyboard) if keyboard else self.poller.send(owner, text)
+            if not sent:
+                self.problem = tr("Hay demasiadas respuestas pendientes. Espera unos segundos.")
+
+    def pair(self):
+        direct = not self.wa and self.remote.isChecked()
+        if self.session and self.session.approve(self.counts.isChecked(), remote=direct, share_map=direct and self.maps.isChecked(),
+                                                 share_answers=direct and self.answers.isChecked(), folder=self.folder):
+            self.reply(tr("Owen vinculado.")+" "+self.guide())
+            self.refresh()
+
+    def guide(self):
+        if self.session and self.session.remote_until:
+            return tr(REMOTE_HELP)+(" "+tr("Usa /mapa para recibir una imagen.") if self.session.share_map else "")
+        return tr(WA_HELP)+" "+tr(WA_LOCATION) if self.wa else tr(HELP)
+
+    def handle(self, update):
+        s = self.session
+        event = s.receive(update)
+        if event == "stop":
+            self.disconnect_bot()
+            return
+        if not event:
+            return
+        if event == "clear" and not self.wa:
+            self.preview.cancel()
+        if event == "map":
+            self.preview.request()
+        elif event == "no_map":
+            self.reply(tr("Compartir el mapa está desactivado en QGIS."))
+        elif event in ("approve", "button"):
+            from .remote_turn import BAD_CODE
+            turn = self.turn()
+            if turn and event == "button":
+                turn.button(update["callback_query"]["data"])
+            elif turn:
+                turn.approve(update["message"]["text"])
+            else:
+                self.reply(tr(BAD_CODE))
+        elif event == "clear" and self.turn():
+            self.turn().cancel()
+        elif event == "queued" and s.remote_until:
+            from .remote_turn import FAIL, RemoteTurn, occupied
+            if occupied(self.dock):
+                self.reply(tr("Owen está ocupado o fuera del modo Acciones. La orden queda para revisión en QGIS."))
+            else:
+                order = s.orders.pop()
+                turn = RemoteTurn(self)
+                try:
+                    self.dock._send_text(order.text, remote=turn)
+                    if self.turn() is None:
+                        self.reply(tr(FAIL))
+                except Exception:
+                    if self.turn():
+                        turn.cancel()
+                    else:
+                        self.reply(tr(FAIL))
+        elif event == "status":
+            state = tr("Ocupado") if self.dock.busy else tr("Disponible")
+            if self.turn() and self.dock._exec is not None:
+                ex = self.dock._exec
+                state += " · "+tr("Pasos ejecutados · %d/%d") % (len(ex["results"]), len(ex["steps"]))
+            self.reply(tr("Owen · %s. Órdenes pendientes · %d") % (state, len(s.orders)))
+        elif event == "capas":
+            self.reply(tr("Capas del proyecto · %d") % len(self.dock.tools.project.mapLayers()))
+        elif event == "seleccion":
+            from qgis.core import QgsVectorLayer
+            layer = self.dock.iface.activeLayer()
+            self.reply(tr("Elementos seleccionados en la capa activa · %d") % layer.selectedFeatureCount()
+                       if isinstance(layer, QgsVectorLayer) else tr("No hay una capa vectorial activa."))
+        elif event == "distance":
+            self.reply(distance((update["text"] if self.wa else update["message"]["text"]).strip()))
+        elif event == "utm":
+            self.reply(mobile_map.utm((update["text"] if self.wa else update["message"]["text"]).strip()))
+        elif event == "help":
+            self.reply(self.guide())
+        elif event != "pair":
+            answers = {"queued": "Orden recibida. Revísala en QGIS durante los próximos 15 minutos.",
+                       "private": "Los recuentos están desactivados en QGIS.",
+                       "clear": "Se vació la bandeja de órdenes pendientes.",
+                       "full": "Bandeja llena. Revisa las órdenes en QGIS.",
+                       "point_error": "Usa /punto lat lon en grados WGS84. Ejemplo /punto 26.08 -98.29",
+                       "invalid": "Envía una orden sin credenciales."}
+            self.reply(tr(answers[event]))
+        self.refresh()
+
+    def tick(self):
+        if not self.session:
+            return
+        self.session.expire()
+        if self.session.closed:
+            self.disconnect_bot()
+            self.status.setText(tr("Vinculación caducada. Vuelve a conectar."))
+            return
+        if self.turn():
+            self.turn().tick()
+        if self.inbox.count() != len(self.session.orders):
+            self.refresh()
+        for _ in range(20):
+            if self.poller is None:
+                return
+            try:
+                event, data = self.poller.events.get_nowait()
+            except queue.Empty:
+                return
+            if event == "error":
+                self.disconnect_bot()
+                self.status.setText(tr((WA_ERRORS if self.wa else ERRORS)[data]))
+                return
+            if event == "message":
+                self.handle(data)
+                continue
+            if event == "ready":
+                self.bot = data
+            self.problem = tr("Reconectando…") if event == "retry" else ""
+            self.refresh()
+
+    def refresh(self):
+        s = self.session
+        paired = bool(s and s.owner)
+        self.setup.setVisible(not s)
+        self.approve.setVisible(bool(s and s.candidate))
+        direct = not self.wa and self.remote.isChecked()
+        self.counts.setVisible(bool(s and s.candidate) and not direct)
+        if not self.wa:
+            self.remote.setVisible(bool(s and s.candidate))
+            self.permissions.setVisible(bool(s and s.candidate and direct))
+            self.choose.setText(tr("Desactivar exportaciones") if self.folder else
+                                tr("Permitir exportaciones en una carpeta…"))
+            self.choose.setToolTip(self.folder or "")
+            self.notice.setVisible(not direct or paired)
+            self.notice.setText(self.guide() if direct else tr(
+                "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
+                "a tu chat vinculado. Las órdenes libres requieren revisión aquí."))
+        self.end.setVisible(bool(s))
+        self.background.setVisible(paired)
+        for w in (self.inbox, self.forward, self.drop, self.detail):
+            w.setVisible(paired)
+        if self.wa:
+            if not s:
+                status = tr("Sin conexión. Cerrar esta ventana desconecta WhatsApp.")
+            elif not self.bot:
+                status = tr("Comprobando el puente…")
+            elif paired:
+                status = tr("WhatsApp conectado · remitente terminado en %s") % self.bot
+            elif s.candidate:
+                status = tr("Remitente terminado en %s. Acepta sólo si acabas de enviar el código.") % self.bot
+            else:
+                status = tr("3. Desde la cuenta terminada en %s envía este mensaje al número de la empresa "
+                            "antes de 5 minutos.") % self.bot + "\n/vincular " + s.code
+        elif not s:
+            status = tr("Sin conexión. Cerrar esta ventana desconecta el bot.")
+        elif not self.bot:
+            status = tr("Comprobando el bot…")
+        elif paired:
+            status = tr("Conectado a @%s · chat %d") % (self.bot, s.owner)
+            if s.remote_until:
+                status += " · "+tr("Control remoto activo")
+        elif s.candidate:
+            status = tr("Solicitud del chat %d. Autoriza sólo si acabas de enviar el código.") % s.candidate
+        else:
+            status = tr("3. En el chat privado con @%s envía este mensaje antes de 5 minutos.") % self.bot
+            status += "\n/vincular "+s.code
+        self.status.setText(self.problem or status)
+        selected = self.selected()
+        self.inbox.clear()
+        pos = 0
+        if paired:
+            for i, order in enumerate(s.orders):
+                self.inbox.addItem(order.text)
+                self.inbox.item(i).setData(getattr(Qt, "ItemDataRole", Qt).UserRole, order.number)
+                if order.number == selected:
+                    pos = i
+            self.inbox.setCurrentRow(pos)
+        self.selection()
+        if self.wa:
+            n = sum(o.text.startswith("/punto ") for o in s.orders) if paired else 0
+            self.batch.setVisible(n >= 2)
+            self.batch.setText(tr("Revisar %d puntos en una sola capa") % n)
+            label = tr("WhatsApp · %d pendientes") % len(s.orders) if paired else tr("Conectar WhatsApp")
+            self.dock.whatsapp_action.setText(label)
+        else:
+            label = tr("Telegram · %d pendientes") % len(s.orders) if paired else tr("Conectar Telegram")
+            if paired and s.remote_until:
+                label = tr("Control remoto activo")+" · "+label
+            self.dock.mobile_action.setText(label)
+        self.dock.agent_btn.setToolTip(tr("Agente de proyecto")+" · "+label if paired else tr("Agente de proyecto"))
+
+    def selected(self):
+        item = self.inbox.currentItem()
+        return item.data(getattr(Qt, "ItemDataRole", Qt).UserRole) if item else None
+
+    def selection(self):
+        selected = self.selected() is not None
+        self.forward.setEnabled(selected)
+        self.drop.setEnabled(selected)
+        if selected:
+            self.detail.setText(self.action_hint(self.inbox.currentItem().text()))
+        else:
+            self.detail.setText(tr(WA_LOCATION) if self.wa else tr("Sin órdenes pendientes. Prueba /ayuda desde Telegram."))
+
+    def action_hint(self, text):
+        if not self.wa:
+            return tr("Revisa la orden completa. Se procesará en el chat actual de Owen.")
+        if text.startswith("/punto "):
+            return tr("Se creará una capa temporal con un punto WGS84 (latitud, longitud).")
+        return tr("Se abrirá el panel solicitado. Tú eliges los datos en QGIS.")
+
+    def confirm(self, order):
+        prompt = self.action_hint(order.text) if self.wa else tr("¿Procesar esta orden en la conversación actual?")
+        return self.confirm_text(prompt + "\n\n" + order.text)
+
+    def confirm_text(self, text):
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(tr("Revisar orden de WhatsApp" if self.wa else "Revisar orden de Telegram"))
+        dialog.setTextFormat(getattr(Qt, "TextFormat", Qt).PlainText)
+        dialog.setText(text)
+        buttons = getattr(QMessageBox, "StandardButton", QMessageBox)
+        dialog.setStandardButtons(buttons.Yes | buttons.Cancel)
+        dialog.setDefaultButton(buttons.Cancel)
+        return dialog.exec() == buttons.Yes
+
+    def take(self, process, batch=False):
+        s = self.session
+        if not s or not s.owner or (batch and (not self.wa or not process)):
+            return
+        number = self.selected()
+        s.expire()
+        if batch:
+            orders = [o for o in s.orders if o.text.startswith("/punto ")]
+        else:
+            orders = [o for o in s.orders if o.number == number]
+        if not orders or (batch and len(orders) < 2):
+            self.refresh()
+            return
+        dock = self.dock
+        def occupied():
+            return (dock.busy or dock.attachments or dock.input.toPlainText() or dock._recorder is not None
+                    or dock._checkpoint is not None)
+        if process and occupied():
+            self.detail.setText(tr("Termina el paso pendiente y deja libre la entrada del chat antes de continuar."))
+            return
+        if process:
+            if batch:
+                prompt = tr("¿Añadir estos %d puntos WGS84 a una capa temporal? Revisa la latitud y la longitud.") % len(orders)
+                listing = "\n".join("%d. %s" % (i, o.text[7:]) for i, o in enumerate(orders, 1))
+                ok = self.confirm_text(prompt+"\n\n"+listing)
+            else:
+                ok = self.confirm(orders[0])
+            if not ok:
+                return
+            s.expire()
+            if s is not self.session or any(o not in s.orders for o in orders) or occupied():
+                self.refresh()
+                return
+        for order in orders:
+            s.orders.remove(order)
+        self.refresh()
+        if process:
+            self.hide()
+            dock.show()
+            dock.raise_()
+            if self.wa:
+                try:
+                    if batch:
+                        answer = mobile_map.add_points(dock.tools, [o.text for o in orders])
+                    else:
+                        answer = mobile_map.run(dock, orders[0].text)
+                except (ToolError, RuntimeError, ValueError):
+                    answer = tr("No se pudo completar la orden en QGIS.")
+                if s is self.session:
+                    self.reply(answer)
+                return
+            dock._send_text(orders[0].text)
+            self.reply(tr("Orden enviada al chat de Owen. Revisa el resultado en QGIS."))
+        else:
+            self.reply(tr("Orden descartada en QGIS."))

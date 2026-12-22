@@ -208,3 +208,12 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `geodatabase_v12_t.py` comprueba rutas. `qgis_local/geodatabase_v12_t.py` verifica lectura, comparación y copia si el GDAL de prueba puede crear geodatabases.
 - `zonas_v12_t.py` valida contratos, coordenadas, fechas y chat. `qgis_local/zonas_v12_t.py` prueba selección, reproyección y guardado sin repetir la consulta.
 - `complementos_v12_t.py` y `qgis_local/complementos_v12_t.py` cubren chat, ambigüedad, cambios de estado, menús, confirmación y un algoritmo registrado durante la sesión.
+- `sitios_v13_t.py` y `qgis_local/sitios_v13_t.py` verifican clasificación, empates, exclusiones, reproyección, preferencias, cambios de peso, intervalos de puesto, simbología, revisión y deshacer.
+- `mensajes_v13_t.py` y `qgis_local/mensajes_v13_t.py` usan Telegram simulado para comprobar vinculación, rechazo de otros chats, caducidad, duplicados, cancelación, privacidad, revisión y desconexión.
+- `whatsapp_v13_t.py` simula Meta y conecta el cliente con el puente WSGI en memoria. `qgis_local/whatsapp_v13_t.py` comprueba la bandeja, UTM, aprobación local, cancelación, paneles y creación reversible de un punto, sin enviar mensajes reales.
+- También se comprueban ubicaciones fijas, descarte de dirección y nombre, coordenadas inválidas, duplicados y aprobación de varios puntos mientras llegan o se cancelan órdenes.
+- `remoto_v13_t.py` y `qgis_local/remoto_v13_t.py` verifican el chat de Owen con Telegram simulado, permisos por sesión, resúmenes, aprobación de un solo uso, invalidación de propuestas, exportación local y rechazo de planes restringidos.
+- Con PySide6, ejecuta `python pruebas/qfield_v13.py` para cargar el QML de QField en Qt 6 con una interfaz simulada. Comprueba los controles, el enlace, la posición y dos tamaños de pantalla. La prueba no abre Telegram ni sustituye una comprobación en un teléfono real.
+- `qgis_local/mapa_v13_t.py` dibuja una capa real en memoria con QGIS y verifica permiso, tamaño, contenido de la imagen, caducidad de sesión y cancelación. `mensajes_v13_t.py` comprueba el envío multipart simulado.
+- `botones_v13_t.py` cubre los botones de Telegram, remitentes, chats, bot de origen, duplicados y acuse de recibo. `qgis_local/remoto_v13_t.py` comprueba que las propuestas reemplazadas y canceladas no se ejecuten.
+- `secuencias_v13_t.py` cubre las órdenes compuestas. `qgis_local/remoto_v13_t.py` comprueba la corrección de tildes, el rechazo previo del lote y una secuencia real de buffer, color, conteo y exportación.

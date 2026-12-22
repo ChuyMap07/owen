@@ -470,6 +470,25 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **2.58.3** (22-dic, prueba con datos reales en el equipo de Chuy, `Municipios`/Censo de Colima): `atlas_series.main_extent`/`_near_parts` (islas lejanas fuera del mapa de ubicación y del encuadre; Socorro es 17 % de Tecomán a 700 km: `frame_geometry` lleva la misma regla), `bar_expression` (barra redonda por página, `ScalebarSegmentWidth`), propiedad `owen_auto_field` = colores que puso Owen al bajar el Censo (el dashboard los cambia por su tema; población → `DENS`). `set_graduated_style` no debe leer el renderer después de `setRenderer` (QGIS puede borrarlo). Probar en su PC sin tocar su sesión: proceso aparte con `python-qgis.bat`, perfil propio (`QGIS_CUSTOM_CONFIG_PATH`) y sin `initGui`.
 - **2.58.4** (21-dic, hora de Chuy): GIF y video probados en su QGIS 4.0.2 de Windows desde el chat con 8,658 sismos reales: GIF 2.8 s; MP4 10 s con la descarga de ffmpeg (39 MB). `map_review._quake_source`: la fuente de `SSN_Sismos/*.gpkg` sale del .json de la descarga.
 - **2.58.5** (22-dic, visto en el chat de Chuy): `guards.check_steps` rechazaba los planes encadenados si había capas abiertas (exigía que ya existiera la capa que baja el paso anterior). `_BRINGS` = herramientas que traen capas: AGREGAR ahí toda herramienta nueva de descarga que no empiece con `download_`/`load_`. Las baterías de reglas no pasan por `check_steps`: probar también con él (ver `atlas_ml.py`).
+- **v13, primer análisis guiado**. `tools/site_tools.py` clasifica sitios con demanda, servicios, vías y exclusiones. `ui/site_dialog.py` recuerda los pesos por proyecto si se solicita y vuelve a verificar las fuentes. Ver `docs/V13.md`.
+
+- **v13, Telegram opcional**. `core/mobile.py`, `core/telegram_bot.py` y `ui/mobile_dialog.py` vinculan un chat privado por sesión. El token no se guarda. Órdenes libres con revisión local y recuentos sólo si el usuario los habilita. Ver `docs/V13_TELEGRAM.md`.
+
+- **v13, WhatsApp opcional**. `integraciones/whatsapp` es el puente externo para un operador. `core/whatsapp.py` sólo consulta por HTTPS. La bandeja comparte el protocolo de sesión y restringe las acciones a `tools/mobile_map.py` y consultas locales. Mantén el texto fuera del modelo, el historial y el entrenamiento.
+
+- **v13, escenarios de ubicación**. `core/site_rank.compare` transfiere puntos entre criterios activos sobre las mismas mediciones. `tools/site_tools.py` publica intervalos de puesto, escenarios y simbología. Conserva ceros, empates y exclusiones. La frecuencia de primeros puestos no es una probabilidad.
+
+- **v13, ubicaciones de campo**. El puente convierte una ubicación fija en `/punto` y descarta otros campos. La aprobación por lote sólo incluye las órdenes que se mostraron y siguen vigentes. `tools/mobile_map.add_points` crea una sola capa reversible.
+
+- **v13, control remoto de Telegram**. `core/remote.py` valida listas cerradas y prepara propuestas ligadas a capas. `ui/remote_turn.py` interviene entre la decisión del agente y la ejecución. La bandeja sigue por defecto. Nunca deduzcas permisos remotos del riesgo local o del texto del modelo.
+
+- **v13, enlace desde QField**. `integraciones/qfield/Owen.qml` abre un borrador local en Telegram. Se usa sólo el nombre público del bot, sin tokens ni envío automático. Las posiciones se leen al pulsar. Prueba opcional con Qt 6 en `pruebas/qfield_v13.py`.
+
+- **v13, imagen por Telegram**. `ui/mobile_preview.py` dibuja únicamente un mapa de capas locales tras activar el permiso independiente de imagen. La orden `/mapa` no captura pantallas ni lee archivos para enviarlos. El JPEG viaja en memoria por `core/telegram_bot.py`.
+
+- **v13, botones de Telegram**. El transporte acusa recibo, la sesión comprueba el chat y la propuesta valida su identificador de un solo uso. Aceptar, modificar o cancelar invalidan los demás botones y el código de esa propuesta.
+
+- **v13, secuencias por Telegram**. El analizador local de órdenes compuestas valida cada cláusula antes de empezar. Sólo admite enlazar la salida nueva de un buffer por identificador. Sigue usando las herramientas habilitadas y el ejecutor del chat. El modelo no puede habilitar esta modalidad por su cuenta.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
