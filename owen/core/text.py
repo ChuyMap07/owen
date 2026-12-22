@@ -165,7 +165,9 @@ COLORS = {
     "negro": "#000000", "black": "#000000",
     "blanco": "#ffffff", "white": "#ffffff",
     "turquesa": "#1abc9c", "cian": "#00bcd4", "cyan": "#00bcd4",
-    "dorado": "#d4af37", "beige": "#f5f5dc",
+    "dorado": "#d4af37", "beige": "#f5f5dc", "crema": "#fbf6e9", "marfil": "#fffff0", "hueso": "#f4efe6",
+    "lila": "#c8b8e0", "lavanda": "#d9d2ea", "gris claro": "#e3e6e8", "gris oscuro": "#4a4f54", "guinda": "#7b1e3a",
+    "vino": "#7b1e3a", "verde agua": "#a3dad4", "azul cielo": "#bfe0f2", "salmon": "#f4a58a", "terracota": "#c8694a",
 }
 
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")

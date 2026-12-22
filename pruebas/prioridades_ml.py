@@ -141,6 +141,12 @@ CASES = [
     ("pt", "faça um mapa de declividade da carta F14B24", "base", "recetas_naturales", "run_recipe"),
     ("fr", "fais une carte des pentes de la carte F14B24", "base", "recetas_naturales", "run_recipe"),
     # --- mapa con norma (2.32.0) y prácticas para alumnos (2.33.0) ---
+    ("es", "hazme un mapa bonito estilo oscuro", "base", "diseno", "design_map"),
+    ("es", "embellece mi layout", "base", "diseno", "design_map"),
+    ("en", "make a beautiful map for instagram", "base", "diseno", "design_map"),
+    ("pt", "faça um mapa bonito para redes sociais", "base", "diseno", "design_map"),
+    ("fr", "fais une belle carte style atlas", "base", "diseno", "design_map"),
+    ("es", "revisa mi mapa", "base", "revisor", "review_map"),
     ("es", "haz un mapa con norma", "base", "norma", "create_normed_layout"),
     ("es", "crea un layout tipo INEGI con mapa de ubicación", "base", "norma", "create_normed_layout"),
     ("en", "make an INEGI-style map layout", "base", "norma", "create_normed_layout"),

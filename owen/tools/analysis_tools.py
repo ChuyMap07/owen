@@ -311,26 +311,11 @@ def register(qtools):
             manager = project().layoutManager()
             if manager.layoutByName(name):
                 manager.removeLayout(manager.layoutByName(name))
-            reg.execute("create_layout", {"name": name, "size": "carta", "orientation": "horizontal",
-                                          "margin_mm": 12})
-            layout = manager.layoutByName(name)
-            from qgis.core import QgsLayoutItemMap
-            maps = [i for i in layout.items() if isinstance(i, QgsLayoutItemMap)]
-            if maps:
-                mp = maps[0]
-                shown = [lyr] + ([ctx] if ctx is not None and ctx is not lyr else [])
-                mp.setLayers(shown)
-                mp.setKeepLayerSet(True)
-                extent_layer = ctx or lyr
-                xf = QgsCoordinateTransform(extent_layer.crs(), mp.crs(), project())
-                mp.zoomToExtent(xf.transformBoundingBox(extent_layer.extent()))
-                mp.attemptResize(mp.sizeWithUnits())
             title = ("%s%s" % (title_prefix + " " if title_prefix else "", lyr.name())).strip()
-            reg.execute("add_layout_label", {"text": title, "layout": name, "item_id": "Título", "font_size": 18})
-            reg.execute("add_layout_legend", {"layout": name, "layers": [lyr.id()], "title": "Simbología",
-                                              "position": "abajo-izquierda"})
-            reg.execute("add_layout_scalebar", {"layout": name})
-            reg.execute("add_layout_north_arrow", {"layout": name})
+            shown = [lyr.id()] + ([ctx.id()] if ctx is not None and ctx is not lyr else [])
+            r = reg.execute("design_map", {"title": title, "layers": shown, "layer": (ctx or lyr).id(),
+                                           "size": "carta", "orientation": "horizontal"})
+            manager.layoutByName(r["layout"]).setName(name)
             made.append(name)
         return {"message": "Creé %d mapa(s) temático(s): %s." % (len(made), ", ".join(made)), "layouts": made}
 

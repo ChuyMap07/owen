@@ -187,6 +187,22 @@ TEACH = {
                       "Modificar cuadrícula: intervalo y Dibujar coordenadas."]),
     "export_layout": ("Exporté el layout a {format}.", ["En el diseñador: menú Composición › Exportar como PDF (o "
                                                         "imagen)."]),
+    "edit_layout_item": (
+        "Cambié un elemento del layout. El tamaño, el color y el lugar le dicen a quien lee qué ver primero.",
+        ["En el diseñador haz clic en el elemento y abre Propiedades del elemento.",
+         "Ahí están la letra, el color, Posición y tamaño, Rotación, Marco y Fondo."]),
+    "apply_pastel_colors": (
+        "Pinté con colores pastel: suaves y fáciles de comparar en mapas estadísticos. En los datos numéricos el orden de "
+        "los colores va del valor más bajo al más alto.",
+        ["Propiedades de la capa › Simbología › Graduado (números) o Categorizado (textos).",
+         "En Rampa de color elige Crear nueva rampa › Degradado y pon tus colores."]),
+    "design_map": (
+        "Hice un mapa con diseño: el título manda, la simbología va ordenada a un lado, el contexto queda en tonos "
+        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron.",
+        ["Proyecto › Nuevo diseño de impresión y Añadir elemento › Añadir mapa.",
+         "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
+         "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
+         "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
     "create_normed_layout": (
         "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
         "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "

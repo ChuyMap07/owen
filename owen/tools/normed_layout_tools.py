@@ -16,7 +16,6 @@ from qgis.core import (
     QgsLayoutItemLegend,
     QgsLayoutItemMap,
     QgsLayoutItemMapGrid,
-    QgsLayoutItemPicture,
     QgsLayoutItemScaleBar,
     QgsLayoutItemShape,
     QgsLayoutPoint,
@@ -33,6 +32,7 @@ from .layout_tools import _LAST_CREATED, _fit_legend, _manager, _mm, layout_name
 from .registry import RISK_EDIT, Param, ToolError
 
 INSET_TAG = "owen_ubicacion"
+INK = "#1B2A30"
 
 
 def _lang():
@@ -55,19 +55,10 @@ def _place(item, rect):
 
 
 def _label(lay, text, rect, size, bold=False, align="center", item_id=None, valign_top=True):
-    from qgis.core import QgsTextFormat
-    from qgis.PyQt.QtGui import QFont
+    from .map_design_tools import text_format
     label = QgsLayoutItemLabel(lay)
     label.setText(text)
-    font = QFont()
-    font.setBold(bool(bold))
-    font.setPointSizeF(float(size))
-    try:
-        fmt = QgsTextFormat.fromQFont(font)
-        fmt.setSize(float(size))
-        label.setTextFormat(fmt)
-    except AttributeError:
-        label.setFont(font)
+    label.setTextFormat(text_format(size, INK, "DemiBold" if bold else "Normal"))
     h = {"center": "AlignHCenter", "left": "AlignLeft"}[align]
     v = "AlignTop" if valign_top else "AlignVCenter"
     label.setHAlign(getattr(Qt, h, None) or getattr(Qt.AlignmentFlag, h))
@@ -83,7 +74,7 @@ def _rect_shape(lay, rect, width=0.5, item_id=None):
     shape = QgsLayoutItemShape(lay)
     enum = getattr(QgsLayoutItemShape, "Shape", QgsLayoutItemShape)
     shape.setShapeType(enum.Rectangle)
-    shape.setSymbol(QgsFillSymbol.createSimple({"color": "0,0,0,0", "style": "no", "outline_color": "0,0,0,255",
+    shape.setSymbol(QgsFillSymbol.createSimple({"color": "0,0,0,0", "style": "no", "outline_color": "27,42,48,255",
                                                 "outline_width": "%g" % width, "outline_width_unit": "MM"}))
     _place(shape, rect)
     if item_id:
@@ -156,9 +147,44 @@ def _country_extent(world, center_wgs):
     return None
 
 
+def globe_view(main, country):
+    """(SRC, extensión) del mapa de ubicación: el país si el mapa es una parte de él; si el mapa ya abarca el país, el
+    continente alrededor, en una proyección centrada ahí (en la del proyecto el mundo se deforma)."""
+    x0, y0, x1, y1 = main
+    lon, lat = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    project = QgsProject.instance()
+    wgs = QgsCoordinateReferenceSystem("EPSG:4326")
+    inside = country is not None and ((country[2] - country[0]) > (x1 - x0) * 1.5 or
+                                      (country[3] - country[1]) > (y1 - y0) * 1.5)
+    if inside:
+        lon, lat = (country[0] + country[2]) / 2.0, (country[1] + country[3]) / 2.0
+    crs = QgsCoordinateReferenceSystem.fromProj(
+        "+proj=laea +lat_0=%.3f +lon_0=%.3f +datum=WGS84 +units=m +no_defs" % (lat, lon))
+    if inside:
+        ext = QgsCoordinateTransform(wgs, crs, project).transformBoundingBox(QgsRectangle(*country))
+        ext.scale(1.1)
+        return crs, ext
+    side = max(min(max(x1 - x0, y1 - y0) * 111000.0 * 1.3, 6000000.0), 300000.0)
+    return crs, QgsRectangle(-side, -side, side, side)
+
+
+def legend_components():
+    """(título, grupo, subgrupo, elemento) de la leyenda, con el nombre que tengan en esta versión de QGIS."""
+    try:
+        from qgis.core import Qgis
+        c = Qgis.LegendComponent
+    except (ImportError, AttributeError):
+        from qgis.core import QgsLegendStyle as c
+    return c.Title, c.Group, c.Subgroup, c.SymbolLabel
+
+
 def register(qtools):
     from . import map_pair
     map_pair.register(qtools)
+    from . import map_design_tools
+    map_design_tools.register(qtools)
+    from . import layout_edit_tools
+    layout_edit_tools.register(qtools)
     reg = qtools.registry
     sizes = ", ".join(PAPER_SIZES)
 
@@ -184,6 +210,7 @@ def register(qtools):
     def create_normed_layout(title=None, layer=None, size="carta", orientation=None, scale=None, author=None,
                              source=None, subtitle=None, inset=True):
         from ..core import map_review as R
+        from .map_design_tools import north_arrow, number_labels
         lang = _lang()
         t = norma.texts(lang)
         project = QgsProject.instance()
@@ -248,6 +275,7 @@ def register(qtools):
             if main_layer is not None or visible:
                 mp.setLayers(visible)
                 mp.setKeepLayerSet(True)
+            number_labels(mp, visible, lang)
             mp.setFrameEnabled(True)
             # ---- cuadrículas: UTM en metros (líneas, coordenadas dentro del marco) y geográfica en el borde
             ext_utm = QgsCoordinateTransform(map_crs, utm, project).transformBoundingBox(mp.extent())
@@ -273,15 +301,13 @@ def register(qtools):
                     ins = QgsLayoutItemMap(lay)
                     ins.setId("Localización")
                     _place(ins, (ix, iy + 5.0, iw, ih - 5.0))
-                    ins.setCrs(map_crs if not map_crs.isGeographic() else wgs)
                     ins.setLayers(world)
                     ins.setKeepLayerSet(True)
                     ctx = _country_extent(world, center_wgs)
-                    to_ins = QgsCoordinateTransform(wgs, ins.crs(), project)
-                    main_in = QgsCoordinateTransform(map_crs, ins.crs(), project).transformBoundingBox(mp.extent())
-                    ctx_in = to_ins.transformBoundingBox(ctx) if ctx is not None else None
-                    ie = norma.inset_extent(_to_tuple(main_in), _to_tuple(ctx_in) if ctx_in else None)
-                    ins.zoomToExtent(QgsRectangle(*ie))
+                    main_wgs = QgsCoordinateTransform(map_crs, wgs, project).transformBoundingBox(mp.extent())
+                    ins_crs, ins_ext = globe_view(_to_tuple(main_wgs), _to_tuple(ctx) if ctx is not None else None)
+                    ins.setCrs(ins_crs)
+                    ins.zoomToExtent(ins_ext)
                     ins.setFrameEnabled(True)
                     lay.addLayoutItem(ins)
                     ov = ins.overview()
@@ -303,7 +329,9 @@ def register(qtools):
             if len(visible) > 6 and b["side"] == "right":
                 legend.setColumnCount(2)
             _legend_fonts(legend)
+            legend.model().setLayerStyleOverrides(mp.layerStyleOverrides())
             lay.addLayoutItem(legend)
+            legend.setLegendFilterByMapEnabled(True)
             _fit_legend(lay, legend)
             size_now = legend.sizeWithUnits()
             legend.setResizeToContents(False)
@@ -323,7 +351,7 @@ def register(qtools):
             except (ImportError, AttributeError):
                 from qgis.core import QgsUnitTypes
                 bar.setUnits(QgsUnitTypes.DistanceKilometers if km else QgsUnitTypes.DistanceMeters)
-            bar.setUnitLabel("km" if km else "m")
+            bar.setUnitLabel(" km" if km else " m")
             bar.setNumberOfSegmentsLeft(0)
             bar.setNumberOfSegments(2)
             bar.setUnitsPerSegment(seg / 1000.0 if km else seg)
@@ -344,10 +372,7 @@ def register(qtools):
                     "',', '%s') %%]" % (t["scale"].replace("%s", "").replace("'", "''"), sep))
             _label(lay, expr, (sx, sy, sw, 5.5), 9, bold=True, align="left", item_id="Escala numérica")
             # ---- norte
-            north = QgsLayoutItemPicture(lay)
-            north.setId("Norte")
-            north.setPicturePath(":/images/north_arrows/layout_default_north_arrow.svg")
-            north.setLinkedMap(mp)
+            north = north_arrow(lay, mp, INK, "#A9B4B7")
             _place(north, b["north"])
             lay.addLayoutItem(north)
             # ---- créditos
@@ -405,15 +430,8 @@ def register(qtools):
 
 
 def _text_format(size, bold=False):
-    from qgis.core import QgsTextFormat
-    from qgis.PyQt.QtGui import QColor, QFont
-    font = QFont()
-    font.setPointSizeF(size)
-    font.setBold(bold)
-    f = QgsTextFormat.fromQFont(font)
-    f.setSize(size)
-    f.setColor(QColor(20, 20, 20))
-    return f
+    from .map_design_tools import text_format
+    return text_format(size, INK, "DemiBold" if bold else "Normal")
 
 
 def _legend_fonts(legend):
@@ -446,17 +464,12 @@ def _legend_fonts(legend):
 
 
 def _add_grids(mp, utm, step_m, lang):
-    from qgis.core import QgsTextFormat
-    from qgis.PyQt.QtGui import QColor, QFont
+    from qgis.PyQt.QtGui import QColor
 
-    def fmt(size, color=(60, 60, 60)):
-        f = QgsTextFormat()
-        font = QFont()
-        font.setPointSizeF(size)
-        f.setFont(font)
-        f.setSize(size)
-        f.setColor(QColor(*color))
-        return f
+    from .map_design_tools import text_format
+
+    def fmt(size, color="#3C484D"):
+        return text_format(size, color)
 
     G = QgsLayoutItemMapGrid
     # UTM: líneas finas, coordenadas en metros dentro del marco
@@ -475,7 +488,7 @@ def _add_grids(mp, utm, step_m, lang):
     g1.setAnnotationFormat(_enum(G, "AnnotationFormat", "Decimal"))
     g1.setAnnotationPrecision(0)
     try:
-        g1.setAnnotationTextFormat(fmt(5.5, (40, 40, 40)))
+        g1.setAnnotationTextFormat(fmt(5.8, "#283338"))
     except AttributeError:
         pass
     inside = _enum(G, "AnnotationPosition", "InsideMapFrame")
@@ -504,7 +517,7 @@ def _add_grids(mp, utm, step_m, lang):
     g2.setAnnotationPrecision(0)
     g2.setAnnotationFrameDistance(1.0)
     try:
-        g2.setAnnotationTextFormat(fmt(6.0))
+        g2.setAnnotationTextFormat(fmt(6.4))
     except AttributeError:
         pass
     for side in ("Left", "Right"):

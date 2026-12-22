@@ -522,6 +522,7 @@ class QgisTools:
             sym.setColor(QColor(hexcolor))
             sym.setOpacity(max(0.0, min(1.0, float(opacity))))
             lyr.setRenderer(QgsSingleSymbolRenderer(sym))
+            lyr.setCustomProperty("owen_color", hexcolor)     # color pedido: design_map lo respeta
             self._refresh(lyr)
             self._push_undo("estilo de '%s'" % lyr.name(),
                             lambda: (lyr.setRenderer(previous.clone()), self._refresh(lyr)))

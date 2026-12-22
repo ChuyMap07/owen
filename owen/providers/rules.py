@@ -50,7 +50,11 @@ def parse_intent(text, context=None):
     m = _EXPORT.search(n)
     if m and not re.search(r"\bcapa\b", n):
         fmt = "png" if m.group("fmt") == "imagen" else m.group("fmt")
-        return "export", {"format": fmt}
+        found = {"format": fmt}
+        dpi = re.search(r"\b(\d{2,4})\s*(?:dpi|ppp|puntos por pulgada)\b", n)
+        if dpi or re.search(r"\b(?:alta|maxima) (?:resolucion|calidad)\b", n):
+            found["dpi"] = min(int(dpi.group(1)), 1200) if dpi else 600
+        return "export", found
     elements = _elements_intent(text, n, in_designer(context))
     if elements:
         # «crea un layout carta con título, leyenda… y guías a 10 mm»: todo en un solo plan
@@ -429,9 +433,8 @@ class RulesProvider(ModelProvider):
                 return _dump("tools", "No hay layout: armo uno con la vista actual y lo exporto a %s." %
                              g["format"].upper(),
                              [{"tool": "create_layout", "args": {"name": "Mapa"}},
-                              {"tool": "export_layout", "args": {"format": g["format"]}}])
-            return _dump("tools", "Exporto el layout a %s." % g["format"].upper(),
-                         [{"tool": "export_layout", "args": {"format": g["format"]}}])
+                              {"tool": "export_layout", "args": g}])
+            return _dump("tools", "Exporto el layout a %s." % g["format"].upper(), [{"tool": "export_layout", "args": g}])
         if intent == "layout_elements":
             steps, names = [], []
             lay = g.get("layout") or {}
@@ -441,6 +444,22 @@ class RulesProvider(ModelProvider):
                     first[0]["args"]["name"] = g["title_text"][:60]     # el layout se llama como su título
                 steps.extend(first)
                 names.append("layout nuevo" if lay.get("create") else "hoja")
+            if lay.get("create") and {"legend", "scalebar", "north"} <= set(g["elements"]):
+                # pide el mapa completo: sale mejor de una vez que pieza por pieza encima del mapa
+                first = steps[0]["args"]
+                args = {"size": first.get("size") or "carta"}
+                if first.get("orientation"):
+                    args["orientation"] = first["orientation"]
+                if g.get("title_text"):
+                    args["title"] = g["title_text"]
+                steps = [{"tool": "design_map", "args": args}]
+                if lay.get("offsets"):
+                    guide = {"offsets_mm": lay["offsets"]}
+                    if lay.get("edges"):
+                        guide["edges"] = lay["edges"]
+                    steps.append({"tool": "add_layout_guides", "args": guide})
+                return _dump("tools", "Hago el mapa completo: título, simbología, ubicación, escala, norte y fuente.",
+                             steps)
             tool_for = {"map": ("add_layout_map", "mapa"), "title": ("add_layout_label", "título"),
                         "legend": ("add_layout_legend", "leyenda"), "scalebar": ("add_layout_scalebar", "escala"),
                         "north": ("add_layout_north_arrow", "norte")}

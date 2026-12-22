@@ -25,6 +25,7 @@ LEVELS = {
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
+        ("pastel", "pastel_rules:pastel_intent", "colores pastel en capas y mapas estadísticos del país"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),
         ("diagnostico", "join_review_rules:join_review_intent", "Diagnóstico de proyecto y uniones"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
@@ -32,7 +33,10 @@ LEVELS = {
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
+        ("editar_layout", "edit_layout_rules:edit_intent", "cambios a un layout que ya existe: letra, color, lugar, "
+                                                              "leyenda, hoja, textos, estilo, resaltar un lugar"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
+        ("diseno", "layout_rules:design_intent", "mapa bonito, estilo oscuro/atlas, para redes; embellece mi layout"),
         ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
@@ -103,10 +107,13 @@ LEVELS = {
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
     ("paletas", "palette_rules:to_spanish_phrase"),
+    ("pastel", "pastel_rules:to_spanish_phrase"),
     ("resultado", "workflow_rules:translate_verify"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("editar_layout", "edit_layout_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
+    ("diseno", "layout_rules:design_to_spanish"),
     ("practica", "practice_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
     ("sin_conexion", "offline_rules:to_spanish_phrase"),
@@ -124,6 +131,8 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
+    ("diseno", "curso"): "«carte style atlas»: el estilo de papel antiguo, no el atlas de una página por entidad",
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
     ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "
                                 "«geológica» manda al SGM",

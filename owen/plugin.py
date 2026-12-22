@@ -103,6 +103,11 @@ class OwenPlugin:
             settings.data_dir()
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
+        try:                       # letras de los mapas: sin esto un proyecto reabierto usaría otra
+            from .tools.map_design_tools import load_fonts
+            load_fonts()
+        except Exception:  # noqa: BLE001
+            pass
         old = os.path.join(os.path.dirname(_HERE), "copiloto")
         if os.path.isdir(old):
             self.iface.messageBar().pushWarning(
