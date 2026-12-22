@@ -227,6 +227,22 @@ def test():
     r = run("create_dashboard", layer="Zonas", summary=True, orientation="vertical")
     check("resumen de polígonos", r["pages"], 1)
 
+    # ---- colores que puso Owen al bajar datos: el mapa del dashboard va con su tema; los de la persona se respetan
+    run("set_graduated_style", layer="Zonas", field="VIVTOT", classes=4)
+
+    def painted(name):
+        return any(i.id() == "Mapa" and 'attr="POB_2020"' in str(i.layerStyleOverrides()) for i in layout(name).items()
+                   if isinstance(i, QgsLayoutItem))
+    check("respeta los colores de la persona", painted(run("create_dashboard", layer="Zonas")["layout"]), False)
+    zones.setCustomProperty("owen_auto_field", "VIVTOT")
+    b = run("create_dashboard", layer="Zonas")["layout"]
+    check("cambia los que puso Owen", painted(b))
+    bar = next(x for x in seek(b, 1).items() if isinstance(x, QgsLayoutItemScaleBar))
+    prop = bar.dataDefinedProperties().property(getattr(getattr(QgsLayoutObject, "DataDefinedProperty", QgsLayoutObject), "ScalebarSegmentWidth"))
+    size, _ok = prop.valueAsDouble(bar.createExpressionContext(), 0)
+    check("barra de escala redonda", ("%e" % size)[:4] in ("1.00", "2.00", "5.00"))
+    check("la capa sigue como estaba", zones.renderer().classAttribute(), "VIVTOT")
+
     # ---- guardar y abrir
     path = os.path.join(folder, "p.qgz")
     prj.write(path)
