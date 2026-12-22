@@ -390,12 +390,12 @@ _OTHER_MAP = re.compile(
 _LOOK = re.compile(
     r"\b(?:pastel\w*|wada|sanzo|lamina|bivariad\w*|bivariate|layouts?|mise en page|leyenda|simbologia|legend\w*|encabezado|titular|titulos?|subtitulos?|"
     r"title|titre|rosa de los vientos|barra de escala|escala grafica|scale ?bar|ranking|tonos? (?:suaves?|claros?)|colores (?:suaves|tenues|claros)|"
-    r"(?:colores )?suavecit[oa]s?|elabor[oa]\w*|protagonista|mi nombre|en un mapa|mont\w+ en una hoja)\b")
+    r"(?:colores )?suavecit[oa]s?|elabor[oa]\w*|protagonista|mi nombre|en un mapa|representa\w* .*\ben el pais|mont\w+ en una hoja)\b")
 # con un layout abierto en el proyecto, estas palabras hablan de él aunque no lo digan («y ahora en oscuro»)
 _ABOUT_LAYOUT = re.compile(
     r"\b(?:resalt\w*|destac\w*|destaque|ilumin\w*|enfoc\w*|enfoque|apag\w*|opac\w*|atencion|zona|fondo|hoja|pagina|papel|marco|recuadro|cuadricula|"
     r"reticula|coordenadas|norte|flecha|escala|letras?|textos?|tipografia|negritas?|nota|notita|letrero|fuente|autor|firma|fecha|creditos|logo\w*|"
-    r"mapita|ubicacion|localizacion|columnas|segmentos|tramos|barra|primeros|mayores|mas altos|top|historias?|stories|instagram|facebook|linkedin|redes|"
+    r"mapita|ubicacion|localizacion|columnas|segmentos|tramos|barra|primeros|mayores|mas altos|top|historias?|stories|instagram|facebook|linkedin|tiktok|publicacion|cuadro de simbolos|redes|"
     r"diapositiva|presentacion|proyect\w*|imprimir|impresion|vertical|horizontal|estilo|modo|oscur\w*|claro|colores|combinacion|paleta|version|"
     r"ahora|mejor|tambien|mismo|otro|otra|lo pones|lo quiero|se vea|origen de los datos|cambialo|ponle|mapa|carta|exporta\w*|esquina|arriba|abajo|debajo|dentro)\b")
 
@@ -479,6 +479,8 @@ def category_scores(request, api=1):
         scores["series"] = scores.get("series", 0) + 8
     if re.search(r"\b[a-i]\s?\d{2}\s?[a-d]\s?\d{2}\b", n):   # una clave de carta 1:50 000 (H13A11)
         scores["fuentes"] = scores.get("fuentes", 0) + 6
+    if re.search(r"\bdwgs?\b", n) and "archivos" in KEYWORDS:   # «pon lo que falta para leer DWG»
+        scores["archivos"] = max(scores.get("archivos", 0), 6)
     if _CAD_FILE.search(n):      # el archivo manda sobre las palabras de su ruta («D:/Descargas/Cuenca.gdb»)
         scores["archivos"] = max([scores.get("archivos", 0)] + [s + 1 for s in scores.values()])
     return scores
