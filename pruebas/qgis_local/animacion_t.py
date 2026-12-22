@@ -44,7 +44,7 @@ iface=Iface(); qu.iface=iface
 ok=[]
 QgsApplication.messageLog().messageReceived.connect(lambda m,t,l: print('LOG',t,m[:300].replace(chr(10),' '),flush=True) if l>=1 else None)
 mod=__import__("owen"); ow=mod.classFactory(iface); ow.initGui()
-# GIF y video de mapas en el tiempo (2.52.0): fechas, término, columnas por año, tablas largas, capas y bandas por fecha.
+# GIF y video de mapas en el tiempo (2.55.0): fechas, término, columnas por año, tablas largas, capas y bandas por fecha.
 import datetime
 import random
 import tempfile

@@ -1,4 +1,4 @@
-"""Ejemplos de GIF y video en el tiempo (2.52.0), para sumarlos a cualquier preparación con la forma de `preparar_v11`.
+"""Ejemplos de GIF y video en el tiempo (2.55.0), para sumarlos a cualquier preparación con la forma de `preparar_v11`.
 
 `examples(split, i, rng)` da (contexto, casos) y `reserved()` el examen, escrito a mano con otros datos y otras frases. Cada
 caso es (tema, petición, respuesta, pasos). Las palabras se reparten por split: lo que se examina no se vio al entrenar.

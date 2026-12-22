@@ -1,4 +1,4 @@
-"""Guardar cuadros como GIF o video MP4 (2.52.0). Puro: recibe pixeles RGB, no usa QGIS.
+"""Guardar cuadros como GIF o video MP4 (2.55.0). Puro: recibe pixeles RGB, no usa QGIS.
 
 GIF: con Pillow (lo trae QGIS en Windows y macOS) y, si falta, con ffmpeg. MP4 (H.264, el que aceptan WhatsApp, Instagram y
 PowerPoint): ffmpeg, un programa libre. Se usa el que ya tenga la computadora; si no hay, se baja UNA vez el del paquete

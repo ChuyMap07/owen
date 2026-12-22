@@ -1,4 +1,4 @@
-"""Textos de la 2.52.0: GIF y video de mapas en el tiempo."""
+"""Textos de la 2.55.0: GIF y video de mapas en el tiempo."""
 T = [tuple(row.split("|")) for row in """Hice el %s de '%s': %d cuadros, de %s a %s, dura %s segundos.|I made the %s of '%s': %d frames, from %s to %s, lasting %s seconds.|Fiz o %s de '%s': %d quadros, de %s a %s, dura %s segundos.|J’ai créé le %s de '%s' : %d images, de %s à %s, durée %s secondes.
 GIF y video|GIF and video|GIF e vídeo|GIF et vidéo
 Cada cuadro es un periodo (%s).|Each frame is one period (%s).|Cada quadro é um período (%s).|Chaque image est une période (%s).

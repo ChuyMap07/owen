@@ -1,4 +1,4 @@
-"""Tiempo en los mapas (2.52.0): fechas escritas de cualquier forma, años en nombres de capas o columnas, y los cuadros
+"""Tiempo en los mapas (2.55.0): fechas escritas de cualquier forma, años en nombres de capas o columnas, y los cuadros
 de una animación. Puro, sin QGIS.
 
 `tools/animation_tools.py` lo usa para hacer GIF y video de cuatro clases de datos:

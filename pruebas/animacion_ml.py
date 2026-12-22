@@ -1,4 +1,4 @@
-"""GIF y video en el tiempo (2.52.0) sin QGIS: fechas escritas de mil maneras, series por nombre, pasos, etiquetas, medidas,
+"""GIF y video en el tiempo (2.55.0) sin QGIS: fechas escritas de mil maneras, series por nombre, pasos, etiquetas, medidas,
 clases, y las frases en es/en/pt/fr (reglas y camino completo del chat). Correr desde la raíz: python3 pruebas/animacion_ml.py"""
 import datetime as dt
 import json

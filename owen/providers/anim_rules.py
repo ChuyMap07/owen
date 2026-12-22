@@ -1,4 +1,4 @@
-"""Mapas que cambian en el tiempo (2.52.0): «haz un GIF de los incendios por mes», «video de cómo creció la población»,
+"""Mapas que cambian en el tiempo (2.55.0): «haz un GIF de los incendios por mes», «video de cómo creció la población»,
 «anima la capa huracanes», «quiero ver cómo ha cambiado el NDVI con el tiempo», «ahora más lento y en video».
 
 Entiende es/en/pt/fr. No necesita saber qué capa tiene fechas: `make_time_animation` lo averigua. Si la persona nombra algo

@@ -1,4 +1,4 @@
-"""make_time_animation: GIF o video MP4 de cómo cambia algo en el tiempo (2.52.0), con cualquier capa que tenga fechas.
+"""make_time_animation: GIF o video MP4 de cómo cambia algo en el tiempo (2.55.0), con cualquier capa que tenga fechas.
 
 Reconoce solo cuatro clases de datos (ver `core/timeline.py`): entidades con fecha, una columna por año, la misma zona
 repetida cada año, y una capa o banda por fecha. Dibuja cada cuadro con los estilos de `core/map_style.py`: título, mapa,
