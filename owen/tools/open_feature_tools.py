@@ -35,15 +35,16 @@ def _add(qtools, layer):
     qtools._push_undo(layer.name(), lambda lid=layer.id(): QgsProject.instance().removeMapLayer(lid))
 
 
-def _write(qtools, root, source, features, area, note, load):
-    from qgis.core import QgsGeometry, QgsVectorLayer
+def _clip(features, area):
+    from qgis.core import QgsGeometry
     from osgeo import ogr
-    parts = defaultdict(list)
-    datasets = set()
     for topic, obj, props in features:
         if area is not None:
             shape = QgsGeometry()
-            shape.fromWkb(bytes(ogr.CreateGeometryFromJson(json.dumps(obj)).ExportToWkb()))
+            raw = ogr.CreateGeometryFromJson(json.dumps(obj))
+            if raw is None:
+                raise ToolError("La fuente devolvió una geometría inválida.")
+            shape.fromWkb(bytes(raw.ExportToWkb()))
             if not area.intersects(shape):
                 continue
             if obj["type"] != "Point":
@@ -52,6 +53,14 @@ def _write(qtools, root, source, features, area, note, load):
                 if shape.isEmpty() or shape.type() != original:
                     continue
                 obj = json.loads(shape.asJson())
+        yield topic, obj, props
+
+
+def _write(qtools, root, source, features, area, note, load):
+    from qgis.core import QgsVectorLayer
+    parts = defaultdict(list)
+    datasets = set()
+    for topic, obj, props in _clip(features, area):
         category = obj["type"].replace("Multi", "")
         parts[topic+"_"+category].append({"type": "Feature", "geometry": obj, "properties": props})
         if props.get("datasetKey"):
@@ -79,7 +88,8 @@ def _write(qtools, root, source, features, area, note, load):
 
 
 def register(qtools, root):
-    from . import geocode_tools
+    from . import geocode_tools, zone_tools
+    zone_tools.register(qtools, root)
     from .source_tools import _in_thread
     reg = qtools.registry
     load_param = Param("load", "boolean", "añadir al mapa", required=False, default=True)

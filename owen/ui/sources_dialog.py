@@ -164,6 +164,10 @@ class SourcesDialog(QDialog):
             it.setData(SECTION, groups.get(s["key"]))
             self.nav.addItem(it)
         sv.addWidget(self.nav, 1)
+        self.zones = _theme.set_class(QPushButton(tr("Buscar por zona")), "primary")
+        self.zones.clicked.connect(self._zones)
+        self.zones.setEnabled(self.qtools is not None)
+        sv.addWidget(self.zones)
         soon = QLabel(tr("Más países muy pronto."))
         soon.setStyleSheet("color: %s; font-size: 11px; padding-left: 10px;" % MUTED)
         sv.addWidget(soon)
@@ -186,6 +190,11 @@ class SourcesDialog(QDialog):
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
+
+    def _zones(self):
+        if not self._busy:
+            from .zone_dialog import ZoneDialog
+            ZoneDialog(self.qtools, self).exec()
 
     @staticmethod
     def _mx_spec(key):

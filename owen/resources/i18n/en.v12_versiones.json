@@ -1,0 +1,16 @@
+{
+  "Comparar versiones": "Compare versions",
+  "Acota cada versión a 5 000 filas y 16 MiB de valores y geometrías.": "Limit each version to 5,000 rows and 16 MiB of values and geometries.",
+  "Usa claves únicas de texto o enteras, sin nulos ni espacios en los extremos.": "Use unique text or integer keys without nulls or leading or trailing spaces.",
+  "Elige un atributo de texto, fecha, número finito o valor lógico.": "Choose a text, date, finite number or boolean attribute.",
+  "Altas %d · Bajas %d · Sólo atributo %d · Sólo geometría %d · Ambos %d · Sin cambios %d": "Added %d · Removed %d · Attribute only %d · Geometry only %d · Both %d · Unchanged %d",
+  "Se compararon el campo elegido y la geometría exacta.": "Compared the selected field and exact geometry.",
+  "Tablas sin geometría. Se comparó el campo elegido.": "Tables without geometry. Compared the selected field.",
+  "Cambios sin geometría visible · %d": "Changes without visible geometry · %d",
+  "Elige dos capas o tablas locales distintas, sin filtros y sin nombres ambiguos.": "Select two different local layers or tables without filters or ambiguous names.",
+  "Elige una clave y otro campo con los mismos nombres y tipos en ambas versiones.": "Select a key and a different field with matching names and types in both versions.",
+  "Usa dos tablas o dos capas del mismo tipo de geometría y SRC válido e idéntico.": "Use two tables or two layers with the same geometry type and the same valid CRS.",
+  "No se pudo leer la versión completa. Revisa las fuentes y vuelve a comparar.": "Could not read the full version. Check the sources and try again.",
+  "Indica ambas versiones, la clave y el campo. Ejemplo «compara versiones Enero con Junio por folio, campo estado».": "Specify both versions, the key and the field. Try “compare versions January with June by code field status”.",
+  "Comparo las versiones sin editar los originales.": "I will compare the versions without editing the originals."
+}

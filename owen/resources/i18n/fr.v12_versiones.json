@@ -1,0 +1,16 @@
+{
+  "Comparar versiones": "Comparer les versions",
+  "Acota cada versión a 5 000 filas y 16 MiB de valores y geometrías.": "Limitez chaque version à 5 000 lignes et 16 Mio de valeurs et de géométries.",
+  "Usa claves únicas de texto o enteras, sin nulos ni espacios en los extremos.": "Utilisez des clés uniques de type texte ou entier, sans valeur nulle ni espace au début ou à la fin.",
+  "Elige un atributo de texto, fecha, número finito o valor lógico.": "Choisissez un attribut texte, date, nombre fini ou booléen.",
+  "Altas %d · Bajas %d · Sólo atributo %d · Sólo geometría %d · Ambos %d · Sin cambios %d": "Ajouts %d · Retraits %d · Attribut seul %d · Géométrie seule %d · Les deux %d · Inchangés %d",
+  "Se compararon el campo elegido y la geometría exacta.": "Le champ choisi et la géométrie exacte ont été comparés.",
+  "Tablas sin geometría. Se comparó el campo elegido.": "Tables sans géométrie. Le champ choisi a été comparé.",
+  "Cambios sin geometría visible · %d": "Changements sans géométrie visible · %d",
+  "Elige dos capas o tablas locales distintas, sin filtros y sin nombres ambiguos.": "Choisissez deux couches ou tables locales distinctes, sans filtres ni noms ambigus.",
+  "Elige una clave y otro campo con los mismos nombres y tipos en ambas versiones.": "Choisissez une clé et un autre champ de mêmes noms et types dans les deux versions.",
+  "Usa dos tablas o dos capas del mismo tipo de geometría y SRC válido e idéntico.": "Utilisez deux tables ou deux couches de même type géométrique et de même SCR valide.",
+  "No se pudo leer la versión completa. Revisa las fuentes y vuelve a comparar.": "Impossible de lire la version complète. Vérifiez les sources et recommencez.",
+  "Indica ambas versiones, la clave y el campo. Ejemplo «compara versiones Enero con Junio por folio, campo estado».": "Indiquez les deux versions, la clé et le champ. Exemple «comparer les versions Janvier avec Juin par code champ statut».",
+  "Comparo las versiones sin editar los originales.": "Je compare les versions sans modifier les originaux."
+}
