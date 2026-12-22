@@ -169,6 +169,86 @@ def role_color(role, style):
     return ROLE_COLOR[role][("claro", "oscuro", "atlas").index(like)] if role in ROLE_COLOR else None
 
 
+def layer_color(role, st, style):
+    """Color de la capa según lo que es; con paleta de Wada manda la paleta (`with_palette`)."""
+    return st["roles"].get(role) if "roles" in st else role_color(role, style)
+
+
+_NEAR = {"river": ("azul", "turquesa"), "water": ("azul", "turquesa"), "green": ("verde", "oliva"),
+         "road": ("rojo", "naranja", "cafe", "ocre"), "contour": ("cafe", "ocre", "naranja"),
+         "quake": ("rojo", "naranja", "rosa"), "building": ("gris", "ocre", "blanco"), "limit": ("gris", "negro")}
+
+
+def with_palette(style, spec):
+    """Estilo con los colores de una combinación de Sanzo Wada. `spec`: número («120») o cómo son («azules suaves»).
+    Devuelve (estilo nuevo, texto para el mensaje); ValueError si el número no existe.
+
+    Rellenos, clases, líneas, puntos y detalles salen de la combinación (y de colores que Wada junta con ella). El agua
+    sólo cambia si la combinación trae un azul: un río café se lee como camino."""
+    from . import wada
+    spec = str(spec or "").strip()
+    pid = int(spec) if spec.isdigit() else wada.number_in(spec)
+    if pid is not None and wada.palette(pid) is None:
+        raise ValueError("Las combinaciones de Wada van del 1 al %d." % wada.TOTAL)
+    st = dict(STYLES[style])
+    dark = st.get("like", style) == "oscuro"
+    used, hexes, _names = wada.pick(6, "" if pid else spec, pid)
+    base = wada.palette(used[0])
+    own = [c["hex"] for c in base["colors"]]
+
+    def light(h, low, high):
+        L, a, b = wada.hex_to_lab(h)
+        return h if low <= L <= high else wada.lab_to_hex((min(max(L, low), high), a, b))
+
+    def chroma(h):
+        return wada.lch(h)[1]
+    soft = sorted(own, key=lambda h: -wada.lch(h)[0]) + [h for h in hexes if h not in own]
+    strong = sorted(own, key=lambda h: (wada.lch(h)[0] if dark else -wada.lch(h)[0]) * 0.6 + chroma(h) * 0.5, reverse=True)
+    ends = (62, 92) if dark else (22, 55)           # lo que va encima se distingue del fondo
+    if style != "brillo":                           # ahí los rellenos se quedan oscuros: lo que luce son los bordes
+        st["fills"] = tuple(light(h, 24, 72) if dark else light(h, 45, 95) for h in soft)
+    st["coast_line"] = STYLES[style]["line"]
+    st["line"], st["point"] = light(strong[0], *ends), light(strong[min(1, len(strong) - 1)], *ends)
+    st["accent"] = light(max(own, key=chroma), *ends)
+    if "edge" in st:
+        st["edge"] = st["accent"]
+    steps = wada.spread(own, 5)
+    if dark:                                        # todas las clases se aclaran por igual: cortarlas empataría las más oscuras
+        labs = [wada.hex_to_lab(h) for h in reversed(steps)]
+        low, high = labs[0][0], labs[-1][0]
+        up = max(0.0, 24 - low)
+        labs = [(v[0] + up * (high - v[0]) / max(high - low, 1), v[1], v[2]) for v in labs]
+        st["ramp"] = tuple(wada.lab_to_hex(v) for v in labs)
+    else:
+        st["ramp"] = tuple(steps)
+    st["relief"] = tuple(light(h, 28 if dark else 48, 96) for h in reversed(steps)) + ("#FBF8F1",)
+    st["diverging"] = wada.diverging(own, st["map"] if dark else "#F7F3E8")
+    st["wada"], st["recolor"] = {"id": base["id"], "spec": "" if pid else spec, "dark": dark}, True
+    st["roles"] = {}
+    for role, families in _NEAR.items():
+        hit = [h for h in hexes if wada.family(h) in families]
+        if hit:
+            area = role in ("water", "green", "building")
+            st["roles"][role] = light(hit[0], *((20, 45) if dark else (60, 90))) if area else light(hit[0], *ends)
+        elif role in ("river", "water"):
+            st["roles"][role] = role_color(role, style)
+    return st, wada.describe(base)
+
+
+def palette_categories(st, count):
+    """Colores para grupos con la combinación de `with_palette`."""
+    from . import wada
+    info = st["wada"]
+    colors = wada.pick(count, info["spec"], info["id"])[1]
+    if not info["dark"]:
+        return colors
+    out = []
+    for h in colors:                                # sobre fondo oscuro, un color muy oscuro no se ve
+        L, a, b = wada.hex_to_lab(h)
+        out.append(h if L >= 45 else wada.lab_to_hex((45 + L * 0.3, a, b)))
+    return out
+
+
 def is_elevation(name):
     """¿El ráster es un modelo de elevación (y no su pendiente o su sombreado)?"""
     n = normalize(str(name or "").replace("_", " ").replace("-", " "))
