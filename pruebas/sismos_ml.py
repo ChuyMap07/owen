@@ -296,5 +296,17 @@ foreign = S.parse_usgs("time,latitude,longitude,depth,mag,place,type\n"
                        "2025-01-01T01:10:20Z,-33,-71,10,5,Chile,earthquake\n", international=True)
 check("hora UTC y sin entidad mexicana", (foreign[0]["fecha"], foreign[0]["cve_ent"]), ("2025-01-01", ""))
 check("créditos", "SSN" in S.readme_text({"utc": True, "fuente": S.CREDIT_USGS}), False)
+# la fuente en mapas y animaciones: la que quedó anotada al bajar (visto en Windows, con barras mezcladas)
+import json as _json, tempfile as _tmp  # noqa: E402,E401
+from owen.core.map_review import guess_sources  # noqa: E402
+with _tmp.TemporaryDirectory() as _d:
+    os.makedirs(os.path.join(_d, "SSN_Sismos"))
+    _p = os.path.join(_d, "SSN_Sismos", "sismos_x")
+    for _noted, _want in ((S.CREDIT_USGS, S.CREDIT_USGS), ("SSN, catálogo de sismos (SSNMX_catalogo_1.csv)", "SSN, catálogo de sismos")):
+        with open(_p + ".json", "w", encoding="utf-8") as _fh:
+            _json.dump({"fuente": _noted}, _fh)
+        check("fuente anotada", guess_sources([{"source": _p + ".gpkg|layername=sismos", "name": "Sismos"}]), [_want])
+check("fuente sin anotar", guess_sources([{"source": "D:/Descargas/SSN_Sismos\\sismos_y.gpkg", "name": "x"}]),
+      ["Servicio Sismológico Nacional (SSN, UNAM)"])
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)
