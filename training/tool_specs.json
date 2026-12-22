@@ -9968,6 +9968,147 @@
   ]
  },
  {
+  "name": "open_arcgis",
+  "description": "Abre archivos de ArcGIS: geodatabase (.gdb, .mdb), capa (.lyrx), mapa (.mapx), proyecto (.aprx) o paquete (.mpkx, .lpkx, .ppkx), con sus grupos y simbología. Dice qué datos faltan y qué no se puede leer.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo o de la carpeta .gdb",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas o tablas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "sólo este mapa del proyecto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "as_gpkg",
+    "type": "boolean",
+    "description": "copiar la geodatabase a GeoPackage para poder editarla",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "apply_arcgis_style",
+  "description": "Pone en una capa del proyecto la simbología y las etiquetas de un archivo .lyrx (o .mapx, .aprx, .lpkx) de ArcGIS Pro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa del proyecto",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo .lyrx",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source_layer",
+    "type": "string",
+    "description": "cuál capa del archivo, si trae varias",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "inspect_file",
+  "description": "Dice qué trae un archivo de CAD (DWG, DXF, DGN) o de ArcGIS (.gdb, .lyrx, .aprx, .mapx, .mpkx, .lpkx) sin cargarlo: versión, capas, objetos, coordenadas, mapas y archivos que faltan.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_cad",
+  "description": "Abre un plano de CAD (DWG de cualquier versión, DXF, DGN) y lo ordena: líneas, polígonos, puntos, bloques y textos en capas aparte, con los colores del plano, los textos rotados y la elevación en un campo. Lo guarda en GeoPackage. También ordena un plano que ya está en el proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo, o la capa del proyecto que viene de un plano",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas del plano",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "split",
+    "type": "string",
+    "description": "tipo (una capa por geometría) | capas (una por cada capa del plano)",
+    "required": false,
+    "default": "tipo",
+    "enum": [
+     "tipo",
+     "capas"
+    ]
+   },
+   {
+    "name": "closed_to_polygons",
+    "type": "boolean",
+    "description": "convertir los contornos cerrados en polígonos (predios, manzanas)",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "sistema de coordenadas del plano, p. ej. EPSG:32614",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "install_dwg_reader",
+  "description": "Descarga e instala LibreDWG, el lector libre para abrir DWG de AutoCAD 2004 a 2018 (una sola vez, sólo Windows).",
+  "risk": "edit",
+  "params": []
+ },
+ {
   "name": "download_data",
   "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 options.start, end y max_cloud), osm (calles, edificios, escuelas, hospitales o ríos por area y themes), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs|csn, country para otro país en UTC, file), país de la lista (hojas topográficas por clave, themes opcional).",
   "risk": "read",

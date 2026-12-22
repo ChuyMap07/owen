@@ -80,6 +80,7 @@ CATEGORIES = {
                "download_marco_geo"],
     "geologia": ["download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
+    "archivos": ["inspect_file", "open_cad", "open_arcgis", "apply_arcgis_style", "install_dwg_reader", "add_layer_from_file"],
     "codigo": ["run_pyqgis"],
     "recetas": ["run_recipe", "list_recipes"],
     "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
@@ -139,6 +140,10 @@ KEYWORDS = {
     "analisis": ["cuenca", "drenaje", "uso de suelo", "vegetacion", "localidades", "proxim", "cercan", "tematic",
                  "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
                  "estadisticas de uso", "hidrograf", "flujo de trabajo"],
+    "archivos": ["dwg", "dxf", "dgn", "autocad", "microstation", "civil 3d", "plano de cad", "archivo cad", "dibujo cad", "libredwg", "arcgis",
+                 "esri", ".gdb", "geodatabase", "lyrx", "mapx", "aprx", "mpkx", "lpkx", "ppkx", ".mxd", ".lyr", ".mdb", "cad drawing",
+                 "cad file", "cad layer", "arquivo cad", "desenho cad", "fichier cao", "dessin cao", "contornos cerrados", "closed outlines",
+                 "contornos fechados", "contours fermes", "open_cad", "open_arcgis"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
     "recetas": ["receta", "recetas", "recipe", "recipes", "recette", "recettes", "practica para", "practica de",
                 "pendientes de la carta", "sombreado de la carta", "mapa base de la carta", "layout completo",
@@ -364,10 +369,13 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46
+
+
+_CAD_FILE = re.compile(r"\.(?:dwg|dxf|dgn|gdb|mdb|geodatabase|lyrx?|mapx|aprx|pagx|[mlp]pkx?|mxd)\b")
 
 
 def category_scores(request, api=1):
@@ -385,6 +393,8 @@ def category_scores(request, api=1):
         scores["estilo"] = 1
     if re.search(r"\b[a-i]\s?\d{2}\s?[a-d]\s?\d{2}\b", n):   # una clave de carta 1:50 000 (H13A11)
         scores["fuentes"] = scores.get("fuentes", 0) + 6
+    if _CAD_FILE.search(n):      # el archivo manda sobre las palabras de su ruta («D:/Descargas/Cuenca.gdb»)
+        scores["archivos"] = max([scores.get("archivos", 0)] + [s + 1 for s in scores.values()])
     return scores
 
 
