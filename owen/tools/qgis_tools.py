@@ -86,11 +86,11 @@ class QgisTools:
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,
-                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, general_tools)
+                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, map_tabs_tools, general_tools)
         for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, analysis_tools,
                        data_tools, raster_tools, geo_tools, geoai_tools, symbol_tools, code_tool, assist_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools, topology_tools,
-                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, general_tools):
+                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, map_tabs_tools, general_tools):
             module.register(self)
 
         @self.registry.tool("describe_tools",
@@ -161,7 +161,23 @@ class QgisTools:
         if len(ranked) == 1 or (ranked and ranked[0][1] - ranked[1][1] >= 0.15):
             return next(l for l in layers if l.name() == ranked[0][0])
         hint = (" ¿Quisiste decir: %s?" % ", ".join(n for n, _ in ranked)) if ranked else ""
+        elsewhere = self._in_other_map(ref)
+        if elsewhere:
+            hint = " " + elsewhere
         raise ToolError("No encontré la capa%s '%s'.%s" % (" vectorial" if vector else "", ref, hint))
+
+    @staticmethod
+    def _in_other_map(ref):
+        """La capa existe, pero en otro mapa (pestaña) del proyecto: se dice cuál, en vez de «no la encontré»."""
+        from ..core import maps
+        want = normalize(ref)
+        for item in maps.items():
+            if item["active"]:
+                continue
+            for layer in maps.layers_of(item["id"]):
+                if normalize(layer.name()) == want:
+                    return ("Está en el mapa '%s'. Dime «abre el mapa %s» para trabajar ahí." % (item["name"], item["name"]))
+        return ""
 
     def layer_with_field(self, layer, name):
         """La capa que tiene el campo pedido: la misma, o una capa nueva de Owen que sí lo tiene (p. ej. el
@@ -302,6 +318,10 @@ class QgisTools:
             lines.append(desc)
         if len(layers) > max_layers:
             lines.append("... y %d capas más (usa list_layers)." % (len(layers) - max_layers))
+        from ..core import maps
+        line = maps.context_line()
+        if line:
+            lines.append(line)
         try:
             from .layout_tools import layouts_context
             layouts = layouts_context()
@@ -620,5 +640,12 @@ class QgisTools:
         self.result_order.append(layer.id())
 
     def _push_undo(self, desc, restore):
-        self._undo.append((desc, restore))
+        from ..core import maps
+        home = maps.active_id()
+
+        def back():
+            maps.focus(home)          # el cambio se hizo en ese mapa: sus capas sólo están en el proyecto con él activo
+            restore()
+
+        self._undo.append((desc, back if home else restore))
         del self._undo[:-30]

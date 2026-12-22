@@ -22,6 +22,8 @@ LEVELS = {
     # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
     "general": [
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
+        ("mapas", "map_tabs_rules:map_tabs_intent", "los mapas del proyecto (pestañas): crear, abrir, lado a lado, renombrar, pasar "
+                                                     "capas de uno a otro, un layout con varios"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
@@ -115,6 +117,7 @@ LEVELS = {
 # Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas, revisor, clase) y «fuentes».
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
+    ("mapas", "map_tabs_rules:to_spanish_phrase"),
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
     ("sitios", "site_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),

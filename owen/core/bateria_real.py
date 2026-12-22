@@ -33,6 +33,7 @@ CASES = [
     ("Clima", "pt", "qual é o clima da estação {smn}?", "classify_climate", "smn"),
     ("SGM", "es", "muestra el índice de cartas geológicas", "show_sgm_index", ""),
     ("SGM", "es", "carga los contactos de {sgm}", "load_sgm_layers", "sgm"),
+    ("SGM", "es", "carga las estructuras de {sgm}", "load_sgm_layers", "sgm"),
     ("Países", "es", "¿qué hojas de Perú tengo descargadas?", "list_country_downloads", ""),
     ("Países", "fr", "charge les courbes de niveau de la feuille {pais} du Pérou", "load_country_layers", "pais"),
     ("Marco", "es", "¿qué estados y municipios tengo descargados?", "list_marco_downloads", ""),
@@ -113,6 +114,12 @@ CASES = [
     ("Animación", "es", "¿qué capas puedo animar?", "list_time_layers", ""),
     ("Layout", "es", "quiero un mapa oscuro con la combinación 45 de Wada", "design_map", ""),
     ("Layout", "fr", "fais une belle carte avec des couleurs de Wada vertes", "design_map", ""),
+    ("Mapas", "es", "¿qué mapas tengo en el proyecto?", "list_maps", "mapas"),
+    ("Mapas", "es", "crea un mapa nuevo llamado Prueba de Owen", "manage_map", "mapas"),
+    ("Mapas", "es", "abre el mapa 1", "show_maps", "mapas"),
+    ("Mapas", "es", "pon los mapas lado a lado", "show_maps", "mapas"),
+    ("Mapas", "es", "cierra las vistas de al lado", "show_maps", "mapas"),
+    ("Mapas", "es", "haz un layout con todos los mapas", "create_maps_layout", "mapas"),
     ("Atlas", "es", "haz un mapa por cada municipio de Colima, sólo Tecomán y Manzanillo", "create_atlas", ""),
     ("Atlas", "es", "mapas de los 3 municipios más poblados de Colima en estilo oscuro", "create_atlas", ""),
     ("Atlas", "es", "hazme un dashboard de población de Colima por municipio", "create_dashboard", ""),
@@ -155,12 +162,18 @@ def _sample_drawing():
     return path
 
 
+def _tabs():
+    """¿Están encendidos los mapas con pestañas?"""
+    from . import maps
+    return "sí" if maps.manager() is not None else None
+
+
 def _data(tools):
     """Qué hay descargado: la carta, estación, carta geológica y hoja más recientes."""
     from . import countries, inegi, settings, sgm, smn
     folder = settings.download_dir()
     out = {"inegi": None, "smn": None, "smn_catalogo": False, "sgm": None, "pais": None, "marco": None, "cem": None,
-           "plano": _sample_drawing()}
+           "plano": _sample_drawing(), "mapas": _tabs()}
     if not folder or not os.path.isdir(folder):
         return out
     try:
@@ -403,6 +416,14 @@ def _cleanup(tools, created, layouts_before, snapshot):
             settings.set_class_mode(snapshot["class_mode"])
         except Exception:  # noqa: BLE001
             pass
+    if snapshot.get("maps"):           # los mapas que creó la batería, y volver al mapa donde estaba la persona
+        from . import maps
+        maps.focus(snapshot["map"])
+        for extra in [x["id"] for x in maps.items() if x["id"] not in snapshot["maps"]]:
+            maps.manager().delete_map(extra, ask=False)
+        for mid in maps.manager()._side_ids():
+            if mid not in snapshot["side"]:
+                maps.manager()._close_floating_map(mid)
     gone = [i for i in dict.fromkeys(created) if project.mapLayer(i) is not None]
     if gone:
         project.removeMapLayers(gone)
@@ -450,6 +471,9 @@ def start(iface=None, tools=None, cases=None, keep=False, on_progress=None, on_d
     except Exception:  # noqa: BLE001
         snapshot = {}
     snapshot["groups"] = {g.name() for g in tools.project.layerTreeRoot().findGroups()}
+    from . import maps
+    if maps.manager() is not None:
+        snapshot.update(maps=[x["id"] for x in maps.items()], map=maps.active_id(), side=maps.manager()._side_ids())
     layouts_before = {l.name() for l in project.layoutManager().layouts()}
     try:
         from . import settings

@@ -1325,6 +1325,45 @@ def structure_lines(drawings, geo, page=None):
     return out
 
 
+def measure_rows(drawings, geo, page, source=None):
+    """Rumbos y echados dibujados en la carta -> renglones con x_original, y_original en el SRC de la carta."""
+    try:
+        from . import datos_estructurales as datos, structure_symbols as sym
+    except ImportError:  # usado como módulo suelto
+        import datos_estructurales as datos
+        import structure_symbols as sym
+    marks = sym.measures(sym.merge_bundles(drawings), geo["frame"], _words(page))
+    return datos.from_chart(marks, lambda x, y: apply(geo["T"], x, y), source)
+
+
+def place_rows(rows, dat, zone, out_sr, shift=None, clip=None, margin=1500.0):
+    """Pone X, Y (SRC de salida) a cada medición, con la misma transformación que los contactos. Un informe puede
+    venir en otro datum que su carta: ese renglón usa el suyo. Lo que cae fuera de la hoja se aparta."""
+    from osgeo import ogr, osr
+    area = clip.Buffer(margin) if clip is not None else None
+    out, away, cts = [], 0, {}
+    for r in rows:
+        d = r.get("datum") if r.get("datum") in DATUM_EPSG else dat
+        if shift and d == dat:
+            X, Y = r["x_original"] + shift[0], r["y_original"] + shift[1]
+        else:
+            if d not in cts:
+                sr = osr.SpatialReference()
+                sr.ImportFromEPSG(DATUM_EPSG[d][1](zone))
+                sr.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+                cts[d] = None if sr.IsSame(out_sr) else osr.CoordinateTransformation(sr, out_sr)
+            X, Y = r["x_original"], r["y_original"]
+            if cts[d] is not None:
+                X, Y = cts[d].TransformPoint(X, Y)[:2]
+        pt = ogr.Geometry(ogr.wkbPoint)
+        pt.AddPoint_2D(X, Y)
+        if area is not None and not area.Contains(pt):
+            away += 1
+            continue
+        out.append(dict(r, X=X, Y=Y, datum=d))
+    return out, away
+
+
 def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200, margin=8):
     """Renderiza el marco del mapa de la página y lo guarda como GeoTIFF georreferenciado con la misma afín que
     los vectores (página -> UTM de la carta), ya en el SRC de salida. -> ruta del GeoTIFF o None."""
@@ -1382,13 +1421,28 @@ def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200
     return out_tif
 
 
+def _unit_of(rows, units):
+    """Anota en «unidad» la clave del polígono donde cae cada medición, si su fuente no la dice."""
+    from osgeo import ogr
+    boxes = [(g.GetEnvelope(), g, code) for g, code in units]
+    for r in rows:
+        if r.get("unidad"):
+            continue
+        pt = ogr.Geometry(ogr.wkbPoint)
+        pt.AddPoint_2D(r["X"], r["Y"])
+        r["unidad"] = next((code for (a, b, c, d), g, code in boxes
+                            if a <= r["X"] <= b and c <= r["Y"] <= d and g.Contains(pt)), None)
+
+
 def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, merge=True, progress=None,
-               canceled=None, ocr=True, structures=True, background=True):
+               canceled=None, ocr=True, structures=True, background=True, report_rows=None, source=None):
     """Carta en PDF vectorial -> GeoPackage con la capa 'unidades' (clave, descripción, edad, color).
 
     target: SRC de salida (ITRF2008 = el oficial actual de México, NAD27, WGS84… u «original»).
     datum: el de la carta si ya lo sabes; si no, se busca escrito en el margen (OCR) y si no aparece se
     supone NAD27 (el de las cartas antiguas del INEGI y del SGM).
+    report_rows: mediciones de los informes de la carta (sgm_datos), para la capa 'datos_estructurales'.
+    source: {documento, cita, liga} de las mediciones que salen de los símbolos de la carta.
     Devuelve un resumen (dict) con lo que encontró y lo que supuso.
     """
     import os
@@ -1505,6 +1559,14 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
             lines = structure_lines(drawings, geo, page)
         except Exception as e:  # noqa: BLE001 - las unidades se entregan aunque falle esto
             notes.append("No pude leer las estructuras (fallas y pliegues): %s" % e)
+    chart_rows = []
+    if structures:
+        say(88, "Leyendo los rumbos y echados")
+        try:
+            chart_rows = measure_rows(drawings, geo, page, dict({"documento": os.path.basename(pdf_path),
+                                                                 "pagina": page_no + 1}, **(source or {})))
+        except Exception as e:  # noqa: BLE001
+            notes.append("No pude leer los rumbos y echados dibujados en la carta: %s" % e)
     # SRC de salida
     tgt = TARGETS.get(target, target)
     shift = None
@@ -1529,13 +1591,16 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
     for name, kind in (("clave", ogr.OFTString), ("descripcion", ogr.OFTString), ("edad", ogr.OFTString),
                        ("color", ogr.OFTString), ("fuente_clave", ogr.OFTString), ("area_km2", ogr.OFTReal)):
         lyr.CreateField(ogr.FieldDefn(name, kind))
-    for g, code, col, desc, age, src in units:
+
+    def moved(g):
         g = g.Clone()
         if shift:
-            g = _shifted(g, shift[0], shift[1])
-        elif ct:
+            return _shifted(g, shift[0], shift[1])
+        if ct:
             g.Transform(ct)
-        g = ogr.ForceToMultiPolygon(g)
+        return g
+    for g, code, col, desc, age, src in units:
+        g = ogr.ForceToMultiPolygon(moved(g))
         f = ogr.Feature(lyr.GetLayerDefn())
         f.SetGeometry(g)
         for k, v in (("clave", code), ("descripcion", desc), ("edad", age), ("color", col), ("fuente_clave", src)):
@@ -1552,12 +1617,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                            ("fuente", ogr.OFTString), ("longitud_km", ogr.OFTReal)):
             sl.CreateField(ogr.FieldDefn(name, kind))
         for kind, inferred, g, source in lines:
-            g = g.Clone()
-            if shift:
-                g = _shifted(g, shift[0], shift[1])
-            elif ct:
-                g.Transform(ct)
-            g = ogr.ForceToMultiLineString(g)
+            g = ogr.ForceToMultiLineString(moved(g))
             f = ogr.Feature(sl.GetLayerDefn())
             f.SetGeometry(g)
             f.SetField("tipo", kind)
@@ -1569,6 +1629,19 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
+    measures, dropped = [], 0
+    if chart_rows or report_rows:
+        try:
+            from . import datos_estructurales as datos
+        except ImportError:
+            import datos_estructurales as datos
+        clip = moved(geo["clip"]) if geo.get("clip") is not None else None
+        near, _out = place_rows(chart_rows, dat, zone, out_sr, shift, clip)
+        told, dropped = place_rows(report_rows or [], dat, zone, out_sr, shift, clip)
+        measures = datos.merge(near, told)
+        _unit_of(measures, [(moved(u[0]), u[1]) for u in units])
+        if measures:
+            datos.write(ds, out_sr, measures)
     ds = None
     raster = None
     if background:
@@ -1592,4 +1665,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "structures_by_label": sum(1 for _k, _i, _g, s in lines if s == "rotulo"),
         "fractures": sum(1 for k, _i, _g, _s in lines if k == "fractura"),
         "structures_layer": "estructuras" if lines else None, "raster": raster,
+        "measures": len(measures), "measures_report": sum(1 for m in measures if m["fuente"] == "informe"),
+        "measures_no_dip": sum(1 for m in measures if m["echado"] is None), "measures_away": dropped,
+        "measures_layer": "datos_estructurales" if measures else None,
     }

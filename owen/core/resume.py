@@ -11,7 +11,7 @@ _READ = {"verify_result", "list_layers", "inspect_layer", "crs_report", "count_f
 # Pasos aún sin iniciar. Se vuelven a mostrar al usuario, incluso si son sólo de lectura.
 _LOCAL = _READ | {"comparison_layout", "ndvi_trend", "buffer_layer", "clip_layer", "reproject_layer", "slope", "hillshade", "aspect",
                   "contours", "drainage_density", "landuse_stats", "near_features", "set_layer_color",
-                  "set_layer_visibility", "organize_layers", "thematic_maps"}
+                  "set_layer_visibility", "manage_map", "send_layers_to_map", "create_maps_layout", "organize_layers", "thematic_maps"}
 _CHANGED = "Cambió el proyecto o la capa activa. Solicita un plan nuevo para revisar las entradas."
 _UNAVAILABLE = "Hay pasos pendientes que ya no están disponibles. Solicita un plan nuevo."
 

@@ -1,10 +1,14 @@
 """Simbología de las capas que salen de una carta: unidades (colores de la leyenda) y estructuras."""
 
 COLORS = {"falla_normal": "#1a1a1a", "falla_inversa": "#1a1a1a", "falla_lateral": "#1a1a1a",
-          "anticlinal": "#b0006a", "sinclinal": "#1f4fb4", "fractura": "#333333"}
+          "falla": "#1a1a1a", "falla_fractura": "#6b4a2b", "anticlinal": "#b0006a", "sinclinal": "#1f4fb4",
+          "anticlinal_recumbente": "#b0006a", "sinclinal_recumbente": "#1f4fb4", "fractura": "#333333",
+          "dique": "#c0392b"}
 NAMES = {"falla_normal": "Falla normal", "falla_inversa": "Falla inversa o cabalgadura",
-         "falla_lateral": "Falla lateral", "anticlinal": "Eje de anticlinal", "sinclinal": "Eje de sinclinal",
-         "fractura": "Fractura"}
+         "falla_lateral": "Falla lateral", "falla": "Falla", "falla_fractura": "Falla o fractura (sin símbolo)",
+         "anticlinal": "Eje de anticlinal", "sinclinal": "Eje de sinclinal",
+         "anticlinal_recumbente": "Eje de anticlinal recumbente",
+         "sinclinal_recumbente": "Eje de sinclinal recumbente", "fractura": "Fractura", "dique": "Dique"}
 
 
 def style_units(layer, styles, labels=False):
@@ -63,6 +67,72 @@ def _marker(shape, size, color, angle=0.0):
                                          "outline_color": color, "outline_width": "0.1", "angle": str(angle)})
 
 
+def _fold(path, heads):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 20"><path d="%s" fill="none" stroke="COLOR" '
+            'stroke-width="1.4"/><path d="%s" fill="COLOR"/></svg>' % (path, heads))
+
+
+# El eje corre de izquierda a derecha. Recumbente: arco con las dos puntas del lado al que inclinan los flancos.
+_HOOK = _fold("M-5,6 V0 A5,5 0 0 1 5,0 V6", "M-7.4,4 H-2.6 L-5,9 Z M2.6,4 H7.4 L5,9 Z")
+_FOLDS = {"anticlinal": _fold("M0,-6 V6", "M-2.6,-5 H2.6 L0,-10 Z M-2.6,5 H2.6 L0,10 Z"),
+          "sinclinal": _fold("M0,-10 V-5 M0,10 V5", "M-2.6,-6 H2.6 L0,-1 Z M-2.6,6 H2.6 L0,1 Z"),
+          "anticlinal_recumbente": _HOOK, "sinclinal_recumbente": _HOOK}
+# Símbolos de medición con el norte arriba: la barra es el rumbo y la rayita, hacia la derecha, el echado.
+_BAR = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 20"><g stroke="%s" stroke-width="1.5" '
+        'fill="%s">%s</g></svg>')
+_MARKS = {"echado": '<path d="M0,-9 V9 M0,0 H4.5"/>', "vertical": '<path d="M0,-9 V9 M-4,0 H4"/>',
+          "horizontal": '<circle r="5" fill="none"/><path d="M0,-9 V9 M-9,0 H9"/>',
+          "rumbo": '<path d="M0,-9 V9"/>', "foliacion": '<path d="M0,-9 V9"/><path d="M0,-3.5 L5.5,0 L0,3.5 Z"/>'}
+MEASURE_RULES = (
+    ("echado", "Rumbo y echado", "\"dir_echado\" IS NOT NULL AND \"echado\" > 0 AND \"tipo\" <> 'foliacion'"),
+    ("foliacion", "Foliación", "\"tipo\" = 'foliacion' AND \"echado\" IS NOT NULL"),
+    ("vertical", "Echado vertical", "\"echado\" = 90 AND \"dir_echado\" IS NULL AND \"tipo\" <> 'foliacion'"),
+    ("horizontal", "Capas horizontales", "\"echado\" = 0 AND \"tipo\" <> 'foliacion'"),
+    ("rumbo", "Sólo rumbo (sin dirección del echado)", "ELSE"))
+
+
+def _svg(text):
+    import base64
+    return "base64:" + base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
+def style_measures(layer):
+    """Datos estructurales: el símbolo gira con el rumbo (regla de la mano derecha) y muestra el echado."""
+    from qgis.core import (QgsMarkerSymbol, QgsPalLayerSettings, QgsProperty, QgsRuleBasedRenderer,
+                           QgsSvgMarkerSymbolLayer, QgsSymbolLayer, QgsTextBufferSettings, QgsTextFormat,
+                           QgsVectorLayerSimpleLabeling)
+    from qgis.PyQt.QtGui import QColor
+    col = "#7a1f1f"
+    prop = getattr(QgsSymbolLayer, "Property", QgsSymbolLayer)
+    angle = getattr(prop, "Angle", None) or getattr(prop, "PropertyAngle", None)
+    root = QgsRuleBasedRenderer.Rule(None)
+    for key, label, expr in MEASURE_RULES:
+        sl = QgsSvgMarkerSymbolLayer(_svg(_BAR % (col, col, _MARKS[key])), 5.0)
+        sl.setDataDefinedProperty(angle, QgsProperty.fromExpression("coalesce(\"rumbo\", 0)"))
+        sym = QgsMarkerSymbol()
+        sym.changeSymbolLayer(0, sl)
+        rule = QgsRuleBasedRenderer.Rule(sym, 0, 0, "" if expr == "ELSE" else expr, label)
+        if expr == "ELSE":
+            rule.setIsElse(True)
+        root.appendChild(rule)
+    layer.setRenderer(QgsRuleBasedRenderer(root))
+    pal = QgsPalLayerSettings()
+    pal.fieldName = "to_string(round(\"echado\"))"
+    pal.isExpression = True
+    fmt = QgsTextFormat()
+    fmt.setSize(6.5)
+    fmt.setColor(QColor(col))
+    buf = QgsTextBufferSettings()
+    buf.setEnabled(True)
+    buf.setSize(0.5)
+    buf.setColor(QColor("white"))
+    fmt.setBuffer(buf)
+    pal.setFormat(fmt)
+    pal.dist = 0.8
+    layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+    layer.setLabelsEnabled(True)             # el número del echado es parte del símbolo
+
+
 def structure_symbol(kind, inferred):
     from qgis.core import QgsLineSymbol, QgsMarkerLineSymbolLayer
     from qgis.PyQt.QtCore import QPointF
@@ -105,18 +175,17 @@ def structure_symbol(kind, inferred):
                 m.symbolLayer(0).setOffset(QPointF(0, shift))
                 ml.setSubSymbol(m)
                 sym.appendSymbolLayer(ml)
-        elif kind in ("anticlinal", "sinclinal"):
-            # flechas perpendiculares al eje: hacia afuera (anticlinal) o hacia el eje (sinclinal); en el centro
-            # y repetidas en ejes largos
-            out = kind == "anticlinal"
-            for off, ang in ((1.9, 180 if out else 0), (-1.9, 0 if out else 180)):
-                ml = QgsMarkerLineSymbolLayer()
-                _interval(ml)
-                ml.setInterval(45.0)
-                ml.setOffsetAlongLine(22.0)
-                ml.setOffset(off)
-                ml.setSubSymbol(_marker("arrow", 3.4, col, ang))
-                sym.appendSymbolLayer(ml)
+        elif kind in _FOLDS:
+            # un solo símbolo centrado en el eje, repetido en ejes largos
+            from qgis.core import QgsMarkerSymbol, QgsSvgMarkerSymbolLayer
+            ml = QgsMarkerLineSymbolLayer()
+            _interval(ml)
+            ml.setInterval(45.0)
+            ml.setOffsetAlongLine(22.0)
+            m = QgsMarkerSymbol()
+            m.changeSymbolLayer(0, QgsSvgMarkerSymbolLayer(_svg(_FOLDS[kind].replace("COLOR", col)), 5.0))
+            ml.setSubSymbol(m)
+            sym.appendSymbolLayer(ml)
     except Exception:  # noqa: BLE001 - si falla una decoración, queda la línea
         pass
     return sym

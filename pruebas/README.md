@@ -208,6 +208,9 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 - `geodatabase_v12_t.py` comprueba rutas. `qgis_local/geodatabase_v12_t.py` verifica lectura, comparación y copia si el GDAL de prueba puede crear geodatabases.
 - `zonas_v12_t.py` valida contratos, coordenadas, fechas y chat. `qgis_local/zonas_v12_t.py` prueba selección, reproyección y guardado sin repetir la consulta.
 - `complementos_v12_t.py` y `qgis_local/complementos_v12_t.py` cubren chat, ambigüedad, cambios de estado, menús, confirmación y un algoritmo registrado durante la sesión.
+
+`python3 pruebas/varios_mapas_ml.py` revisa las órdenes de los mapas con pestañas. `pruebas/qgis_ventana/correr.sh <entorno>`
+abre QGIS con ventana (Xvfb) y prueba las pestañas, los layouts incrustados, guardar y abrir proyectos y las herramientas.
 - `sitios_v13_t.py` y `qgis_local/sitios_v13_t.py` verifican clasificación, empates, exclusiones, reproyección, preferencias, cambios de peso, intervalos de puesto, simbología, revisión y deshacer.
 - `estudio_sitios_ml.py` (frases del estudio de ubicación en cuatro idiomas, preguntas, seguimientos, municipios, pesos y ejemplos de entrenamiento) y `qgis_local/estudio_v13_t.py` (INEGI y OpenStreetMap simulados: datos, cuentas, revisión, recuperación, zonas que se evitan, otro país y deshacer).
 - `mensajes_v13_t.py` y `qgis_local/mensajes_v13_t.py` usan Telegram simulado para comprobar vinculación, rechazo de otros chats, caducidad, duplicados, cancelación, privacidad, revisión y desconexión.

@@ -752,7 +752,7 @@ class SourcesDialog(QDialog):
         r1.addWidget(self.sgm_btn)
         dl.addLayout(r1)
         r2 = QHBoxLayout()
-        self.sgm_vec = QCheckBox(tr("Vectorizar (contactos, estructuras y carta de fondo)"))
+        self.sgm_vec = QCheckBox(tr("Vectorizar (contactos, fallas y pliegues, rumbos y echados, y carta de fondo)"))
         self.sgm_vec.setChecked(True)
         r2.addWidget(self.sgm_vec)
         self.sgm_lab = QCheckBox(tr("Etiquetas de las unidades"))

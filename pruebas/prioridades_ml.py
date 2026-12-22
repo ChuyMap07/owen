@@ -21,6 +21,7 @@ DOWN = ("\n- Estaciones climatológicas SMN [id=smn1] vector/Point, campos: CLAV
         "\nHojas descargadas de otros países (usa load_country_layers): Perú 24-k, Brasil SF-23-Y-C-IV; "
         "la más reciente: Perú 24-k")
 CTXS = {
+    "mapas": BASE + DOWN + "\nMapas del proyecto (pestañas):\n- mapa 'Base' (activo)\n- mapa 'Geología': Fallas",
     "cad": BASE.replace("Capas:\n", "Capas:\n- lotes · líneas [id=lin1] vector/LineString, campos: capa:String\n") + DOWN,
     "base": BASE + DOWN,                                                      # todo descargado
     "solo": BASE,                                                             # nada descargado
@@ -50,6 +51,14 @@ CASES = [
     ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
     ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
     ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- mapas del proyecto (pestañas): sólo con «pestaña», un mapa del contexto o «mapa nuevo» sin tema ---
+    ("es", "crea un mapa nuevo llamado Geología", "base", "mapas", "manage_map"),
+    ("es", "abre el mapa Geología", "mapas", "mapas", "show_maps"),
+    ("es", "pasa la capa ríos al mapa Geología", "mapas", "mapas", "send_layers_to_map"),
+    ("es", "pon los dos mapas lado a lado", "mapas", "mapas", "show_maps"),
+    ("es", "haz un layout con los mapas Base y Geología", "mapas", "mapas", "create_maps_layout"),
+    ("en", "move the layer rivers to the map Geología", "mapas", "mapas", "send_layers_to_map"),
+    ("fr", "ouvre la carte Geología", "mapas", "mapas", "show_maps"),
     # --- archivos de CAD y ArcGIS: el nombre del archivo manda sobre las capas de INEGI y las fuentes ---
     ("es", "abre el plano curvas de nivel.dwg", "base", "cad_arcgis", "open_cad"),
     ("es", "carga D:/INEGI/F14B24/ríos.dxf", "base", "cad_arcgis", "open_cad"),

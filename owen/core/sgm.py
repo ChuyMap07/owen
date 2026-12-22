@@ -305,7 +305,9 @@ def downloaded(root):
             m = re.match(r"^(\d+)_([A-H]1[1-6]-[A-D0-9][0-9\-]*)_GM\.pdf$", f, re.I)
             if m and m.group(2).upper() not in seen:
                 seen.add(m.group(2).upper())
-                gpkg = [g for g in files if g.lower().endswith(".gpkg")]
+                # si se vectorizó más de una vez, la última
+                gpkg = sorted((g for g in files if g.lower().endswith(".gpkg")),
+                              key=lambda g: os.path.getmtime(os.path.join(dirpath, g)), reverse=True)
                 out.append({"clave": m.group(2).upper(), "pdf": os.path.join(dirpath, f), "folder": dirpath,
                             "vector": os.path.join(dirpath, gpkg[0]) if gpkg else None,
                             "time": os.path.getmtime(os.path.join(dirpath, f))})
@@ -332,26 +334,38 @@ PARTS = {
     "estructuras": ["estructura", "estructuras", "falla", "fallas", "pliegue", "pliegues", "fractura", "fracturas",
                     "anticlinal", "anticlinales", "sinclinal", "sinclinales", "structures", "faults", "folds",
                     "estruturas", "falhas", "dobras", "failles", "plis"],
+    "datos": ["rumbo", "rumbos", "echado", "echados", "buzamiento", "buzamientos", "strike", "strikes", "dip", "dips",
+              "mergulho", "mergulhos", "pendage", "pendages", "medicion", "mediciones"],
     "fondo": ["fondo", "raster", "imagen", "georreferenciada", "georeferenciada", "background", "image", "fundo",
               "imagem", "fond"],
 }
 
 
+ALL_PARTS = ["contactos", "estructuras", "datos", "fondo"]
+_DATA = re.compile(r"\b(?:datos|medidas|mediciones) estructurales\b|\bstructural (?:data|measurements?)\b|"
+                   r"\b(?:dados|medidas) estruturais\b|\b(?:donnees|mesures) structurales\b")
+
+
 def parts_in(text):
-    """Partes de la carta pedidas («contactos», «estructuras», «fondo»), en el orden contactos/estructuras/fondo."""
+    """Partes de la carta pedidas («contactos», «estructuras», «datos» = rumbos y echados, «fondo»), en ese orden."""
     import unicodedata
     t = unicodedata.normalize("NFKD", str(text or "").lower())
-    words = set(re.findall(r"[a-z]+", "".join(ch for ch in t if not unicodedata.combining(ch))))
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    data = bool(_DATA.search(t))
+    words = set(re.findall(r"[a-z]+", _DATA.sub(" ", t)))
     if words & {"todo", "todas", "todos", "all", "everything", "tudo", "tout", "toutes", "completa", "completo"} and \
             words & {"capas", "layers", "camadas", "couches", "partes", "resultados"}:
-        return ["contactos", "estructuras", "fondo"]
-    return [k for k in ("contactos", "estructuras", "fondo") if words & set(PARTS[k])]
+        return list(ALL_PARTS)
+    return [k for k in ALL_PARTS if words & set(PARTS[k]) or k == "datos" and data]
 
 
 def outputs(entry):
     """Archivos de una carta ya vectorizada: {"gpkg": ruta o None, "fondo": tif o None}."""
     folder = entry["folder"]
     tifs = [f for f in sorted(os.listdir(folder)) if f.lower().endswith("_carta.tif")]
+    if entry.get("vector"):                         # el fondo que salió junto con ese GeoPackage
+        own = os.path.splitext(os.path.basename(entry["vector"]))[0].lower() + "_carta.tif"
+        tifs.sort(key=lambda f: f.lower() != own)
     return {"gpkg": entry.get("vector"), "fondo": os.path.join(folder, tifs[0]) if tifs else None}
 
 

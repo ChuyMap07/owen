@@ -522,6 +522,8 @@ def register(qtools):
         orig_name, was_dirty = proj.fileName(), proj.isDirty()
         if not proj.write(tmp):
             raise ToolError("No pude copiar el proyecto.")
+        from ..core import maps
+        maps.finish_save()           # con las capas de todos los mapas, no sólo del activo
         proj.setFileName(orig_name)
         proj.setDirty(was_dirty)
         copy = QgsProject()
@@ -532,7 +534,7 @@ def register(qtools):
         first = True
         for lyr in list(copy.mapLayers().values()):
             # los datos se leen de la capa ORIGINAL (las capas temporales no se guardan en el archivo del proyecto)
-            orig = proj.mapLayer(lyr.id()) or lyr
+            orig = maps.any_layer(lyr.id()) or lyr
             lname = _slug(lyr.name())
             while lname in used:
                 lname += "_"

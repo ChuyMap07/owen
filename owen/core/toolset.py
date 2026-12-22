@@ -94,7 +94,7 @@ GENERAL = {
         "risk": "edit",
         "description": (
             "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como "
-            "«curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, fondo o todo), "
+            "«curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, datos estructurales, fondo o todo), "
             "país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente "
             "(INEGI: todas); all=true: todas."),
         "params": [

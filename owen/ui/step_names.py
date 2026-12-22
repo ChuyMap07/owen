@@ -134,6 +134,11 @@ MORE = {
     "set_style": "Dar estilo",
     "add_layout_item": "Añadir elemento al layout",
     "manage_layout": "Organizar layouts",
+    "list_maps": "Ver los mapas del proyecto",
+    "show_maps": "Cambiar de mapa",
+    "manage_map": "Organizar los mapas",
+    "send_layers_to_map": "Pasar capas a otro mapa",
+    "create_maps_layout": "Layout con varios mapas",
     "list_recipes": "Consultar recetas",
     "run_recipe": "Ejecutar receta",
 }
