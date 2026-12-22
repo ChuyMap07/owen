@@ -1435,13 +1435,14 @@ def _unit_of(rows, units):
 
 
 def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, merge=True, progress=None,
-               canceled=None, ocr=True, structures=True, background=True, report_rows=None, source=None):
+               canceled=None, ocr=True, structures=True, background=True, report_rows=None, source=None, measures_from="informe"):
     """Carta en PDF vectorial -> GeoPackage con la capa 'unidades' (clave, descripción, edad, color).
 
     target: SRC de salida (ITRF2008 = el oficial actual de México, NAD27, WGS84… u «original»).
     datum: el de la carta si ya lo sabes; si no, se busca escrito en el margen (OCR) y si no aparece se
     supone NAD27 (el de las cartas antiguas del INEGI y del SGM).
     report_rows: mediciones de los informes de la carta (sgm_datos), para la capa 'datos_estructurales'.
+    measures_from: «informe» (los símbolos de la carta sólo si el informe no trae), «carta» o «ambos».
     source: {documento, cita, liga} de las mediciones que salen de los símbolos de la carta.
     Devuelve un resumen (dict) con lo que encontró y lo que supuso.
     """
@@ -1626,6 +1627,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                                           else " inferido" if inferred else ""))
             f.SetField("inferida", 1 if inferred else 0)
             f.SetField("fuente", {"simbolo": "símbolo", "rotulo": "rótulo (revisar)",
+                                  "continuacion": "continuación de un eje con símbolo",
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
@@ -1638,7 +1640,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         clip = moved(geo["clip"]) if geo.get("clip") is not None else None
         near, _out = place_rows(chart_rows, dat, zone, out_sr, shift, clip)
         told, dropped = place_rows(report_rows or [], dat, zone, out_sr, shift, clip)
-        measures = datos.merge(near, told)
+        measures = datos.choose(near, told, measures_from)
         _unit_of(measures, [(moved(u[0]), u[1]) for u in units])
         if measures:
             datos.write(ds, out_sr, measures)

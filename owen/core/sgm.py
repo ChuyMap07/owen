@@ -16,6 +16,7 @@ import re
 import time
 import unicodedata
 import urllib.request
+from urllib.parse import quote
 
 SITE = "https://www.sgm.gob.mx"
 VIEWER_URL = SITE + "/CartasDisponibles/"
@@ -158,6 +159,24 @@ def in_bbox(xmin, ymin, xmax, ymax, scale=50000):
 def _request(url, timeout=60):
     # sólo URLs https fijas del SGM
     return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout)  # nosec B310
+
+
+def data_name(code, from_report):
+    """Nombre de la capa de datos estructurales: avisa cuando no viene del PDF del informe."""
+    return "Datos estructurales %s%s" % (code, "" if from_report else " (símbolos de la carta)")
+
+
+def has_report_data(gpkg):
+    """¿La capa de datos estructurales de ese GeoPackage trae mediciones del PDF del informe?"""
+    import sqlite3
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % quote(gpkg.replace("\\", "/")), uri=True)
+        try:
+            return con.execute("SELECT 1 FROM datos_estructurales WHERE fuente = 'informe' LIMIT 1").fetchone() is not None
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False
 
 
 def fetch(url, progress=None, cancelled=None, opener=None, tries=4):

@@ -119,7 +119,14 @@ def _heads(drawings, frame):
             adj[ka].add(kb)
             adj[kb].add(ka)
             pt[ka], pt[kb] = a, b
-    out, seen = [], set()
+    out, seen, cell = [], set(), defaultdict(list)
+
+    def near_(p):
+        return [h for i in (-1, 0, 1) for j in (-1, 0, 1) for h in cell.get((int(p[0] // 2) + i, int(p[1] // 2) + j), ())]
+
+    def add(h):
+        out.append(h)
+        cell[(int(h[1][0] // 2), int(h[1][1] // 2))].append(h)
     for m in list(adj):                         # m = centro de la base; u, v = esquinas; w = punta
         for u in adj[m]:
             for v in adj[m]:
@@ -138,7 +145,26 @@ def _heads(drawings, frame):
                     if 1.2 < h < 4 and k not in seen and \
                             abs((W[0] - M[0]) * a[0] + (W[1] - M[1]) * a[1]) < 0.5 * h * math.hypot(*a):
                         seen.add(k)
-                        out.append((W, M, False))
+                        add((W, M, False))
+    ends = defaultdict(list)                    # el asta llega al centro de la base; un diente no tiene asta
+    for d in drawings:
+        r = d["rect"]
+        if "s" in (d.get("type") or "") and st._dark(d.get("color")) and (d.get("width") or 0) >= 0.4 and \
+                not d.get("bundle") and not (r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1):
+            for a, b in st._segments(d):
+                if 0.3 < st._d(a, b) < 14:
+                    ends[(int(a[0]), int(a[1]))].append((a, b))
+                    ends[(int(b[0]), int(b[1]))].append((b, a))
+
+    def shaft(W, M):
+        u = (W[0] - M[0], W[1] - M[1])
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                for a, b in ends.get((int(M[0]) + i, int(M[1]) + j), ()):
+                    v = (a[0] - b[0], a[1] - b[1])
+                    if st._d(a, M) < 0.6 and u[0] * v[0] + u[1] * v[1] > 0.8 * math.hypot(*u) * math.hypot(*v):
+                        return True
+        return False
     for d in drawings:
         r = d["rect"]
         if d.get("type") == "s" and st._dark(d.get("color")) and (d.get("width") or 0) >= 0.4 and \
@@ -150,9 +176,8 @@ def _heads(drawings, frame):
             i = max(range(3), key=lambda k: min(st._d(tri[k], tri[k - 1]), st._d(tri[k], tri[k - 2])))
             W, U, V = tri[i], tri[i - 1], tri[i - 2]
             M = ((U[0] + V[0]) / 2, (U[1] + V[1]) / 2)
-            if 1.2 < st._d(W, M) < 4 and (round(M[0]), round(M[1])) not in seen:
-                seen.add((round(M[0]), round(M[1])))
-                out.append((W, M, True))
+            if 1.2 < st._d(W, M) < 4 and not any(st._d(M, h[1]) < 1.2 for h in near_(M)):
+                add((W, M, not shaft(W, M)))
     return out
 
 
@@ -305,20 +330,23 @@ def _section(line, words):
     return hook or letter or sum(st._d(*g) for g in legs) > 700
 
 
-def clean(found, bars, words):
+def clean(found, bars, words, drawings=()):
     """Quita lo que no es estructura: líneas de sección con sus puntas, y rumbos vecinos encadenados."""
     grid = st._Grid()
     for k, b in enumerate(bars):
         grid.add(b, k)
-    ends, out = [], []
+    ends, out, cuts = [], [], []
     for r in found:
         if _section(r[2], words):
             ends += [r[2][0], r[2][-1]]
+            cuts.append(r[2])
         else:
             out.append(r)
     res = []
     for r in out:
         size = st._polylen(r[2])
+        if r[3] == "trazo" and size < 80 and (_section_end(r[2], words, cuts) or _end_bars(r[2], drawings)):
+            continue
         xs, ys = [p[0] for p in r[2]], [p[1] for p in r[2]]
         if size < 60 and max(max(xs) - min(xs), max(ys) - min(ys)) < 0.45 * size and r[0] != "falla_inversa":
             continue                           # letra o símbolo encadenado, no una línea
@@ -331,7 +359,83 @@ def clean(found, bars, words):
             if any(max(st._d(p, e) for p in (r[2][0], r[2][-1])) < 45 for e in ends):
                 continue
         res.append(r)
-    return res
+    return continue_axes(res, words)
+
+
+_FOLDS = ("anticlinal", "sinclinal", "anticlinal_recumbente", "sinclinal_recumbente")
+
+
+def continue_axes(found, words):
+    """Un eje de pliegue lleva su símbolo una sola vez: los tramos sin símbolo que siguen en la misma dirección (tras un
+    hueco, o corridos por la falla que los corta) toman el tipo de su vecino. También nombra ejes con el rótulo
+    escrito en horizontal junto a su punta («ANTICLINAL SAN FELIPE»). -> misma lista"""
+    found = list(found)
+    todo = {i for i, r in enumerate(found) if r[0] in ("falla_fractura", "fractura") and r[3] == "trazo"}
+    dirs = [_out_dirs(r[2]) for r in found]
+    for kind, w in ((k, w) for k, w in _labels(words, (-1e9, -1e9, 1e9, 1e9)) if k in _FOLDS):
+        def dist(i):
+            return min(st._dist_seg((w["x"], w["y"]), a, b)[0] for a, b in zip(found[i][2], found[i][2][1:]))
+        if abs(w["dir"][1]) > 0.1 or not any(dist(i) < 40 for i in todo):
+            continue                             # los rótulos inclinados ya se compararon con su línea
+        if any(dist(i) < 40 for i, r in enumerate(found) if r[0] in _FOLDS):
+            continue
+        i = min(todo, key=dist)
+        if min(math.hypot(p[0] - w["x"], p[1] - w["y"]) for p in (found[i][2][0], found[i][2][-1])) < 45 and \
+                st._polylen(found[i][2]) > 60:
+            found[i] = (kind, found[i][1], found[i][2], "rotulo")
+            todo.discard(i)
+
+    def neighbours(i):
+        for end, (p, v) in enumerate(dirs[i]):
+            for j, r in enumerate(found):
+                if j == i or r[0] not in _FOLDS:
+                    continue
+                for q, u in dirs[j]:
+                    dx, dy = q[0] - p[0], q[1] - p[1]
+                    ahead, aside = dx * v[0] + dy * v[1], abs(dx * v[1] - dy * v[0])
+                    cos = u[0] * v[0] + u[1] * v[1]
+                    if -10 < ahead < 45 and aside < 13 and cos < -0.94:
+                        yield (aside < 2.5 + 0.15 * max(ahead, 0) and cos < -0.965 and ahead > -3, end,
+                               ahead + 3 * aside, r[0])
+    while True:
+        new = []
+        for i in todo:
+            near = sorted(neighbours(i), key=lambda t: t[2])
+            sure = [n for n in near if n[0]]
+            family = {n[3].split("_")[0] for n in (sure or near)}
+            if len(family) == 1 and (sure or {n[1] for n in near} == {0, 1}):
+                new.append((i, (sure or near)[0][3]))
+        for i, kind in new:
+            found[i] = (kind, found[i][1], found[i][2], "continuacion")
+            todo.discard(i)
+        if not new:
+            return found
+
+
+def _end_bars(line, drawings):
+    """¿Tiene una barrita atravesada en cada punta (|——|)? Es una obra o una zona medida, no una falla."""
+    ends = [(line[0], line[1]), (line[-1], line[-2])]
+    ok = [False, False]
+    for d in drawings:
+        r = d["rect"]
+        if d.get("type") != "s" or not st._dark(d.get("color")):
+            continue
+        for k, (p, q) in enumerate(ends):
+            if ok[k] or not (r.x0 - 1 < p[0] < r.x1 + 1 and r.y0 - 1 < p[1] < r.y1 + 1):
+                continue
+            ok[k] = any(3 < st._d(a, b) < 12 and math.hypot((a[0] + b[0]) / 2 - p[0], (a[1] + b[1]) / 2 - p[1]) < 1.2
+                        and _cos(a, b, (q[0] - p[0], q[1] - p[1])) < 0.3 for a, b in st._segments(d))
+    return all(ok)
+
+
+def _section_end(line, words, cuts):
+    """Trazo corto que cruza una línea de sección y lleva su letra (A') en la punta."""
+    mid = st._resample(line, 3)[1]
+    if st._polylen(line) > 80 or not any(st._dist_seg(mid, a, b)[0] < 5 for c in cuts for a, b in zip(c, c[1:])):
+        return False
+    return any(
+        re.fullmatch(r"[A-H]['´`’”\"]", w["text"].strip()) and
+        min(math.hypot(w["x"] - p[0], w["y"] - p[1]) for p in (line[0], line[-1])) < 30 for w in words or ())
 
 
 def orient(found, drawings, frame, hooks):

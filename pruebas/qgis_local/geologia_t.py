@@ -94,9 +94,9 @@ def go():
         tool = ow.get_tools().registry.get("load_sgm_layers").func
         out = tool(what="contactos, estructuras, datos estructurales", codes=["G14-C67"])
         names = [x.name() for x in QgsProject.instance().layerTreeRoot().layerOrder()]
-        check("orden de arriba abajo", names[:3] == ["Datos estructurales G14-C67", "Estructuras G14-C67",
+        check("orden de arriba abajo", names[:3] == ["Datos estructurales G14-C67 (símbolos de la carta)", "Estructuras G14-C67",
                                                     "Contactos G14-C67"], names)
-        pts = QgsProject.instance().mapLayersByName("Datos estructurales G14-C67")[0]
+        pts = QgsProject.instance().mapLayersByName("Datos estructurales G14-C67 (símbolos de la carta)")[0]
         ctx = QgsRenderContext()
         ctx.expressionContext().appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(pts))
         r = pts.renderer().clone()
