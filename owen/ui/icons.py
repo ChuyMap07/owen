@@ -108,6 +108,16 @@ def new_chat_icon(color, size=20, hover=None):
     return _icon(draw, color, size, hover)
 
 
+def extensions_icon(color, size=20, hover=None):
+    """Tres piezas y un signo de suma."""
+    def draw(p):
+        for x, y in ((3, 3), (3, 14), (14, 14)):
+            p.drawRoundedRect(QRectF(x, y, 7, 7), 1.5, 1.5)
+        p.drawLine(QPointF(14, 6.5), QPointF(21, 6.5))
+        p.drawLine(QPointF(17.5, 3), QPointF(17.5, 10))
+    return _icon(draw, color, size, hover)
+
+
 def globe_icon(color, size=20, hover=None):
     """Fuentes de datos: globo con meridiano y paralelos, y una flecha de descarga."""
     def draw(p):

@@ -1,0 +1,23 @@
+{
+  "Explorar complementos": "Explorer les extensions",
+  "Abrir herramienta de complemento": "Ouvrir l’outil d’une extension",
+  "Owen · Complementos de QGIS": "Owen · Extensions QGIS",
+  "Busca un complemento, una acción o un algoritmo…": "Rechercher une extension, une action ou un algorithme…",
+  "Actualizar lista": "Actualiser la liste",
+  "Abrir herramienta": "Ouvrir l’outil",
+  "%d opciones": "%d options",
+  "1 opción": "1 option",
+  "Inactivo": "Inactif",
+  "%d complementos encontrados · Los inactivos se gestionan en QGIS.": "%d extensions trouvées · Gérez les extensions inactives dans QGIS.",
+  "Sin opciones de menú o Processing identificadas.": "Aucun menu ni outil de traitement identifié.",
+  "Complemento inactivo. Actívalo en el administrador de complementos de QGIS.": "Extension inactive. Activez-la dans le gestionnaire d’extensions de QGIS.",
+  "Menú": "Menu",
+  " · desactivada": " · désactivée",
+  "Abrir formulario de Processing": "Ouvrir la boîte de dialogue de traitement",
+  "Revisar acción de menú…": "Vérifier l’action du menu…",
+  "Confirmar acción de complemento": "Confirmer l’action de l’extension",
+  "Esta acción puede modificar datos de inmediato. ¿Ejecutarla?": "Cette action peut modifier des données immédiatement. L’exécuter ?",
+  "Indica la clave exacta de un complemento instalado.": "Indiquez l’identifiant exact d’une extension installée.",
+  "Usa el identificador o la ruta de una sola herramienta de ese complemento.": "Utilisez l’identifiant ou le chemin d’un seul outil de cette extension.",
+  "Esta opción está desactivada. Revisa la capa activa y la selección.": "Cette option est désactivée. Vérifiez la couche active et la sélection."
+}

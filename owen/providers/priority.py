@@ -23,14 +23,17 @@ LEVELS = {
     "general": [
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
+        ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("pastel", "pastel_rules:pastel_intent", "colores pastel en capas y mapas estadísticos del país"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),
+        ("versiones", "version_rules:version_intent", "altas y bajas de inventarios por clave"),
         ("diagnostico", "join_review_rules:join_review_intent", "Diagnóstico de proyecto y uniones"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("zona", "zone_rules:zone_intent", "Eventos, estaciones y datos de la vista actual"),
         ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("editar_layout", "edit_layout_rules:edit_intent", "cambios a un layout que ya existe: letra, color, lugar, "

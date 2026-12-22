@@ -9,9 +9,9 @@ from qgis.PyQt.QtCore import QFileInfo, QProcess
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QFileIconProvider
 
-THEME = {"postgres": "mIconPostgis", "pgadmin": "mActionAddPostgisLayer",
+THEME = {"postgres": "mIconPostgis", "pgadmin": "mActionAddPostgisLayer", "gdb": "mIconDbSchema",
          "excel": "mIconTableLayer", "gpkg": "mGeoPackage", "save": "mActionFileSaveAs",
-         "csv": "mIconDelimitedText", "join": "mIconTableLayer"}
+         "csv": "mIconDelimitedText", "join": "mIconTableLayer", "versions": "mActionDuplicateLayer"}
 
 
 @lru_cache(maxsize=2)

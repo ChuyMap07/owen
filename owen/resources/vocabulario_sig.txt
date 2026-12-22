@@ -1160,3 +1160,9 @@ pgadmin
 qfieldsync
 snit
 inundabilidad
+eonet
+metar
+noaa
+geodatabase
+openfilegdb
+quickosm

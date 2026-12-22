@@ -1,4 +1,4 @@
-"""Usar CUALQUIER complemento instalado sin que su autor lo adapte a Owen.
+"""Usar las opciones que los complementos activos exponen a QGIS.
 
 Owen lee solo los menús y barras de herramientas de QGIS (los de complementos incluidos), lanza la entrada que
 pidas, lee la ventana que se abrió (campos, listas, casillas, pestañas) y la llena; tú revisas y presionas
@@ -79,21 +79,26 @@ def collect_actions():
     """[{ruta, texto, complemento, atajo, activa, accion}] de menús y barras de herramientas de QGIS."""
     from qgis.PyQt.QtWidgets import QToolBar
     from qgis.utils import iface
+    if iface is None:
+        return []
     mw = iface.mainWindow()
     names = plugin_names()
     owner = _actions_of_plugins()
-    by_name = {normalize(n): k for k, n in names.items()}
-    by_name.update({normalize(k): k for k in names})
+    by_name = {}
+    for k, name in names.items():
+        for label in (normalize(k), normalize(name)):
+            by_name.setdefault(label, set()).add(k)
     seen, out = set(), []
 
     def plugin_for(act, path):
         key = owner.get(id(act))
         if key is None:
             for part in path[1:3]:
-                key = by_name.get(normalize(part))
-                if key:
+                matches = by_name.get(normalize(part), set())
+                if len(matches) == 1:
+                    key = next(iter(matches))
                     break
-        return names.get(key, key) if key else None
+        return key
 
     def add(act, path, where):
         if id(act) in seen or not path[-1]:
@@ -101,7 +106,8 @@ def collect_actions():
         if any(normalize(p) in SKIP_MENUS for p in path):
             return
         seen.add(id(act))
-        out.append({"ruta": SEP.join(path), "texto": path[-1], "complemento": plugin_for(act, path),
+        key = plugin_for(act, path)
+        out.append({"ruta": SEP.join(path), "texto": path[-1], "complemento": names.get(key), "clave": key,
                     "atajo": act.shortcut().toString() or None, "activa": act.isEnabled(), "donde": where,
                     "accion": act})
 
@@ -564,6 +570,8 @@ def plugin_info(key, max_items=40):
 
 # ============================================================ herramientas
 def register(qtools):
+    from . import plugin_catalog
+    plugin_catalog.register(qtools)
     reg = qtools.registry
 
     @reg.tool("list_app_actions",
@@ -607,21 +615,25 @@ def register(qtools):
         from qgis.PyQt.QtCore import QTimer
         acts = collect_actions()
         if plugin:
-            mine = plugin_actions(plugin, acts)
-            if mine:
-                if _is_generic_open(action, plugin):
-                    name = normalize(mine[0]["complemento"])
-                    opts = list(dict.fromkeys(a["texto"] for a in mine if normalize(a["texto"]) != name))
-                    mine = [{"texto": t, "complemento": mine[0]["complemento"]} for t in opts] or mine
-                    # «Abrir el complemento»: no hace falta lanzar nada (abriría sólo su menú); las opciones
-                    # se lanzan en el paso siguiente.
-                    return {"message": "El complemento %s está listo. Opciones: %s." % (
-                        mine[0]["complemento"], "; ".join(a["texto"] for a in mine[:12])),
-                        "complemento": mine[0]["complemento"], "opciones": [a["texto"] for a in mine[:30]]}
-                cand, sc = find_action(action, mine)
-                if cand is not None and sc >= 0.6:
-                    acts = [cand]
-                    action = cand["ruta"]
+            mine = [a for a in acts if normalize(plugin) in (
+                normalize(a.get("clave")), normalize(a.get("complemento")))]
+            if not mine or len({a.get("clave") or a["complemento"] for a in mine}) != 1:
+                raise ToolError("Indica la clave exacta de un complemento activo con menú propio.")
+            query = normalize(action).replace(">", "›")
+            acts = [a for a in mine if query == normalize(a["ruta"])]
+            if not acts and _is_generic_open(action, plugin) and "›" not in query:
+                opts = list(dict.fromkeys(a["texto"] for a in mine))
+                return {"message": "El complemento %s está listo. Opciones: %s." % (
+                    mine[0]["complemento"], "; ".join(opts[:12])),
+                    "complemento": mine[0]["complemento"], "opciones": opts[:30]}
+            acts = acts or [a for a in mine if query == normalize(a["texto"])]
+            if len(acts) != 1:
+                raise ToolError("Indica una opción única del complemento por su ruta completa.")
+            action = acts[0]["ruta"]
+        elif "›" in action or ">" in action:
+            acts = [a for a in acts if normalize(a["ruta"]) == normalize(action).replace(">", "›")]
+            if len(acts) != 1:
+                raise ToolError("La ruta ya no está disponible o tiene varias coincidencias.")
         found, score = find_action(action, acts)
         if found is None or score < 0.72:
             close = sorted(acts, key=lambda a: -similarity(action, a["texto"]))[:5]
