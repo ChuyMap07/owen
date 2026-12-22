@@ -88,8 +88,9 @@ def _write(qtools, root, source, features, area, note, load):
 
 
 def register(qtools, root):
-    from . import geocode_tools, zone_tools
+    from . import geocode_tools, world_tools, zone_tools
     zone_tools.register(qtools, root)
+    world_tools.register(qtools)
     from .source_tools import _in_thread
     reg = qtools.registry
     load_param = Param("load", "boolean", "añadir al mapa", required=False, default=True)

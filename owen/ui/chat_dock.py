@@ -922,6 +922,8 @@ class ChatDock(QDockWidget):
         self._pending = None
         self._plan_card = None
         self.agent.reset()
+        from ..core import procedures
+        procedures.RECORD.clear()
         self._turn_steps = []
         self._turn_created = []
         self._attempts = []
@@ -1001,6 +1003,8 @@ class ChatDock(QDockWidget):
             self._ask_vision(text, images)
             return
         self._remote_turn = remote
+        from ..core import procedures
+        procedures.RECORD.begin()
         self.agent.start_turn(self._with_attachments(text))
         self._turn_steps = []
         self._turn_created = []
@@ -1214,10 +1218,14 @@ class ChatDock(QDockWidget):
             return
         dialog = Automations(self.tools, self)
         try:
-            if (getattr(dialog, "exec", None) or dialog.exec_)() and dialog.proposal:
+            done = (getattr(dialog, "exec", None) or dialog.exec_)()
+            phrase = dialog.phrase
+            if done and dialog.proposal:
                 self._prepare_automation(dialog.proposal, dialog.recovered, dialog.pause_data)
         finally:
             dialog.deleteLater()
+        if done and phrase:           # «Mis procedimientos» pide lo mismo que se escribiría en el chat
+            self._send_text(phrase)
 
     def _save_pause(self):
         from ..core import session_pause
@@ -1255,6 +1263,8 @@ class ChatDock(QDockWidget):
             from ..core import session_pause
             self._saved_pause = (session_pause.key(self.tools.project), raw)
         title = tr("Recuperar pausa") if restored else tr("Mis automatizaciones")
+        from ..core import procedures
+        procedures.RECORD.begin()
         self.chat.add_user(title)
         self.agent.start_turn(title)
         self.agent.full_context = self._last_context = None
@@ -1557,11 +1567,17 @@ class ChatDock(QDockWidget):
             if problem:                 # saldría mal con seguridad: no se ejecuta y el modelo recibe el motivo
                 raise ToolError(problem)
             from ..core.result_review import expectation
+            from ..core import procedures
+            from ..tools import procedure_tools
+            if procedures.pending(step.args):
+                raise ToolError("Este paso necesita una capa que un paso anterior no produjo.")
+            known, used = procedure_tools.snapshot(self.tools, step.args)
             expected = expectation(step, self.tools)
             before = len(self.tools.result_order)
             result = self.tools.registry.execute(step.tool, step.args)
             if self._exec is not ex:
                 return
+            procedure_tools.advance(steps, i, *procedure_tools.finish(self.tools, known, step.tool, step.args, used, result))
             warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:], expected)
             if (self._remote_turn and not warn and step.tool == "buffer_layer"
                     and not self._remote_turn.proposal.bind_result(self.tools, self.tools.result_order[before:], result)):

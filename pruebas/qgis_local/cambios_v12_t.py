@@ -93,7 +93,9 @@ def test():
     tables = [source("Tabla "+name, [("001", value, 0)], True) for name, value in [("A", None), ("B", "ok")]]
     args = dict(before=tables[0].id(), after=tables[1].id(), key="folio", field="estado")
     report = tools.registry.execute("map_version_changes", args)
-    assert not project.mapLayer(report["layer_id"]).isSpatial() and "001" not in str(report)
+    assert not project.mapLayer(report["layer_id"]).isSpatial()
+    # El id de la capa es al azar y a veces trae «001»: se quita antes de buscar la clave.
+    assert "001" not in str(report).replace(report["layer_id"], "")
     assert tools.registry.execute("undo_last_change", {})
     hub.close()
     assert p.review is None

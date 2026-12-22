@@ -481,6 +481,14 @@ def expand(tool, args, registry):
         for s in steps:
             out += expand(s["tool"], s["args"], registry)
         return out
+    if tool == "run_procedure" and getattr(registry, "procedure_expand", None):
+        from .plan_review import Clarification, ToolError
+        from .procedures import ProcedureError
+        from .i18n import translate_text
+        try:
+            return registry.procedure_expand(registry.get(tool).validate(args))
+        except (ProcedureError, ToolError) as exc:      # falta una capa o un dato: se pregunta antes de mostrar el plan
+            raise Clarification(translate_text(str(exc)))
     if tool not in GENERAL:
         return [(tool, args)]
     try:

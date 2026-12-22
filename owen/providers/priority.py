@@ -21,12 +21,15 @@ import inspect
 LEVELS = {
     # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
     "general": [
+        ("procedimientos", "procedure_rules:procedure_intent", "guardar, usar, explicar y compartir los procedimientos del usuario"),
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("mapas", "map_tabs_rules:map_tabs_intent", "los mapas del proyecto (pestañas): crear, abrir, lado a lado, renombrar, pasar "
                                                      "capas de uno a otro, un layout con varios"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
+        ("servicios", "world_rules:service_intent", "una dirección web (WMS, WFS, ArcGIS, STAC, CKAN…), un portal de datos o «abre la 3»"),
+        ("informes", "report_rules:report_intent", "informe técnico en Word y PDF, revisar sus cifras, bitácora y origen de una capa"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("sitios", "site_rules:site_intent", "dónde conviene poner un servicio (busca los datos) y comparar sitios propios"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
@@ -34,10 +37,12 @@ LEVELS = {
                                               "exportar el atlas, con cualquier capa"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("pastel", "pastel_rules:pastel_intent", "colores pastel en capas y mapas estadísticos del país"),
+        ("objetos", "object_rules:object_intent", "revisar los objetos que reconoció la IA y medir sus aciertos con una referencia"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),
         ("versiones", "version_rules:version_intent", "altas y bajas de inventarios por clave"),
         ("diagnostico", "join_review_rules:join_review_intent", "Diagnóstico de proyecto y uniones"),
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
+        ("mundo", "world_rules:world_intent", "buscador mundial: qué fuentes hay, compararlas y bajar datos sin cuenta"),
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("zona", "zone_rules:zone_intent", "Eventos, estaciones y datos de la vista actual"),
@@ -48,6 +53,7 @@ LEVELS = {
                                                               "leyenda, hoja, textos, estilo, resaltar un lugar"),
         ("norma", "layout_rules:normed_intent", "mapa/layout con norma o tipo INEGI, con mapa de ubicación"),
         ("diseno", "layout_rules:design_intent", "mapa bonito, estilo oscuro/atlas, para redes; embellece mi layout"),
+        ("cambios_satelite", "change_rules:change_intent", "cambios entre dos fechas con Sentinel-2, zonas dudosas, puntos y exactitud"),
         ("periodos", "period_rules:period_intent", "comparación explícita de imágenes y uso de suelo"),
         ("practica", "practice_rules:practice_intent", "práctica para alumnos de un tema con su carta o estación"),
         ("disenador", "map_commands:_designer_rule", "órdenes dentro del diseñador de layouts"),
@@ -117,19 +123,24 @@ LEVELS = {
 # Traducción de en/pt/fr a la forma de las reglas: mismo orden que «general» (paletas, revisor, clase) y «fuentes».
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
+    ("procedimientos", "procedure_rules:to_spanish_phrase"),
     ("mapas", "map_tabs_rules:to_spanish_phrase"),
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
+    ("informes", "report_rules:to_spanish_phrase"),
     ("sitios", "site_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
+    ("objetos", "object_rules:to_spanish_phrase"),
     ("resultado", "workflow_rules:translate_verify"),
     ("revisor", "review_rules:to_spanish_phrase"),
+    ("mundo", "world_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
     ("animacion", "anim_rules:to_spanish_phrase"),
     ("editar_layout", "edit_layout_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
     ("diseno", "layout_rules:design_to_spanish"),
+    ("cambios_satelite", "change_rules:to_spanish_phrase"),
     ("practica", "practice_rules:to_spanish_phrase"),
     ("recetas", "recipe_rules:to_spanish_phrase"),
     ("sin_conexion", "offline_rules:to_spanish_phrase"),

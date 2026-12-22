@@ -14,16 +14,35 @@ from .i18n import tr
 
 # Herramientas que sólo consultan: no se explican ni entran en la guía a mano.
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
-        "describe_algorithm", "search_help", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
+        "describe_algorithm", "search_help", "find_data_sources", "compare_data_sources", "search_open_portal", "check_report", "work_log", "clear_work_log",
+        "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
         "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
-        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file"}
+        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file", "list_procedures",
+        "describe_procedure", "save_procedure", "run_procedure", "export_procedure", "preview_procedure_file", "import_procedure",
+        "delete_procedure", "review_objects"}
 
 # Herramienta → (por qué, [pasos a mano]). Los pasos vacíos ([]) significan que no hay un menú de QGIS equivalente
 # (lo hace Owen por su cuenta: descargas, paletas de Wada…).
 _GEO = "Si la capa está en grados (EPSG:4326), reproyéctala antes a metros (UTM o EPSG:6372)."
 TEACH = {
+    "run_ai_model": (
+        "Pasé la imagen por un modelo entrenado con miles de ejemplos. Marca lo que se parece a esos ejemplos, así que también se equivoca: por eso "
+        "cada objeto trae su confianza y queda por revisar.",
+        ["Instala el complemento Deepness y carga el modelo.",
+         "Elige la imagen y la zona, y procesa.",
+         "Ráster › Conversión › Poligonizar convierte el resultado en polígonos."]),
+    "evaluate_objects": (
+        "Comparé cada objeto con la referencia. La precisión dice cuánto de lo marcado es verdad y la exhaustividad cuánto de lo real se encontró. "
+        "Hacen falta las dos: marcar todo da mucha exhaustividad y mala precisión.",
+        ["Caja de herramientas › Intersección entre los objetos y la referencia.",
+         "Con la calculadora de campos divide el área común entre el área de la unión de los dos polígonos.",
+         "Cuenta como acierto lo que pase de 0.5, sin usar dos veces el mismo objeto."]),
+    "finish_object_review": (
+        "Guardé una copia sin lo que marcaste como incorrecto. La precisión sale de lo que revisaste, y su margen depende de cuántos fueron.",
+        ["Abre la tabla de atributos y filtra revision <> 'Incorrecto'.",
+         "Clic derecho en la capa › Exportar › Guardar objetos seleccionados como."]),
     "open_cad": (
         "Abrí el plano «{path}» y separé líneas, polígonos, bloques y textos: un plano de CAD llega con todo revuelto en una sola "
         "capa y así no se puede analizar ni pintar.",
@@ -40,6 +59,18 @@ TEACH = {
         ["QGIS no lee .lyrx: abre las propiedades de «{layer}» › Simbología y rehaz las clases con los mismos campos y colores."]),
     "install_dwg_reader": (
         "Instalé LibreDWG, un lector libre: QGIS y GDAL por sí solos sólo leen algunos DWG antiguos.", []),
+    "download_world_data": (
+        "Bajé sólo la zona que pediste de una fuente abierta mundial. Junto al archivo queda una nota con la fuente, la fecha y la "
+        "licencia, para citarla en el mapa.", []),
+    "connect_data_service": (
+        "Conecté un servicio de mapas: QGIS pide al servidor sólo lo que se ve en pantalla.",
+        ["Menú Capa › Administrador de fuentes de datos.",
+         "Elige el tipo de servicio: WMS/WMTS, WFS/OGC API o Servidor ArcGIS REST.",
+         "Pulsa Nueva, pega la dirección y pulsa Conectar.", "Elige la capa y pulsa Añadir."]),
+    "write_report": (
+        "Medí las capas y armé un informe donde cada cifra dice de qué capa salió y cuándo. Lo que falta quedó marcado para que lo escribas tú.",
+        ["Para medir a mano: abre la calculadora de campos y usa $area o $length.",
+         "Exporta el mapa desde el layout: Diseño › Exportar como imagen.", "Pega las cifras y la imagen en tu documento y anota la fuente de cada capa."]),
     "buffer_layer": (
         "Hice un área de influencia (buffer) de {distance} {unit} alrededor de «{layer}»: así se ve qué queda a esa "
         "distancia, por ejemplo la zona de protección de un río o el radio de servicio de una escuela.",
@@ -283,6 +314,25 @@ TEACH = {
          "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
          "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
          "créditos: proyección, datum, fuente, autor y fecha."]),
+    "satellite_change": (
+        "Comparé dos imágenes de la misma época del año. Lo que tapan las nubes no cuenta como «sin cambio», y lo dudoso queda aparte para que lo "
+        "revises.",
+        ["Baja dos imágenes Sentinel-2 L2A de la misma época con pocas nubes.",
+         "Ráster › Calculadora ráster: calcula el NDVI de cada fecha y réstalos.",
+         "Marca como cambio lo que suba o baje más de 0.15 y comprueba las manchas en las imágenes a color."]),
+    "class_change": (
+        "Crucé los dos mapas de clases celda por celda y marqué los cambios que suelen ser errores.",
+        ["Alinea los dos mapas: Ráster › Alinear rásters.",
+         "Ráster › Calculadora ráster: antes * 1000 + después da un número por cada combinación.",
+         "Caja de herramientas › Informe de valores únicos de la capa ráster para obtener la matriz."]),
+    "change_check_points": (
+        "Repartí puntos al azar por clase. Así también se revisan los cambios que ocupan poco.",
+        ["Caja de herramientas › Puntos aleatorios en polígonos, con un número fijo por clase.",
+         "Agrega un campo «real» y llénalo viendo las imágenes, sin mirar lo que dice el mapa."]),
+    "change_accuracy": (
+        "Comparé lo que dice el mapa con lo que viste en cada punto y pesé cada clase por su superficie.",
+        ["Haz una tabla con lo que dice el mapa en las filas y lo real en las columnas.",
+         "Multiplica cada fila por la parte del área que ocupa su clase y suma la diagonal: esa es la exactitud global."]),
     "compare_periods": ("Comparé las fechas en orden cronológico y resumí las superficies en hectáreas.",
                         ["Comprueba que las fechas, clases, bandas y extensión sean comparables.",
                          "Para imágenes compara el NDVI. Para polígonos cruza las clases con Intersección."]),

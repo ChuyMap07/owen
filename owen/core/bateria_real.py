@@ -98,6 +98,18 @@ CASES = [
     ("Mundo", "es", "filtra {capa:WDPA} para el país PER", "download_biodiversity", ""),
     ("Mundo", "es", "descarga calles OSM de {capa:Cuenca}", "download_osm", ""),
     ("Mundo", "es", "descarga aves de GBIF de {capa:Cuenca}", "download_biodiversity", ""),
+    ("Mundo", "es", "¿qué datos hay de población en esta vista?", "find_data_sources", ""),
+    ("Mundo", "es", "compara WorldPop con HRSL", "compare_data_sources", ""),
+    ("Mundo", "es", "¿cuánta gente vive a 3 km de 26.08, -98.28?", "download_world_data", ""),
+    ("Mundo", "es", "cobertura del suelo a 5 km de 26.08, -98.28 entre 2017 y 2024", "download_world_data", ""),
+    ("Mundo", "es", "luz nocturna a 20 km de 26.08, -98.28", "download_world_data", ""),
+    ("Mundo", "es", "descarga las farmacias de Overture a 3 km de 26.08, -98.28", "download_world_data", ""),
+    ("Mundo", "es", "descarga los departamentos de Colombia", "download_world_data", ""),
+    ("Mundo", "en", "forest loss within 20 km of 17.5, -91.98", "download_world_data", ""),
+    ("Mundo", "es", "conecta https://geoportal.conabio.gob.mx/geoservices/wfs", "connect_data_service", ""),
+    ("Informes", "es", "haz un informe en Word de este proyecto", "write_report", ""),
+    ("Informes", "es", "revisa las cifras del informe", "check_report", ""),
+    ("Informes", "es", "¿qué has hecho en este proyecto?", "work_log", ""),
     ("CAD", "es", "¿qué trae «{plano}»?", "inspect_file", "plano"),
     ("CAD", "es", "abre «{plano}» en UTM 14N con los contornos cerrados en polígonos", "open_cad", "plano"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
@@ -138,7 +150,10 @@ CASES = [
     ("Recetas", "es", "hazme el mapa base de la carta {inegi}", "load_inegi_layers", "inegi"),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
+    ("Procedimientos", "es", "mis procedimientos", "list_procedures", ""),
     ("Control", "es", "hola owen", None, ""),          # 18-dic: un saludo tumbaba el chat (regla con error)
+    ("Cambios", "es", "compara con satélite los cambios de la carta {inegi} entre 2019 y 2024", "satellite_change", ""),
+    ("Cambios", "es", "crea puntos para revisar los cambios", "change_check_points", ""),
 ]
 
 last_report = None       # texto del último informe

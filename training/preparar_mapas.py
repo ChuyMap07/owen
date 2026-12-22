@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import preparar_v11 as v11
 
 HERE = Path(__file__).resolve().parent
-ROUNDS = (75, 5, 8)         # vueltas de cada familia por partición, con 5 000 conversaciones de base
+ROUNDS = (32, 4, 8)         # vueltas de cada familia por partición, con 5 000 conversaciones de base
 
 
 def families():

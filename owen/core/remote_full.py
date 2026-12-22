@@ -17,7 +17,7 @@ DESK_ONLY = {
     "run_pyqgis", "write_pyqgis_script", "run_postgis_sql", "preview_db_sql", "import_to_postgis", "db_tables",
     "list_db_connections", "install_ai_package", "install_dwg_reader", "open_plugin_tool", "run_app_action",
     "fill_open_window", "read_open_window", "open_algorithm", "open_site_planner", "edit_fields", "delete_layout",
-    "manage_map",
+    "manage_map", "delete_procedure", "import_procedure", "clear_work_log",
 }
 DIRECT = {"undo_last_change"}         # lo pide de forma expresa y sólo quita lo último que hizo Owen
 MINUTES = 10
