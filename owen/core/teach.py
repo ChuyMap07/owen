@@ -212,6 +212,23 @@ TEACH = {
         "los colores va del valor más bajo al más alto.",
         ["Propiedades de la capa › Simbología › Graduado (números) o Categorizado (textos).",
          "En Rampa de color elige Crear nueva rampa › Degradado y pon tus colores."]),
+    "create_atlas": (
+        "Hice los mapas en serie con el Atlas de QGIS: un solo layout que recorre la capa y en cada página cambia el lugar, el "
+        "título y la escala. Si corriges el diseño una vez, se corrige en todos.",
+        ["En el diseñador abre Atlas › Configuración del atlas y activa Generar un atlas.",
+         "Elige la capa de cobertura (una página por entidad) y el campo con el nombre de la página.",
+         "En el mapa, Propiedades del elemento › Controlado por atlas.",
+         "En el título usa Insertar o editar una expresión y elige el campo del nombre: cambia solo en cada página.",
+         "Atlas › Vista previa para revisarlas y Atlas › Exportar atlas como PDF."]),
+    "create_dashboard": (
+        "Armé el dashboard con las cifras más importantes arriba, el mapa a un lado y pocas gráficas: cada una contesta una pregunta "
+        "(cuánto, cómo ha cambiado, qué lugar ocupa).",
+        ["En el diseñador añade etiquetas y usa Insertar o editar una expresión para poner cada cifra.",
+         "Las comparaciones salen con agregados, por ejemplo sum(\"POBTOT\") o maximum(\"POBTOT\").",
+         "Las gráficas son imágenes con una expresión: Propiedades del elemento › Origen de la imagen › Definido por datos.",
+         "Con Atlas › Configuración del atlas todo cambia en cada página."]),
+    "export_atlas": ("Exporté todas las páginas del atlas de una vez.",
+                     ["En el diseñador: Atlas › Exportar atlas como PDF (o como imágenes)."]),
     "design_map": (
         "Hice un mapa con diseño: el título manda, la simbología va ordenada a un lado, el contexto queda en tonos "
         "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron.",
@@ -219,6 +236,13 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "make_time_animation": (
+        "Hice una animación: un mapa por cada fecha con la misma área, la misma simbología y las mismas clases. Si cada "
+        "cuadro tuviera sus propias clases, un color significaría algo distinto cada año y el cambio no se podría comparar.",
+        ["Propiedades de la capa › Temporal: activa Control temporal dinámico y elige el campo con la fecha.",
+         "Ver › Paneles › Controlador temporal: elige Navegación temporal animada, el periodo y el paso.",
+         "Pulsa reproducir para verla y Exportar animación para guardar una imagen por cuadro.",
+         "Une las imágenes en un GIF o un video con otro programa, por ejemplo ffmpeg."]),
     "create_normed_layout": (
         "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
         "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "

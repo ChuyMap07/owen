@@ -27,6 +27,8 @@ LEVELS = {
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
+        ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
+                                              "exportar el atlas, con cualquier capa"),
         ("paletas", "palette_rules:palette_intent", "Sanzo Wada, combinación N, paleta armónica"),
         ("pastel", "pastel_rules:pastel_intent", "colores pastel en capas y mapas estadísticos del país"),
         ("resultado", "workflow_rules:verify_intent", "comprobación del último resultado o capa activa"),
@@ -36,6 +38,7 @@ LEVELS = {
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("zona", "zone_rules:zone_intent", "Eventos, estaciones y datos de la vista actual"),
+        ("animacion", "anim_rules:anim_intent", "GIF y video de mapas en el tiempo con cualquier capa con fechas o años"),
         ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("editar_layout", "edit_layout_rules:edit_intent", "cambios a un layout que ya existe: letra, color, lugar, "
@@ -112,11 +115,13 @@ LEVELS = {
 # Cada módulo traduce sólo lo que su regla entiende; INEGI va al final en translate_rules._download_phrase.
 TRANSLATORS = [
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
+    ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
     ("resultado", "workflow_rules:translate_verify"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("animacion", "anim_rules:to_spanish_phrase"),
     ("editar_layout", "edit_layout_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
     ("diseno", "layout_rules:design_to_spanish"),
@@ -137,6 +142,10 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("animacion", "curso"): "«haz un timelapse con las capas NDVI»: las capas ya existen; el curso preguntaría de qué imagen "
+                            "calcular el NDVI",
+    ("animacion", "sismos"): "«haz un gif de los sismos de Guerrero de 2015 a 2025»: baja los sismos con la misma regla y "
+                             "después los anima",
     ("cad_arcgis", "inegi_cargar"): "«abre el plano curvas de nivel.dwg»: el archivo que nombra, no las curvas de una carta",
     ("cad_arcgis", "especiales"): "«abre el plano curvas de nivel.dwg»: tampoco pide crear curvas",
     ("cad_arcgis", "curso"): "«carga …/ríos.dxf»: open_cad ordena el plano; el curso sólo lo agrega",
@@ -144,7 +153,6 @@ OVERLAPS = {
     ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
     ("paletas", "diseno"): "«haz un mapa bonito con la combinación 120 de Wada»: las paletas arman el mismo mapa y le ponen los colores",
     ("paletas", "especiales"): "«haz un mapa bonito con la combinación 120 de Wada»: el mapa completo, no el estilo de una capa",
-    ("diseno", "curso"): "«carte style atlas»: el estilo de papel antiguo, no el atlas de una página por entidad",
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
     ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "
                                 "«geológica» manda al SGM",
