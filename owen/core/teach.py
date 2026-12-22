@@ -330,7 +330,10 @@ TEACH = {
                           ["Capa › Añadir capa › Añadir capa vectorial (Ctrl+Shift+V) y elige el .shp de la carpeta "
                            "de la carta."]),
     "load_sgm_layers": ("Cargué las capas de la carta geológica del SGM.", ["Capa › Añadir capa › Añadir capa "
-                                                                           "vectorial y elige el GPKG de la carta."]),
+                                                                           "vectorial y elige el GPKG de la carta.",
+                                                                            "Los rumbos y echados: capa "
+                                                                            "datos_estructurales; en Simbología, "
+                                                                            "un marcador con Rotación = \"rumbo\"."]),
     "apply_color_palette": ("Apliqué una combinación de colores de Sanzo Wada: colores que combinan bien entre sí.",
                             []),
     "make_climograph": ("Hice el climograma: barras de precipitación y línea de temperatura de cada mes.", []),

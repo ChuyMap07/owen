@@ -62,7 +62,17 @@ _CASES = [
     ("es", "carga los contactos y el fondo de la carta geológica que acabas de descargar",
      {"what": "contactos, fondo", "codes": ["G14-C67"]}),
     ("es", "carga todas las capas de la carta geológica G14-A61",
-     {"what": "contactos, estructuras, fondo", "codes": ["G14-A61"]}),
+     {"what": "contactos, estructuras, datos estructurales, fondo", "codes": ["G14-A61"]}),
+    ("es", "carga los datos estructurales de G14-C67", {"what": "datos estructurales", "codes": ["G14-C67"]}),
+    ("es", "pon los rumbos y echados de la carta geológica", {"what": "datos estructurales", "codes": ["G14-C67"]}),
+    ("es", "quiero los echados", {"what": "datos estructurales", "codes": ["G14-C67"]}),
+    ("es", "agrega las fallas y los datos estructurales de G14-A61",
+     {"what": "estructuras, datos estructurales", "codes": ["G14-A61"]}),
+    ("en", "load the structural data of chart G14-C67", {"what": "datos estructurales", "codes": ["G14-C67"]}),
+    ("pt", "carregue os dados estruturais da carta geológica G14-A61",
+     {"what": "datos estructurales", "codes": ["G14-A61"]}),
+    ("fr", "charge les données structurales de la carte géologique G14-C67",
+     {"what": "datos estructurales", "codes": ["G14-C67"]}),
     ("es", "agrega las estructuras geológicas de todas las cartas", {"what": "estructuras", "all": True}),
     ("en", "load the faults of chart G14-C67", {"what": "estructuras", "codes": ["G14-C67"]}),
     ("pt", "carregue os contatos da carta geológica G14-A61", {"what": "contactos", "codes": ["G14-A61"]}),
@@ -78,6 +88,8 @@ for lang, t, want in _CASES:
     print("OK" if good else "XX", "capas ya vectorizadas:", lang, t, "->", [(x["tool"], x["args"]) for x in st])
 for t, tool in (("vectoriza la carta geológica G14-C67", "download_sgm_charts"),
                 ("descarga la carta geológica G14-C67", "download_sgm_charts"),
+                ("descarga los datos estructurales de G14-C67", "download_sgm_charts"),
+                ("baja los rumbos y echados de la G14-A61", "download_sgm_charts"),
                 ("carga las curvas de nivel de F14B61", "load_inegi_layers")):
     r = parse_intent(t, _C)
     st = (r[1] or {}).get("steps", []) if r and r[0] in ("plan", "workflow") else []
@@ -90,4 +102,4 @@ for t in ("pon el fondo", "carga la capa municipios"):
     good = not any(x["tool"] == _L for x in st)
     _extra += good
     print("OK" if good else "XX", "sin SGM:", t)
-print("capas ya vectorizadas: %d / %d" % (_extra, len(_CASES) + 5))
+print("capas ya vectorizadas: %d / %d" % (_extra, len(_CASES) + 7))

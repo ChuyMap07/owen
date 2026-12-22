@@ -33,6 +33,7 @@ CASES = [
     ("Clima", "pt", "qual é o clima da estação {smn}?", "classify_climate", "smn"),
     ("SGM", "es", "muestra el índice de cartas geológicas", "show_sgm_index", ""),
     ("SGM", "es", "carga los contactos de {sgm}", "load_sgm_layers", "sgm"),
+    ("SGM", "es", "carga las estructuras de {sgm}", "load_sgm_layers", "sgm"),
     ("Países", "es", "¿qué hojas de Perú tengo descargadas?", "list_country_downloads", ""),
     ("Países", "fr", "charge les courbes de niveau de la feuille {pais} du Pérou", "load_country_layers", "pais"),
     ("Marco", "es", "¿qué estados y municipios tengo descargados?", "list_marco_downloads", ""),

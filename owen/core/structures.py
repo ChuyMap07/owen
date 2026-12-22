@@ -40,8 +40,8 @@ def _dark(c):
 
 
 def _red(c):
-    """Rojo o magenta de falla (los caminos rojos no llevan marcas; curvas cafés y ríos azules quedan fuera)."""
-    return c is not None and c[0] > 0.6 and c[1] < 0.35 and max(c[:3]) - min(c[:3]) > 0.5
+    """Rojo de falla. El magenta no: con él dibuja el SGM los contactos."""
+    return c is not None and c[0] > 0.6 and max(c[1], c[2]) < 0.35
 
 
 def _dashed(d):
@@ -411,13 +411,14 @@ def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True):
     # los haces llevan su propia lectura: aquí sólo estorban (una falla larga junta marcas de las que cruza)
     single = [d for d in drawings if not d.get("bundle")]
     res = [r + ("simbolo",) for r in _extract_marks(single, frame, min_len) if not _is_bar(r[2], bars)]
-    res += sym.thick_lines(drawings, frame, words, res, bars)
+    hooks = []
+    res += sym.thick_lines(drawings, frame, words, res, bars, hooks=hooks)
     if words and not any(d.get("bundle") for d in drawings):
         res += [r + ("rotulo",) for r in folds_by_labels(drawings, frame, words, [r[:3] for r in res])]
     if with_fractures:
         res += [r + ("trazo",) for r in fractures(single, frame, words, [r[:3] for r in res])
                 if not _is_bar(r[2], bars)]
-    return sym.clean(res, bars, words)
+    return sym.orient(sym.clean(res, bars, words), single, frame, hooks)
 
 
 def _is_bar(line, bars):
@@ -603,8 +604,10 @@ def _by_marks(segs, dashed_at, min_len):
             grid.add(sgm, k)
     is_line = {id(c) for c in solid}
     marks = [c for c in comps if (_length(c) < 16 or _is_half_arrow_shape(c)) and id(c) not in in_chain and id(c) not in is_line]
-    votes = defaultdict(lambda: defaultdict(int))
+    votes, places = defaultdict(lambda: defaultdict(int)), _Grid(cell=16.0)
     for comp in marks:
+        if _length(comp) < 9 and grid.near(comp[0][0], 3.0):
+            places.add(comp[0], 0)
         pts = []
         for sgm in comp:
             for p in sgm:
@@ -662,7 +665,13 @@ def _by_marks(segs, dashed_at, min_len):
             continue      # una sola punta suelta no basta (evita símbolos sueltos)
         if not kind:
             continue
-        for line in _chain([comp] if not dashed else [[s] for s in comp], join_gap=6.0 if dashed else 0.3):
+        branches = _chain([comp] if not dashed else [[s] for s in comp], join_gap=6.0 if dashed else 0.3)
+        for line in branches:
+            if len(branches) > 1 and kind.startswith("falla_") and kind != "falla_lateral":
+                # la falla puede tocar un contacto: cada rama debe traer sus propias marcas
+                probe = _resample(line, max(3, int(_polylen(line) // 8)))
+                if sum(1 for q in probe if places.near(q, 14.0)) < 0.7 * len(probe):
+                    continue
             xs = [q[0] for q in line]
             ys = [q[1] for q in line]
             extent = math.hypot(max(xs) - min(xs), max(ys) - min(ys))
@@ -768,19 +777,32 @@ def _chain(mains, join_gap=0.3):
             adj[ka].append(kb)
             adj[kb].append(ka)
             pt[ka], pt[kb] = a, b
-        start = next((k for k, v in adj.items() if len(v) == 1), next(iter(adj)))
-        seen, path, cur, prev = set(), [start], start, None
-        while True:
-            nxt = [k for k in adj[cur] if k != prev and (cur, k) not in seen]
-            if not nxt:
-                break
-            seen.add((cur, nxt[0]))
-            seen.add((nxt[0], cur))
-            prev, cur = cur, nxt[0]
-            path.append(cur)
-            if cur == start:
-                break
-        lines.append([pt[k] for k in path])
+        used, first = set(), True
+
+        def walk(start, nxt):
+            path, prev, cur = [start], None, start
+            while nxt is not None:
+                used.update(((cur, nxt), (nxt, cur)))
+                path.append(nxt)
+                prev, cur = cur, nxt
+                if cur == start:
+                    break
+                free = [k for k in adj[cur] if (cur, k) not in used]
+                # en una bifurcación sigue de frente; la otra rama se recorre después
+                u = (pt[cur][0] - pt[prev][0], pt[cur][1] - pt[prev][1])
+                nxt = max(free, key=lambda k: (u[0] * (pt[k][0] - pt[cur][0]) + u[1] * (pt[k][1] - pt[cur][1])) /
+                          (_d(pt[k], pt[cur]) or 1.0)) if free else None
+            return [pt[k] for k in path]
+        starts = [k for k, v in adj.items() if len(v) == 1] + [k for k, v in adj.items() if len(v) > 2] + \
+            [next(iter(adj))]
+        for k0 in starts:
+            for k1 in list(adj[k0]):
+                if (k0, k1) in used:
+                    continue
+                path = walk(k0, k1)
+                if first or _polylen(path) >= 8.0:       # las ramas mínimas son restos de una marca
+                    lines.append(path)
+                    first = False
     if join_gap <= 0.3:
         return lines
     # une guiones consecutivos

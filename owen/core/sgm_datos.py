@@ -9,7 +9,6 @@ Sin QGIS: la lectura de tablas trabaja con palabras y posiciones, y sólo `read_
 
 import html
 import io
-import json
 import os
 import re
 import time
@@ -18,11 +17,7 @@ from . import sgm
 
 REPORT_URL = sgm.SITE + "/publicaciones_sgm/Informe_b.jsp?clav=%s&wparam=2"
 FOLDER = "informes"
-GPKG = "datos_estructurales_%s.gpkg"
-LAYER = "datos_estructurales"
 BIBLIO = "BIBLIOGRAFIA_Owen.txt"
-FIELDS = ("estacion", "tipo", "rumbo_txt", "echado_txt", "rumbo", "echado", "dir_echado", "unidad", "nota",
-          "x_original", "y_original", "datum", "documento", "pagina", "cita", "liga")
 
 
 # ------------------------------------------------------------------------------------ ficha y PDF
@@ -363,10 +358,15 @@ def dedupe(rows):
 
 
 # ------------------------------------------------------------------------------------- bibliografía
+def chart_cite(row):
+    return "Servicio Geológico Mexicano. Carta geológico-minera %s %s, escala %s. %s" % (
+        row["clave"], row["nombre"], sgm.scale_label(row), sgm.pdf_url(row))
+
+
 def biblio_text(row, reps, counts=None, when=None):
     lines = ["Bibliografía de los datos estructurales — carta %s, %s" % (row["clave"], row["nombre"]), "",
-             "Carta: Servicio Geológico Mexicano. Carta geológico-minera %s %s, escala %s. %s" % (
-                 row["clave"], row["nombre"], sgm.scale_label(row), sgm.pdf_url(row)), ""]
+             "Mediciones con fuente «carta» (símbolos dibujados en el mapa):", "  " + chart_cite(row), "",
+             "Mediciones con fuente «informe»:" if reps else "El SGM no liga informes a esta carta.", ""]
     for rep in reps:
         lines += [rep["cita"] or rep["clav"], "  Clave del informe en el SGM: %s" % rep["clav"],
                   "  Ficha: %s" % rep["url"]]
@@ -385,73 +385,40 @@ def write_biblio(folder, row, reps, counts=None):
     return path
 
 
-# ------------------------------------------------------------------------------------------- capa
-def georef_note(folder):
-    """Datum y desplazamiento con que se reproyectó la carta (los deja pdf_to_gis), para usar los mismos."""
+def rows_for_layer(rows, rep, doc_name, url, datum=None):
+    """Renglones de read_table/read_pdf con los campos de la capa (ver datos_estructurales.FIELDS)."""
+    return [{"fuente": "informe", "tipo": r["kind"] or "sin especificar", "rumbo": round(r["rumbo"], 1),
+             "echado": r["echado"], "dir_echado": None if r["dir_echado"] is None else round(r["dir_echado"], 1),
+             "rumbo_txt": r["strike_txt"], "echado_txt": r["dip_txt"], "estacion": r["id"], "unidad": r["unit"],
+             "nota": r["nota"], "x_original": r["x"], "y_original": r["y"], "datum": datum, "documento": doc_name,
+             "pagina": r["page"], "cita": rep["cita"], "liga": url} for r in dedupe(rows)]
+
+
+def collect(row, root, opener=None, progress=None, cancelled=None):
+    """Baja los informes de la carta y lee sus tablas. -> {rows, reports, counts, errors, scanned}. Nunca detiene la
+    carta: si el SGM no responde, lo dice en «errors»."""
+    out = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": []}
     try:
-        with io.open(os.path.join(folder, "georreferencia.json"), encoding="utf-8") as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return {}
-
-
-def write_layer(path, rows, row, datum, shift=None, target="ITRF2008", margin=0.03):
-    """Mediciones -> GeoPackage de puntos, reproyectadas igual que la carta (con su desplazamiento oficial si lo
-    trae). Descarta las que caen fuera de la hoja. -> (escritas, fuera, EPSG)"""
-    from osgeo import ogr, osr
-    from .pdfmap import DATUM_EPSG, utm_zone
-    x0, y0, x1, y1 = row["bbox"]
-    geographic, utm = DATUM_EPSG[datum]
-    zone = utm_zone((x0 + x1) / 2)
-    epsg_out = DATUM_EPSG[target][1](zone)
-
-    def sr(code):
-        s = osr.SpatialReference()
-        s.ImportFromEPSG(code)
-        s.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-        return s
-    src, dst = sr(utm(zone)), sr(epsg_out)
-    to_out = None if shift or datum == target else osr.CoordinateTransformation(src, dst)
-    to_geo = osr.CoordinateTransformation(dst, sr(DATUM_EPSG[target][0]))
-    good, away = [], 0
-    for r in rows:
-        if shift:
-            X, Y = r["x"] + shift[0], r["y"] + shift[1]
-        elif to_out:
-            X, Y = to_out.TransformPoint(r["x"], r["y"])[:2]
-        else:
-            X, Y = r["x"], r["y"]
-        lon, lat = to_geo.TransformPoint(X, Y)[:2]
-        if x0 - margin <= lon <= x1 + margin and y0 - margin <= lat <= y1 + margin:
-            good.append((X, Y, r))
-        else:
-            away += 1
-    if not good:
-        return 0, away, epsg_out
-    drv = ogr.GetDriverByName("GPKG")
-    if os.path.exists(path):
-        drv.DeleteDataSource(path)
-    ds = drv.CreateDataSource(path)
-    lyr = ds.CreateLayer(LAYER, dst, ogr.wkbPoint)
-    real = ("rumbo", "echado", "dir_echado", "x_original", "y_original")
-    for f in FIELDS:
-        lyr.CreateField(ogr.FieldDefn(f, ogr.OFTReal if f in real else ogr.OFTInteger if f == "pagina"
-                                      else ogr.OFTString))
-    lyr.StartTransaction()
-    for X, Y, r in good:
-        ft = ogr.Feature(lyr.GetLayerDefn())
-        g = ogr.Geometry(ogr.wkbPoint)
-        g.AddPoint_2D(X, Y)
-        ft.SetGeometry(g)
-        vals = {"estacion": r["id"], "tipo": r["kind"] or "sin especificar", "rumbo_txt": r["strike_txt"],
-                "echado_txt": r["dip_txt"], "rumbo": r["rumbo"], "echado": r["echado"],
-                "dir_echado": r["dir_echado"], "unidad": r["unit"], "nota": r["nota"], "x_original": r["x"],
-                "y_original": r["y"], "datum": datum, "documento": r["doc"], "pagina": r["page"],
-                "cita": r["cita"], "liga": r["liga"]}
-        for k, v in vals.items():
-            if v is not None:
-                ft.SetField(k, v)
-        lyr.CreateFeature(ft)
-    lyr.CommitTransaction()
-    ds = None
-    return len(good), away, epsg_out
+        out["reports"] = reports(row, opener=opener, cancelled=cancelled)
+        files, errs = download_reports(row, root, out["reports"], opener=opener, progress=progress,
+                                       cancelled=cancelled)
+    except (sgm.SgmError, OSError) as exc:
+        out["errors"].append(str(exc))
+        return out
+    out["errors"] += errs
+    for rep, path in files:
+        name = os.path.basename(path)
+        try:
+            found, info = read_pdf(path, cancelled=cancelled)
+        except sgm.Cancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001 - un PDF dañado no debe detener la carta
+            out["errors"].append("%s: %s" % (name, exc))
+            continue
+        url = next((u for n, u in rep["docs"] if re.sub(r"[^\w.\-]", "_", n) == name), rep["url"])
+        rows = rows_for_layer(found, rep, name, url, info["datum"])
+        out["rows"] += rows
+        out["counts"][name] = len(rows)
+        if info["scanned"] > 0.5 * max(info["pages"], 1):
+            out["scanned"].append(name)
+    return out
