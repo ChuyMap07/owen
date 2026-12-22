@@ -8,6 +8,7 @@ import secrets
 import unicodedata
 
 from .i18n import tr
+from .remote_flow import LIMIT, RESULT
 from .schema import Step
 from .text import normalize
 
@@ -68,11 +69,11 @@ class Action:
     layer: object
     stamp: tuple
     preview: str
+    pending: bool = False
 
     def valid(self, tools):
-        if self.layer is None:
-            return True
-        if tools.project.mapLayer(self.step.args["layer"]) is not self.layer or _binding(self.layer) != self.stamp:
+        if self.layer is not None and (tools.project.mapLayer(self.step.args["layer"]) is not self.layer
+                                       or _binding(self.layer) != self.stamp):
             return False
         if self.step.tool == "export_layer":
             path = self.step.args["path"]
@@ -80,21 +81,30 @@ class Action:
         return True
 
 
-def prepare(tools, step, folder):
+def prepare(tools, step, folder, linked=False):
     name = step.tool
     _check(name in READ | APPROVE)
     args = {k: v for k, v in tools.registry.get(name).validate(step.args).items() if v is not None}
     if name == "list_layers":
         return Action(Step(name, {}), None, (), tr("Listar capas"))
     _check(args.get("layer") and not args.get("expression") and not args.get("only_selected") and not args.get("values"))
-    layer = _resolve(tools, args.get("layer") or "")
-    stamp = _binding(layer)
-    args["layer"] = layer.id()
-    title = safe_text(layer.name(), 80)
-    _check(0 <= layer.featureCount() <= 250000)
+    if linked:
+        _check(name in ("inspect_layer", "count_features", "set_layer_color", "export_layer")
+               and not args.get("field"))
+        layer, stamp, title = None, (), tr("Resultado del buffer")
+    else:
+        layer = _resolve(tools, args["layer"])
+        stamp = _binding(layer)
+        args["layer"] = layer.id()
+        title = safe_text(layer.name(), 80)
+        _check(0 <= layer.featureCount() <= 250000)
     if args.get("field"):
         field = safe_text(args["field"], 80)
-        _check(field in layer.fields().names())
+        names = layer.fields().names()
+        if field not in names:
+            matches = [n for n in names if normalize(n) == normalize(field)]
+            _check(len(matches) == 1)
+            args["field"] = safe_text(matches[0], 80)
     if name == "count_features":
         _check(not args.get("field"))
     if name == "field_statistics":
@@ -123,16 +133,30 @@ def prepare(tools, step, folder):
         args.update(path=os.path.join(folder, file), format=fmt, add_to_project=False, overwrite=False)
         detail = tr("Exportar la capa completa a la carpeta autorizada · %s") % file
     else:
-        detail = tr("Consulta local")
-    return Action(Step(name, args), layer, stamp, detail+" · "+title)
+        detail = tr({"inspect_layer": "Inspeccionar capa", "count_features": "Contar entidades",
+                     "field_statistics": "Estadísticas", "find_features": "Buscar entidades"}[name])
+        if args.get("field"):
+            detail += " · "+args["field"]
+    return Action(Step(name, args), layer, stamp, detail+" · "+title, linked)
 
 
 class Proposal:
-    """Autoriza todo el lote antes del primer paso. Una escritura como máximo, siempre al final."""
-    def __init__(self, tools, steps, session):
-        _check(1 <= len(steps) <= 4 and all(s.tool in READ for s in steps[:-1]))
-        self.actions = [prepare(tools, s, session.folder) for s in steps]
-        self.code = secrets.token_hex(4) if steps[-1].tool in APPROVE else ""
+    """Los cambios encadenados requieren una secuencia explícita y aprobación del lote."""
+    def __init__(self, tools, steps, session, sequence=False):
+        _check(1 <= len(steps) <= (LIMIT if sequence else 4))
+        _check(sequence or all(s.tool in READ for s in steps[:-1]))
+        _check(all(s.tool != "export_layer" for s in steps[:-1]))
+        self.actions = []
+        buffer_seen = False
+        for step in steps:
+            linked = sequence and normalize(step.args.get("layer")) == RESULT
+            _check(not linked or buffer_seen)
+            if step.tool == "buffer_layer":
+                _check(not buffer_seen)
+                buffer_seen = True
+            self.actions.append(prepare(tools, step, session.folder, linked))
+        self.original_ids = set(tools.project.mapLayers()) if buffer_seen else set()
+        self.code = secrets.token_hex(4) if any(s.tool in APPROVE for s in steps) else ""
         self.button_id = secrets.token_hex(12) if self.code else ""
         self.until = session.clock()+120
         self.session = session
@@ -141,11 +165,35 @@ class Proposal:
         self.signals = []
         if self.code:
             for action in self.actions:
-                layer = action.layer
-                if layer is not None:
-                    for name in ("editingStarted", "dataChanged", "willBeDeleted"):
-                        getattr(layer, name).connect(self.invalidate)
-                        self.signals.append((layer, name))
+                if action.layer is not None:
+                    self.watch(action.layer)
+
+    def watch(self, layer):
+        if any(source is layer for source, _ in self.signals):
+            return
+        for name in ("editingStarted", "dataChanged", "willBeDeleted"):
+            getattr(layer, name).connect(self.invalidate)
+            self.signals.append((layer, name))
+
+    def bind_result(self, tools, ids, result):
+        """Sólo la salida recién registrada por este buffer, aunque haya nombres repetidos."""
+        pending = [a for a in self.actions if a.pending]
+        if not pending:
+            return True
+        try:
+            _check(len(ids) == 1 and ids[0] not in self.original_ids)
+            layer = tools.project.mapLayer(ids[0])
+            _check(layer is not None and result.get("layers") == [layer.name()])
+            stamp = _binding(layer)
+            _check(0 < layer.featureCount() <= 250000)
+            self.watch(layer)
+            for action in pending:
+                action.step.args["layer"] = layer.id()
+                action.layer, action.stamp, action.pending = layer, stamp, False
+            return True
+        except Exception:
+            self.invalidate()
+            return False
 
     def invalidate(self, *_):
         self.changed = True

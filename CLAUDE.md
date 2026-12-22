@@ -467,6 +467,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v13, botones de Telegram**. El transporte acusa recibo, la sesión comprueba el chat y la propuesta valida su identificador de un solo uso. Aceptar, modificar o cancelar invalidan los demás botones y el código de esa propuesta.
 
+- **v13, secuencias por Telegram**. El analizador local de órdenes compuestas valida cada cláusula antes de empezar. Sólo admite enlazar la salida nueva de un buffer por identificador. Sigue usando las herramientas habilitadas y el ejecutor del chat. El modelo no puede habilitar esta modalidad por su cuenta.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

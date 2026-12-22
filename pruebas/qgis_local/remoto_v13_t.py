@@ -1,5 +1,6 @@
 """Mensajes sintéticos, proveedor de reglas real y un proyecto local transitorio."""
 import os
+import sys
 import time
 from pathlib import Path
 from queue import Queue
@@ -18,6 +19,10 @@ from owen.ui.mobile_dialog import MobileDialog
 
 
 def test(tmp):
+    from qgis.analysis import QgsNativeAlgorithms
+    registry = QgsApplication.processingRegistry()
+    if not registry.providerById("native"):
+        assert registry.addProvider(QgsNativeAlgorithms())
     i18n._STATE["lang"] = "es"
     iface = MagicMock()
     iface.mainWindow.return_value = None
@@ -153,6 +158,33 @@ def test(tmp):
     saved, = Path(tmp).glob("owen_*.gpkg")
     assert QgsVectorLayer(str(saved), "guardada", "ogr").featureCount() == 2
     assert saved.name in sent[-1][1] and tmp not in sent[-1][1]
+    send("Muestra la capa Escuelas; elimina la capa Escuelas")
+    wait(lambda: not dock.busy)
+    assert "paso 2" in sent[-1][1] and not node.isVisible()
+    send("Inspecciona la capa Escuelas; calcula estadísticas del campo POBLACIÓN de Escuelas")
+    wait(lambda: not dock.busy)
+    assert "2/2" in sent[-1][1] and "media 60" in sent[-1][1], sent[-1]
+    propose("Crea un buffer de 0,5 km alrededor de Escuelas; pinta el resultado de rojo; "
+            "cuenta el resultado; exporta el resultado a GeoPackage")
+    assert len(project.mapLayers()) == 1 and sent[-1][1].count("Resultado del buffer") == 3
+    tap(keys[-1]["Aceptar"])
+    wait(lambda: not dock.busy)
+    assert "4/4" in sent[-1][1], (sent[-1], dock.agent.messages[-2:])
+    out = project.mapLayer(tools.result_order[-1])
+    assert out is not layer and out.renderer().symbol().color().red() > out.renderer().symbol().color().blue()
+    assert layer.renderer().symbol().color().blue() > layer.renderer().symbol().color().red()
+    new, = set(Path(tmp).glob("owen_*.gpkg")) - {saved}
+    check = QgsVectorLayer(str(new), "salida", "ogr")
+    assert check.featureCount() == 2 and check.geometryType() == out.geometryType() != layer.geometryType()
+    del check
+    send("Pinta el resultado de azul; lista las capas")
+    wait(lambda: not dock.busy)
+    assert sent[-1][1] == remote.DENIED
+    propose("Muestra la capa Escuelas; oculta la capa Escuelas")
+    tap(keys[-1]["Aceptar"])
+    dock._remote_turn.proposal.invalidate()
+    wait(lambda: not dock.busy)
+    assert "0/2" in sent[-1][1] and not node.isVisible()
     for step in [Step("run_pyqgis", {"code": "pass"}), Step("undo_last_change", {}),
                  Step("export_layer", {"layer": layer.id(), "overwrite": True}),
                  Step("export_layer", {"layer": layer.id(), "path": "destino.gpkg"}),
@@ -182,11 +214,14 @@ def test(tmp):
 with TemporaryDirectory() as folder:
     app = QgsApplication([], True, folder)
     app.initQgis()
+    sys.path.insert(0, os.environ.get("OWEN_PLUGINS", os.path.join(QgsApplication.pkgDataPath(), "python", "plugins")))
     try:
         with patch.object(settings, "data_dir", return_value=folder), patch.object(
                 settings, "mode", return_value=settings.MODE_RULES), patch.object(share, "flush_async"):
             test(folder)
     finally:
+        import gc
         QgsProject.instance().clear()
+        gc.collect()
         app.exitQgis()
 print("OK 1 BAD 0")

@@ -949,6 +949,8 @@ class ChatDock(QDockWidget):
         self.agent.start_turn(self._with_attachments(text))
         self._turn_steps = []
         self._turn_created = []
+        if remote and remote.start_flow(text):
+            return
         self._ask_model()
 
     # --------------------------------------------------------- ciclo modelo
@@ -1495,6 +1497,10 @@ class ChatDock(QDockWidget):
             if self._exec is not ex:
                 return
             warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:], expected)
+            if (self._remote_turn and not warn and step.tool == "buffer_layer"
+                    and not self._remote_turn.proposal.bind_result(self.tools, self.tools.result_order[before:], result)):
+                ex["stale"] = True
+                warn = tr("No pude identificar la capa nueva. Revisa el resultado en QGIS.")
             if warn and isinstance(result, dict):
                 ex["warning"] = warn
                 if not (result.get("message") or "").endswith(warn):

@@ -1,0 +1,9 @@
+{
+  "Resultado del buffer": "Résultat de la zone tampon",
+  "Estadísticas": "Statistiques",
+  "Buscar entidades": "Rechercher des entités",
+  "Divide tu petición en grupos de hasta seis pasos.": "Divisez la demande en groupes de six étapes maximum.",
+  "No reconocí el paso %d. Reformula la secuencia completa. No ejecuté ningún paso.": "Étape %d non reconnue. Reformulez la séquence complète. Aucune étape exécutée.",
+  "Pasos ejecutados · %d/%d": "Étapes exécutées · %d/%d",
+  "No pude identificar la capa nueva. Revisa el resultado en QGIS.": "Impossible d’identifier la nouvelle couche. Vérifiez le résultat dans QGIS."
+}

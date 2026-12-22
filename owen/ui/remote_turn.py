@@ -1,6 +1,6 @@
 """Un turno del chat iniciado desde Telegram. Sólo se usa en el hilo de QGIS."""
-from ..core import modes, remote
-from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, RETRY
+from ..core import modes, remote, remote_flow
+from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, RETRY, Decision
 from ..core.i18n import tr
 
 FAIL = "No pude completar la petición. Revisa el chat en QGIS."
@@ -66,7 +66,39 @@ class RemoteTurn:
         elif self.proposal and self.proposal.code and self.session.clock() >= self.proposal.until:
             self.finish(tr(remote.STALE))
 
-    def decision(self, decision):
+    def start_flow(self, text):
+        from qgis.PyQt.QtCore import QTimer
+        parts = remote_flow.parts(text)
+        if len(parts) < 2:
+            return False
+        self.dock._configure_turn()
+        self.dock._set_busy(True)
+        QTimer.singleShot(0, lambda: self.plan(text, parts))
+        return True
+
+    def plan(self, text, parts):
+        from ..core import plan_review
+        if not self.current():
+            self.cancel()
+            return
+        if len(parts) > remote_flow.LIMIT:
+            self.finish(tr("Divide tu petición en grupos de hasta seis pasos."))
+            return
+        steps = []
+        for number, part in enumerate(parts, 1):
+            try:
+                steps.append(remote_flow.parse(part))
+            except ValueError:
+                self.finish(tr("No reconocí el paso %d. Reformula la secuencia completa. No ejecuté ningún paso.") % number)
+                return
+        try:
+            steps, _ = plan_review.review(text, steps, self.dock.tools, self.dock._available)
+        except Exception:
+            self.finish(tr(remote.DENIED))
+            return
+        self.decision(Decision(CONFIRM, steps=steps), sequence=True)
+
+    def decision(self, decision, sequence=False):
         if not self.current():
             self.cancel()
             return
@@ -77,7 +109,7 @@ class RemoteTurn:
             self.dock._ask_model()
         elif decision.kind in (AUTO, CONFIRM):
             try:
-                self.proposal = remote.Proposal(self.dock.tools, decision.steps, self.session)
+                self.proposal = remote.Proposal(self.dock.tools, decision.steps, self.session, sequence)
             except Exception:  # También rechazar capas eliminadas o parámetros inesperados, sin exponer detalles.
                 self.finish(tr(remote.DENIED))
                 return
@@ -128,20 +160,23 @@ class RemoteTurn:
             action = self.proposal.actions[index]
             return (self.current() and not self.proposal.code and not self.proposal.changed
                     and self.session.clock() < self.deadline
-                    and action.step is step and action.valid(self.dock.tools))
+                    and not action.pending and action.step is step and action.valid(self.dock.tools))
         except Exception:
             return False
 
     def complete(self, ex, stopped):
+        done = sum(r["ok"] for r in ex["results"])
+        progress = (tr("Pasos ejecutados · %d/%d") % (done, len(ex["steps"]))+"\n"
+                    if len(ex["steps"]) > 1 else "")
         if stopped or self.cancelled:
-            self.finish(tr(STOP))
+            self.finish(progress+tr(STOP))
         elif ex.get("stale"):
-            self.finish(tr(remote.STALE))
+            self.finish(progress+tr(remote.STALE))
         elif ex.get("warning") or any(not r["ok"] for r in ex["results"]):
-            self.finish(tr(FAIL))
+            self.finish(progress+tr(FAIL))
         else:
             try:
                 text = "\n".join(remote.summary(r["tool"], r["result"]) for r in ex["results"])
             except Exception:
                 text = tr("Revisa los resultados en QGIS.")
-            self.finish(text[:3000])
+            self.finish(progress+text[:3000])

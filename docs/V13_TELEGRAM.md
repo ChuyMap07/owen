@@ -35,10 +35,19 @@ Lee la capa y los parámetros antes de pulsar **Aceptar**. **Modificar** descart
 ### Qué autoriza la sesión
 
 - **Consultas automáticas.** Inventario del proyecto, inspección, conteo sin filtro, búsqueda de texto en una capa concreta y estadísticas de un campo numérico. El teléfono recibe un resumen con datos previstos. Las filas y los detalles completos quedan en QGIS.
-- **Confirmación en el teléfono.** Visibilidad, color, buffer de hasta 100 km y exportación completa nueva en GeoPackage o GeoJSON. La carpeta se elige en el escritorio. La propuesta se invalida si se detectan cambios en la capa o caduca el código. Se admiten hasta cuatro pasos con un solo cambio al final.
+- **Confirmación en el teléfono.** Visibilidad, color, buffer de hasta 100 km y exportación completa nueva en GeoPackage o GeoJSON. La carpeta se elige en el escritorio. La propuesta se invalida si se detectan cambios en la capa o caduca el código. Los planes generados por el modelo admiten hasta cuatro pasos con un solo cambio al final.
 - **Revisión en el escritorio.** Los demás planes se rechazan completos. Esto incluye eliminación, sobrescritura, descargas, SQL, Python, ejecución arbitraria de algoritmos, expresiones y control de otros complementos. Para esas tareas inicia una solicitud en el escritorio o vuelve a vincular con la bandeja predeterminada.
 
 Salvo el inventario, usa capas vectoriales locales de hasta 250 000 entidades, sin filtros, edición, uniones ni campos calculados. Elige nombres únicos. Las respuestas libres son opcionales porque pueden incluir datos de la conversación o del proyecto. El filtrado de patrones sensibles no garantiza anonimato. Usa un proyecto y una conversación sin datos confidenciales. El control remoto dura una hora desde la autorización y requiere una nueva vinculación para continuar.
+
+### Pedir varios pasos en un mensaje
+
+Escribe hasta seis instrucciones en español separadas por punto y coma. Owen reconoce las secuencias en QGIS y comprueba todos los pasos antes de iniciar el primero. Prueba estas órdenes en un proyecto de ejemplo.
+
+- «Inspecciona la capa Escuelas; calcula estadísticas del campo POBLACIÓN de Escuelas». Si el nombre de campo sólo difiere en tildes, espacios repetidos o mayúsculas, Owen usa la coincidencia única.
+- «Crea un buffer de 0,5 km alrededor de Escuelas; pinta el resultado de rojo; cuenta el resultado; exporta el resultado a GeoPackage». Elige la carpeta al vincular. Revisa el plan completo y pulsa **Aceptar**.
+
+Sólo se admite un buffer y una exportación, que debe ir al final. «El resultado» identifica exclusivamente la capa nueva de ese buffer. Puedes consultarla, pintarla o exportarla. Si algún paso es desconocido, reformula el mensaje completo. Si la ejecución se interrumpe, los pasos terminados se conservan. Consulta `/estado` durante la ejecución y revisa el recuento final antes de volver a pedir cambios.
 
 ### Recibir el mapa en el teléfono
 

@@ -284,6 +284,9 @@ class MobileDialog(QDialog):
                         self.reply(tr(FAIL))
         elif event == "status":
             state = tr("Ocupado") if self.dock.busy else tr("Disponible")
+            if self.turn() and self.dock._exec is not None:
+                ex = self.dock._exec
+                state += " · "+tr("Pasos ejecutados · %d/%d") % (len(ex["results"]), len(ex["steps"]))
             self.reply(tr("Owen · %s. Órdenes pendientes · %d") % (state, len(s.orders)))
         elif event == "capas":
             self.reply(tr("Capas del proyecto · %d") % len(self.dock.tools.project.mapLayers()))

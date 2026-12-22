@@ -1,0 +1,9 @@
+{
+  "Resultado del buffer": "Resultado do buffer",
+  "Estadísticas": "Estatísticas",
+  "Buscar entidades": "Buscar feições",
+  "Divide tu petición en grupos de hasta seis pasos.": "Divida a solicitação em grupos de até seis etapas.",
+  "No reconocí el paso %d. Reformula la secuencia completa. No ejecuté ningún paso.": "Não reconheci a etapa %d. Reformule a sequência completa. Nenhuma etapa foi executada.",
+  "Pasos ejecutados · %d/%d": "Etapas executadas · %d/%d",
+  "No pude identificar la capa nueva. Revisa el resultado en QGIS.": "Não identifiquei a nova camada. Confira o resultado no QGIS."
+}
