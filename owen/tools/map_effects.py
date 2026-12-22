@@ -110,7 +110,8 @@ def recolor(renderer, st, key, geometry, k, count):
         ranges = renderer.ranges()
         n = len(ranges)
         crosses = n > 2 and ranges[0].lowerValue() < 0 < ranges[-1].upperValue()
-        colors = pastel.interpolate(st["ramp"], n) if "ramp" in st else pastel.ramp("pastel", n, diverging=crosses)
+        colors = pastel.interpolate(st["diverging"], n) if crosses and "diverging" in st else \
+            pastel.interpolate(st["ramp"], n) if "ramp" in st else pastel.ramp("pastel", n, diverging=crosses)
         for i, rng in enumerate(ranges):
             renderer.updateRangeSymbol(i, _tint(rng.symbol(), colors[i], st, geometry, k, count))
         return n > 0
@@ -118,8 +119,10 @@ def recolor(renderer, st, key, geometry, k, count):
         cats = renderer.categories()
         if renderer.classAttribute() == "bivariado":
             colors = [pastel.BIVARIATE.get(_biv_key(c.value())) for c in cats]
-        elif len(cats) > 14:
+        elif len(cats) > (40 if "wada" in st else 14):
             return False
+        elif "wada" in st:
+            colors = S.palette_categories(st, len(cats))
         else:
             colors = pastel.categories(len(cats))
             if key == "brillo":
@@ -170,7 +173,7 @@ def coast(layer, st, k, bounds):
             line = _mix(water, ink, 0.45 + 0.13 * i)
             passes += [(line, 2 * d * k + 0.14 * k, 255), (water, 2 * d * k - 0.08 * k, 255)]
     elif kind == "suave":
-        deep = _mix(st["water"], st.get("line", "#4C95BD"), 0.34)
+        deep = _mix(st["water"], st.get("coast_line") or st.get("line", "#4C95BD"), 0.34)
         passes = [(deep, w * k, 24) for w in (6.2, 4.6, 3.2, 2.0, 1.0)]
     for color, width, alpha in passes:
         part = QgsFillSymbol.createSimple({"style": "no", "outline_color": _rgba(color, alpha),

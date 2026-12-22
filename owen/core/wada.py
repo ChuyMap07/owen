@@ -24,26 +24,26 @@ _PALETTES = None
 
 # familias de color: clave → palabras que la nombran (es, en, pt, fr; ya sin acentos)
 FAMILIES = {
-    "rojo": ["rojo", "roja", "rojos", "rojas", "red", "reds", "vermelho", "vermelhos", "rouge", "rouges", "carmin",
+    "rojo": ["rojo", "roja", "rojos", "rojas", "red", "reds", "vermelho", "vermelhos", "rouge", "rouges", "vermelha", "vermelhas", "carmin",
              "escarlata", "bermellon", "vino", "granate"],
     "rosa": ["rosa", "rosas", "rosado", "rosados", "pink", "pinks", "rose", "roses", "salmon", "fucsia"],
     "naranja": ["naranja", "naranjas", "anaranjado", "orange", "oranges", "laranja", "laranjas"],
-    "amarillo": ["amarillo", "amarillos", "amarilla", "yellow", "yellows", "amarelo", "amarelos", "jaune", "jaunes",
+    "amarillo": ["amarillo", "amarillos", "amarilla", "yellow", "yellows", "amarelo", "amarelos", "jaune", "jaunes", "amarela", "amarelas", "amarillas",
                  "limon"],
     "ocre": ["ocre", "ocres", "ochre", "ocher", "mostaza", "dorado", "dorados", "gold", "golden", "arena", "sand",
              "sable"],
     "cafe": ["cafe", "cafes", "marron", "marrones", "brown", "browns", "marrom", "marrons", "brun", "bruns",
              "terracota", "sepia", "chocolate", "castano"],
     "oliva": ["oliva", "olivo", "olive", "olivas", "caqui", "khaki", "kaki"],
-    "verde": ["verde", "verdes", "green", "greens", "vert", "verts"],
+    "verde": ["verde", "verdes", "green", "greens", "vert", "verts", "verte", "vertes"],
     "turquesa": ["turquesa", "turquesas", "turquoise", "aqua", "cian", "cyan", "teal", "aguamarina"],
-    "azul": ["azul", "azules", "blue", "blues", "bleu", "bleus", "marino", "navy", "celeste", "celestes", "indigo",
+    "azul": ["azul", "azules", "blue", "blues", "bleu", "bleus", "bleue", "bleues", "marino", "navy", "celeste", "celestes", "indigo",
              "azuis"],
-    "morado": ["morado", "morados", "purpura", "violeta", "violetas", "lila", "lilas", "purple", "purples", "violet",
+    "morado": ["morado", "morados", "morada", "moradas", "violette", "violettes", "roxa", "roxas", "purpura", "violeta", "violetas", "lila", "lilas", "purple", "purples", "violet",
                "violets", "roxo", "roxos", "mauve", "malva"],
     "gris": ["gris", "grises", "gray", "grey", "grays", "greys", "cinza", "cinzas", "plata", "silver"],
-    "negro": ["negro", "negros", "black", "preto", "pretos", "noir", "noirs"],
-    "blanco": ["blanco", "blancos", "crema", "cremas", "white", "branco", "brancos", "blanc", "blancs", "beige",
+    "negro": ["negro", "negros", "negra", "negras", "noire", "noires", "preta", "pretas", "black", "preto", "pretos", "noir", "noirs"],
+    "blanco": ["blanco", "blancos", "blanca", "blancas", "blanche", "blanches", "branca", "brancas", "crema", "cremas", "white", "branco", "brancos", "blanc", "blancs", "beige",
                "marfil", "ivory", "hueso", "cream"],
 }
 # carácter de la paleta
@@ -354,3 +354,35 @@ def ramp(hexes, count):
         p, q = labs[k], labs[k + 1]
         out.append(lab_to_hex(tuple(p[j] + (q[j] - p[j]) * u for j in range(3))))
     return out
+
+
+def spread(hexes, count):
+    """Como `ramp`, pero siempre con buen contraste entre la primera clase y la última: si los colores de la combinación
+    son casi igual de claros, se aclara un extremo y se oscurece el otro sin cambiarles el tono."""
+    labs = sorted((hex_to_lab(h) for h in hexes), key=lambda v: -v[0])
+    top, low = labs[0][0], labs[-1][0]
+    if top < 86:
+        labs[0] = (min(93.0, max(top + 12, 86.0)),) + tuple(v * 0.6 for v in labs[0][1:])
+        if len(labs) > 1 and top - low < 30:
+            labs.insert(1, (top,) + hex_to_lab(max(hexes, key=lambda h: hex_to_lab(h)[0]))[1:])
+    if labs[0][0] - low < 45:
+        labs[-1] = (max(22.0, labs[0][0] - 48),) + labs[-1][1:]
+    return ramp([lab_to_hex(v) for v in labs], count)
+
+
+def diverging(hexes, middle="#F7F3E8"):
+    """Dos colores de la combinación (los de tono más distinto) a los lados de un tono neutro: lo que baja y lo que sube."""
+    best, pair = -1.0, (hexes[0], hexes[-1])
+    for i, p in enumerate(hexes):
+        for q in hexes[i + 1:]:
+            a, b = hex_to_lab(p), hex_to_lab(q)
+            d = math.hypot(a[1] - b[1], a[2] - b[2])
+            if d > best:
+                best, pair = d, (p, q)
+    ends = []
+    for h in pair:
+        L, a, b = hex_to_lab(h)
+        ends.append(lab_to_hex((min(max(L, 38.0), 60.0), a, b)))
+    m = hex_to_lab(middle)
+    halves = [lab_to_hex(tuple((x + y) / 2 for x, y in zip(hex_to_lab(h), m))) for h in ends]
+    return (ends[0], halves[0], middle, halves[1], ends[1])

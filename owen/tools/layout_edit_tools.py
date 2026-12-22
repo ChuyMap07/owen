@@ -658,19 +658,22 @@ def register(qtools):
     @reg.tool("edit_layout_page",
               "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), "
               "orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, "
-              "recorte, suizo, academico) o focus para resaltar un lugar y apagar lo demás.",
+              "recorte, suizo, academico), palette (colores de Sanzo Wada) o focus para resaltar un lugar y apagar lo demás.",
               [lay_param, Param("background", "string", "color de la hoja", required=False),
                Param("orientation", "string", "vertical | horizontal", required=False),
                Param("size", "string", "hoja o formato de pantalla", required=False),
                Param("style", "string", "estilo del mapa", required=False),
                Param("focus", "string", "lugar que se resalta; 'no' para quitarlo", required=False),
+               Param("palette", "string", "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»); 'no' para "
+                                          "quitarlos", required=False),
                Param("ranking", "boolean", "lista de los valores más altos", required=False),
                Param("inset", "boolean", "mapa de ubicación", required=False),
                Param("add_page", "boolean", "agregar una página en blanco", required=False)],
               risk=RISK_EDIT, aliases={"color": "background", "fondo": "background", "estilo": "style",
-                                       "orientacion": "orientation", "highlight": "focus"})
-    def edit_layout_page(layout=None, background=None, orientation=None, size=None, style=None, focus=None, ranking=None,
-                         inset=None, add_page=None):
+                                       "orientacion": "orientation", "highlight": "focus", "paleta": "palette",
+                                       "combinacion": "palette", "colores": "palette"})
+    def edit_layout_page(layout=None, background=None, orientation=None, size=None, style=None, focus=None, palette=None,
+                         ranking=None, inset=None, add_page=None):
         lay = resolve_layout(layout)
         pages = lay.pageCollection()
         messages = []
@@ -680,7 +683,7 @@ def register(qtools):
             messages.append("La hoja ya está en %s." % orient)
             orient = None
         made = lay.customProperty(DESIGN)
-        if style or focus or ranking is not None or inset is not None or (made and (orient or size)):
+        if style or focus or palette or ranking is not None or inset is not None or (made and (orient or size)):
             opts = {}
             if made:
                 try:
@@ -688,11 +691,12 @@ def register(qtools):
                 except ValueError:
                     opts = {}
             for key, value in (("style", style), ("orientation", orient), ("size", size), ("focus", focus),
-                               ("ranking", ranking), ("inset", inset)):
+                               ("palette", palette), ("ranking", ranking), ("inset", inset)):
                 if value is not None:
                     opts[key] = value
-            if normalize(str(opts.get("focus") or "")) in ("no", "ninguno", "nada"):
-                opts.pop("focus")
+            for key in ("focus", "palette"):
+                if normalize(str(opts.get(key) or "")) in ("no", "ninguno", "ninguna", "nada"):
+                    opts.pop(key)
             if size and not orient:
                 opts.pop("orientation", None)
             out = reg.execute("design_map", dict(opts, layout=lay.name(), replace=bool(made)))
