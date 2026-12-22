@@ -53,6 +53,17 @@ def _symbol_of(ref):
     return (ref or {}).get("symbol") if isinstance((ref or {}).get("symbol"), dict) else (ref or {})
 
 
+
+def _build(cls, parts):
+    """Símbolo con esas capas. cls(parts) no siempre pasa las capas a C++ en QGIS 3.28: Python las borraba y QGIS se
+    cerraba al copiar el símbolo; appendSymbolLayer sí las entrega."""
+    out = cls.createSimple({})
+    while out.symbolLayerCount():
+        out.deleteSymbolLayer(0)
+    for part in parts:
+        out.appendSymbolLayer(part)
+    return out
+
 class Converter:
     def __init__(self):
         self.notes = []
@@ -77,7 +88,8 @@ class Converter:
                 parts = [QgsSimpleFillSymbolLayer(QColor(0, 0, 0, 0), NO_BRUSH, QColor(0, 0, 0, 0), NO_PEN)]
             else:
                 return cls.createSimple({})
-        out = cls(parts)
+        # cls(parts) no siempre pasa las capas a C++ en QGIS 3.28: Python las borraba y QGIS se cerraba al copiar el símbolo
+        out = _build(cls, parts)
         if cls is QgsMarkerSymbol and _num(s, "angle"):
             out.setAngle(-_num(s, "angle"))
         return out
@@ -140,7 +152,7 @@ class Converter:
                     out.setPlacements(getattr(Qgis.MarkerLinePlacement, spot))
                 except (AttributeError, TypeError):
                     out.setPlacement(getattr(P or QgsMarkerLineSymbolLayer, spot))
-            out.setSubSymbol(QgsMarkerSymbol([sub]))
+            out.setSubSymbol(_build(QgsMarkerSymbol, [sub]))
             return out
         if "Fill" in kind:
             return None
@@ -200,7 +212,7 @@ class Converter:
                     self.note("relleno de puntos al azar (quedó en rejilla)")
             else:
                 out = QgsCentroidFillSymbolLayer()
-            out.setSubSymbol(QgsMarkerSymbol([sub]))
+            out.setSubSymbol(_build(QgsMarkerSymbol, [sub]))
             return out
         self.note("relleno %s" % kind.replace("CIM", ""))
         return None
