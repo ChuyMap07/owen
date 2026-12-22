@@ -67,6 +67,7 @@ class Session:
         self.shared = False
         self.remote_until = 0
         self.share_answers = False
+        self.share_map = False
         self.folder = None
 
     def expire(self):
@@ -83,11 +84,12 @@ class Session:
         self.shared = False
         self.remote_until = 0
         self.share_answers = False
+        self.share_map = False
         self.folder = None
         self.orders.clear()
         self.closed = True
 
-    def approve(self, share_counts=False, *, remote=False, share_answers=False, folder=None):
+    def approve(self, share_counts=False, *, remote=False, share_answers=False, share_map=False, folder=None):
         self.expire()
         if self.closed or not self.candidate:
             return False
@@ -96,6 +98,7 @@ class Session:
             self.remote_until = self.clock()+REMOTE_SECONDS
             self.shared = True
             self.share_answers = bool(share_answers)
+            self.share_map = bool(share_map)
             self.folder = folder
         self.owner, self.candidate = self.candidate, None
         self.code = ""
@@ -145,6 +148,8 @@ class Session:
             return "stop"
         if self.remote_until and command.startswith("/aprobar "):
             return "approve"
+        if not self.whatsapp and command == "/mapa":
+            return "map" if self.remote_until and self.share_map else "no_map"
         if self.whatsapp:
             if command.startswith("/punto "):
                 try:

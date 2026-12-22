@@ -463,6 +463,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **v13, enlace desde QField**. `integraciones/qfield/Owen.qml` abre un borrador local en Telegram. Se usa sólo el nombre público del bot, sin tokens ni envío automático. Las posiciones se leen al pulsar. Prueba opcional con Qt 6 en `pruebas/qfield_v13.py`.
 
+- **v13, imagen por Telegram**. `ui/mobile_preview.py` dibuja únicamente un mapa de capas locales tras activar el permiso independiente de imagen. La orden `/mapa` no captura pantallas ni lee archivos para enviarlos. El JPEG viaja en memoria por `core/telegram_bot.py`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 1. Sube versión y changelog en `owen/metadata.txt` (sólo Chuy o su sesión; los colaboradores no).

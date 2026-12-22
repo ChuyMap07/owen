@@ -70,6 +70,7 @@ def test(tmp):
     send("/vincular "+s.code)
     assert not dlg.remote.isChecked() and not s.remote_until
     dlg.remote.setChecked(True)
+    assert not dlg.maps.isChecked()
     with patch("qgis.PyQt.QtWidgets.QFileDialog.getExistingDirectory", return_value=tmp):
         dlg.choose.click()
     assert dlg.folder == os.path.realpath(tmp)
@@ -79,6 +80,8 @@ def test(tmp):
     dlg.approve.click()
     assert s.remote_until and not s.share_answers
     dlg.background.click()
+    send("/mapa")
+    assert "desactivado" in sent[-1][1] and not dlg.preview.job
     send("/utm 0 -99")
     assert "500000.00" in sent[-1][1]
     send("Lista las capas")

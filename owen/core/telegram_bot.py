@@ -3,6 +3,7 @@ import http.client
 import json
 import queue
 import re
+import secrets
 import threading
 
 
@@ -14,13 +15,29 @@ def valid_token(token):
     return bool(re.fullmatch(r"[0-9]{5,20}:[A-Za-z0-9_-]{25,100}", token))
 
 
+def _photo(body):
+    """Genera multipart exclusivamente con una imagen JPEG en memoria. No acepta rutas ni URL."""
+    uid, data = body.get("chat_id"), body.get("photo")
+    if (type(uid) is not int or uid <= 0 or not isinstance(data, bytes) or len(data) > 2000000
+            or not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9")):
+        raise BotError("invalid")
+    boundary = "owen"+secrets.token_hex(16)
+    sep = ("--"+boundary).encode()
+    parts = [sep, b'Content-Disposition: form-data; name="chat_id"', b"", str(uid).encode(),
+             sep, b'Content-Disposition: form-data; name="protect_content"', b"", b"true",
+             sep, b'Content-Disposition: form-data; name="photo"; filename="mapa.jpg"',
+             b"Content-Type: image/jpeg", b"", data, sep+b"--", b""]
+    return b"\r\n".join(parts), "multipart/form-data; boundary="+boundary
+
+
 def call(token, method, body):
-    if not valid_token(token) or method not in ("getMe", "getWebhookInfo", "getUpdates", "sendMessage"):
+    if not valid_token(token) or method not in ("getMe", "getWebhookInfo", "getUpdates", "sendMessage", "sendPhoto"):
         raise BotError("invalid")
     connection = http.client.HTTPSConnection("api.telegram.org", timeout=18)
     try:
-        connection.request("POST", "/bot"+token+"/"+method, json.dumps(body).encode(),
-                           {"Content-Type": "application/json", "User-Agent": "Owen-QGIS"})
+        payload, kind = _photo(body) if method == "sendPhoto" else (json.dumps(body).encode(), "application/json")
+        connection.request("POST", "/bot"+token+"/"+method, payload,
+                           {"Content-Type": kind, "User-Agent": "Owen-QGIS"})
         reply = connection.getresponse()
         if reply.status in (401, 404):
             raise BotError("invalid")
@@ -68,6 +85,15 @@ class Poller:
                 pass
         return False
 
+    def send_map(self, uid, jpeg):
+        if not self.stop.is_set() and type(uid) is int and uid > 0:
+            try:
+                self.replies.put_nowait({"chat_id": uid, "photo": jpeg})
+                return True
+            except queue.Full:
+                pass
+        return False
+
     def _run(self, token, request):
         try:
             if self.stop.is_set():
@@ -89,7 +115,8 @@ class Poller:
                         body = self.replies.get_nowait()
                         if self.stop.wait(0.05):
                             return
-                        request(token, "sendMessage", body)
+                        request(token, "sendPhoto" if "photo" in body else "sendMessage", body)
+                        del body
                         if self.stop.wait(1.05):
                             return
                     if self.stop.is_set():

@@ -13,6 +13,7 @@ Este complemento de proyecto prepara un mensaje en QField y abre un borrador en 
 
 - Pulsa **Owen** en la barra de complementos. Escribe el nombre público de tu bot. Nunca introduzcas tokens ni claves en QField.
 - Elige **Capas** para preparar «Lista las capas» o escribe una petición en una sola línea. **Mi UTM** usa una lectura de posición para preparar `/utm`. Pulsa **Punto A**, desplázate con el cuadro abierto y pulsa **Punto B** para preparar `/distancia` en grados WGS84. Comprueba el estado y la precisión de la posición antes de utilizarla.
+- **Mapa** prepara `/mapa` para solicitar la vista de QGIS por Telegram. Necesitas habilitar el permiso de imagen y tener únicamente capas locales compatibles visibles en el equipo de QGIS.
 - Pulsa **Abrir borrador en Telegram**. Comprueba que es tu bot y que el texto corresponde a la petición. Si el cliente no rellena el borrador, vuelve a QField y copia el texto al chat privado. Las aprobaciones y los códigos de vinculación se escriben en Telegram.
 - Al cerrar el cuadro se borra el texto y el primer punto. El nombre del bot permanece en memoria mientras se mantiene cargado el complemento.
 

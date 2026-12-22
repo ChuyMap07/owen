@@ -22,6 +22,10 @@ s = mobile.Session(lambda: now[0])
 assert message(s, "/vincular "+s.code) == "pair"
 assert s.approve(remote=True) and s.remote_until == now[0]+3600 and not s.share_answers
 assert not message(s, "/aprobar 123", who=16)
+assert message(s, "/mapa") == "no_map"
+s.share_map = True
+assert not message(s, "/mapa", who=16)
+assert message(s, "/mapa") == "map"
 assert message(s, "/aprobar 123") == "approve"
 assert message(s, "Lista las capas") == "queued"
 assert message(s, "/cancelar") == "clear" and not s.orders
@@ -46,4 +50,5 @@ assert "privado" not in remote.summary("find_features", {"matches": [{"value": "
 assert "privado" not in remote.summary("list_layers", {"layers": [{"name": "/home/privado"}]})
 now[0] += 3600
 assert message(s, "hola") is None and s.closed and not plan.valid(dummy)
+assert not s.share_map
 print("OK 1 BAD 0")

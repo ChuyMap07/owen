@@ -138,13 +138,21 @@ Item {
                     onTextChanged: plugin.error = ""
                     validator: RegularExpressionValidator { regularExpression: /@?[a-zA-Z0-9_]{0,32}/ }
                 }
-                RowLayout {
+                GridLayout {
+                    columns: width < 330 ? 2 : 4
                     Layout.fillWidth: true
                     Button {
                         text: qsTr("Capas")
                         Layout.fillWidth: true
                         Layout.minimumHeight: 44
                         onClicked: message.text = qsTr("Lista las capas")
+                    }
+                    Button {
+                        text: qsTr("Mapa")
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 48
+                        Layout.minimumHeight: 44
+                        onClicked: message.text = "/mapa"
                     }
                     Button {
                         text: qsTr("Mi UTM")

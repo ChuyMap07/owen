@@ -23,6 +23,7 @@ Los mensajes de texto entran en la conversación actual de Owen, con su contexto
 | Oculta la capa Escuelas | Recibes una propuesta. Escribe `/aprobar` seguido del código de ese mensaje. Sólo vale una vez durante dos minutos. |
 | Crea un buffer de 500 metros alrededor de Escuelas | Owen pide confirmación antes de crear la capa de resultado. |
 | Exporta la capa Escuelas a GeoPackage | Con carpeta autorizada y tras confirmar, guarda un archivo nuevo en el equipo de QGIS. Al teléfono llega sólo el nombre. |
+| `/mapa` | Si activaste el permiso de imagen, recibes una vista del mapa con las capas locales visibles. |
 | `/cancelar` | Vacía la bandeja, invalida la propuesta o solicita detener el trabajo remoto. Conserva los pasos ya completados. |
 
 Usa los nombres de tu proyecto. Con el ejemplo de sitios puedes pedir «Estadísticas del campo poblacion de Alternativas». Si el chat está ocupado o tiene un borrador, la orden espera en la bandeja para revisión local. No se ejecuta al quedar libre. Revisa el estado con `/estado`. Mantén QGIS abierto. Si necesitas terminar antes, envía `/desconectar`.
@@ -34,6 +35,14 @@ Usa los nombres de tu proyecto. Con el ejemplo de sitios puedes pedir «Estadís
 - **Revisión en el escritorio.** Los demás planes se rechazan completos. Esto incluye eliminación, sobrescritura, descargas, SQL, Python, ejecución arbitraria de algoritmos, expresiones y control de otros complementos. Para esas tareas inicia una solicitud en el escritorio o vuelve a vincular con la bandeja predeterminada.
 
 Salvo el inventario, usa capas vectoriales locales de hasta 250 000 entidades, sin filtros, edición, uniones ni campos calculados. Elige nombres únicos. Las respuestas libres son opcionales porque pueden incluir datos de la conversación o del proyecto. El filtrado de patrones sensibles no garantiza anonimato. Usa un proyecto y una conversación sin datos confidenciales. El control remoto dura una hora desde la autorización y requiere una nueva vinculación para continuar.
+
+### Recibir el mapa en el teléfono
+
+Al vincular Telegram, activa **Control remoto** y luego **Permitir /mapa**. Este permiso es independiente del de texto y está desactivado por defecto. Envía `/mapa` después de que Owen termine una operación. La orden genera una imagen nueva en QGIS y la envía al mismo chat. Revisa previamente las capas y etiquetas. La imagen puede revelar ubicaciones y atributos visibles. No lo habilites si el proyecto tiene información sensible.
+
+La vista se dibuja en segundo plano con la extensión del mapa principal y las capas visibles. La imagen JPEG se genera en memoria, con un máximo de 1200 píxeles por lado y 2 MB. Quedan fuera las ventanas del escritorio, los cuadros de diálogo y los paneles. Los elementos de interfaz superpuestos al lienzo pueden no aparecer. Telegram recibe la imagen mediante [sendPhoto](https://core.telegram.org/bots/api#sendphoto).
+
+Se admiten de una a cuarenta capas locales compatibles. Si hay un mapa base web, ocúltalo antes de solicitar la vista. El permiso cubre peticiones de ese chat durante la sesión. Se permite una solicitud cada diez segundos. El dibujo caduca a los veinte segundos. `/cancelar` descarta un dibujo pendiente y `/desconectar` cierra la sesión. Una imagen ya enviada al servicio no se puede retirar mediante esas órdenes.
 
 ## Bandeja predeterminada
 

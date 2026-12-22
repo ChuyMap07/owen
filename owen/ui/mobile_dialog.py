@@ -92,6 +92,8 @@ class MobileDialog(QDialog):
         v.addWidget(self.counts)
         self.folder = None
         if not self.wa:
+            from .mobile_preview import MapPreview
+            self.preview = MapPreview(self)
             self.remote = QCheckBox(tr("Control remoto durante una hora · enviar mensajes al chat de Owen"))
             self.remote.toggled.connect(self.refresh)
             v.addWidget(self.remote)
@@ -102,6 +104,8 @@ class MobileDialog(QDialog):
                                     "Confirma los cambios en el teléfono. Usa un proyecto sin datos sensibles."))
             self.answers = QCheckBox(tr("También enviar respuestas libres del modelo, que pueden incluir datos del proyecto"))
             options.addWidget(self.answers)
+            self.maps = QCheckBox(tr("Permitir /mapa · enviar la vista con capas y etiquetas visibles a Telegram"))
+            options.addWidget(self.maps)
             self.choose = QPushButton()
             self.choose.clicked.connect(self.choose_folder)
             options.addWidget(self.choose)
@@ -191,6 +195,9 @@ class MobileDialog(QDialog):
 
     def disconnect_bot(self, *_):
         self.timer.stop()
+        if not self.wa:
+            self.preview.cancel()
+            self.maps.setChecked(False)
         turn = self.turn()
         if self.poller:
             self.poller.stop.set()
@@ -222,14 +229,14 @@ class MobileDialog(QDialog):
 
     def pair(self):
         direct = not self.wa and self.remote.isChecked()
-        if self.session and self.session.approve(self.counts.isChecked(), remote=direct,
+        if self.session and self.session.approve(self.counts.isChecked(), remote=direct, share_map=direct and self.maps.isChecked(),
                                                  share_answers=direct and self.answers.isChecked(), folder=self.folder):
             self.reply(tr("Owen vinculado.")+" "+self.guide())
             self.refresh()
 
     def guide(self):
         if self.session and self.session.remote_until:
-            return tr(REMOTE_HELP)
+            return tr(REMOTE_HELP)+(" "+tr("Usa /mapa para recibir una imagen.") if self.session.share_map else "")
         return tr(WA_HELP)+" "+tr(WA_LOCATION) if self.wa else tr(HELP)
 
     def handle(self, update):
@@ -240,7 +247,13 @@ class MobileDialog(QDialog):
             return
         if not event:
             return
-        if event == "approve":
+        if event == "clear" and not self.wa:
+            self.preview.cancel()
+        if event == "map":
+            self.preview.request()
+        elif event == "no_map":
+            self.reply(tr("Compartir el mapa está desactivado en QGIS."))
+        elif event == "approve":
             from .remote_turn import BAD_CODE
             turn = self.turn()
             if turn:
@@ -336,7 +349,7 @@ class MobileDialog(QDialog):
                                 tr("Permitir exportaciones en una carpeta…"))
             self.choose.setToolTip(self.folder or "")
             self.notice.setVisible(not direct or paired)
-            self.notice.setText(tr(REMOTE_HELP) if direct else tr(
+            self.notice.setText(self.guide() if direct else tr(
                 "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
                 "a tu chat vinculado. Las órdenes libres requieren revisión aquí."))
         self.end.setVisible(bool(s))

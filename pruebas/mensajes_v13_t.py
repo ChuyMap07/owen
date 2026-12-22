@@ -65,6 +65,21 @@ with patch.object(bot.http.client, "HTTPSConnection") as constructor:
     except bot.BotError:
         pass
     assert req.request.call_count == 2 and constructor.call_args[0][0] == "api.telegram.org"
+    req.getresponse.return_value.status = 200
+    req.getresponse.return_value.read.return_value = b'{"ok":true,"result":{}}'
+    raw = b"\xff\xd8prueba\xff\xd9"
+    assert bot.call(fake, "sendPhoto", {"chat_id": 10, "photo": raw}) == {}
+    verb, path, payload, headers = req.request.call_args[0]
+    assert verb == "POST" and path.endswith("/sendPhoto") and raw in payload
+    assert headers["Content-Type"].startswith("multipart/form-data; boundary=")
+    assert b'name="protect_content"\r\n\r\ntrue' in payload and b'name="chat_id"\r\n\r\n10' in payload
+    for invalid in ("mapa.jpg", "https://example.org/mapa.jpg", b"x", b"\xff\xd8"+b"x"*2000000+b"\xff\xd9"):
+        try:
+            bot.call(fake, "sendPhoto", {"chat_id": 10, "photo": invalid})
+            raise AssertionError
+        except bot.BotError:
+            pass
+    assert req.request.call_count == 3
 
 
 def conflict(token, method, body):
