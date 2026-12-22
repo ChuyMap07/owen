@@ -13,9 +13,13 @@ _WHOLE_LAYER = re.compile(r"\b(?:capa|capas|todo|toda|todos|todas|completa|compl
 _UNDO = re.compile(r"\b(?:deshaz|deshacer|deshazlo|revierte|revertir|regresa|vuelve atras|como estaba|undo|revert|"
                    r"desfaz|desfazer|desfaca|annule|annuler|defais|retour arriere)\b")
 _ACTIVE_REFS = ("activa", "capa activa", "la capa activa", "mi capa", "esta capa", "la capa", "capa actual",
-                "la capa seleccionada", "capa de este lienzo", "la capa de este lienzo", "este lienzo")
+                "la capa seleccionada", "capa de este lienzo", "la capa de este lienzo", "este lienzo",
+                "todas", "todos", "todas las capas", "todos los poligonos", "all")
 _LAYER_LINE = re.compile(r"^- (?P<name>.+?) \[id=(?P<id>[^\]]+)\]", re.M)
 _LAYER_KEYS = ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "extent_layer")
+# pasos que traen capas nuevas: lo que un paso posterior nombra puede no existir todavía al revisar el plan
+_BRINGS = re.compile(r"^(?:download_(?!ai_model)|load_|import_(?!to_)|add_(?:layer_from_file|csv_layer|points_from_table|world_map)$|"
+                     r"open_(?:cad|arcgis)$|search_zone$|run_recipe$|make_population_map$|create_(?:query|virtual)_layer$)")
 # palabra en la petición -> fragmento esperado en el id del algoritmo
 _ALGO_HINTS = [(r"centroide", "centroid"), (r"buffer|bufer|influencia", "buffer"), (r"disuel|disolv", "dissolve"),
                (r"recort|\bclip\b", "clip"), (r"repar|corrig", "fix"), (r"reproyect", "reproject"),
@@ -54,6 +58,7 @@ def check_steps(request, steps, context=None, lang="es"):
     """Devuelve un mensaje de corrección o None si el plan es razonable. Las comprobaciones que dependen de
     cómo se nombra la capa en la petición sólo se hacen en español (los nombres de las capas suelen estarlo)."""
     req = normalize(request)
+    brings = False
     for step in steps:
         if step.tool == "undo_last_change" and not _UNDO.search(req):
             return ("El usuario no pidió deshacer nada. Responde a su petición actual: «%s»." % request)
@@ -62,11 +67,12 @@ def check_steps(request, steps, context=None, lang="es"):
         if isinstance(params, dict):
             refs += [params.get(k) for k in _LAYER_KEYS if k in params]
         for ref in refs:
-            if not _layer_exists(ref, context):
+            if not brings and not _layer_exists(ref, context):
                 names = ", ".join("'%s' [id=%s]" % (m.group("name"), m.group("id"))
                                   for m in _LAYER_LINE.finditer(context or ""))
                 return ("La capa '%s' no existe en este proyecto (no copies ejemplos). Capas reales: %s. "
                         "Usa el id de la capa correcta o «capa activa»." % (ref, names))
+        brings = brings or bool(_BRINGS.match(step.tool))
         if step.tool == "run_processing":
             alg = normalize(str(step.args.get("algorithm") or step.args.get("name") or ""))
             if re.search(r"\b(?:graduad|coropleta|categoriz|simbolog|etiquet|estilo|colorea|graduated|choropl|"
