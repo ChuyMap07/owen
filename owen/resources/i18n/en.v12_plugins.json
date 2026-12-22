@@ -1,0 +1,23 @@
+{
+  "Explorar complementos": "Explore plugins",
+  "Abrir herramienta de complemento": "Open plugin tool",
+  "Owen · Complementos de QGIS": "Owen · QGIS plugins",
+  "Busca un complemento, una acción o un algoritmo…": "Find a plugin, action or algorithm…",
+  "Actualizar lista": "Refresh list",
+  "Abrir herramienta": "Open tool",
+  "%d opciones": "%d options",
+  "1 opción": "1 option",
+  "Inactivo": "Inactive",
+  "%d complementos encontrados · Los inactivos se gestionan en QGIS.": "%d plugins found · Manage inactive plugins in QGIS.",
+  "Sin opciones de menú o Processing identificadas.": "No identifiable menu actions or Processing tools.",
+  "Complemento inactivo. Actívalo en el administrador de complementos de QGIS.": "Inactive plugin. Enable it in the QGIS plugin manager.",
+  "Menú": "Menu",
+  " · desactivada": " · disabled",
+  "Abrir formulario de Processing": "Open Processing dialog",
+  "Revisar acción de menú…": "Review menu action…",
+  "Confirmar acción de complemento": "Confirm plugin action",
+  "Esta acción puede modificar datos de inmediato. ¿Ejecutarla?": "This action may change data immediately. Run it?",
+  "Indica la clave exacta de un complemento instalado.": "Specify the exact ID of an installed plugin.",
+  "Usa el identificador o la ruta de una sola herramienta de ese complemento.": "Use the identifier or path of a single tool from this plugin.",
+  "Esta opción está desactivada. Revisa la capa activa y la selección.": "This option is disabled. Check the active layer and selection."
+}

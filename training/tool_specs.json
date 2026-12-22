@@ -2409,6 +2409,162 @@
   ]
  },
  {
+  "name": "compare_versions",
+  "description": "Cuenta altas, bajas y cambios por clave en dos versiones locales. Compara un atributo y, en capas espaciales, la geometría exacta.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa o tabla anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa o tabla nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "campo de clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "otro campo común a comparar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "map_version_changes",
+  "description": "Crea una capa temporal de cambios por clave con los valores anterior y nuevo. Usa la posición nueva salvo en las bajas. Admite tablas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa o tabla anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa o tabla nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "campo de clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "otro campo común a comparar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "measure_point_shifts",
+  "description": "Cuenta desplazamientos XY que superan el umbral en metros por clave en dos inventarios de puntos. Sólo lectura.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa puntual anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa puntual nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_m",
+    "type": "number",
+    "description": "umbral en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "map_point_shifts",
+  "description": "Crea líneas temporales de desplazamiento entre posiciones anterior y nueva por clave, si superan el umbral en metros.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa puntual anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa puntual nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_m",
+    "type": "number",
+    "description": "umbral en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "count_features",
   "description": "Cuenta las entidades de una capa, opcionalmente sólo las que cumplen un filtro (field+values o expression). Úsala para «¿cuántos/cuántas…?».",
   "risk": "read",
@@ -4869,6 +5025,60 @@
     "type": "string",
     "description": "columna con valores únicos (id)",
     "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_plugins",
+  "description": "Explora complementos instalados de QGIS y sus acciones y algoritmos disponibles. Filtra por tema o por complemento antes de proponer una acción.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "nombre o clave exactos",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "query",
+    "type": "string",
+    "description": "palabras para filtrar",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "description": "sólo activos o sólo inactivos",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_plugin_tool",
+  "description": "Abre el formulario de Processing o activa una acción de un complemento. Una acción de menú puede tener efectos inmediatos. Usa list_plugins para obtener la opción exacta.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "clave del complemento",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "option",
+    "type": "string",
+    "description": "ID de Processing o ruta de menú exacta",
+    "required": true,
     "default": null,
     "enum": null
    }
@@ -8031,6 +8241,66 @@
     "name": "load",
     "type": "boolean",
     "description": "añadir al proyecto",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "search_zone",
+  "description": "Busca en una sola fuente por vista, capa o rectángulo. Envía los límites WGS84, recorta localmente y guarda GeoJSON. EONET son eventos, METAR observaciones recientes.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "servicio",
+    "required": true,
+    "default": null,
+    "enum": [
+     "eonet",
+     "metar",
+     "gbif",
+     "osm"
+    ]
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "canvas para la vista o ID de capa de polígonos (prioriza la selección)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bbox",
+    "type": "array",
+    "description": "en lugar de area, [oeste,sur,este,norte] WGS84",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "EONET wildfires, severeStorms, volcanoes, floods, seaLakeIce, dustHaze, GBIF taxón u OSM un tema",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "days",
+    "type": "integer",
+    "description": "sólo EONET, 1 a 90",
+    "required": false,
+    "default": 30,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "abrir en el mapa",
     "required": false,
     "default": true,
     "enum": null

@@ -1178,7 +1178,6 @@ lyr
 autocad
 microstation
 libredwg
-geodatabase
 geodatabases
 arcgis
 arcade
@@ -1187,3 +1186,9 @@ planos
 lotificacion
 polilinea
 polilineas
+eonet
+metar
+noaa
+geodatabase
+openfilegdb
+quickosm

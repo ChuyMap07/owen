@@ -1,0 +1,14 @@
+{
+  "Elige una carpeta .gdb local. No selecciones sus archivos internos.": "Escolha uma pasta .gdb local. Evite selecionar os arquivos internos.",
+  "No se pudo leer la geodatabase con OpenFileGDB. Comprueba el formato y los permisos.": "O OpenFileGDB não conseguiu ler a geodatabase. Confira o formato e as permissões.",
+  "Geodatabase": "Geodatabase",
+  "Geodatabase · .gdb": "Geodatabase · .gdb",
+  "Abre una geodatabase de ArcGIS para revisar sus capas vectoriales y tablas en modo de lectura.": "Abra uma geodatabase do ArcGIS para revisar as camadas vetoriais e tabelas no modo de leitura.",
+  "Elegir carpeta .gdb": "Escolher pasta .gdb",
+  "Añadir en modo de lectura": "Adicionar em modo de leitura",
+  "Copiar a GeoPackage": "Copiar para GeoPackage",
+  "Añade primero la capa elegida y comprueba que no esté duplicada.": "Adicione a camada escolhida e verifique se não há duplicatas.",
+  "Leyendo el catálogo local…": "Lendo o catálogo local…",
+  "Sólo lectura · %d capas y tablas · %d campos": "Somente leitura · %d camadas e tabelas · %d campos",
+  "No se pudo activar el modo de lectura.": "Não foi possível ativar o modo de leitura."
+}
