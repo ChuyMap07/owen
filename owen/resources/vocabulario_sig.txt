@@ -1205,3 +1205,9 @@ dashboards
 infografia
 infografias
 ranking
+pestaña
+pestañas
+enlaza
+desenlaza
+enlazar
+multimap

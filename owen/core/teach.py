@@ -212,6 +212,24 @@ TEACH = {
         "los colores va del valor más bajo al más alto.",
         ["Propiedades de la capa › Simbología › Graduado (números) o Categorizado (textos).",
          "En Rampa de color elige Crear nueva rampa › Degradado y pon tus colores."]),
+    "manage_map": (
+        "Los mapas del proyecto son pestañas: cada una tiene sus propias capas, su sistema de coordenadas y su encuadre. Así un mismo "
+        "proyecto guarda, por ejemplo, el mapa base y el geológico sin mezclar sus capas.",
+        ["En la barra de pestañas, arriba del mapa, pulsa + para crear un mapa vacío.",
+         "Doble clic en una pestaña cambia su nombre; clic derecho la duplica, la cierra o la abre al lado.",
+         "En el panel Capas, clic derecho en una capa › Owen › Mover o Copiar a otro mapa."]),
+    "send_layers_to_map": (
+        "Los mapas del proyecto son pestañas: cada una tiene sus propias capas, su sistema de coordenadas y su encuadre. Así un mismo "
+        "proyecto guarda, por ejemplo, el mapa base y el geológico sin mezclar sus capas.",
+        ["En la barra de pestañas, arriba del mapa, pulsa + para crear un mapa vacío.",
+         "Doble clic en una pestaña cambia su nombre; clic derecho la duplica, la cierra o la abre al lado.",
+         "En el panel Capas, clic derecho en una capa › Owen › Mover o Copiar a otro mapa."]),
+    "create_maps_layout": (
+        "Puse varios mapas del proyecto en una sola hoja. Cada recuadro queda enlazado a su mapa: si cambias sus capas o sus "
+        "colores, la hoja se actualiza.",
+        ["Complementos › Owen › Crear layout con todos los mapas.",
+         "En el diseñador, la flecha del botón Añadir mapa deja elegir qué mapa del proyecto dibujar.",
+         "Para cambiar el mapa de un recuadro: Layout › Asignar mapa a elementos del layout."]),
     "create_atlas": (
         "Hice los mapas en serie con el Atlas de QGIS: un solo layout que recorre la capa y en cada página cambia el lugar, el "
         "título y la escala. Si corriges el diseño una vez, se corrige en todos.",

@@ -960,7 +960,11 @@ def register(qtools):  # noqa: C901 - una función por herramienta
             ok = proj.write()
         if not ok:
             raise ToolError("No se pudo guardar el proyecto: %s" % (proj.error() or "error desconocido"))
-        temp = [l.name() for l in proj.mapLayers().values() if l.providerType() == "memory"]
+        from ..core import maps
+        found = {l.id(): l for l in proj.mapLayers().values()}
+        for x in maps.items():               # también las de los demás mapas
+            found.update({l.id(): l for l in maps.layers_of(x["id"])})
+        temp = [l.name() for l in found.values() if l.providerType() == "memory"]
         warn = (" Ojo: %d capa(s) temporales no se guardan con el proyecto (%s); guárdalas con export_layer."
                 % (len(temp), ", ".join(temp[:5]))) if temp else ""
         return {"message": "Proyecto guardado en %s.%s" % (proj.fileName(), warn), "path": proj.fileName()}

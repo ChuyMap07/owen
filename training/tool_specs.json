@@ -10950,6 +10950,136 @@
   "params": []
  },
  {
+  "name": "list_maps",
+  "description": "Lista los mapas del proyecto (las pestañas): sus nombres, cuál está activo y qué capas tiene cada uno.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "show_maps",
+  "description": "Cambia al mapa (pestaña) indicado; con dos o más, los pone lado a lado; con la lista vacía cierra las vistas de al lado.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "maps",
+    "type": "array",
+    "description": "nombres de los mapas; el primero queda activo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "link",
+    "type": "string",
+    "description": "enlazar las vistas: no, centro o escala",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "manage_map",
+  "description": "Crea, renombra, duplica o elimina un mapa (pestaña) del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "action",
+    "type": "string",
+    "description": "nuevo, renombrar, duplicar o eliminar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "mapa (por defecto el activo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nombre nuevo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "send_layers_to_map",
+  "description": "Pasa capas del mapa activo a otro mapa del proyecto (moverlas o copiarlas).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas del mapa activo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "mapa de destino",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "copy",
+    "type": "boolean",
+    "description": "true = copiar y dejarlas también aquí; false = moverlas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "create",
+    "type": "boolean",
+    "description": "true = crear el mapa de destino si no existe",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_maps_layout",
+  "description": "Crea un layout con varios mapas del proyecto en la misma hoja, cada uno con su nombre, su escala y su leyenda.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "maps",
+    "type": "array",
+    "description": "mapas a incluir (por defecto todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "legend",
+    "type": "boolean",
+    "description": "con leyendas",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "download_data",
   "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 options.start, end y max_cloud), osm (calles, edificios, escuelas, hospitales o ríos por area y themes), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs|csn, country para otro país en UTC, file), país de la lista (hojas topográficas por clave, themes opcional).",
   "risk": "read",

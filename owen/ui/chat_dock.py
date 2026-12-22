@@ -295,6 +295,7 @@ class ChatDock(QDockWidget):
         super().__init__("Owen", parent)
         self.layout_target = layout  # QgsPrintLayout si el panel vive en un diseñador
         self.setObjectName("OwenChatDock")
+        self.setProperty("owen_chat", True)      # sigue a la vista al abrir un layout en su pestaña (multimap/manager.py)
         self.iface = iface
         self.tools = tools
         self.open_settings = open_settings
