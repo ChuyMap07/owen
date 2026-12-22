@@ -62,12 +62,12 @@ def lonlat(x, y):
 class Overpass:
     """Contesta como el servidor: clínicas al poniente y una avenida norte-sur."""
     def __init__(self):
-        self.calls, self.fail, self.empty = [], set(), False
+        self.calls, self.fail, self.empty, self.down = [], set(), False, ""
 
     def __call__(self, url, data=None, timeout=0):
         kind = "vias" if "highway" in data else "servicios"
         self.calls.append(kind)
-        if kind in self.fail:
+        if kind in self.fail or self.down and self.down in url:
             raise OSError("504 Gateway Timeout")
         if kind == "servicios":
             if self.empty:
@@ -156,6 +156,13 @@ def test(root):
         web.calls.clear()
         run(service="farmacia", place="Reynosa")
         assert web.calls == ["servicios"], web.calls            # las vías ya estaban
+        project.removeAllMapLayers()
+        # si el servidor principal está caído, contesta el segundo
+        web.down = "overpass-api.de"
+        web.calls.clear()
+        run(service="mercado", place="Reynosa")
+        assert web.calls == ["servicios"] * 2, web.calls
+        web.down = ""
         project.removeAllMapLayers()
         # sin vías se entrega y se dice; sin servicios registrados, la lejanía no cuenta
         for old in (Path(root) / S.FOLDER / "fuentes").glob("vias*"):

@@ -15,9 +15,10 @@ import re
 from .marco import plain
 
 FOLDER = "Estudios_de_sitios"
-OVERPASS = "https://overpass-api.de/api/interpreter"
+# El servidor principal se satura (22-dic: 502 seis veces seguidas con Reynosa); el segundo es otra copia pública mundial.
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 WEIGHTS = (40, 35, 25)                       # población, lejanía del servicio, cercanía a una vía: punto de partida
-TRIES, WAIT = 3, (4, 12)                     # reintentos con límite: tres intentos y se dice qué faltó
+TRIES, WAIT = 4, (2, 10, 5)                  # reintentos con límite, alternando servidores; después se dice qué faltó
 CACHE_DAYS = 14
 MAX_SPAN = 0.9                               # grados: más que eso, la ciudad principal del municipio
 MAIN_ROADS = ("motorway", "trunk", "primary", "secondary", "tertiary")
