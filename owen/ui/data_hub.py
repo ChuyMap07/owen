@@ -11,7 +11,7 @@ from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPushButton, QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem,
-    QToolButton, QVBoxLayout, QWidget,
+    QToolButton, QVBoxLayout, QWidget, QWidgetAction,
 )
 
 from ..core.data_access import field_hint, new_table, table_name
@@ -27,23 +27,59 @@ PLAIN = getattr(Qt, "TextFormat", Qt).PlainText
 POLICY = getattr(QSizePolicy, "Policy", QSizePolicy)
 
 
-def connect_button(open_page, colors):
-    """Botón «Conectar» del encabezado: un menú con todas las páginas de Datos y conexiones."""
+def connect_button(open_page, colors, sections=()):
+    """Botón «Conexiones» del encabezado: las páginas de Datos y conexiones y, en `sections`, lo demás que se
+    conecta con Owen: (título, ((clave, etiqueta, función), …)). Las acciones quedan en `button.links`."""
     button = QToolButton()
     button.setObjectName("connectBtn")
-    button.setText(" " + tr("Conectar"))
-    button.setIcon(icons.plug_icon(colors["text_secondary"], 18, colors["text_primary"]))
+    button.setText(" " + tr("Conexiones"))
     button.setIconSize(QSize(18, 18))
-    button.setToolTip(tr("Datos y conexiones") + " · PostGIS, pgAdmin, Excel, GeoPackage")
     button.setAccessibleName(tr("Datos y conexiones"))
     button.setPopupMode(getattr(QToolButton, "ToolButtonPopupMode", QToolButton).InstantPopup)
+    button.hint = tr("Datos y conexiones") + " · PostGIS, Excel, GeoPackage"
+    if sections:
+        button.hint += ", QField, Telegram"
+    button.colors = colors
     menu = QMenu(button)
+    if sections:
+        _menu_title(menu, tr("Datos"), colors)
     for key, label in PAGES:
         if key == "save":
             menu.addSeparator()
         menu.addAction(data_icons.icon(key), tr(label)).triggered.connect(lambda _=False, k=key: open_page(k))
+    button.links = {}
+    for title, items in sections:
+        menu.addSeparator()
+        _menu_title(menu, tr(title), colors)
+        for key, label, call in items:
+            action = button.links[key] = menu.addAction(data_icons.icon(key), tr(label))
+            action.triggered.connect(lambda _=False, f=call: f())
     button.setMenu(menu)
+    mark(button, "", "")
     return button
+
+
+def _menu_title(menu, text, colors):
+    """Título de una sección del menú (QMenu.addSection no se dibuja en todos los estilos)."""
+    label = QLabel(text)
+    label.setStyleSheet("color: %s; font-size: 11px; font-weight: 600; padding: 5px 10px 3px 10px;"
+                        % colors["text_secondary"])
+    action = QWidgetAction(menu)
+    action.setDefaultWidget(label)
+    action.setEnabled(False)
+    menu.addAction(action)
+
+
+def mark(button, key, state):
+    """Con un teléfono conectado el botón se pone verde y su ayuda dice cuál es. `state` vacío = desconectado."""
+    linked = button.__dict__.setdefault("linked", {})
+    linked.pop(key, None)
+    if state:
+        linked[key] = state
+    colors = getattr(button, "colors", None) or theme.tokens()
+    ink = colors["accent_text"] if linked else colors["text_secondary"]
+    button.setIcon(icons.plug_icon(ink, 18, colors["accent_text" if linked else "text_primary"]))
+    button.setToolTip("\n".join([getattr(button, "hint", "")] + list(linked.values())).strip())
 
 
 def _text(value):

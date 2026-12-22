@@ -432,24 +432,20 @@ class ChatDock(QDockWidget):
         ink, hot = self._t["text_secondary"], self._t["text_primary"]
         if self.layout_target is None:
             from .data_hub import connect_button
-            self.connect_btn = connect_button(self.open_data_hub, self._t)
+            # WhatsApp necesita un número de empresa en Meta y un servidor propio: va al final, para quien ya los tenga.
+            self.connect_btn = connect_button(self.open_data_hub, self._t, (
+                ("Teléfono", (("qfield", "Conectar QField", self.open_qfield),
+                              ("telegram", "Conectar Telegram", self.open_mobile),
+                              ("whatsapp", "Conectar WhatsApp", self.open_whatsapp))),
+                ("Proyecto", (("sites", "Priorizar sitios", self.open_sites),))))
+            self.mobile_action = self.connect_btn.links["telegram"]
+            self.whatsapp_action = self.connect_btn.links["whatsapp"]
             self.connect_btn.setMinimumWidth(32)
             hl.addWidget(self.connect_btn)
         hl.addWidget(self._icon_button("", tr("Nueva conversación"), self.new_conversation,
                                        icons.new_chat_icon(ink, 20, hot)))
         hl.addWidget(self._icon_button("", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink, 20, hot)))
         if self.layout_target is None:
-            self.agent_menu = QMenu(self)
-            self.agent_menu.addAction(tr("Priorizar sitios"), self.open_sites)
-            self.qfield_action = self.agent_menu.addAction(tr("Conectar QField"), self.open_qfield)
-            # WhatsApp necesita un número de empresa en Meta y un servidor propio: queda aparte, para quien ya los tenga.
-            more = self.agent_menu.addMenu(tr("Otras conexiones"))
-            self.mobile_action = more.addAction(tr("Conectar Telegram"), self.open_mobile)
-            self.whatsapp_action = more.addAction(tr("Conectar WhatsApp"), self.open_whatsapp)
-            agent_btn = self._icon_button("", tr("Agente de proyecto"), self.open_agent_menu,
-                                          icons.flow_icon(ink, 20, hot))
-            hl.addWidget(agent_btn)
-            self.agent_btn = agent_btn
             hl.addWidget(self._icon_button("", tr("Explorar complementos"), self.open_plugins,
                                            icons.extensions_icon(ink, 20, hot)))
         menu_btn = self._icon_button("", tr("Configuración"), lambda: self.open_settings(),
@@ -1785,9 +1781,6 @@ class ChatDock(QDockWidget):
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
-
-    def open_agent_menu(self):
-        self.agent_menu.popup(self.agent_btn.mapToGlobal(self.agent_btn.rect().bottomLeft()))
 
     def open_qfield(self):
         self.qfield().open()

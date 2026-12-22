@@ -4,7 +4,8 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDialog, QForm
 from ..core import sql_assistant as sql
 from ..core.i18n import tr
 from .automations import _Picker, _label
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 
 
 class SqlAssistant(QDialog):
@@ -18,10 +19,8 @@ class SqlAssistant(QDialog):
         self.resize(680, 570)
         box = QVBoxLayout(self)
         box.setContentsMargins(18, 18, 18, 18)
-        title = _label("")
-        title.setText("PostGIS   /   " + schema + "   /   " + table)
-        title.setStyleSheet("font-weight: bold; font-size: 16px;")
-        box.addWidget(title)
+        t = theme.tokens(self)
+        box.addWidget(DialogHead(t, icons.code_icon, tr("Asistente SQL"), "PostGIS / " + schema + " / " + table))
         form = QFormLayout()
         self.op, self.field = _Picker(), _Picker()
         for key, label in sql.OPS.items():
@@ -52,6 +51,7 @@ class SqlAssistant(QDialog):
         close = QPushButton(tr("Cerrar"))
         close.clicked.connect(self.reject)
         box.addWidget(close)
+        finish(self, t, ((self.copy, icons.copy_icon),))
         self.op.currentIndexChanged.connect(self.change)
         self.field.currentIndexChanged.connect(self.refresh)
         self.change()

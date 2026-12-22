@@ -5,7 +5,7 @@ Desde tu teléfono puedes medir una distancia, convertir coordenadas o dejar lis
 ## Vincular el teléfono
 
 1. Pide al administrador la dirección HTTPS del puente y su clave por un canal seguro. Comprueba el dominio antes de introducirla. Usa sólo un servidor de confianza. La clave da acceso al buzón. Nunca pegues las credenciales de Meta en Owen.
-2. En **Owen → Agente de proyecto → Conectar WhatsApp**, introduce ambos datos y pulsa **Conectar**.
+2. En **Owen → Conexiones → Conectar WhatsApp**, introduce ambos datos y pulsa **Conectar**.
 3. Comprueba los cuatro caracteres finales del remitente. Envía el texto `/vincular` con el código que aparece en pantalla al número de la empresa por chat directo. Tienes cinco minutos. Acepta en QGIS sólo si acabas de enviarlo. Los recuentos son opcionales y están desactivados por defecto.
 4. Elige **Mantener conectado en segundo plano** para seguir usando el mapa. El menú indica las órdenes pendientes. Vuelve al mismo panel para revisar o descartar cada una. Cerrar la ventana, limpiar el proyecto o cambiar su nombre de archivo desconecta la sesión.
 

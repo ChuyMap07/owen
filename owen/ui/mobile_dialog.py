@@ -8,8 +8,9 @@ from ..core import mobile, phone_link, settings, telegram_bot
 from ..core.i18n import tr
 from ..tools import mobile_map
 from ..tools.registry import ToolError
-from . import theme
-from .data_hub import _row, _text
+from . import data_icons, icons, theme
+from .widgets import DialogHead
+from .data_hub import _row, _text, mark
 
 HELP = ("Usa /estado, /capas, /seleccion o /distancia lat1 lon1 lat2 lon2. Escribe una orden para revisión "
         "en QGIS. /cancelar vacía la bandeja y /desconectar cierra la sesión.")
@@ -97,9 +98,10 @@ class MobileDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(19, 16, 19, 18)
         v.setSpacing(10)
-        heading = _text("Conectar WhatsApp" if self.wa else "Conectar Telegram")
-        heading.setStyleSheet("font-size: 19px; font-weight: bold")
-        v.addWidget(heading)
+        t = theme.tokens()
+        v.addWidget(DialogHead(t, data_icons.icon("whatsapp" if self.wa else "telegram"),
+                               tr("Conectar WhatsApp" if self.wa else "Conectar Telegram"),
+                               tr("Manda peticiones a Owen desde el teléfono.")))
         self.setup = QWidget()
         form = QVBoxLayout(self.setup)
         form.setContentsMargins(0, 0, 0, 0)
@@ -114,7 +116,10 @@ class MobileDialog(QDialog):
             form.addWidget(_text("1. En Telegram abre @BotFather y usa /newbot. Crea un bot exclusivo para Owen."))
             father = QPushButton(tr("Abrir BotFather en este equipo"))
             father.clicked.connect(lambda: _open_url("https://t.me/BotFather"))
-            form.addLayout(_row(father))
+            theme.outline(father, icons.send_icon, t)
+            line = _row(father)
+            line.addStretch(1)
+            form.addLayout(line)
             form.addWidget(_text("2. Pega aquí el token de ese bot. Sólo se usa en memoria durante la sesión."))
         self.token = QLineEdit()
         self.token.setEchoMode(getattr(QLineEdit, "EchoMode", QLineEdit).Password)
@@ -179,6 +184,7 @@ class MobileDialog(QDialog):
                           "Usa /ayuda para ver las órdenes disponibles. Los cambios se aprueban aquí." if self.wa else
                           "Telegram recibe los mensajes. Evita datos sensibles. Sólo se envían respuestas breves "
                           "a tu chat vinculado. Las órdenes libres requieren revisión aquí.")
+        self.notice.setStyleSheet(theme.muted(t))
         v.addWidget(self.notice)
         self.inbox = QListWidget()
         self.inbox.setWordWrap(True)
@@ -202,6 +208,7 @@ class MobileDialog(QDialog):
         self.end = QPushButton(tr("Desconectar"))
         self.end.clicked.connect(self.forget)
         v.addLayout(_row(self.background, self.end))
+        v.addStretch(0)
         for btn in self.findChildren(QPushButton):
             btn.setAutoDefault(False)
         self.timer = QTimer(self)
@@ -931,7 +938,7 @@ class MobileDialog(QDialog):
             if paired and s.remote_until:
                 label = tr("Control remoto activo")+" · "+label
             self.dock.mobile_action.setText(label)
-        self.dock.agent_btn.setToolTip(tr("Agente de proyecto")+" · "+label if paired else tr("Agente de proyecto"))
+        mark(self.dock.connect_btn, "whatsapp" if self.wa else "telegram", label if paired else "")
 
     def show_qr(self, s):
         """Código QR que abre el bot en el teléfono con el código de vinculación ya puesto."""

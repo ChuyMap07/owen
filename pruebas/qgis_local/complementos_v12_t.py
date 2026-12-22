@@ -9,11 +9,12 @@ from qgis import utils
 from qgis.core import (QgsApplication, QgsProcessingProvider, QgsProcessingAlgorithm,
                        QgsProcessingOutputNumber, QgsProcessingParameterNumber, QgsProject)
 from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QColor, QIcon, QPixmap
 from qgis.PyQt.QtWidgets import QMainWindow
 from owen.core import i18n
 from owen.tools.qgis_tools import QgisTools
 from owen.tools.registry import ToolError
-from owen.ui.plugins_dialog import PluginsDialog
+from owen.ui.plugins_dialog import PluginsDialog, plugin_icon
 
 
 class Distance(QgsProcessingAlgorithm):
@@ -65,10 +66,18 @@ def test():
     active = ["otro"]
     plugins = {"otro": SimpleNamespace(action=other)}
     def meta(key, field):
-        return {"name": names[key], "version": "1.0", "description": "Herramientas de prueba para el proyecto."}[field]
+        return {"name": names[key], "version": "1.0", "description": "Herramientas de prueba para el proyecto.",
+                "icon": {"campo": "icono.png", "off": "../ajeno.png"}.get(key, "")}[field]
+    home = TemporaryDirectory()
+    pix = QPixmap(32, 32)
+    pix.fill(QColor("#cc2200"))
+    for key in names:
+        (Path(home.name)/key).mkdir()
+    assert pix.save(str(Path(home.name)/"campo"/"icono.png")) and pix.save(str(Path(home.name)/"ajeno.png"))
+    action.setIcon(QIcon(pix))
     try:
         with patch.multiple(utils, plugins=plugins, available_plugins=list(names), active_plugins=active,
-                            pluginMetadata=meta, iface=SimpleNamespace(mainWindow=lambda: main)):
+                            pluginMetadata=meta, plugin_paths=[home.name], iface=SimpleNamespace(mainWindow=lambda: main)):
             dlg = PluginsDialog(tools)
             dlg.setAttribute(getattr(Qt, "WidgetAttribute", Qt).WA_DontShowOnScreen)
             dlg.show()
@@ -77,6 +86,12 @@ def test():
             plugins["campo"] = SimpleNamespace(actions=[action], provider=provider)
             dlg.refresh()
             assert dlg.options and {t["kind"] for t in dlg.options} == {"menu", "processing"}, dlg.options
+            # iconos: el propio del complemento, nunca un archivo de fuera de su carpeta, y uno genérico para los demás
+            assert plugin_icon("campo") and plugin_icon("off") is None and plugin_icon("otro") is None
+            assert all(not dlg.plugins.item(i).icon().isNull() for i in range(dlg.plugins.count()))
+            shown = [dlg.actions.item(i).icon().pixmap(20, 20).toImage() for i in range(dlg.actions.count())]
+            red = [im.pixelColor(im.width()//2, im.height()//2).name() == "#cc2200" for im in shown]
+            assert red == [t["kind"] == "menu" for t in dlg.options], (red, dlg.options)
             dlg.query.setText("metros")
             assert dlg.plugins.count() == 1 and dlg.actions.count() == 1
             dlg.query.clear()

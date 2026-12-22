@@ -9,7 +9,8 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, 
 
 from ..core import automations as A, settings
 from ..core.i18n import tr
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 
 ROLE = getattr(Qt, "ItemDataRole", Qt).UserRole
 STATE = getattr(Qt, "CheckState", Qt)
@@ -49,17 +50,20 @@ class Automations(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(11)
-        header = _label("Mis automatizaciones")
-        header.setStyleSheet("font-size: 19px; font-weight: bold;")
+        layout.addWidget(DialogHead(t, icons.flow_icon, tr("Mis automatizaciones"),
+                                    tr("Guarda los parámetros en este perfil y elige las capas cada vez que los uses.")))
         self.series = QPushButton(tr("Tendencia de NDVI"))
         self.series.clicked.connect(self.open_series)
         self.maps = QPushButton(tr("Mapa comparativo"))
         self.maps.clicked.connect(lambda: self.subplan(PairDialog(self.tools, self)))
         self.procedures = QPushButton(tr("Mis procedimientos"))
         self.procedures.clicked.connect(self.open_procedures)
-        self.header = _line(header, self.series, self.maps)
+        self.procedures.setToolTip(tr("¿Quieres repetir algo que Owen ya hizo?"))
+        self.header = QHBoxLayout()
+        self.header.setSpacing(8)
+        for button in (self.procedures, self.series, self.maps):
+            self.header.addWidget(button, 1)
         layout.addLayout(self.header)
-        layout.addLayout(_line(_label("¿Quieres repetir algo que Owen ya hizo?"), self.procedures))
         from ..core import session_pause
         self.pause_key = session_pause.key(tools.project)
         self.recovered = None
@@ -70,7 +74,6 @@ class Automations(QDialog):
             self.erase = QPushButton(tr("Borrar pausa"))
             self.erase.clicked.connect(self.erase_pause)
             layout.addLayout(_line(self.restore, self.erase))
-        layout.addWidget(_label("Guarda los parámetros en este perfil y elige las capas cada vez que los uses."))
         self.saved = _Picker()
         self.saved.setMinimumContentsLength(14)
         self.delete = QPushButton(tr("Eliminar"))
@@ -124,6 +127,8 @@ class Automations(QDialog):
         self.preview.clicked.connect(self.prepare)
         actions.addWidget(self.preview)
         layout.addLayout(actions)
+        finish(self, t, ((self.procedures, icons.list_icon), (self.series, icons.chart_icon), (self.maps, icons.map_icon),
+                         (self.delete, icons.trash_icon), (self.save, icons.bookmark_icon)))
         self.saved.currentIndexChanged.connect(self.select)
         self.kind.currentIndexChanged.connect(self.refresh)
         self.inputs.itemChanged.connect(self.update_summary)
@@ -343,7 +348,8 @@ class PairDialog(QDialog):
                     if len(tools.project.mapLayersByName(name)) > 1:
                         name += " · " + layer.id()[-8:]
                     picker.addItem(name, layer.id())
-        box.addWidget(_label("Dos mapas en A3 con la misma escala y el SRC del proyecto."))
+        box.addWidget(DialogHead(theme.tokens(self), icons.map_icon, tr("Mapa comparativo"),
+                                 tr("Dos mapas en A3 con la misma escala y el SRC del proyecto.")))
         form.addRow(tr("Título"), self.title)
         form.addRow(tr("Izquierda"), self.left)
         form.addRow(tr("Derecha"), self.right)

@@ -588,6 +588,94 @@ def book_icon(color, size=20, hover=None):
 MODE_ICONS = {"✦": sparkle_icon, "?": help_icon, "</>": code_icon, "⊞": table_icon, "!": alert_icon}
 
 
+def phone_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawRoundedRect(QRectF(6.5, 2.5, 11, 19), 2.5, 2.5)
+        p.drawLine(QPointF(10.5, 18.3), QPointF(13.5, 18.3))
+    return _icon(draw, color, size, hover)
+
+
+def pin_icon(color, size=20, hover=None):
+    """Marcador de lugar: gota con un punto."""
+    def draw(p):
+        path = QPainterPath(QPointF(12, 21))
+        path.cubicTo(7.5, 16.5, 5, 13.2, 5, 9.8)
+        path.cubicTo(5, 5.6, 8.1, 3, 12, 3)
+        path.cubicTo(15.9, 3, 19, 5.6, 19, 9.8)
+        path.cubicTo(19, 13.2, 16.5, 16.5, 12, 21)
+        p.drawPath(path)
+        p.drawEllipse(QPointF(12, 9.8), 2.4, 2.4)
+    return _icon(draw, color, size, hover)
+
+
+def send_icon(color, size=20, hover=None):
+    """Avión de papel."""
+    def draw(p):
+        path = QPainterPath(QPointF(21, 3.5))
+        for x, y in ((2.8, 10.6), (9.8, 13.8), (13.2, 20.8)):
+            path.lineTo(x, y)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(9.8, 13.8), QPointF(21, 3.5))
+    return _icon(draw, color, size, hover)
+
+
+def chat_icon(color, size=20, hover=None):
+    """Globo de conversación con dos renglones."""
+    def draw(p):
+        path = QPainterPath(QPointF(7, 17))
+        path.lineTo(4, 20.5)
+        path.lineTo(4, 6.5)
+        path.quadTo(4, 4, 6.5, 4)
+        path.lineTo(17.5, 4)
+        path.quadTo(20, 4, 20, 6.5)
+        path.lineTo(20, 14.5)
+        path.quadTo(20, 17, 17.5, 17)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(8, 8.7), QPointF(16, 8.7))
+        p.drawLine(QPointF(8, 12.3), QPointF(13, 12.3))
+    return _icon(draw, color, size, hover)
+
+
+def search_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawEllipse(QPointF(10.5, 10.5), 6.5, 6.5)
+        p.drawLine(QPointF(15.4, 15.4), QPointF(20.5, 20.5))
+    return _icon(draw, color, size, hover)
+
+
+def arrow_up_right_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawLine(QPointF(6, 18), QPointF(18, 6))
+        p.drawPolyline([QPointF(8.5, 6), QPointF(18, 6), QPointF(18, 15.5)])
+    return _icon(draw, color, size, hover)
+
+
+def trash_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawLine(QPointF(4, 6.5), QPointF(20, 6.5))
+        p.drawLine(QPointF(9.5, 3.5), QPointF(14.5, 3.5))
+        p.drawPolyline([QPointF(6, 6.5), QPointF(7, 20.5), QPointF(17, 20.5), QPointF(18, 6.5)])
+        p.drawLine(QPointF(10.3, 10.5), QPointF(10.3, 16.5))
+        p.drawLine(QPointF(13.7, 10.5), QPointF(13.7, 16.5))
+    return _icon(draw, color, size, hover)
+
+
+def badge_icon(maker, color, size=24):
+    """Cuadro redondeado de color con un icono de línea blanco: identifica un servicio sin usar su logotipo."""
+    icon = QIcon()
+    for scale in (1.0, 2.0):
+        pix, p = _canvas(size, scale)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(color))
+        p.drawRoundedRect(QRectF(0.5, 0.5, 23, 23), 6, 6)
+        maker("#ffffff", 64).paint(p, 4, 4, 16, 16)
+        p.end()
+        icon.addPixmap(pix)
+    return icon
+
+
 def mode_icon(symbol, color, size=16, hover=None):
     """Icono de línea para el símbolo de un modo de Owen (modes.MODES[...]['icon'])."""
     return MODE_ICONS.get(symbol, sparkle_icon)(color, size, hover)
