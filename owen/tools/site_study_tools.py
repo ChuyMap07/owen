@@ -174,7 +174,7 @@ def _utm_span(box, crs, project):
 
 # ------------------------------------------------------------------ OpenStreetMap con punto de recuperación
 def _osm(cache, name, query, parse, log, get=None, sleep=None):
-    """Resultado de una consulta: del archivo guardado si es reciente; si no, hasta tres intentos. None si no se pudo."""
+    """Resultado de una consulta: del archivo guardado si es reciente; si no, hasta cuatro intentos entre dos servidores. None si no se pudo."""
     from . import background, geocode_tools
     from .source_tools import _in_thread
     import hashlib
@@ -194,7 +194,8 @@ def _osm(cache, name, query, parse, log, get=None, sleep=None):
         if background.cancel_requested():
             raise ToolError("Detuve el estudio. Lo que ya se bajó se queda guardado.")
         try:
-            raw = _in_thread(lambda: get(S.OVERPASS, urlencode({"data": query}), timeout=100))
+            server = S.OVERPASS[i % len(S.OVERPASS)]
+            raw = _in_thread(lambda: get(server, urlencode({"data": query}), timeout=100))
             found = parse(raw)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(raw, encoding="utf-8")
