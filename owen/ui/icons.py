@@ -364,6 +364,217 @@ def folder_icon(color, size=20, hover=None):
     return _icon(draw, color, size, hover)
 
 
+def map_icon(color, size=20, hover=None):
+    """Mapa doblado en tres (ver en el mapa)."""
+    def draw(p):
+        path = QPainterPath()
+        path.moveTo(3.5, 6.5)
+        for x, y in ((9, 4), (15, 6.5), (20.5, 4), (20.5, 17.5), (15, 20), (9, 17.5), (3.5, 20)):
+            path.lineTo(x, y)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(9, 4), QPointF(9, 17.5))
+        p.drawLine(QPointF(15, 6.5), QPointF(15, 20))
+    return _icon(draw, color, size, hover)
+
+
+def layers_icon(color, size=20, hover=None):
+    """Capas apiladas."""
+    def draw(p):
+        top = QPainterPath()
+        top.moveTo(12, 3.5)
+        for x, y in ((21, 8.5), (12, 13.5), (3, 8.5)):
+            top.lineTo(x, y)
+        top.closeSubpath()
+        p.drawPath(top)
+        for y in (12.5, 16.5):
+            low = QPainterPath()
+            low.moveTo(3, y)
+            low.lineTo(12, y + 5)
+            low.lineTo(21, y)
+            p.drawPath(low)
+    return _icon(draw, color, size, hover)
+
+
+def select_icon(color, size=20, hover=None):
+    """Elementos seleccionados: marco punteado y una palomita."""
+    def draw(p):
+        for x, y, dx, dy in ((4, 4, 1, 1), (20, 4, -1, 1), (4, 20, 1, -1), (20, 20, -1, -1)):
+            p.drawLine(QPointF(x, y), QPointF(x + 4 * dx, y))
+            p.drawLine(QPointF(x, y), QPointF(x, y + 4 * dy))
+        p.drawLine(QPointF(8.5, 12.3), QPointF(11, 14.8))
+        p.drawLine(QPointF(11, 14.8), QPointF(15.8, 9.6))
+    return _icon(draw, color, size, hover)
+
+
+def list_icon(color, size=20, hover=None):
+    def draw(p):
+        for y in (6.5, 12, 17.5):
+            p.drawPoint(QPointF(4.5, y))
+            p.drawLine(QPointF(9, y), QPointF(20, y))
+    return _icon(draw, color, size, hover)
+
+
+def refresh_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawArc(QRectF(4.5, 4.5, 15, 15), 40 * 16, 280 * 16)
+        p.drawLine(QPointF(18.2, 3.4), QPointF(18.2, 7.6))
+        p.drawLine(QPointF(18.2, 7.6), QPointF(14, 7.6))
+    return _icon(draw, color, size, hover)
+
+
+def plug_icon(color, size=20, hover=None):
+    """Conectar datos: enchufe."""
+    def draw(p):
+        p.drawLine(QPointF(9, 3), QPointF(9, 8))
+        p.drawLine(QPointF(15, 3), QPointF(15, 8))
+        body = QPainterPath()
+        body.moveTo(6, 8)
+        body.lineTo(18, 8)
+        body.lineTo(18, 11)
+        body.cubicTo(18, 15, 15.5, 16.8, 12, 16.8)
+        body.cubicTo(8.5, 16.8, 6, 15, 6, 11)
+        body.closeSubpath()
+        p.drawPath(body)
+        p.drawLine(QPointF(12, 16.8), QPointF(12, 21))
+    return _icon(draw, color, size, hover)
+
+
+def buffer_icon(color, size=20, hover=None):
+    """Área de influencia: punto con un anillo punteado."""
+    def draw(p):
+        p.drawEllipse(QPointF(12, 12), 3, 3)
+        for i in range(8):
+            p.drawArc(QRectF(3.5, 3.5, 17, 17), int((i * 45 + 8) * 16), 29 * 16)
+    return _icon(draw, color, size, hover)
+
+
+def palette_icon(color, size=20, hover=None):
+    """Simbología: cuatro muestras."""
+    def draw(p):
+        for x, y in ((4, 4), (13.5, 4), (4, 13.5)):
+            p.drawRoundedRect(QRectF(x, y, 6.5, 6.5), 1.6, 1.6)
+        p.drawEllipse(QRectF(13.5, 13.5, 6.5, 6.5))
+    return _icon(draw, color, size, hover)
+
+
+def climate_icon(color, size=20, hover=None):
+    """Clima: sol asomado detrás de una nube."""
+    def draw(p):
+        p.drawArc(QRectF(4.5, 5, 9, 9), 25 * 16, 200 * 16)
+        for x1, y1, x2, y2 in ((9, 1.8, 9, 2.8), (2, 9.5, 1.5, 9.5), (3.8, 4.2, 3.2, 3.6), (14.2, 4.2, 14.8, 3.6)):
+            p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+        cloud = QPainterPath()
+        cloud.moveTo(8.5, 20)
+        cloud.cubicTo(3.8, 20, 3.8, 14, 8.6, 14)
+        cloud.cubicTo(9.4, 9.4, 16.2, 9.4, 17, 13.6)
+        cloud.cubicTo(21.6, 13.6, 21.6, 20, 17, 20)
+        cloud.closeSubpath()
+        p.drawPath(cloud)
+    return _icon(draw, color, size, hover)
+
+
+def page_icon(color, size=20, hover=None):
+    """Hoja del layout."""
+    def draw(p):
+        p.drawRoundedRect(QRectF(3, 5.5, 18, 13), 2, 2)
+        p.drawLine(QPointF(6.5, 15), QPointF(12, 15))
+    return _icon(draw, color, size, hover)
+
+
+def ruler_icon(color, size=20, hover=None):
+    """Guías del layout."""
+    def draw(p):
+        p.drawRoundedRect(QRectF(4, 4, 16, 16), 2, 2)
+        p.drawLine(QPointF(8, 4), QPointF(8, 20))
+        p.drawLine(QPointF(4, 8), QPointF(20, 8))
+    return _icon(draw, color, size, hover)
+
+
+def download_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawLine(QPointF(12, 4), QPointF(12, 15))
+        p.drawLine(QPointF(7.5, 10.8), QPointF(12, 15))
+        p.drawLine(QPointF(16.5, 10.8), QPointF(12, 15))
+        p.drawLine(QPointF(5, 19.5), QPointF(19, 19.5))
+    return _icon(draw, color, size, hover)
+
+
+def chip_icon(color, size=20, hover=None):
+    """Modelo: procesador."""
+    def draw(p):
+        p.drawRoundedRect(QRectF(6, 6, 12, 12), 2, 2)
+        p.drawRoundedRect(QRectF(10, 10, 4, 4), 0.8, 0.8)
+        for v in (9.5, 14.5):
+            for a, b in ((3, 6), (18, 21)):
+                p.drawLine(QPointF(v, a), QPointF(v, b))
+                p.drawLine(QPointF(a, v), QPointF(b, v))
+    return _icon(draw, color, size, hover)
+
+
+def bookmark_icon(color, size=20, hover=None):
+    """Memoria."""
+    def draw(p):
+        path = QPainterPath()
+        path.moveTo(6.5, 20)
+        for x, y in ((6.5, 4), (17.5, 4), (17.5, 20), (12, 15.8)):
+            path.lineTo(x, y)
+        path.closeSubpath()
+        p.drawPath(path)
+    return _icon(draw, color, size, hover)
+
+
+def shield_icon(color, size=20, hover=None):
+    """Privacidad."""
+    def draw(p):
+        path = QPainterPath()
+        path.moveTo(12, 3)
+        path.lineTo(19.5, 6)
+        path.lineTo(19.5, 11.5)
+        path.cubicTo(19.5, 16.5, 16, 19.8, 12, 21)
+        path.cubicTo(8, 19.8, 4.5, 16.5, 4.5, 11.5)
+        path.lineTo(4.5, 6)
+        path.closeSubpath()
+        p.drawPath(path)
+    return _icon(draw, color, size, hover)
+
+
+def chart_icon(color, size=20, hover=None):
+    """Mejorar el modelo: tendencia que sube."""
+    def draw(p):
+        path = QPainterPath()
+        path.moveTo(3.5, 17)
+        for x, y in ((9, 11), (13, 14.5), (20.5, 6.5)):
+            path.lineTo(x, y)
+        p.drawPath(path)
+        p.drawLine(QPointF(15.5, 6.5), QPointF(20.5, 6.5))
+        p.drawLine(QPointF(20.5, 6.5), QPointF(20.5, 11.5))
+    return _icon(draw, color, size, hover)
+
+
+def keyboard_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawRoundedRect(QRectF(2.5, 6, 19, 12), 2, 2)
+        for x in (6.5, 10.2, 13.8, 17.5):
+            p.drawPoint(QPointF(x, 10))
+        p.drawLine(QPointF(8.5, 14.2), QPointF(15.5, 14.2))
+    return _icon(draw, color, size, hover)
+
+
+def book_icon(color, size=20, hover=None):
+    """Aprender: libro abierto."""
+    def draw(p):
+        for s in (-1, 1):
+            leaf = QPainterPath()
+            leaf.moveTo(12, 6.5)
+            leaf.quadTo(12 + 4 * s, 4, 12 + 9 * s, 5)
+            leaf.lineTo(12 + 9 * s, 18)
+            leaf.quadTo(12 + 4 * s, 17, 12, 19.5)
+            p.drawPath(leaf)
+        p.drawLine(QPointF(12, 6.5), QPointF(12, 19.5))
+    return _icon(draw, color, size, hover)
+
+
 MODE_ICONS = {"✦": sparkle_icon, "?": help_icon, "</>": code_icon, "⊞": table_icon, "!": alert_icon}
 
 

@@ -125,6 +125,11 @@ STEP_LABELS = {
     "triangulate": tr("Triangulación de Delaunay"),
 }
 
+from .step_names import MORE as _MORE_STEPS  # noqa: E402
+for _tool, _name in _MORE_STEPS.items():
+    STEP_LABELS.setdefault(_tool, tr(_name))
+
+
 def style(t=None):
     """Hoja de estilos del panel del chat con los colores del tema (ver ui/theme.py)."""
     t = t or T
@@ -132,9 +137,9 @@ def style(t=None):
 #owenBody, #owenChat, #owenChatInner { background-color: %(bg_base)s; color: %(text_primary)s; }
 QLabel { color: %(text_primary)s; }
 QLabel#assistantText { color: %(text_primary)s; }
-QFrame#userBubble { background-color: %(bg_elevated)s; border: 1px solid %(border_bubble)s; border-radius: 14px;
+QFrame#userBubble { background-color: %(bg_elevated)s; border: 1px solid %(border_bubble)s; border-radius: 12px;
                     border-bottom-right-radius: 4px; }
-QFrame#planCard { border: 1px solid %(border_subtle)s; border-radius: 12px; background-color: %(bg_surface)s; }
+QFrame#planCard { border: 1px solid %(border_subtle)s; border-radius: 8px; background-color: %(bg_surface)s; }
 QFrame#inputBox { border: 1px solid %(border_subtle)s; border-radius: 12px; background-color: %(bg_surface)s; }
 QFrame#inputBox[focus="true"] { border: 1px solid %(accent)s; }
 QPlainTextEdit#chatInput { border: none; background: transparent; color: %(text_primary)s;
@@ -142,9 +147,9 @@ QPlainTextEdit#chatInput { border: none; background: transparent; color: %(text_
 QToolButton#sendBtn { background-color: %(accent)s; border: none; border-radius: 14px;
                       min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; }
 QToolButton#sendBtn:hover { background-color: %(accent_hover)s; }
-QToolButton#micBtn { background-color: %(bg_elevated)s; border: 1px solid transparent; border-radius: 14px;
+QToolButton#micBtn { background-color: transparent; border: 1px solid transparent; border-radius: 14px;
                      min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; }
-QToolButton#micBtn:hover { border: 1px solid %(border_strong)s; }
+QToolButton#micBtn:hover { background-color: %(bg_elevated)s; }
 QToolButton#micBtn:checked { background-color: %(danger)s; border: none; }
 QToolButton#iconBtn { border: none; padding: 4px; border-radius: 6px; background: transparent; }
 QToolButton#iconBtn:hover { background-color: %(bg_elevated)s; }
@@ -152,16 +157,22 @@ QToolButton#actBtn { border: none; border-radius: 6px; background: transparent;
                      min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; }
 QToolButton#actBtn:hover { background-color: %(bg_elevated)s; }
 QToolButton#actBtn:disabled { background: transparent; }
-QToolButton#stepBtn { border: none; text-align: left; color: %(text_secondary)s; padding: 1px 0; background: transparent; }
+QToolButton#stepBtn { border: none; text-align: left; color: %(text_secondary)s; padding: 3px 0; background: transparent; }
 QToolButton#stepBtn:hover { color: %(text_primary)s; }
-QToolButton#chipBtn { background-color: %(bg_elevated)s; color: %(text_chip)s; border: 1px solid %(border_subtle)s;
-                      border-radius: 12px; padding: 3px 10px 3px 8px; }
-QToolButton#chipBtn:hover { border-color: %(accent)s; }
-QPushButton#suggestion, QPushButton#promptChip {
+QToolButton#toolChip { background-color: transparent; color: %(text_secondary)s; border: 1px solid transparent;
+                       border-radius: 8px; padding: 4px 6px; font-size: 12px; min-height: 18px; }
+QToolButton#toolChip:hover, QToolButton#toolChip:focus { background-color: %(bg_elevated)s; color: %(text_primary)s; }
+QToolButton#connectBtn { background-color: %(bg_surface)s; color: %(text_chip)s; border: 1px solid %(border_subtle)s;
+                         border-radius: 12px; padding: 2px 9px 2px 7px; font-size: 12px; }
+QToolButton#connectBtn:hover { border-color: %(accent)s; background-color: %(bg_elevated)s; }
+QToolButton::menu-indicator { image: none; width: 0px; }
+QPushButton#suggestion, QPushButton#promptCard {
     background-color: %(bg_surface)s; color: %(text_chip)s; border: 1px solid %(border_subtle)s;
-    border-radius: 10px; padding: 7px 10px; text-align: left; font-weight: normal; }
-QPushButton#promptChip { font-size: 11px; padding: 6px 9px; }
-QPushButton#suggestion:hover, QPushButton#promptChip:hover { background-color: %(bg_elevated)s; border-color: %(accent)s; }
+    border-radius: 8px; padding: 7px 10px; text-align: left; font-weight: normal; }
+QPushButton#suggestion:hover, QPushButton#promptCard:hover, QPushButton#suggestion:focus, QPushButton#promptCard:focus {
+    background-color: %(bg_elevated)s; border-color: %(accent)s; }
+QLabel#stepNumber { background-color: %(accent_soft)s; color: %(accent_text)s; border-radius: 10px; font-size: 11px;
+                    font-weight: 600; }
 QPushButton#runBtn { background-color: %(accent)s; color: %(on_accent)s; border: none; border-radius: 8px;
                      padding: 5px 14px; font-weight: 600; }
 QPushButton#runBtn:hover { background-color: %(accent_hover)s; }
@@ -241,8 +252,19 @@ def _markdown(label, text):
     if fmt is None:
         fmt = getattr(getattr(Qt, "TextFormat", Qt), "MarkdownText", None)
     if fmt is not None:
+        text = _breakable(_escape_tags(text))
+        if "http" in text or "](" in text:
+            from qgis.PyQt.QtGui import QTextDocument
+            doc = QTextDocument()
+            doc.setMarkdown(text)
+            page = re.sub(r"<body[^>]*>", "<body>", doc.toHtml())
+            page = re.sub(r'(<a href="[^"]*"><span style="[^"]*color:)#[0-9a-fA-F]{6}',
+                          lambda m: m.group(1) + T["accent_text"], page)
+            label.setTextFormat(_enum(Qt, "TextFormat", "RichText"))
+            label.setText(page)
+            return
         label.setTextFormat(fmt)
-        label.setText(_breakable(_escape_tags(text)))
+        label.setText(text)
     else:
         label.setText(_breakable(html.escape(text)).replace("\n", "<br>"))
 
@@ -459,13 +481,16 @@ class StepRow(QWidget):
         lay.addWidget(self.detail)
         if not ok:
             self.btn.setStyleSheet("color:%s;" % ERROR)
+        from qgis.PyQt.QtCore import QSize
+        from . import icons
+        self.btn.setIcon(icons.check_icon(ACCENT, 14) if ok else icons.close_icon(ERROR, 14))
+        self.btn.setIconSize(QSize(14, 14))
+        self.btn.setToolButtonStyle(_enum(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
         self._refresh()
 
     def _refresh(self):
-        mark = "✓" if self.ok else "✕"
         secs = " · %.1f s" % self._secs if self._secs is not None and self._secs >= 0.1 else ""
-        arrow = "⌃" if self.btn.isChecked() else "⌄"
-        self.btn.setText("%s  %s%s  %s" % (mark, self._label, secs, arrow))
+        self.btn.setText(" %s%s  %s" % (self._label, secs, "▴" if self.btn.isChecked() else "▾"))
 
     def _toggle(self, checked):
         self.detail.setVisible(checked)
@@ -480,12 +505,13 @@ class PlanCard(QFrame):
         super().__init__(parent)
         self.setObjectName("planCard")
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 10, 12, 10)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
         title = QLabel(tr("<b>Plan propuesto</b> <span style='color:%s'>— revisa antes de aplicar</span>") % MUTED)
         lay.addWidget(title)
         if message:
             lay.addWidget(_selectable(QLabel(html.escape(message))))
-        for step in steps:
+        for number, step in enumerate(steps, 1):
             name = tr(STEP_LABELS.get(step.tool, step.tool))
             if step.tool == "run_pyqgis":
                 warn = QLabel(tr("<b style='color:%s'>⚠ Código PyQGIS</b> — %s<br><span style='color:%s'>"
@@ -507,10 +533,19 @@ class PlanCard(QFrame):
                 lay.addWidget(_code_label(str(step.args.get("sql", ""))))
                 lay.addWidget(_copy_button(str(step.args.get("sql", "")), tr("Copiar SQL")))
             else:
-                line = QLabel(tr("• <b>%s</b> <span style='color:%s'>%s</span>")
-                              % (html.escape(name), MUTED, html.escape(describe_args(step.args))))
+                args = describe_args(step.args)
+                line = QLabel("<b>%s</b>%s" % (html.escape(name), "<br><span style='color:%s; font-size:11px'>%s</span>" % (
+                    MUTED, html.escape(args)) if args else ""))
                 line.setWordWrap(True)
-                lay.addWidget(line)
+                badge = QLabel(str(number))
+                badge.setObjectName("stepNumber")
+                badge.setFixedSize(20, 20)
+                badge.setAlignment(_enum(Qt, "AlignmentFlag", "AlignCenter"))
+                pair = QHBoxLayout()
+                pair.setSpacing(10)
+                pair.addWidget(badge, 0, _enum(Qt, "AlignmentFlag", "AlignTop"))
+                pair.addWidget(line, 1)
+                lay.addLayout(pair)
         row = QHBoxLayout()
         row.addStretch(1)
         self.b_cancel = QPushButton(tr("Cancelar"))
@@ -836,6 +871,22 @@ class StartCard(QFrame):
         QTimer.singleShot(6000, self.hide)
 
 
+class _BubbleLabel(QLabel):
+    """Texto de la burbuja del usuario: tan ancha como el mensaje, hasta 4/5 del panel (QLabel con renglones
+    automáticos pide un ancho cuadrado y partía los mensajes en columnas angostas)."""
+
+    def __init__(self, view):
+        super().__init__()
+        self._view = view
+
+    def sizeHint(self):  # noqa: N802
+        from qgis.PyQt.QtCore import QSize
+        metrics = self.fontMetrics()
+        natural = max(metrics.horizontalAdvance(line) for line in (self.text().split("\n") or [""])) + 4
+        width = min(natural, max(120, int(self._view.viewport().width() * 0.8) - 26))
+        return QSize(width, self.heightForWidth(width))
+
+
 class ChatView(QScrollArea):
     suggestion = pyqtSignal(str)
     feedback = pyqtSignal(bool)
@@ -879,8 +930,8 @@ class ChatView(QScrollArea):
         self.show_welcome()
 
     # ------------------------------------------------------------ básico
-    def _add(self, widget):
-        self.box.insertWidget(self.box.count() - 1, widget)
+    def _add(self, widget, stretch=0):
+        self.box.insertWidget(self.box.count() - 1, widget, stretch)
         QTimer.singleShot(30, self._scroll_bottom)
         return widget
 
@@ -911,20 +962,24 @@ class ChatView(QScrollArea):
     def show_welcome(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 18, 0, 0)
+        lay.setContentsMargins(0, 12, 0, 12)
+        lay.setSpacing(6)
+        lay.addStretch(1)
         in_layout = self.SUGGESTIONS is self.LAYOUT_SUGGESTIONS
         heading = tr("¿Qué quieres hacer en este layout?") if in_layout else tr("¿Qué quieres hacer hoy?")
-        title = QLabel(tr("<span style='font-size:16px'><b>%s</b></span>") % heading)
-        sub = QLabel(tr("Cuéntame qué necesitas con tus palabras y lo hacemos juntos. Antes de cambiar algo te "
-                     "muestro lo que voy a hacer, y si no te gusta solo dime «deshaz»."))
-        sub.setWordWrap(True)
+        center = _enum(Qt, "AlignmentFlag", "AlignHCenter")
+        title = QLabel(heading)
+        title.setStyleSheet("font-size: 18px; font-weight: 600;")
+        sub = QLabel(tr("Te muestro cada cambio antes de aplicarlo."))
         sub.setStyleSheet("color:%s;" % MUTED)
+        for label in (title, sub):
+            label.setWordWrap(True)
+            label.setAlignment(center)
         from ..core import settings as _settings
         from .mascot import OwlMascot
-        self.welcome_owl = OwlMascot(72, lively=_settings.mascot_enabled())
-        lay.addWidget(self.welcome_owl, 0, Qt.AlignmentFlag.AlignHCenter if hasattr(Qt, "AlignmentFlag")
-                      else Qt.AlignHCenter)
-        lay.addSpacing(6)
+        self.welcome_owl = OwlMascot(80, lively=_settings.mascot_enabled())
+        lay.addWidget(self.welcome_owl, 0, center)
+        lay.addSpacing(8)
         lay.addWidget(title)
         lay.addWidget(sub)
         if not in_layout and StartCard.needed():
@@ -940,7 +995,8 @@ class ChatView(QScrollArea):
             if card.needed():
                 lay.addSpacing(10)
                 lay.addWidget(card)
-        self._welcome = self._add(w)
+        lay.addStretch(1)
+        self._welcome = self._add(w, 100)       # ocupa el alto libre para que el saludo quede centrado
         if callable(getattr(self, "on_empty", None)):
             self.on_empty(True)
 
@@ -981,13 +1037,13 @@ class ChatView(QScrollArea):
         self._texts.append(tr("Tú: ") + text)
         row = QWidget()
         h = QHBoxLayout(row)
-        h.setContentsMargins(40, 4, 0, 4)
+        h.setContentsMargins(24, 4, 0, 4)
         h.addStretch(1)
         bubble = QFrame()
         bubble.setObjectName("userBubble")
         bl = QVBoxLayout(bubble)
         bl.setContentsMargins(12, 8, 12, 8)
-        label = _selectable(QLabel())
+        label = _selectable(_BubbleLabel(self))
         label.setObjectName("userText")
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
         label.setText(_breakable(text))
@@ -1103,7 +1159,7 @@ class ChatView(QScrollArea):
         box.setObjectName("qualityCard")
         accent = "#c28920" if warnings else T["accent"]
         box.setStyleSheet("#qualityCard { background: %s; border: 1px solid %s; border-left: 4px solid %s;"
-                          "border-radius: 9px; }" % (T["bg_surface"], T["border_subtle"], accent))
+                          "border-radius: 8px; }" % (T["bg_surface"], T["border_subtle"], accent))
         lay = QVBoxLayout(box)
         lay.setContentsMargins(14, 11, 12, 12)
         lay.setSpacing(7)
@@ -1128,7 +1184,7 @@ class ChatView(QScrollArea):
         box = QFrame()
         box.setObjectName("lessonCard")
         box.setStyleSheet("#lessonCard { background: %s; border: 1px solid %s; border-left: 3px solid %s; "
-                          "border-radius: 6px; }" % (T["bg_surface"], T["border_subtle"], T["accent"]))
+                          "border-radius: 8px; }" % (T["bg_surface"], T["border_subtle"], T["accent"]))
         lay = QVBoxLayout(box)
         lay.setContentsMargins(10, 6, 10, 6)
         label = _selectable(QLabel())
