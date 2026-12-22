@@ -34,6 +34,7 @@ LEVELS = {
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
         ("zona", "zone_rules:zone_intent", "Eventos, estaciones y datos de la vista actual"),
+        ("animacion", "anim_rules:anim_intent", "GIF y video de mapas en el tiempo con cualquier capa con fechas o años"),
         ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("editar_layout", "edit_layout_rules:edit_intent", "cambios a un layout que ya existe: letra, color, lugar, "
@@ -114,6 +115,7 @@ TRANSLATORS = [
     ("resultado", "workflow_rules:translate_verify"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("animacion", "anim_rules:to_spanish_phrase"),
     ("editar_layout", "edit_layout_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
     ("diseno", "layout_rules:design_to_spanish"),
@@ -134,6 +136,10 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("animacion", "curso"): "«haz un timelapse con las capas NDVI»: las capas ya existen; el curso preguntaría de qué imagen "
+                            "calcular el NDVI",
+    ("animacion", "sismos"): "«haz un gif de los sismos de Guerrero de 2015 a 2025»: baja los sismos con la misma regla y "
+                             "después los anima",
     ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
     ("paletas", "diseno"): "«haz un mapa bonito con la combinación 120 de Wada»: las paletas arman el mismo mapa y le ponen los colores",
     ("paletas", "especiales"): "«haz un mapa bonito con la combinación 120 de Wada»: el mapa completo, no el estilo de una capa",

@@ -104,6 +104,8 @@ CASES = [
     ("Layout", "es", "hazme un mapa bonito estilo oscuro para redes", "design_map", ""),
     ("Layout", "es", "pinta la capa {capa:Contactos} con colores pastel", "apply_pastel_colors", "sgm"),
     ("Layout", "es", "haz un mapa estilo recorte de papel", "design_map", ""),
+    ("Animación", "es", "haz un gif de {capa:Sismos} por mes estilo oscuro", "make_time_animation", ""),
+    ("Animación", "es", "¿qué capas puedo animar?", "list_time_layers", ""),
     ("Layout", "es", "quiero un mapa oscuro con la combinación 45 de Wada", "design_map", ""),
     ("Layout", "fr", "fais une belle carte avec des couleurs de Wada vertes", "design_map", ""),
     ("Layout", "es", "haz un mapa con norma con mapa de ubicación", "create_normed_layout", ""),

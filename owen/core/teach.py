@@ -203,6 +203,13 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "make_time_animation": (
+        "Hice una animación: un mapa por cada fecha con la misma área, la misma simbología y las mismas clases. Si cada "
+        "cuadro tuviera sus propias clases, un color significaría algo distinto cada año y el cambio no se podría comparar.",
+        ["Propiedades de la capa › Temporal: activa Control temporal dinámico y elige el campo con la fecha.",
+         "Ver › Paneles › Controlador temporal: elige Navegación temporal animada, el periodo y el paso.",
+         "Pulsa reproducir para verla y Exportar animación para guardar una imagen por cuadro.",
+         "Une las imágenes en un GIF o un video con otro programa, por ejemplo ffmpeg."]),
     "create_normed_layout": (
         "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
         "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "

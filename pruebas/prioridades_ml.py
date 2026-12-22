@@ -141,6 +141,13 @@ CASES = [
     ("pt", "faça um mapa de declividade da carta F14B24", "base", "recetas_naturales", "run_recipe"),
     ("fr", "fais une carte des pentes de la carte F14B24", "base", "recetas_naturales", "run_recipe"),
     # --- mapa con norma (2.32.0) y prácticas para alumnos (2.33.0) ---
+    ("es", "haz un gif de los municipios en el tiempo", "base", "animacion", "make_time_animation"),
+    ("es", "haz un video de los sismos de Guerrero de 2015 a 2025", "base", "animacion", "download_ssn_quakes"),
+    ("en", "make a gif of earthquakes in Oaxaca from 2015 to 2020", "base", "animacion", "download_ssn_quakes"),
+    ("fr", "fais une vidéo des séismes de Oaxaca de 2010 à 2020", "base", "animacion", "download_ssn_quakes"),
+    ("pt", "faça um gif dos municipios por ano", "base", "animacion", "make_time_animation"),
+    ("es", "haz un timelapse con las capas ndvi", "base", "animacion", "make_time_animation"),
+    ("es", "mapa de sismos por año", "solo", "sismos", "download_ssn_quakes"),
     ("es", "hazme un mapa bonito estilo oscuro", "base", "diseno", "design_map"),
     ("es", "embellece mi layout", "base", "diseno", "design_map"),
     ("es", "haz un mapa bonito con la combinación 120 de Wada", "base", "paletas", "design_map"),
