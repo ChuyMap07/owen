@@ -129,7 +129,7 @@ Abre el cuaderno [owen_v9_colab.ipynb](owen_v9_colab.ipynb) en una sesión GPU c
 
 Para ensayar la generación sin GPU desde la raíz ejecuta `python training/preparar_v9.py --conversations 180 --out ruta-vacia`. Regenera las especificaciones desde el complemento, comprueba que estén las herramientas de v9, valida los pasos y mezcla los ejemplos nuevos con repaso. La ejecución completa usa 5000 conversaciones de base. El archivo resumen_v9.json registra el reparto por plantilla. El cuaderno utiliza las versiones instalables de las dependencias de Colab y guarda la lista efectiva de cada ejecución.
 
-## Preparar v12: el entrenamiento completo (desde el complemento 2.58.5)
+## Preparar v12: el entrenamiento completo (desde el complemento 2.58.6)
 
 `training/owen_v12_mapas_colab.ipynb` parte del LoRA de v11 y usa `preparar_mapas.py`:
 
@@ -145,4 +145,4 @@ python training/preparar_mapas.py --out training/data --verify               # d
 ```
 
 En `resultado.json`, compara las filas `examen_mapas_*` y `mapas_*` del modelo anterior y del nuevo. Al publicar:
-`make_catalog_entry.py --tool-api 2 --min-plugin 2.58.5`.
+`make_catalog_entry.py --tool-api 2 --min-plugin 2.58.6`.
