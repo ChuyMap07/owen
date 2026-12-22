@@ -1205,3 +1205,10 @@ dashboards
 infografia
 infografias
 ranking
+satelite
+satélite
+satelital
+sentinel
+dudosas
+dudosa
+exactitud

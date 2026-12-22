@@ -255,6 +255,25 @@ TEACH = {
          "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
          "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
          "créditos: proyección, datum, fuente, autor y fecha."]),
+    "satellite_change": (
+        "Comparé dos imágenes de la misma época del año. Lo que tapan las nubes no cuenta como «sin cambio», y lo dudoso queda aparte para que lo "
+        "revises.",
+        ["Baja dos imágenes Sentinel-2 L2A de la misma época con pocas nubes.",
+         "Ráster › Calculadora ráster: calcula el NDVI de cada fecha y réstalos.",
+         "Marca como cambio lo que suba o baje más de 0.15 y comprueba las manchas en las imágenes a color."]),
+    "class_change": (
+        "Crucé los dos mapas de clases celda por celda y marqué los cambios que suelen ser errores.",
+        ["Alinea los dos mapas: Ráster › Alinear rásters.",
+         "Ráster › Calculadora ráster: antes * 1000 + después da un número por cada combinación.",
+         "Caja de herramientas › Informe de valores únicos de la capa ráster para obtener la matriz."]),
+    "change_check_points": (
+        "Repartí puntos al azar por clase. Así también se revisan los cambios que ocupan poco.",
+        ["Caja de herramientas › Puntos aleatorios en polígonos, con un número fijo por clase.",
+         "Agrega un campo «real» y llénalo viendo las imágenes, sin mirar lo que dice el mapa."]),
+    "change_accuracy": (
+        "Comparé lo que dice el mapa con lo que viste en cada punto y pesé cada clase por su superficie.",
+        ["Haz una tabla con lo que dice el mapa en las filas y lo real en las columnas.",
+         "Multiplica cada fila por la parte del área que ocupa su clase y suma la diagonal: esa es la exactitud global."]),
     "compare_periods": ("Comparé las fechas en orden cronológico y resumí las superficies en hectáreas.",
                         ["Comprueba que las fechas, clases, bandas y extensión sean comparables.",
                          "Para imágenes compara el NDVI. Para polígonos cruza las clases con Intersección."]),
