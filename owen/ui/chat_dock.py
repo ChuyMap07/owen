@@ -435,6 +435,9 @@ class ChatDock(QDockWidget):
         hl.addWidget(self._icon_button("", tr("Nueva conversación"), self.new_conversation,
                                        icons.new_chat_icon(ink, 20, hot)))
         hl.addWidget(self._icon_button("", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink, 20, hot)))
+        if self.layout_target is None:
+            hl.addWidget(self._icon_button("", tr("Explorar complementos"), self.open_plugins,
+                                           icons.extensions_icon(ink, 20, hot)))
         menu_btn = self._icon_button("", tr("Configuración"), lambda: self.open_settings(),
                                      icons.gear_icon(ink, 20, hot))
         hl.addWidget(menu_btn)
@@ -1698,6 +1701,10 @@ class ChatDock(QDockWidget):
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
+
+    def open_plugins(self):
+        from .plugins_dialog import PluginsDialog
+        PluginsDialog(self.tools, self).exec()
 
     def open_sources(self):
         """Ventana sin bloquear el mapa: se puede seleccionar cartas en el índice con ella abierta."""

@@ -192,3 +192,14 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 ### Preparación del entrenamiento de v11
 
 - `entrenamiento_v11_t.py` compila las celdas del cuaderno y genera un piloto sin GPU. Comprueba separación, aclaraciones, cobertura, colisiones de entrada y rechazo de un directorio ocupado.
+
+### Comparación de versiones de v12
+
+- `versiones_v12_t.py` verifica las seis categorías, límites, preguntas y recuentos en cuatro idiomas.
+- `qgis_local/versiones_v12_t.py` compara puntos y tablas en memoria, con filtros, nulos y SRC distintos.
+- `qgis_local/cambios_v12_t.py` prueba el panel, el filtrado, la confirmación, la revalidación, el mapa y deshacer.
+- `entrenamiento_v12_t.py` comprueba el cuaderno, quince familias, el orden de las entradas y 23 preguntas reservadas.
+- `desplazamientos_v12_t.py` y `qgis_local/desplazamientos_v12_t.py` comprueban umbrales, azimut, orden, cambios tras revisar, SRC, dibujo y deshacer.
+- `geodatabase_v12_t.py` comprueba rutas. `qgis_local/geodatabase_v12_t.py` verifica lectura, comparación y copia si el GDAL de prueba puede crear geodatabases.
+- `zonas_v12_t.py` valida contratos, coordenadas, fechas y chat. `qgis_local/zonas_v12_t.py` prueba selección, reproyección y guardado sin repetir la consulta.
+- `complementos_v12_t.py` y `qgis_local/complementos_v12_t.py` cubren chat, ambigüedad, cambios de estado, menús, confirmación y un algoritmo registrado durante la sesión.

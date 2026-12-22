@@ -1,0 +1,14 @@
+{
+  "Elige una carpeta .gdb local. No selecciones sus archivos internos.": "Choose a local .gdb folder. Do not select individual files inside it.",
+  "No se pudo leer la geodatabase con OpenFileGDB. Comprueba el formato y los permisos.": "OpenFileGDB could not read this geodatabase. Check its format and permissions.",
+  "Geodatabase": "Geodatabase",
+  "Geodatabase · .gdb": "Geodatabase · .gdb",
+  "Abre una geodatabase de ArcGIS para revisar sus capas vectoriales y tablas en modo de lectura.": "Open an ArcGIS geodatabase to review its vector layers and tables in read-only mode.",
+  "Elegir carpeta .gdb": "Choose .gdb folder",
+  "Añadir en modo de lectura": "Add as read-only",
+  "Copiar a GeoPackage": "Copy to GeoPackage",
+  "Añade primero la capa elegida y comprueba que no esté duplicada.": "Add the chosen layer first and check that it is not duplicated.",
+  "Leyendo el catálogo local…": "Reading local catalog…",
+  "Sólo lectura · %d capas y tablas · %d campos": "Read-only · %d layers and tables · %d fields",
+  "No se pudo activar el modo de lectura.": "Could not enable read-only mode."
+}
