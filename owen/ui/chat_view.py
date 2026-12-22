@@ -128,6 +128,7 @@ STEP_LABELS = {
     "list_plugins": tr("Explorar complementos"),
     "open_plugin_tool": tr("Abrir herramienta de complemento"),
     "search_zone": tr("Buscar por zona"),
+    "open_site_planner": tr("Priorizar sitios"),
     "interpolate": tr("Interpolar superficie"),
     "triangulate": tr("Triangulación de Delaunay"),
 }

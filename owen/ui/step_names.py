@@ -115,6 +115,8 @@ MORE = {
     "raster_to_polygons": "Ráster a polígonos",
     "pivot_table": "Tabla dinámica",
     "design_map": "Mapa con diseño",
+    "site_study": "¿Dónde conviene?",
+    "open_site_planner": "Priorizar sitios",
     "make_time_animation": "GIF o video en el tiempo",
     "list_time_layers": "Capas con fechas",
     "edit_layout_item": "Cambiar elemento del layout",

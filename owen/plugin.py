@@ -56,6 +56,7 @@ class _Surface:
 
     def remove(self):
         if self.dock is not None:
+            self.dock.disconnect_mobile()
             try:
                 self.remove_dock(self.dock)
             except Exception:  # noqa: BLE001 - la ventana puede estar cerrándose
@@ -154,6 +155,7 @@ class OwenPlugin:
             QTimer.singleShot(15000, self._check_sources)
             QTimer.singleShot(20000, self._check_model_update)
             QTimer.singleShot(5000, self._prewarm_engine)
+            QTimer.singleShot(8000, self._resume_phone)
         except Exception:  # noqa: BLE001
             pass
         self._start_maps()
@@ -200,6 +202,20 @@ class OwenPlugin:
         except Exception:  # noqa: BLE001
             level = 0
         bar.pushWidget(item, level, 0)
+
+    def _resume_phone(self):
+        """Vuelve a conectar el teléfono recordado, sin abrir el panel si está cerrado."""
+        try:
+            from .core import phone_link
+            if self.main is None or phone_link.load(settings.data_dir()) is None:
+                return
+            hidden = self.main.dock is None
+            dock = self.main.ensure_dock()
+            if hidden:
+                dock.hide()
+            dock.resume_mobile()
+        except Exception:  # noqa: BLE001 - nunca estorbar al abrir QGIS
+            pass
 
     def _move_models(self):
         """Copia en segundo plano los modelos de <perfil>/owen/models a la carpeta de Owen junto a las descargas.
