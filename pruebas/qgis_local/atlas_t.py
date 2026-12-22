@@ -130,6 +130,7 @@ def test():
 
     from owen.core import i18n
     i18n.set_lang("es")
+    i18n._STATE["lang"] = "es"      # set_lang sólo guarda el ajuste (vale al reiniciar); en CI el sistema está en inglés
     prj.clear()
     prj.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
     zones, points, roads = data()

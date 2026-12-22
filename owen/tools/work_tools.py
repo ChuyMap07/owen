@@ -746,7 +746,8 @@ def register(qtools):
     def _targets(layers, geom=None, raster_ok=False):
         if not layers or (isinstance(layers, str) and normalize(layers) in ("todas", "todas las capas", "all",
                                                                            "todos")):
-            out = [l for l in project().mapLayers().values()
+            from .qgis_tools import own_layers      # sin las capas privadas de los mapas de Owen (ubicación, contexto…)
+            out = [l for l in own_layers(project())
                    if (isinstance(l, QgsVectorLayer) and l.isSpatial()) or (raster_ok and isinstance(l, QgsRasterLayer))]
             out = [l for l in out if not l.customProperty("owen/hidden") and l.providerType() not in ("wms", "xyz")
                    and "type=xyz" not in l.source()]
