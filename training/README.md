@@ -146,3 +146,7 @@ python training/preparar_mapas.py --out training/data --verify               # d
 
 En `resultado.json`, compara las filas `examen_mapas_*` y `mapas_*` del modelo anterior y del nuevo. Al publicar:
 `make_catalog_entry.py --tool-api 2 --min-plugin 2.58.6`.
+
+## Entrenar en Kaggle
+
+`owen_v12_kaggle.ipynb` hace lo mismo que `owen_v12_mapas_colab.ipynb`, pero pensado para **Save Version › Save & Run All**: busca el LoRA de v11 en las entradas, baja el código de GitHub en una versión fija y guarda todo en `/kaggle/working/owen-entrenamiento-v12`. `train.py --max-hours` se detiene antes de que se acabe la sesión, deja `pausa.json` y, al agregar esa salida como entrada, continúa desde el último punto de control. Sin `--max-hours`, `train.py` funciona igual que antes en Colab.
