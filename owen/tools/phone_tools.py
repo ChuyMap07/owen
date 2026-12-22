@@ -117,15 +117,15 @@ def photo_place(path):
 
 
 # ------------------------------------------------------------------ hacia el teléfono
-def layout_jpeg(layout):
-    """Primera página del layout como imagen para el chat."""
+def layout_jpeg(layout, number=0, side=SIDE, quality=83):
+    """Una página del layout como imagen para el teléfono."""
     from qgis.core import QgsLayoutExporter
     from qgis.PyQt.QtCore import QSize
     from ..ui.mobile_preview import jpeg
-    page = layout.pageCollection().page(0).pageSize()
-    scale = SIDE/max(page.width(), page.height(), 1)
+    page = layout.pageCollection().page(number).pageSize()
+    scale = side/max(page.width(), page.height(), 1)
     size = QSize(max(1, int(page.width()*scale)), max(1, int(page.height()*scale)))
-    return jpeg(QgsLayoutExporter(layout).renderPageToImage(0, size), SIDE)
+    return jpeg(QgsLayoutExporter(layout).renderPageToImage(number, size), side, quality)
 
 
 def _free(name, ext):

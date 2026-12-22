@@ -21,6 +21,7 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from ..core.chat_log import ChatLog
 from ..core.i18n import tr
 
 from . import theme as _theme
@@ -508,6 +509,8 @@ class StepRow(QWidget):
 class PlanCard(QFrame):
     run = pyqtSignal()
     cancel = pyqtSignal()
+    on_decide = None        # la copia del chat (ver core/chat_log.py)
+    log_id = None
 
     def __init__(self, message, steps, parent=None):
         super().__init__(parent)
@@ -572,6 +575,8 @@ class PlanCard(QFrame):
         lay.addWidget(self.state)
 
     def _decide(self, ok):
+        if self.on_decide:
+            self.on_decide(ok)
         self.b_run.setEnabled(False)
         self.b_cancel.setEnabled(False)
         self.b_run.hide()
@@ -935,7 +940,18 @@ class ChatView(QScrollArea):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
         self._texts = []
+        self.log = ChatLog()        # lo mismo que se ve aquí, en datos: lo lee QField
         self.show_welcome()
+
+    def _tell(self, kind, text="", **data):
+        """Anota en la copia del chat lo que se acaba de mostrar, sin carpetas del equipo."""
+        from ..core.remote_full import clean
+        if text and kind != "user":
+            rich = kind in ("owen", "lesson")
+            text = clean(text, 6000, markdown=rich, translate=False)
+            if rich:
+                text = _escape_tags(text).replace("![", "[")
+        return self.log.add(kind, text=text, **data)
 
     # ------------------------------------------------------------ básico
     def _add(self, widget, stretch=0):
@@ -962,6 +978,7 @@ class ChatView(QScrollArea):
         if getattr(self, "update_card", None) is not None and self.update_card not in keep:
             self.update_card = None
         self._texts = []
+        self.log.clear()
 
     def text(self):
         return "\n".join(self._texts)
@@ -1043,6 +1060,7 @@ class ChatView(QScrollArea):
     def add_user(self, text):
         self._hide_welcome()
         self._texts.append(tr("Tú: ") + text)
+        self._tell("user", text)
         row = QWidget()
         h = QHBoxLayout(row)
         h.setContentsMargins(24, 4, 0, 4)
@@ -1063,6 +1081,7 @@ class ChatView(QScrollArea):
     def add_assistant(self, text, feedback=True):
         text = self._x(text)
         self._texts.append(tr("Owen: ") + text)
+        self._tell("owen", text)
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 2, 0, 2)
@@ -1112,6 +1131,7 @@ class ChatView(QScrollArea):
 
     def add_options(self, options):
         """Botones con las interpretaciones de una pregunta aclaratoria: al pulsar uno se envía como petición."""
+        self._tell("options", options=list(options))
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 4)
@@ -1155,6 +1175,7 @@ class ChatView(QScrollArea):
             return None
         text = self._x(text)
         self._texts.append(text)
+        self._tell("text", text)
         label = _selectable(QLabel())
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
         label.setText(_breakable(text))
@@ -1182,6 +1203,7 @@ class ChatView(QScrollArea):
             label.setStyleSheet("background: transparent; border: none; font-weight: %s;" % ("600" if bold else "400"))
             self._texts.append(translated)
             lay.addWidget(label)
+        self._tell("note", "\n".join(self._x(t) for t in (title, "\n".join(checks), warnings) if t))
         return self._add(box)
 
     def add_lesson(self, text):
@@ -1189,6 +1211,7 @@ class ChatView(QScrollArea):
         if not text:
             return None
         self._texts.append(text)
+        self._tell("lesson", text)
         box = QFrame()
         box.setObjectName("lessonCard")
         box.setStyleSheet("#lessonCard { background: %s; border: 1px solid %s; border-left: 3px solid %s; "
@@ -1206,6 +1229,7 @@ class ChatView(QScrollArea):
         label = tr(STEP_LABELS.get(tool, tool))
         detail = self._x(detail) if detail else detail
         self._texts.append("%s %s: %s" % ("✓" if ok else "✕", tool, detail or ""))
+        self._tell("step", detail or "", title=label, ok=bool(ok))
         row = self._add(StepRow(label, detail, ok, secs))
         if not ok:
             b = QPushButton(tr("¿Por qué falló? Pregúntale a Owen"))
@@ -1237,25 +1261,35 @@ class ChatView(QScrollArea):
             QDesktopServices.openUrl(QUrl.fromLocalFile(p))
         label.mousePressEvent = open_it
         self._texts.append(tr("Imagen: %s") % path)
+        self._tell("image", _path=path)
         return self._add(label)
 
     def add_code(self, code, explanation):
         self._texts.append(tr("Código: %s") % explanation)
+        self._tell("note", tr("Código listo para revisar en QGIS: %s") % explanation)
         return self._add(CodeCard(code, explanation))
 
     def add_note(self, text, error=False):
         text = self._x(text)
         self._texts.append(text)
+        self._tell("error" if error else "note", text)
         label = _selectable(QLabel())
         label.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
         label.setText(_breakable(text))
         label.setStyleSheet("color:%s; font-size: 11px;" % (ERROR if error else MUTED))
         return self._add(label)
 
-    def add_plan(self, message, steps):
+    def add_plan(self, message, steps, desk=False):
+        """`desk`: el plan sólo se puede aceptar aquí, no desde el teléfono."""
         message = self._x(message)
         self._texts.append(tr("Plan: %s %s") % (message, " ".join(s.tool for s in steps)))
-        return self._add(PlanCard(message, steps))
+        from ..core.remote_full import clean
+        card = PlanCard(message, steps)
+        entry = card.log_id = self._tell("plan", message, desk=desk, done="", steps=[
+            {"title": step_title(s.tool, s.args), "detail": clean(describe_args(s.args, 300), 320, translate=False)}
+            for s in steps])
+        card.on_decide = lambda ok: self.log.update(entry, done="yes" if ok else "no")
+        return self._add(card)
 
     # ------------------------------------------------------------ pensando
     def start_thinking(self, text=tr("Pensando")):

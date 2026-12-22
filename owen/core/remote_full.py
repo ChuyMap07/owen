@@ -93,14 +93,17 @@ class FullProposal(Proposal):
         return clean("\n".join(rows), 3000)+"\n\n"+tr("¿Lo hago? Tienes %d minutos para contestar.") % MINUTES
 
 
-def clean(text, limit=3500):
+def clean(text, limit=3500, markdown=False, translate=True):
     """Texto para el teléfono: traducido, sin Markdown ni carpetas del equipo, y sin nada con forma de credencial."""
-    text = translate_text(str(text or ""))
+    text = str(text or "")
+    if translate:
+        text = translate_text(text)
     text = _SECRET.sub("…", text)
     text = _PATH.sub(lambda m: _short(m[0]), text)
     text = re.sub(r"\[([^\]]+)\]\((?!https?:)[^)]*\)", r"\1", text)
-    text = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m[1] or m[2], text)
-    text = re.sub(r"^#{1,6}\s+", "", text, flags=re.M).replace("`", "")
+    if not markdown:
+        text = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m[1] or m[2], text)
+        text = re.sub(r"^#{1,6}\s+", "", text, flags=re.M).replace("`", "")
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0]+"…"
 

@@ -169,8 +169,9 @@ class OwenPlugin:
     def _resume_phone(self):
         """Vuelve a conectar el teléfono recordado, sin abrir el panel si está cerrado."""
         try:
-            from .core import phone_link
-            if self.main is None or phone_link.load(settings.data_dir()) is None:
+            from .core import phone_link, qfield_link
+            if self.main is None or not (phone_link.load(settings.data_dir())
+                                         or qfield_link.Phones(settings.data_dir()).items):
                 return
             hidden = self.main.dock is None
             dock = self.main.ensure_dock()

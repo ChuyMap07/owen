@@ -21,7 +21,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..core import modes, settings
-from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent
+from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent, Decision
 from ..core.schema import RESPONSE_SCHEMA
 from ..tools.registry import ToolError
 from .workers import ModelWorker
@@ -329,6 +329,7 @@ class ChatDock(QDockWidget):
         self._turn_steps = []
         self._generation = 0
         self._remote_turn = None
+        self._phone_turn = False
         self._worker = None
         self._pending = None
         self._saved_pause = None
@@ -439,9 +440,10 @@ class ChatDock(QDockWidget):
         if self.layout_target is None:
             self.agent_menu = QMenu(self)
             self.agent_menu.addAction(tr("Priorizar sitios"), self.open_sites)
-            self.mobile_action = self.agent_menu.addAction(tr("Conectar Telegram"), self.open_mobile)
+            self.qfield_action = self.agent_menu.addAction(tr("Conectar QField"), self.open_qfield)
             # WhatsApp necesita un número de empresa en Meta y un servidor propio: queda aparte, para quien ya los tenga.
             more = self.agent_menu.addMenu(tr("Otras conexiones"))
+            self.mobile_action = more.addAction(tr("Conectar Telegram"), self.open_mobile)
             self.whatsapp_action = more.addAction(tr("Conectar WhatsApp"), self.open_whatsapp)
             agent_btn = self._icon_button("", tr("Agente de proyecto"), self.open_agent_menu,
                                           icons.flow_icon(ink, 20, hot))
@@ -951,9 +953,9 @@ class ChatDock(QDockWidget):
         if hasattr(self.provider, "reply_lang"):
             self.provider.reply_lang = code
 
-    def _send_text(self, text, *, remote=None):
+    def _send_text(self, text, *, remote=None, phone=False):
         self.input.setPlainText(text)
-        self._on_send_clicked(remote=remote)
+        self._on_send_clicked(remote=remote, phone=phone)
 
     def _on_feedback(self, good):
         if good:
@@ -961,7 +963,7 @@ class ChatDock(QDockWidget):
         else:
             self.report_failure()
 
-    def _on_send_clicked(self, *, remote=None):
+    def _on_send_clicked(self, *, remote=None, phone=False):
         if self._recorder is not None:   # Enter mientras se dicta: termina el dictado
             self._stop_recording()
             return
@@ -973,6 +975,7 @@ class ChatDock(QDockWidget):
         text = self.input.toPlainText().strip()
         if not text:
             return
+        self._phone_turn = phone         # se pidió desde QField: nadie está frente a QGIS
         self.input.clear()
         if self._checkpoint is not None and not self.attachments and text.lower().strip(" .!") in (
                 "continúa", "continua", "reanuda", "reintenta", "resume", "retry", "retomar", "reprendre"):
@@ -1135,6 +1138,8 @@ class ChatDock(QDockWidget):
         if self._remote_turn:
             self._remote_turn.decision(decision)
             return
+        if self._phone_turn and decision.kind == AUTO and self._desk_only(decision.steps):
+            decision = Decision(CONFIRM, decision.message, decision.steps)
         route = getattr(self.provider, "last_route", None)
         if decision.kind in (AUTO, CONFIRM) and self.mode == modes.CODIGO and \
                 any(st.tool == "run_pyqgis" for st in decision.steps):
@@ -1182,10 +1187,20 @@ class ChatDock(QDockWidget):
         args = json.dumps(step.args, ensure_ascii=False)
         return "• %s %s  [%s]" % (step.tool, args, risk)
 
+    def _desk_only(self, steps):
+        """¿Algún paso ejecuta código, borra datos o abre ventanas? Ésos sólo se aceptan frente a QGIS."""
+        from ..core.remote_full import DeskOnly, check
+        try:
+            for step in steps:
+                check(self.tools.registry, step)
+        except (DeskOnly, KeyError):
+            return True
+        return False
+
     def _show_plan(self, decision):
         self._pending = decision.steps
         self.chat.stop_thinking()
-        self._plan_card = self.chat.add_plan(decision.message, decision.steps)
+        self._plan_card = self.chat.add_plan(decision.message, decision.steps, self._desk_only(decision.steps))
         self._send_icon(False)
         self.btn_send.setToolTip(tr("Primero aplica o cancela el plan"))
         self._plan_card.run.connect(self._confirm_plan)
@@ -1307,7 +1322,7 @@ class ChatDock(QDockWidget):
             self._set_busy(False)
             return
         steps, self._pending = self._pending, None
-        if self._plan_card is not None and self._plan_card.b_run.isVisible():
+        if self._plan_card is not None and not self._plan_card.b_run.isHidden():
             self._plan_card.run.disconnect()
             self._plan_card._decide(True)
         self._plan_card = None
@@ -1481,7 +1496,7 @@ class ChatDock(QDockWidget):
             self._log_failure("plan_cancelado", detail={"pasos": [s.to_dict() for s in self._pending]})
         self._turn_steps = []
         self._pending = None
-        if self._plan_card is not None and self._plan_card.b_cancel.isVisible():
+        if self._plan_card is not None and not self._plan_card.b_cancel.isHidden():
             self._plan_card.cancel.disconnect()
             self._plan_card._decide(False)
         self._plan_card = None
@@ -1757,6 +1772,15 @@ class ChatDock(QDockWidget):
     def open_agent_menu(self):
         self.agent_menu.popup(self.agent_btn.mapToGlobal(self.agent_btn.rect().bottomLeft()))
 
+    def open_qfield(self):
+        self.qfield().open()
+
+    def qfield(self):
+        from .qfield_dialog import QFieldDialog
+        if getattr(self, "_qfield", None) is None:
+            self._qfield = QFieldDialog(self)
+        return self._qfield
+
     def open_mobile(self):
         from .mobile_dialog import MobileDialog
         if getattr(self, "_mobile", None) is None:
@@ -1775,7 +1799,9 @@ class ChatDock(QDockWidget):
 
     def resume_mobile(self):
         """Al abrir QGIS: vuelve a conectar el teléfono que el usuario pidió recordar."""
-        from ..core import phone_link
+        from ..core import phone_link, qfield_link
+        if self.layout_target is None and qfield_link.Phones(settings.data_dir()).items:
+            self.qfield().resume()
         if self.layout_target is None and getattr(self, "_mobile", None) is None:
             record = phone_link.load(settings.data_dir())
             if record:
@@ -1785,6 +1811,8 @@ class ChatDock(QDockWidget):
 
     def disconnect_mobile(self, keep=False):
         """`keep`: sólo cambió el proyecto, así que el teléfono recordado sigue conectado."""
+        if not keep and getattr(self, "_qfield", None) is not None:
+            self._qfield.shutdown()
         if getattr(self, "_whatsapp", None) is not None:
             self._whatsapp.disconnect_bot()
             self._whatsapp.hide()

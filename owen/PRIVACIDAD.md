@@ -50,6 +50,9 @@ Solo en estos casos:
    archivos y las ubicaciones de ese chat. Las notas de voz se transcriben en tu equipo. El token del bot se guarda
    únicamente si pides recordar el teléfono (cifrado en Windows) y se borra al desconectar.
 
+**QField** no manda nada a Internet: si conectas tu teléfono, habla directo con tu computadora por la red local, cifrado, y sólo
+con los teléfonos que autorizaste. El servidor local se abre al usar «Conectar QField» y se cierra si no queda ninguno.
+
 Consulta [cómo se gestionan las credenciales y los informes](https://github.com/ChuyMap07/owen/blob/main/docs/AUTENTICACION.md) en el repositorio.
 
 Owen bloquea los algoritmos de Processing que descargan datos de Internet. Después de la instalación, Owen

@@ -1,10 +1,12 @@
-# Controlar Owen desde el celular
+# Controlar Owen desde el celular por Telegram
+
+La forma principal es [Owen dentro de QField](QFIELD.md), con el mismo chat, el mapa y los layouts. Telegram queda para cuando no estás en la misma red que tu computadora.
 
 Le escribes a Owen por Telegram y él trabaja en el QGIS de tu computadora. Es gratis, no necesita servidor y sólo tu teléfono puede dar órdenes. La computadora debe estar encendida, con Internet y con QGIS abierto.
 
 ## Conectarlo la primera vez (unos cinco minutos)
 
-1. En QGIS abre Owen y pulsa **Agente de proyecto → Conectar Telegram**.
+1. En QGIS abre Owen y pulsa **Agente de proyecto → Otras conexiones → Conectar Telegram**.
 2. Pulsa **Abrir BotFather en este equipo**. Es la cuenta oficial de Telegram para crear bots ([web.telegram.org](https://web.telegram.org) también sirve si no tienes Telegram instalado en la computadora).
 3. Escríbele `/newbot`, ponle un nombre y un usuario que termine en `bot`. BotFather te contesta con un **token**, una clave larga.
 4. Copia el token y pégalo en la ventana de Owen. No se lo mandes a nadie, tampoco a un chat de ayuda.

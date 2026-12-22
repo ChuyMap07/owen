@@ -7,7 +7,7 @@ Cada persona puede vincular su propio bot a un chat privado y una sesión de QGI
 ## Primera conexión
 
 1. En Telegram, abre el [BotFather oficial](https://t.me/BotFather), envía `/newbot` y sigue los pasos de [Telegram](https://core.telegram.org/bots/tutorial). Usa un bot nuevo dedicado a Owen. No compartas el token ni lo envíes como mensaje al bot.
-2. En el panel de Owen abre **Agente de proyecto → Conectar Telegram**. Pega el token en el campo oculto y pulsa **Conectar**. Se borra el campo al iniciar y se comprueba el nombre del bot.
+2. En el panel de Owen abre **Agente de proyecto → Otras conexiones → Conectar Telegram**. Pega el token en el campo oculto y pulsa **Conectar**. Se borra el campo al iniciar y se comprueba el nombre del bot.
 3. Abre el chat privado con ese bot en tu teléfono. Puedes escanear el código QR o pulsar Iniciar y enviar el mensaje `/vincular` con el código que muestra QGIS. Tienes cinco minutos. El código es de un solo uso.
 4. En QGIS acepta la solicitud sólo si tú acabas de mandar el código. Si no reconoces la solicitud pulsa **Desconectar**. Antes de aceptar elige entre la bandeja predeterminada y el control remoto de una hora.
 5. Prueba `/ayuda`. Usa **Mantener conectado en segundo plano** si quieres trabajar con el mapa. Vuelve al menú del agente para abrir la bandeja. Cerrar la ventana de Telegram desconecta el bot.

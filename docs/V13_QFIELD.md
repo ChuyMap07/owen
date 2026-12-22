@@ -1,5 +1,7 @@
 # Consultar a Owen desde el mapa de QField
 
+Para tener el chat completo, el mapa y los layouts dentro de QField usa [Owen dentro de QField](QFIELD.md). Esta guía es de la versión anterior, que sólo prepara mensajes de Telegram.
+
 Este complemento de proyecto prepara un mensaje en QField y abre un borrador en Telegram. Tú compruebas el destinatario y pulsas **Enviar**. La respuesta llega al mismo chat. Si sólo quieres escribir a Owen, basta con [Telegram y el control remoto](V13_TELEGRAM.md).
 
 ## Preparación

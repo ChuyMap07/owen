@@ -30,13 +30,13 @@ def _view(canvas, web=False):
     return settings, identity
 
 
-def jpeg(image, side=1200):
+def jpeg(image, side=1200, quality=83):
     if image.isNull() or max(image.width(), image.height()) > side:
         raise ValueError
     buffer = QBuffer()
     if not buffer.open(getattr(QIODevice, "OpenModeFlag", QIODevice).WriteOnly):
         raise ValueError
-    if not image.save(buffer, "JPEG", 83):
+    if not image.save(buffer, "JPEG", quality):
         raise ValueError
     data = bytes(buffer.data())
     buffer.close()
