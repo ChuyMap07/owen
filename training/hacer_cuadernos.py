@@ -1,0 +1,289 @@
+"""Escribe `entrenamiento/`: un cuaderno de Colab por versión (de la plantilla de este archivo), el ZIP con el código y el LEEME.
+
+    python training/hacer_cuadernos.py
+
+Se vuelve a correr cuando cambia algo de `training/` o las herramientas de Owen; no se editan los cuadernos a mano. Lo que estrena cada
+versión está en `versiones.json`."""
+import configparser
+import json
+from pathlib import Path
+import re
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "entrenamiento"
+REPO = "ChuyMap07/owen"
+VERSIONS = json.loads((ROOT / "training/versiones.json").read_text(encoding="utf8"))
+WHAT = {
+    "v12": "mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas",
+    "v13": "estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas",
+    "v14": "buscador mundial de datos y servicios de mapas",
+    "v15": "informes que se pueden rastrear y bitácora",
+    "v16": "cambios entre fechas con imágenes de satélite",
+    "v17": "guardar y repetir procedimientos",
+    "v18": "reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM",
+}
+# Lo que no hace falta para preparar ejemplos ni entrenar, y pesa.
+SKIP = re.compile(r"__pycache__|\.pyc$|^owen/resources/(?:indices/paises|fonts|sources|qfield|certs)/|^owen/resources/.*\.(?:gpkg|png|svg|ttf|otf)$"
+                  r"|^training/(?:data|servidor_reportes)|\.ipynb$")
+
+
+def package(path):
+    """ZIP reproducible (misma fecha en todos los archivos): si el código no cambió, el archivo tampoco."""
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in sorted(p for d in ("owen", "training") for p in (ROOT / d).rglob("*") if p.is_file()):
+            name = f.relative_to(ROOT).as_posix()
+            if not SKIP.search(name):
+                z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), f.read_bytes(), zipfile.ZIP_DEFLATED, 9)
+
+
+CELLS = [("md", '''
+# Owen @V@ · Entrenamiento en Google Colab
+
+Le enseña a Owen: **@QUE@**. Repasa todo lo anterior y no publica nada.
+
+**Qué necesita:** la carpeta que dejó en tu Drive el entrenamiento de la **@ANTES@** (`owen-entrenamiento-@ANTES@`). El cuaderno la encuentra solo.
+
+1. Menú **Entorno de ejecución › Cambiar tipo de entorno de ejecución › GPU T4** › Guardar.
+2. Menú **Entorno de ejecución › Ejecutar todas**.
+3. Acepta el permiso de Google Drive y deja la pestaña abierta.
+
+**Si Colab se desconecta,** vuelve a hacer lo mismo: continúa donde se quedó, porque todo se guarda en tu Drive.
+
+**Al terminar,** manda a Claude el archivo `resultado.json` de `Mi unidad/owen-entrenamiento-@V@`. Entrena la versión siguiente después de revisarlo.
+'''), ("md", '''
+## 1. Conecta Drive y busca el modelo @ANTES@
+'''), ("code", '''
+EJECUCION_ANTERIOR = ""   # Sólo si el cuaderno te lo pide: nombre de la carpeta de la @ANTES@ que quieres usar
+HORAS = 11.0              # antes de que Colab corte la sesión, el cuaderno guarda y se detiene
+
+import os, time
+INICIO = time.time()
+os.environ['CUDA_VISIBLE_DEVICES'] = '0'
+os.environ['TOKENIZERS_PARALLELISM'] = 'false'
+import datetime, hashlib, io, json, shutil, subprocess, sys, urllib.request, zipfile
+from pathlib import Path
+from google.colab import drive
+
+VERSION, ANTES = '@V@', '@ANTES@'
+if subprocess.run(['nvidia-smi', '-L']).returncode:
+    raise RuntimeError('No hay GPU. Entorno de ejecución › Cambiar tipo de entorno de ejecución › GPU T4, y vuelve a ejecutar todo.')
+drive.mount('/content/drive')
+DRIVE = Path('/content/drive/MyDrive')
+TRABAJO = Path('/content/owen_' + VERSION)
+os.chdir('/content')
+shutil.rmtree(TRABAJO, ignore_errors=True)
+TRABAJO.mkdir(parents=True)
+
+
+def completo(carpeta):
+    return (carpeta/'adapter_config.json').is_file() and any((carpeta/f).is_file() for f in ('adapter_model.safetensors', 'adapter_model.bin'))
+
+
+anterior = DRIVE/('owen-entrenamiento-' + ANTES)
+if not anterior.is_dir():
+    raise RuntimeError('No encuentro «owen-entrenamiento-%s» en Mi unidad de este Drive. Entrena primero la %s, o entra con la cuenta de Google '
+                       'donde la entrenaste.' % (ANTES, ANTES))
+nombre = 'owen-1.7b-%s-lora' % ANTES
+carpetas = [anterior/EJECUCION_ANTERIOR.strip()] if EJECUCION_ANTERIOR.strip() else [anterior] + sorted(p for p in anterior.iterdir() if p.is_dir())
+previos = [c/nombre for c in carpetas if completo(c/nombre)]
+terminados = [p for p in previos if (p.parent/'resultado.json').is_file()]
+previos = terminados or previos
+if not previos:
+    raise RuntimeError('En «%s» no hay un modelo terminado (%s). ¿Acabó el entrenamiento de la %s?' % (anterior.name, nombre, ANTES))
+if len(previos) > 1:
+    raise RuntimeError('Hay varios modelos %s. Escribe arriba, en EJECUCION_ANTERIOR, la carpeta que quieres usar: %s'
+                       % (ANTES, ', '.join(p.parent.name for p in previos)))
+previo = previos[0]
+huella_previo = hashlib.sha256(next(previo.glob('adapter_model.*')).read_bytes()).hexdigest()
+print('Modelo de partida:', previo)
+
+# Se continúa la ejecución sin terminar de esta versión; si no hay, se empieza una.
+base = DRIVE/('owen-entrenamiento-' + VERSION)
+base.mkdir(exist_ok=True)
+hechas = sorted(p for p in base.iterdir() if (p/'ejecucion.json').is_file())
+abiertas = [p for p in hechas if not (p/'resultado.json').is_file()]
+if abiertas:
+    SALIDA = abiertas[-1]
+    ficha = json.loads((SALIDA/'ejecucion.json').read_text())
+    if ficha['modelo_previo'] != huella_previo:
+        raise RuntimeError('La ejecución %s empezó con otro modelo %s. Usa el mismo o cambia de nombre esa carpeta para empezar de nuevo.' % (SALIDA.name, ANTES))
+    print('CONTINÚO la ejecución', SALIDA.name)
+elif hechas:
+    raise RuntimeError('La %s ya está entrenada en «%s». Para entrenarla otra vez, cambia de nombre esa carpeta.' % (VERSION, hechas[-1].name))
+else:
+    SALIDA = base/datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    ficha = {'version': VERSION, 'modelo_previo': huella_previo, 'carpeta_previa': str(previo)}
+    print('Ejecución nueva:', SALIDA.name)
+'''), ("md", '''
+## 2. Trae el código
+
+Se baja solo de GitHub. Si no se puede, sube `owen-entrenamiento.zip` a `Mi unidad` y vuelve a ejecutar todo.
+'''), ("code", '''
+def bajar(url):
+    pedido = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    for espera in (3, 10, 30, 0):
+        try:
+            return urllib.request.urlopen(pedido, timeout=180).read()
+        except OSError:
+            if not espera:
+                raise
+            time.sleep(espera)
+
+
+propio = SALIDA/'codigo.zip'          # al continuar se usa exactamente el código con el que se empezó
+if propio.is_file():
+    paquete, origen = propio.read_bytes(), 'esta misma ejecución'
+else:
+    try:
+        paquete, origen = bajar('https://raw.githubusercontent.com/@REPO@/main/entrenamiento/owen-entrenamiento.zip'), 'GitHub'
+        zipfile.ZipFile(io.BytesIO(paquete)).testzip()
+    except (OSError, zipfile.BadZipFile) as exc:
+        local = DRIVE/'owen-entrenamiento.zip'
+        if not local.is_file():
+            raise RuntimeError('No pude bajar el código de GitHub (%s). Sube owen-entrenamiento.zip a Mi unidad y vuelve a ejecutar todo.' % exc)
+        paquete, origen = local.read_bytes(), 'tu Drive'
+raiz = (TRABAJO/'codigo').resolve()
+with zipfile.ZipFile(io.BytesIO(paquete)) as z:
+    for name in z.namelist():
+        if not (raiz/name).resolve().is_relative_to(raiz):
+            raise ValueError('Ruta inválida en el ZIP.')
+    z.extractall(raiz)
+if VERSION not in json.loads((raiz/'training/versiones.json').read_text(encoding='utf8')):
+    raise RuntimeError('Ese ZIP no conoce la %s. Usa el más reciente de GitHub.' % VERSION)
+SALIDA.mkdir(exist_ok=True)
+if not propio.is_file():
+    propio.write_bytes(paquete)
+ficha['complemento'] = next(l.split('=', 1)[1].strip() for l in (raiz/'owen/metadata.txt').read_text(encoding='utf8').splitlines() if l.startswith('version='))
+(SALIDA/'ejecucion.json').write_text(json.dumps(ficha, indent=1))
+os.chdir(raiz)
+print('Código tomado de', origen, '· Owen', ficha['complemento'])
+
+
+def run(*args):
+    subprocess.run([sys.executable, *map(str, args)], check=True, cwd=raiz)
+
+
+# Un punto de control a medias (la sesión se cortó al guardarlo) no sirve para continuar.
+for punto in SALIDA.glob('checkpoints/checkpoint-*'):
+    if not (punto/'trainer_state.json').is_file():
+        shutil.rmtree(punto)
+'''), ("md", '''
+## 3. Instala los paquetes
+'''), ("code", '''
+run('-m', 'pip', 'install', '-q', 'unsloth', 'sentencepiece', 'sacremoses')
+run('-c', 'import torch, unsloth, trl, peft, transformers; assert torch.cuda.is_available(), "sin GPU"; '
+    'print("torch", torch.__version__, "· transformers", transformers.__version__, "· trl", trl.__version__, "·", torch.cuda.get_device_name(0))')
+(SALIDA/'dependencias.txt').write_text(subprocess.check_output([sys.executable, '-m', 'pip', 'list', '--format=freeze'], text=True))
+'''), ("md", '''
+## 4. Prepara los ejemplos, el examen y la traducción
+
+Las preguntas del examen están escritas a mano y no aparecen en el entrenamiento.
+'''), ("code", '''
+datos = raiz/'training/data'
+run('training/preparar_mapas.py', '--version', VERSION, '--conversations', 5000, '--seed', 2030, '--out', datos)
+resumen = json.loads((datos/'resumen_mapas.json').read_text())
+for parte, cuentas in resumen.items():
+    print(parte, sum(cuentas.values()), 'filas ·', len(cuentas), 'temas')
+(SALIDA/'resumen_datos.json').write_text(json.dumps(resumen, indent=1))
+run('-u', 'training/translate_dataset.py', '--fraction', '0.30', '--cache', SALIDA/'traducciones.jsonl')
+run('training/preparar_mapas.py', '--version', VERSION, '--out', datos, '--verify')
+huellas = {n: hashlib.sha256((datos/(n + '.jsonl')).read_bytes()).hexdigest() for n in ('train', 'val', 'test')}
+marca = SALIDA/'datos.json'
+if marca.is_file() and json.loads(marca.read_text()) != huellas:
+    raise RuntimeError('Los ejemplos no salieron iguales que al empezar. No continúo para no mezclar entrenamientos: manda una captura a Claude.')
+marca.write_text(json.dumps(huellas))
+examen = sum(1 for _ in (datos/'reserva.jsonl').open(encoding='utf8'))
+print('Listo en %.0f minutos · examen de %d preguntas' % ((time.time() - INICIO) / 60, examen))
+'''), ("md", '''
+## 5. Entrena, exporta y compara
+
+Es la parte larga. Guarda un punto de control cada 25 pasos.
+'''), ("code", '''
+run('-u', 'training/train.py', '--init-adapter', previo, '--lr', '1e-4', '--epochs', '1', '--eval', max(220, examen + 100), '--save-steps', '25',
+    '--name', 'owen-1.7b-' + VERSION, '--out', SALIDA, '--max-hours', HORAS, '--started', INICIO)
+'''), ("md", '''
+## 6. Cómo quedó
+'''), ("code", '''
+if not (SALIDA/'resultado.json').is_file():
+    print('=' * 90 + '\\nFALTA CONTINUAR: se acabó el tiempo de la sesión y todo quedó guardado. Vuelve a dar «Ejecutar todas».\\n' + '=' * 90)
+else:
+    informe = json.loads((SALIDA/'resultado.json').read_text())
+    print('Antes  ', informe['base'])
+    print('Después', informe['tuned'])
+    print(informe.get('tuned_report') or '')
+    gguf = SALIDA/('owen-1.7b-%s-Q4_K_M.gguf' % VERSION)
+    with gguf.open('rb') as stream:
+        ficha['sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    (SALIDA/'ejecucion.json').write_text(json.dumps(ficha, indent=1))
+    shutil.rmtree(SALIDA/'checkpoints', ignore_errors=True)      # ya no hacen falta y ocupan tu Drive
+    print('=' * 90 + '\\nTERMINADO. Manda a Claude el archivo resultado.json de %s\\n' % SALIDA + '=' * 90)
+    print(gguf.name, ficha['sha256'], '· para publicar: --tool-api 2 --min-plugin', ficha['complemento'])
+''')]
+
+
+def notebook(version):
+    info = VERSIONS[version]
+    cells = []
+    for kind, text in CELLS:
+        for key, value in (("@V@", version), ("@ANTES@", info["desde"]), ("@QUE@", WHAT[version]), ("@REPO@", REPO)):
+            text = text.replace(key, value)
+        cell = dict(cell_type="markdown" if kind == "md" else "code", metadata={}, source=text.strip("\n").splitlines(True))
+        if kind == "code":
+            cell.update(execution_count=None, outputs=[])
+        cells.append(cell)
+    meta = dict(accelerator="GPU", colab=dict(gpuType="T4", provenance=[]), kernelspec=dict(display_name="Python 3", name="python3"),
+                language_info=dict(name="python"))
+    return json.dumps(dict(nbformat=4, nbformat_minor=0, metadata=meta, cells=cells), ensure_ascii=False, indent=1) + "\n"
+
+
+def readme():
+    meta = configparser.ConfigParser(interpolation=None)
+    meta.read(ROOT / "owen/metadata.txt", encoding="utf8")
+    rows = "\n".join("| %d | **%s** | [Abrir en Colab](https://colab.research.google.com/github/%s/blob/main/entrenamiento/owen_%s_colab.ipynb) | %s | %s |" % (
+        n, v, REPO, v, i["desde"], WHAT[v][0].upper() + WHAT[v][1:]) for n, (v, i) in enumerate(VERSIONS.items(), 1))
+    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, last=list(VERSIONS)[-1])
+
+
+README = '''# Entrenar a Owen en Google Colab
+
+Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte del modelo que dejó la anterior.
+
+| Orden | Versión | Cuaderno | Necesita | Qué aprende |
+|---|---|---|---|---|
+%(rows)s
+
+## Cómo se usa
+
+1. Toca **Abrir en Colab** e inicia sesión con la cuenta de Google donde están los entrenamientos anteriores.
+2. Menú **Entorno de ejecución › Cambiar tipo de entorno de ejecución › GPU T4** › Guardar.
+3. Menú **Entorno de ejecución › Ejecutar todas**. Acepta el permiso de Drive y deja la pestaña abierta.
+4. Si se desconecta, repite los pasos 2 y 3: continúa donde se quedó.
+5. Al terminar, manda a Claude el `resultado.json` de `Mi unidad/owen-entrenamiento-<versión>`. **Revisen el resultado antes de entrenar la siguiente**:
+   si algo bajó, se ajusta el repaso de la que sigue.
+
+## El ZIP
+
+Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).
+**No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.
+
+## Lo que hay que saber
+
+- Las órdenes desde el celular (QField y Telegram) no llevan cuaderno: usan las mismas herramientas, no hay nada que enseñarle al modelo.
+- La geología sigue cambiando; sus ejemplos van en la %(last)s para dar tiempo a que quede fija.
+- Cada ejecución guarda en Drive el código exacto con el que empezó, así que actualizar esta carpeta no afecta a una que va a la mitad.
+- Los cuadernos los escribe `training/hacer_cuadernos.py`; lo que estrena cada versión y su refuerzo están en `training/versiones.json`.
+'''
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    for v in VERSIONS:
+        (OUT / ("owen_%s_colab.ipynb" % v)).write_text(notebook(v), encoding="utf8")
+    package(OUT / "owen-entrenamiento.zip")
+    (OUT / "README.md").write_text(readme(), encoding="utf8")
+    print("OK · %d cuadernos · ZIP de %.1f MB" % (len(VERSIONS), (OUT / "owen-entrenamiento.zip").stat().st_size / 1e6))
+
+
+if __name__ == "__main__":
+    main()

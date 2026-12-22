@@ -2357,7 +2357,8 @@ def setup(Conv, Project, vary, REGISTRY, RasterLayer=None):
                    "Je charge ces couches de la carte géologique sans la vectoriser à nouveau.")[L],
             [{"tool": "load_sgm_layers", "args": a}])
         which = a.get("codes") or codes
-        label = {"contactos": "Contactos %s", "estructuras": "Estructuras %s", "fondo": "Carta %s (fondo)"}
+        label = {"contactos": "Contactos %s", "estructuras": "Estructuras %s", "fondo": "Carta %s (fondo)",
+                 "datos estructurales": "Datos estructurales %s"}
         names = ["«%s»" % (label[p_] % k) for k in which for p_ in a["what"].split(", ")]
         msg = "Cargué %d capa(s) del SGM: %s." % (len(names), ", ".join(names))
         conv.results(("load_sgm_layers", True, {"message": msg}))
