@@ -22,7 +22,8 @@ class CanvasTracker:
         widget = new
         while widget is not None:
             if isinstance(widget, QgsMapCanvas):
-                self._last = widget
+                if not widget.property("owen_map"):      # la vista de otro mapa sólo se mira: se trabaja en el activo
+                    self._last = widget
                 return
             widget = widget.parentWidget()
 
@@ -60,6 +61,9 @@ class CanvasTracker:
         if canvas is self.iface.mapCanvas():
             return "Mapa principal"
         widget = canvas.parentWidget()
+        if canvas.property("owen_map"):
+            info = getattr(widget, "map_info", None)
+            return info["name"] if info else "Vista de mapa"
         while widget is not None:
             if isinstance(widget, QDockWidget) and widget.windowTitle():
                 return widget.windowTitle()

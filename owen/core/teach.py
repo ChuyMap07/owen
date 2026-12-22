@@ -14,16 +14,35 @@ from .i18n import tr
 
 # Herramientas que sólo consultan: no se explican ni entran en la guía a mano.
 SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_values", "search_algorithms",
-        "describe_algorithm", "search_help", "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
+        "describe_algorithm", "search_help", "find_data_sources", "compare_data_sources", "search_open_portal", "check_report", "work_log", "clear_work_log",
+        "list_layouts", "list_layout_items", "list_color_ramps", "list_basemaps",
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
         "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
-        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file"}
+        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file", "list_procedures",
+        "describe_procedure", "save_procedure", "run_procedure", "export_procedure", "preview_procedure_file", "import_procedure",
+        "delete_procedure", "review_objects"}
 
 # Herramienta → (por qué, [pasos a mano]). Los pasos vacíos ([]) significan que no hay un menú de QGIS equivalente
 # (lo hace Owen por su cuenta: descargas, paletas de Wada…).
 _GEO = "Si la capa está en grados (EPSG:4326), reproyéctala antes a metros (UTM o EPSG:6372)."
 TEACH = {
+    "run_ai_model": (
+        "Pasé la imagen por un modelo entrenado con miles de ejemplos. Marca lo que se parece a esos ejemplos, así que también se equivoca: por eso "
+        "cada objeto trae su confianza y queda por revisar.",
+        ["Instala el complemento Deepness y carga el modelo.",
+         "Elige la imagen y la zona, y procesa.",
+         "Ráster › Conversión › Poligonizar convierte el resultado en polígonos."]),
+    "evaluate_objects": (
+        "Comparé cada objeto con la referencia. La precisión dice cuánto de lo marcado es verdad y la exhaustividad cuánto de lo real se encontró. "
+        "Hacen falta las dos: marcar todo da mucha exhaustividad y mala precisión.",
+        ["Caja de herramientas › Intersección entre los objetos y la referencia.",
+         "Con la calculadora de campos divide el área común entre el área de la unión de los dos polígonos.",
+         "Cuenta como acierto lo que pase de 0.5, sin usar dos veces el mismo objeto."]),
+    "finish_object_review": (
+        "Guardé una copia sin lo que marcaste como incorrecto. La precisión sale de lo que revisaste, y su margen depende de cuántos fueron.",
+        ["Abre la tabla de atributos y filtra revision <> 'Incorrecto'.",
+         "Clic derecho en la capa › Exportar › Guardar objetos seleccionados como."]),
     "open_cad": (
         "Abrí el plano «{path}» y separé líneas, polígonos, bloques y textos: un plano de CAD llega con todo revuelto en una sola "
         "capa y así no se puede analizar ni pintar.",
@@ -40,6 +59,18 @@ TEACH = {
         ["QGIS no lee .lyrx: abre las propiedades de «{layer}» › Simbología y rehaz las clases con los mismos campos y colores."]),
     "install_dwg_reader": (
         "Instalé LibreDWG, un lector libre: QGIS y GDAL por sí solos sólo leen algunos DWG antiguos.", []),
+    "download_world_data": (
+        "Bajé sólo la zona que pediste de una fuente abierta mundial. Junto al archivo queda una nota con la fuente, la fecha y la "
+        "licencia, para citarla en el mapa.", []),
+    "connect_data_service": (
+        "Conecté un servicio de mapas: QGIS pide al servidor sólo lo que se ve en pantalla.",
+        ["Menú Capa › Administrador de fuentes de datos.",
+         "Elige el tipo de servicio: WMS/WMTS, WFS/OGC API o Servidor ArcGIS REST.",
+         "Pulsa Nueva, pega la dirección y pulsa Conectar.", "Elige la capa y pulsa Añadir."]),
+    "write_report": (
+        "Medí las capas y armé un informe donde cada cifra dice de qué capa salió y cuándo. Lo que falta quedó marcado para que lo escribas tú.",
+        ["Para medir a mano: abre la calculadora de campos y usa $area o $length.",
+         "Exporta el mapa desde el layout: Diseño › Exportar como imagen.", "Pega las cifras y la imagen en tu documento y anota la fuente de cada capa."]),
     "buffer_layer": (
         "Hice un área de influencia (buffer) de {distance} {unit} alrededor de «{layer}»: así se ve qué queda a esa "
         "distancia, por ejemplo la zona de protección de un río o el radio de servicio de una escuela.",
@@ -212,6 +243,24 @@ TEACH = {
         "los colores va del valor más bajo al más alto.",
         ["Propiedades de la capa › Simbología › Graduado (números) o Categorizado (textos).",
          "En Rampa de color elige Crear nueva rampa › Degradado y pon tus colores."]),
+    "manage_map": (
+        "Los mapas del proyecto son pestañas: cada una tiene sus propias capas, su sistema de coordenadas y su encuadre. Así un mismo "
+        "proyecto guarda, por ejemplo, el mapa base y el geológico sin mezclar sus capas.",
+        ["En la barra de pestañas, arriba del mapa, pulsa + para crear un mapa vacío.",
+         "Doble clic en una pestaña cambia su nombre; clic derecho la duplica, la cierra o la abre al lado.",
+         "En el panel Capas, clic derecho en una capa › Owen › Mover o Copiar a otro mapa."]),
+    "send_layers_to_map": (
+        "Los mapas del proyecto son pestañas: cada una tiene sus propias capas, su sistema de coordenadas y su encuadre. Así un mismo "
+        "proyecto guarda, por ejemplo, el mapa base y el geológico sin mezclar sus capas.",
+        ["En la barra de pestañas, arriba del mapa, pulsa + para crear un mapa vacío.",
+         "Doble clic en una pestaña cambia su nombre; clic derecho la duplica, la cierra o la abre al lado.",
+         "En el panel Capas, clic derecho en una capa › Owen › Mover o Copiar a otro mapa."]),
+    "create_maps_layout": (
+        "Puse varios mapas del proyecto en una sola hoja. Cada recuadro queda enlazado a su mapa: si cambias sus capas o sus "
+        "colores, la hoja se actualiza.",
+        ["Complementos › Owen › Crear layout con todos los mapas.",
+         "En el diseñador, la flecha del botón Añadir mapa deja elegir qué mapa del proyecto dibujar.",
+         "Para cambiar el mapa de un recuadro: Layout › Asignar mapa a elementos del layout."]),
     "create_atlas": (
         "Hice los mapas en serie con el Atlas de QGIS: un solo layout que recorre la capa y en cada página cambia el lugar, el "
         "título y la escala. Si corriges el diseño una vez, se corrige en todos.",
@@ -236,6 +285,16 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "site_study": (
+        "Comparé los lugares con tres criterios medidos en metros y personas: cuánta gente vive cerca, qué tan lejos está el servicio "
+        "que ya existe y qué tan cerca pasa una vía. Cada uno se lleva a la misma escala (0 a 1) antes de sumarlo con su peso; si no, "
+        "los metros pesarían más que las personas sólo por ser números más grandes.",
+        ["Vectorial › Herramientas de geometría › Centroides, sobre la capa de población por AGEB.",
+         "Vectorial › Herramientas de geoproceso › Buffer con tu radio de atención, y Unir atributos por localización (resumen) para sumar "
+         "la población.",
+         "Caja de herramientas › Distancia al eje más próximo (línea a eje), hacia los servicios que ya existen y hacia las vías.",
+         "Calculadora de campos: lleva cada criterio a la escala 0–1 con (valor − mínimo) / (máximo − mínimo) y suma cada uno por su peso.",
+         "Cambia los pesos y repite la suma: si el primer lugar cambia, la decisión depende de lo que más te importe."]),
     "make_time_animation": (
         "Hice una animación: un mapa por cada fecha con la misma área, la misma simbología y las mismas clases. Si cada "
         "cuadro tuviera sus propias clases, un color significaría algo distinto cada año y el cambio no se podría comparar.",
@@ -255,6 +314,25 @@ TEACH = {
          "Añadir otro mapa chico para la ubicación; en Vistas generales (Overviews) › + elige el mapa principal.",
          "Añadir leyenda, barra de escala, etiqueta con la escala numérica, flecha de norte y una etiqueta de "
          "créditos: proyección, datum, fuente, autor y fecha."]),
+    "satellite_change": (
+        "Comparé dos imágenes de la misma época del año. Lo que tapan las nubes no cuenta como «sin cambio», y lo dudoso queda aparte para que lo "
+        "revises.",
+        ["Baja dos imágenes Sentinel-2 L2A de la misma época con pocas nubes.",
+         "Ráster › Calculadora ráster: calcula el NDVI de cada fecha y réstalos.",
+         "Marca como cambio lo que suba o baje más de 0.15 y comprueba las manchas en las imágenes a color."]),
+    "class_change": (
+        "Crucé los dos mapas de clases celda por celda y marqué los cambios que suelen ser errores.",
+        ["Alinea los dos mapas: Ráster › Alinear rásters.",
+         "Ráster › Calculadora ráster: antes * 1000 + después da un número por cada combinación.",
+         "Caja de herramientas › Informe de valores únicos de la capa ráster para obtener la matriz."]),
+    "change_check_points": (
+        "Repartí puntos al azar por clase. Así también se revisan los cambios que ocupan poco.",
+        ["Caja de herramientas › Puntos aleatorios en polígonos, con un número fijo por clase.",
+         "Agrega un campo «real» y llénalo viendo las imágenes, sin mirar lo que dice el mapa."]),
+    "change_accuracy": (
+        "Comparé lo que dice el mapa con lo que viste en cada punto y pesé cada clase por su superficie.",
+        ["Haz una tabla con lo que dice el mapa en las filas y lo real en las columnas.",
+         "Multiplica cada fila por la parte del área que ocupa su clase y suma la diagonal: esa es la exactitud global."]),
     "compare_periods": ("Comparé las fechas en orden cronológico y resumí las superficies en hectáreas.",
                         ["Comprueba que las fechas, clases, bandas y extensión sean comparables.",
                          "Para imágenes compara el NDVI. Para polígonos cruza las clases con Intersección."]),
@@ -330,7 +408,10 @@ TEACH = {
                           ["Capa › Añadir capa › Añadir capa vectorial (Ctrl+Shift+V) y elige el .shp de la carpeta "
                            "de la carta."]),
     "load_sgm_layers": ("Cargué las capas de la carta geológica del SGM.", ["Capa › Añadir capa › Añadir capa "
-                                                                           "vectorial y elige el GPKG de la carta."]),
+                                                                           "vectorial y elige el GPKG de la carta.",
+                                                                            "Los rumbos y echados: capa "
+                                                                            "datos_estructurales; en Simbología, "
+                                                                            "un marcador con Rotación = \"rumbo\"."]),
     "apply_color_palette": ("Apliqué una combinación de colores de Sanzo Wada: colores que combinan bien entre sí.",
                             []),
     "make_climograph": ("Hice el climograma: barras de precipitación y línea de temperatura de cada mes.", []),

@@ -1,0 +1,177 @@
+# Fallas, pliegues, rumbos y echados de las cartas del SGM: dibujos sintéticos como los del PDF, y tablas de informes.
+import math, os, sys
+_d = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(_d)]
+from owen.core import datos_estructurales as D, sgm, sgm_datos as R, structure_symbols as Y, structures as S
+ok = fail = 0
+
+
+def check(name, cond, extra=""):
+    global ok, fail
+    if cond:
+        ok += 1; print("OK ", name)
+    else:
+        fail += 1; print("FALLA", name, extra)
+
+
+FRAME, K = (0, 0, 600, 400), (0.12, 0.12, 0.12)
+
+
+def path(lines, w=1.0, color=K, dashes="[] 0"):
+    """Un dibujo como los de page.get_drawings()."""
+    pts = [p for ln in lines for p in ln]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return {"type": "s", "color": color, "fill": None, "width": w, "dashes": dashes,
+            "rect": Y._Rect(min(xs), min(ys), max(xs), max(ys)),
+            "items": [("l", Y._Pt(*a), Y._Pt(*b)) for ln in lines for a, b in zip(ln, ln[1:])]}
+
+
+def curve(x=80, y=200, n=40, step=6, amp=10):
+    return [(x + i * step, y + amp * math.sin(i / 6)) for i in range(n)]
+
+
+def side_marks(L, size, tooth=False, every=4):
+    out = []
+    for i in range(2, len(L) - 1, every):
+        (x, y), (u, v) = L[i], L[i + 1]
+        h = math.hypot(u - x, v - y); nx, ny = -(v - y) / h * size, (u - x) / h * size
+        a, b = (x + .2 * (u - x), y + .2 * (v - y)), (x + .8 * (u - x), y + .8 * (v - y))
+        out.append([a, ((x + u) / 2 + nx, (y + v) / 2 + ny), b, a] if tooth else [(x, y), (x + nx, y + ny)])
+    return out
+
+
+def bundle(L, n=7, shift=0.17):
+    """La línea gruesa del SGM: n copias de 0.24 pt un poco corridas."""
+    return [path([[(x + k * shift, y + k * shift) for x, y in L]], 0.24) for k in range(n)]
+
+
+def found(drawings, words=()):
+    return S.extract(drawings, FRAME, words=list(words))
+
+
+def word(text, x, y, d=(1.0, 0.0)):
+    return {"text": text, "x": x, "y": y, "dir": d,
+            "bbox": (x - 2.5 * len(text), y - 5, x + 2.5 * len(text), y + 5)}
+
+
+L = curve()
+# ---- líneas
+r = found([path([L] + side_marks(L, 3))])
+check("falla normal: línea y rayitas en el mismo trazo", [x[0] for x in r] == ["falla_normal"], r and [x[:2] for x in r])
+r = found([path([L], 1.0)] + [path([t], 0.72) for t in side_marks(L, 3)])
+check("falla normal: rayitas dibujadas aparte", [x[0] for x in r] == ["falla_normal"], [x[:2] for x in r])
+r = found([path([L] + side_marks(L, -3, tooth=True))])
+check("cabalgadura con dientes", [x[0] for x in r] == ["falla_inversa"], [x[:2] for x in r])
+r = found(bundle(L))
+check("siete copias finas son UNA línea gruesa, no curvas de nivel", len(r) == 1 and r[0][3] == "trazo",
+      [x[:2] for x in r])
+r = found([path([L], 0.24)])
+check("una curva de nivel sola no es falla", r == [], [x[:2] for x in r])
+r = found(bundle(L), [word("FALLA SAN ISIDRO", 200, 195)])
+check("el rótulo le pone el tipo", [x[:2] for x in r] == [("falla", False)], [x[:2] for x in r])
+r = found(bundle([(80 + i * 8, 100 + i * 2) for i in range(30)]), [word("SINCLINAL PROVIDENCIA", 200, 128, (.97, .24))])
+check("sinclinal por su rótulo", [x[0] for x in r] == ["sinclinal"], [x[:2] for x in r])
+dash = [d for i in range(9) for d in bundle([(80 + i * 30, 100), (100 + i * 30, 100.5)])]
+r = found(dash)
+check("guiones gruesos: una sola línea inferida", len(r) == 1 and r[0][1] is True and S._polylen(r[0][2]) > 250,
+      [(x[:2], round(S._polylen(x[2]))) for x in r])
+sec = [path([[(40, 60), (560, 330)]], 0.72)]
+r = found(sec, [word("A", 38, 50), word("A'", 565, 325)])
+check("la línea de sección A—A' no es una estructura", r == [], [x[:2] for x in r])
+fork = [(80 + 6 * i, 200 - 2 * i) for i in range(30)]
+arm = [(170 + 4 * i, 170 + 6 * i) for i in range(20)]
+r = found([path([fork] + side_marks(fork, 3, tooth=True) + [arm] + side_marks(arm, 3, tooth=True))])
+total = sum(S._polylen(x[2]) for x in r if x[0] == "falla_inversa")
+check("dos cabalgaduras que se tocan: no se pierde la segunda rama", total > 280, round(total))
+for size, name in ((3, "abajo"), (-3, "arriba")):
+    r = found([path([L] + side_marks(L, size, tooth=True))])
+    a, b = r[0][2][0], r[0][2][-1]
+    right_is_down = b[0] > a[0]                # en la página «y» baja: yendo a la derecha, la derecha es abajo
+    check("los dientes quedan a la derecha de la línea (%s)" % name, right_is_down == (size > 0), (a, b))
+check("rojo sí, magenta (contactos del SGM) no", S._red((0.9, 0, 0)) and not S._red((0.93, 0, 0.55)))
+
+
+# ---- mediciones dibujadas
+def symbol(x, y, az, right=True, cross=False):
+    """Rumbo con azimut az (norte arriba) y la rayita a la derecha."""
+    t = math.radians(az); u = (math.sin(t), -math.cos(t)); n = (-u[1], u[0]) if right else (u[1], -u[0])
+    bar = [(x - 8.5 * u[0], y - 8.5 * u[1]), (x + 8.5 * u[0], y + 8.5 * u[1])]
+    k = 3.3
+    tick = [(x - k * n[0], y - k * n[1]), (x + k * n[0], y + k * n[1])] if cross else [(x, y), (x + k * n[0], y + k * n[1])]
+    return [path([bar], 0.72), path([tick], 0.72)], (x + 10 * n[0], y + 10 * n[1])
+
+
+for az in (0, 37, 90, 141, 225, 312):
+    ds, at = symbol(300, 200, az)
+    m = Y.measures(ds, FRAME, [word("34°", *at)])
+    rows = D.from_chart(m, lambda x, y: (x * 20, -y * 20))
+    good = len(rows) == 1 and abs((rows[0]["rumbo"] - az + 180) % 360 - 180) < 0.2 and rows[0]["echado"] == 34 and \
+        abs((rows[0]["dir_echado"] - az - 90 + 180) % 360 - 180) < 0.2
+    check("símbolo con rumbo %d°, echado 34° a la derecha" % az, good, rows)
+ds, at = symbol(300, 200, 20, cross=True)
+rows = D.from_chart(Y.measures(ds, FRAME, []), lambda x, y: (x, -y))
+check("cruz = vertical, sin dirección", len(rows) == 1 and rows[0]["echado"] == 90 and rows[0]["dir_echado"] is None, rows)
+ds, at = symbol(300, 200, 20)
+rows = D.from_chart(Y.measures(ds, FRAME, []), lambda x, y: (x, -y))
+check("sin número: echado vacío y lo dice", rows[0]["echado"] is None and "legible" in rows[0]["nota"], rows)
+check("un símbolo de rumbo no sale como fractura", found(ds) == [], [x[:2] for x in found(ds)])
+check("cuadrantes", [D.quadrant(a) for a in (45, 312, 0, 90, 225)] == ["N45°E", "N48°W", "N-S", "E-W", "N45°E"])
+
+# ---- textos de los informes
+got = [R.strike(t) for t in ("N45°W", "NW 45° SE", "N 30 E", "S20W", "E-W", "225", "NO 45", "N45O", "hola", "N95E")]
+check("rumbos escritos", got == [315, 315, 30, 200, 90, 225, 315, 315, None, None], got)
+check("echados escritos", [R.dip(t) for t in ("30°SW", "NE 30", "30 al NE", "vertical", "120")] ==
+      [(30, "SW"), (30, "NE"), (30, "NE"), (90, None), (None, None)])
+o = R.orient("N45°W", "30° SW")
+check("regla de la mano derecha", o["rumbo"] == 135 and o["dir_echado"] == 225, o)
+o = R.orient("N45W", "30")
+check("sin dirección del echado no la inventa", o["dir_echado"] is None and o["nota"], o)
+o = R.orient("N45W", "30NW")
+check("dirección imposible: la aparta", o["dir_echado"] is None and "compatible" in o["nota"], o)
+
+
+def table(y, cells, xs):
+    return [(x, y, x + 4.6 * len(t), y + 9, t) for t, x in zip(cells, xs)]
+
+
+xs = (50, 110, 180, 260, 330, 420)
+page = table(60, ("ESTACION", "X", "Y", "RUMBO", "ECHADO", "ESTRUCTURA"), xs)
+for i, (s, d, k) in enumerate((("N45°W", "30°SW", "Estratificación"), ("N20°E", "65°SE", "Falla"),
+                               ("320", "45", "Fractura"), ("N10°E", "vertical", "Foliación"))):
+    page += table(75 + 14 * i, ("IT-%d" % i, "43200%d" % i, "2,740,10%d" % i, s, d, k), xs)
+page += table(200, ("Longitud", "total:", "432100", "metros"), xs)
+page2 = table(60, ("PUNTO", "ESTE", "NORTE", "DIR. ECHADO", "ECHADO"), xs) + \
+    table(75, ("7", "432100", "2740500", "225", "30"), xs) + table(95, ("8", "432100", "2740500"), xs)
+rows = R.read_table([(3, page), (4, page2)])
+check("tabla con encabezado: 4 + 1 mediciones", len(rows) == 5, rows)
+check("valores y página", rows and (rows[0]["rumbo"], rows[0]["echado"], rows[0]["dir_echado"], rows[0]["kind"],
+                                   rows[0]["x"], rows[0]["y"], rows[0]["page"]) ==
+      (135, 30, 225, "estratificacion", 432000, 2740100, 3), rows[:1])
+check("azimut del echado", rows and rows[-1]["dir_echado"] == 225 and rows[-1]["rumbo"] == 135, rows[-1:])
+check("tipos", [x["kind"] for x in rows[1:4]] == ["falla", "fractura", "foliacion"], [x["kind"] for x in rows])
+check("datum en el texto", [k for _r, k in R.datum_mentions("Proyección UTM, NAD-27, Clarke 1866")] == ["NAD27"])
+page_html = (b'<html><a href="Informe_b.jsp?clav=192009GOEX0001&wparam=2">x</a></html>')
+card = ("<html><p>192009GOEX0001 - Pérez A., 2009, Informe de la carta Iturbide G14-C67. Documentos Asociados</p>"
+        "<a href='https://mapserver.sgm.gob.mx/InformesTecnicos/CartografiaWeb/T192009GOEX0001_01.PDF'>t</a></html>")
+row = sgm.lookup("G14-C67")
+reps = R.reports(row, opener=lambda u: card.encode("utf-8") if "Informe_b" in u else page_html)
+check("ficha del informe: cita y PDF", len(reps) == 1 and "Pérez A., 2009" in reps[0]["cita"] and
+      reps[0]["docs"][0][0] == "T192009GOEX0001_01.PDF", reps)
+layer = R.rows_for_layer(rows, reps[0], "T.PDF", "https://x", "NAD27")
+check("cada medición lleva su cita, página y liga", all(x["cita"] and x["pagina"] and x["liga"] for x in layer))
+text = R.biblio_text(row, reps, {"T192009GOEX0001_01.PDF": 5})
+check("bibliografía: carta, informe y cuántas", all(t in text for t in ("G14-C67", "Pérez A.", "(5 mediciones)",
+                                                                       "Informe_b.jsp?clav=192009GOEX0001")), text)
+
+
+def down(_u):
+    raise sgm.SgmError("sin conexión")
+
+
+out = R.collect(row, "/tmp", opener=down)
+check("si el SGM no responde, no detiene la carta", out["rows"] == [] and out["errors"], out)
+a = {"X": 100.0, "Y": 100.0, "rumbo": 135.0, "echado": 30, "fuente": "carta"}
+b = dict(a, X=120.0, rumbo=317.0, fuente="informe"); c = dict(a, X=900.0)
+check("la misma medición en carta e informe sale una vez", [x["fuente"] for x in D.merge([a, c], [b])] ==
+      ["informe", "carta"])
+print("%d / %d" % (ok, ok + fail))
+sys.exit(bool(fail))

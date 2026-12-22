@@ -1,0 +1,7 @@
+[general]
+name=Owen
+description=El chat de Owen, el mapa y los layouts de tu QGIS dentro de QField
+author=Jesús Mora
+icon=owen.svg
+version=1.0
+homepage=https://github.com/ChuyMap07/owen

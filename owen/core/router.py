@@ -7,7 +7,7 @@ aparece como índice de nombres; el modelo puede pedir detalles con describe_too
 
 import re
 
-from . import timeline, toolset
+from . import site_study, timeline, toolset
 from .text import COLORS, normalize
 
 CATEGORIES = {
@@ -25,6 +25,7 @@ CATEGORIES = {
               "set_project_title", "field_statistics", "set_layer_filter", "clear_layer_filter",
               "extract_to_new_layer", "move_layer", "duplicate_layer", "add_csv_layer", "set_layer_crs",
               "show_feature_count", "save_project", "export_map_image", "make_layers_permanent", "create_empty_layer", "dms_to_decimal"],
+    "mapas": ["list_maps", "show_maps", "manage_map", "send_layers_to_map", "create_maps_layout"],
     "versiones": ["compare_versions", "map_version_changes", "measure_point_shifts", "map_point_shifts"],
     "datos": ["find_empty_values", "remove_duplicates", "polygon_areas", "stats_by_polygon",
               "count_features", "query_features", "summarize_by_field", "measure_features", "field_statistics",
@@ -48,7 +49,7 @@ CATEGORIES = {
                 "set_raster_style", "reclassify_slope", "terrain_ruggedness", "find_depressions", "flow_accumulation",
                 "stream_order", "main_channel", "basin_morphometry", "hypsometric_curve", "drainage_density",
                 "raster_calculator"],
-    "teledeteccion": ["compare_periods", "load_landsat", "band_composite", "spectral_index", "unsupervised_classification",
+    "teledeteccion": ["satellite_change", "class_change", "change_check_points", "change_accuracy", "compare_periods", "load_landsat", "band_composite", "spectral_index", "unsupervised_classification",
                       "classify_image", "create_training_layer", "vegetation_change", "vegetation_cover", "ndvi_trend",
                       "detect_change", "water_mask", "raster_calculator", "clip_layer", "raster_statistics"],
     "riesgo": ["flood_zones", "landslide_susceptibility", "proximity_map", "weighted_overlay", "landuse_change",
@@ -56,10 +57,10 @@ CATEGORIES = {
     "lote": ["batch_process", "load_folder", "write_pyqgis_script", "polygon_areas", "make_output_folder",
              "save_as_model", "create_atlas"],
     "geoia": ["geoai_status", "classify_image", "create_training_layer", "water_mask", "detect_change",
-              "weighted_overlay", "run_ai_model", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
+              "weighted_overlay", "run_ai_model", "evaluate_objects", "review_objects", "finish_object_review", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
               "clip_layer", "raster_statistics"],
     "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
-    "analisis": ["crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+    "analisis": ["site_study", "open_site_planner", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
                  "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
     "calidad": ["verify_result", "check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
@@ -88,6 +89,10 @@ CATEGORIES = {
     "archivos": ["inspect_file", "open_cad", "open_arcgis", "apply_arcgis_style", "install_dwg_reader", "add_layer_from_file"],
     "codigo": ["run_pyqgis"],
     "recetas": ["run_recipe", "list_recipes"],
+    "mundo": ["find_data_sources", "compare_data_sources", "download_world_data", "connect_data_service", "search_open_portal"],
+    "informes": ["write_report", "check_report", "work_log", "clear_work_log", "export_layout", "review_map"],
+    "procedimientos": ["run_procedure", "save_procedure", "list_procedures", "describe_procedure", "export_procedure", "preview_procedure_file",
+                       "import_procedure", "delete_procedure"],
     "practicas": ["write_practice_sheet", "create_normed_layout", "download_inegi_charts", "load_inegi_layers",
                   "download_sgm_charts", "download_smn_data"],
     "revision": ["prepare_field_project", "import_field_data", "field_report", "review_field_project", "review_map", "fix_map", "list_layout_items", "crs_report", "set_class_mode", "explain_last_steps"],
@@ -116,6 +121,10 @@ KEYWORDS = {
               "al frente", "orden de", "proyecto", "captura", "imagen del mapa", "conteo", "txt", "delimitado",
               "define el src", "asigna el src", "sin src", "sin proyeccion", "permanente", "temporal",
               "independiente", "conviertela en", "convierte en capa", "vacia", "digitaliz", "grados decimales", "sexagesimal", "minutos y segundos", "gms"],
+    "mapas": ["pestana", "otro mapa", "mapa nuevo", "nuevo mapa", "otros mapas", "los mapas", "dos mapas", "tres mapas", "todos los mapas",
+              "lado a lado", "mapas del proyecto", "que mapas", "este mapa se llame", "duplica el mapa", "duplica este mapa",
+              "side by side", "both maps", "new map", "other map", "the maps", "map tab", "novo mapa", "outro mapa", "os mapas",
+              "dois mapas", "cote a cote", "nouvelle carte", "autre carte", "deux cartes", "les cartes", "onglet", " aba "],
     "versiones": ["desplazamientos", "versiones", "altas y bajas", "mapa de cambios entre", "inventario"],
     "datos": ["vacio", "duplicad", "repetid", "nulos",
               "estadisticas", "agrupa", "hectareas", "por municipio",
@@ -150,14 +159,24 @@ KEYWORDS = {
                  "teselas", "malla", "grilla", "hexagon", "join", "unir", "spatial", "espacial", "area", "longitud",
                  "repara", "corrig", "geometr", "invalid", "envolvente", "convex", "aleatori", "centro de cada",
                  "bufer", "centroide"],
-    "analisis": ["cuenca", "drenaje", "uso de suelo", "vegetacion", "localidades", "proxim", "cercan", "tematic",
+    "analisis": ["prioriza sitios", "mejores sitios", "mejores zonas", "mejor lugar", "mejores lugares", "ubicaciones candidatas",
+                 "donde conviene", "donde pon", "donde constru", "donde falta", "donde hace falta", "estudio de ubicacion",
+                 "cuenca", "drenaje", "uso de suelo", "vegetacion", "localidades", "proxim", "cercan", "tematic",
                  "carpeta", "productos", "organiza", "grupos", "sistemas de coordenadas", "src de", "inspecciona",
                  "estadisticas de uso", "hidrograf", "flujo de trabajo"],
+    "mundo": ["fuentes de datos", "que datos hay", "que fuentes", "bases de datos abiert", "datos abiertos", "overture", "hansen", "viirs",
+              "worldpop", "hrsl", "luz nocturna", "luces nocturnas", "deforestacion", "perdida de bosque", "mancha urbana", "agua superficial",
+              "cuadricula de poblacion", "cuanta gente vive", "cobertura del suelo de", "https://", "http://", "geoserver", "geoservicio", "wms", "wfs", "wmts",
+              "stac", "ckan", "hdx", "datos.gob", "data sources", "night lights", "nighttime lights", "forest loss", "land cover of", "surface water",
+              "how many people live", "fontes de dados", "luzes noturnas", "desmatamento", "sources de donnees", "lumieres nocturnes"],
+    "informes": ["informe", "reporte tecnico", "memoria tecnica", "bitacora", "en word", "docx", "como se obtuvo", "report", "in word", "work log",
+                 "relatorio", "em word", "rapport"],
     "archivos": ["dwg", "dxf", "dgn", "autocad", "microstation", "civil 3d", "plano de cad", "archivo cad", "dibujo cad", "libredwg", "arcgis",
                  "esri", ".gdb", "geodatabase", "lyrx", "mapx", "aprx", "mpkx", "lpkx", "ppkx", ".mxd", ".lyr", ".mdb", "cad drawing",
                  "cad file", "cad layer", "arquivo cad", "desenho cad", "fichier cao", "dessin cao", "contornos cerrados", "closed outlines",
                  "contornos fechados", "contours fermes", "open_cad", "open_arcgis"],
     "codigo": ["codigo", "python", "pyqgis", "script"],
+    "procedimientos": ["procedimiento", "procedimientos", "procedure", "procedures", "procedimento", "procedimentos"],
     "recetas": ["receta", "recetas", "recipe", "recipes", "recette", "recettes", "practica para", "practica de",
                 "pendientes de la carta", "sombreado de la carta", "mapa base de la carta", "layout completo",
                 "mapa de pendientes de", "pendientes de la", "mapa de sombras de", "mapa base de la", "alumnos",
@@ -200,7 +219,7 @@ KEYWORDS = {
                    "transforma a", "pasa a utm", "a utm", "epsg", "centroide", "centro de cada", "punto dentro",
                    "en cada", "por cada", "cuantas hay en", "cuantos hay en", "union espacial", "join espacial",
                    "une los atributos", "donde cae", "en que municipio", "en que estado", "a cada"],
-    "geoia": [".pdf", "carta geologica", "pdf", "vectoriza", "vectorizar", "digitaliza", "a vector", "a poligonos", "escaneado", "escaneada", "con ia", "la ia", "de ia", "usando ia", "una ia", "ia geoespacial", "inteligencia artificial", "geoia", "geoai", "aprendizaje", "machine learning",
+    "geoia": ["objetos", "aciertos", ".pdf", "carta geologica", "pdf", "vectoriza", "vectorizar", "digitaliza", "a vector", "a poligonos", "escaneado", "escaneada", "con ia", "la ia", "de ia", "usando ia", "una ia", "ia geoespacial", "inteligencia artificial", "geoia", "geoai", "aprendizaje", "machine learning",
               "deep learning", "modelo preentrenado", "modelo entrenado", "red neuronal", "onnx", "clasifica la imagen",
               "clasifica el raster", "clasificacion supervisada", "clasificacion de cobertura", "cobertura de suelo",
               "cobertura del suelo", "uso de suelo", "manglar", "muestras", "entrenamiento", "random forest",
@@ -209,7 +228,7 @@ KEYWORDS = {
               "multicriterio", "ponderad", "aptitud", "riesgo", "detecta", "detectar", "deteccion", "segmenta",
               "arboles", "copas", "autos", "carros", "aviones", "barcos", "edificios", "huellas", "techos",
               "caminos", "onnxruntime", "instala", "descarga el modelo", "sam ", "segment anything"],
-    "teledeteccion": ["landsat", "sentinel", "ndvi", "ndwi", "ndbi", "mndwi", "savi", "evi", "nbr", "banda",
+    "teledeteccion": ["satelite", "que cambio", "zonas dudosas", "exactitud", "landsat", "sentinel", "ndvi", "ndwi", "ndbi", "mndwi", "savi", "evi", "nbr", "banda",
                       "composicion", "falso color", "color natural", "rgb", "satelit", "imagen", "clasificacion",
                       "supervisad", "k-means", "kmeans", "deforest", "cobertura vegetal", "vegetacion", "espectral",
                       "reflectancia", "escena"],
@@ -310,7 +329,8 @@ KEYWORDS_I18N = {
                  "converta", "simplifique", "junte", "extraia", "tampon", "decoupe", "intersection", "fusionne",
                  "centroide", "reprojet", "calcule", "compte", "polygone", "traitement", "algorithme", "convertis",
                  "simplifie", "extrais"],
-    "analisis": ["basin", "watershed", "drainage", "land use", "vegetation", "nearest", "thematic", "folder",
+    "analisis": ["best place", "best location", "best site", "where should", "melhores locais", "onde conv", "meilleurs endroits",
+                 "basin", "watershed", "drainage", "land use", "vegetation", "nearest", "thematic", "folder",
                  "products", "organize", "groups", "workflow", "bacia", "drenagem", "uso do solo", "vegetacao",
                  "tematic", "pasta", "organize", "bassin", "occupation du sol", "thematique", "dossier", "organise"],
     "codigo": ["code", "python", "pyqgis", "script", "codigo"],
@@ -390,12 +410,12 @@ _OTHER_MAP = re.compile(
 _LOOK = re.compile(
     r"\b(?:pastel\w*|wada|sanzo|lamina|bivariad\w*|bivariate|layouts?|mise en page|leyenda|simbologia|legend\w*|encabezado|titular|titulos?|subtitulos?|"
     r"title|titre|rosa de los vientos|barra de escala|escala grafica|scale ?bar|ranking|tonos? (?:suaves?|claros?)|colores (?:suaves|tenues|claros)|"
-    r"(?:colores )?suavecit[oa]s?|elabor[oa]\w*|protagonista|mi nombre|en un mapa|mont\w+ en una hoja)\b")
+    r"(?:colores )?suavecit[oa]s?|elabor[oa]\w*|protagonista|mi nombre|en un mapa|representa\w* .*\ben el pais|mont\w+ en una hoja)\b")
 # con un layout abierto en el proyecto, estas palabras hablan de él aunque no lo digan («y ahora en oscuro»)
 _ABOUT_LAYOUT = re.compile(
     r"\b(?:resalt\w*|destac\w*|destaque|ilumin\w*|enfoc\w*|enfoque|apag\w*|opac\w*|atencion|zona|fondo|hoja|pagina|papel|marco|recuadro|cuadricula|"
     r"reticula|coordenadas|norte|flecha|escala|letras?|textos?|tipografia|negritas?|nota|notita|letrero|fuente|autor|firma|fecha|creditos|logo\w*|"
-    r"mapita|ubicacion|localizacion|columnas|segmentos|tramos|barra|primeros|mayores|mas altos|top|historias?|stories|instagram|facebook|linkedin|redes|"
+    r"mapita|ubicacion|localizacion|columnas|segmentos|tramos|barra|primeros|mayores|mas altos|top|historias?|stories|instagram|facebook|linkedin|tiktok|publicacion|cuadro de simbolos|redes|"
     r"diapositiva|presentacion|proyect\w*|imprimir|impresion|vertical|horizontal|estilo|modo|oscur\w*|claro|colores|combinacion|paleta|version|"
     r"ahora|mejor|tambien|mismo|otro|otra|lo pones|lo quiero|se vea|origen de los datos|cambialo|ponle|mapa|carta|exporta\w*|esquina|arriba|abajo|debajo|dentro)\b")
 
@@ -417,10 +437,25 @@ def wants_map(request, context=None):
     return best < 8 and (named or bool(_ABOUT_LAYOUT.search(n)))
 
 
-def map_tools(request, context=None):
-    """Herramientas de mapas terminados que se describen para esta petición (sólo las que vienen al caso)."""
-    if not wants_map(request, context):
+_TAB_WORDS = re.compile(r"\b(?:mapas?|pestanas?|maps?|tabs?|onglets?|cartes?|abas?|lado|side|junto|hoja|lamina|izquierda|derecha)\b")
+_TAB_LINE = re.compile(r"^- mapa '(.+?)'(?: \(activo\)|: |$)", re.M)
+
+
+def tab_tools(request, context=None):
+    """Las herramientas de los mapas con pestañas, si el proyecto tiene varios y la petición habla de ellos («lo de Pesca»)."""
+    names = _TAB_LINE.findall(context or "")
+    if len(names) < 2:
         return []
+    n = normalize(request)
+    words = {w for name in names for w in normalize(name).split() if len(w) > 3 and not w.isdigit()}
+    return list(CATEGORIES["mapas"]) if _TAB_WORDS.search(n) or words & set(re.findall(r"\w+", n)) else []
+
+
+def map_tools(request, context=None):
+    """Herramientas de mapas que se describen para esta petición (sólo las que vienen al caso)."""
+    tabs = tab_tools(request, context)
+    if not wants_map(request, context):
+        return tabs
     n = normalize(request)
     has_layout = bool(re.search(r"^\s*- layout '", context or "", re.M))
     out = ["design_map", "create_normed_layout"]
@@ -435,7 +470,7 @@ def map_tools(request, context=None):
         out.append("bivariate_map")
     if _SERIES.search(n) or re.search(r"\b(?:laminas?|hojas?|tableros?|cada)\b", n):
         out += ["create_atlas", "create_dashboard", "export_atlas"]
-    return out
+    return out + [t for t in tabs if t not in out]
 
 
 DEFAULT_CATEGORIES = ("vista", "estilo", "capas")
@@ -445,7 +480,8 @@ _COLOR_WORDS = [c for c in COLORS if len(c) > 3]
 
 
 # Categorías especializadas: si la frase las nombra, van primero (sus palabras son muy específicas).
-_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos", "practicas", "archivos", "series"}
+_SPECIAL = {"recetas", "teledeteccion", "riesgo", "terreno", "lote", "sql", "geoia", "fuentes", "clima", "geologia", "sismos",
+            "practicas", "archivos", "series", "mapas", "mundo", "informes", "procedimientos"}
 # Tope de herramientas detalladas: con más, el prompt no cabe bien en la ventana del modelo pequeño. Las demás
 # siguen en el índice (con su nombre), así que se pueden usar igual.
 MAX_DETAILED = 46
@@ -475,10 +511,14 @@ def category_scores(request, api=1):
             scores[cat] = sc * (2 if cat in _SPECIAL else 1)
     if "estilo" not in scores and any(c in n for c in _COLOR_WORDS):
         scores["estilo"] = 1
+    if api >= 2 and "estilo" in scores and re.search(r"\bpint\w+ .+ de (?:color )?(?:%s)\b" % "|".join(map(re.escape, _COLOR_WORDS)), n):
+        scores["estilo"] = max(scores.values()) + 1      # «pinta Brechas de rojo» aunque el mapa se llame «Relieve»
     if _SERIES.search(n):       # mapas en serie y dashboards: sus tres herramientas siempre detalladas
         scores["series"] = scores.get("series", 0) + 8
     if re.search(r"\b[a-i]\s?\d{2}\s?[a-d]\s?\d{2}\b", n):   # una clave de carta 1:50 000 (H13A11)
         scores["fuentes"] = scores.get("fuentes", 0) + 6
+    if re.search(r"\bdwgs?\b", n) and "archivos" in KEYWORDS:   # «pon lo que falta para leer DWG»
+        scores["archivos"] = max(scores.get("archivos", 0), 6)
     if _CAD_FILE.search(n):      # el archivo manda sobre las palabras de su ruta («D:/Descargas/Cuenca.gdb»)
         scores["archivos"] = max([scores.get("archivos", 0)] + [s + 1 for s in scores.values()])
     return scores
@@ -513,16 +553,16 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
     «agranda» o «cambia el texto» se refieren al layout aunque la frase no lo diga.
     """
-    cats = ["base"] + (["mapas"] if maps else []) + (["layout"] if designer else []) + categories_for(request, api)
+    cats = ["base"] + (["_terminados"] if maps else []) + (["layout"] if designer else []) + categories_for(request, api)
     if wide:   # razonamiento Mejorado/Complejo: también las categorías vecinas (peticiones de varios pasos)
         cats += [c for c in ("datos", "capas", "geoproceso", "procesos", "estilo") if c not in cats]
     if code_enabled:
         cats.append("codigo")
     chosen = []
     fixed = 1 + (1 if designer else 0)          # base (y layout en el diseñador) siempre completas
-    limit = MAX_WITH_MAPS if maps else MAX_DETAILED
+    limit = MAX_WITH_MAPS if set(maps) - set(CATEGORIES["mapas"]) else MAX_DETAILED
     for i, cat in enumerate(cats):
-        members = list(maps) if cat == "mapas" else CATEGORIES.get(cat, [])
+        members = list(maps) if cat == "_terminados" else CATEGORIES.get(cat, [])
         names = [nm for nm in toolset.map_category(members, api) if nm in available and nm not in chosen]
         if i > fixed and len(chosen) + len(names) > limit and cat != "codigo":
             continue                            # categoría secundaria que ya no cabe: queda en el índice
@@ -530,6 +570,8 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     # «Quiero ver cómo cambia con los años» no trae palabras de ninguna categoría: la animación va detallada.
     if timeline.over_time(normalize(request)):
         chosen += [nm for nm in ("make_time_animation", "list_time_layers") if nm in available and nm not in chosen]
+    if site_study.siting(normalize(request)):         # «¿dónde haría falta un centro de salud?»
+        chosen += [nm for nm in ("site_study", "open_site_planner") if nm in available and nm not in chosen]
     # Herramientas nuevas sin categoría: siempre detalladas.
     known = {n for names in CATEGORIES.values() for n in toolset.map_category(names, api)}
     chosen += [n for n in available if n not in known and n not in chosen]

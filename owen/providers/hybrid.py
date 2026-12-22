@@ -146,13 +146,23 @@ class HybridProvider(ModelProvider):
                 # ¿contestó con el nombre de una capa a «¿Con cuál capa…? Encontré varias: «A», «B»»? Entonces es
                 # la petición anterior con esa capa (antes el modelo la tomaba como una orden nueva y suelta).
                 asked = _last_ask(messages[users[-2] + 1:users[-1]])
-                name = understand.answered_choice(asked, messages[-1]["content"]) if asked else None
+                area = understand.answered_zone(asked, messages[-1]["content"]) if asked else None
+                name = understand.answered_choice(asked, messages[-1]["content"]) if asked and not area else None
                 from ..core.planner import complete_distance
                 prev = messages[users[-2]]["content"]
-                completed = complete_distance(prev, asked, messages[-1]["content"])
+                completed = complete_distance(prev, asked, messages[-1]["content"]) if not area else None
                 place = understand.answered_state(asked, messages[-1]["content"]) if asked else None
                 if place and not completed and not name:         # «¿De qué estado?» → «Colima»
                     completed = "%s de %s" % (prev.rstrip(" .!"), place)
+                town = understand.answered_place(asked, messages[-1]["content"]) if asked else None
+                if town and not completed and not name:          # «¿En qué municipio?» → «Reynosa»
+                    state = re.search(r"municipio de ([^?]+)\?", asked)
+                    if state and "," not in town:
+                        prev = re.sub(r"\s+(?:en|de)\s+%s\W*$" % re.escape(state.group(1)), "", prev, flags=re.I)
+                        town += ", " + state.group(1)
+                    completed = "%s en %s" % (prev.rstrip(" .!?"), town)
+                if area and not completed:                                        # «¿De qué zona?» → «Reynosa», «esta vista»
+                    completed = "%s de %s" % (prev.rstrip(" .!?"), area)
                 if name or completed:
                     combined = completed or "%s (usa la capa «%s»)" % (prev, name)
                     self.picked = (prev, combined)

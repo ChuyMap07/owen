@@ -78,6 +78,16 @@ def _open_layout():
 
 
 def resolve_layout(name=None):
+    """El layout pedido, con el mapa donde se hizo activo (si el proyecto tiene varios, sus capas están en ése)."""
+    layout = _find_layout(name)
+    from ..core import maps
+    if not maps.focus_layout(layout):
+        raise ToolError("El layout '%s' es de otro mapa y no pude cambiar a él: hay capas en edición. Guarda o descarta "
+                        "los cambios." % layout.name())
+    return layout
+
+
+def _find_layout(name=None):
     layouts = _manager().printLayouts()
     if not layouts:
         raise ToolError("El proyecto no tiene layouts. Puedo crear uno con create_layout.")

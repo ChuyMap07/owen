@@ -23,6 +23,15 @@ _WORDS = [      # carpetas, planos, capas de CAD, geodatabases, capas del proyec
 _OPEN = [["Abre", "Carga", "Importa", "Mete al proyecto"], ["Agrega", "Ábreme"], ["Añade al mapa", "Necesito abrir"]]
 _ASK = [["¿Qué trae", "Revisa qué hay en", "Dime qué capas tiene"], ["¿Qué contiene"], ["Antes de abrirlo, dime qué hay en"]]
 
+_READER = [["Instala el lector de DWG", "Descarga lo que haga falta para leer DWG de AutoCAD", "Necesito el lector de DWG",
+            "No puedo abrir un DWG de AutoCAD %d, instala lo necesario"],
+           ["Baja el programa para leer planos DWG", "Mi DWG de AutoCAD %d no abre, instala el lector"],
+           ["Pon lo que falta para que Owen lea archivos DWG", "¿Me instalas el lector para los DWG de AutoCAD %d?"]]
+_NO_PATH = [["%s un plano de AutoCAD", "%s una geodatabase de ArcGIS", "%s un proyecto de ArcGIS Pro", "%s un DXF", "%s un dibujo en DGN"],
+            ["%s un paquete de mapa de ArcGIS", "%s el DWG del cliente"], ["%s el plano que me mandaron en DXF", "%s la geodatabase de la oficina"]]
+_WISH = [["Quiero abrir", "Tengo que abrir", "Carga", "Ayúdame a abrir", "Me gustaría ver"], ["Hay que abrir", "Ocupo cargar"],
+         ["Necesito meter al proyecto", "Muéstrame"]]
+
 
 def step(tool, **args):
     return {"tool": tool, "args": args}
@@ -78,7 +87,7 @@ def examples(split, i, rng):
     two = rng.sample(w["cad"], 2)
     zone = rng.randint(11, 16)
     one = rng.choice(w["cad"])
-    table = rng.choice(w["tables"])
+    table, reader = rng.choice(w["tables"]), rng.choice(_READER[split])
     chosen, whole, looked = rng.choice(w["maps"]), rng.random() < 0.5, rng.choice([plan, base, project])
     return context, [
         ("abrir", "%s el plano %s" % (op, plan), "Abro el plano y separo líneas, textos y bloques.", [step("open_cad", path=plan)]),
@@ -91,9 +100,7 @@ def examples(split, i, rng):
         ("src", "%s %s, está en UTM zona %d" % (op, plan, zone), "Abro el plano en UTM %dN." % zone,
          [step("open_cad", path=plan, crs="EPSG:%d" % (32600 + zone))]),
         ("revisar", "%s %s%s" % (ask, looked, end), "Reviso el archivo sin cargarlo.", [step("inspect_file", path=looked)]),
-        ("lector", rng.choice(["Instala el lector de DWG", "Descarga lo que haga falta para leer DWG de AutoCAD",
-                               "No puedo abrir un DWG de AutoCAD %d, instala lo necesario" % rng.choice([2013, 2018, 2021, 2024]),
-                               "Baja el programa para leer planos DWG", "Necesito el lector de DWG"]), "Instalo el lector de DWG.",
+        ("lector", reader % rng.choice([2013, 2018, 2021, 2024]) if "%d" in reader else reader, "Instalo el lector de DWG.",
          [step("install_dwg_reader")]),
         ("gdb", rng.choice(["%s la capa %s de %s", "%s %s de la geodatabase %s"]) % (op, table, base), "Abro esa capa de la geodatabase.",
          [step("open_arcgis", path=base, layers=[table])]),
@@ -103,7 +110,7 @@ def examples(split, i, rng):
          "Abro el archivo de ArcGIS Pro con su simbología.", [step("open_arcgis", path=project, **({"map": chosen} if whole else {}))]),
         ("estilo", rng.choice(["Aplica el estilo %s a %s" % (style, layer), "Ponle a %s la simbología de %s" % (layer, style)]),
          "Pongo en %s la simbología de ArcGIS." % layer, [step("apply_arcgis_style", layer=lid, path=style)]),
-        ("falta_ruta", rng.choice(["Quiero abrir un plano de AutoCAD", "Carga una geodatabase de ArcGIS", "Tengo que abrir un proyecto de ArcGIS Pro"]),
+        ("falta_ruta", rng.choice(_NO_PATH[split]) % rng.choice(_WISH[split]),
          "¿Cuál archivo es? Arrástralo al chat o dime su ruta.", []),
         ("falta_capa", "Aplica el estilo de %s" % style, "¿A qué capa del proyecto le pongo ese estilo?", []),
         ("cadena", "%s %s de %s y ponle la simbología de %s" % (op, table, base, style), "Abro la capa y le pongo el estilo de ArcGIS.",
@@ -125,7 +132,7 @@ def check(rounds=60):
         for tag, request, reply, steps in rows:
             total += 1
             assert tag in TOPICS and request and reply, tag
-            if k and tag not in ("lector", "falta_ruta"):
+            if k:
                 seen[(k - 1) // rounds].add(request)
             shown = router.select_tools(request, names, api=2)[0]
             for s in steps:

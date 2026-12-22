@@ -1,0 +1,9 @@
+{
+  "Resultado del buffer": "Buffer result",
+  "Estadísticas": "Statistics",
+  "Buscar entidades": "Find features",
+  "Divide tu petición en grupos de hasta seis pasos.": "Split your request into groups of up to six steps.",
+  "No reconocí el paso %d. Reformula la secuencia completa. No ejecuté ningún paso.": "I did not recognize step %d. Rephrase the whole sequence. No steps ran.",
+  "Pasos ejecutados · %d/%d": "Steps run · %d/%d",
+  "No pude identificar la capa nueva. Revisa el resultado en QGIS.": "I could not identify the new layer. Check the result in QGIS."
+}

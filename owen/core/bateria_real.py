@@ -33,6 +33,7 @@ CASES = [
     ("Clima", "pt", "qual é o clima da estação {smn}?", "classify_climate", "smn"),
     ("SGM", "es", "muestra el índice de cartas geológicas", "show_sgm_index", ""),
     ("SGM", "es", "carga los contactos de {sgm}", "load_sgm_layers", "sgm"),
+    ("SGM", "es", "carga las estructuras de {sgm}", "load_sgm_layers", "sgm"),
     ("Países", "es", "¿qué hojas de Perú tengo descargadas?", "list_country_downloads", ""),
     ("Países", "fr", "charge les courbes de niveau de la feuille {pais} du Pérou", "load_country_layers", "pais"),
     ("Marco", "es", "¿qué estados y municipios tengo descargados?", "list_marco_downloads", ""),
@@ -76,6 +77,9 @@ CASES = [
     ("Sismos", "es", "resume los sismos y dime qué me recomiendas", "quake_summary", ""),
     ("Sismos", "en", "earthquakes of Oaxaca in 2023 magnitude greater than 5", "download_ssn_quakes", ""),
     ("Sismos", "es", "¿qué sismos tengo descargados?", "list_ssn_downloads", ""),
+    # Estudio de ubicación (2.59.0): usa el Censo del estado si ya está descargado y OpenStreetMap
+    ("Sitios", "es", "¿dónde conviene poner una clínica en Colima, Colima?", "site_study", ""),
+    ("Sitios", "es", "ahora con más peso a la población", "site_study", ""),
     # Laboratorio de SIG 1 (2.42.0): ejercicios de clase con los sismos que bajó la batería (otros datos)
     ("Laboratorio", "es", "selecciona los {capa:Sismos} con magnitud entre 4.5 y 6", "select_features", ""),
     ("Laboratorio", "es", "resalta en amarillo las filas de {capa:Sismos} cuya magnitud sea mayor a 5",
@@ -94,6 +98,18 @@ CASES = [
     ("Mundo", "es", "filtra {capa:WDPA} para el país PER", "download_biodiversity", ""),
     ("Mundo", "es", "descarga calles OSM de {capa:Cuenca}", "download_osm", ""),
     ("Mundo", "es", "descarga aves de GBIF de {capa:Cuenca}", "download_biodiversity", ""),
+    ("Mundo", "es", "¿qué datos hay de población en esta vista?", "find_data_sources", ""),
+    ("Mundo", "es", "compara WorldPop con HRSL", "compare_data_sources", ""),
+    ("Mundo", "es", "¿cuánta gente vive a 3 km de 26.08, -98.28?", "download_world_data", ""),
+    ("Mundo", "es", "cobertura del suelo a 5 km de 26.08, -98.28 entre 2017 y 2024", "download_world_data", ""),
+    ("Mundo", "es", "luz nocturna a 20 km de 26.08, -98.28", "download_world_data", ""),
+    ("Mundo", "es", "descarga las farmacias de Overture a 3 km de 26.08, -98.28", "download_world_data", ""),
+    ("Mundo", "es", "descarga los departamentos de Colombia", "download_world_data", ""),
+    ("Mundo", "en", "forest loss within 20 km of 17.5, -91.98", "download_world_data", ""),
+    ("Mundo", "es", "conecta https://geoportal.conabio.gob.mx/geoservices/wfs", "connect_data_service", ""),
+    ("Informes", "es", "haz un informe en Word de este proyecto", "write_report", ""),
+    ("Informes", "es", "revisa las cifras del informe", "check_report", ""),
+    ("Informes", "es", "¿qué has hecho en este proyecto?", "work_log", ""),
     ("CAD", "es", "¿qué trae «{plano}»?", "inspect_file", "plano"),
     ("CAD", "es", "abre «{plano}» en UTM 14N con los contornos cerrados en polígonos", "open_cad", "plano"),
     ("Estilo", "es", "muéstrame paletas de Wada con azules", "find_color_palettes", ""),
@@ -110,6 +126,12 @@ CASES = [
     ("Animación", "es", "¿qué capas puedo animar?", "list_time_layers", ""),
     ("Layout", "es", "quiero un mapa oscuro con la combinación 45 de Wada", "design_map", ""),
     ("Layout", "fr", "fais une belle carte avec des couleurs de Wada vertes", "design_map", ""),
+    ("Mapas", "es", "¿qué mapas tengo en el proyecto?", "list_maps", "mapas"),
+    ("Mapas", "es", "crea un mapa nuevo llamado Prueba de Owen", "manage_map", "mapas"),
+    ("Mapas", "es", "abre el mapa 1", "show_maps", "mapas"),
+    ("Mapas", "es", "pon los mapas lado a lado", "show_maps", "mapas"),
+    ("Mapas", "es", "cierra las vistas de al lado", "show_maps", "mapas"),
+    ("Mapas", "es", "haz un layout con todos los mapas", "create_maps_layout", "mapas"),
     ("Atlas", "es", "haz un mapa por cada municipio de Colima, sólo Tecomán y Manzanillo", "create_atlas", ""),
     ("Atlas", "es", "mapas de los 3 municipios más poblados de Colima en estilo oscuro", "create_atlas", ""),
     ("Atlas", "es", "hazme un dashboard de población de Colima por municipio", "create_dashboard", ""),
@@ -128,7 +150,10 @@ CASES = [
     ("Recetas", "es", "hazme el mapa base de la carta {inegi}", "load_inegi_layers", "inegi"),
     ("Control", "es", "descarga las estaciones de bomberos", None, ""),
     ("Control", "es", "¿qué es un DEM?", None, ""),
+    ("Procedimientos", "es", "mis procedimientos", "list_procedures", ""),
     ("Control", "es", "hola owen", None, ""),          # 18-dic: un saludo tumbaba el chat (regla con error)
+    ("Cambios", "es", "compara con satélite los cambios de la carta {inegi} entre 2019 y 2024", "satellite_change", ""),
+    ("Cambios", "es", "crea puntos para revisar los cambios", "change_check_points", ""),
 ]
 
 last_report = None       # texto del último informe
@@ -152,12 +177,18 @@ def _sample_drawing():
     return path
 
 
+def _tabs():
+    """¿Están encendidos los mapas con pestañas?"""
+    from . import maps
+    return "sí" if maps.manager() is not None else None
+
+
 def _data(tools):
     """Qué hay descargado: la carta, estación, carta geológica y hoja más recientes."""
     from . import countries, inegi, settings, sgm, smn
     folder = settings.download_dir()
     out = {"inegi": None, "smn": None, "smn_catalogo": False, "sgm": None, "pais": None, "marco": None, "cem": None,
-           "plano": _sample_drawing()}
+           "plano": _sample_drawing(), "mapas": _tabs()}
     if not folder or not os.path.isdir(folder):
         return out
     try:
@@ -400,6 +431,14 @@ def _cleanup(tools, created, layouts_before, snapshot):
             settings.set_class_mode(snapshot["class_mode"])
         except Exception:  # noqa: BLE001
             pass
+    if snapshot.get("maps"):           # los mapas que creó la batería, y volver al mapa donde estaba la persona
+        from . import maps
+        maps.focus(snapshot["map"])
+        for extra in [x["id"] for x in maps.items() if x["id"] not in snapshot["maps"]]:
+            maps.manager().delete_map(extra, ask=False)
+        for mid in maps.manager()._side_ids():
+            if mid not in snapshot["side"]:
+                maps.manager()._close_floating_map(mid)
     gone = [i for i in dict.fromkeys(created) if project.mapLayer(i) is not None]
     if gone:
         project.removeMapLayers(gone)
@@ -447,6 +486,9 @@ def start(iface=None, tools=None, cases=None, keep=False, on_progress=None, on_d
     except Exception:  # noqa: BLE001
         snapshot = {}
     snapshot["groups"] = {g.name() for g in tools.project.layerTreeRoot().findGroups()}
+    from . import maps
+    if maps.manager() is not None:
+        snapshot.update(maps=[x["id"] for x in maps.items()], map=maps.active_id(), side=maps.manager()._side_ids())
     layouts_before = {l.name() for l in project.layoutManager().layouts()}
     try:
         from . import settings

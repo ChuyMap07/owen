@@ -7,6 +7,7 @@ import re
 
 from ..core import gis_knowledge as gk
 from ..core.text import normalize
+from .object_rules import limits
 
 _STATUS = re.compile(r"\b(?:que|cuales?)\b.*\b(?:puedo|se puede|puedes|herramientas)\b.*\b(?:ia|inteligencia "
                      r"artificial|geoia|geoai|aprendizaje (?:profundo|automatico)|deep learning|machine learning)\b|"
@@ -257,16 +258,23 @@ def geoai_intent(text, n, context):  # noqa: C901 - una rama por tipo de petici√
                    any(normalize(o)[:5] in normalize(l["name"]) for o in objs)]
         image_words = re.search(r"\b(?:imagen\w*|ortofoto\w*|orto|foto\w*|satelit\w*|raster|dron|aere\w*|escena|"
                                 r"sentinel|landsat|con ia|con un modelo|modelo|vista|lienzo|pantalla|mapa base|google|"
-                                r"esri|ves)\b", n)
+                                r"esri|ves)\b", n) or (re.search(r"\bdetect", n) and limits(n))
         if models and (image_words or not vec_hit):
             named = _rasters_in_order(n, rasters)
             image = named[0] if named else _single_image(rasters)
             if image:
                 steps = []
+                where = re.search(r"\b(?:dentro|adentro|en|solo|zona|area|limite|interior) (?:de |del |en )?(?:la |el |las |los )?(?:capa|zona|area|poligono)\b(.*)", n)
+                zone = [l for l in gk.mentioned_layers(where[1], layers) if l["kind"] == "polygon"] if where else []
                 for key in models:
                     args = {"image": image["id"], "model": key}
                     if _VIEW.search(n):
                         args["area"] = "vista"
+                    elif zone:
+                        args["area"] = zone[0]["id"]
+                    if key in ("edificios", "caminos") and re.search(r"\b(?:como|en|a) (?:un )?raster\b|\bmapa de clases\b", n):
+                        args["output"] = "raster"
+                    args.update(limits(n))
                     steps += [{"tool": "download_ai_model", "args": {"name": key}},
                               {"tool": "run_ai_model", "args": args}]
                 what = " y ".join(models)

@@ -221,6 +221,28 @@ def transcribe(audio, size="base"):
     return text
 
 
+def decode(data):
+    """Audio comprimido (OGG/Opus de Telegram, MP3…) -> float32 a 16 kHz, con PyAV, que ya trae faster-whisper.
+    No se usa su `decode_audio`: algunas versiones no abren archivos con el PyAV más reciente."""
+    import io
+
+    import av
+    import numpy as np
+    chunks = []
+    with av.open(io.BytesIO(data), mode="r") as container:
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
+        for frame in container.decode(audio=0):
+            frame.pts = None
+            chunks += [f.to_ndarray().reshape(-1) for f in resampler.resample(frame)]
+        chunks += [f.to_ndarray().reshape(-1) for f in resampler.resample(None)]
+    return np.concatenate(chunks).astype("float32") / 32768.0 if chunks else np.zeros(0, dtype="float32")
+
+
+def transcribe_bytes(data, size="base"):
+    """Una nota de voz ya grabada -> texto. Todo se hace en este equipo."""
+    return transcribe(decode(data), size)
+
+
 def prepare(size="base"):
     """Descarga y carga el modelo de voz (para hacerlo antes de la primera vez)."""
     with _LOCK:

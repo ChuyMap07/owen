@@ -56,6 +56,7 @@ class _Surface:
 
     def remove(self):
         if self.dock is not None:
+            self.dock.disconnect_mobile()
             try:
                 self.remove_dock(self.dock)
             except Exception:  # noqa: BLE001 - la ventana puede estar cerrándose
@@ -154,8 +155,10 @@ class OwenPlugin:
             QTimer.singleShot(15000, self._check_sources)
             QTimer.singleShot(20000, self._check_model_update)
             QTimer.singleShot(5000, self._prewarm_engine)
+            QTimer.singleShot(8000, self._resume_phone)
         except Exception:  # noqa: BLE001
             pass
+        self._start_maps()
         # Asistente de errores: botón «Preguntar a Owen» cuando falla un geoproceso o un script.
         self.error_watcher = None
         try:
@@ -163,6 +166,57 @@ class OwenPlugin:
             self.error_watcher = ErrorWatcher(self.iface, self.ask_about_error, self.iface.mainWindow())
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             self.error_watcher = None
+
+    def _start_maps(self):
+        """Mapas con pestañas dentro del proyecto. Si sigue activo el complemento Multimap Layout suelto, manda ése y se
+        avisa: dos a la vez se pelearían por las capas."""
+        try:
+            from .core import maps
+            if maps.enabled() and maps.standalone_active():
+                from qgis.PyQt.QtCore import QTimer
+                QTimer.singleShot(2500, self._offer_own_maps)
+                return
+            maps.start(self.iface)
+        except Exception:  # noqa: BLE001 - nunca impedir que cargue
+            pass
+
+    def _offer_own_maps(self):
+        if self.main is None:
+            return
+        from qgis.PyQt.QtWidgets import QPushButton
+        from .core import maps
+        bar = self.iface.messageBar()
+        item = bar.createMessage("Owen", tr("Owen ya trae Multimap Layout. Para usar el de Owen hay que desactivar el "
+                                            "complemento suelto; tus mapas y layouts se conservan."))
+        button = QPushButton(tr("Usar el de Owen"))
+
+        def go():
+            bar.popWidget(item)
+            maps.retire_standalone()
+            bar.pushSuccess("Owen", tr("Listo. Guarda tu proyecto y reinicia QGIS."))
+        button.clicked.connect(go)
+        item.layout().addWidget(button)
+        try:
+            from qgis.core import Qgis
+            level = Qgis.Info if hasattr(Qgis, "Info") else Qgis.MessageLevel.Info
+        except Exception:  # noqa: BLE001
+            level = 0
+        bar.pushWidget(item, level, 0)
+
+    def _resume_phone(self):
+        """Vuelve a conectar el teléfono recordado, sin abrir el panel si está cerrado."""
+        try:
+            from .core import phone_link, qfield_link
+            if self.main is None or not (phone_link.load(settings.data_dir())
+                                         or qfield_link.Phones(settings.data_dir()).items):
+                return
+            hidden = self.main.dock is None
+            dock = self.main.ensure_dock()
+            if hidden:
+                dock.hide()
+            dock.resume_mobile()
+        except Exception:  # noqa: BLE001 - nunca estorbar al abrir QGIS
+            pass
 
     def _move_models(self):
         """Copia en segundo plano los modelos de <perfil>/owen/models a la carpeta de Owen junto a las descargas.
@@ -322,6 +376,11 @@ class OwenPlugin:
             surface.remove()
 
     def unload(self):
+        try:                       # primero los mapas: devuelve sus capas al proyecto y la ventana a su lugar
+            from .core import maps
+            maps.stop()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from .tools.source_tools import stop_index_watch
             stop_index_watch()
@@ -373,6 +432,12 @@ class OwenPlugin:
         from .ui.setup_dialog import SetupDialog
         dlg = SetupDialog(self.iface.mainWindow())
         dlg.exec()
+        try:
+            from .core import maps
+            if maps.enabled() != (maps.manager() is not None) and not maps.standalone_active():
+                maps.apply(self.iface)
+        except Exception:  # noqa: BLE001
+            pass
         for surface in [self.main] + list(self.designers.values()):
             if surface is not None and surface.dock is not None:
                 surface.dock.reload_provider()

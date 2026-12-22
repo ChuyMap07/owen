@@ -142,6 +142,40 @@ def forgetting_report(before, after, min_n=3, drop=10.0):
     return rep
 
 
+class Clock:
+    """Tiempo disponible de la sesión (Kaggle la corta a las 12 h). Sin --max-hours nunca se agota."""
+
+    def __init__(self, max_hours, started=None):
+        self.limit = max_hours * 3600
+        self.start = started or time.time()
+        self.reserve = 0.0          # lo que hay que dejar para exportar y evaluar al final
+
+    def up(self, needed=None):
+        needed = self.reserve if needed is None else needed
+        return bool(self.limit) and time.time() - self.start + needed > self.limit
+
+
+def pause_callback(clock):
+    """Guarda un punto de control y detiene el entrenamiento cuando se acaba el tiempo de la sesión."""
+    from transformers import TrainerCallback
+
+    class PauseOnTime(TrainerCallback):
+        def on_step_end(self, args, state, control, **kwargs):
+            if state.global_step < state.max_steps and clock.up():
+                control.should_save = True
+                control.should_training_stop = True
+            return control
+
+    return PauseOnTime()
+
+
+def write_pause(out, stage, **data):
+    """Deja anotado en qué paso se quedó: con la misma carpeta --out se continúa desde ahí."""
+    with open(os.path.join(out, "pausa.json"), "w", encoding="utf-8") as fh:
+        json.dump(dict(data, etapa=stage), fh, ensure_ascii=False)
+    print("\nPAUSA por tiempo (%s). Lo hecho quedó guardado en %s; se continúa en otra sesión." % (stage, out), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="unsloth/Qwen3-1.7B")
@@ -165,10 +199,19 @@ def main():
     ap.add_argument("--init-adapter", default=None,
                     help="carpeta del LoRA del modelo anterior (p. ej. owen-1.7b-v5-lora): se sigue entrenando ese "
                          "LoRA en vez de crear uno nuevo sobre el modelo base (entrenamiento incremental)")
+    ap.add_argument("--max-hours", type=float, default=0,
+                    help="horas que dura la sesión: antes de agotarlas guarda, sale sin error y deja pausa.json; al "
+                         "repetir la orden con la misma carpeta --out continúa donde iba (0 = sin límite)")
+    ap.add_argument("--started", type=float, default=None, help="hora de inicio de la sesión (segundos Unix)")
     args = ap.parse_args()
+    clock = Clock(args.max_hours, args.started)
+    lora_dir = os.path.join(args.out, args.name + "-lora")
+    trained_file = os.path.join(args.out, "entrenado.json")     # el LoRA final ya está completo
+    trained = bool(args.max_hours) and os.path.exists(trained_file)
+    if os.path.exists(os.path.join(args.out, "pausa.json")):
+        os.remove(os.path.join(args.out, "pausa.json"))
 
     from unsloth import FastLanguageModel  # importar antes que transformers/trl
-    from trl import SFTTrainer
 
     os.makedirs(args.out, exist_ok=True)
     gpu, mem = gpu_profile()
@@ -183,13 +226,15 @@ def main():
     if incremental:
         if not os.path.exists(os.path.join(args.init_adapter, "adapter_config.json")):
             raise SystemExit("No encuentro el LoRA anterior en %s (falta adapter_config.json)." % args.init_adapter)
-        print("Entrenamiento INCREMENTAL: parto del LoRA %s" % args.init_adapter, flush=True)
+        source = lora_dir if trained else args.init_adapter
+        print(("El entrenamiento ya había terminado: uso %s" if trained else
+               "Entrenamiento INCREMENTAL: parto del LoRA %s") % source, flush=True)
         kw = dict(max_seq_length=args.max_seq, load_in_4bit=four_bit, dtype=None)
         try:
-            model, tokenizer = FastLanguageModel.from_pretrained(args.init_adapter, use_gradient_checkpointing="unsloth",
+            model, tokenizer = FastLanguageModel.from_pretrained(source, use_gradient_checkpointing="unsloth",
                                                                  **kw)
         except TypeError:
-            model, tokenizer = FastLanguageModel.from_pretrained(args.init_adapter, **kw)
+            model, tokenizer = FastLanguageModel.from_pretrained(source, **kw)
     else:
         model, tokenizer = FastLanguageModel.from_pretrained(args.base, max_seq_length=args.max_seq,
                                                              load_in_4bit=four_bit, dtype=None)
@@ -199,13 +244,15 @@ def main():
     # La evaluación del modelo base se guarda: al retomar tras un corte no se repite (en T4 son ~10 min).
     base_file = os.path.join(args.out, "evaluacion_base.json")
     base_summary = None
-    if test_rows and not args.skip_base_eval:
+    if test_rows and not args.skip_base_eval and not (trained and not os.path.exists(base_file)):
         if os.path.exists(base_file):
             base_summary = json.load(open(base_file, encoding="utf-8"))
             print("Evaluación del modelo base: la reutilizo de %s" % base_file)
         else:
             FastLanguageModel.for_inference(model)
+            began = time.time()
             base_summary = evaluate(model, tokenizer, test_rows, base_label, args.max_seq)
+            base_summary["seconds"] = round(time.time() - began)
             try:
                 text = json.dumps(base_summary, ensure_ascii=False)
                 with open(base_file, "w", encoding="utf-8") as fh:
@@ -213,6 +260,33 @@ def main():
             except (TypeError, ValueError, OSError) as exc:
                 print("No pude guardar la evaluación base:", exc)
 
+    # La evaluación final dura más o menos lo mismo que la del modelo anterior; exportar, unos 20 min.
+    eval_time = 1.25 * (base_summary or {}).get("seconds", 2700) if test_rows else 0
+    clock.reserve = eval_time + 1200
+    if not trained:
+        if not train(model, tokenizer, args, clock, mem, incremental, lora_dir):
+            return
+        with open(trained_file, "w", encoding="utf-8") as fh:
+            json.dump({"lora": os.path.basename(lora_dir)}, fh)
+
+    # Primero lo valioso (el GGUF); la evaluación va después por si la sesión se corta.
+    from export_gguf import export, write_result
+    final = export(model, tokenizer, args.out, args.name, args.quant)
+    if test_rows and clock.up(eval_time):
+        write_pause(args.out, "evaluación final")
+        return
+    tuned_summary = None
+    if test_rows:
+        FastLanguageModel.for_inference(model)
+        tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq)
+    forgetting = forgetting_report(base_summary, tuned_summary) if incremental else None
+    write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
+
+
+def train(model, tokenizer, args, clock, mem, incremental, lora_dir):
+    """Entrena (o continúa) y guarda el LoRA. Devuelve False si se detuvo por el tiempo de la sesión."""
+    from trl import SFTTrainer
+    from unsloth import FastLanguageModel
     if hasattr(FastLanguageModel, "for_training"):
         FastLanguageModel.for_training(model)
     if incremental:
@@ -256,21 +330,18 @@ def main():
     trainer_kw[key] = tokenizer
     trainer = SFTTrainer(**trainer_kw)
     resume = bool(glob.glob(os.path.join(args.out, "checkpoints", "checkpoint-*")))
+    if clock.limit:
+        trainer.add_callback(pause_callback(clock))
     trainer.train(resume_from_checkpoint=resume or None)
+    step, total = trainer.state.global_step, trainer.state.max_steps
+    if step < total:
+        write_pause(args.out, "entrenamiento", paso=step, de=total)
+        return False
 
-    lora_dir = os.path.join(args.out, args.name + "-lora")
     model.save_pretrained(lora_dir)
     tokenizer.save_pretrained(lora_dir)
+    return True
 
-    # Primero lo valioso (el GGUF); la evaluación va después por si Colab se corta.
-    from export_gguf import export, write_result
-    final = export(model, tokenizer, args.out, args.name, args.quant)
-    tuned_summary = None
-    if test_rows:
-        FastLanguageModel.for_inference(model)
-        tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq)
-    forgetting = forgetting_report(base_summary, tuned_summary) if incremental else None
-    write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
 
 if __name__ == "__main__":
     main()

@@ -274,11 +274,11 @@ def climate_layer(rows, root, period_label):
                            QgsVectorLayer, QgsVectorLayerSimpleLabeling, QgsWkbTypes)
     from ..core import smn
     try:
-        from qgis.PyQt.QtCore import QMetaType
-        S, D = QMetaType.Type.QString, QMetaType.Type.Double
-    except (ImportError, AttributeError):
         from qgis.PyQt.QtCore import QVariant
         S, D = QVariant.String, QVariant.Double
+    except (ImportError, AttributeError):
+        from qgis.PyQt.QtCore import QMetaType
+        S, D = QMetaType.Type.QString, QMetaType.Type.Double
     fields = QgsFields()
     for name, kind in (("clave", S), ("nombre", S), ("estado", S), ("periodo", S), ("formula", S), ("grupo", S),
                        ("descripcion", S), ("t_anual", D), ("p_anual", D), ("p_t", D), ("lluv_inv", D),

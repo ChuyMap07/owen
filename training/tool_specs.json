@@ -393,6 +393,115 @@
   "params": []
  },
  {
+  "name": "open_site_planner",
+  "description": "Abre el asistente para priorizar ubicaciones por demanda, distancia a servicios y vías, con exclusiones opcionales. El usuario elige las capas y confirma la salida.",
+  "risk": "view",
+  "params": []
+ },
+ {
+  "name": "site_study",
+  "description": "Estudia DÓNDE CONVIENE poner un servicio (clínica, escuela, guardería, parque, farmacia, bomberos…) en un municipio: consigue sola la población por AGEB (Censo), los servicios que ya existen y las vías (OpenStreetMap), ordena las zonas y recomienda las mejores. En otro país o con datos propios: population=capa de polígonos y field=su población.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "service",
+    "type": "string",
+    "description": "qué se quiere poner: clinica, hospital, guarderia, preescolar, primaria, secundaria, preparatoria, universidad, escuela, biblioteca, farmacia, mercado, parque, deportivo, bomberos, policia, adultos_mayores, gasolinera, banco",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "place",
+    "type": "string",
+    "description": "municipio de México (nombre o clave de cinco dígitos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado del municipio",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "population",
+    "type": "string",
+    "description": "capa de polígonos con población, en vez del Censo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo de población de esa capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "sites",
+    "type": "string",
+    "description": "capa de puntos con las alternativas a comparar (si no, todas las zonas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "services",
+    "type": "string",
+    "description": "capa del proyecto con los servicios existentes, en vez de OpenStreetMap",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "roads",
+    "type": "string",
+    "description": "capa de vías del proyecto, en vez de OpenStreetMap",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "exclude",
+    "type": "string",
+    "description": "capa de polígonos que se deben evitar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "weights",
+    "type": "array",
+    "description": "pesos de población, lejanía del servicio y cercanía a una vía, p. ej. [40,35,25]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "radius_m",
+    "type": "number",
+    "description": "radio de atención en metros",
+    "required": false,
+    "default": 1000,
+    "enum": null
+   },
+   {
+    "name": "count",
+    "type": "integer",
+    "description": "cuántas zonas recomendar",
+    "required": false,
+    "default": 5,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_layouts",
   "description": "Lista los layouts (diseños de impresión) con tamaño de página y guías.",
   "risk": "read",
@@ -10948,6 +11057,136 @@
   "description": "Descarga e instala LibreDWG, el lector libre para abrir DWG de AutoCAD 2004 a 2018 (una sola vez, sólo Windows).",
   "risk": "edit",
   "params": []
+ },
+ {
+  "name": "list_maps",
+  "description": "Lista los mapas del proyecto (las pestañas): sus nombres, cuál está activo y qué capas tiene cada uno.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "show_maps",
+  "description": "Cambia al mapa (pestaña) indicado; con dos o más, los pone lado a lado; con la lista vacía cierra las vistas de al lado.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "maps",
+    "type": "array",
+    "description": "nombres de los mapas; el primero queda activo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "link",
+    "type": "string",
+    "description": "enlazar las vistas: no, centro o escala",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "manage_map",
+  "description": "Crea, renombra, duplica o elimina un mapa (pestaña) del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "action",
+    "type": "string",
+    "description": "nuevo, renombrar, duplicar o eliminar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "mapa (por defecto el activo)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "new_name",
+    "type": "string",
+    "description": "nombre nuevo",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "send_layers_to_map",
+  "description": "Pasa capas del mapa activo a otro mapa del proyecto (moverlas o copiarlas).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas del mapa activo",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "mapa de destino",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "copy",
+    "type": "boolean",
+    "description": "true = copiar y dejarlas también aquí; false = moverlas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "create",
+    "type": "boolean",
+    "description": "true = crear el mapa de destino si no existe",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_maps_layout",
+  "description": "Crea un layout con varios mapas del proyecto en la misma hoja, cada uno con su nombre, su escala y su leyenda.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "maps",
+    "type": "array",
+    "description": "mapas a incluir (por defecto todos)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "legend",
+    "type": "boolean",
+    "description": "con leyendas",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
  },
  {
   "name": "download_data",

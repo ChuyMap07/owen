@@ -44,6 +44,8 @@ def _simple_buffer(step, request, tools, single, enabled):
     ref = params.get("INPUT")
     if not isinstance(ref, str) or not ref:
         raise Clarification(tr(_LIMIT))
+    if ref.startswith("{paso-"):
+        return None                                # la capa todavía no existe: pre_check la revisa al ejecutar
     try:
         layer = tools.resolve_layer(ref, vector=True)
         crs = layer.crs()
