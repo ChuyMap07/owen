@@ -650,7 +650,10 @@ class ChatDock(QDockWidget):
         free = width - 24 - 2 - box.left() - box.right() - (len(others) + 1) * max(0, row.spacing()) \
             - sum(w.sizeHint().width() for w in others) - 20          # 20 = relleno del propio botón
         metrics = self.model_chip.fontMetrics()
-        self.model_chip.setText(metrics.elidedText(self._model_name, _enum_dock(Qt, "TextElideMode", "ElideRight"),
+        name = self._model_name
+        if metrics.horizontalAdvance(name) > free and " " in name:
+            name = name.split()[-1]          # «Owen 1.7B v10» → «v10»: la versión es lo que importa
+        self.model_chip.setText(metrics.elidedText(name, _enum_dock(Qt, "TextElideMode", "ElideRight"),
                                                    max(24, free)))
 
     # --------------------------------------------------------- archivos arrastrados
