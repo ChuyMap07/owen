@@ -32,8 +32,10 @@ _ctx = "Capas:\n- colonia centro [id=cc] vector/Polygon, campos: fid:Integer\n"
 _k, _p = _pi("descarga las calles de la colonia centro", _ctx)
 assert _k == "plan" and _p["steps"][0] == {"tool": "download_osm", "args": {"area": "cc", "themes": ["calles"]}}, _p
 assert _pi("descarga las escuelas de colonia centro", _ctx)[1]["steps"][0]["tool"] == "download_osm"
-assert _pi("descarga las calles de Reynosa", "")[0] == "ask_info"
+assert _pi("descarga las calles de Reynosa", "")[1]["steps"][0] == {      # 2.60: un lugar por su nombre, con Overture
+    "tool": "download_world_data", "args": {"source": "calles", "zone": "Reynosa"}}
+assert _pi("descarga las calles", "")[0] == "ask_info"
 assert _pi("descarga las calles de F14B24", "")[1]["steps"][0]["tool"] == "download_inegi_charts"
 assert _pi("descarga los ríos de colonia centro", _ctx)[0] != "plan" or \
     _pi("descarga los ríos de colonia centro", _ctx)[1]["steps"][0]["tool"] != "download_osm"
-print("OK 16 BAD 0")
+print("OK 17 BAD 0")

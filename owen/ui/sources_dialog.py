@@ -164,7 +164,11 @@ class SourcesDialog(QDialog):
             it.setData(SECTION, groups.get(s["key"]))
             self.nav.addItem(it)
         sv.addWidget(self.nav, 1)
-        self.zones = _theme.set_class(QPushButton(tr("Buscar por zona")), "primary")
+        self.finder = _theme.set_class(QPushButton(tr("Buscador mundial")), "primary")
+        self.finder.clicked.connect(self._finder)
+        self.finder.setEnabled(self.qtools is not None)
+        sv.addWidget(self.finder)
+        self.zones = _theme.set_class(QPushButton(tr("Buscar por zona")), "secondary")
         self.zones.clicked.connect(self._zones)
         self.zones.setEnabled(self.qtools is not None)
         sv.addWidget(self.zones)
@@ -190,6 +194,11 @@ class SourcesDialog(QDialog):
         outer.addWidget(self.pages, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
+
+    def _finder(self):
+        if not self._busy:
+            from .finder_dialog import FinderDialog
+            FinderDialog(self.qtools, self).exec()
 
     def _zones(self):
         if not self._busy:
