@@ -1,0 +1,623 @@
+"""Trazos gruesos y mediciones de una carta del SGM en PDF vectorial.
+
+Muchas ediciones no dibujan las fallas con una línea gruesa: la repiten de 3 a 14 veces con trazo muy fino,
+desplazada unas décimas de punto. Vistas una por una parecen curvas de nivel y se perdían. ``merge_bundles`` junta
+esas copias en un solo trazo con su grosor real.
+
+``thick_lines`` encadena los trazos gruesos (los guiones de una inferida, los tramos de una misma falla) y les
+pone tipo con sus símbolos, su rótulo («FALLA SAN ISIDRO», «SINCLINAL PROVIDENCIA») o, si no hay ninguno, los deja
+como «falla o fractura».
+
+``measures`` lee los símbolos de rumbo y echado dibujados en el mapa, con su número.
+"""
+
+import math
+import re
+from collections import defaultdict
+
+try:
+    from . import structures as st
+except ImportError:                       # usado como módulo suelto
+    import structures as st
+
+
+class _Rect:
+    __slots__ = ("x0", "y0", "x1", "y1", "width", "height")
+
+    def __init__(self, x0, y0, x1, y1):
+        self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
+        self.width, self.height = x1 - x0, y1 - y0
+
+
+def _subpaths(d):
+    """Pedazos continuos de un trazo, en el orden en que se dibujaron -> [[puntos]]."""
+    out = []
+    for a, b in st._segments(d):
+        if out and abs(out[-1][-1][0] - a[0]) < 0.02 and abs(out[-1][-1][1] - a[1]) < 0.02:
+            out[-1].append(b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def _as_drawing(line, base, **extra):
+    xs, ys = [p[0] for p in line], [p[1] for p in line]
+    P = _Pt
+    return dict({"type": "s", "color": base.get("color"), "dashes": base.get("dashes"), "width": base.get("width"),
+                 "items": [("l", P(*a), P(*b)) for a, b in zip(line, line[1:])],
+                 "rect": _Rect(min(xs), min(ys), max(xs), max(ys))}, **extra)
+
+
+class _Pt:
+    __slots__ = ("x", "y")
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+
+def merge_bundles(drawings, max_width=0.32, max_shift=2.6):
+    """Cambia cada haz de copias finas por su trazo central, con «width» = grosor que se ve y «bundle» = número de
+    copias. Las copias pueden venir como dibujos seguidos o como pedazos de un solo dibujo con todas las fallas de
+    la carta. Lo demás queda igual."""
+    out, fine = [], []
+    for d in drawings:
+        if d.get("type") == "s" and st._dark(d.get("color")) and (d.get("width") or 0) <= max_width:
+            subs = _subpaths(d)
+            fine += [(ln, d) for ln in subs]
+        else:
+            out.append(d)
+    cell, info = defaultdict(list), []
+    for i, (ln, _d) in enumerate(fine):
+        xs, ys = [p[0] for p in ln], [p[1] for p in ln]
+        box = (min(xs), min(ys), max(xs), max(ys))
+        info.append((box, st._polylen(ln)))
+        if max(box[2] - box[0], box[3] - box[1]) >= 5:
+            cell[(int(box[0] // 6), int(box[1] // 6), int(box[2] // 6))].append(i)
+    done = set()
+    for i, (ln, d) in enumerate(fine):
+        box, L = info[i]
+        if i in done or max(box[2] - box[0], box[3] - box[1]) < 5:
+            continue
+        k = [int(box[j] // 6) for j in range(3)]
+        same = [j for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)
+                for j in cell.get((k[0] + a, k[1] + b, k[2] + c), ())
+                if j not in done and all(abs(u - v) < max_shift for u, v in zip(info[j][0], box))
+                and abs(info[j][1] - L) < 0.1 * L + 3]
+        if len(same) < 3:
+            continue
+        done.update(same)
+        best = min(same, key=lambda j: sum(abs(u - v) for m in same for u, v in zip(info[j][0], info[m][0])))
+        spread = max(max(info[j][0][c] for j in same) - min(info[j][0][c] for j in same) for c in range(4))
+        out.append(_as_drawing(fine[best][0], d, width=round(spread + (d.get("width") or 0.24), 2),
+                               bundle=len(same)))
+    total, left, base = defaultdict(int), defaultdict(list), {}
+    for i, (ln, d) in enumerate(fine):
+        total[id(d)] += 1
+        base[id(d)] = d
+        if i not in done:
+            left[id(d)].append(ln)
+    for k, lines in left.items():                 # lo que no era haz vuelve como estaba
+        out += [base[k]] if len(lines) == total[k] else [_as_drawing(ln, base[k]) for ln in lines]
+    return out
+
+
+def _heads(drawings, frame):
+    """Puntas de flecha de los pliegues: triángulos con la base partida a la mitad (ahí llega el asta).
+    -> [(punta, centro de la base)]"""
+    x0, y0, x1, y1 = frame
+    segs = []
+    for d in drawings:
+        r = d["rect"]
+        if "s" in (d.get("type") or "") and st._dark(d.get("color")) and (d.get("width") or 0) >= 0.4 and \
+                not d.get("bundle") and not (r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1):
+            segs += [s for s in st._segments(d) if 0.6 < st._d(*s) < 4.5]
+    key = lambda p: (round(p[0] / 0.12), round(p[1] / 0.12))  # noqa: E731
+    adj, pt = defaultdict(set), {}
+    for a, b in segs:
+        ka, kb = key(a), key(b)
+        if ka != kb:
+            adj[ka].add(kb)
+            adj[kb].add(ka)
+            pt[ka], pt[kb] = a, b
+    out, seen = [], set()
+    for m in list(adj):                         # m = centro de la base; u, v = esquinas; w = punta
+        for u in adj[m]:
+            for v in adj[m]:
+                if not u < v:
+                    continue
+                M, U, V = pt[m], pt[u], pt[v]
+                a, b = (U[0] - M[0], U[1] - M[1]), (V[0] - M[0], V[1] - M[1])
+                if (a[0] * b[0] + a[1] * b[1]) > -0.9 * math.hypot(*a) * math.hypot(*b):
+                    continue
+                for w in adj[u] & adj[v]:
+                    if w == m:
+                        continue
+                    W = pt[w]
+                    h = st._d(W, M)
+                    k = (round(M[0]), round(M[1]))
+                    if 1.2 < h < 4 and k not in seen and \
+                            abs((W[0] - M[0]) * a[0] + (W[1] - M[1]) * a[1]) < 0.5 * h * math.hypot(*a):
+                        seen.add(k)
+                        out.append((W, M))
+    return out
+
+
+# ------------------------------------------------------------------------------- rumbos y echados
+def _bar(comp):
+    """(a, b, largo) si el pedazo es una barra recta corta (el rumbo)."""
+    if len(comp) > 4:
+        return None
+    pts = [p for s in comp for p in s]
+    a, b = max(((p, q) for p in pts for q in pts), key=lambda pq: st._d(*pq))
+    L = st._d(a, b)
+    if not 9 <= L <= 26 or st._length(comp) > 1.06 * L:
+        return None
+    if any(st._dist_seg(p, a, b)[0] > 0.7 for p in pts):
+        return None
+    return a, b, L
+
+
+def measures(drawings, frame, words):
+    """Símbolos de rumbo y echado -> [{x, y, rumbo, dir (vector de página hacia donde inclina) o None, echado,
+    tipo, bar}] en coordenadas de página. El echado es el número escrito junto a la rayita (None si no se lee)."""
+    x0, y0, x1, y1 = frame
+    bars, ticks, tris = [], [], []
+    for d in drawings:
+        r = d["rect"]
+        if r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1:
+            continue
+        t = d.get("type") or ""
+        if "s" in t and st._dark(d.get("color")) and (d.get("width") or 0) >= 0.4 and not (
+                d.get("bundle") and max(r.width, r.height) > 26):
+            for c in st._parts(st._segments(d), max_len=6.5):
+                L = st._length(c)
+                b = _bar(c)
+                if b:
+                    bars.append(b)
+                elif len(c) == 1 and 1.8 <= L <= 7.5:
+                    ticks.append(c[0])
+                elif st._triangle(c) is not None and L < 16:
+                    tris.append((st._triangle(c), False))
+        elif t == "f" and st._dark(d.get("fill")) and max(r.width, r.height) < 7:
+            tri = st._triangle(st._segments(d))
+            if tri is not None and max(r.width, r.height) > 1.5:
+                tris.append((tri, True))
+    cell = defaultdict(list)
+    for k, (a, b) in enumerate(ticks):
+        for p in (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)):
+            cell[(int(p[0] // 10), int(p[1] // 10))].append(k)
+    nums = []
+    for w in words or ():
+        m = re.fullmatch(r"(\d{1,2})\s*[°º]?", w["text"].strip())
+        if m and int(m.group(1)) <= 90:
+            nums.append((int(m.group(1)), w["x"], w["y"]))
+    ncell = defaultdict(list)
+    for n in nums:
+        ncell[(int(n[1] // 30), int(n[2] // 30))].append(n)
+    out = []
+    for a, b, L in bars:
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        cx, cy = int(mid[0] // 10), int(mid[1] // 10)
+        found = []
+        for k in {k for i in (-1, 0, 1) for j in (-1, 0, 1) for k in cell.get((cx + i, cy + j), ())}:
+            p, q = ticks[k]
+            h = st._d(p, q)
+            if abs((q[0] - p[0]) * ux + (q[1] - p[1]) * uy) > 0.35 * h:
+                continue
+            sp = (p[0] - a[0]) * uy - (p[1] - a[1]) * ux      # distancia con signo a la barra
+            sq = (q[0] - a[0]) * uy - (q[1] - a[1]) * ux
+            foot = p if abs(sp) < abs(sq) else q
+            along = (foot[0] - a[0]) * ux + (foot[1] - a[1]) * uy
+            off = abs(along - L / 2) / L
+            if min(abs(sp), abs(sq)) < 0.9 and off < 0.3:
+                far = q if foot is p else p
+                found.append((off, "tick", (far[0] - foot[0], far[1] - foot[1]), far))
+            elif sp * sq < 0 and abs(abs(sp) - abs(sq)) < 0.35 * h and off < 0.2:
+                found.append((off, "vertical", None, mid))
+        for tri, filled in tris:
+            c = (sum(p[0] for p in tri) / len(tri), sum(p[1] for p in tri) / len(tri))
+            if st._d(c, mid) < 7:
+                base = [p for p in tri if st._dist_seg(p, a, b)[0] < 0.9]
+                if len(base) == 2 and filled:
+                    found.append((0.0, "foliacion", (c[0] - mid[0], c[1] - mid[1]), c))
+        if not found or len([f for f in found if f[1] == "tick"]) > 1 and not any(
+                f[1] == "vertical" for f in found):
+            ticks_ = [f for f in found if f[1] == "tick"]
+            same = len(ticks_) == 2 and ticks_[0][2][0] * ticks_[1][2][0] + ticks_[0][2][1] * ticks_[1][2][1] < 0
+            if not same:
+                continue                         # varias rayitas de un lado: falla normal, no una medición
+            found = [(0.0, "vertical", None, mid)]
+        _o, kind, vec, tip = min(found, key=lambda f: (f[1] != "foliacion", f[0]))
+        num = None
+        nx, ny = int(tip[0] // 30), int(tip[1] // 30)
+        for v, wx, wy in (n for i in (-1, 0, 1) for j in (-1, 0, 1) for n in ncell.get((nx + i, ny + j), ())):
+            dist = math.hypot(wx - tip[0], wy - tip[1])
+            if vec is not None:                  # el número va del lado al que inclina
+                h = math.hypot(*vec) or 1.0
+                side = ((wx - mid[0]) * vec[0] + (wy - mid[1]) * vec[1]) / h
+                if side < 0:
+                    dist += 6
+            if dist < 17 and (num is None or dist < num[0]):
+                num = (dist, v)
+        if kind == "vertical":
+            dip = 90
+        else:
+            dip = num[1] if num else None
+        out.append({"x": mid[0], "y": mid[1], "strike": (b[0] - a[0], b[1] - a[1]), "dir": vec, "echado": dip,
+                    "tipo": "foliacion" if kind == "foliacion" else "rumbo_echado", "bar": (a, b)})
+    # el mismo símbolo dibujado dos veces
+    seen, uniq = [], defaultdict(list)
+    for m in out:
+        key = (int(m["x"] // 4), int(m["y"] // 4))
+        near = [o for i in (-1, 0, 1) for j in (-1, 0, 1) for o in uniq.get((key[0] + i, key[1] + j), ())]
+        if any(math.hypot(o["x"] - m["x"], o["y"] - m["y"]) < 1.0 for o in near):
+            continue
+        uniq[key].append(m)
+        seen.append(m)
+    return seen
+
+
+# ---------------------------------------------------------------------------------- trazos gruesos
+LONG_GAP = 30.0
+_LABEL = (("anticlinal", r"ANTI?L?CLINAL|ANTIFORM"), ("sinclinal", r"SINCLINAL|SINFORM"),
+          ("falla_inversa", r"CABALGADURA|FALLA\s*INVERSA|NAPA"), ("falla_normal", r"FALLA\s*NORMAL"),
+          ("falla_lateral", r"FALLA\s*(?:LATERAL|DE\s*RUMBO|DEXTRAL|SINI?ESTRAL)"), ("lineamiento", r"LINEAMIENTO"),
+          ("falla", r"FALLA|FAULT"), ("fractura", r"FRACTURA"), ("dique", r"\bDIQUES?\b"))
+
+
+def _simplify(line, tol):
+    if len(line) < 3:
+        return list(line)
+    k, far = max(((i, st._dist_seg(p, line[0], line[-1])[0]) for i, p in enumerate(line[1:-1], 1)),
+                 key=lambda t: t[1])
+    if far <= tol:
+        return [line[0], line[-1]]
+    return _simplify(line[:k + 1], tol)[:-1] + _simplify(line[k:], tol)
+
+
+def _section(line, words):
+    """¿Es una línea de sección (A—A')? Muy larga, de tramos rectos y con su letra o su triángulo en la punta."""
+    if st._polylen(line) < 250:
+        return False
+    s = _simplify(line, 1.2)
+    legs = [(a, b) for a, b in zip(s, s[1:]) if st._d(a, b) >= 60]
+    if not 1 <= len(legs) <= 3 or sum(st._d(*g) for g in legs) < 0.85 * st._polylen(line):
+        return False
+    hook = len(s) - 1 > len(legs)                    # el triángulo de la punta quedó encadenado
+    letter = any(re.fullmatch(r"[A-H]['´`’”\"]*", w["text"].strip()) and
+                 min(math.hypot(w["x"] - p[0], w["y"] - p[1]) for p in (legs[0][0], legs[-1][1])) < 45
+                 for w in words or ())
+    return hook or letter or sum(st._d(*g) for g in legs) > 700
+
+
+def clean(found, bars, words):
+    """Quita lo que no es estructura: líneas de sección con sus puntas, y rumbos vecinos encadenados."""
+    grid = st._Grid()
+    for k, b in enumerate(bars):
+        grid.add(b, k)
+    ends, out = [], []
+    for r in found:
+        if _section(r[2], words):
+            ends += [r[2][0], r[2][-1]]
+        else:
+            out.append(r)
+    res = []
+    for r in out:
+        size = st._polylen(r[2])
+        if size < 60:
+            pts = st._resample(r[2], 12)
+            if sum(1 for p in pts if grid.near(p, 0.8)) >= 0.5 * len(pts):
+                continue
+            if any(max(st._d(p, e) for p in (r[2][0], r[2][-1])) < 45 for e in ends):
+                continue
+        res.append(r)
+    return res
+
+
+def _out_dirs(line, reach=14.0):
+    res = []
+    for ln in (line, line[::-1]):
+        far = next((q for q in ln[1:] if st._d(q, ln[0]) > reach), ln[-1])
+        h = st._d(ln[0], far) or 1.0
+        res.append((ln[0], ((ln[0][0] - far[0]) / h, (ln[0][1] - far[1]) / h)))
+    return res
+
+
+def thick_lines(drawings, frame, words, known=(), bars=(), max_gap=16.0):
+    """-> [(tipo, inferida, puntos, fuente)] de los haces (trazos gruesos) que ``known`` no cubre."""
+    x0, y0, x1, y1 = frame
+    grid = st._Grid()
+    for k, r in enumerate(known):
+        for sg in zip(r[2], r[2][1:]):
+            grid.add(sg, k)
+    bgrid = st._Grid()
+    for k, (a, b) in enumerate(bars):
+        bgrid.add((a, b), k)
+    lines = []
+    bundled = any(d.get("bundle") for d in drawings)
+    for d in drawings:
+        r = d["rect"]
+        # sin haces en la carta, cuentan los trazos sueltos de 0.9 pt o más (nada de caminos ni bordes)
+        thick = d.get("bundle") or (not bundled and d.get("type") == "s" and st._dark(d.get("color")) and
+                                    0.9 <= (d.get("width") or 0) <= st.MAX_WIDTH)
+        if not thick or r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1 or max(r.width, r.height) < 5:
+            continue
+        for comp in st._parts(st._segments(d)):
+            L = st._length(comp)
+            if L < 5 or st._closed(comp):
+                continue
+            line = max(st._chain([comp]), key=st._polylen)
+            ext = st._d(line[0], line[-1])
+            tri = any(st._triangle(c) is not None for c in st._components(st._segments(d)))
+            if tri and L > 100:
+                continue                       # línea de sección A—A'
+            if L > 60 and (st._turning(line) > 0.035 * L or ext < 0.55 * L):
+                continue                       # camino, arroyo o contorno
+            mid = line[len(line) // 2]
+            if L < 26 and (bgrid.near(mid, 0.8) or bgrid.near(line[0], 0.8)):
+                continue
+            if L < 40 and ext < 0.93 * L:
+                continue                       # cortina de una presa o un bordo
+            lines.append(line)
+    n = len(lines)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    cell, dirs, linked = defaultdict(list), [_out_dirs(ln) for ln in lines], defaultdict(bool)
+    for i, ds in enumerate(dirs):
+        for k, (p, _v) in enumerate(ds):
+            cell[(int(p[0] // LONG_GAP), int(p[1] // LONG_GAP))].append((i, k))
+    pairs = []
+    for i, ds in enumerate(dirs):
+        for k, (p, v) in enumerate(ds):
+            c = (int(p[0] // LONG_GAP), int(p[1] // LONG_GAP))
+            for j, m in (e for a in (-1, 0, 1) for b in (-1, 0, 1) for e in cell.get((c[0] + a, c[1] + b), ())):
+                if j <= i:
+                    continue
+                q, u = dirs[j][m]
+                gap = st._d(p, q)
+                # guiones largos dejan huecos largos, pero entonces deben apuntarse mejor
+                far = gap > max_gap
+                if gap > min(LONG_GAP, 0.4 * min(st._polylen(lines[i]), st._polylen(lines[j]))) and far or \
+                        v[0] * u[0] + v[1] * u[1] > (-0.95 if far else -0.86):
+                    continue
+                if gap > 2 and ((q[0] - p[0]) * v[0] + (q[1] - p[1]) * v[1]) / gap < (0.96 if far else 0.86):
+                    continue
+                pairs.append((gap, i, k, j, m))
+    used = set()
+    for gap, i, k, j, m in sorted(pairs):        # cada punta sigue sólo a su vecina más cercana
+        if (i, k) in used or (j, m) in used:
+            continue
+        used.update(((i, k), (j, m)))
+        parent[find(i)] = find(j)
+        if gap > 1.5:
+            linked[i] = linked[j] = True
+    groups = defaultdict(list)
+    for i in range(n):
+        groups[find(i)].append(i)
+    lgrid = st._Grid(cell=12.0)
+    for i, ln in enumerate(lines):
+        for sg in zip(ln, ln[1:]):
+            lgrid.add(sg, i)
+    total = {g: sum(st._polylen(lines[i]) for i in ids) for g, ids in groups.items()}
+    marks = _marks(drawings, frame, lgrid, find, bgrid)
+    kinds = {}
+    for g, v in marks.items():
+        fold = {k: v[k] for k in ("anticlinal", "sinclinal", "anticlinal_recumbente", "sinclinal_recumbente") if v[k]}
+        if fold:
+            kinds[g] = max(fold, key=fold.get)
+        elif v["half"]:
+            kinds[g] = "falla_lateral"
+        elif v["tooth"] >= max(3, total[g] / 60):
+            kinds[g] = "falla_inversa"
+        elif v["tick"] >= max(3, total[g] / 60):
+            kinds[g] = "falla_normal"
+    kinds = {g: (k, "simbolo") for g, k in kinds.items()}
+    scores = []
+    for li, (kind, w) in enumerate(_labels(words, frame)):
+        dx, dy = w["dir"]
+
+        def dist(line):
+            d, v = min((st._dist_seg((w["x"], w["y"]), a, b) for a, b in zip(line, line[1:])), key=lambda h: h[0])
+            cos = abs(v[0] * dx + v[1] * dy) / (math.hypot(*v) * math.hypot(dx, dy) + 1e-9)
+            return d if cos > 0.8 else 1e9
+        for g, ids in groups.items():
+            d = min(dist(lines[i]) for i in ids)
+            if d < 30:
+                scores.append((d, li, g, kind))
+        d = min((dist(r[2]) for r in known if len(r[2]) > 1), default=1e9)
+        if d < 30:
+            scores.append((d, li, None, kind))      # el rótulo es de una línea ya reconocida
+    taken = set()
+    for _dist, li, g, kind in sorted(scores, key=lambda t: t[:2]):   # un rótulo nombra una sola línea
+        if li in taken:
+            continue
+        taken.add(li)
+        if g is None:
+            continue
+        old = kinds.get(g, (None, ""))[0]
+        if old is None:
+            kinds[g] = (kind, "rotulo")
+        elif kind in ("anticlinal", "sinclinal") and not old.startswith(kind):
+            kinds[g] = (kind, "rotulo")          # la flecha era de un eje vecino: manda el nombre
+        elif kind.startswith("falla") and not old.startswith("falla"):
+            kinds[g] = (kind, "rotulo")
+    out = []
+    for g, ids in groups.items():
+        size = total[g]
+        if size < 12:
+            continue
+        kind, source = kinds.get(g, (None, "trazo"))
+        if kind in (None, "falla"):
+            straight = len(ids) == 1 and st._d(lines[ids[0]][0], lines[ids[0]][-1]) > 0.985 * size
+            kind = "falla" if kind else ("fractura" if straight and size < 90 else "falla_fractura")
+        if kind == "lineamiento" or (len(ids) == 1 and size > 150 and st._graticule_like(lines[ids[0]])):
+            continue
+        # tramo inferido: guiones cortos de una cadena; los tramos largos son ciertos aunque sigan en guiones
+        sizes = sorted(st._polylen(lines[i]) for i in ids if linked[i])
+        regular = len(sizes) > 3 and len(sizes) == len(ids) and sizes[-1] < 110
+        dash = [i for i in ids if linked[i] and (regular or st._polylen(lines[i]) < 45)]
+        solid = [i for i in ids if i not in dash]
+        if len(dash) == 1 and solid:
+            dash = []
+            solid = ids
+        for part, inferred, gap in ((solid, False, 1.6), (dash, True, LONG_GAP)):
+            for line in _join([lines[i] for i in part], gap):
+                if sum(1 for p in line if grid.near(p, 1.6)) < 0.6 * len(line) and st._polylen(line) >= 10:
+                    out.append((kind, inferred, line, source))
+    return out
+
+
+def _join(lines, gap):
+    lines = [list(ln) for ln in lines]
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(lines)):
+            for j in range(i + 1, len(lines)):
+                a, b = lines[i], lines[j]
+                best = min(((st._d(p[-1], q[0]), k) for k, (p, q) in enumerate(
+                    ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1])))))
+                if best[0] <= gap:
+                    p, q = ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1]))[best[1]]
+                    lines[i] = p + q
+                    del lines[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    return lines
+
+
+def _marks(drawings, frame, lgrid, find, bgrid):
+    """Símbolos junto a cada trazo grueso -> {grupo: {marca: cuántas}}."""
+    votes = defaultdict(lambda: defaultdict(int))
+    heads = _heads(drawings, frame)
+    small = [d for d in drawings if not d.get("bundle")]
+    # flechas de pliegue: una pareja a los lados del eje (o las dos del mismo lado si es recumbente)
+    dots = defaultdict(int)
+    for d in small:
+        if "s" in (d.get("type") or "") and st._dark(d.get("color")) and (d.get("width") or 0) >= 0.4:
+            for a, b in st._segments(d):
+                if st._d(a, b) < 2.5:
+                    dots[(int(a[0] // 2), int(a[1] // 2))] += 1
+
+    def ink(x, y):
+        return sum(dots.get((int(x // 2) + i, int(y // 2) + j), 0) for i in (-1, 0, 1) for j in (-1, 0, 1))
+    used = set()
+    for i, (tip, base) in enumerate(heads):
+        for j in range(i + 1, len(heads)):
+            if i in used or j in used:
+                continue
+            tip2, base2 = heads[j]
+            gap = st._d(base, base2)
+            if gap > 26:
+                continue
+            u = (tip[0] - base[0], tip[1] - base[1])
+            v = (tip2[0] - base2[0], tip2[1] - base2[1])
+            hu, hv = math.hypot(*u), math.hypot(*v)
+            cos = (u[0] * v[0] + u[1] * v[1]) / (hu * hv)
+            mid = ((base[0] + base2[0]) / 2, (base[1] + base2[1]) / 2)
+            w = ((base2[0] - base[0]) / gap, (base2[1] - base[1]) / gap) if gap else (0, 0)
+            along = (u[0] * w[0] + u[1] * w[1]) / hu
+            h = lgrid.near(mid, 7.0)
+            if not h:
+                continue
+            if cos < -0.85 and abs(along) > 0.85 and h[0] < 2.5:
+                votes[find(h[2])]["sinclinal" if along > 0 else "anticlinal"] += 1
+                used.update((i, j))
+            elif cos > 0.8 and abs(along) < 0.4 and 5 < gap < 16:
+                n = (u[0] / hu, u[1] / hu)
+                r = gap / 2
+                back = max(ink(mid[0] - n[0] * k, mid[1] - n[1] * k) for k in (r * 0.8, r, r * 1.3, r * 1.7))
+                front = max(ink(mid[0] + n[0] * k, mid[1] + n[1] * k) for k in (r * 0.8, r, r * 1.3, r * 1.7))
+                if back or front:
+                    votes[find(h[2])]["anticlinal_recumbente" if back >= front else "sinclinal_recumbente"] += 1
+                    used.update((i, j))
+    segs, _dash = st._collect(small, frame)
+    for comp in st._parts(segs):
+        L = st._length(comp)
+        if L > 22:
+            continue
+        pts = [p for sg in comp for p in sg]
+        if st._is_half_arrow_shape(comp):
+            a, b = max(comp, key=lambda sg: st._d(*sg))
+            h = lgrid.near(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 9.0)
+            if h and h[0] > 0.6 and _cos(a, b, h[1]) > 0.85:
+                votes[find(h[2])]["half"] += 1
+        elif st._triangle(comp) is not None and L < 16:
+            on = [h for h in (lgrid.near(q, 1.4) for q in st._triangle(comp)) if h]
+            if len(on) == 2:
+                votes[find(on[0][2])]["tooth"] += 1
+        elif len(comp) == 1 and L < 5:
+            on = [h for h in (lgrid.near(q, 1.4) for q in comp[0]) if h]
+            if len(on) == 1 and _cos(pts[0], pts[1], on[0][1]) < 0.35 and not bgrid.near(pts[0], 1.0) and \
+                    not bgrid.near(pts[1], 1.0):
+                votes[find(on[0][2])]["tick"] += 1
+    return votes
+
+
+def _cos(a, b, v):
+    return abs((b[0] - a[0]) * v[0] + (b[1] - a[1]) * v[1]) / (st._d(a, b) * math.hypot(*v) + 1e-9)
+
+
+def _spaced(words, frame):
+    """Rótulos muy espaciados («S I N C L I N A L   L A   P A L M A»): letra tras letra en la misma dirección."""
+    x0, y0, x1, y1 = frame
+    ls = [w for w in words or () if 1 <= len(w["text"].strip()) <= 3 and w["text"].strip().isalpha() and
+          w["text"].strip().isupper() and x0 < w["x"] < x1 and y0 < w["y"] < y1]
+    cell = defaultdict(list)
+    for i, w in enumerate(ls):
+        cell[(int(w["x"] // 40), int(w["y"] // 40))].append(i)
+    nxt, prev = {}, {}
+    cand = []
+    for i, w in enumerate(ls):
+        c = (int(w["x"] // 40), int(w["y"] // 40))
+        for j in (k for a in (-1, 0, 1) for b in (-1, 0, 1) for k in cell.get((c[0] + a, c[1] + b), ())):
+            if j == i:
+                continue
+            v = ls[j]
+            dx, dy = v["x"] - w["x"], v["y"] - w["y"]
+            d = math.hypot(dx, dy) or 1.0
+            if d < 38 and (dx * w["dir"][0] + dy * w["dir"][1]) / d > 0.85 and \
+                    w["dir"][0] * v["dir"][0] + w["dir"][1] * v["dir"][1] > 0.75:
+                cand.append((d, i, j))
+    for _dst, i, j in sorted(cand):
+        if i not in nxt and j not in prev:
+            nxt[i], prev[j] = j, i
+    out = []
+    for i in range(len(ls)):
+        if i in prev or i not in nxt:
+            continue
+        chain, seen = [i], {i}
+        while chain[-1] in nxt and nxt[chain[-1]] not in seen:
+            chain.append(nxt[chain[-1]])
+            seen.add(chain[-1])
+        text = "".join(ls[k]["text"].strip() for k in chain)
+        pos = [k for k in chain for _c in ls[k]["text"].strip()]
+        for kind, rx in _LABEL:
+            for m in re.finditer(rx.replace(r"\b", ""), text):
+                part = [ls[k] for k in pos[m.start():m.end()]]
+                dx, dy = part[-1]["x"] - part[0]["x"], part[-1]["y"] - part[0]["y"]
+                h = math.hypot(dx, dy) or 1.0
+                mid = part[len(part) // 2]
+                out.append({"text": m.group(0), "x": mid["x"], "y": mid["y"], "dir": (dx / h, dy / h)})
+    return out
+
+
+def _labels(words, frame):
+    x0, y0, x1, y1 = frame
+    out = []
+    for w in list(words or ()) + st._letter_chains(words or (), frame) + _spaced(words, frame):
+        if not (x0 < w["x"] < x1 and y0 < w["y"] < y1):
+            continue
+        t = w["text"].upper()
+        kind = next((k for k, rx in _LABEL if re.search(rx, t)), None)
+        if kind:
+            out.append((kind, w))
+    return out
