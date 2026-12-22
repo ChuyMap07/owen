@@ -356,7 +356,11 @@ def register(qtools):
                 else:
                     extent.combineExtentWith(bb)
         if extent is not None and not extent.isEmpty():
-            map_item.zoomToExtent(extent)   # setExtent cambia el alto del marco (se salía de la hoja)
+            # QGIS 3.28 deja el mapa en blanco si zoomToExtent se usa antes de tener una extensión;
+            # setExtent cambia el alto del marco (se salía de la hoja), por eso se vuelve a medir
+            map_item.setExtent(extent)
+            map_item.attemptResize(QgsLayoutSize(w - 2 * m, h - 2 * m, _mm()))
+            map_item.zoomToExtent(extent)
         lay.addLayoutItem(map_item)
         _manager().addLayout(lay)
         _LAST_CREATED[0] = name

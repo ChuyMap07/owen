@@ -81,6 +81,13 @@ def make_font(size, weight="Normal", kind="sans"):
     return font
 
 
+def _style_string(font):
+    try:
+        return QFontDatabase.styleString(font)
+    except TypeError:                       # en Qt 5 no es un método estático
+        return QFontDatabase().styleString(font)
+
+
 def text_format(size, color, weight="Normal", kind="sans", halo=None, halo_mm=0.7, spacing=0.0):
     from qgis.core import QgsTextFormat
     font = make_font(size, weight, kind)
@@ -89,7 +96,7 @@ def text_format(size, color, weight="Normal", kind="sans", halo=None, halo_mm=0.
         font.setLetterSpacing(enum if enum is not None else QFont.SpacingType.AbsoluteSpacing, spacing)
     f = QgsTextFormat()
     f.setFont(font)
-    f.setNamedStyle(QFontDatabase.styleString(font) if hasattr(QFontDatabase, "styleString") else "")
+    f.setNamedStyle(_style_string(font))
     f.setSize(float(size))
     f.setColor(QColor(color))
     try:

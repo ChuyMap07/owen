@@ -132,6 +132,10 @@ def go():
         check("el revisor no encuentra faltantes", not missing, missing)
         # rediseñar uno hecho a mano: conserva título, fuente y encuadre, y no lo toca
         R.execute("create_layout", {"name": "Viejo"})
+        first = next(i for i in LM.layoutByName("Viejo").items() if isinstance(i, QgsLayoutItemMap))
+        box = first.extent()
+        check("el mapa nuevo no sale en blanco", box.isFinite() and box.contains(QgsRectangle(-108, 17, -98, 25)) and
+              abs(first.sizeWithUnits().height() - 195.9) < 0.5, (box.toString(), first.sizeWithUnits().height()))
         R.execute("add_layout_label", {"text": "Mi título", "layout": "Viejo", "item_id": "Título"})
         R.execute("add_layout_label", {"text": "Fuente: Censo 2020", "layout": "Viejo", "font_size": 8})
         R.execute("add_layout_scalebar", {"layout": "Viejo"})
