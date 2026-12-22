@@ -4,6 +4,7 @@
 - «… sin vectorizar» / «sólo el PDF»                                                   → vectorize=False
 - «… con etiquetas»                                                                     → labels=True
 - «descarga las cartas geológicas que caen en ese polígono / en la cuenca»              → download_sgm_charts(area)
+- «descarga los rumbos y echados de G14-C67»                                            → download_sgm_charts(codes)
 - «muestra el índice de cartas geológicas (1:250 000)»                                  → show_sgm_index
 - «¿qué cartas geológicas caen en la cuenca?»                                           → sgm_charts_for_area
 - «¿qué cartas geológicas tengo descargadas?»                                           → list_sgm_downloads
@@ -51,7 +52,10 @@ def _area_words(n):
 def is_sgm(text, n):
     if re.search(r"\.pdf\b", str(text), re.I):
         return False
-    return bool(_GEO.search(n) and (_CHART.search(n) or sgm.codes_in(text)))
+    if _GEO.search(n) and (_CHART.search(n) or sgm.codes_in(text)):
+        return True
+    # «descarga los datos estructurales de G14-C67»: vienen con su carta geológica
+    return bool(_DOWN.search(n) and sgm.codes_in(text) and "datos" in sgm.parts_in(text))
 
 
 _NODOWN = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alas|ala)|vectoriz\w*|digitaliz\w*|download\w*|baix\w*|"
@@ -60,7 +64,9 @@ _LOADV = re.compile(r"\b(?:carga\w*|agrega\w*|anade\w*|pon|ponme|ponle|abre|mete
                     r"necesito|load|add|open|show|carregue|carrega\w*|adicione|abra|mostre|charge\w*|ajoute\w*|"
                     r"ouvre|montre\w*|affiche\w*)\b")
 _STRONG = re.compile(r"\b(?:contactos?|estructuras?|fallas?|pliegues?|fracturas?|contacts?|faults?|falhas?|"
-                     r"contatos?|estruturas?|failles?)\b")
+                     r"contatos?|estruturas?|failles?|rumbos?|echados?|buzamientos?|strikes?|"
+                     r"(?:datos|mediciones) estructurales|dados estruturais|structural (?:data|measurements?)|"
+                     r"donnees structurales|mergulhos?|pendages?)\b")
 
 
 def load_layers_intent(text, n, context=None):
@@ -69,7 +75,8 @@ def load_layers_intent(text, n, context=None):
     from .source_rules import _ALL, _LATEST, latest_in, strip_latest
     nn = strip_latest(n)                  # «la que acabas de descargar» no es pedir otra descarga
     bare = re.match(r"^\W*(?:las?|los|el|sus?|the|os|as|les)?\s*(?:contactos?|estructuras?|fallas?|pliegues?|"
-                    r"fracturas?|contacts?|faults?|failles?|falhas?)\b", nn)   # «(quiero) las fallas»
+                    r"fracturas?|contacts?|faults?|failles?|falhas?|rumbos?|echados?|strikes?|dips?|(?:datos|dados) estructurales|"
+                    r"dados estruturais|structural (?:data|measurements?)|donnees structurales)\b", nn)   # «(quiero) las fallas»
     if re.search(r"\.pdf\b", str(text), re.I) or _NODOWN.search(nn) or not (_LOADV.search(nn) or bare):
         return None
     parts = sgm.parts_in(text)
@@ -82,7 +89,8 @@ def load_layers_intent(text, n, context=None):
         return None
     if parts == ["fondo"] and not (codes or geo):
         return None
-    args = {"what": ", ".join(parts)}
+    spoken = {"datos": "datos estructurales"}
+    args = {"what": ", ".join(spoken.get(p, p) for p in parts)}
     if codes:
         args["codes"] = codes
     elif _LATEST.search(n):
@@ -95,7 +103,8 @@ def load_layers_intent(text, n, context=None):
         last = latest_in(context, "Cartas geológicas del SGM descargadas")
         if last:
             args["codes"] = [last]
-    names = {"contactos": "contactos", "estructuras": "estructuras", "fondo": "carta de fondo"}
+    names = {"contactos": "contactos", "estructuras": "estructuras", "fondo": "carta de fondo",
+             "datos": "datos estructurales"}
     what = ", ".join(names[p] for p in parts)
     where = ", ".join(args["codes"]) if args.get("codes") else ("todas las cartas" if args.get("all") else
                                                                 "la carta más reciente")

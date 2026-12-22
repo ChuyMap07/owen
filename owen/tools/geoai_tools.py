@@ -1725,7 +1725,7 @@ def register(qtools):
                                        "image": "pdf", "src": "target_crs", "crs": "target_crs",
                                        "proyeccion": "target_crs", "disolver": "merge", "unir": "merge"})
     def import_map_pdf(pdf, target_crs="ITRF2008", datum=None, merge=True, output_name=None, structures=True,
-                       background=True, folder=None, labels=False):
+                       background=True, folder=None, labels=False, report_rows=None, source=None):
         labels = str(labels).lower() in ("true", "1", "si", "sí", "yes")
         path = str(pdf or "").strip().strip('"').strip("'")
         if not os.path.exists(path) and path.lower().endswith(".pdf") and not os.path.isabs(path):
@@ -1778,22 +1778,25 @@ def register(qtools):
                 return pdfmap.pdf_to_gis(path, out, target=target_crs, datum=datum, merge=merge,
                                          progress=progress, canceled=canceled, ocr=bool(pdfmap.ocr_backend()),
                                          structures=bool(structures),
-                                         background=str(background).lower() not in ("false", "0", "no"))
+                                         background=str(background).lower() not in ("false", "0", "no"),
+                                         report_rows=report_rows, source=source)
             except ValueError as e:
                 raise ToolError(str(e))
 
         res = _run(work, "Importando la carta '%s'" % base)
         if res is None:
             raise ToolError("Detenido por el usuario.")
-        if res.get("structures_layer"):
+        if res.get("structures_layer") or res.get("measures_layer"):
             # Los estilos se escriben en el GeoPackage antes de abrir las capas finales: escribir mientras otra capa
             # tiene abierto el archivo la deja sin poder leerlo («unable to open database file»).
             from ..core import geo_style as _gs0
-            tmp = QgsVectorLayer("%s|layername=estructuras" % out, "estructuras", "ogr")
-            if tmp.isValid():
-                _gs0.style_structures(tmp)
-                _gs0.save_default(tmp, "estructuras")
-            del tmp
+            for table, style in (("estructuras", _gs0.style_structures), ("datos_estructurales",
+                                                                          _gs0.style_measures)):
+                tmp = QgsVectorLayer("%s|layername=%s" % (out, table), table, "ogr")
+                if tmp.isValid():
+                    style(tmp)
+                    _gs0.save_default(tmp, table)
+                del tmp
         layer = QgsVectorLayer("%s|layername=unidades" % out, name, "ogr")
         if not layer.isValid():
             raise ToolError("No pude abrir el resultado (%s)." % out)
@@ -1844,8 +1847,11 @@ def register(qtools):
                 for (k, _inf), v in res["structures"].items():
                     cnt[k] = cnt.get(k, 0) + v
                 names = {"falla_normal": "fallas normales", "falla_inversa": "fallas inversas",
-                         "falla_lateral": "fallas laterales", "anticlinal": "anticlinales", "sinclinal": "sinclinales",
-                         "fractura": "fracturas"}
+                         "falla_lateral": "fallas laterales", "falla": "fallas sin tipo",
+                         "falla_fractura": "fallas o fracturas sin símbolo", "anticlinal": "anticlinales",
+                         "sinclinal": "sinclinales", "anticlinal_recumbente": "anticlinales recumbentes",
+                         "sinclinal_recumbente": "sinclinales recumbentes", "fractura": "fracturas",
+                         "dique": "diques"}
                 struct_msg = (" También extraje %d estructuras en '%s' (%s; campos tipo, inferida, fuente)." % (
                     sum(cnt.values()), sname, ", ".join("%d %s" % (v, names.get(k, k)) for k, v in cnt.items())))
                 if res.get("fractures"):
@@ -1854,6 +1860,32 @@ def register(qtools):
                 if res.get("structures_by_label"):
                     struct_msg += (" %d ejes de pliegue los reconocí por su rótulo: conviene revisarlos." %
                                    res["structures_by_label"])
+        if res.get("measures_layer"):
+            mname = "Datos estructurales %s" % base
+            ml = QgsVectorLayer("%s|layername=datos_estructurales" % out, mname, "ogr")
+            if ml.isValid():
+                from ..core import geo_style
+                geo_style.style_measures(ml)
+                if source:
+                    from qgis.core import QgsLayerMetadata as _Meta
+                    note = _Meta()
+                    note.setTitle(mname)
+                    note.setAbstract(source.get("cita") or "")
+                    note.setRights([source.get("cita") or ""])
+                    ml.setMetadata(note)
+                QgsProject.instance().addMapLayer(ml)
+                qtools.mark_result(ml)
+                mid = ml.id()
+                qtools._push_undo("capa '%s'" % mname, lambda: QgsProject.instance().removeMapLayer(mid))
+                layers_out.append(mname)
+                struct_msg += " Puse %d rumbos y echados en '%s'%s; cada punto dice de dónde sale." % (
+                    res["measures"], mname, (" (%d de los informes de la carta)" % res["measures_report"])
+                    if res["measures_report"] else ", leídos de los símbolos de la carta")
+                if res["measures_no_dip"]:
+                    struct_msg += " En %d no pude leer el número del echado." % res["measures_no_dip"]
+                if res["measures_away"]:
+                    struct_msg += " Aparté %d mediciones de los informes que caen fuera de la hoja." % \
+                        res["measures_away"]
         crs_name = ("ITRF2008 / UTM" if 6366 <= res["epsg_out"] <= 6371 else "WGS84 / UTM" if 32600 < res["epsg_out"]
                     < 32661 else "EPSG:%d" % res["epsg_out"])
         b = res["bounds"]
@@ -1908,7 +1940,9 @@ def register(qtools):
                 msg += (" Dejé de fondo la carta original georreferenciada ('%s', con la misma transformación que "
                         "los vectores) y puse las unidades al 60%% de opacidad para que compares las fallas y los "
                         "contactos: si algo no coincide, edita la capa con la herramienta de vértices." % bname)
-        return {"message": msg, "layers": layers_out, "count": res["n"]}
+        return {"message": msg, "layers": layers_out, "count": res["n"],
+                "measures": {"total": res["measures"], "report": res["measures_report"],
+                             "no_dip": res["measures_no_dip"]}}
 
     def _dm(v, hemi="W"):
         d = abs(v)
