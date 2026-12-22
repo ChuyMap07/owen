@@ -186,8 +186,12 @@ def _extract(archive, target):
 
 
 class Installer:
-    def __init__(self, data_dir, bundled_catalog, bundled_dir=None):
+    def __init__(self, data_dir, bundled_catalog, bundled_dir=None, models_dir=None):
         self.data_dir = data_dir
+        # Los modelos (1 GB cada uno) pueden vivir en otra carpeta (p. ej. en D: junto a las descargas) para no
+        # llenar el disco del sistema; la carpeta de siempre (<perfil>/owen/models) se sigue leyendo.
+        self.legacy_models_dir = os.path.join(data_dir, "models")
+        self.models_dir = models_dir or self.legacy_models_dir
         self.bundled_catalog = bundled_catalog
         self.bundled_dir = bundled_dir
         self._catalog = None
@@ -277,14 +281,56 @@ class Installer:
     def installed_others(self, keep_id=None):
         """Archivos de modelo instalados en la carpeta de Owen que no son el modelo `keep_id`."""
         keep_id = keep_id or self.official_id()
-        folder = os.path.join(self.data_dir, "models")
-        keep = os.path.basename(self.model_path(keep_id))
+        keep_path = os.path.normcase(os.path.abspath(self.model_path(keep_id)))
+        out = []
+        for folder in self._model_folders():
+            try:
+                names = os.listdir(folder)
+            except OSError:
+                continue
+            for n in names:
+                path = os.path.join(folder, n)
+                norm = os.path.normcase(os.path.abspath(path))
+                if (n.endswith(".gguf") or n.endswith(".gguf.part")) and norm not in (keep_path, keep_path + ".part"):
+                    out.append(path)
+        return out
+
+    def _model_folders(self):
+        return list(dict.fromkeys([self.models_dir, self.legacy_models_dir]))
+
+    def move_models(self, progress=None):
+        """Pasa los modelos de la carpeta de siempre a `models_dir` (otra unidad) sin cortar el que está en uso:
+        primero copia a «.moving» y lo renombra; la copia vieja se borra cuando ya no está abierta (Windows no deja
+        borrar un archivo que el motor tiene abierto: entonces se reintenta la próxima vez que abra QGIS).
+        Devuelve (movidos, liberados_bytes)."""
+        if os.path.normcase(os.path.abspath(self.models_dir)) == os.path.normcase(os.path.abspath(self.legacy_models_dir)):
+            return [], 0
         try:
-            names = os.listdir(folder)
+            names = [n for n in os.listdir(self.legacy_models_dir) if n.endswith(".gguf")]
         except OSError:
-            return []
-        return [os.path.join(folder, n) for n in names
-                if (n.endswith(".gguf") or n.endswith(".gguf.part")) and n != keep and n != keep + ".part"]
+            return [], 0
+        moved, freed = [], 0
+        for n in names:
+            src, dst = os.path.join(self.legacy_models_dir, n), os.path.join(self.models_dir, n)
+            size = os.path.getsize(src)
+            if not (os.path.exists(dst) and os.path.getsize(dst) == size):
+                os.makedirs(self.models_dir, exist_ok=True)
+                if shutil.disk_usage(self.models_dir).free < size + 200 * 1024 * 1024:
+                    continue
+                if progress:
+                    progress(n)
+                shutil.copyfile(src, dst + ".moving")
+                if os.path.getsize(dst + ".moving") != size:
+                    os.remove(dst + ".moving")
+                    continue
+                os.replace(dst + ".moving", dst)
+                moved.append(n)
+            try:
+                os.remove(src)
+                freed += size
+            except OSError:
+                pass                       # abierto por el motor: se borra al volver a abrir QGIS
+        return moved, freed
 
     def update_pending(self):
         """True si hay un modelo oficial nuevo sin instalar y el usuario ya tenía otro (una versión anterior)."""
@@ -364,7 +410,10 @@ class Installer:
             bundled = os.path.join(self.bundled_dir, "models", file)
             if os.path.exists(bundled):
                 return bundled
-        return os.path.join(self.data_dir, "models", file)
+        for folder in self._model_folders():
+            if os.path.exists(os.path.join(folder, file)):
+                return os.path.join(folder, file)
+        return os.path.join(self.models_dir, file)
 
     def model_installed(self, model_id):
         return os.path.exists(self.model_path(model_id))
@@ -383,7 +432,7 @@ class Installer:
 
     def install_model(self, model_id, progress=None, should_cancel=None):
         entry = self.model(model_id)
-        dest = os.path.join(self.data_dir, "models", entry["file"])
+        dest = os.path.join(self.models_dir, entry["file"])
         if entry.get("url"):
             # Modelos publicados fuera de Hugging Face (p. ej. GitHub Releases): el hash es obligatorio.
             if not entry.get("sha256"):
@@ -421,7 +470,7 @@ class Installer:
         ok = not expected or sha256_file(source).lower() == expected.lower()
         if not ok and not force:
             return False
-        dest = os.path.join(self.data_dir, "models", entry["file"])
+        dest = os.path.join(self.models_dir, entry["file"])
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         if progress:
             progress("Copiando modelo…", 0, 0)
@@ -433,10 +482,11 @@ class Installer:
         if self.model(model_id).get("local"):
             self.remove_local_model(model_id)  # sólo de la lista: el archivo es del usuario
             return
-        path = os.path.join(self.data_dir, "models", self.model(model_id)["file"])
-        for p in (path, path + ".part"):
-            if os.path.exists(p):
-                os.remove(p)
+        for folder in self._model_folders():
+            path = os.path.join(folder, self.model(model_id)["file"])
+            for p in (path, path + ".part"):
+                if os.path.exists(p):
+                    os.remove(p)
 
     def install(self, model_id, progress=None, should_cancel=None):
         """Instala lo que falte (motor y modelo)."""

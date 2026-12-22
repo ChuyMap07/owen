@@ -85,9 +85,60 @@ def migrate_settings():
     s.setValue(_PREFIX + "migrated", "1")
 
 
+def heavy_dir():
+    """Carpeta para lo pesado de Owen (modelos y archivos temporales) fuera del disco del sistema.
+
+    Por omisión es «<carpeta de descargas>/Owen_datos» (las descargas ya viven ahí, p. ej. en D:). Se puede
+    fijar otra con el ajuste «heavy_dir», o «off» para dejarlo todo en el perfil de QGIS. "" = sin carpeta.
+    """
+    value = str(get("heavy_dir", "") or "").strip()
+    if value.lower() == "off":
+        return ""
+    if value:
+        return value
+    root = download_dir()
+    return os.path.join(root, "Owen_datos") if root else ""
+
+
+def models_dir():
+    heavy = heavy_dir()
+    return os.path.join(heavy, "modelos") if heavy else os.path.join(data_dir(), "models")
+
+
+def temp_dir():
+    heavy = heavy_dir()
+    return os.path.join(heavy, "temporal") if heavy else ""
+
+
+def apply_temp_dir():
+    """Los archivos temporales de Owen (Python) y de los procesos que lanza (gdalwarp, ogr2ogr…) van a
+    `temp_dir()`; si Procesos de QGIS no tiene carpeta temporal propia, también la usa. Devuelve la carpeta o ""."""
+    import tempfile
+    folder = temp_dir()
+    if not folder:
+        return ""
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return ""
+    tempfile.tempdir = folder
+    for key in ("TMP", "TEMP", "TMPDIR"):
+        os.environ[key] = folder
+    try:
+        s = QgsSettings()
+        for key in ("Processing/Configuration/TEMP_PATH2", "Processing/Configuration/TEMP_PATH"):
+            if s.value(key) not in (None, ""):
+                break
+        else:
+            s.setValue("Processing/Configuration/TEMP_PATH2", folder)
+    except Exception:  # noqa: BLE001 - nunca impedir que cargue
+        pass
+    return folder
+
+
 def installer():
     return Installer(data_dir(), os.path.join(PLUGIN_DIR, "resources", "catalog.json"),
-                     os.path.join(PLUGIN_DIR, "bundled"))
+                     os.path.join(PLUGIN_DIR, "bundled"), models_dir())
 
 
 _current_memory = None
