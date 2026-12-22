@@ -31,6 +31,7 @@ LEVELS = {
         ("revisor", "review_rules:review_intent", "revisa / corrige mi mapa (revisor cartográfico)"),
         ("raster_global", "global_raster_rules:global_raster_intent", "Copernicus GLO-30, Sentinel-2 y WorldCover"),
         ("clase", "teach_rules:teach_intent", "activa el modo clase, ¿cómo lo hago a mano?"),
+        ("animacion", "anim_rules:anim_intent", "GIF y video de mapas en el tiempo con cualquier capa con fechas o años"),
         ("peligros", "riesgos_rules:riesgos_intent", "Indicadores municipales de la RMGIR"),
         ("datos_abiertos", "open_feature_rules:open_feature_intent", "OpenStreetMap por área y GBIF"),
         ("editar_layout", "edit_layout_rules:edit_intent", "cambios a un layout que ya existe: letra, color, lugar, "
@@ -111,6 +112,7 @@ TRANSLATORS = [
     ("resultado", "workflow_rules:translate_verify"),
     ("revisor", "review_rules:to_spanish_phrase"),
     ("clase", "teach_rules:to_spanish_phrase"),
+    ("animacion", "anim_rules:to_spanish_phrase"),
     ("editar_layout", "edit_layout_rules:to_spanish_phrase"),
     ("norma", "layout_rules:to_spanish_phrase"),
     ("diseno", "layout_rules:design_to_spanish"),
@@ -131,6 +133,10 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("animacion", "curso"): "«haz un timelapse con las capas NDVI»: las capas ya existen; el curso preguntaría de qué imagen "
+                            "calcular el NDVI",
+    ("animacion", "sismos"): "«haz un gif de los sismos de Guerrero de 2015 a 2025»: baja los sismos con la misma regla y "
+                             "después los anima",
     ("diseno", "especiales"): "«hazme un mapa bonito»: el mapa completo; dar estilo bonito a una capa la nombra a ella",
     ("diseno", "curso"): "«carte style atlas»: el estilo de papel antiguo, no el atlas de una página por entidad",
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",

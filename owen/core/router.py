@@ -7,7 +7,7 @@ aparece como índice de nombres; el modelo puede pedir detalles con describe_too
 
 import re
 
-from . import toolset
+from . import timeline, toolset
 from .text import COLORS, normalize
 
 CATEGORIES = {
@@ -35,7 +35,7 @@ CATEGORIES = {
                "set_layout_map", "add_layout_label", "set_layout_label_text", "add_layout_legend",
                "add_layout_scalebar", "add_layout_north_arrow", "add_layout_picture", "add_map_grid",
                "add_layout_shape", "move_layout_item", "remove_layout_item", "export_layout", "create_atlas",
-               "create_normed_layout", "design_map", "comparison_layout", "add_layout_table",
+               "create_normed_layout", "design_map", "make_time_animation", "list_time_layers", "comparison_layout", "add_layout_table",
                "edit_layout_item", "edit_layout_legend", "edit_layout_page", "set_layout_text", "remove_map_grid"],
     "geoproceso": ["travel_time_area", "convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
@@ -429,6 +429,9 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
         if i > fixed and len(chosen) + len(names) > MAX_DETAILED and cat != "codigo":
             continue                            # categoría secundaria que ya no cabe: queda en el índice
         chosen += names
+    # «Quiero ver cómo cambia con los años» no trae palabras de ninguna categoría: la animación va detallada.
+    if timeline.over_time(normalize(request)):
+        chosen += [nm for nm in ("make_time_animation", "list_time_layers") if nm in available and nm not in chosen]
     # Herramientas nuevas sin categoría: siempre detalladas.
     known = {n for names in CATEGORIES.values() for n in toolset.map_category(names, api)}
     chosen += [n for n in available if n not in known and n not in chosen]

@@ -1160,3 +1160,11 @@ pgadmin
 qfieldsync
 snit
 inundabilidad
+timelapse
+timelapses
+gifs
+mp4
+animame
+animalo
+animala
+ffmpeg

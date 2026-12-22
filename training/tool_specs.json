@@ -9137,6 +9137,171 @@
   ]
  },
  {
+  "name": "list_time_layers",
+  "description": "Dice qué capas del proyecto se pueden animar en el tiempo, de qué periodo son y con qué campo, columnas o capas.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "make_time_animation",
+  "description": "GIF o video MP4 de cómo cambia algo en el tiempo, con cualquier capa que tenga fechas o años: entidades con fecha, una columna por año (POB_2010, POB_2020), zonas repetidas cada año con un valor, o una capa por fecha (NDVI 2019, NDVI 2020). Reconoce sola el campo y el paso. No cambia las capas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa con fechas (si no, la que encuentre)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "varias capas, una por fecha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "time_field",
+    "type": "string",
+    "description": "campo de fecha o año",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end_field",
+    "type": "string",
+    "description": "campo con la fecha de término",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "value",
+    "type": "string",
+    "description": "campo o variable que se pinta por clases",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "step",
+    "type": "string",
+    "description": "paso: hora, dia, semana, mes, trimestre, año, «5 años»…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "desde (AAAA o AAAA-MM-DD)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "hasta",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "acumulado (lo anterior se queda) | periodo (sólo lo de cada cuadro)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "gif | mp4 | ambos",
+    "required": false,
+    "default": "gif",
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "presentacion (16:9) | cuadrado (redes) | historia (vertical)",
+    "required": false,
+    "default": "presentacion",
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | academico",
+    "required": false,
+    "default": "claro",
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "seconds",
+    "type": "number",
+    "description": "duración total en segundos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "speed",
+    "type": "number",
+    "description": "0.5 = la mitad de rápido, 2 = el doble",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "extent",
+    "type": "string",
+    "description": "datos | vista (lo que se ve ahora)",
+    "required": false,
+    "default": "datos",
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "archivo de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "write_practice_sheet",
   "description": "Escribe la hoja de una práctica para alumnos (HTML y PDF listos para imprimir): objetivo, datos y su fuente, actividades con los menús de QGIS, preguntas, entregable (mapa con norma) y rúbrica. Temas: pendientes, relieve, cuenca, lectura, geologia, clima. Los datos se bajan y cargan ANTES con las herramientas de cada fuente; el análisis lo hacen los alumnos.",
   "risk": "edit",
