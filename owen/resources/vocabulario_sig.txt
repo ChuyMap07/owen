@@ -1205,3 +1205,7 @@ dashboards
 infografia
 infografias
 ranking
+iou
+f1
+exhaustividad
+aciertos

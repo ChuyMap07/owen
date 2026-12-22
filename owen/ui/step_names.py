@@ -132,6 +132,9 @@ MORE = {
     "set_style": "Dar estilo",
     "add_layout_item": "Añadir elemento al layout",
     "manage_layout": "Organizar layouts",
+    "evaluate_objects": "Medir los aciertos",
+    "review_objects": "Revisar objetos",
+    "finish_object_review": "Terminar la revisión",
     "list_recipes": "Consultar recetas",
     "run_recipe": "Ejecutar receta",
 }
