@@ -3,14 +3,13 @@ import json
 
 from qgis.core import QgsCoordinateReferenceSystem, QgsRasterLayer, QgsVectorLayer
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QPainter
 from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QHBoxLayout,
                                  QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
                                  QVBoxLayout)
 
 from ..core import automations as A, settings
 from ..core.i18n import tr
-from . import icons, theme
+from . import theme
 
 ROLE = getattr(Qt, "ItemDataRole", Qt).UserRole
 STATE = getattr(Qt, "CheckState", Qt)
@@ -33,15 +32,7 @@ def _line(*widgets):
     return layout
 
 
-class _Picker(QComboBox):
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        painter = QPainter(self)
-        try:
-            icon = icons.chevron_down_icon(theme.tokens(self)["text_secondary"], 16)
-            icon.paint(painter, self.width() - 21, (self.height() - 16) // 2, 16, 16)
-        finally:
-            painter.end()
+_Picker = QComboBox         # la flecha ya la pone ui/theme.py
 
 
 class Automations(QDialog):
@@ -52,16 +43,7 @@ class Automations(QDialog):
         self.setWindowTitle(tr("Mis automatizaciones") + " · Owen")
         self.setObjectName("OwenAutomations")
         t = theme.tokens(self)
-        self.setStyleSheet(theme.dialog_qss(t, self.objectName()) + """
-            QComboBox::down-arrow {image: none;}
-            QListWidget {border: 1px solid %(border_subtle)s; border-radius: 8px; background: %(bg_field)s;
-                         color: %(text_primary)s; selection-background-color: %(accent_soft)s;
-                         selection-color: %(accent_text)s;}
-            QListWidget::item {padding: 6px;}
-            QListWidget::indicator {width: 15px; height: 15px; border: 1px solid %(border_strong)s;
-                                    background: %(bg_surface)s; border-radius: 4px;}
-            QListWidget::indicator:checked {background: %(accent)s; border-color: %(accent)s; image: url(%(check)s);}
-            """ % dict(t, check=theme.check_image(t)))
+        self.setStyleSheet(theme.dialog_qss(t, self.objectName()))
         self.resize(580, 570)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
@@ -97,6 +79,7 @@ class Automations(QDialog):
         row.addRow(tr("Operación"), self.kind)
         self.distance_label = _label("Distancia")
         self.distance = QDoubleSpinBox()
+        self.distance.lineEdit().setTextMargins(8, 0, 0, 0)     # la hoja de estilos no alcanza este margen
         self.distance_label.setBuddy(self.distance)
         self.distance.setDecimals(2)
         self.distance.setRange(0.01, 1000000)

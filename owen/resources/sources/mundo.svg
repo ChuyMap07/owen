@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 40 40">
   <!-- Icono propio de Owen para «Relieve e imágenes del mundo»: montañas dentro de un círculo -->
   <g fill="none" stroke="#0369a1" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
     <circle cx="24" cy="24" r="17"/>
     <path d="M9 33 L19 19 L25 27 L30 21 L39 33"/>
   </g>
   <circle cx="31" cy="14" r="2.6" fill="#0369a1"/>
-  <text x="48" y="31" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0c4a6e">MUNDO</text>
 </svg>

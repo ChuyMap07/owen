@@ -2,11 +2,10 @@
 
 import html
 
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtWidgets import (QFrame, 
     QApplication,
     QButtonGroup,
-    QCheckBox,
     QComboBox,
     QDialog,
     QFormLayout,
@@ -114,9 +113,8 @@ class SetupDialog(QDialog):
         self.setWindowTitle(tr("Owen — modelo y configuración"))
         self.setMinimumWidth(560)
         from . import theme
-        self.setObjectName("OwenSettingsDialog")
         self._t = theme.tokens(self)
-        self.setStyleSheet(theme.dialog_qss(self._t, "OwenSettingsDialog"))
+        theme.dress(self, self._t, "OwenSettingsDialog")
         self.installer = settings.installer()
         self.ram = total_ram_gb()
         self._worker = None
@@ -124,6 +122,10 @@ class SetupDialog(QDialog):
         self._load()
 
     # ------------------------------------------------------------------ UI
+    PAGE_ICONS = {"general": "gear", "modelo": "chip", "memoria": "bookmark", "privacidad": "shield",
+                  "geoia": "sparkle", "mejorar": "chart", "fuentes": "globe", "atajos": "keyboard",
+                  "aprender": "book", "acerca": "help"}
+
     def _page(self, key, title, subtitle=""):
         """Una sección del menú lateral: devuelve el layout donde van sus controles."""
         from qgis.PyQt.QtWidgets import QListWidgetItem, QScrollArea
@@ -132,19 +134,25 @@ class SetupDialog(QDialog):
         scroll.setFrameShape(getattr(QFrame, "NoFrame", None) or QFrame.Shape.NoFrame)
         content = QWidget()
         lay = QVBoxLayout(content)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.setSpacing(10)
-        head = QLabel("<span style='font-size:17px'><b>%s</b></span>" % html.escape(title))
-        lay.addWidget(head)
+        lay.setContentsMargins(24, 20, 24, 16)
+        lay.setSpacing(12)
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        head = QLabel(title)
+        head.setStyleSheet("font-size: 18px; font-weight: 600;")
+        words.addWidget(head)
+        lay.addLayout(words)
         if subtitle:
             sub = QLabel(subtitle)
             sub.setWordWrap(True)
-            sub.setStyleSheet("color: %s;" % self._t["text_secondary"])
-            lay.addWidget(sub)
+            sub.setStyleSheet("color: %s; font-size: 12px;" % self._t["text_secondary"])
+            words.addWidget(sub)
         scroll.setWidget(content)
         self.pages.addWidget(scroll)
         item = QListWidgetItem(title)
         item.setData(_user_role(), key)
+        from . import icons
+        item.setIcon(getattr(icons, self.PAGE_ICONS.get(key, "help") + "_icon")(self._t["text_secondary"], 17))
         self.nav.addItem(item)
         self._page_layouts[key] = lay
         return lay
@@ -155,15 +163,16 @@ class SetupDialog(QDialog):
         from . import icons, theme
         b = QPushButton()
         theme.set_class(b, "row")
-        b.setMinimumHeight(48)
+        b.setAccessibleName(title)
         b.setCursor(_cursor())
         row = QHBoxLayout(b)
-        row.setContentsMargins(12, 4, 10, 4)
-        row.setSpacing(10)
+        row.setContentsMargins(14, 4, 12, 4)
+        row.setSpacing(12)
         ic = QLabel()
         ic.setPixmap(icon_maker(self._t["text_secondary"], 18).pixmap(18, 18))
         row.addWidget(ic)
-        words = QLabel("<span style='color:%s'>%s</span><br><span style='color:%s; font-size:11px'>%s</span>" % (
+        words = QLabel("<span style='color:%s; font-size:13px; font-weight:600'>%s</span><br>"
+                       "<span style='color:%s; font-size:11px'>%s</span>" % (
             self._t["text_primary"], html.escape(title), self._t["text_secondary"], html.escape(hint)))
         row.addWidget(words, 1)
         chev = QLabel()
@@ -184,15 +193,16 @@ class SetupDialog(QDialog):
     def _build_ui(self):
         from qgis.PyQt.QtWidgets import QListWidget, QStackedWidget
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 10)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
         body = QHBoxLayout()
         body.setSpacing(0)
         side = QWidget()
         side.setObjectName("owenSide")
         side.setStyleSheet("#owenSide { background-color: %s; border-right: 1px solid %s; }" % (
-            self._t["bg_surface"] if self._t["dark"] else self._t["bg_base"], self._t["border_subtle"]))
+            self._t["bg_side"], self._t["border_subtle"]))
         sv = QVBoxLayout(side)
-        sv.setContentsMargins(10, 14, 10, 10)
+        sv.setContentsMargins(12, 16, 12, 12)
         top = QHBoxLayout()
         from .mascot import OwlMascot
         owl = OwlMascot(34, lively=settings.mascot_enabled())
@@ -204,10 +214,10 @@ class SetupDialog(QDialog):
         sv.addLayout(top)
         sv.addSpacing(8)
         self.nav = QListWidget()
-        self.nav.setFrameShape(getattr(QFrame, "NoFrame", None) or QFrame.Shape.NoFrame)
         from . import theme as _theme
-        self.nav.setStyleSheet(_theme.nav_qss(self._t))
-        self.nav.setSpacing(1)
+        from .widgets import OptionCard, style_nav
+        style_nav(self.nav, self._t, 40)
+        self.nav.setIconSize(QSize(17, 17))
         self.nav.setFixedWidth(200)
         sv.addWidget(self.nav, 1)
         free_note = QLabel(tr("Gratis, local y de código abierto"))
@@ -237,8 +247,10 @@ class SetupDialog(QDialog):
 
         self.mode_group = QButtonGroup(self)
         # --- local integrado
-        box = QGroupBox()
+        box = QFrame()
+        _theme.set_class(box, "card")
         bl = QVBoxLayout(box)
+        bl.setContentsMargins(14, 12, 14, 12)
         self.rb_local = QRadioButton(tr("Asistente local integrado (recomendado)"))
         bl.addWidget(self.rb_local)
         self.local_panel = QWidget()
@@ -257,6 +269,7 @@ class SetupDialog(QDialog):
         fl.addRow(self.progress)
         row = QHBoxLayout()
         self.b_install = QPushButton(tr("Instalar"))
+        _theme.set_class(self.b_install, "primary")
         self.b_install.clicked.connect(self.install)
         self.b_cancel = QPushButton(tr("Cancelar"))
         self.b_cancel.clicked.connect(self.cancel_install)
@@ -279,9 +292,19 @@ class SetupDialog(QDialog):
         lay.addWidget(box)
 
         # --- sólo reglas
-        self.rb_rules = QRadioButton(tr("Sólo reglas (0 MB): órdenes comunes como «pinta México de verde», "
-                                     "«oculta la capa ríos», «buffer de 500 m a escuelas»"))
-        lay.addWidget(self.rb_rules)
+        self.rb_rules = QRadioButton(tr("Sólo reglas (0 MB)"))
+        rules = QFrame()
+        _theme.set_class(rules, "card")
+        rl = QVBoxLayout(rules)
+        rl.setContentsMargins(14, 12, 14, 12)
+        rl.setSpacing(4)
+        rl.addWidget(self.rb_rules)
+        rules_hint = QLabel(tr("Órdenes comunes como «pinta México de verde», «oculta la capa ríos» o «buffer de "
+                               "500 m a escuelas»."))
+        rules_hint.setWordWrap(True)
+        rules_hint.setStyleSheet(_theme.muted(self._t, 11) + " padding-left: 24px;")
+        rl.addWidget(rules_hint)
+        lay.addWidget(rules)
 
         # --- ollama (avanzado)
         self.rb_ollama = QRadioButton(tr("Avanzado: usar un Ollama que ya tengas instalado"))
@@ -302,7 +325,7 @@ class SetupDialog(QDialog):
             self.cb_model.setEnabled(False)
             for w in (self.b_import, self.b_delete, self.rb_ollama, self.ollama_panel):
                 w.hide()
-            self.rb_local.setText(tr("Asistente local integrado: modelo entrenado de Owen (recomendado)"))
+            self.rb_local.setText(tr("Modelo entrenado de Owen (recomendado)"))
             self.b_catalog.setText(tr("Buscar actualización"))
             self.b_catalog.setToolTip(tr("Revisa si hay una versión nueva del modelo de Owen. Al instalarla se "
                                          "borra la anterior."))
@@ -310,32 +333,24 @@ class SetupDialog(QDialog):
         # --- general
         lv = gen
         from ..core import i18n
-        lang_row = QHBoxLayout()
-        lang_row.addWidget(QLabel(tr("Idioma de Owen:")))
         self.cb_lang = QComboBox()
         self.cb_lang.addItem(tr("Automático (idioma de QGIS: %s)") % i18n.NAMES.get(i18n.qgis_lang(), "English"),
                              "auto")
         for code in i18n.LANGS:
             self.cb_lang.addItem(i18n.NAMES[code], code)
-        lang_row.addWidget(self.cb_lang, 1)
-        lv.addLayout(lang_row)
-        lang_note = QLabel(tr("Owen siempre responde en el idioma en que le escribas; esto cambia los menús y "
-                              "botones (al reiniciar QGIS)."))
-        lang_note.setWordWrap(True)
-        lang_note.setStyleSheet("color: %s; font-size: 11px;" % self._t["text_secondary"])
-        lv.addWidget(lang_note)
-        self.chk_mascot = QCheckBox(tr("Búho animado (mira el cursor, parpadea y reacciona a lo que hace Owen)"))
-        lv.addWidget(self.chk_mascot)
-        self.chk_prewarm = QCheckBox(tr("Preparar el modelo al abrir QGIS (responde más rápido; usa unos 2 GB de "
-                                        "RAM aunque no uses Owen)"))
-        lv.addWidget(self.chk_prewarm)
-        self.chk_glide = QCheckBox(tr("Zoom suave del mapa cuando Owen acerca o aleja"))
-        lv.addWidget(self.chk_glide)
-        self.chk_class = QCheckBox(tr("Modo clase: Owen explica cada paso y al final da los pasos para hacerlo a "
-                                      "mano en QGIS"))
-        lv.addWidget(self.chk_class)
+        card = OptionCard(self._t)
+        card.add(tr("Idioma de los menús"), tr("Cambia al reiniciar QGIS · En el chat responde en tu idioma"),
+                 self.cb_lang)
+        lv.addWidget(card)
+        card = OptionCard(self._t)
+        self.chk_mascot = card.switch(tr("Búho animado"), tr("Sigue el cursor y reacciona al estado de Owen"))
+        self.chk_prewarm = card.switch(tr("Precargar modelo al iniciar QGIS"),
+                                       tr("Responde más rápido · ~2 GB de RAM"))
+        self.chk_glide = card.switch(tr("Zoom suave del mapa"), tr("Transición fluida al acercar o alejar"))
+        self.chk_class = card.switch(tr("Modo clase"),
+                                     tr("Explica cada paso e incluye instrucciones manuales en QGIS"))
+        lv.addWidget(card)
         from . import icons
-        lv.addSpacing(8)                 # antes eran botones sueltos; ahora filas de configuración
         lv.addWidget(self._row_button(icons.wave_icon, tr("Voz (leer y dictar)"),
                                       tr("Leer las respuestas en voz alta y dictar con el micrófono"),
                                       lambda: self._sub_dialog("VoiceDialog")))
@@ -347,18 +362,20 @@ class SetupDialog(QDialog):
         # --- memoria
         lv = self._page("memoria", tr("Memoria"), tr("Lo que Owen recuerda entre conversaciones. Todo se guarda "
                                                       "sólo en esta computadora."))
+        self._scope = settings.memory()
+        card = OptionCard(self._t)
+        self.chk_learn = card.switch(
+            tr("Aprender por separado en cada proyecto"),
+            tr("Los ejemplos se guardan en este perfil, separados por archivo de proyecto.")
+            if self._scope.key else tr("La memoria de este proyecto es temporal."))
+        lv.addWidget(card)
         ll = QHBoxLayout()
-        self.chk_learn = QCheckBox(tr("Aprender por separado en cada proyecto"))
-        ll.addWidget(self.chk_learn, 1)
         self.b_forget = QPushButton()
+        _theme.set_class(self.b_forget, "secondary")
         self.b_forget.clicked.connect(self.clear_memory)
         ll.addWidget(self.b_forget)
+        ll.addStretch(1)
         lv.addLayout(ll)
-        self._scope = settings.memory()
-        info = QLabel(tr("Los ejemplos se guardan en este perfil, separados por archivo de proyecto.")
-                      if self._scope.key else tr("La memoria de este proyecto es temporal."))
-        info.setWordWrap(True)
-        lv.addWidget(info)
         lv.addWidget(QLabel(tr("Preferencia de este proyecto")))
         self.project_note = QLineEdit(self._scope.note)
         self.project_note.setMaxLength(350)
@@ -371,21 +388,22 @@ class SetupDialog(QDialog):
         lv = self._page("privacidad", tr("Privacidad"), tr("Owen funciona en tu equipo: tus capas, archivos y "
                                                             "peticiones no salen de él."))
         from ..core import share
-        self.chk_share = QCheckBox(tr("Compartir mis fallos con el autor de Owen para mejorarlo"))
-        self.chk_share.setToolTip(
-            tr("Se envían las peticiones que fallaron o que salieron bien después de reintentar: la conversación, "
-            "los nombres de capas y campos del proyecto y el error. No se envían tus datos, tus archivos ni sus "
-            "rutas (solo el nombre del archivo), ni correos. Llegan al Google Drive del autor."))
+        note = tr("Se envían las peticiones que fallaron o que salieron bien después de reintentar: la conversación, "
+                  "los nombres de capas y campos del proyecto y el error. No se envían tus datos, tus archivos ni sus "
+                  "rutas (solo el nombre del archivo), ni correos. Llegan al Google Drive del autor.")
+        card = OptionCard(self._t)
+        self.chk_share = card.switch(tr("Compartir mis fallos con el autor de Owen para mejorarlo") + (
+            "" if share.available() else tr(" (no disponible en esta versión)")), note)
         self.chk_share.setEnabled(share.available())
-        if not share.available():
-            self.chk_share.setText(self.chk_share.text() + tr(" (no disponible en esta versión)"))
+        lv.addWidget(card)
         sh = QHBoxLayout()
-        sh.addWidget(self.chk_share, 1)
         b_test = QPushButton(tr("Probar envío"))
         b_test.setToolTip(tr("Envía un reporte de prueba (sin datos de tu proyecto) para comprobar la conexión."))
         b_test.setEnabled(share.available())
         b_test.clicked.connect(self._test_share)
+        _theme.set_class(b_test, "secondary")
         sh.addWidget(b_test)
+        sh.addStretch(1)
         lv.addLayout(sh)
         import os
         from qgis.PyQt.QtCore import QUrl
@@ -397,6 +415,7 @@ class SetupDialog(QDialog):
                            QUrl.fromLocalFile(os.path.join(base, "LICENSE")).toString()))
         legal.setObjectName("legalLabel")
         legal.setOpenExternalLinks(True)
+        _theme.link_color(legal, self._t)
         legal.setWordWrap(True)
         lv.addWidget(legal)
         lv.addStretch(1)
@@ -410,7 +429,9 @@ class SetupDialog(QDialog):
         av.addWidget(ai_info)
         from qgis.PyQt.QtWidgets import QListWidget
         self.lst_ai = QListWidget()
-        self.lst_ai.setMaximumHeight(260)
+        self.lst_ai.setMinimumHeight(280)
+        self.lst_ai.setWordWrap(True)
+        self.lst_ai.setHorizontalScrollBarPolicy(getattr(Qt, "ScrollBarPolicy", Qt).ScrollBarAlwaysOff)
         av.addWidget(self.lst_ai)
         self.lbl_ai = QLabel()
         self.lbl_ai.setWordWrap(True)
@@ -475,7 +496,8 @@ class SetupDialog(QDialog):
         self._build_about(self._page("acerca", tr("Acerca de")))
 
         btns = QHBoxLayout()
-        btns.setContentsMargins(0, 0, 12, 0)
+        btns.setContentsMargins(16, 10, 16, 10)
+        btns.setSpacing(8)
         btns.addStretch(1)
         b_save = QPushButton(tr("Guardar"))
         _theme.set_class(b_save, "primary")
@@ -483,11 +505,16 @@ class SetupDialog(QDialog):
         b_save.clicked.connect(self.save)
         b_close = QPushButton(tr("Cerrar"))
         b_close.clicked.connect(self.reject)
-        btns.addWidget(b_save)
         btns.addWidget(b_close)
+        btns.addWidget(b_save)
+        line = QFrame()
+        _theme.set_class(line, "divider")
+        outer.addWidget(line)
         outer.addLayout(btns)
         self.nav.setCurrentRow(0 if settings.first_run_done() else 1)
-        self.resize(860, 600)
+        wide = max(self.pages.widget(i).widget().minimumSizeHint().width() for i in range(self.pages.count()))
+        self.setMinimumWidth(self.nav.width() + 24 + wide + 16)
+        self.resize(880, 640)
 
     def _sub_dialog(self, name):
         from . import assist_dialogs
@@ -500,12 +527,12 @@ class SetupDialog(QDialog):
         from .logo_tile import logo_card, screen_ratio
         marks = QHBoxLayout()
         marks.setSpacing(10)
-        for key in ("inegi", "smn", "sgm"):
-            pix = logo_card(key, 96, 40, screen_ratio(self), radius=10)
+        for key in ("inegi", "smn", "sgm", "conabio", "ssn", "cenapred"):
+            pix = logo_card(key, 66, 48, screen_ratio(self), radius=9)
             if pix is not None:
                 tile = QLabel()
                 tile.setPixmap(pix)
-                tile.setFixedSize(96, 40)
+                tile.setFixedSize(66, 48)
                 tile.setAlignment(_Qt.AlignmentFlag.AlignCenter)
                 marks.addWidget(tile)
         marks.addStretch(1)
@@ -564,7 +591,8 @@ class SetupDialog(QDialog):
         info.setStyleSheet("color: %s;" % self._t["text_secondary"])
         nv.addWidget(info)
         self.lst_notes = QListWidget()
-        self.lst_notes.setMinimumHeight(140)
+        self.lst_notes.setMinimumHeight(96)
+        self.lst_notes.setMaximumHeight(170)
         nv.addWidget(self.lst_notes)
         row = QHBoxLayout()
         self.ed_note = QLineEdit()
@@ -610,8 +638,8 @@ class SetupDialog(QDialog):
             grid = QGridLayout(box)
             grid.setColumnStretch(1, 1)
             for i, (keys, what, note) in enumerate(rows):
-                k = QLabel(" + ".join("<span style='background: rgba(127,127,127,0.25)'>&nbsp;%s&nbsp;</span>"
-                                      % html.escape(tr(x)) for x in keys.split("+")))
+                k = QLabel(" + ".join("<span style='background: %s'>&nbsp;%s&nbsp;</span>"
+                                      % (self._t["border_subtle"], html.escape(tr(x))) for x in keys.split("+")))
                 k.setMinimumWidth(190)
                 grid.addWidget(k, i, 0)
                 d = QLabel(tr(what) + ("<br><span style='color:%s; font-size:11px'>%s</span>" % (self._t["text_secondary"], tr(note))
@@ -633,13 +661,14 @@ class SetupDialog(QDialog):
         self.practice = QPushButton(tr("Práctica personalizada"))
         self.practice.clicked.connect(self._practice)
         lv.addWidget(self.practice)
+        from . import theme
         from .shortcuts import EXAMPLES
         for group, phrases in EXAMPLES:
             box = QGroupBox(tr(group))
             bv = QVBoxLayout(box)
             for ph in phrases:
                 b = QPushButton(tr(ph))
-                b.setStyleSheet("text-align: left; padding: 6px 10px;")
+                theme.set_class(b, "example")
                 b.setToolTip(tr("Copiar al portapapeles"))
                 b.clicked.connect(lambda _=False, t=tr(ph): self._copy(t))
                 bv.addWidget(b)
@@ -647,6 +676,7 @@ class SetupDialog(QDialog):
         guide = QLabel(tr('Guía completa y novedades: <a href="%s">github.com/ChuyMap07/owen</a>')
                        % "https://github.com/ChuyMap07/owen")
         guide.setOpenExternalLinks(True)
+        theme.link_color(guide, self._t)
         lv.addWidget(guide)
         lv.addStretch(1)
 
@@ -659,6 +689,7 @@ class SetupDialog(QDialog):
             pass
 
     def _build_about(self, lv):
+        from . import theme
         from .mascot import OwlMascot
         owl = OwlMascot(96, lively=settings.mascot_enabled())
         lv.addWidget(owl, 0, Qt.AlignmentFlag.AlignHCenter if hasattr(Qt, "AlignmentFlag") else Qt.AlignHCenter)
@@ -674,6 +705,7 @@ class SetupDialog(QDialog):
             "<p><b>Autor:</b> Jesús Mora · geógrafo (UNAM)</p>") % html.escape(_version()))
         text.setWordWrap(True)
         text.setOpenExternalLinks(True)
+        theme.link_color(text, self._t)
         text.setTextFormat(Qt.TextFormat.RichText if hasattr(Qt, "TextFormat") else Qt.RichText)
         lv.addWidget(text)
         lv.addStretch(1)
@@ -690,7 +722,7 @@ class SetupDialog(QDialog):
         role = Qt.ItemDataRole.UserRole if hasattr(Qt, "ItemDataRole") else Qt.UserRole
         for key, (name, _url, what, _who) in gm.CATALOG.items():
             done = key in have
-            text = "%s %s — %s%s" % ("✓" if done else "○", key, what,
+            text = "%s%s — %s%s" % ("✓ " if done else "", key, what,
                                     tr(" (%.0f MB)") % (have[key] / 1e6) if done else "")
             item = QListWidgetItem(text)
             item.setData(role, key)

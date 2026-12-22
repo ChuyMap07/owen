@@ -15,6 +15,16 @@ import time
 from .registry import Param, ToolError
 
 
+def _pastel_ramp(name="pastel", diverging=False):
+    """Rampa de QGIS con los pasteles de core/pastel.py (azul, amarillo, verde y morado)."""
+    from qgis.core import QgsGradientColorRamp, QgsGradientStop
+    from qgis.PyQt.QtGui import QColor
+    from ..core import pastel
+    c = pastel.ramp(name, 5, diverging=diverging)
+    return QgsGradientColorRamp(QColor(c[0]), QColor(c[-1]), False,
+                                [QgsGradientStop(i / 4.0, QColor(c[i])) for i in (1, 2, 3)])
+
+
 def _root():
     from .source_tools import ask_download_dir
     root = ask_download_dir()
@@ -425,7 +435,7 @@ def register(qtools):
             sym = QgsSymbol.defaultSymbol(lyr.geometryType())
             many = len(vals) > 300                 # localidades: miles de puntos, círculos más chicos
             # azul sobre las coropletas amarillo-rojo; naranja sobre el fondo azul de la población urbana
-            sym.setColor(QColor(230, 85, 13, 150) if ramp == "Blues" else QColor(33, 102, 172, 150))
+            sym.setColor(QColor(122, 100, 185, 135) if ramp in ("pastel", "morada") or "wada" in ramp else QColor(230, 85, 13, 150) if ramp == "Blues" else QColor(33, 102, 172, 150))
             sl = sym.symbolLayer(0)
             try:
                 sl.setStrokeColor(QColor(255, 255, 255, 220))
@@ -444,7 +454,8 @@ def register(qtools):
                 pass
             lyr.setRenderer(r)
             return
-        ramp_obj = QgsStyle.defaultStyle().colorRamp(ramp) or QgsStyle.defaultStyle().colorRamp("Reds")
+        ramp_obj = _pastel_ramp(ramp, kind == "divergente") if ramp in ("pastel", "vivo", "morada") or "wada" in ramp else \
+            QgsStyle.defaultStyle().colorRamp(ramp) or QgsStyle.defaultStyle().colorRamp("Reds")
         r = QgsGraduatedSymbolRenderer(field)
         r.setSourceSymbol(QgsSymbol.defaultSymbol(lyr.geometryType()))
         r.setSourceColorRamp(ramp_obj)
@@ -454,7 +465,7 @@ def register(qtools):
             n = len(breaks) - 1
             for i in range(n):
                 sym = QgsSymbol.defaultSymbol(lyr.geometryType())
-                # RdBu: rojo = bajo, azul = alto
+                # RdBu: rojo = bajo, azul = alto; pastel: morado = bajo, verde = alto
                 sym.setColor(ramp_obj.color(i / float(max(1, n - 1))))
                 lo, hi = breaks[i], breaks[i + 1]
                 ranges.append(QgsRendererRange(lo, hi, sym, "%.2f a %.2f" % (lo, hi)))
@@ -489,12 +500,13 @@ def register(qtools):
                Param("states", "array", "estados que se quieren («Jalisco», «Colima»); vacío = todo el país",
                      required=False),
                Param("state", "string", "un estado (igual que states; para la pirámide de un estado)",
-                     required=False)],
+                     required=False),
+               Param("colors", "string", "pastel (lo normal) | vivo | morada | clasico | wada y número o colores («wada 120», «wada verdes»)", required=False, default="pastel")],
               risk="read",
               aliases={"tema": "topic", "map": "topic", "mapa": "topic", "theme": "topic", "escala": "level",
                        "nivel": "level", "scale": "level", "estado": "state", "entidad": "state",
                        "estados": "states", "entidades": "states", "variables": "variable", "campo": "variable"})
-    def make_population_map(topic=None, variable=None, level=None, states=None, state=None):
+    def make_population_map(topic=None, variable=None, level=None, states=None, state=None, colors="pastel"):
         from ..core import censo
         from ..core import marco
         from ..core import poblacion as P
@@ -611,7 +623,11 @@ def register(qtools):
                     values.append(float(feat[field]))
                 except (TypeError, ValueError, KeyError):
                     pass
-            _style(lyr, field, kind, info.get("ramp", "Reds"), values, center, alias.get(field, field))
+            ramp = str(colors).lower() if "wada" in str(colors or "").lower() else \
+                info.get("ramp", "Reds") if str(colors or "").lower().startswith("cl") else \
+                "morada" if str(colors or "").lower().startswith("morad") else \
+                "vivo" if str(colors or "").lower().startswith("viv") else "pastel"
+            _style(lyr, field, kind, ramp, values, center, alias.get(field, field))
             proj.addMapLayer(lyr, False)
             tree.insertLayer(0, lyr)
             lid = lyr.id()
@@ -637,7 +653,7 @@ def register(qtools):
                                         else "{:,}".format(round(r[field])), " %" if unit else ""))
         per = {"estados": "Mapa listo: «%s» (por estado).", "municipios": "Mapa listo: «%s» (por municipio).",
                "localidades": "Mapa listo: «%s» (por localidad)."}[lv] % title
-        lines = first + [per, P.legend_note(key, lv, variable)]
+        lines = first + [per, P.legend_note(key, lv, variable, "wada" if "wada" in ramp else not str(colors or "").lower().startswith("cl"))]
         if ranked:
             lines.append("Más alto: %s." % "; ".join(fmt(r) for r in ranked[:3]))
             lines.append("Más bajo: %s." % "; ".join(fmt(r) for r in ranked[-3:][::-1]))

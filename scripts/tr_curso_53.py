@@ -1,0 +1,7 @@
+"""Textos de la 2.53.0: paletas de Sanzo Wada en los mapas con diseño y en los de población."""
+T = [tuple(row.split("|")) for row in """ Colores de Sanzo Wada, combinación %s.| Sanzo Wada colors, combination %s.| Cores de Sanzo Wada, combinação %s.| Couleurs de Sanzo Wada, combinaison %s.
+Las combinaciones de Wada van del 1 al %d.|Wada’s combinations go from 1 to %d.|As combinações de Wada vão de 1 a %d.|Les combinaisons de Wada vont de 1 à %d.
+«%s» tiene %d valores distintos: demasiados para una paleta de Wada.|«%s» has %d different values: too many for a Wada palette.|«%s» tem %d valores diferentes: demais para uma paleta de Wada.|«%s» a %d valeurs différentes : trop pour une palette de Wada.
+«%s» por %s (%d clases en degradado)|«%s» by %s (%d graduated classes)|«%s» por %s (%d classes em degradê)|«%s» par %s (%d classes en dégradé)
+Los dos colores separan lo que crece más que el promedio de lo que crece menos.|The two colors separate what grows faster than average from what grows slower.|As duas cores separam o que cresce mais que a média do que cresce menos.|Les deux couleurs séparent ce qui croît plus que la moyenne de ce qui croît moins.
+Los dos colores separan a donde llegan más personas de donde se van más.|The two colors separate places where more people arrive from places where more people leave.|As duas cores separam os lugares aonde chegam mais pessoas dos lugares de onde saem mais.|Les deux couleurs séparent les lieux où arrivent plus de personnes de ceux d’où il en part plus.""".split("\n")]

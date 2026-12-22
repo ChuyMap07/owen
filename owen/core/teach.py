@@ -18,12 +18,28 @@ SKIP = {"list_layers", "inspect_layer", "describe_tools", "sample_distinct_value
         "list_notes", "list_map_views", "list_inegi_downloads", "list_smn_downloads", "list_sgm_downloads",
         "list_marco_downloads", "list_cem_downloads", "list_census_downloads", "list_land_use_downloads", "list_conabio_downloads",
         "list_country_downloads", "list_db_connections", "db_tables", "list_app_actions", "describe_plugin",
-        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report"}
+        "set_class_mode", "explain_last_steps", "geoai_status", "suggest_next_tools", "crs_report", "inspect_file"}
 
 # Herramienta → (por qué, [pasos a mano]). Los pasos vacíos ([]) significan que no hay un menú de QGIS equivalente
 # (lo hace Owen por su cuenta: descargas, paletas de Wada…).
 _GEO = "Si la capa está en grados (EPSG:4326), reproyéctala antes a metros (UTM o EPSG:6372)."
 TEACH = {
+    "open_cad": (
+        "Abrí el plano «{path}» y separé líneas, polígonos, bloques y textos: un plano de CAD llega con todo revuelto en una sola "
+        "capa y así no se puede analizar ni pintar.",
+        ["Menú Proyecto › Importar/Exportar › Importar capas de DWG/DXF.",
+         "Elige el archivo y un GeoPackage de destino; pulsa Importar.",
+         "Indica el SRC del plano: un DWG o DXF casi nunca lo trae escrito.",
+         "Para los contornos cerrados: Vectorial › Herramientas de geometría › Líneas a polígonos."]),
+    "open_arcgis": (
+        "Abrí «{path}» con sus grupos y su simbología traducida a QGIS.",
+        ["Una geodatabase: menú Capa › Añadir capa › Añadir capa vectorial › Directorio › OpenFileGDB, y elige la carpeta .gdb.",
+         "Un .lyrx, .mapx o .aprx no se abre desde los menús de QGIS: agrega sus datos y rehaz los colores a mano."]),
+    "apply_arcgis_style": (
+        "Traduje la simbología de «{path}» a QGIS y la puse en «{layer}».",
+        ["QGIS no lee .lyrx: abre las propiedades de «{layer}» › Simbología y rehaz las clases con los mismos campos y colores."]),
+    "install_dwg_reader": (
+        "Instalé LibreDWG, un lector libre: QGIS y GDAL por sí solos sólo leen algunos DWG antiguos.", []),
     "buffer_layer": (
         "Hice un área de influencia (buffer) de {distance} {unit} alrededor de «{layer}»: así se ve qué queda a esa "
         "distancia, por ejemplo la zona de protección de un río o el radio de servicio de una escuela.",
@@ -187,6 +203,46 @@ TEACH = {
                       "Modificar cuadrícula: intervalo y Dibujar coordenadas."]),
     "export_layout": ("Exporté el layout a {format}.", ["En el diseñador: menú Composición › Exportar como PDF (o "
                                                         "imagen)."]),
+    "edit_layout_item": (
+        "Cambié un elemento del layout. El tamaño, el color y el lugar le dicen a quien lee qué ver primero.",
+        ["En el diseñador haz clic en el elemento y abre Propiedades del elemento.",
+         "Ahí están la letra, el color, Posición y tamaño, Rotación, Marco y Fondo."]),
+    "apply_pastel_colors": (
+        "Pinté con colores pastel: suaves y fáciles de comparar en mapas estadísticos. En los datos numéricos el orden de "
+        "los colores va del valor más bajo al más alto.",
+        ["Propiedades de la capa › Simbología › Graduado (números) o Categorizado (textos).",
+         "En Rampa de color elige Crear nueva rampa › Degradado y pon tus colores."]),
+    "create_atlas": (
+        "Hice los mapas en serie con el Atlas de QGIS: un solo layout que recorre la capa y en cada página cambia el lugar, el "
+        "título y la escala. Si corriges el diseño una vez, se corrige en todos.",
+        ["En el diseñador abre Atlas › Configuración del atlas y activa Generar un atlas.",
+         "Elige la capa de cobertura (una página por entidad) y el campo con el nombre de la página.",
+         "En el mapa, Propiedades del elemento › Controlado por atlas.",
+         "En el título usa Insertar o editar una expresión y elige el campo del nombre: cambia solo en cada página.",
+         "Atlas › Vista previa para revisarlas y Atlas › Exportar atlas como PDF."]),
+    "create_dashboard": (
+        "Armé el dashboard con las cifras más importantes arriba, el mapa a un lado y pocas gráficas: cada una contesta una pregunta "
+        "(cuánto, cómo ha cambiado, qué lugar ocupa).",
+        ["En el diseñador añade etiquetas y usa Insertar o editar una expresión para poner cada cifra.",
+         "Las comparaciones salen con agregados, por ejemplo sum(\"POBTOT\") o maximum(\"POBTOT\").",
+         "Las gráficas son imágenes con una expresión: Propiedades del elemento › Origen de la imagen › Definido por datos.",
+         "Con Atlas › Configuración del atlas todo cambia en cada página."]),
+    "export_atlas": ("Exporté todas las páginas del atlas de una vez.",
+                     ["En el diseñador: Atlas › Exportar atlas como PDF (o como imágenes)."]),
+    "design_map": (
+        "Hice un mapa con diseño: el título manda, la simbología va ordenada a un lado, el contexto queda en tonos "
+        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron.",
+        ["Proyecto › Nuevo diseño de impresión y Añadir elemento › Añadir mapa.",
+         "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
+         "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
+         "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "make_time_animation": (
+        "Hice una animación: un mapa por cada fecha con la misma área, la misma simbología y las mismas clases. Si cada "
+        "cuadro tuviera sus propias clases, un color significaría algo distinto cada año y el cambio no se podría comparar.",
+        ["Propiedades de la capa › Temporal: activa Control temporal dinámico y elige el campo con la fecha.",
+         "Ver › Paneles › Controlador temporal: elige Navegación temporal animada, el periodo y el paso.",
+         "Pulsa reproducir para verla y Exportar animación para guardar una imagen por cuadro.",
+         "Une las imágenes en un GIF o un video con otro programa, por ejemplo ffmpeg."]),
     "create_normed_layout": (
         "Armé un mapa con norma cartográfica: marco, cuadrícula UTM con coordenadas geográficas en el borde, título, "
         "mapa de ubicación, simbología, escala gráfica y numérica, norte y créditos (proyección, datum, fuente y "

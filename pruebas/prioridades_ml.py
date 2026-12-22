@@ -21,6 +21,7 @@ DOWN = ("\n- Estaciones climatológicas SMN [id=smn1] vector/Point, campos: CLAV
         "\nHojas descargadas de otros países (usa load_country_layers): Perú 24-k, Brasil SF-23-Y-C-IV; "
         "la más reciente: Perú 24-k")
 CTXS = {
+    "cad": BASE.replace("Capas:\n", "Capas:\n- lotes · líneas [id=lin1] vector/LineString, campos: capa:String\n") + DOWN,
     "base": BASE + DOWN,                                                      # todo descargado
     "solo": BASE,                                                             # nada descargado
     "pe": BASE + DOWN + "\nCapa activa: Índice de hojas — Perú 1:100 000 [id=idx]",   # índice de Perú activo
@@ -49,6 +50,13 @@ CASES = [
     ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
     ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
     ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- archivos de CAD y ArcGIS: el nombre del archivo manda sobre las capas de INEGI y las fuentes ---
+    ("es", "abre el plano curvas de nivel.dwg", "base", "cad_arcgis", "open_cad"),
+    ("es", "carga D:/INEGI/F14B24/ríos.dxf", "base", "cad_arcgis", "open_cad"),
+    ("en", "open D:/SGM/geologia G14-C67.gdb", "base", "cad_arcgis", "open_arcgis"),
+    ("pt", "abra o projeto municipios.aprx", "base", "cad_arcgis", "open_arcgis"),
+    ("fr", "que contient D:/data/ville.gdb ?", "base", "cad_arcgis", "inspect_file"),
+    ("es", "separa el plano por capas", "cad", "cad_arcgis", "open_cad"),
     # --- SGM > INEGI: «geológica» decide ---
     ("es", "descarga la carta geológica G14-C67", "base", "sgm", "download_sgm_charts"),
     ("en", "download the geological map G14-A61", "base", "sgm", "download_sgm_charts"),
@@ -141,6 +149,21 @@ CASES = [
     ("pt", "faça um mapa de declividade da carta F14B24", "base", "recetas_naturales", "run_recipe"),
     ("fr", "fais une carte des pentes de la carte F14B24", "base", "recetas_naturales", "run_recipe"),
     # --- mapa con norma (2.32.0) y prácticas para alumnos (2.33.0) ---
+    ("es", "haz un gif de los municipios en el tiempo", "base", "animacion", "make_time_animation"),
+    ("es", "haz un video de los sismos de Guerrero de 2015 a 2025", "base", "animacion", "download_ssn_quakes"),
+    ("en", "make a gif of earthquakes in Oaxaca from 2015 to 2020", "base", "animacion", "download_ssn_quakes"),
+    ("fr", "fais une vidéo des séismes de Oaxaca de 2010 à 2020", "base", "animacion", "download_ssn_quakes"),
+    ("pt", "faça um gif dos municipios por ano", "base", "animacion", "make_time_animation"),
+    ("es", "haz un timelapse con las capas ndvi", "base", "animacion", "make_time_animation"),
+    ("es", "mapa de sismos por año", "solo", "sismos", "download_ssn_quakes"),
+    ("es", "hazme un mapa bonito estilo oscuro", "base", "diseno", "design_map"),
+    ("es", "embellece mi layout", "base", "diseno", "design_map"),
+    ("es", "haz un mapa bonito con la combinación 120 de Wada", "base", "paletas", "design_map"),
+    ("en", "make a dark map with Sanzo Wada colours 45", "base", "paletas", "design_map"),
+    ("en", "make a beautiful map for instagram", "base", "diseno", "design_map"),
+    ("pt", "faça um mapa bonito para redes sociais", "base", "diseno", "design_map"),
+    ("fr", "fais une belle carte style atlas", "base", "diseno", "design_map"),
+    ("es", "revisa mi mapa", "base", "revisor", "review_map"),
     ("es", "haz un mapa con norma", "base", "norma", "create_normed_layout"),
     ("es", "crea un layout tipo INEGI con mapa de ubicación", "base", "norma", "create_normed_layout"),
     ("en", "make an INEGI-style map layout", "base", "norma", "create_normed_layout"),

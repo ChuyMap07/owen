@@ -41,8 +41,8 @@ _READ = ["list_layers", "inspect_layer", "sample_distinct_values", "describe_too
 MODE_TOOLS = {
     ACCIONES: None,
     AYUDA: ["search_help", "search_algorithms", "describe_algorithm", "describe_tools", "list_layers",
-            "inspect_layer", "describe_plugin", "list_app_actions"],
-    CODIGO: _READ + ["search_algorithms", "describe_algorithm", "describe_plugin", "run_pyqgis"],
+            "inspect_layer", "describe_plugin", "list_app_actions", "list_plugins"],
+    CODIGO: _READ + ["search_algorithms", "describe_algorithm", "describe_plugin", "list_plugins", "run_pyqgis"],
     SQL: _READ + ["preview_sql", "create_virtual_layer", "list_db_connections", "db_tables", "preview_db_sql",
                   "create_query_layer"],
     ERRORES: None,

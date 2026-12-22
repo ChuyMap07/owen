@@ -30,6 +30,8 @@ NEXT = {
     "raster_calculator": ["Pon una rampa de colores a «{out}»", "Saca estadísticas de «{out}»"],
     "zonal_statistics": ["Haz un mapa de coropletas con el promedio de «{out}»"],
     "import_map_pdf": ["Revisa la calidad de los datos de «{out}»", "Resume el área de «{out}» por unidad"],
+    "open_cad": ["Convierte los contornos cerrados del plano en polígonos", "Separa el plano por capas"],
+    "open_arcgis": ["Revisa la calidad de los datos de «{out}»"],
     "vectorize_image": ["Revisa la calidad de los datos de «{out}»", "Simplifica «{out}»"],
     "classify_image": ["Vectoriza «{out}»", "Calcula la superficie de cada clase de «{out}»"],
     "native:fixgeometries": ["Vuelve a revisar la calidad de los datos de «{out}»"],

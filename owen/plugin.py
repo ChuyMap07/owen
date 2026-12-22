@@ -103,6 +103,16 @@ class OwenPlugin:
             settings.data_dir()
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
+        try:                       # lo pesado (temporales y modelos) fuera del disco del sistema, junto a las descargas
+            settings.apply_temp_dir()
+            self._move_models()
+        except Exception:  # noqa: BLE001
+            pass
+        try:                       # letras de los mapas: sin esto un proyecto reabierto usaría otra
+            from .tools.map_design_tools import load_fonts
+            load_fonts()
+        except Exception:  # noqa: BLE001
+            pass
         old = os.path.join(os.path.dirname(_HERE), "copiloto")
         if os.path.isdir(old):
             self.iface.messageBar().pushWarning(
@@ -153,6 +163,21 @@ class OwenPlugin:
             self.error_watcher = ErrorWatcher(self.iface, self.ask_about_error, self.iface.mainWindow())
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             self.error_watcher = None
+
+    def _move_models(self):
+        """Copia en segundo plano los modelos de <perfil>/owen/models a la carpeta de Owen junto a las descargas.
+        El que esté en uso sigue funcionando; su copia vieja se borra al volver a abrir QGIS."""
+        inst = settings.installer()
+        if inst.models_dir == inst.legacy_models_dir or not os.path.isdir(inst.legacy_models_dir):
+            return
+        import threading
+
+        def run():
+            try:
+                inst.move_models()
+            except Exception:  # noqa: BLE001 - se intenta otra vez la próxima vez
+                pass
+        threading.Thread(target=run, name="owen-move-models", daemon=True).start()
 
     def _prewarm_engine(self):
         """Al abrir QGIS: arranca el motor del modelo en segundo plano y recupera de disco lo que ya había leído

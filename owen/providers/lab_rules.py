@@ -1133,6 +1133,15 @@ def scaled_layout_intent(text, n, context):
         "oficio" if re.search(r"\boficio\b", n) else "carta"
     tm = re.search(r"\b(?:mapa|layout|lamina|plano)\s+(?P<t>de [^,]+?)\s+(?:a|en)\s+(?:escala|1\s*:)", n)
     title = "Mapa " + _original(text, tm.group("t")) if tm else ("Mapa de %s" % lyr["name"] if lyr else "Mapa")
+    if re.search(r"\bleyenda|simbologia\b", n) and re.search(r"\bnorte\b|\bflecha\b|\brosa de los vientos\b", n):
+        args = {"title": title, "scale": sc, "size": size, "orientation": orient}
+        if lyr:
+            args["layer"] = lyr["id"]
+        fm = re.search(r"\bfuente:?\s+(?P<s>(?!y\b|,)[^,]+)$", text, re.I)
+        if fm and not re.match(r"^(y|e)\b", fm.group("s").strip()):
+            args["source"] = fm.group("s").strip()
+        return _plan("Hago el mapa «%s» a escala 1:%s (%s, %s) con sus elementos." % (
+            title, format(sc, ",").replace(",", " "), size, orient), [{"tool": "design_map", "args": args}])
     steps = [{"tool": "create_layout", "args": {"name": title, "size": size, "orientation": orient}}]
     ma = {"layout": title, "scale": sc}
     if lyr:

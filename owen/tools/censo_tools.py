@@ -282,6 +282,7 @@ def register(qtools):
             field = censo.style_field(style_cols, polygons=poly)
             if fields.indexOf(field) < 0:
                 field = "POBTOT"
+            lyr.setCustomProperty("owen_auto_field", field)         # colores de Owen: un dashboard puede cambiarlos
             try:
                 reg.execute("set_graduated_style", {"layer": lid, "field": field, "classes": 5,
                                                     "method": "jenks", "ramp": "YlOrRd"})

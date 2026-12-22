@@ -128,3 +128,20 @@ Pruebas: `python3 pruebas/generales_t.py` (rutas, ida y vuelta viejo↔general, 
 Abre el cuaderno [owen_v9_colab.ipynb](owen_v9_colab.ipynb) en una sesión GPU con el ZIP integrado, después de reunir las ramas de fuentes, análisis y trabajo de campo. Necesita el adaptador anterior en Mi unidad dentro de la carpeta owen-entrenamiento-v8/owen-1.7b-v8-lora. Escribe en una subcarpeta nueva de owen-entrenamiento-v9.
 
 Para ensayar la generación sin GPU desde la raíz ejecuta `python training/preparar_v9.py --conversations 180 --out ruta-vacia`. Regenera las especificaciones desde el complemento, comprueba que estén las herramientas de v9, valida los pasos y mezcla los ejemplos nuevos con repaso. La ejecución completa usa 5000 conversaciones de base. El archivo resumen_v9.json registra el reparto por plantilla. El cuaderno utiliza las versiones instalables de las dependencias de Colab y guarda la lista efectiva de cada ejecución.
+
+## Preparar v12: mapas con diseño (desde el complemento 2.53.0)
+
+`training/owen_v12_mapas_colab.ipynb` parte del LoRA de v11 y usa `preparar_mapas.py`:
+
+- `familias_mapas.py` genera peticiones de `design_map`, `edit_layout_*`, `set_layout_text`, pastel, Wada y mapas de población, con
+  capas, campos, lugares y palabras repartidos entre entrenamiento, validación y prueba. El examen (`reserved()`) está escrito a mano.
+- Cualquier archivo `training/familias_<tema>.py` con `PREFIX`, `TOPICS`, `examples(split, i, rng)` y `reserved()` se suma solo.
+- El repaso sale de `preparar_v12.py` si ya está integrado o, si no, de `preparar_v11.py`.
+
+```bash
+python training/preparar_mapas.py --conversations 5000 --out training/data   # unas 4,900 filas de entrenamiento
+python training/preparar_mapas.py --out training/data --verify               # después de traducir
+```
+
+En `resultado.json`, compara las filas `examen_mapas_*` y `mapas_*` del modelo anterior y del nuevo. Al publicar:
+`make_catalog_entry.py --tool-api 2 --min-plugin 2.53.0`.

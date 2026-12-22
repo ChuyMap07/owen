@@ -52,6 +52,10 @@ def population_intent(text, n, context=None):
         return None
     topic = poblacion.topic_of(n)
     states = [c for c in marco.states_in(n) if c != "00"]
+    if not topic and not states and _MEXICO.search(n) and _MAP.search(n) and not _DOWNLOAD.search(n) and \
+            re.search(r"\b(?:poblacion|habitantes|population|populacao|gente)\b", n) and \
+            not [c for c in censo.variables_in(n) if c != "POBTOT"]:
+        topic = "crecimiento" if re.search(r"\b(?:crec\w*|cresc\w*|growth|croissance)\b", n) else "poblacion"
     if not topic:
         return _variable_intent(n, states)
     if topic != "piramide" and not _MAP.search(n):

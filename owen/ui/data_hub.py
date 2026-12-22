@@ -9,46 +9,41 @@ from qgis.gui import QgsProjectionSelectionWidget
 from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+    QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPushButton, QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..core.data_access import field_hint, new_table, table_name
 from ..core.i18n import tr, translate_text
 from ..tools.coords_tools import X_HINTS, Y_HINTS
 from ..tools.registry import ToolError
-from . import data_icons, theme
+from . import data_icons, icons, theme
 
 PAGES = (("postgres", "PostGIS"), ("pgadmin", "pgAdmin"), ("excel", "Excel y CSV"),
-         ("gpkg", "GeoPackage"), ("save", "Exportar"), ("join", "Revisar unión"))
+         ("gpkg", "GeoPackage"), ("save", "Exportar"), ("join", "Revisar unión"),
+         ("versions", "Comparar versiones"), ("gdb", "Geodatabase"))
 PLAIN = getattr(Qt, "TextFormat", Qt).PlainText
 POLICY = getattr(QSizePolicy, "Policy", QSizePolicy)
 
 
-def data_strip(open_page, colors):
-    strip = QWidget()
-    strip.setObjectName("owenDataStrip")
-    layout = QHBoxLayout(strip)
-    layout.setContentsMargins(8, 5, 8, 5)
-    layout.setSpacing(3)
-    strip.setStyleSheet("""
-        QWidget#owenDataStrip { background: %(bg_base)s; border-bottom: 1px solid %(border_subtle)s; }
-        QWidget#owenDataStrip QPushButton { background: %(bg_surface)s; color: %(text_primary)s;
-            border: 1px solid %(border_subtle)s; border-radius: 7px; font-size: 11px; padding: 5px 1px; }
-        QWidget#owenDataStrip QPushButton:hover, QWidget#owenDataStrip QPushButton:focus {
-            background: %(accent_soft)s; border-color: %(accent)s; color: %(accent_text)s; }
-    """ % colors)
-    for key, label in PAGES[:4]:
-        btn = QPushButton(data_icons.icon(key), {"excel": "Excel", "gpkg": "GPKG"}.get(key, label))
-        btn.setIconSize(QSize(17, 17))
-        btn.setAccessibleName(tr(label))
-        btn.setToolTip(tr(label)+" · "+tr("Datos y conexiones"))
-        btn.setSizePolicy(POLICY.Ignored, POLICY.Fixed)
-        btn.setMinimumWidth(44)
-        btn.clicked.connect(lambda _, k=key: open_page(k))
-        layout.addWidget(btn, 1)
-    return strip
+def connect_button(open_page, colors):
+    """Botón «Conectar» del encabezado: un menú con todas las páginas de Datos y conexiones."""
+    button = QToolButton()
+    button.setObjectName("connectBtn")
+    button.setText(" " + tr("Conectar"))
+    button.setIcon(icons.plug_icon(colors["text_secondary"], 18, colors["text_primary"]))
+    button.setIconSize(QSize(18, 18))
+    button.setToolTip(tr("Datos y conexiones") + " · PostGIS, pgAdmin, Excel, GeoPackage")
+    button.setAccessibleName(tr("Datos y conexiones"))
+    button.setPopupMode(getattr(QToolButton, "ToolButtonPopupMode", QToolButton).InstantPopup)
+    menu = QMenu(button)
+    for key, label in PAGES:
+        if key == "save":
+            menu.addSeparator()
+        menu.addAction(data_icons.icon(key), tr(label)).triggered.connect(lambda _=False, k=key: open_page(k))
+    button.setMenu(menu)
+    return button
 
 
 def _text(value):
@@ -87,7 +82,7 @@ class DataHub(QDialog):
         t = self.colors = theme.tokens(self)
         self.setStyleSheet(theme.dialog_qss(t, self.objectName()) + """
             QDialog#owenDataHub QWidget#workspace { background: %(bg_surface)s;
-                border: 1px solid %(border_subtle)s; border-radius: 12px; }
+                border: 1px solid %(border_subtle)s; border-radius: 8px; }
             QDialog#owenDataHub QTableWidget { background: %(bg_field)s; color: %(text_primary)s;
                 gridline-color: %(border_subtle)s; border: 1px solid %(border_subtle)s; }
             QDialog#owenDataHub QHeaderView::section { color: %(text_secondary)s;
@@ -98,8 +93,9 @@ class DataHub(QDialog):
         middle = QHBoxLayout()
         self.nav = QListWidget()
         self.nav.setIconSize(QSize(24, 24))
-        self.nav.setFixedWidth(178)
-        self.nav.setStyleSheet(theme.nav_qss(t, 46))
+        self.nav.setFixedWidth(max(178, self.nav.fontMetrics().horizontalAdvance(tr("Comparar versiones")) + 62))
+        from .widgets import style_nav
+        style_nav(self.nav, t, 46)
         self.nav.setSpacing(2)
         self.stack = QStackedWidget()
         self.pages = {}
@@ -127,8 +123,11 @@ class DataHub(QDialog):
         self._admin()
         self._files("excel")
         self._files("gpkg")
+        self._files("gdb")
         self._export()
         self._join()
+        from .version_panel import VersionPanel
+        self.versions = VersionPanel(self)
         self.nav.currentRowChanged.connect(self._change)
 
     def done(self, result):
@@ -139,6 +138,7 @@ class DataHub(QDialog):
             page["label"].setText("")
             page.update(layer=None, path=None, header=None)
         self.db.clear()
+        self.versions.clear()
         self.status.clear()
         super().done(result)
 
@@ -182,6 +182,9 @@ class DataHub(QDialog):
     def _change(self, idx):
         self.stack.setCurrentIndex(idx)
         self.message()
+        self.versions.clear()
+        if idx == list(self.pages).index("versions"):
+            self.versions.refresh()
         if idx == 0:
             self.perform(self.refresh)
         if idx == 4:
@@ -375,8 +378,16 @@ class DataHub(QDialog):
         v = self.pages[key]
         is_sheet = key == "excel"
         sheet = _combo()
-        btn = self.button("Elegir archivo", partial(self.browse, key), True)
-        label = _text("Excel, CSV o LibreOffice" if is_sheet else "GeoPackage · .gpkg")
+        if key == "gdb":
+            from .automations import _Picker
+            sheet = _Picker()
+            sheet.setSizePolicy(POLICY.Expanding, POLICY.Fixed)
+            sheet.setSizeAdjustPolicy(getattr(QComboBox, "SizeAdjustPolicy", QComboBox).AdjustToMinimumContentsLengthWithIcon)
+            sheet.setStyleSheet("QComboBox::down-arrow {image: none;}")
+            v.addWidget(_text("Abre una geodatabase de ArcGIS para revisar sus capas vectoriales y tablas en modo de lectura."))
+        btn = self.button("Elegir carpeta .gdb" if key == "gdb" else "Elegir archivo", partial(self.browse, key), True)
+        label = _text({"excel": "Excel, CSV o LibreOffice", "gpkg": "GeoPackage · .gpkg",
+                       "gdb": "Geodatabase · .gdb"}[key])
         v.addLayout(_row(btn, label))
         v.addLayout(_row(_text("Hoja" if is_sheet else "Capa"), sheet))
         preview = QTableWidget()
@@ -399,11 +410,31 @@ class DataHub(QDialog):
             v.addLayout(_row(self.button("Abrir Excel", partial(self.launch, "excel")),
                              self.button("Revisar unión", partial(self.open_page, "join")),
                              self.button("Exportar capa", partial(self.open_page, "save"))))
+        elif key == "gdb":
+            v.addWidget(self.button("Añadir en modo de lectura", partial(self.load_file, key), True))
+            v.addLayout(_row(self.button("Comparar versiones", partial(self.open_page, "versions")),
+                             self.button("Copiar a GeoPackage", self.copy_gdb)))
         else:
             v.addLayout(_row(self.button("Añadir al mapa", partial(self.load_file, key), True),
                              self.button("Exportar capa", partial(self.open_page, "save"))))
 
+    def copy_gdb(self):
+        source = self.files["gdb"]["layer"]
+        matches = [l for l in QgsProject.instance().mapLayers().values()
+                   if source is not None and isinstance(l, QgsVectorLayer) and l.source() == source.source()]
+        if len(matches) != 1:
+            raise ToolError("Añade primero la capa elegida y comprueba que no esté duplicada.")
+        self.open_page("save")
+        self.output_layer.setCurrentIndex(self.output_layer.findData(matches[0].id()))
+        self.format.setCurrentIndex(self.format.findData("gpkg"))
+        self.selected.setChecked(False)
+
     def browse(self, key):
+        if key == "gdb":
+            path = QFileDialog.getExistingDirectory(self, tr("Elegir carpeta .gdb"))
+            if path:
+                self.set_file(key, path)
+            return
         filters = "Excel / CSV / LibreOffice (*.xlsx *.xls *.ods *.csv)" if key == "excel" else "GeoPackage (*.gpkg)"
         path, _ = QFileDialog.getOpenFileName(self, tr("Elegir archivo"), "", filters)
         if path:
@@ -415,7 +446,27 @@ class DataHub(QDialog):
         sheet.clear()
         f["label"].setText("")
         f["preview"].clear()
-        f.update(layer=None, path=None)
+        f.update(layer=None, path=None, header=None)
+        f["preview"].setRowCount(0)
+        f["preview"].setColumnCount(0)
+        if key == "gdb":
+            from ..core.local_gdb import catalog
+            from ..tools.source_tools import _in_thread
+            self.message(tr("Leyendo el catálogo local…"))
+            try:
+                names = _in_thread(lambda: catalog(path))
+            except ValueError as exc:
+                raise ToolError(str(exc)) from None
+            if not names:
+                raise ToolError(tr("No encontré hojas ni capas compatibles en el archivo."))
+            f.update(path=path)
+            f["label"].setText(Path(path).name)
+            sheet.blockSignals(True)
+            for name in names:
+                sheet.addItem(name, ("ogr", str(path)+"|layername="+name))
+            sheet.blockSignals(False)
+            self.preview(key)
+            return
         if key == "excel":
             self.x.clear()
             self.y.clear()
@@ -433,6 +484,19 @@ class DataHub(QDialog):
             sheet.addItem(info.name(), (info.providerKey(), info.uri()))
         sheet.blockSignals(False)
         self.preview(key)
+
+    @staticmethod
+    def _gdb_layer(uri, name):
+        options = QgsVectorLayer.LayerOptions()
+        if hasattr(options, "forceReadOnly"):
+            options.forceReadOnly = True
+        layer = QgsVectorLayer(uri, name, "ogr", options)
+        if not layer.isValid():
+            raise ToolError(tr("No se pudo abrir la capa."))
+        layer.setReadOnly(True)
+        if not layer.readOnly():
+            raise ToolError("No se pudo activar el modo de lectura.")
+        return layer
 
     def preview(self, key):
         f = self.files[key]
@@ -455,7 +519,7 @@ class DataHub(QDialog):
             f["layer"] = layer
             self.message("%s · %d × %d · %s" % (name, layer.width(), layer.height(), layer.crs().authid()))
             return
-        layer = QgsVectorLayer(uri, name, "ogr")
+        layer = self._gdb_layer(uri, name) if key == "gdb" else QgsVectorLayer(uri, name, "ogr")
         if not layer.isValid():
             raise ToolError(tr("No se pudo abrir la capa."))
         f["layer"] = layer
@@ -482,6 +546,9 @@ class DataHub(QDialog):
                     box.addItem(field, field)
                 box.setCurrentIndex(max(0, box.findData(field_hint(fields, hints))))
         self.message(tr("Vista previa local") + " · " + tr("Hasta 6 filas y 30 columnas"))
+        if key == "gdb":
+            self.message(tr("Sólo lectura · %d capas y tablas · %d campos") % (sheet.count(), len(fields))
+                         + " · " + (layer.crs().authid() or tr("Tabla")))
 
     def load_file(self, key):
         f = self.files[key]
@@ -517,7 +584,7 @@ class DataHub(QDialog):
             if any(l.source() == source.source() for l in QgsProject.instance().mapLayers().values()):
                 self.message(tr("Esta capa ya está en el proyecto."))
                 return
-            layer = source.clone()
+            layer = self._gdb_layer(source.source(), source.name()) if key == "gdb" else source.clone()
         self._add(layer)
 
     def points(self):

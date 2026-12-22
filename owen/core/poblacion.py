@@ -307,7 +307,7 @@ def place_name(keys):
     return "%d estados" % len(keys)
 
 
-def legend_note(topic, level, variable=None):
+def legend_note(topic, level, variable=None, soft=False):
     t = info(topic, variable)
     notes = {
         "poblacion": "Colores: densidad (hab/km²); círculos: población total.",
@@ -320,4 +320,10 @@ def legend_note(topic, level, variable=None):
                      "Migración entre estados de la población de 5 años y más (dónde vivía en marzo de 2015).",
         "pea": "Población de 12 años y más que trabaja o busca trabajo, como %% de la población de 12 años y más.",
     }
+    if soft:                                # colores pastel: verde sube, morado baja
+        notes["crecimiento"] = notes["crecimiento"].replace("Azul:", "Verde:").replace("rojo:", "morado:")
+        notes["migracion"] = notes["migracion"].replace("Azul:", "Verde:").replace("rojo:", "morado:")
+    if soft == "wada":                      # los colores dependen de la combinación: se leen en la simbología
+        notes["crecimiento"] = "Los dos colores separan lo que crece más que el promedio de lo que crece menos."
+        notes["migracion"] = "Los dos colores separan a donde llegan más personas de donde se van más."
     return notes.get(topic, t["label"] + ".").replace("%%", "%")

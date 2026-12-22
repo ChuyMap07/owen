@@ -93,19 +93,26 @@ def plugin_option_intent(text, n, context):
         acts = app_tools.collect_actions()
     except Exception:  # noqa: BLE001 - fuera de QGIS
         return None
-    best = None
+    best, tied = None, False
     for plugin, what in _plugin_splits(n):
         mine = app_tools.plugin_actions(plugin, acts)
         if not mine or not what:
             continue
-        act, score = app_tools.find_action(what, mine)
-        if act is not None and (best is None or score > best[1]):
-            best = (act, score)
+        exact = [a for a in mine if plugin in (normalize(a.get("clave")), normalize(a["complemento"]))]
+        for candidate in exact or mine:
+            act, score = app_tools.find_action(what, [candidate])
+            if act is not None and (best is None or score > best[1]):
+                best, tied = (act, score), False
+            elif act is not None and score == best[1] and act is not best[0]:
+                tied = True
     if best is None or best[1] < 0.75 or not best[0]["activa"]:
         return None
+    if tied:
+        return "ask_info", {"message": "Hay varias opciones. Indica el complemento y la ruta de menú exacta."}
     act = best[0]
     return _plan("Abro «%s» del complemento %s." % (act["texto"], act["complemento"]),
-                 [{"tool": "run_app_action", "args": {"action": act["ruta"]}}])
+                 [{"tool": "run_app_action", "args": {"action": act["ruta"],
+                                                        "plugin": act.get("clave") or act["complemento"]}}])
 
 
 _NEXT = re.compile(r"\bque (?:sigue|hago (?:despues|ahora)|mas (?:puedo|podria) hacer)\b|\bsiguiente paso\b")

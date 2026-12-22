@@ -227,7 +227,8 @@ def fix_phrases(text):
 
 # Lo que se copia tal cual: texto entre comillas, rutas con unidad («D:/Campo», «C:\\datos») y direcciones web.
 # Antes «D:/Campo/x» se volvía «de:/Campo/x» (la «d» suelta es la abreviatura de «de») y la ruta ya no existía.
-_VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+')
+_VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+|'
+                       r'[\w\-()]+\.(?:dwg|dxf|dgn|gdb|lyrx?|mapx|aprx|[mlp]pkx?|mdb|mxd)\b')
 
 
 def fix_words(text, names=()):
@@ -363,6 +364,20 @@ def picked_option(text, options):
 
 
 _QUOTED = re.compile(r"«([^»]{2,120})»")
+
+
+def answered_state(question, reply):
+    """Si Owen preguntó «¿De qué estado…?» y contestaron sólo con el nombre («Colima», «de Jalisco»), el estado."""
+    if not re.search(r"¿De qué estado|Which state|De qual estado|De quel (?:État|état)", question or ""):
+        return None
+    from .marco import state, states_in
+    r = normalize(reply or "")
+    cves = [c for c in states_in(r) if c != "00"]
+    if len(cves) != 1 or len(r.split()) > 5:
+        return None
+    left = r.replace(normalize(state(cves[0])["short"]), " ")
+    left = re.sub(r"\b(?:de|del|la|el|en|estado|para|of|the|for|do|da|du|pour|por favor|please)\b|[^\w]", " ", left)
+    return None if len(left.split()) > 1 else state(cves[0])["short"]
 
 
 def answered_choice(question, reply):

@@ -58,7 +58,8 @@ def register(qtools):
         def add(level, layer, problem, fix, tool=None):
             issues.append({"nivel": level, "capa": layer, "problema": problem, "arreglo": fix,
                            "herramienta": tool})
-        layers = list(proj.mapLayers().values())
+        from .qgis_tools import own_layers
+        layers = own_layers(proj)
         root = proj.layerTreeRoot()
         visible = [l for l in layers if root.findLayer(l.id()) is not None and root.findLayer(l.id()).isVisible()]
         crs_set = {}

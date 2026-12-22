@@ -1402,6 +1402,21 @@
   ]
  },
  {
+  "name": "remove_map_grid",
+  "description": "Quita la cuadrícula de coordenadas del mapa de un layout.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "set_layer_style",
   "description": "Estilo de símbolo único para TODA la capa: relleno, borde, grosor del borde (mm), tamaño de punto/ancho de línea (mm) y opacidad. Sólo cambia lo que indiques.",
   "risk": "edit",
@@ -2387,6 +2402,162 @@
     "name": "table_field",
     "type": "string",
     "description": "clave del origen",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "compare_versions",
+  "description": "Cuenta altas, bajas y cambios por clave en dos versiones locales. Compara un atributo y, en capas espaciales, la geometría exacta.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa o tabla anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa o tabla nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "campo de clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "otro campo común a comparar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "map_version_changes",
+  "description": "Crea una capa temporal de cambios por clave con los valores anterior y nuevo. Usa la posición nueva salvo en las bajas. Admite tablas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa o tabla anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa o tabla nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "campo de clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "otro campo común a comparar",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "measure_point_shifts",
+  "description": "Cuenta desplazamientos XY que superan el umbral en metros por clave en dos inventarios de puntos. Sólo lectura.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa puntual anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa puntual nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_m",
+    "type": "number",
+    "description": "umbral en metros",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "map_point_shifts",
+  "description": "Crea líneas temporales de desplazamiento entre posiciones anterior y nueva por clave, si superan el umbral en metros.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "capa puntual anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "capa puntual nueva",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "key",
+    "type": "string",
+    "description": "clave única común",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "threshold_m",
+    "type": "number",
+    "description": "umbral en metros",
     "required": true,
     "default": null,
     "enum": null
@@ -4860,6 +5031,60 @@
   ]
  },
  {
+  "name": "list_plugins",
+  "description": "Explora complementos instalados de QGIS y sus acciones y algoritmos disponibles. Filtra por tema o por complemento antes de proponer una acción.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "nombre o clave exactos",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "query",
+    "type": "string",
+    "description": "palabras para filtrar",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "active",
+    "type": "boolean",
+    "description": "sólo activos o sólo inactivos",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_plugin_tool",
+  "description": "Abre el formulario de Processing o activa una acción de un complemento. Una acción de menú puede tener efectos inmediatos. Usa list_plugins para obtener la opción exacta.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "plugin",
+    "type": "string",
+    "description": "clave del complemento",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "option",
+    "type": "string",
+    "description": "ID de Processing o ruta de menú exacta",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_app_actions",
   "description": "Lista las entradas de los menús y barras de herramientas de QGIS, incluidas las de TODOS los complementos instalados (no necesitan estar adaptados a Owen). Filtra por texto o complemento.",
   "risk": "read",
@@ -5876,6 +6101,459 @@
   ]
  },
  {
+  "name": "create_atlas",
+  "description": "Mapas en serie (atlas): un mapa por cada entidad de una capa (cada municipio, cuenca, ruta o escuela) con su nombre de título, la entidad resaltada, escala propia, simbología y ubicación. names, top+by o filter eligen páginas; grid divide una zona en N hojas (o a la escala dada). export=true las guarda todas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de cobertura (una página por entidad)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con el nombre de cada página",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título; acepta {campo}, p. ej. Municipio de {NOMGEO}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo; acepta {campo}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "names",
+    "type": "array",
+    "description": "sólo estas entidades, por nombre",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "top",
+    "type": "integer",
+    "description": "sólo las N con el valor más alto de `by`",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "by",
+    "type": "string",
+    "description": "campo para ordenar o elegir las primeras (-campo = de menor a mayor)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "filter",
+    "type": "string",
+    "description": "expresión para limitar las páginas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja, presentacion, cuadrado o historia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "la misma escala en todas, p. ej. 50000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "same_scale",
+    "type": "boolean",
+    "description": "una sola escala en la que quepan todas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "highlight",
+    "type": "boolean",
+    "description": "resaltar la entidad de cada página",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "only_feature",
+    "type": "boolean",
+    "description": "ocultar lo que queda fuera de la entidad",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "grid",
+    "type": "integer",
+    "description": "dividir la capa en estas hojas (0 = las que pida la escala)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas del mapa (si no, las visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout existente que se vuelve atlas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "export",
+    "type": "boolean",
+    "description": "exportar todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_atlas",
+  "description": "Exporta todas las páginas de un atlas o dashboard que ya existe: un PDF con todas (single_pdf=true) o un archivo por página en pdf, png, jpg o svg con el nombre de cada entidad.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout con atlas (si no, el último)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": "pdf",
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dpi",
+    "type": "integer",
+    "description": "resolución",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "create_dashboard",
+  "description": "Dashboard (tablero) en un layout: tarjetas con cifras, mapa, gráficas y tablas de cualquier capa. Con polígonos hace una página por entidad con el atlas y todo cambia en cada una (lugar que ocupa, evolución, lo que hay dentro de otras capas); summary=true o una capa de puntos o líneas da una sola hoja con el resumen.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa del dashboard",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "fields",
+    "type": "array",
+    "description": "campos para las cifras (si no, los más importantes)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "charts",
+    "type": "array",
+    "description": "linea | barras | dona | ranking | categorias | tabla (si no, según los datos); +dona la suma a las que hay",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "related",
+    "type": "array",
+    "description": "capas que se cuentan dentro de cada entidad, p. ej. escuelas; +ríos la suma",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "category",
+    "type": "string",
+    "description": "campo de categorías",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título; acepta {campo}",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo con el nombre de cada entidad",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "summary",
+    "type": "boolean",
+    "description": "una sola hoja con el total de la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "names",
+    "type": "array",
+    "description": "sólo estas entidades, por nombre",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "top",
+    "type": "integer",
+    "description": "sólo las N con el valor más alto de `by`",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "by",
+    "type": "string",
+    "description": "campo para ordenar o elegir las primeras (-campo = de menor a mayor)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "filter",
+    "type": "string",
+    "description": "expresión para limitar las páginas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja, presentacion, cuadrado o historia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "dashboard existente que se rehace con los cambios",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "export",
+    "type": "boolean",
+    "description": "exportar todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pdf | png | jpg | svg",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "single_pdf",
+    "type": "boolean",
+    "description": "un solo PDF con todas las páginas",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta de salida",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "make_output_folder",
   "description": "Crea una carpeta de resultados (con subcarpetas opcionales, p. ej. 'vectores, rasters, mapas') junto al proyecto o en Documentos y hace que los resultados de Owen se guarden ahí.",
   "risk": "edit",
@@ -6183,6 +6861,14 @@
     "required": true,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "stevens | pastel (amarillo y azul que dan verde)",
+    "required": false,
+    "default": "stevens",
+    "enum": null
    }
   ]
  },
@@ -6219,69 +6905,6 @@
     "name": "invert",
     "type": "array",
     "description": "variables donde un valor alto es 'peor' (restan en el índice)",
-    "required": false,
-    "default": null,
-    "enum": null
-   }
-  ]
- },
- {
-  "name": "create_atlas",
-  "description": "Atlas cartográfico: un mapa por cada entidad de una capa (p. ej. cada municipio) con título del nombre, leyenda, escala y norte. Usa el layout indicado o crea uno tamaño carta. Con export=true exporta un PDF por entidad (o uno solo con todas las páginas si single_pdf=true) a 300 dpi.",
-  "risk": "edit",
-  "params": [
-   {
-    "name": "layer",
-    "type": "string",
-    "description": "capa de cobertura (una página por entidad)",
-    "required": true,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "field",
-    "type": "string",
-    "description": "campo con el nombre de cada página",
-    "required": false,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "layout",
-    "type": "string",
-    "description": "layout a usar (vacío = crear uno)",
-    "required": false,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "export",
-    "type": "boolean",
-    "description": "exportar los PDF",
-    "required": false,
-    "default": false,
-    "enum": null
-   },
-   {
-    "name": "single_pdf",
-    "type": "boolean",
-    "description": "un solo PDF con todas las páginas",
-    "required": false,
-    "default": false,
-    "enum": null
-   },
-   {
-    "name": "folder",
-    "type": "string",
-    "description": "carpeta de salida de los PDF",
-    "required": false,
-    "default": null,
-    "enum": null
-   },
-   {
-    "name": "filter",
-    "type": "string",
-    "description": "expresión para limitar las páginas",
     "required": false,
     "default": null,
     "enum": null
@@ -7118,8 +7741,47 @@
   ]
  },
  {
+  "name": "apply_pastel_colors",
+  "description": "Pinta capas con colores pastel (lila, crema, amarillo, azul y verde), ideales para mapas estadísticos: un campo numérico por clases, un campo de texto por categorías, una capa que ya tiene clases conserva sus cortes, y una capa de polígonos sin campo queda con vecinos de distinto color.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas (por omisión, las vectoriales visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo a representar (con una sola capa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "colors",
+    "type": "string",
+    "description": "pastel | vivo | morada | azul | verde | morado | amarillo, o varios",
+    "required": false,
+    "default": "pastel",
+    "enum": null
+   },
+   {
+    "name": "classes",
+    "type": "integer",
+    "description": "número de clases (3 a 9)",
+    "required": false,
+    "default": 5,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "apply_color_palette",
-  "description": "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» categoriza la capa por ese campo. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
+  "description": "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» pinta la capa por ese campo: grupos si es texto, clases en degradado si es numérico. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
   "risk": "edit",
   "params": [
    {
@@ -7149,7 +7811,7 @@
    {
     "name": "field",
     "type": "string",
-    "description": "categorizar por este campo (con una sola capa)",
+    "description": "campo a representar (con una sola capa)",
     "required": false,
     "default": null,
     "enum": null
@@ -7833,6 +8495,14 @@
     "required": false,
     "default": null,
     "enum": null
+   },
+   {
+    "name": "colors",
+    "type": "string",
+    "description": "pastel (lo normal) | vivo | morada | clasico | wada y número o colores («wada 120», «wada verdes»)",
+    "required": false,
+    "default": "pastel",
+    "enum": null
    }
   ]
  },
@@ -7961,6 +8631,66 @@
     "name": "load",
     "type": "boolean",
     "description": "añadir al proyecto",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "search_zone",
+  "description": "Busca en una sola fuente por vista, capa o rectángulo. Envía los límites WGS84, recorta localmente y guarda GeoJSON. EONET son eventos, METAR observaciones recientes.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "servicio",
+    "required": true,
+    "default": null,
+    "enum": [
+     "eonet",
+     "metar",
+     "gbif",
+     "osm"
+    ]
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "canvas para la vista o ID de capa de polígonos (prioriza la selección)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bbox",
+    "type": "array",
+    "description": "en lugar de area, [oeste,sur,este,norte] WGS84",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "EONET wildfires, severeStorms, volcanoes, floods, seaLakeIce, dustHaze, GBIF taxón u OSM un tema",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "days",
+    "type": "integer",
+    "description": "sólo EONET, 1 a 90",
+    "required": false,
+    "default": 30,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "abrir en el mapa",
     "required": false,
     "default": true,
     "enum": null
@@ -8433,6 +9163,577 @@
   ]
  },
  {
+  "name": "design_map",
+  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título (si no, el del proyecto o la capa principal)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa que se muestra completa (si no, la vista actual)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas (si no, las visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "layout existente que se rediseña",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "required": false,
+    "default": "claro",
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja o formato de pantalla",
+    "required": false,
+    "default": "carta",
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal (si no, según el área)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "scale",
+    "type": "number",
+    "description": "escala, p. ej. 50000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elaboró",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente (si no, se deduce de las capas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inset",
+    "type": "boolean",
+    "description": "incluir el mapa de ubicación",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "labels",
+    "type": "boolean",
+    "description": "poner nombres si las capas no tienen etiquetas",
+    "required": false,
+    "default": true,
+    "enum": null
+   },
+   {
+    "name": "focus",
+    "type": "string",
+    "description": "lugar que se resalta, p. ej. Jalisco",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ranking",
+    "type": "boolean",
+    "description": "lista de los valores más altos (mapas por clases)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número de combinación (1 a 348) o cómo son, p. ej. «verdes suaves», «terroso»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "replace",
+    "type": "boolean",
+    "description": "con layout: ponerlo en su lugar en vez de hacer una copia",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "keep_colors",
+    "type": "boolean",
+    "description": "dejar los colores tal como están",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_layout_item",
+  "description": "Cambia el aspecto o el lugar de un elemento de un layout que ya existe: letra (font, size_pt, size_percent, bold, italic, color, align), fondo y marco, giro, transparencia, bloquear, ocultar, moverlo unos mm, dentro de otro, junto a otro o alineado; columnas de la leyenda; unidades y segmentos de la barra de escala. item: titulo, subtitulo, fuente, leyenda, escala, norte, mapa, ubicacion, logo, o 'textos' para toda la letra.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "item",
+    "type": "string",
+    "description": "elemento, o 'textos' para todos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "font",
+    "type": "string",
+    "description": "tipo de letra, p. ej. Georgia",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_pt",
+    "type": "number",
+    "description": "tamaño de letra en puntos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_percent",
+    "type": "number",
+    "description": "tamaño relativo: 125 = más grande, 80 = más chico",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "bold",
+    "type": "boolean",
+    "description": "negritas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "italic",
+    "type": "boolean",
+    "description": "cursivas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "color de la letra o del dibujo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "align",
+    "type": "string",
+    "description": "izquierda | centro | derecha (texto)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "background",
+    "type": "string",
+    "description": "color de fondo, o 'no' para quitarlo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "frame",
+    "type": "string",
+    "description": "color del marco, 'si' o 'no'",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "frame_width_mm",
+    "type": "number",
+    "description": "grosor del marco",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "0 a 1",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "rotation",
+    "type": "number",
+    "description": "grados (en el mapa gira su contenido)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "arriba-izquierda, abajo-derecha, centro…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "move_x_mm",
+    "type": "number",
+    "description": "mover a la derecha (negativo: izquierda)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "move_y_mm",
+    "type": "number",
+    "description": "mover hacia abajo (negativo: arriba)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inside",
+    "type": "string",
+    "description": "ponerlo dentro de este elemento (con position)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "next_to",
+    "type": "string",
+    "description": "ponerlo junto a este elemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "side",
+    "type": "string",
+    "description": "abajo | arriba | izquierda | derecha de next_to",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "align_with",
+    "type": "string",
+    "description": "alinearlo con este elemento",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "edge",
+    "type": "string",
+    "description": "borde que se alinea: izquierda, derecha, arriba, abajo, centro",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "columns",
+    "type": "integer",
+    "description": "columnas de la leyenda",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "units",
+    "type": "string",
+    "description": "km | m | mi | ft | nmi (barra de escala)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "segments",
+    "type": "integer",
+    "description": "segmentos de la barra de escala",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zoom_percent",
+    "type": "number",
+    "description": "acercar el mapa: 125 = más cerca, 80 = más lejos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "symbol",
+    "type": "string",
+    "description": "flecha de norte: 'otro' para la siguiente, o un número del 1 al 11",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "visible",
+    "type": "boolean",
+    "description": "mostrar u ocultar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "locked",
+    "type": "boolean",
+    "description": "bloquear para no moverlo sin querer",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_layout_legend",
+  "description": "Cambia el contenido de la leyenda de un layout: quitar capas, dejar sólo algunas, cambiar el nombre con que aparecen, su título, o mostrar sólo lo que se ve en el mapa. No cambia las capas del proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título de la leyenda (vacío = sin título)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "remove",
+    "type": "array",
+    "description": "capas o clases que se quitan",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "keep",
+    "type": "array",
+    "description": "dejar sólo estas capas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "rename",
+    "type": "object",
+    "description": "{nombre actual: nombre nuevo} de capas o clases",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "only_visible",
+    "type": "boolean",
+    "description": "sólo lo que se ve en el mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "edit_layout_page",
+  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico), palette (colores de Sanzo Wada) o focus para resaltar un lugar y apagar lo demás.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "background",
+    "type": "string",
+    "description": "color de la hoja",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "orientation",
+    "type": "string",
+    "description": "vertical | horizontal",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "hoja o formato de pantalla",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "estilo del mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "focus",
+    "type": "string",
+    "description": "lugar que se resalta; 'no' para quitarlo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "palette",
+    "type": "string",
+    "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»); 'no' para quitarlos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "ranking",
+    "type": "boolean",
+    "description": "lista de los valores más altos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "inset",
+    "type": "boolean",
+    "description": "mapa de ubicación",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "add_page",
+    "type": "boolean",
+    "description": "agregar una página en blanco",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "set_layout_text",
+  "description": "Pone o cambia un texto de un layout que ya existe según su papel: titulo, subtitulo, fuente (de los datos), autor, fecha o nota. Si no existe lo agrega en su lugar con la letra del mapa.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "role",
+    "type": "string",
+    "description": "titulo | subtitulo | fuente | autor | fecha | nota",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "text",
+    "type": "string",
+    "description": "texto (la fecha se pone sola si falta)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layout",
+    "type": "string",
+    "description": "nombre del layout (opcional si sólo hay uno)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "position",
+    "type": "string",
+    "description": "lugar de la nota",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "create_normed_layout",
   "description": "Layout con norma cartográfica (tipo INEGI) en un paso: marco, mapa con cuadrícula UTM y coordenadas geográficas en el borde, y bloque marginal con título, mapa de ubicación, simbología, escala gráfica y numérica (redondeada, p. ej. 1:50 000), norte y créditos (proyección, datum, fuente tomada de los datos, autor y fecha). Tamaños: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0.",
   "risk": "edit",
@@ -8507,6 +9808,171 @@
     "description": "incluir el mapa de ubicación",
     "required": false,
     "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_time_layers",
+  "description": "Dice qué capas del proyecto se pueden animar en el tiempo, de qué periodo son y con qué campo, columnas o capas.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "make_time_animation",
+  "description": "GIF o video MP4 de cómo cambia algo en el tiempo, con cualquier capa que tenga fechas o años: entidades con fecha, una columna por año (POB_2010, POB_2020), zonas repetidas cada año con un valor, o una capa por fecha (NDVI 2019, NDVI 2020). Reconoce sola el campo y el paso. No cambia las capas.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa con fechas (si no, la que encuentre)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "varias capas, una por fecha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "time_field",
+    "type": "string",
+    "description": "campo de fecha o año",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end_field",
+    "type": "string",
+    "description": "campo con la fecha de término",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "value",
+    "type": "string",
+    "description": "campo o variable que se pinta por clases",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "step",
+    "type": "string",
+    "description": "paso: hora, dia, semana, mes, trimestre, año, «5 años»…",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "desde (AAAA o AAAA-MM-DD)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "hasta",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "acumulado (lo anterior se queda) | periodo (sólo lo de cada cuadro)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "gif | mp4 | ambos",
+    "required": false,
+    "default": "gif",
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "string",
+    "description": "presentacion (16:9) | cuadrado (redes) | historia (vertical)",
+    "required": false,
+    "default": "presentacion",
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "claro | oscuro | atlas | pastel | brillo | academico",
+    "required": false,
+    "default": "claro",
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "subtitle",
+    "type": "string",
+    "description": "subtítulo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "seconds",
+    "type": "number",
+    "description": "duración total en segundos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "speed",
+    "type": "number",
+    "description": "0.5 = la mitad de rápido, 2 = el doble",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "extent",
+    "type": "string",
+    "description": "datos | vista (lo que se ve ahora)",
+    "required": false,
+    "default": "datos",
+    "enum": null
+   },
+   {
+    "name": "source",
+    "type": "string",
+    "description": "fuente de los datos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "archivo de salida",
+    "required": false,
+    "default": null,
     "enum": null
    }
   ]
@@ -9341,6 +10807,147 @@
     "enum": null
    }
   ]
+ },
+ {
+  "name": "open_arcgis",
+  "description": "Abre archivos de ArcGIS: geodatabase (.gdb, .mdb), capa (.lyrx), mapa (.mapx), proyecto (.aprx) o paquete (.mpkx, .lpkx, .ppkx), con sus grupos y simbología. Dice qué datos faltan y qué no se puede leer.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo o de la carpeta .gdb",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas o tablas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "map",
+    "type": "string",
+    "description": "sólo este mapa del proyecto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "as_gpkg",
+    "type": "boolean",
+    "description": "copiar la geodatabase a GeoPackage para poder editarla",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "apply_arcgis_style",
+  "description": "Pone en una capa del proyecto la simbología y las etiquetas de un archivo .lyrx (o .mapx, .aprx, .lpkx) de ArcGIS Pro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa del proyecto",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo .lyrx",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "source_layer",
+    "type": "string",
+    "description": "cuál capa del archivo, si trae varias",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "inspect_file",
+  "description": "Dice qué trae un archivo de CAD (DWG, DXF, DGN) o de ArcGIS (.gdb, .lyrx, .aprx, .mapx, .mpkx, .lpkx) sin cargarlo: versión, capas, objetos, coordenadas, mapas y archivos que faltan.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "open_cad",
+  "description": "Abre un plano de CAD (DWG de cualquier versión, DXF, DGN) y lo ordena: líneas, polígonos, puntos, bloques y textos en capas aparte, con los colores del plano, los textos rotados y la elevación en un campo. Lo guarda en GeoPackage. También ordena un plano que ya está en el proyecto.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "ruta o nombre del archivo, o la capa del proyecto que viene de un plano",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "sólo estas capas del plano",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "split",
+    "type": "string",
+    "description": "tipo (una capa por geometría) | capas (una por cada capa del plano)",
+    "required": false,
+    "default": "tipo",
+    "enum": [
+     "tipo",
+     "capas"
+    ]
+   },
+   {
+    "name": "closed_to_polygons",
+    "type": "boolean",
+    "description": "convertir los contornos cerrados en polígonos (predios, manzanas)",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "crs",
+    "type": "string",
+    "description": "sistema de coordenadas del plano, p. ej. EPSG:32614",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "install_dwg_reader",
+  "description": "Descarga e instala LibreDWG, el lector libre para abrir DWG de AutoCAD 2004 a 2018 (una sola vez, sólo Windows).",
+  "risk": "edit",
+  "params": []
  },
  {
   "name": "download_data",

@@ -119,16 +119,117 @@ def register(qtools):
         g = lyr.geometryType()
         return int(g.value) if hasattr(g, "value") else int(g)
 
+    @reg.tool("apply_pastel_colors",
+              "Pinta capas con colores pastel (lila, crema, amarillo, azul y verde), ideales para mapas estadísticos: un campo "
+              "numérico por clases, un campo de texto por categorías, una capa que ya tiene clases conserva sus cortes, "
+              "y una capa de polígonos sin campo queda con vecinos de distinto color.",
+              [Param("layers", "array", "capas (por omisión, las vectoriales visibles)", required=False),
+               Param("field", "string", "campo a representar (con una sola capa)", required=False),
+               Param("colors", "string", "pastel | vivo | morada | azul | verde | morado | amarillo, o varios",
+                     required=False, default="pastel"),
+               Param("classes", "integer", "número de clases (3 a 9)", required=False, default=5)],
+              risk=RISK_EDIT, aliases={"capa": "layers", "layer": "layers", "capas": "layers", "campo": "field",
+                                       "palette": "colors", "paleta": "colors", "clases": "classes"})
+    def apply_pastel_colors(layers=None, field=None, colors="pastel", classes=5):
+        from qgis.core import (QgsCategorizedSymbolRenderer, QgsClassificationJenks, QgsGraduatedSymbolRenderer,
+                               QgsSingleSymbolRenderer, QgsSymbol)
+        from ..core import map_style, pastel
+        from .map_effects import neighbor_symbol
+        from .normed_layout_tools import _lang
+        lyrs = _layers(layers)
+        if field and len(lyrs) != 1:
+            raise ToolError("Para pintar por «%s» dime una sola capa." % field)
+        done = []
+
+        def soft(symbol, hex_color, lyr):
+            sym = symbol.clone()
+            geom = _geom(lyr)
+            if geom == 1:                   # una línea pastel muy clara no se ve: un tono más fuerte
+                hex_color = wada.darker(hex_color, 0.8)
+            sym.setColor(QColor(hex_color))
+            for i in range(sym.symbolLayerCount()):
+                sl = sym.symbolLayer(i)
+                if geom != 1 and hasattr(sl, "setStrokeColor"):
+                    sl.setStrokeColor(QColor("#FFFFFF" if geom == 2 else wada.darker(hex_color, 0.6)))
+                    if geom == 2:
+                        sl.setStrokeWidth(0.2 if lyr.featureCount() <= 400 else 0.06)
+            return sym
+
+        from qgis.PyQt.QtGui import QColor
+        for pos, lyr in enumerate(lyrs):
+            prev = lyr.renderer().clone() if lyr.renderer() else None
+            new, what = None, ""
+            if field:
+                lyr, _note = qtools.layer_with_field(lyr, field)
+                prev = lyr.renderer().clone() if lyr.renderer() else None
+                name = qtools._field(lyr, field)
+                meta = lyr.fields().at(lyr.fields().indexOf(name))
+                values = [v for v in lyr.uniqueValues(lyr.fields().indexOf(name)) if v not in (None, "") and
+                          str(v) != "NULL"]
+                if not values:
+                    raise ToolError("El campo '%s' no tiene valores en '%s'." % (name, lyr.name()))
+                if meta.isNumeric() and len(values) > 1:
+                    n = max(2, min(int(classes or 5), 9, len(values)))
+                    new = QgsGraduatedSymbolRenderer(name)
+                    new.setSourceSymbol(QgsSymbol.defaultSymbol(lyr.geometryType()))
+                    new.setClassificationMethod(QgsClassificationJenks())
+                    new.updateClasses(lyr, n)
+                    for i, rg in enumerate(new.ranges()):
+                        new.updateRangeLabel(i, map_style.range_label(rg.lowerValue(), rg.upperValue(), _lang()))
+                else:
+                    if len(values) > 60:
+                        raise ToolError("«%s» tiene %d valores distintos: demasiados para distinguirlos por color."
+                                        % (name, len(values)))
+                    cats = QgsCategorizedSymbolRenderer.createCategories(
+                        sorted(values, key=str), QgsSymbol.defaultSymbol(lyr.geometryType()), lyr, name)
+                    new = QgsCategorizedSymbolRenderer(name, cats)
+            elif prev is not None and prev.type() in ("graduatedSymbol", "categorizedSymbol"):
+                new = prev.clone()
+            if new is not None and new.type() == "graduatedSymbol":
+                ranges = new.ranges()
+                crosses = len(ranges) > 2 and ranges[0].lowerValue() < 0 < ranges[-1].upperValue()
+                tones = pastel.ramp(colors, len(ranges), diverging=crosses)
+                for i, rg in enumerate(ranges):
+                    new.updateRangeSymbol(i, soft(rg.symbol(), tones[i], lyr))
+                what = "«%s» por %s (%d clases)" % (lyr.name(), new.classAttribute(), len(ranges))
+            elif new is not None:
+                cats = new.categories()
+                tones = pastel.categories(len(cats), colors)
+                if new.classAttribute() == "bivariado":
+                    from .map_effects import _biv_key
+                    tones = [pastel.BIVARIATE.get(_biv_key(c.value()), t) for c, t in zip(cats, tones)]
+                for i, cat in enumerate(cats):
+                    new.updateCategorySymbol(i, soft(cat.symbol(), tones[i], lyr))
+                what = "«%s» por %s (%d grupos)" % (lyr.name(), new.classAttribute(), len(cats))
+            else:
+                tones = pastel.categories(max(4, len(lyrs)), colors)
+                sym = neighbor_symbol(lyr, pastel.categories(4, colors), "#FFFFFF",
+                                      0.2 if lyr.featureCount() <= 400 else 0.06) if _geom(lyr) == 2 else None
+                if sym is not None:
+                    what = "«%s» (los vecinos no repiten color)" % lyr.name()
+                else:
+                    sym = soft(QgsSymbol.defaultSymbol(lyr.geometryType()), tones[pos % len(tones)], lyr)
+                    what = "«%s»" % lyr.name()
+                new = QgsSingleSymbolRenderer(sym)
+                lyr.setCustomProperty("owen_color", sym.color().name())
+            lyr.setRenderer(new)
+            qtools._refresh(lyr)
+            qtools._push_undo("colores de '%s'" % lyr.name(),
+                              lambda lyr=lyr, prev=prev: (lyr.setRenderer(prev.clone()) if prev else None,
+                                                          qtools._refresh(lyr)))
+            done.append(what)
+        return {"message": "Puse los colores a %s." % "; ".join(done), "layers": [ly.id() for ly in lyrs]}
+
     @reg.tool("apply_color_palette",
               "Estiliza el mapa con una combinación de Sanzo Wada: a una capa categorizada le da un color por "
               "categoría, a una graduada un degradado entre los colores de la combinación, y a varias capas de "
-              "símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» categoriza la capa por "
-              "ese campo. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
+              "símbolo único un color por capa (bordes del mismo tono, más oscuros). Con «field» pinta la capa por "
+              "ese campo: grupos si es texto, clases en degradado si es numérico. Sin capas: las capas vectoriales visibles. Sin combinación: la mejor para «query».",
               [Param("palette", "integer", "número de combinación de Wada (1 a 348)", required=False),
                Param("query", "string", "si no hay número: qué colores o carácter (p. ej. «azules suaves», "
                                         "«terroso», «contraste»)", required=False),
                Param("layers", "array", "capas a estilizar (por omisión, las vectoriales visibles)", required=False),
-               Param("field", "string", "categorizar por este campo (con una sola capa)", required=False)],
+               Param("field", "string", "campo a representar (con una sola capa)", required=False)],
               risk=RISK_EDIT,
               aliases={"paleta": "palette", "combinacion": "palette", "numero": "palette", "id": "palette",
                        "colores": "query", "busqueda": "query", "estilo": "query", "capa": "layers",
@@ -163,9 +264,30 @@ def register(qtools):
                 values = sorted(lyr2.uniqueValues(lyr2.fields().indexOf(fname)), key=lambda v: str(v))
                 if not values:
                     raise ToolError("El campo '%s' no tiene valores en '%s'." % (fname, lyr2.name()))
+                if lyr2.fields().at(lyr2.fields().indexOf(fname)).isNumeric() and len(values) > 12:
+                    # muchos números distintos: clases en degradado, no un color para cada uno
+                    from qgis.core import QgsClassificationJenks
+                    from ..core import map_style
+                    from .normed_layout_tools import _lang
+                    new = QgsGraduatedSymbolRenderer(fname)
+                    new.setSourceSymbol(QgsSymbol.defaultSymbol(lyr2.geometryType()))
+                    new.setClassificationMethod(QgsClassificationJenks())
+                    new.updateClasses(lyr2, 5)
+                    ids, _base, _names = wada.pick(1, query or "", pid)
+                    ranges = new.ranges()
+                    hexes = wada.spread([c["hex"] for c in wada.palette(ids[0])["colors"]], len(ranges))
+                    for k, rg in enumerate(ranges):
+                        new.updateRangeSymbol(k, _paint(rg.symbol().clone(), hexes[k], geom))
+                        new.updateRangeLabel(k, map_style.range_label(rg.lowerValue(), rg.upperValue(), _lang()))
+                    remember(lyr2)
+                    lyr2.setRenderer(new)
+                    qtools._refresh(lyr2)
+                    used_ids.add(ids[0])
+                    done.append("«%s» por %s (%d clases en degradado)" % (lyr2.name(), fname, len(ranges)))
+                    continue
                 if len(values) > 60:
-                    raise ToolError("«%s» tiene %d valores distintos: demasiados para una paleta de Wada (usa "
-                                    "set_graduated_style si es numérico)." % (fname, len(values)))
+                    raise ToolError("«%s» tiene %d valores distintos: demasiados para una paleta de Wada."
+                                    % (fname, len(values)))
                 ids, hexes, _names = wada.pick(len(values), query or "", pid)
                 cats = QgsCategorizedSymbolRenderer.createCategories(values, QgsSymbol.defaultSymbol(lyr2.geometryType()),
                                                                      lyr2, fname)

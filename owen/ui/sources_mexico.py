@@ -12,7 +12,7 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBo
                                  QProgressBar, QPushButton, QTextBrowser, QVBoxLayout, QWidget)
 
 from ..core.i18n import tr
-from . import theme as _theme
+from . import icons as _icons, theme as _theme
 
 # clave, nombre, etiqueta del menú, logo, subtítulo, carpeta dentro de las descargas
 PAGES = [
@@ -110,7 +110,7 @@ class MexicoPages:
         lay = QVBoxLayout(page)
         lay.setSpacing(12)
         if head:
-            lay.setContentsMargins(22, 18, 22, 16)
+            lay.setContentsMargins(24, 20, 24, 16)
             lay.addLayout(self.head(spec["logo"], tr(spec["name"]), tr(spec["subtitle"])))
         else:
             lay.setContentsMargins(0, 10, 0, 12)
@@ -122,7 +122,7 @@ class MexicoPages:
         card.setStyleSheet(self.card_qss % ("owenMx_" + key))
         cl = QVBoxLayout(card)
         cl.setContentsMargins(16, 14, 16, 14)
-        cl.setSpacing(8)
+        cl.setSpacing(10)
         about = QLabel(tr(self.ABOUT[key]))
         about.setWordWrap(True)
         about.setStyleSheet("color: %s;" % self.muted)
@@ -141,11 +141,11 @@ class MexicoPages:
         row.addWidget(w["btn"])
         if spec.get("list"):
             b_list = QPushButton(tr("Ver lo descargado"))
-            _theme.set_class(b_list, "secondary")
+            _theme.outline(b_list, _icons.list_icon)
             b_list.clicked.connect(lambda _=False, s=spec: self.show_list(s))
             row.addWidget(b_list)
         b_dir = QPushButton(tr("Abrir la carpeta"))
-        _theme.set_class(b_dir, "secondary")
+        _theme.outline(b_dir, _icons.folder_icon)
         b_dir.clicked.connect(lambda _=False, s=spec: self.open_folder(s))
         row.addWidget(b_dir)
         row.addStretch(1)
@@ -177,7 +177,7 @@ class MexicoPages:
 
     def _zone(self, cl, w, placeholder):
         r = QHBoxLayout()
-        r.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Zona"))))
+        r.addWidget(_theme.field_label(tr("Zona")))
         w["zone"] = QLineEdit()
         w["zone"].setPlaceholderText(tr(placeholder))
         r.addWidget(w["zone"], 1)
@@ -187,7 +187,7 @@ class MexicoPages:
 
     def _fields_marco(self, cl, w):
         r = QHBoxLayout()
-        r.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Estados"))))
+        r.addWidget(_theme.field_label(tr("Estados")))
         w["states"] = QLineEdit()
         w["states"].setPlaceholderText(tr("p. ej. Colima, Jalisco (o «todo el país» para los estados)"))
         r.addWidget(w["states"], 1)
@@ -205,7 +205,7 @@ class MexicoPages:
 
     def _fields_censo(self, cl, w):
         r = QHBoxLayout()
-        r.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Estado"))))
+        r.addWidget(_theme.field_label(tr("Estado")))
         w["states"] = QLineEdit()
         w["states"].setPlaceholderText(tr("p. ej. Colima (hasta 4 estados)"))
         r.addWidget(w["states"], 1)
@@ -215,7 +215,7 @@ class MexicoPages:
         r.addWidget(w["level"])
         cl.addLayout(r)
         r2 = QHBoxLayout()
-        r2.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Variables"))))
+        r2.addWidget(_theme.field_label(tr("Variables")))
         w["vars"] = QLineEdit()
         w["vars"].setPlaceholderText(tr("p. ej. población, indígena, viviendas sin agua (vacío = las principales)"))
         r2.addWidget(w["vars"], 1)
@@ -242,28 +242,28 @@ class MexicoPages:
 
     def _fields_ssn(self, cl, w):
         r = QHBoxLayout()
-        r.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Qué"))))
+        r.addWidget(_theme.field_label(tr("Qué")))
         w["kind"] = QComboBox()
         for value, label in SSN_KINDS:
             w["kind"].addItem(tr(label), value)
         r.addWidget(w["kind"], 1)
         cl.addLayout(r)
         r2 = QHBoxLayout()
-        r2.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Periodo"))))
+        r2.addWidget(_theme.field_label(tr("Periodo")))
         w["start"] = QLineEdit()
         w["start"].setPlaceholderText(tr("desde, p. ej. 2015 o 2017-09-01"))
         r2.addWidget(w["start"], 1)
         w["end"] = QLineEdit()
         w["end"].setPlaceholderText(tr("hasta (vacío = hoy)"))
         r2.addWidget(w["end"], 1)
-        r2.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Magnitud mínima"))))
+        r2.addWidget(_theme.field_label(tr("Magnitud mínima"), 0))
         w["mag"] = QLineEdit()
         w["mag"].setPlaceholderText("4")
         w["mag"].setMaximumWidth(60)
         r2.addWidget(w["mag"])
         cl.addLayout(r2)
         rp = QHBoxLayout()
-        rp.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Fuente"))))
+        rp.addWidget(_theme.field_label(tr("Fuente")))
         w["provider"] = QComboBox()
         for value, label in SSN_PROVIDERS:
             w["provider"].addItem(tr(label), value)
@@ -271,7 +271,7 @@ class MexicoPages:
         cl.addLayout(rp)
         self._zone(cl, w, "Estados (vacío = todo México), p. ej. Guerrero, Oaxaca")
         r3 = QHBoxLayout()
-        r3.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Además"))))
+        r3.addWidget(_theme.field_label(tr("Además")))
         w["map"] = QComboBox()
         for value, label in SSN_MAPS:
             w["map"].addItem(tr(label), value)

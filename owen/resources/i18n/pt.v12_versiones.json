@@ -1,0 +1,16 @@
+{
+  "Comparar versiones": "Comparar versões",
+  "Acota cada versión a 5 000 filas y 16 MiB de valores y geometrías.": "Limite cada versão a 5 000 linhas e 16 MiB de valores e geometrias.",
+  "Usa claves únicas de texto o enteras, sin nulos ni espacios en los extremos.": "Use chaves únicas de texto ou inteiras, sem nulos nem espaços nas extremidades.",
+  "Elige un atributo de texto, fecha, número finito o valor lógico.": "Escolha um atributo de texto, data, número finito ou valor lógico.",
+  "Altas %d · Bajas %d · Sólo atributo %d · Sólo geometría %d · Ambos %d · Sin cambios %d": "Inclusões %d · Exclusões %d · Só atributo %d · Só geometria %d · Ambos %d · Sem alterações %d",
+  "Se compararon el campo elegido y la geometría exacta.": "Foram comparados o campo escolhido e a geometria exata.",
+  "Tablas sin geometría. Se comparó el campo elegido.": "Tabelas sem geometria. O campo escolhido foi comparado.",
+  "Cambios sin geometría visible · %d": "Alterações sem geometria visível · %d",
+  "Elige dos capas o tablas locales distintas, sin filtros y sin nombres ambiguos.": "Escolha duas camadas ou tabelas locais distintas, sem filtros nem nomes ambíguos.",
+  "Elige una clave y otro campo con los mismos nombres y tipos en ambas versiones.": "Escolha uma chave e outro campo com os mesmos nomes e tipos nas duas versões.",
+  "Usa dos tablas o dos capas del mismo tipo de geometría y SRC válido e idéntico.": "Use duas tabelas ou duas camadas com o mesmo tipo de geometria e o mesmo SRC válido.",
+  "No se pudo leer la versión completa. Revisa las fuentes y vuelve a comparar.": "Não foi possível ler a versão completa. Confira as fontes e compare de novo.",
+  "Indica ambas versiones, la clave y el campo. Ejemplo «compara versiones Enero con Junio por folio, campo estado».": "Indique ambas as versões, a chave e o campo. Exemplo «comparar versões Janeiro com Junho por codigo campo estado».",
+  "Comparo las versiones sin editar los originales.": "Vou comparar as versões sem alterar os originais."
+}

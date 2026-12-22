@@ -67,6 +67,8 @@ def register(qtools):
 
     from . import travel_tools
     travel_tools.register(qtools, _add)
+    from . import atlas_series_tools
+    atlas_series_tools.register(qtools)
 
     def _field(lyr, name, numeric=False):
         if not name:
@@ -557,10 +559,12 @@ def register(qtools):
               "field2 'densidad' calcula la densidad de field1 por km². Crea el campo 'bivariado'.",
               [Param("layer", "string", "capa de polígonos"),
                Param("field1", "string", "primera variable (campo o expresión)"),
-               Param("field2", "string", "segunda variable (campo, expresión o 'densidad')")],
+               Param("field2", "string", "segunda variable (campo, expresión o 'densidad')"),
+               Param("palette", "string", "stevens | pastel (amarillo y azul que dan verde)", required=False,
+                     default="stevens")],
               risk=RISK_EDIT, aliases={"var1": "field1", "variable1": "field1", "x": "field1", "var2": "field2",
                                        "variable2": "field2", "y": "field2", "fields": "field1"})
-    def bivariate_map(layer, field1, field2):
+    def bivariate_map(layer, field1, field2, palette="stevens"):
         from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory
         lyr = _vector(layer, QgsWkbTypes.PolygonGeometry)
         if isinstance(field1, list):
@@ -578,6 +582,11 @@ def register(qtools):
         a2, b2, c2 = _terciles({k: v2[k] for k in common})
         codes = {k: "%d-%d" % (c1[k], c2[k]) for k in common}
         target = _write_field(lyr, "bivariado", "str", codes)
+        soft = normalize(str(palette or "")).startswith(("pastel", "suave"))
+        if soft:
+            from ..core.pastel import BIVARIATE as shades
+        else:
+            shades = BIV_COLORS
         cats = []
         counts = {}
         for c in codes.values():
@@ -586,10 +595,15 @@ def register(qtools):
             for j in (1, 2, 3):
                 key = "%d-%d" % (i, j)
                 cats.append(QgsRendererCategory(key, QgsFillSymbol.createSimple(
-                    {"color": BIV_COLORS[(i, j)], "outline_color": "#ffffff", "outline_width": "0.2"}),
+                    {"color": shades[(i, j)], "outline_color": "#ffffff", "outline_width": "0.2"}),
                     "%s %s · %s %s (%d)" % (n1, LEVELS[i], n2, LEVELS[j], counts.get(key, 0))))
         target.setRenderer(QgsCategorizedSymbolRenderer("bivariado", cats))
         target.triggerRepaint()
+        if soft:
+            return {"message": "Mapa bivariado de '%s' en tonos pastel: %s contra %s. Crema = las dos bajas, amarillo = "
+                               "alta sólo la primera, azul = alta sólo la segunda, verde fuerte = altas las dos. La clase "
+                               "quedó en el campo 'bivariado' de '%s'." % (lyr.name(), n1, n2, target.name()),
+                    "layers": [target.name()]}
         return {"message": "Mapa bivariado de '%s': %s (terciles: ≤ %s, ≤ %s, mayor) contra %s (≤ %s, ≤ %s, mayor). "
                            "La esquina gris (1-1) es bajo-bajo, el morado oscuro (3-3) alto-alto, el rosa (3-1) "
                            "alto solo en %s y el turquesa (1-3) alto solo en %s. Clase de cada polígono en el campo "
@@ -667,99 +681,8 @@ def register(qtools):
                                lyr.name(), ", ".join(flds) + ((" (invertidas: %s)" % ", ".join(inv)) if inv else "")),
                 "layers": [target.name()]}
 
-    # ------------------------------------------------------------------ atlas
-    @reg.tool("create_atlas",
-              "Atlas cartográfico: un mapa por cada entidad de una capa (p. ej. cada municipio) con título del "
-              "nombre, leyenda, escala y norte. Usa el layout indicado o crea uno tamaño carta. Con export=true "
-              "exporta un PDF por entidad (o uno solo con todas las páginas si single_pdf=true) a 300 dpi.",
-              [Param("layer", "string", "capa de cobertura (una página por entidad)"),
-               Param("field", "string", "campo con el nombre de cada página", required=False),
-               Param("layout", "string", "layout a usar (vacío = crear uno)", required=False),
-               Param("export", "boolean", "exportar los PDF", required=False, default=False),
-               Param("single_pdf", "boolean", "un solo PDF con todas las páginas", required=False, default=False),
-               Param("folder", "string", "carpeta de salida de los PDF", required=False),
-               Param("filter", "string", "expresión para limitar las páginas", required=False)],
-              risk=RISK_EDIT, aliases={"coverage": "layer", "cobertura": "layer", "campo": "field", "name": "field",
-                                       "exportar": "export", "carpeta": "folder", "path": "folder",
-                                       "expression": "filter"})
-    def create_atlas(layer, field=None, layout=None, export=False, single_pdf=False, folder=None, filter=None):
-        from qgis.core import QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemMap
-        cov = _vector(layer)
-        fld = _field(cov, field) if field else _label_field(cov)
-        mgr = project().layoutManager()
-        if layout:
-            lay = mgr.layoutByName(layout)
-            if lay is None:
-                raise ToolError("No existe el layout '%s'." % layout)
-        else:
-            name = "Atlas %s" % cov.name()
-            r = reg.execute("create_layout", {"name": name, "size": "carta", "orientation": "horizontal"})
-            lay = mgr.layoutByName(re.search(r"'([^']+)'", r["message"]).group(1)) if "'" in r["message"] else \
-                mgr.layoutByName(name)
-            title = ('[%% "%s" %%]' % fld) if fld else "[% @atlas_featureid %]"
-            for tool, args in (("add_layout_label", {"text": title, "font_size": 20, "bold": True,
-                                                     "item_id": "titulo"}),
-                               ("add_layout_legend", {"title": "Simbología"}),
-                               ("add_layout_scalebar", {}), ("add_layout_north_arrow", {})):
-                try:
-                    reg.execute(tool, dict(args, layout=lay.name()))
-                except ToolError:
-                    pass
-        maps = [i for i in lay.items() if isinstance(i, QgsLayoutItemMap)]
-        if not maps:
-            raise ToolError("El layout '%s' no tiene mapa." % lay.name())
-        atlas = lay.atlas()
-        atlas.setCoverageLayer(cov)
-        atlas.setEnabled(True)
-        atlas.setHideCoverage(False)
-        if fld:
-            atlas.setPageNameExpression('"%s"' % fld)
-            atlas.setSortFeatures(True)
-            atlas.setSortExpression('"%s"' % fld)
-            atlas.setFilenameExpression("'%s_' || \"%s\"" % (re.sub(r"\W+", "_", normalize(cov.name())), fld))
-        if filter:
-            atlas.setFilterFeatures(True)
-            atlas.setFilterExpression(filter)
-        m = maps[0]
-        m.setAtlasDriven(True)
-        try:
-            m.setAtlasScalingMode(QgsLayoutItemMap.Auto)
-        except AttributeError:
-            m.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
-        m.setAtlasMargin(0.10)
-        for it in lay.items():
-            if isinstance(it, QgsLayoutItemLabel) and fld and it.text().strip() in ("", "Título", "Titulo"):
-                it.setText('[%% "%s" %%]' % fld)
-        n = atlas.updateFeatures()
-        msg = "Atlas en el layout '%s': una página por cada entidad de '%s' (%d páginas); el mapa sigue a cada " \
-              "entidad con 10%% de margen." % (lay.name(), cov.name(), n)
-        if fld:
-            msg += " El título de cada página es el campo %s." % fld
-        if export:
-            out = folder or project().readEntry("owen", "output_folder", "")[0] or project().homePath() or \
-                os.path.join(os.path.expanduser("~"), "Documents")
-            os.makedirs(out, exist_ok=True)
-            st = QgsLayoutExporter.PdfExportSettings()
-            st.dpi = 300
-            if single_pdf:
-                path = os.path.join(out, re.sub(r"[^\w\-]+", "_", "Atlas %s" % cov.name()) + ".pdf")
-                res = QgsLayoutExporter.exportToPdf(atlas, path, st)
-                ok = res[0] if isinstance(res, tuple) else res
-                where = path
-            else:
-                res = QgsLayoutExporter.exportToPdfs(atlas, os.path.join(out, "atlas"), st)
-                ok = res[0] if isinstance(res, tuple) else res
-                where = out
-            if ok != QgsLayoutExporter.Success:
-                raise ToolError("La exportación del atlas falló (código %s)." % ok)
-            msg += (" Exporté un PDF con %d páginas a 300 dpi en %s." % (n, where)) if single_pdf else \
-                (" Exporté %d archivos PDF a 300 dpi en %s." % (n, where))
-        else:
-            msg += " Para ver cada página: Atlas › Vista previa en el diseñador; para los PDF pídeme exportarlo."
-        return {"message": msg, "layout": lay.name()}
-
     # ------------------------------------------------------------------ procesos en lote
-    VEC_EXT = (".shp", ".gpkg", ".geojson", ".json", ".kml", ".kmz", ".gml", ".tab", ".dxf", ".fgb")
+    VEC_EXT = (".shp", ".gpkg", ".geojson", ".json", ".kml", ".kmz", ".gml", ".tab", ".fgb")
     RAS_EXT = (".tif", ".tiff", ".img", ".jp2", ".asc", ".vrt", ".ecw", ".sid", ".nc", ".hgt", ".dem")
 
     @reg.tool("load_folder",
@@ -775,13 +698,17 @@ def register(qtools):
             raise ToolError("No encuentro la carpeta '%s'." % folder)
         t = normalize(str(types or "todas"))
         exts = VEC_EXT + RAS_EXT if t.startswith(("tod", "all")) else VEC_EXT if t.startswith("vec") else RAS_EXT
-        files = []
+        files, special = [], []         # special: planos CAD y geodatabases, cada uno con su lector
         for root, dirs, fns in os.walk(path):
-            dirs[:] = [d for d in dirs if not d.startswith(".")] if recursive else []
+            special += [os.path.join(root, x) for x in sorted(dirs) if x.lower().endswith(".gdb")] + \
+                [os.path.join(root, x) for x in sorted(fns) if x.lower().endswith((".dxf", ".dwg", ".dgn", ".gdb.zip"))]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not d.lower().endswith(".gdb")] if recursive else []
             for fn in sorted(fns):
                 if fn.lower().endswith(exts) and not fn.lower().endswith("_owen.vrt"):
                     files.append(os.path.join(root, fn))
-        if not files:
+        if exts == RAS_EXT:
+            special = []
+        if not files and not special:
             raise ToolError("En '%s' no hay archivos espaciales." % path)
         group = os.path.basename(os.path.normpath(path)) or path
         added, bad = [], []
@@ -804,6 +731,12 @@ def register(qtools):
                     added.append(lyr.name())
                 else:
                     bad.append(os.path.basename(fp))
+        for fp in special[:40]:
+            tool = "open_arcgis" if ".gdb" in os.path.basename(fp).lower() else "open_cad"
+            try:
+                added += qtools.registry.execute(tool, {"path": fp})["layers"]
+            except ToolError:
+                bad.append(os.path.basename(fp))
         msg = "Cargué %d capa(s) de '%s' en el grupo '%s': %s." % (
             len(added), path, group, ", ".join(added[:25]) + ("…" if len(added) > 25 else ""))
         if bad:
@@ -813,7 +746,8 @@ def register(qtools):
     def _targets(layers, geom=None, raster_ok=False):
         if not layers or (isinstance(layers, str) and normalize(layers) in ("todas", "todas las capas", "all",
                                                                            "todos")):
-            out = [l for l in project().mapLayers().values()
+            from .qgis_tools import own_layers      # sin las capas privadas de los mapas de Owen (ubicación, contexto…)
+            out = [l for l in own_layers(project())
                    if (isinstance(l, QgsVectorLayer) and l.isSpatial()) or (raster_ok and isinstance(l, QgsRasterLayer))]
             out = [l for l in out if not l.customProperty("owen/hidden") and l.providerType() not in ("wms", "xyz")
                    and "type=xyz" not in l.source()]

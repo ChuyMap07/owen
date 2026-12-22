@@ -30,6 +30,12 @@ def _flag(name):
         return getattr(QgsFeatureRequest, name)
 
 
+def own_layers(project=None):
+    """Capas del proyecto sin las que Owen guarda aparte para sus mapas (ubicación, contexto, relieve, resaltado): no
+    están en el panel, así que no se mencionan ni se confunden con las de la persona."""
+    return [l for l in (project or QgsProject.instance()).mapLayers().values() if not l.customProperty("owen_ubicacion")]
+
+
 def _is_vector(layer):
     return isinstance(layer, QgsVectorLayer)
 
@@ -77,11 +83,11 @@ class QgisTools:
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,
-                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, practice_tools, lab_tools, general_tools)
+                       topology_tools, hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, general_tools)
         for module in (layout_tools, style_tools, layer_tools, processing_tools, view_tools, analysis_tools,
                        data_tools, raster_tools, geo_tools, geoai_tools, symbol_tools, code_tool, assist_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools, topology_tools,
-                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, practice_tools, lab_tools, general_tools):
+                       hydro_tools, terrain_tools, rs_tools, work_tools, notes_tools, source_tools, smn_tools, climate_tools, sgm_tools, palette_tools, country_tools, review_tools, teach_tools, marco_tools, cem_tools, censo_tools, poblacion_tools, usv_tools, conabio_tools, ssn_tools, normed_layout_tools, animation_tools, practice_tools, lab_tools, cad_tools, general_tools):
             module.register(self)
 
         @self.registry.tool("describe_tools",
@@ -119,7 +125,7 @@ class QgisTools:
             if vector and not _is_vector(active):
                 raise ToolError("La capa activa '%s' no es vectorial." % active.name())
             return active
-        layers = list(self.project.mapLayers().values())
+        layers = own_layers(self.project)
         if vector:
             layers = [l for l in layers if _is_vector(l)]
         if normalize(ref) in self.LAST_REFS or normalize(ref) in ("mde interpolado", "el mde interpolado"):
@@ -163,7 +169,7 @@ class QgisTools:
         if not re.fullmatch(r"[\w ]+", str(name)):
             return layer, None      # es una expresión, no un nombre de campo
         from qgis.core import QgsVectorLayer
-        others = [l for l in QgsProject.instance().mapLayers().values()
+        others = [l for l in own_layers()
                   if isinstance(l, QgsVectorLayer) and l.id() != layer.id()
                   and want in [normalize(n) for n in l.fields().names()]]
         recent = [l for l in others if l.id() in self.result_ids]
@@ -264,7 +270,7 @@ class QgisTools:
         active = self.iface.activeLayer()
         if active:
             lines.append("Capa activa: %s [id=%s]" % (active.name(), active.id()))
-        layers = list(self.project.mapLayers().values())
+        layers = own_layers(self.project)
         if not layers:
             lines.append("El proyecto no tiene capas.")
         root = self.project.layerTreeRoot()
@@ -357,7 +363,7 @@ class QgisTools:
         def list_layers():
             root = self.project.layerTreeRoot()
             out = []
-            for l in self.project.mapLayers().values():
+            for l in own_layers(self.project):
                 node = root.findLayer(l.id())
                 item = {"name": l.name(), "id": l.id(), "type": _layer_type(l),
                         "crs": l.crs().authid(), "visible": bool(node is not None and node.isVisible()),
@@ -408,7 +414,7 @@ class QgisTools:
                    Param("field", "string", "limitar a este campo", required=False)])
         def find_features(text, layer=None, field=None):
             layers = [self.resolve_layer(layer, vector=True)] if layer else [
-                l for l in self.project.mapLayers().values() if _is_vector(l)]
+                l for l in own_layers(self.project) if _is_vector(l)]
             found = {}
             truncated = []
             for lyr in layers:
@@ -522,6 +528,7 @@ class QgisTools:
             sym.setColor(QColor(hexcolor))
             sym.setOpacity(max(0.0, min(1.0, float(opacity))))
             lyr.setRenderer(QgsSingleSymbolRenderer(sym))
+            lyr.setCustomProperty("owen_color", hexcolor)     # color pedido: design_map lo respeta
             self._refresh(lyr)
             self._push_undo("estilo de '%s'" % lyr.name(),
                             lambda: (lyr.setRenderer(previous.clone()), self._refresh(lyr)))
