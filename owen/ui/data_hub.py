@@ -9,16 +9,16 @@ from qgis.gui import QgsProjectionSelectionWidget
 from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+    QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPushButton, QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..core.data_access import field_hint, new_table, table_name
 from ..core.i18n import tr, translate_text
 from ..tools.coords_tools import X_HINTS, Y_HINTS
 from ..tools.registry import ToolError
-from . import data_icons, theme
+from . import data_icons, icons, theme
 
 PAGES = (("postgres", "PostGIS"), ("pgadmin", "pgAdmin"), ("excel", "Excel y CSV"),
          ("gpkg", "GeoPackage"), ("save", "Exportar"), ("join", "Revisar unión"))
@@ -26,29 +26,23 @@ PLAIN = getattr(Qt, "TextFormat", Qt).PlainText
 POLICY = getattr(QSizePolicy, "Policy", QSizePolicy)
 
 
-def data_strip(open_page, colors):
-    strip = QWidget()
-    strip.setObjectName("owenDataStrip")
-    layout = QHBoxLayout(strip)
-    layout.setContentsMargins(8, 5, 8, 5)
-    layout.setSpacing(3)
-    strip.setStyleSheet("""
-        QWidget#owenDataStrip { background: %(bg_base)s; border-bottom: 1px solid %(border_subtle)s; }
-        QWidget#owenDataStrip QPushButton { background: %(bg_surface)s; color: %(text_primary)s;
-            border: 1px solid %(border_subtle)s; border-radius: 7px; font-size: 11px; padding: 5px 1px; }
-        QWidget#owenDataStrip QPushButton:hover, QWidget#owenDataStrip QPushButton:focus {
-            background: %(accent_soft)s; border-color: %(accent)s; color: %(accent_text)s; }
-    """ % colors)
-    for key, label in PAGES[:4]:
-        btn = QPushButton(data_icons.icon(key), {"excel": "Excel", "gpkg": "GPKG"}.get(key, label))
-        btn.setIconSize(QSize(17, 17))
-        btn.setAccessibleName(tr(label))
-        btn.setToolTip(tr(label)+" · "+tr("Datos y conexiones"))
-        btn.setSizePolicy(POLICY.Ignored, POLICY.Fixed)
-        btn.setMinimumWidth(44)
-        btn.clicked.connect(lambda _, k=key: open_page(k))
-        layout.addWidget(btn, 1)
-    return strip
+def connect_button(open_page, colors):
+    """Botón «Conectar» del encabezado: un menú con todas las páginas de Datos y conexiones."""
+    button = QToolButton()
+    button.setObjectName("connectBtn")
+    button.setText(" " + tr("Conectar"))
+    button.setIcon(icons.plug_icon(colors["text_secondary"], 18, colors["text_primary"]))
+    button.setIconSize(QSize(18, 18))
+    button.setToolTip(tr("Datos y conexiones") + " · PostGIS, pgAdmin, Excel, GeoPackage")
+    button.setAccessibleName(tr("Datos y conexiones"))
+    button.setPopupMode(getattr(QToolButton, "ToolButtonPopupMode", QToolButton).InstantPopup)
+    menu = QMenu(button)
+    for key, label in PAGES:
+        if key == "save":
+            menu.addSeparator()
+        menu.addAction(data_icons.icon(key), tr(label)).triggered.connect(lambda _=False, k=key: open_page(k))
+    button.setMenu(menu)
+    return button
 
 
 def _text(value):
@@ -87,7 +81,7 @@ class DataHub(QDialog):
         t = self.colors = theme.tokens(self)
         self.setStyleSheet(theme.dialog_qss(t, self.objectName()) + """
             QDialog#owenDataHub QWidget#workspace { background: %(bg_surface)s;
-                border: 1px solid %(border_subtle)s; border-radius: 12px; }
+                border: 1px solid %(border_subtle)s; border-radius: 8px; }
             QDialog#owenDataHub QTableWidget { background: %(bg_field)s; color: %(text_primary)s;
                 gridline-color: %(border_subtle)s; border: 1px solid %(border_subtle)s; }
             QDialog#owenDataHub QHeaderView::section { color: %(text_secondary)s;
@@ -99,7 +93,8 @@ class DataHub(QDialog):
         self.nav = QListWidget()
         self.nav.setIconSize(QSize(24, 24))
         self.nav.setFixedWidth(178)
-        self.nav.setStyleSheet(theme.nav_qss(t, 46))
+        from .widgets import style_nav
+        style_nav(self.nav, t, 46)
         self.nav.setSpacing(2)
         self.stack = QStackedWidget()
         self.pages = {}

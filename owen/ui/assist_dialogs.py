@@ -7,6 +7,7 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox
 
 from ..core import settings
 from ..core.i18n import tr
+from . import theme
 
 
 def _enum(owner, scoped, name):
@@ -29,6 +30,7 @@ class FocusDialog(QDialog):
         from ..core import focus
         from .chat_view import STEP_LABELS
         self.setWindowTitle(tr("Owen — Enfoque"))
+        theme.dress(self, theme.tokens(self), "OwenFocus")
         self.resize(460, 560)
         lay = QVBoxLayout(self)
         info = QLabel(tr("Elige qué puede hacer Owen en el modo Acciones. Con menos herramientas activas elige mejor y "
@@ -73,6 +75,10 @@ class FocusDialog(QDialog):
         self._update_count()
         bb = QDialogButtonBox(_enum(QDialogButtonBox, "StandardButton", "Ok") |
                               _enum(QDialogButtonBox, "StandardButton", "Cancel"))
+        ok = bb.button(_enum(QDialogButtonBox, "StandardButton", "Ok"))
+        theme.set_class(ok, "primary")
+        ok.setText(tr("Guardar"))
+        bb.button(_enum(QDialogButtonBox, "StandardButton", "Cancel")).setText(tr("Cancelar"))
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
@@ -119,7 +125,11 @@ class VoiceDialog(QDialog):
         super().__init__(parent)
         from ..core import voice
         self.setWindowTitle(tr("Owen — Voz"))
+        theme.dress(self, theme.tokens(self), "OwenVoice")
         lay = QVBoxLayout(self)
+        self.setMinimumWidth(480)
+        lay.setContentsMargins(20, 14, 20, 16)
+        lay.setSpacing(12)
         g1 = QGroupBox(tr("Dictar (micrófono)"))
         f1 = QFormLayout(g1)
         self.allow = QCheckBox(tr("Permitir dictar con el micrófono  (Ctrl+Shift+Espacio)"))
@@ -127,6 +137,7 @@ class VoiceDialog(QDialog):
         self.autosend = QCheckBox(tr("Enviar solo después de una pausa"))
         self.autosend.setChecked(settings.voice_bool("autosubmit", True))
         self.pause = QDoubleSpinBox()
+        self.pause.lineEdit().setTextMargins(8, 0, 0, 0)     # la hoja de estilos no alcanza este margen
         self.pause.setRange(0.6, 5.0)
         self.pause.setSingleStep(0.2)
         self.pause.setSuffix(" s")
@@ -141,6 +152,7 @@ class VoiceDialog(QDialog):
         f1.addRow("Reconocimiento:", self.size)
         self.state = QLabel()
         self.state.setWordWrap(True)
+        self.state.setMinimumHeight(3 * self.state.fontMetrics().lineSpacing())
         self.btn_install = QPushButton(tr("Instalar dictado"))
         self.btn_install.clicked.connect(self._install)
         self.bar = QProgressBar()
@@ -175,6 +187,10 @@ class VoiceDialog(QDialog):
         lay.addWidget(g2)
         bb = QDialogButtonBox(_enum(QDialogButtonBox, "StandardButton", "Ok") |
                               _enum(QDialogButtonBox, "StandardButton", "Cancel"))
+        ok = bb.button(_enum(QDialogButtonBox, "StandardButton", "Ok"))
+        theme.set_class(ok, "primary")
+        ok.setText(tr("Guardar"))
+        bb.button(_enum(QDialogButtonBox, "StandardButton", "Cancel")).setText(tr("Cancelar"))
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
@@ -249,7 +265,11 @@ class VisionDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Owen — Modelo de visión"))
+        theme.dress(self, theme.tokens(self), "OwenVision")
         lay = QVBoxLayout(self)
+        self.setMinimumWidth(480)
+        lay.setContentsMargins(20, 18, 20, 16)
+        lay.setSpacing(12)
         info = QLabel(tr("Con el modelo de visión puedes pegar (Ctrl+V) o arrastrar imágenes al chat: capturas de QGIS, "
                       "mapas, errores, gráficas o fotos, y preguntarle a Owen sobre ellas. Es Qwen2.5-VL 3B "
                       "(Apache 2.0), se descarga una sola vez (~3 GB) y funciona sin Internet. Usa unos 4 GB de RAM "
@@ -264,6 +284,7 @@ class VisionDialog(QDialog):
         lay.addWidget(self.bar)
         row = QHBoxLayout()
         self.btn = QPushButton(tr("Descargar modelo de visión"))
+        theme.set_class(self.btn, "primary")
         self.btn.clicked.connect(self._download)
         self.btn_free = QPushButton(tr("Liberar memoria"))
         self.btn_free.setToolTip(tr("Cierra el modelo de visión hasta la próxima imagen"))
@@ -273,6 +294,7 @@ class VisionDialog(QDialog):
         row.addStretch(1)
         lay.addLayout(row)
         bb = QDialogButtonBox(_enum(QDialogButtonBox, "StandardButton", "Close"))
+        bb.button(_enum(QDialogButtonBox, "StandardButton", "Close")).setText(tr("Cerrar"))
         bb.rejected.connect(self.reject)
         bb.accepted.connect(self.accept)
         lay.addWidget(bb)

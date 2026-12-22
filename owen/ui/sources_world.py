@@ -6,28 +6,27 @@ Usan el mismo armado que las páginas de México (MexicoPages): una tarjeta con 
 «Abrir la carpeta». Llaman a las mismas herramientas que el chat, así que el resultado es idéntico.
 """
 
-import html
-
-from qgis.PyQt.QtWidgets import QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QWidget
+from qgis.PyQt.QtWidgets import QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLineEdit, QWidget
 
 from ..core.i18n import tr
+from . import theme as _theme
 from .sources_mexico import MexicoPages, states_list
 
 PAGES = [
-    {"key": "cenapred", "name": "Peligros de México", "tag": "CENAPRED · ciclones, frío, granizo, sequía",
+    {"key": "cenapred", "nav": "CENAPRED", "name": "Peligros de México", "tag": "Riesgos",
      "logo": "cenapred", "subtitle": "CENAPRED · indicadores municipales de la RMGIR",
      "folder": "RMGIR_Owen",
      "examples": ["peligro por ciclones en Reynosa", "atlas de riesgos del municipio de Colima"]},
-    {"key": "censos", "name": "Censos de otros países", "tag": "Brasil, Chile y Colombia",
+    {"key": "censos", "nav": "Otros censos", "name": "Censos de otros países", "tag": "Brasil, Chile, Colombia",
      "logo": "censos", "subtitle": "IBGE 2022 · INE Chile 2024 · DANE 2018",
      "folder": "", "examples": ["población por municipio del estado 35 de Brasil",
                                 "densidad de población por comuna de Chile"]},
-    {"key": "mundo", "name": "Relieve e imágenes del mundo", "tag": "Copernicus DEM, WorldCover, Sentinel-2",
+    {"key": "mundo", "nav": "Relieve e imágenes", "name": "Relieve e imágenes del mundo", "tag": "Todo el mundo",
      "logo": "mundo", "subtitle": "Copernicus (ESA) · sin cuenta ni clave",
      "folder": "Mundo_Raster",
      "examples": ["descarga el MDE de Copernicus de Colima", "imagen Sentinel-2 de la F14B24 de enero de 2025",
                   "clima de WorldClim en la capa activa"]},
-    {"key": "abiertos", "name": "Mapas abiertos y biodiversidad", "tag": "OpenStreetMap, GBIF, áreas protegidas",
+    {"key": "abiertos", "nav": "Mapas abiertos", "name": "Mapas abiertos y biodiversidad", "tag": "Calles y especies",
      "logo": "abiertos", "subtitle": "OpenStreetMap · GBIF · WDPA (Protected Planet)",
      "folder": ["OSM_Owen", "GBIF_Owen"],
      "examples": ["calles y escuelas de OpenStreetMap en la capa activa", "registros de aves de GBIF en mi área",
@@ -89,7 +88,7 @@ def world_zone(text):
 
 def _row(label, *widgets):
     r = QHBoxLayout()
-    r.addWidget(QLabel("<b>%s</b>" % html.escape(tr(label))))
+    r.addWidget(_theme.field_label(tr(label)))
     for wid in widgets:
         r.addWidget(wid, 1 if isinstance(wid, (QLineEdit, QComboBox)) else 0)
     return r
@@ -176,7 +175,7 @@ class WorldPages(MexicoPages):
         w["cloud"].setPlaceholderText("20")
         w["cloud"].setMaximumWidth(60)
         dates = _row("Periodo", w["start"], w["end"])
-        dates.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Nubes máx. %"))))
+        dates.addWidget(_theme.field_label(tr("Nubes máx. %"), 0))
         dates.addWidget(w["cloud"])
         w["dates"] = _boxed(dates)
         cl.addWidget(w["dates"])
@@ -205,7 +204,7 @@ class WorldPages(MexicoPages):
         w["limit"].setPlaceholderText("900")
         w["limit"].setMaximumWidth(70)
         gb = _row("Taxón", w["taxon"])
-        gb.addWidget(QLabel("<b>%s</b>" % html.escape(tr("Máximo"))))
+        gb.addWidget(_theme.field_label(tr("Máximo"), 0))
         gb.addWidget(w["limit"])
         w["gbif"] = _boxed(gb)
         cl.addWidget(w["gbif"])

@@ -11,7 +11,7 @@ from osgeo import ogr
 from qgis.core import QgsApplication, QgsProject, QgsProviderRegistry, Qgis
 from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 
-from owen.ui.data_hub import DataHub, data_strip
+from owen.ui.data_hub import DataHub, connect_button
 from owen.ui import theme, data_icons
 from owen.core import i18n
 from owen.tools import layer_tools, coords_tools, work_tools, data_tools
@@ -59,8 +59,11 @@ def test(root):
     hub.points()
     layer = next(iter(project.mapLayers().values()))
     assert layer.featureCount() == 2 and next(layer.getFeatures()).geometry().asPoint().x() == -98.27
-    strip = data_strip(hub.open_page, theme.tokens())
-    strip.resize(348, 43)
+    strip = connect_button(hub.open_page, theme.tokens())
+    opened = [a for a in strip.menu().actions() if not a.isSeparator()]
+    assert len(opened) == hub.nav.count()
+    opened[2].trigger()
+    assert hub.stack.currentIndex() == 2
     strip.setAttribute(getattr(Qt, "WidgetAttribute", Qt).WA_DontShowOnScreen)
     strip.show()
     QgsApplication.processEvents()

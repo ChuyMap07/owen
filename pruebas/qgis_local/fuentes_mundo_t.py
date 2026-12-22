@@ -63,8 +63,8 @@ def go():
         d=SourcesDialog(tools, mw); d.resize(1000,760); d.show()
         names=[d.nav.item(i).text().split("\n")[0].strip() for i in range(d.nav.count())]
         from owen.core.i18n import tr
-        check("menú", names, [tr(x) for x in ["INEGI","SMN · CONAGUA","SGM","CONABIO","SSN · UNAM","Peligros de México","Otros países",
-                              "Censos de otros países","Relieve e imágenes del mundo","Mapas abiertos y biodiversidad"]])
+        check("menú", names, [tr(x) for x in ["INEGI","SMN · CONAGUA","SGM","CONABIO","SSN · UNAM","CENAPRED","Otros países",
+                              "Otros censos","Relieve e imágenes","Mapas abiertos"]])
         check("páginas", d.pages.count(), d.nav.count())
         for name in ("download_mx_hazards","download_census_country","download_copernicus_dem","download_worldcover",
                      "download_sentinel2","download_osm","download_biodiversity"):
