@@ -248,11 +248,11 @@ class _FunctionTaskError(Exception):
     pass
 
 
-def free_file(path, wait=6.0):
+def free_file(path, wait=2.0):
     """Suelta un archivo que se va a volver a escribir y devuelve la ruta donde se puede escribir.
 
-    En Windows un archivo abierto no se puede reemplazar. Se quitan sus capas del proyecto y se espera a que QGIS lo suelte:
-    si el mapa todavía lo estaba dibujando, tarda un momento. Si algo más lo tiene abierto (otra ventana de QGIS, otra
+    En Windows un archivo abierto no se puede reemplazar. Se quitan sus capas del proyecto; `release` hace falta porque QGIS
+    conserva abierto un minuto el archivo de una capa que ya se dibujó, aunque se quite (23-dic-2026). Si algo más lo tiene abierto (otra ventana de QGIS, otra
     pestaña de mapas), se usa «nombre_2», «nombre_3»… en vez de fallar. Va en el hilo principal.
     """
     import os
@@ -263,15 +263,10 @@ def free_file(path, wait=6.0):
         return path
     proj = QgsProject.instance()
     key = os.path.normcase(os.path.abspath(path))
-    mine = [lid for lid, lyr in proj.mapLayers().items()
+    mine = [lyr for lyr in proj.mapLayers().values()
             if os.path.normcase(os.path.abspath(lyr.source().split("|")[0])) == key]
     if mine:
-        try:
-            from qgis.utils import iface
-            iface.mapCanvas().stopRendering()
-        except Exception:  # noqa: BLE001 - sin ventana no hay nada que detener
-            pass
-        proj.removeMapLayers(mine)
+        release(mine)
     until = time.time() + (wait if mine else 0.5)
     while _in_use(path) and time.time() < until:
         if _app_running():
@@ -284,6 +279,20 @@ def free_file(path, wait=6.0):
         path = "%s_%d%s" % (base, n, ext)
         n += 1
     return path
+
+
+def release(layers):
+    """Quita capas del proyecto y cierra de verdad sus archivos."""
+    from qgis.core import QgsProject
+    try:
+        from qgis.utils import iface
+        iface.mapCanvas().stopRendering()
+    except Exception:  # noqa: BLE001 - sin ventana no hay nada que detener
+        pass
+    for lyr in layers:
+        if lyr.dataProvider() is not None:
+            lyr.dataProvider().reloadData()          # suelta las conexiones que QGIS guarda para volver a dibujar
+    QgsProject.instance().removeMapLayers([lyr.id() for lyr in layers])
 
 
 def _in_use(path):
