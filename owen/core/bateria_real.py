@@ -80,6 +80,10 @@ CASES = [
     # Estudio de ubicación (2.59.0): usa el Censo del estado si ya está descargado y OpenStreetMap
     ("Sitios", "es", "¿dónde conviene poner una clínica en Colima, Colima?", "site_study", ""),
     ("Sitios", "es", "ahora con más peso a la población", "site_study", ""),
+    # Trazo de carreteras y vías férreas (2.71.0): terreno de Copernicus y cruces de OpenStreetMap
+    ("Trazo", "es", "¿qué pide la norma para una carretera tipo B a 90 km/h?", "route_standards", ""),
+    ("Trazo", "es", "traza una carretera tipo C de Comala, Colima a Cuauhtémoc, Colima a 60 km/h", "design_route", ""),
+    ("Trazo", "es", "ahora como vía férrea de carga", "design_route", ""),
     # Laboratorio de SIG 1 (2.42.0): ejercicios de clase con los sismos que bajó la batería (otros datos)
     ("Laboratorio", "es", "selecciona los {capa:Sismos} con magnitud entre 4.5 y 6", "select_features", ""),
     ("Laboratorio", "es", "resalta en amarillo las filas de {capa:Sismos} cuya magnitud sea mayor a 5",

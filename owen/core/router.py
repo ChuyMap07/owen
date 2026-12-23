@@ -60,7 +60,7 @@ CATEGORIES = {
               "weighted_overlay", "run_ai_model", "evaluate_objects", "review_objects", "finish_object_review", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
               "clip_layer", "raster_statistics"],
     "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
-    "analisis": ["site_study", "open_site_planner", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+    "analisis": ["site_study", "open_site_planner", "design_route", "route_standards", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
                  "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
     "calidad": ["verify_result", "check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
@@ -462,6 +462,13 @@ _CHARTS = r"Cartas geológicas del SGM descargadas"
 _TASKS = [
     (_PICK + r"|\bla \d{1,2} (?:con|y|esta|va) |\b(?:primera|segunda) (?:con|y)\b|cuadricula mundial|de la cuadricula", None,
      ("download_world_data", "compare_data_sources", "connect_data_service")),
+    (r"(?=.*\b(?:carreteras?|autopistas?|caminos?|libramientos?|vias?|tren(?:es)?|ferrocarril\w*|ferrovia\w*|rieles|roads?|highways?|rail\w*|"
+     r"rodovias?|estradas?|routes?|autoroutes?|voies?|chemins?)\b)"
+     r"(?=.*\b(?:tra[zs]\w*|trac\w*|disen\w*|design\w*|proyect\w*|projet\w*|prop[ou]n\w*|comuni[cq]\w*|conect\w*|normas?|especificacion\w*|standards?|"
+     r"radio|curvas?(?! de nivel)|rasante|anteproyecto|alignment|ruta|nuev[oa]s?|new|cumplen?)\b)|"
+     r"\b(?:carretera|autopista|camino|tren|ferrocarril|road|railway)\b.*\b(?:de|entre|desde|from|between|una)\b.+\b(?:a|y|hasta|to|and|con)\b|"
+     r"\bcurvas?\b.*\btipo (?:et|[abcd])\d?\b", None, ("design_route", "route_standards")),
+    (r"^(?:y |ahora|lo mismo|now|repit\w*|prueba)\b|\bevit\w*|\bkm/h|\bvelocidad\b|pendiente", r"Cortes y terraplenes", ("design_route",)),
     (r"cuant\w* (?:gente|personas|habitantes)|how many people|poblacion (?:estimada|que vive)|\bestima\w* la poblacion|"
      r"\b(?:edificios|construcciones|buildings|batiments|predios|calles|streets|ruas|rios y lagos|rivers and lakes|uso del suelo de overture|"
      r"farmacias|pharmacies|hospital\w*|escuelas|schools|restaurantes|hoteles|gasolineras|bancos)\b[^?]* (?:de|en|a|in|of|del|do|da|cerca|alrededor) |"

@@ -228,29 +228,40 @@ def fix_phrases(text):
 # Lo que se copia tal cual: texto entre comillas, rutas con unidad («D:/Campo», «C:\\datos») y direcciones web.
 # Antes «D:/Campo/x» se volvía «de:/Campo/x» (la «d» suelta es la abreviatura de «de») y la ruta ya no existía.
 _VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+|'
-                       r'[\w\-()]+\.(?:dwg|dxf|dgn|gdb|lyrx?|mapx|aprx|[mlp]pkx?|mdb|mxd)\b')
+                       r'[\w\-()]+\.(?:dwg|dxf|dgn|gdb|lyrx?|mapx|aprx|[mlp]pkx?|mdb|mxd)\b|\b(?:[Tt]ipo|[Tt]ype) [A-D]\d?\b')
+# «traza una carretera de Güémez a Llera»: los pueblos chicos no están en el vocabulario y se «corregían» (Llera → lleras).
+_ROUTE = re.compile(r"(?i)\b(?:tra[zsc]\w*|dise[nñ]\w*|prop\w+|plane\w*|plan|design|projet\w*)\b.*\b(?:carretera|autopista|libramiento|camino|v[ií]a|tren|ferrocarril|road|highway|"
+                    r"rail\w*|rodovia|ferrovia|estrada|route|autoroute|voie|chemin)\b|\b(?:pasando|passing|passando|passant)\b|"
+                    r"\b(?:carretera|autopista|libramiento|f[eé]rrea|tren|ferrocarril|road|highway|railway|railroad)\b.*\b(?:de|desde|entre|from|between) (?-i:[A-ZÁÉÍÓÚÑ])\w+.* "
+                    r"(?:a|al|hasta|y|to|and) (?-i:[A-ZÁÉÍÓÚÑ])|"
+                    r"^\W*(?:de|desde) (?-i:[A-ZÁÉÍÓÚÑ])[^|]* (?:a|hasta) (?-i:[A-ZÁÉÍÓÚÑ])")
 
 
-def fix_words(text, names=()):
+def fix_words(text, names=(), route=None):
     """Igual que `clean` pero conserva mayúsculas, acentos y el resto de la frase: sólo cambia las palabras
     mal escritas, abreviadas o coloquiales. Es lo que lee el modelo."""
     text = text or ""
     if _VERBATIM.search(text):
+        route = bool(_ROUTE.search(text)) if route is None else route
         parts, last = [], 0
         for m in _VERBATIM.finditer(text):
-            parts.append(fix_words(text[last:m.start()], names) if text[last:m.start()].strip() else text[last:m.start()])
+            parts.append(fix_words(text[last:m.start()], names, route) if text[last:m.start()].strip() else text[last:m.start()])
             parts.append(m.group(0))
             last = m.end()
         tail = text[last:]
-        parts.append(fix_words(tail, names) if tail.strip() else tail)
+        parts.append(fix_words(tail, names, route) if tail.strip() else tail)
         return "".join(parts)
     text = fix_phrases(text)
+    route = bool(_ROUTE.search(text)) if route is None else route
     protected = set()
     for name in names:
         protected |= set(_WORD.findall(normalize(name)))
     out = []
     for token in re.findall(r"\w+|\W+", text or ""):
         nt = normalize(token)
+        if route and out and token[0].isupper() and token[1:].islower():
+            out.append(token)
+            continue
         if not _WORD.fullmatch(nt or "-") or nt in protected:
             out.append(token)
             continue
@@ -391,6 +402,17 @@ def answered_place(question, reply):
                 r"como|cuant\w*|usa\w*|con|la capa|mi capa)\b", normalize(r)):
         return None
     return re.sub(r"^(?:(?:en|de|del|es|para) )?(?:(?:el )?municipio de |la ciudad de )?", "", r, flags=re.I).strip() or None
+
+
+def answered_route(question, reply):
+    """Si Owen preguntó «¿De dónde a dónde…?» y contestaron «de Victoria a Jaumave» o «Victoria - Jaumave», ese tramo."""
+    if not re.search(r"¿De dónde a dónde|Where does it start|De onde para onde|D'où à où", question or ""):
+        return None
+    r = (reply or "").strip(" .!¡¿?")
+    m = re.match(r"(?i)(?:(?:de|desde|from|entre|between) )?(.{2,80}?)(?: (?:a|al|hasta|hacia|to|até|à|y|and|et|e) | ?(?:-|–|→|->) )(.{2,140})$", r)
+    if not m or re.match(r"(?:no|cancela\w*|olvida\w*|deja\w*|mejor|pinta\w*|abre|carga|descarga\w*|quita\w*|haz\w*|usa\w*|con|la capa|ve)\b", normalize(r)):
+        return None
+    return "de %s a %s" % (m[1].strip(" ,"), m[2].strip(" ,"))
 
 
 def answered_zone(question, reply):

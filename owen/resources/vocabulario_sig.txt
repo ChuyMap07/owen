@@ -125,6 +125,7 @@ cargada
 cargar
 carpeta
 carpetas
+carretera
 carreteras
 carta
 carto
@@ -1281,3 +1282,15 @@ exhaustividad
 aciertos
 ageb
 agebs
+ferrea
+ferreas
+ferrocarril
+ferroviaria
+autopista
+libramiento
+terraceria
+sobreelevacion
+viaducto
+ferrovia
+rodovia
+railway
