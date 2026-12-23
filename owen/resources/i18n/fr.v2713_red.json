@@ -1,0 +1,9 @@
+{
+ "2. En QField abre el menú lateral, toca ⋮ y entra a los complementos. Si no están ahí, ve a Configuración › General y baja hasta «Interfaz de usuario». Toca «Instalar complemento desde URL».": "2. Dans QField, ouvrez le menu latéral, touchez ⋮ et ouvrez les extensions. Si elles n'y sont pas, allez dans Paramètres › Général et descendez jusqu'à « Interface utilisateur ». Touchez « Installer une extension depuis une URL ».",
+ "Deja entrar a tu teléfono": "Laissez entrer votre téléphone",
+ "El Firewall de Windows no deja que el teléfono llegue a Owen. Pulsa el botón y responde «Sí» a Windows: es una sola vez.": "Le pare-feu Windows empêche le téléphone d'atteindre Owen. Cliquez sur le bouton et répondez « Oui » à Windows : une seule fois.",
+ "El permiso es sólo para QGIS y sólo para equipos conectados a la misma red que tú, también en redes públicas. Además, Owen contesta únicamente a los teléfonos que autorices aquí.": "L'autorisation ne vaut que pour QGIS et pour les appareils du même réseau que vous, réseaux publics compris. De plus, Owen ne répond qu'aux téléphones autorisés ici.",
+ "Permitir mi teléfono": "Autoriser mon téléphone",
+ "Windows no dio el permiso. Vuelve a intentarlo o, si es la red de tu casa u oficina, márcala como «Red privada» en la configuración de Windows y permite QGIS en su Firewall.": "Windows n'a pas accordé l'autorisation. Réessayez ou, s'il s'agit du réseau de votre domicile ou bureau, définissez-le comme « Réseau privé » dans les paramètres Windows et autorisez QGIS dans le pare-feu.",
+ "¿No conecta? Las redes de hoteles, escuelas u oficinas suelen impedir que dos equipos se vean; usa la zona Wi-Fi del teléfono.": "Pas de connexion ? Les réseaux d'hôtels, d'écoles ou de bureaux empêchent souvent deux appareils de se voir ; utilisez le partage de connexion du téléphone."
+}

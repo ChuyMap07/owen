@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 from qgis.core import QgsApplication, QgsFeature, QgsGeometry, QgsPrintLayout, QgsProject, QgsRectangle, QgsVectorLayer
 from qgis.gui import QgsMapCanvas
 
-from owen.core import i18n, qfield_link, settings
+from owen.core import i18n, qfield_link, settings, win_network
 from owen.core.schema import Step
 from owen.core.agent import CONFIRM, Decision
 from owen.tools.qgis_tools import QgisTools
@@ -119,7 +119,41 @@ def test(tmp, app):
     dock.chat.add_user("Antes de conectar")
     qfield_link.addresses = lambda: ["192.168.1.20", "100.90.1.2"]
     dialog = dock.qfield()
+    # La primera vez Windows bloquea: antes de escuchar se pide el permiso con un botón, y no se enseña un código que no sirve.
+    def cap(name):
+        if os.environ.get("OWEN_CAP"):
+            for _ in range(5):
+                app.processEvents()
+            assert dialog.qr.isHidden() or dialog.pairing.isHidden() or dialog.qr.height() >= dialog.qr.pixmap().height()/dialog.qr.pixmap().devicePixelRatio()
+            dialog.grab().save(os.path.join(os.environ["OWEN_CAP"], name))
+
+    def answer(value):
+        win_network.allow_phone = lambda _program, ports, _window: value if ports[0] == 47811 else None
+        dialog.fix.click()
+        until = time.time()+5
+        while dialog._answer is None and time.time() < until:
+            app.processEvents()
+        dialog.refresh()
+    win_network.unknown = lambda _p: True
     dialog.open()
+    assert dialog.bridge.server is None and dialog.waits and not dialog.warn.isHidden() and dialog.pairing.isHidden()
+    cap("qfield_permiso_windows.png")
+    answer(False)                                       # dijo que no: se explica y el código queda a la vista
+    assert dialog.bridge.server and dialog.waits and "no dio el permiso" in dialog.warn_text.text() and not dialog.pairing.isHidden()
+    cap("qfield_negado.png")
+    answer(True)
+    assert not dialog.waits and dialog.warn.isHidden() and not dialog.pairing.isHidden()
+    cap("qfield_codigo.png")
+    # Revisión periódica: red bloqueada, con el nombre de cada red; una respuesta de otra red no cuenta.
+    dialog._result = (dialog.host(), (False, {"192.168.1.20": ("Wi-Fi", "public")}))
+    dialog.refresh()
+    assert dialog.waits and dialog.pairing.isHidden() and dialog.network.itemText(0) == "192.168.1.20 · Wi-Fi"
+    dialog._result = ("10.9.9.9", (True, {}))
+    dialog.refresh()
+    assert dialog.waits and dialog.host() == "192.168.1.20"
+    dialog._result = (dialog.host(), (True, {}))
+    dialog.refresh()
+    assert not dialog.waits and dialog.address.text().startswith("http://192.168.1.20:")
     bridge = dialog.bridge
     assert bridge.server and bridge.server.link, dialog.status.text()
     assert not dialog.qr.pixmap().isNull() and dialog.address.text().endswith("/owen.zip")
