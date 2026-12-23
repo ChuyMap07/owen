@@ -64,6 +64,7 @@ def ask_download_dir(parent=None, force=False):
 
 def _in_thread(func):
     """Ejecuta `func()` en otro hilo sin congelar QGIS. Devuelve su resultado o vuelve a lanzar su error."""
+    from .background import close_connections
     box = {}
 
     def work():
@@ -71,6 +72,8 @@ def _in_thread(func):
             box["value"] = func()
         except BaseException as exc:  # noqa: BLE001 - se vuelve a lanzar en el hilo principal
             box["error"] = exc
+        finally:
+            close_connections()
 
     t = threading.Thread(target=work, daemon=True)
     t.start()

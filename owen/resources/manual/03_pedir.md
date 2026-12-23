@@ -1,0 +1,59 @@
+---
+titulo: Cómo pedir las cosas
+icono: send
+grupo: Empezar
+resumen: Escribir peticiones claras, revisar el plan, corregir y deshacer.
+herramientas: list_layers, inspect_layer, find_features, undo_last_change, project_next_steps, suggest_next_tools, describe_tools
+---
+No hay comandos que aprender. Escribe como se lo dirías a una persona, en español, inglés, portugués o francés. Owen contesta en el idioma en que le escribas.
+
+## Una buena petición
+
+Di **qué quieres**, **sobre qué capa** y **los datos que importan**: distancia, campo, color o fecha.
+
+| En vez de | Escribe |
+|---|---|
+| «haz un buffer» | `Haz un buffer de 500 m a las escuelas` |
+| «ponle colores» | `Pinta los municipios por el campo POBTOT en 5 clases` |
+| «descarga la carta» | `Descarga la carta F14B24` |
+
+También puedes juntar varias cosas:
+
+- `Descarga la carta F14B24 y carga las curvas de nivel y los ríos`
+
+Si no dices la capa, Owen usa la que está activa en el panel de capas. Si hay varias posibles, pregunta.
+
+## Revisar antes de aplicar
+
+![Un plan esperando tu aprobación](img/plan.png)
+
+Las consultas se contestan de inmediato. Cuando algo cambia tu proyecto aparece un plan con sus pasos:
+
+- **Aplicar** lo ejecuta.
+- **Cancelar** lo descarta sin tocar nada.
+
+## Si Owen pregunta
+
+Contesta con pocas palabras: «la segunda», «Colima», «5 km». Owen completa la petición anterior.
+
+## Corregir
+
+| Quiero | Escribe |
+|---|---|
+| Quitar lo último que hizo | `Deshaz` |
+| Repetir un paso que falló | `Reintenta` |
+| Detenerlo | Pulsa Esc o el botón de detener |
+| Saber qué sigue | `¿Qué puedo hacer con mi proyecto?` |
+| Saber qué capas hay | `¿Qué capas tengo?` |
+
+> Deshacer retira lo que Owen hizo en el proyecto. Los archivos que se descargaron o exportaron se quedan en su carpeta.
+
+## Por qué a veces contesta al instante y a veces tarda
+
+Las peticiones comunes las resuelven reglas, en segundos. Las demás las piensa el modelo de tu computadora, que puede tardar de unos segundos a un par de minutos según el equipo.
+
+## Cuidado con los resultados
+
+Owen se puede equivocar. Revisa el plan, mira el mapa y comprueba las cifras antes de usarlas en un trabajo importante.
+
+- `Verifica el último resultado`

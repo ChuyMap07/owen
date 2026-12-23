@@ -1,0 +1,93 @@
+---
+titulo: Datos de México
+icono: globe
+grupo: Conseguir datos
+resumen: INEGI, censo, clima, geología, sismos, áreas protegidas y peligros.
+herramientas: download_data, load_downloaded, show_data_index, list_downloads, data_for_area, download_inegi_charts, list_inegi_downloads, load_inegi_layers, show_inegi_index, inegi_charts_for_area, download_smn_stations, show_smn_stations, download_smn_data, smn_stations_for_area, list_smn_downloads, make_climograph, classify_climate, make_climate_maps, download_sgm_charts, show_sgm_index, sgm_charts_for_area, load_sgm_layers, list_sgm_downloads, download_marco_geo, list_marco_downloads, download_cem, list_cem_downloads, download_census, list_census_downloads, make_population_map, download_land_use, list_land_use_downloads, landuse_change, municipal_atlas, download_mx_hazards, download_conabio, list_conabio_downloads, download_ssn_quakes, make_quake_map, quake_summary, list_ssn_downloads, prepare_offline_data
+---
+![La ventana Fuentes de datos](img/fuentes.png)
+
+Hay dos caminos y dan lo mismo: el botón del **globo**, con una página por fuente, o el chat.
+
+La primera descarga pregunta en qué carpeta guardar. Lo descargado se queda ahí y no se vuelve a bajar. Puedes ver qué tienes con `¿Qué cartas tengo descargadas?`.
+
+## Cartas topográficas de INEGI
+
+Escala 1:50 000: curvas de nivel, ríos, caminos, localidades y más.
+
+1. `Muestra el índice de cartas` pone en el mapa la cuadrícula del país con la clave de cada carta. Las que ya tienes salen rellenas.
+2. `Descarga la carta F14B24`
+3. `Carga las curvas de nivel y los ríos de F14B24`
+
+También: `Descarga las cartas que caen en la capa activa` y `Hazme el mapa base de la carta F14B24`.
+
+## Estados, municipios y localidades
+
+- `Descarga los municipios de Tamaulipas`
+
+Es el Marco Geoestadístico de INEGI, la división que usa el censo.
+
+## Censo de Población y Vivienda 2020
+
+- `Población por municipio de Colima`
+- `Mapa de viviendas sin agua por municipio de Jalisco`
+
+Puede ser por municipio, localidad, AGEB o manzana. Los cuatro niveles están en **Fuentes de datos › INEGI › Censo**.
+
+Para todo el país:
+
+- `Mapa de población de México por estado`
+- `Pirámide de población de Jalisco`
+- `Mapa de hablantes de lengua indígena por municipio`
+
+## Uso del suelo y vegetación
+
+- `Descarga el uso del suelo de Tamaulipas`
+
+La primera vez baja la capa nacional, de unos 600 MB. Después cada recorte tarda poco.
+
+## Clima (SMN-CONAGUA)
+
+- `Muestra las estaciones climatológicas de Tamaulipas`
+- `Descarga la estación climatológica 28001`
+- `Haz el climograma de la estación 28001`
+- `Explícame el clima de la estación 28001 paso a paso`
+- `Haz el mapa de climas de la capa activa`
+
+La clasificación es la de Köppen modificada por Enriqueta García. `Haz el climograma de la estación 28001 en Excel` crea una hoja con la gráfica editable.
+
+## Geología (SGM)
+
+- `Muestra el índice de cartas geológicas`
+- `Descarga la carta geológica G14-A61`
+- `Carga las fallas de G14-A61`
+- `Carga los datos estructurales de G14-A61`
+
+El Servicio Geológico Mexicano publica las cartas en PDF. Owen las convierte en capas: contactos con sus unidades, fallas, fracturas y pliegues con su símbolo. Tarda unos minutos por carta.
+
+Los **datos estructurales** (rumbo y echado) salen del PDF del informe de la carta. Si el informe no trae mediciones se usan los símbolos dibujados en el mapa, y el nombre de la capa lo dice. Compara siempre con el PDF original.
+
+## Sismos (SSN)
+
+- `Los sismos de hoy`
+- `Sismos de Guerrero de 2024 de magnitud 4 o más`
+- `Haz el perfil de profundidad de los sismos`
+- `Resume los sismos`
+
+Para el catálogo oficial completo el SSN pide resolver un captcha. Owen abre la página, llena los datos y tú sólo resuelves el captcha: `Descarga el catálogo oficial de sismos de Colima de 2020`.
+
+## Naturaleza (CONABIO)
+
+- `Descarga las áreas naturales protegidas de Tamaulipas`
+- `Descarga las ecorregiones de la carta F14B24`
+
+## Peligros (CENAPRED)
+
+- `Descarga los peligros de CENAPRED de Tamaulipas`
+- `Haz el atlas de riesgos del municipio de Reynosa`
+
+Son indicadores por municipio, útiles para comparar. No dicen qué pasa en una calle o un predio.
+
+## Llevarte un estado sin Internet
+
+- `Prepara un paquete sin conexión de Tamaulipas`

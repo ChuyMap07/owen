@@ -41,6 +41,8 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/animacion_ml.py` | GIF y video en el tiempo (2.55.0): fechas, series, pasos, clases, frases en es/en/pt/fr y los ejemplos de entrenamiento. En QGIS: `qgis_local/animacion_t.py`. | 2.55.0 |
 | `python3 pruebas/atlas_ml.py` | Mapas en serie, dashboards y exportar el atlas, por el camino completo del chat en es/en/pt/fr; frases vecinas y ejemplos de entrenamiento. En QGIS: `qgis_local/atlas_t.py`. | 2.56.0 |
 | `python3 pruebas/norma_ml.py` | Mapa con norma (A2) sin QGIS: escala redonda, zona UTM, bloques de la hoja sin encimarse, créditos y reglas es/en/pt/fr. | 60/60 (2.32.0) |
+| `python3 pruebas/frases_manual_ml.py` | Frases que Owen entendía mal, vistas al escribir el manual |
+| `python3 pruebas/manual_ml.py` | El manual está completo (cada herramienta en un capítulo), al día con la versión y bien armado, y sus peticiones de ejemplo se entienden. `--ver` las muestra. En QGIS: `qgis_local/manual_t.py`. | 834/834 (2.69.0) |
 | `python3 pruebas/practica_ml.py` | Prácticas para alumnos (A4) sin QGIS: temas, claves, pasos de datos, hoja HTML y reglas es/en/pt/fr. | 49/49 (2.33.0) |
 | `python3 pruebas/censo_ml.py` | Censo de INEGI (B3) sin QGIS: variables, niveles, CVEGEO, lectura del ZIP, porcentajes y reglas es/en/pt/fr. | 69/69 (2.34.0) |
 | `python3 pruebas/usv_ml.py` | Uso del suelo y vegetación (2.35.0) sin QGIS: series, cartas 1:250 000, campos USV/GRUPO y reglas es/en/pt/fr. | 61/61 (2.35.0) |
@@ -228,3 +230,5 @@ abre QGIS con ventana (Xvfb) y prueba las pestañas, los layouts incrustados, gu
 - `cambios_ml.py` y `qgis_local/cambios_v16_t.py`: cambios entre fechas de la v16 (escenas falsas con superficies conocidas, zonas dudosas, puntos de revisión y exactitud contra el ejemplo publicado de Olofsson).
 - `procedimientos_ml.py` y `qgis_local/procedimientos_v17_t.py`: procedimientos de la v17 (grabar, repetir con otras capas, archivos ajenos con código o rutas escondidas, frases, ventana).
 - `objetos_ml.py` y `qgis_local/objetos_v18_t.py`: objetos reconocidos de la v18 (polígonos y confianza con un modelo falso, aciertos contra una referencia, revisión uno por uno, frases).
+- `diagrama_ml.py` y `qgis_local/diagrama_t.py`: diagrama de pasos de la 2.70.0 (se dibuja con el chat, cambiar y repetir, sustituir resultados, conectar con el ratón, guardar y abrir procedimientos, imagen y Modelador de QGIS).
+- `trazo_ml.py` y `qgis_local/trazo_t.py`: carreteras y vías férreas de la 2.71.0 (valores contra las tablas del manual, trazos sobre terreno conocido medidos de nuevo, frases en cuatro idiomas; capas, DXF, memoria, sin red y deshacer).

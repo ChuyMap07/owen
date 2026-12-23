@@ -764,7 +764,7 @@ _CUT_VERB = r"(?:recorta|recortame|recortar|corta|cortame|cortar|clip|enmascara|
 def cut_intent(text, n, context):
     """Todos los cortes: por máscara (contorno), por la extensión de otra capa, con la selección, con líneas
     (dividir), diferencia (quitar lo que cae en otra) y extraer por ubicación."""
-    if not context or not re.match(r"^(?:por favor\s+)?%s\b" % _CUT_VERB, n):
+    if not context or not re.match(r"^(?:por favor\s+)?(?:%s\b|(?:\w+\s+)?(?:la\s+)?diferencia entre\b)" % _CUT_VERB, n):
         return None
     every = gk.context_layers(context)
     vec = [l for l in every if l["kind"] in ("point", "line", "polygon")]
@@ -798,6 +798,15 @@ def cut_intent(text, n, context):
                  r"lo de|donde (?:hay|estan|esta))\s+(?P<b>.+?)\s*[.!]*$", n)
     if m:
         a, b = _one(m.group("a"), vec), _one(m.group("b"), vec)
+        if a and b and a is not b:
+            return _plan("Quito de «%s» lo que cae en «%s» (diferencia)." % (a["name"], b["name"]),
+                         [{"tool": "difference_layers", "args": {"layer": a["id"], "overlay": b["id"]}}])
+    # «Diferencia entre municipios y zonas inundables»: a la primera se le quita la segunda
+    m = re.match(r"^(?:por favor\s+)?(?:(?:haz|calcula|saca|obten)\w*\s+)?(?:la\s+)?diferencia\s+entre\s+(?P<a>.+?)\s+y\s+"
+                 r"(?P<b>.+?)\s*[.!]*$", n)
+    if m:
+        polys = [l for l in vec if l["kind"] == "polygon"]
+        a, b = _one(m.group("a"), polys), _one(m.group("b"), polys)
         if a and b and a is not b:
             return _plan("Quito de «%s» lo que cae en «%s» (diferencia)." % (a["name"], b["name"]),
                          [{"tool": "difference_layers", "args": {"layer": a["id"], "overlay": b["id"]}}])

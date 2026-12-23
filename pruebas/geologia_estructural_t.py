@@ -173,5 +173,43 @@ a = {"X": 100.0, "Y": 100.0, "rumbo": 135.0, "echado": 30, "fuente": "carta"}
 b = dict(a, X=120.0, rumbo=317.0, fuente="informe"); c = dict(a, X=900.0)
 check("la misma medición en carta e informe sale una vez", [x["fuente"] for x in D.merge([a, c], [b])] ==
       ["informe", "carta"])
+
+# ---- 2.68.1: ejes sin símbolo, puntas de flecha y el PDF como fuente principal
+def arrow(x, y, dx, dy, shaft=9, split=True):
+    """Flecha de pliegue desde el eje: asta y punta triangular en (x + dx·shaft…)."""
+    bx, by = x + dx * shaft, y + dy * shaft; n = (-dy, dx)
+    u, v, w = (bx + 1.4 * n[0], by + 1.4 * n[1]), (bx - 1.4 * n[0], by - 1.4 * n[1]), (bx + 2.6 * dx, by + 2.6 * dy)
+    head = [(bx, by), u, w, v, (bx, by)] if split else [u, w, v, u]
+    return [path([[(x, y), (bx, by)]], 0.72), path([head], 0.72)]
+
+
+axis = [(80 + i * 8, 200) for i in range(12)]
+for one, two in ((True, True), (True, False), (False, False)):
+    r = found(bundle(axis) + arrow(130, 200, 0, 1, split=one) + arrow(130, 200, 0, -1, split=two))
+    check("anticlinal aunque la punta venga sin partir (%s, %s)" % (one, two), [x[0] for x in r] == ["anticlinal"],
+          [x[:2] for x in r])
+more = [d for k in range(1, 4) for d in bundle([(80 + 120 * k + i * 8, 200) for i in range(12)])]
+r = found(bundle(axis) + arrow(130, 200, 0, 1) + arrow(130, 200, 0, -1) + more)
+check("los tramos que siguen al eje toman su tipo", {x[0] for x in r} == {"anticlinal"}, [(x[0], x[3]) for x in r])
+r = found(bundle(axis) + arrow(130, 200, 0, 1) + arrow(130, 200, 0, -1) + bundle([(260, 210 + 8 * i) for i in range(12)]))
+check("un trazo que no sigue al eje no lo toma", sorted(x[0] for x in r)[0] == "anticlinal" and len(r) == 2 and
+      sorted(x[0] for x in r)[1] != "anticlinal", [x[0] for x in r])
+chart = [{"X": 0.0, "Y": 0.0, "rumbo": 1.0, "echado": 5, "fuente": "carta"}]
+told = [{"X": 9e3, "Y": 0.0, "rumbo": 1.0, "echado": 5, "fuente": "informe"}]
+check("manda el PDF; la carta sólo si el PDF no trae", D.choose(chart, told) == told and D.choose(chart, []) == chart and
+      len(D.choose(chart, told, "ambos")) == 2 and D.choose(chart, told, "carta") == chart)
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    with open(os.path.join(tmp, "T192009GOEX0001_01 (1).pdf"), "wb") as fh:
+        fh.write(b"%PDF-1.4" + b" " * 2000)
+    asked = []
+    files, errs = R.download_reports(row, tmp, reps, opener=lambda u: asked.append(u) or down(u), places=[tmp])
+    check("usa el informe que ya bajaste con el navegador", len(files) == 1 and not errs and not asked and
+          files[0][1].endswith("T192009GOEX0001_01.PDF"), (files, errs, asked))
+    os.remove(files[0][1]); os.remove(os.path.join(tmp, "T192009GOEX0001_01 (1).pdf"))
+    out = R.collect(row, tmp, opener=lambda u: card.encode() if "Informe_b" in u else page_html if "Descarga50" in u
+                    else down(u))
+    check("sin servidor dice qué PDF faltan", out["missing"] == [reps[0]["docs"][0][1]] or
+          out["reports"][0]["docs"], out)
 print("%d / %d" % (ok, ok + fail))
 sys.exit(bool(fail))

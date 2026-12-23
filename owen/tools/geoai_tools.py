@@ -1765,7 +1765,8 @@ def register(qtools):
                                        "image": "pdf", "src": "target_crs", "crs": "target_crs",
                                        "proyeccion": "target_crs", "disolver": "merge", "unir": "merge"})
     def import_map_pdf(pdf, target_crs="ITRF2008", datum=None, merge=True, output_name=None, structures=True,
-                       background=True, folder=None, labels=False, report_rows=None, source=None):
+                       background=True, folder=None, labels=False, report_rows=None, source=None,
+                       measures_from="informe"):
         labels = str(labels).lower() in ("true", "1", "si", "sí", "yes")
         path = str(pdf or "").strip().strip('"').strip("'")
         if not os.path.exists(path) and path.lower().endswith(".pdf") and not os.path.isabs(path):
@@ -1819,7 +1820,8 @@ def register(qtools):
                                          progress=progress, canceled=canceled, ocr=bool(pdfmap.ocr_backend()),
                                          structures=bool(structures),
                                          background=str(background).lower() not in ("false", "0", "no"),
-                                         report_rows=report_rows, source=source)
+                                         report_rows=report_rows, source=source,
+                                         measures_from=measures_from)
             except ValueError as e:
                 raise ToolError(str(e))
 

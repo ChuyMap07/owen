@@ -82,6 +82,16 @@ def merge(chart, report):
     return report + keep
 
 
+def choose(chart, report, prefer="informe"):
+    """Qué mediciones van en la capa. Manda el PDF del informe; los símbolos dibujados en la carta sólo entran si el
+    informe no trae mediciones o si se piden («carta», «ambos»)."""
+    if prefer == "carta":
+        return chart
+    if prefer == "ambos":
+        return merge(chart, report)
+    return report or chart
+
+
 def write(ds, srs, rows):
     """Escribe la capa en un GeoPackage abierto; cada renglón trae X, Y ya en el SRC de salida."""
     from osgeo import ogr

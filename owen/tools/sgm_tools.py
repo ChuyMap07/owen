@@ -248,20 +248,27 @@ def register(qtools):
                      required=False),
                Param("reports", "boolean", "leer también los informes en PDF de la carta para sacar sus rumbos y "
                                          "echados", required=False, default=True),
+               Param("data_from", "string", "de dónde salen los datos estructurales: informe (por omisión: las tablas "
+                     "del PDF; los símbolos de la carta sólo si no hay), carta o ambos", required=False,
+                     default="informe"),
                Param("labels", "boolean", "mostrar las claves de las unidades como etiqueta (vienen apagadas)",
                      required=False, default=False)],
               risk="read",
               aliases={"claves": "codes", "clave": "codes", "cartas": "codes", "carta": "codes", "code": "codes",
                        "charts": "codes", "poligono": "area", "polygon": "area", "layer": "area", "capa": "area",
                        "vectorizar": "vectorize", "importar": "vectorize", "escala": "scale",
-                       "etiquetas": "labels", "informes": "reports"})
-    def download_sgm_charts(codes=None, area=None, vectorize=True, scale=None, labels=False, reports=True):
+                       "etiquetas": "labels", "informes": "reports",
+                       "datos_de": "data_from", "fuente": "data_from"})
+    def download_sgm_charts(codes=None, area=None, vectorize=True, scale=None, labels=False, reports=True,
+                            data_from="informe"):
         from qgis.core import QgsProject
         from ..core import sgm, sgm_datos
         from .source_tools import _in_thread
         from . import background
         vectorize = str(vectorize).lower() not in ("false", "0", "no")
         reports = str(reports).lower() not in ("false", "0", "no")
+        data_from = {"c": "carta", "a": "ambos", "b": "ambos", "t": "ambos"}.get(
+            str(data_from or "informe").strip().lower()[:1], "informe")
         rows, unknown = _rows(codes)
         where = ""
         if area and not rows:
@@ -297,7 +304,7 @@ def register(qtools):
                 if background.cancel_requested():
                     lines.append("- Detenido antes de vectorizarla.")
                     continue
-                told = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": []}
+                told = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": [], "missing": []}
                 if reports:
                     background._notify(40 + 60.0 * k / max(len(results), 1),
                                        "Busco los informes de la carta %s…" % row["clave"])
@@ -312,7 +319,7 @@ def register(qtools):
                 before = set(QgsProject.instance().mapLayers())
                 try:
                     out = imp(pdf=res["pdf"], folder=res["folder"], output_name="Contactos %s" % row["clave"],
-                              labels=labels, report_rows=told["rows"],
+                              labels=labels, report_rows=told["rows"], measures_from=data_from,
                               source={"cita": sgm_datos.chart_cite(row), "liga": sgm.pdf_url(row)})
                 except ToolError as exc:
                     lines.append("- No pude vectorizarla: %s" % exc)
@@ -324,7 +331,7 @@ def register(qtools):
                     if nm.startswith("Estructuras "):
                         lyr.setName("Estructuras %s" % row["clave"])
                     elif nm.startswith("Datos estructurales "):
-                        lyr.setName("Datos estructurales %s" % row["clave"])
+                        lyr.setName(sgm.data_name(row["clave"], (out.get("measures") or {}).get("report")))
                     elif nm.startswith("Carta ") and nm.endswith("(fondo)"):
                         lyr.setName("Carta %s (fondo)" % row["clave"])
                 _group(new, "SGM · %s %s" % (row["clave"], row["nombre"]))
@@ -332,12 +339,14 @@ def register(qtools):
                 outputs = [os.path.basename(p) for p in sorted(os.listdir(res["folder"]))
                            if p.lower().endswith((".gpkg", ".tif"))]
                 if any(n.startswith("Datos estructurales ") for n in _names(new)) or told["reports"]:
-                    biblio = sgm_datos.write_biblio(res["folder"], row, told["reports"], told["counts"])
+                    biblio = sgm_datos.write_biblio(res["folder"], row, told["reports"], told["counts"],
+                                                    chart=(out.get("measures") or {}).get("total", 0) >
+                                                    (out.get("measures") or {}).get("report", 0))
                     outputs.append(os.path.basename(biblio))
                 sgm.write_readme(root, row, res["products"], outputs)
                 lines.append("- Vectorizada: %s" % _short(out.get("message", "")))
                 lines.append("- Capas: %s (etiquetas de los contactos apagadas)" % ", ".join(_names(new)))
-                lines += _data_lines(out, told, reports)
+                lines += _data_lines(out, told, reports, sgm_datos.report_folder(row, root))
             others = res["products"]
             lines.append("- Carpeta: %s (LEEME_Owen.txt con las ligas%s)" % (
                 res["folder"], (" y %d productos más del SGM: geofísica, geoquímica…" % len(others))
@@ -363,14 +372,16 @@ def register(qtools):
         found = (QgsProject.instance().mapLayer(i) for i in ids)
         return [lyr.name() for lyr in found if lyr is not None]
 
-    def _data_lines(out, told, asked):
+    def _data_lines(out, told, asked, folder):
         """Renglones del resumen sobre los rumbos y echados y de dónde salen."""
         info = out.get("measures") or {}
         res = []
         if info.get("total"):
-            res.append("- Datos estructurales: %d rumbos y echados (%d de la carta, %d de sus informes), con su cita en "
-                       "cada punto y en BIBLIOGRAFIA_Owen.txt" % (
+            res.append("- Datos estructurales: %d rumbos y echados (%d de los símbolos de la carta, %d del PDF de sus "
+                       "informes), con su cita en cada punto y en BIBLIOGRAFIA_Owen.txt" % (
                            info["total"], info["total"] - info["report"], info["report"]))
+            if asked and not info["report"]:
+                res.append("- Son provisionales: el PDF de los informes no dio mediciones y usé los símbolos dibujados")
         if info.get("no_dip"):
             res.append("- En %d mediciones no pude leer el número del echado: revísalas con el fondo" % info["no_dip"])
         if told["scanned"]:
@@ -378,6 +389,9 @@ def register(qtools):
         if asked and told["errors"]:
             res.append("- No pude leer los informes de la carta (%s). Pídemela otra vez más tarde para agregar sus "
                        "mediciones" % _short(told["errors"][0], 160))
+            if told["missing"]:
+                res.append("- Si esas ligas te abren en el navegador, guarda los PDF en %s y pídeme otra vez la carta: "
+                           "%s" % (folder, " · ".join(told["missing"][:4])))
         elif asked and not told["reports"]:
             res.append("- El SGM no liga informes a esta carta")
         return res
@@ -500,7 +514,8 @@ def register(qtools):
                 else:
                     layer_name, label = {"contactos": ("unidades", "Contactos %s"),
                                          "estructuras": ("estructuras", "Estructuras %s"),
-                                         "datos": ("datos_estructurales", "Datos estructurales %s")}[part]
+                                         "datos": ("datos_estructurales",
+                                                   sgm.data_name("%s", sgm.has_report_data(out["gpkg"])))}[part]
                     plan.append((label % code, "%s|layername=%s" % (out["gpkg"], layer_name), "vector"))
             for name, src, kind in plan:
                 if already(src, name):

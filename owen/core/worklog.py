@@ -19,7 +19,7 @@ _URL_USER = re.compile(r"(?i)(\w+://)[^/@\s]+:[^/@\s]+@")
 _SKIP = re.compile(r"^(?:list_|describe_|search_|find_(?:data|color)|zoom_|open_(?:layout|algorithm|plugin|attribute)|show_feature|"
                    r"suggest_|undo_|read_open|fill_open|run_app|compare_data|explain_|set_class_mode|remember_|forget_|"
                    r"inspect_|sample_distinct|clear_selection|select_features$|write_report$|check_report$|work_log$|clear_work_log$|"
-                   r"set_map_view|rename_map_view|show_maps$|manage_map$|project_next|geoai_status|verify_result$)")
+                   r"set_map_view|rename_map_view|show_maps$|manage_map$|project_next|geoai_status|verify_result$|route_standards$)")
 
 
 def _clean(value, depth=0):

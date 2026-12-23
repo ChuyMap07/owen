@@ -1317,6 +1317,28 @@ def aggregate_intent(text, n, context):
                  [{"tool": "dissolve_layer", "args": {"layer": lyr["id"], "field": group, "sum_fields": sums}}])
 
 
+_OTHER_STEP = re.compile(r"\b(?:luego|despues|buffer|recort\w*|interse\w*|y (?:pinta|etiqueta|exporta|calcula|guarda)\w*)\b")
+
+
+def dissolve_by_intent(text, n, context):
+    """«Disuelve los municipios por región»: una entidad por cada valor del campo."""
+    m = re.match(r"^(?:por favor\s+)?(?:disuelve\w*|disolver)\s+(?P<a>.+?)\s+(?:por|segun|usando|con)\s+(?:cada\s+)?"
+                 r"(?:(?:el|la|los|las|su|sus)\s+)?(?:valor(?:es)? del?\s+)?(?:(?:campo|columna|atributo)\s+)?(?P<g>.+?)\s*[.!]*$", n)
+    if not m or _OTHER_STEP.search(n):
+        return None
+    layers = [l for l in _layers(context) if l["kind"] in ("polygon", "line")]
+    lyr = _named_layer(m.group("a"), layers)
+    if lyr is None:
+        return None
+    fields = _fields(context, lyr["id"])
+    group = field_in(m.group("g"), fields, lyr["name"])
+    if group is None:
+        return _ask("¿Por cuál campo agrupo «%s»? Campos: %s." % (
+            lyr["name"], ", ".join(f for f, _ in fields[:14]))) if fields else None
+    return _plan("Junto «%s» en una entidad por cada valor de %s." % (lyr["name"], group),
+                 [{"tool": "dissolve_layer", "args": {"layer": lyr["id"], "field": group}}])
+
+
 def territorial_sea_intent(text, n, context):
     """«mar territorial: buffer de 22.2 km de las islas sin las islas» → buffer y luego quitar la capa."""
     sea = re.search(r"\bmar territorial\b|\bzona contigua\b|\bzee\b|\bzona economica exclusiva\b", n)
@@ -1781,7 +1803,7 @@ def layout_table_intent(text, n, context):
 _ORDER = [
     bookmark_intent, project_scales_intent, scale_visibility_intent, native_intent, zoom_place_intent,
     relation_intent, conditional_intent, alias_intent,
-    territorial_sea_intent, crossings_intent, aggregate_intent,
+    territorial_sea_intent, crossings_intent, aggregate_intent, dissolve_by_intent,
     pivot_intent, layout_table_intent, stacked_chart_intent, diagram_intent, graduated_density_intent,
     scaled_layout_intent,
     dms_intent, kernel_intent, reclassify_intent, polygonize_intent, interpolate_table_intent, raster_clip_intent,

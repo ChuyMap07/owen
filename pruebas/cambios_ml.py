@@ -52,6 +52,9 @@ for text, lang in [("what changed in this view between 2019 and 2024?", "en"), (
                    ("compare com satélite as mudanças nesta vista entre 2019 e 2024", "pt")]:
     got = steps(text, lang=lang)
     check(text, isinstance(got, list) and got[0][0] == "satellite_change" and "area" in got[0][1], got)
+LOSS = CTX.replace("Layouts", "- Pérdida de árboles 2001-2024 [id=per1] raster, SRC EPSG:4326, visible, 1 banda\nLayouts")
+got = steps("compara con satélite los cambios de la carta F14B24 entre 2019 y 2024", LOSS)      # visto en su QGIS (2.68.4)
+check("otra capa con el año en el nombre", got == [("satellite_change", {"before": "2019", "after": "2024", "codes": ["F14B24"]})], got)
 check("falta la fecha", steps("detecta cambios con sentinel-2 en esta vista")[0].startswith("ask"))
 check("falta la zona", steps("compara imágenes de satélite de 2019 y 2024")[0].startswith("ask"))
 check("puntos", steps("crea 30 puntos para revisar los cambios", DONE) == [("change_check_points", {"per_class": 30})])

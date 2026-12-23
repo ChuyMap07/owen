@@ -32,7 +32,7 @@ _ALG = re.compile(r"^(?:native|qgis|gdal|3d|grass|grass7|saga|sagang|pdal):[\w.\
 _ALG_NO = re.compile(r"sql|script|download|filedownloader|httprequest|shellexecute|openurl|raiseexception|deletefile|savelog", re.I)
 _ALG_KEYS = re.compile(r"^(?:EXTRA|OPTIONS|CREATION_OPTIONS|GRASS_.*|SCRIPT.*|EXPRESSION_PYTHON)$", re.I)
 _SECRET = re.compile(r"pass|token|secret|api_?key|contrase|credential|authcfg", re.I)
-_LAYER_KEYS = re.compile(r"^(?:layers?|dem|area|before|after|left|right|image|streams|rivers|basin|overlay|points?|lines|break_lines|polygons|mask|raster|"
+_LAYER_KEYS = re.compile(r"^(?:layers?|dem|line|avoid|area|before|after|left|right|image|streams|rivers|basin|overlay|points?|lines|break_lines|polygons|mask|raster|"
                          r"nir|red|geology|vegetation|landuse|population|sites|services|roads|exclude|related|network|outlet|table|child|parent|other|other_layer|near_layer|context_layer|"
                          r"extent_layer|samples|reference|target|source_layer|join|grid|zone|INPUT|OVERLAY|LAYERS?|MASK|POLYGONS|POINTS|INPUT_2|JOIN)$")
 _EXACT = {"area", "zone", "parent", "point", "related", "reference", "before", "after", "table", "other", "grid", "population", "services", "sites", "roads", "exclude"}     # también pueden ser otra cosa
@@ -299,6 +299,9 @@ def check(proc, tools=None, version="", foreign=False):
         clean_steps.append({"tool": tool, "args": s["args"]})
     out = {"formato": FORMAT, "nombre": name.strip(), "descripcion": str(proc.get("descripcion") or "")[:500], "autor": str(proc.get("autor") or "")[:80],
            "creado": str(proc.get("creado") or "")[:20], "owen_minimo": need[:20], "entradas": clean_inputs, "pasos": clean_steps}
+    groups = proc.get("grupos")          # peticiones de las que salió cada paso; sólo para dibujarlo como diagrama
+    if isinstance(groups, list) and len(groups) == len(steps) and all(isinstance(g, str) for g in groups):
+        out["grupos"] = [re.sub(r"[\x00-\x1f<>]", " ", g)[:120] for g in groups]
     out["huella"] = fingerprint(out)
     if foreign:
         out["origen"] = "archivo"
@@ -306,6 +309,13 @@ def check(proc, tools=None, version="", foreign=False):
     elif proc.get("origen") == "archivo":
         out["origen"] = "archivo"
     return out
+
+
+def safe_algorithm(args):
+    """¿Es un geoproceso que se puede repetir desde un archivo ajeno?"""
+    alg, params = str(args.get("algorithm") or ""), args.get("parameters") or {}
+    return bool(_ALG.match(alg) and not _ALG_NO.search(alg) and isinstance(params, dict)
+                and not any(_ALG_KEYS.match(str(k)) and v not in (None, "", []) for k, v in params.items()))
 
 
 def _version(text):

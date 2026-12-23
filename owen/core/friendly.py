@@ -46,6 +46,8 @@ _RAW = [
     (re.compile(r"<urlopen error [^>]*(?:refused|10061|111)[^>]*>"), "el servidor rechazó la conexión"),
     (re.compile(r"<urlopen error [^>]*(?:timed out|10060)[^>]*>|\btimed out\b|The read operation timed out"),
      "el servidor tardó demasiado en responder"),
+    (re.compile(r"<urlopen error [^>]*WRONG_VERSION_NUMBER[^>]*>"),
+     "ese servidor no usa conexión segura; escribe la misma dirección con http:// en vez de https://"),
     (re.compile(r"<urlopen error [^>]*(?:CERTIFICATE|SSL)[^>]*>"),
      "falló la conexión segura (certificado); revisa la fecha y hora de tu computadora"),
     (re.compile(r"HTTP Error (5\d\d)[^)\n]*"), r"el servidor no está disponible ahora (error \1)"),

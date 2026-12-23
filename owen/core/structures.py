@@ -418,7 +418,7 @@ def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True):
     if with_fractures:
         res += [r + ("trazo",) for r in fractures(single, frame, words, [r[:3] for r in res])
                 if not _is_bar(r[2], bars)]
-    return sym.orient(sym.clean(res, bars, words), single, frame, hooks)
+    return sym.orient(sym.clean(res, bars, words, single), single, frame, hooks)
 
 
 def _is_bar(line, bars):

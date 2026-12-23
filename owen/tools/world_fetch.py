@@ -35,6 +35,8 @@ def wait(func, label):
             box["value"] = func()
         except BaseException as exc:  # noqa: BLE001 - se vuelve a lanzar en el hilo principal
             box["error"] = exc
+        finally:
+            background.close_connections()
     from qgis.PyQt.QtCore import QCoreApplication
     thread = threading.Thread(target=work, daemon=True)
     thread.start()

@@ -131,6 +131,13 @@ class OwenPlugin:
         self.settings_action = QAction(tr("Modelo y configuración…"), self.iface.mainWindow())
         self.settings_action.triggered.connect(self.open_settings)
         self.iface.addPluginToMenu(tr("&Owen"), self.settings_action)
+        from .ui import icons
+        self.manual_action = QAction(icons.manual_icon("#10b981", 18), tr("Manual de Owen"), self.iface.mainWindow())
+        self.manual_action.triggered.connect(lambda: self.open_manual())
+        self.iface.addPluginToMenu(tr("&Owen"), self.manual_action)
+        self.diagram_action = QAction(icons.mindmap_icon("#10b981", 18), tr("Diagrama de pasos"), self.iface.mainWindow())
+        self.diagram_action.triggered.connect(lambda: self.open_diagram())
+        self.iface.addPluginToMenu(tr("&Owen"), self.diagram_action)
         self.main = _Surface(self, self.iface.mainWindow(), self.iface.addDockWidget, self.iface.removeDockWidget)
         # También en los diseñadores de layout (los ya abiertos y los que se abran).
         for signal, slot in (("layoutDesignerOpened", self.on_designer_opened),
@@ -376,6 +383,11 @@ class OwenPlugin:
             surface.remove()
 
     def unload(self):
+        try:                       # antes que el chat: el diagrama le pertenece
+            from .ui.diagram import close as close_diagram
+            close_diagram()
+        except Exception:  # noqa: BLE001
+            pass
         try:                       # primero los mapas: devuelve sus capas al proyecto y la ventana a su lugar
             from .core import maps
             maps.stop()
@@ -417,10 +429,13 @@ class OwenPlugin:
             self.iface.unregisterMainWindowAction(self.action)
         except Exception:  # noqa: BLE001
             pass
-        for act in (self.action, getattr(self, "settings_action", None)):
+        for act in (self.action, getattr(self, "settings_action", None), getattr(self, "manual_action", None),
+                    getattr(self, "diagram_action", None)):
             if act:
                 self.iface.removePluginMenu(tr("&Owen"), act)
         self.action = None
+        from .ui.manual_view import close_manual
+        close_manual()
         from .providers.llamacpp import SERVER, VISION_SERVER
         SERVER.stop()
         VISION_SERVER.stop()
@@ -428,10 +443,21 @@ class OwenPlugin:
     def toggle(self, show):
         self.main.toggle(show)
 
+    def open_diagram(self):
+        self.toggle(True)
+        self.main.ensure_dock().toggle_diagram()
+
+    def open_manual(self, chapter=""):
+        from .ui.manual_view import show_manual
+        return show_manual(chapter)
+
     def open_settings(self):
         from .ui.setup_dialog import SetupDialog
         dlg = SetupDialog(self.iface.mainWindow())
         dlg.exec()
+        chapter = dlg.manual_after
+        if chapter is not None:         # «Abrir aparte» en la página del manual
+            self.open_manual(chapter)
         try:
             from .core import maps
             if maps.enabled() != (maps.manager() is not None) and not maps.standalone_active():

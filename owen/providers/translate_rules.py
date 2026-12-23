@@ -9,6 +9,41 @@ from ..core.text import normalize
 
 # --------------------------------------------------------------------------------------------- inglés
 # Orden: frases largas antes que palabras sueltas; los artículos se quitan primero.
+# ordenar las capas: «put the rivers on top», «coloque os rios no topo», «mets les rivières au premier plan»
+_ORDER_EN = [(r"^(?:please )?(?:put|move|bring|send|place|drag) (.+?) (?:(?:all the way |right )?(?:to|on|at) (?:the )?(?:top|front)"
+              r"(?: of (?:all|everything|the list))?)$", r"pon \1 hasta arriba"),
+             (r"^(?:please )?(?:put|move|bring|send|place|drag) (.+?) (?:(?:all the way |right )?(?:to|on|at) (?:the )?(?:bottom|back)"
+              r"(?: of (?:all|everything|the list))?)$", r"pon \1 hasta abajo")]
+_ORDER_PT = [(r"^(?:por favor )?(?:coloque|ponha|mova|leve|envie|bote) (.+?) (?:no topo|para o topo|em cima de tudo|para a frente)$",
+              r"pon \1 hasta arriba"),
+             (r"^(?:por favor )?(?:coloque|ponha|mova|leve|envie|bote) (.+?) (?:no fundo|para o fundo|embaixo de tudo)$",
+              r"pon \1 hasta abajo")]
+_ORDER_FR = [(r"^(?:mets|place|deplace|envoie|mettez) (.+?) (?:tout en haut|au premier plan|au[- ]dessus de tout)$",
+              r"pon \1 hasta arriba"),
+             (r"^(?:mets|place|deplace|envoie|mettez) (.+?) (?:tout en bas|a l'arriere-plan|au[- ]dessous de tout)$",
+              r"pon \1 hasta abajo")]
+_ORDERS = {"en": _ORDER_EN, "pt": _ORDER_PT, "fr": _ORDER_FR}
+
+
+def _order_phrase(text, lang, context):
+    """La orden de mover una capa del proyecto, con el nombre de la capa como está en el proyecto."""
+    n = normalize(text).replace("’", "'").strip(" .!")
+    for rx, rep in _ORDERS[lang]:
+        m = re.match(rx, n)
+        if not m:
+            continue
+        what = re.sub(r"^(?:the|os?|as?|les?|la|l')\s*(?:(?:layer|camada|couche)\s+)?(?=\w{3})", "", m.group(1)).strip()
+        layers = gk.context_layers(context or "")
+        found = next((l for l in layers if normalize(l["name"]) == what), None)
+        if found is None:
+            words = what
+            for r, w in _LEX[lang]:
+                words = r.sub(w, words)
+            found = next((l for l in layers if normalize(l["name"]) == words.strip()), None)
+        return re.sub(r"\\1", lambda _m: "la capa «%s»" % found["name"], rep) if found else None
+    return None
+
+
 _EN = [
     (r"^(?:what notes do you have|what do you remember(?: about me)?|show (?:me )?(?:your|my) notes|"
      r"list (?:your|my) notes)\b", "que notas tienes"),
@@ -742,7 +777,7 @@ def to_spanish(text, lang, context=None):
     m = _REMEMBER.get(lang) and _REMEMBER[lang].match(text.strip())
     if m:
         return "recuerda que " + m.group("note").strip()
-    down = _download_phrase(text, context)
+    down = _order_phrase(text, lang, context) or _download_phrase(text, context)
     if down:
         return down
     keep = []

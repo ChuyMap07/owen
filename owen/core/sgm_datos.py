@@ -11,6 +11,7 @@ import html
 import io
 import os
 import re
+import shutil
 import time
 
 from . import sgm
@@ -59,9 +60,33 @@ def reports(row, opener=None, cancelled=None):
     return out
 
 
-def download_reports(row, root, reps, opener=None, progress=None, cancelled=None):
-    """Baja los PDF a «SGM_Cartas/<CLAVE>/informes». -> ([(informe, ruta)], [errores])"""
-    folder = os.path.join(sgm.chart_folder(root, row["clave"]), FOLDER)
+def _own_copy(name, places):
+    """El mismo PDF bajado a mano con el navegador (también «T05…_01 (1).pdf»)."""
+    stem = os.path.splitext(name)[0].lower()
+    for place in places:
+        try:
+            files = sorted(os.listdir(place))
+        except OSError:
+            continue
+        for f in files:
+            base, ext = os.path.splitext(f.lower())
+            if ext == ".pdf" and re.sub(r"\s*\(\d+\)$", "", base) == stem:
+                return os.path.join(place, f)
+    return None
+
+
+def report_folder(row, root):
+    return os.path.join(sgm.chart_folder(root, row["clave"]), FOLDER)
+
+
+def download_reports(row, root, reps, opener=None, progress=None, cancelled=None, places=None):
+    """Baja los PDF a «SGM_Cartas/<CLAVE>/informes»; si ya los bajaste tú (carpeta de descargas de Owen o del equipo)
+    usa esos. -> ([(informe, ruta)], [errores])"""
+    folder = report_folder(row, root)
+    if places is None:
+        home = os.path.expanduser("~")
+        places = [root, os.path.join(root, sgm.FOLDER), sgm.chart_folder(root, row["clave"]),
+                  os.path.join(home, "Downloads"), os.path.join(home, "Descargas")]
     os.makedirs(folder, exist_ok=True)
     out, errors = [], []
     for rep in reps:
@@ -69,7 +94,13 @@ def download_reports(row, root, reps, opener=None, progress=None, cancelled=None
             path = os.path.join(folder, re.sub(r"[^\w.\-]", "_", name))
             if not (os.path.isfile(path) and os.path.getsize(path) > 1000):
                 try:
-                    data = sgm.fetch(url, opener=opener, progress=progress, cancelled=cancelled)
+                    mine = _own_copy(os.path.basename(path), [folder] + list(places))
+                    if mine:
+                        shutil.copyfile(mine, path)
+                        out.append((rep, path))
+                        continue
+                    data = sgm.fetch(url, opener=opener, progress=progress, cancelled=cancelled,
+                                     tries=1 if errors else 3)       # ya falló uno: no esperar por cada PDF
                     if not data[:1024].lstrip().startswith(b"%PDF"):
                         raise sgm.SgmError("el SGM no devolvió un PDF")
                     with open(path + ".part", "wb") as fh:
@@ -79,6 +110,14 @@ def download_reports(row, root, reps, opener=None, progress=None, cancelled=None
                     errors.append("%s: %s" % (name, exc))
                     continue
             out.append((rep, path))
+    taken = {os.path.basename(p).lower() for _r, p in out}
+    for f in sorted(os.listdir(folder)):         # otros PDF que la persona haya puesto en la carpeta
+        if f.lower().endswith(".pdf") and f.lower() not in taken and not (
+                taken & {re.sub(r"\s*\(\d+\)(?=\.pdf$)", "", f.lower())}):
+            clav = re.sub(r"^[TA]|_\d+.*$", "", f.upper())
+            rep = next((r for r in reps if r["clav"] == clav), None)
+            out.append((rep or {"clav": f, "cita": "PDF de la carpeta «informes»: %s" % f, "url": "", "docs": []},
+                        os.path.join(folder, f)))
     return out, errors
 
 
@@ -363,9 +402,10 @@ def chart_cite(row):
         row["clave"], row["nombre"], sgm.scale_label(row), sgm.pdf_url(row))
 
 
-def biblio_text(row, reps, counts=None, when=None):
+def biblio_text(row, reps, counts=None, when=None, chart=True):
     lines = ["Bibliografía de los datos estructurales — carta %s, %s" % (row["clave"], row["nombre"]), "",
-             "Mediciones con fuente «carta» (símbolos dibujados en el mapa):", "  " + chart_cite(row), "",
+             "Carta%s:" % (" (mediciones con fuente «carta», leídas de los símbolos dibujados)" if chart else ""),
+             "  " + chart_cite(row), "",
              "Mediciones con fuente «informe»:" if reps else "El SGM no liga informes a esta carta.", ""]
     for rep in reps:
         lines += [rep["cita"] or rep["clav"], "  Clave del informe en el SGM: %s" % rep["clav"],
@@ -378,10 +418,10 @@ def biblio_text(row, reps, counts=None, when=None):
     return "\n".join(lines) + "\n"
 
 
-def write_biblio(folder, row, reps, counts=None):
+def write_biblio(folder, row, reps, counts=None, chart=True):
     path = os.path.join(folder, BIBLIO)
     with io.open(path, "w", encoding="utf-8") as fh:
-        fh.write(biblio_text(row, reps, counts))
+        fh.write(biblio_text(row, reps, counts, chart=chart))
     return path
 
 
@@ -397,15 +437,21 @@ def rows_for_layer(rows, rep, doc_name, url, datum=None):
 def collect(row, root, opener=None, progress=None, cancelled=None):
     """Baja los informes de la carta y lee sus tablas. -> {rows, reports, counts, errors, scanned}. Nunca detiene la
     carta: si el SGM no responde, lo dice en «errors»."""
-    out = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": []}
+    out = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": [], "missing": []}
     try:
-        out["reports"] = reports(row, opener=opener, cancelled=cancelled)
+        try:
+            out["reports"] = reports(row, opener=opener, cancelled=cancelled)
+        except sgm.SgmError as exc:              # sin la ficha aún sirven los PDF que ya están en la carpeta
+            out["errors"].append(str(exc))
         files, errs = download_reports(row, root, out["reports"], opener=opener, progress=progress,
                                        cancelled=cancelled)
     except (sgm.SgmError, OSError) as exc:
         out["errors"].append(str(exc))
         return out
     out["errors"] += errs
+    have = {os.path.basename(p) for _r, p in files}
+    out["missing"] = [url for rep in out["reports"] for name, url in rep["docs"]
+                      if re.sub(r"[^\w.\-]", "_", name) not in have]
     for rep, path in files:
         name = os.path.basename(path)
         try:
