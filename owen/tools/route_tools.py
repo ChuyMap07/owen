@@ -42,7 +42,34 @@ def _far(a, b):
     return 111.32 * math.hypot((a[0] - b[0]) * k, a[1] - b[1])
 
 
-def _stop(qtools, text, near=None):
+def _best_place(text, rows, near=None):
+    """El resultado que la persona quiso decir: la población y no el centro de su municipio, y el de México entre homónimos.
+
+    OpenStreetMap pone primero el municipio de Jaumave, cuyo centro queda a 9 km del pueblo, y al Tampico de Illinois.
+    """
+    def pick(found):
+        found = sorted(found, key=lambda r: not re.search(r"m[eé]xico$", r["nombre"].strip(), re.I))
+        close = [r for r in found if near and _far(near, (r["lon"], r["lat"])) <= MAX_KM]
+        return close or found
+
+    def town(found, area):
+        return next((r for r in found if r["tipo"].startswith("place/") and
+                     _far((area["lon"], area["lat"]), (r["lon"], r["lat"])) <= 80), None)
+
+    row = pick(rows)[0]
+    if not row["tipo"].startswith("boundary/"):
+        return row, False
+    found = town(pick(rows), row)
+    if not found and not text.lower().startswith("ciudad "):         # el municipio de Tula, su cabecera Ciudad Tula
+        try:
+            more = _search_place("Ciudad " + text)
+            found = town(pick(more), row) if more else None
+        except ToolError:
+            found = None
+    return (found, False) if found else (row, True)
+
+
+def _stop(qtools, text, near=None, notes=None):
     """(lon, lat, nombre) de coordenadas «lat, lon», una capa de puntos o un lugar."""
     from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsVectorLayer
     from .world_zone import _layer
@@ -66,9 +93,9 @@ def _stop(qtools, text, near=None):
     rows = _search_place(text)
     if not rows:
         raise ToolError("No encontré «%s». Escribe también el estado, o da sus coordenadas." % text)
-    row = rows[0]
-    if near and _far(near, (row["lon"], row["lat"])) > MAX_KM:      # hay muchos «Guadalupe»: el que queda a distancia razonable
-        row = next((r for r in rows if _far(near, (r["lon"], r["lat"])) <= MAX_KM), row)
+    row, area = _best_place(text, rows, near)
+    if area and notes is not None:
+        notes.append(tr("«%s» aparece como municipio o zona, no como población: usé su centro. Si no es ahí, da las coordenadas.") % text)
     return row["lon"], row["lat"], row["nombre"]
 
 
@@ -637,9 +664,9 @@ def register(qtools):
         else:
             if not start or not end:
                 raise ToolError("¿De dónde a dónde? Por ejemplo «de Ciudad Victoria a Jaumave, Tamaulipas».")
-            stops = [_stop(qtools, start)]
+            stops = [_stop(qtools, start, notes=notes)]
             for text in list(via or []) + [end]:
-                stops.append(_stop(qtools, text, stops[-1]))
+                stops.append(_stop(qtools, text, stops[-1], notes))
             ends = [("%.3f, %.3f" % (q[1], q[0]) if _COORD.match(q[2]) else str(t).split(",")[0].strip()) for t, q in ((start, stops[0]), (end, stops[-1]))]
             where = " - ".join(ends)
         total = sum(_far(a, b) for a, b in zip(stops, stops[1:]))

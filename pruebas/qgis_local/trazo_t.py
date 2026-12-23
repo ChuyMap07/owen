@@ -71,6 +71,27 @@ class Web:
                           [{"lat": str(lat), "lon": str(lon), "display_name": q + ", Tamaulipas", "importance": .4, "type": "town"}])
 
 
+def check_places():
+    """Respuestas reales de Nominatim (23-dic-2026): el municipio salía antes que el pueblo, y Tampico era el de Illinois."""
+    def row(lat, lon, kind, name):
+        return {"lat": lat, "lon": lon, "tipo": kind, "nombre": name, "importancia": None}
+    county, town = "boundary/administrative", "place/town"
+    jaumave = [row(23.472, -99.426, county, "Jaumave, Tamaulipas, México"), row(23.405, -99.381, town, "Jaumave, Tamaulipas, 87930, México")]
+    tampico = [row(41.632, -89.785, county, "Tampico, Whiteside County, Illinois, United States"),
+               row(22.270, -97.895, county, "Tampico, Tamaulipas, México"), row(40.049, -84.793, "place/hamlet", "Tampico, Ohio, United States"),
+               row(22.216, -97.858, "place/city", "Tampico, Tamaulipas, 89080, México")]
+    tula = [row(22.948, -99.806, county, "Tula, Tamaulipas, 87900, México")]
+    cabecera = [row(23.0, -99.717, town, "Ciudad Tula, Tula, Tamaulipas, México")]
+    assert T._best_place("Jaumave", jaumave) == (jaumave[1], False)
+    assert T._best_place("Tampico", tampico) == (tampico[3], False)
+    with patch.object(T, "_search_place", lambda t: cabecera if t == "Ciudad Tula" else []):
+        assert T._best_place("Tula", tula) == (cabecera[0], False)
+    with patch.object(T, "_search_place", lambda t: []):
+        assert T._best_place("Tula", tula) == (tula[0], True)
+    laredo = [row(27.5, -99.5, "place/city", "Laredo, Texas, United States")]
+    assert T._best_place("Laredo", laredo) == (laredo[0], False)
+
+
 def memory(kind, rows, name, crs=UTM):
     lyr = QgsVectorLayer("%s?crs=%s" % (kind, crs), name, "memory")
     feats = []
@@ -115,6 +136,7 @@ def test(root):
     tiles = lambda key, *_a, **_k: [str(soil if key == "worldcover" else dem)]     # noqa: E731
     with patch.object(geocode_tools, "_get", web), patch.object(global_rasters, "tiles", tiles), \
             patch.object(global_raster_tools, "_remote", lambda u: u), patch("time.sleep", lambda s: None):
+        check_places()
         # --- carretera completa
         res = run(kind="carretera", start="Villa Uno", end="Villa Dos", type="C", speed=80)
         print(res["message"])

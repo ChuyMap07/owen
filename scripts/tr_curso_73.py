@@ -1,4 +1,4 @@
-"""Traducciones de la 2.71.3: lo que Windows pregunta al conectar QField. Escribe owen/resources/i18n/{en,pt,fr}.v2713_red.json."""
+"""Traducciones de la 2.71.5: lo que Windows pregunta al conectar QField. Escribe owen/resources/i18n/{en,pt,fr}.v2715_red.json."""
 import json
 import os
 
@@ -15,5 +15,5 @@ if __name__ == "__main__":
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owen", "resources", "i18n")
     assert all(len(row) == 4 for row in T), [r for r in T if len(r) != 4]
     for k, lang in enumerate(("en", "pt", "fr"), 1):
-        with open(os.path.join(here, lang + ".v2713_red.json"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(here, lang + ".v2715_red.json"), "w", encoding="utf-8") as fh:
             json.dump({row[0]: row[k] for row in T}, fh, ensure_ascii=False, indent=1, sort_keys=True)

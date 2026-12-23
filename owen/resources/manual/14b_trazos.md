@@ -13,7 +13,9 @@ herramientas: design_route, route_standards
 
 ![Plano y perfil de una carretera trazada por Owen](img/trazo.png)
 
-Con el origen y el destino basta. Owen baja el terreno, busca por dónde conviene pasar y calcula el trazo completo. Una ruta de 60 km tarda alrededor de medio minuto después de bajar el terreno.
+Con el origen y el destino basta. Owen baja el terreno, busca por dónde conviene pasar y calcula el trazo completo. Una ruta de 60 km tarda uno o dos minutos la primera vez, porque también baja el terreno.
+
+Si escribes el nombre de un lugar, Owen usa la población y no el centro de su municipio. Al terminar te dice qué lugares usó: revísalos, porque hay nombres repetidos.
 
 ## Lo que calcula
 

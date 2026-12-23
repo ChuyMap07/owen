@@ -220,6 +220,7 @@
  "todo el trazo": "tout le tracé",
  "una carretera tipo %s": "une route de type %s",
  "una vía férrea": "une voie ferrée",
+ "«%s» aparece como municipio o zona, no como población: usé su centro. Si no es ahí, da las coordenadas.": "« %s » apparaît comme une municipalité ou une zone, pas comme une localité : j'ai utilisé son centre. Si ce n'est pas là, donnez les coordonnées.",
  "«%s» no sirve como MDE: hace falta un ráster guardado en el equipo y con sistema de coordenadas.": "« %s » ne peut pas servir de MNT : il faut un raster enregistré sur l'ordinateur, avec un système de coordonnées.",
  "«%s» no son coordenadas válidas. Escríbelas como latitud, longitud.": "« %s » ne sont pas des coordonnées valides. Écrivez-les en latitude, longitude.",
  "«%s» tiene %d puntos. Usa hasta 12, en el orden en que debe pasar el trazo.": "« %s » a %d points. Utilisez-en 12 au plus, dans l'ordre du tracé.",
