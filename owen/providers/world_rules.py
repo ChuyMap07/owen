@@ -291,7 +291,8 @@ def _download(text, l, context):
     if _OWN.search(l) or _CONCEPT.match(l):
         return None
     from ..core import inegi
-    if inegi.codes_in(text):
+    from .source_rules import _LATEST
+    if inegi.codes_in(text) or _LATEST.search(l):       # «la carta que acabas de descargar» no es un lugar
         return None
     text = text.strip(" .?!¿¡")
     l = low(text)

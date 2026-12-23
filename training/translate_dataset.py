@@ -202,6 +202,7 @@ def translate_conversation(tr, row, code):
         msgs.append(m)
     meta = dict(row.get("meta") or {})
     meta["lang"] = code
+    meta["traducida"] = True
     return {"messages": msgs, "meta": meta}
 
 
@@ -281,8 +282,9 @@ def main():
                 lost += 1
                 continue
             rows.append({"messages": rec["messages"], "meta": rec["meta"]})
+        # Fuera sólo las traducciones de una vuelta anterior: las escritas a mano en otro idioma se quedan.
         base = [l for l in open(path, encoding="utf-8")
-                if l.strip() and (json.loads(l).get("meta") or {}).get("lang") in (None, "es")]
+                if l.strip() and not (json.loads(l).get("meta") or {}).get("traducida")]
         mixed = base + [json.dumps(r, ensure_ascii=False) + "\n" for r in rows]
         random.Random(args.seed).shuffle(mixed)
         with open(path, "w", encoding="utf-8") as fh:
@@ -290,7 +292,7 @@ def main():
         counts = {}
         for r in rows:
             counts[r["meta"]["lang"]] = counts.get(r["meta"]["lang"], 0) + 1
-        print("%s.jsonl: %d en español + %s (descartadas por perder nombres: %d)" % (name, len(base), counts, lost))
+        print("%s.jsonl: %d originales + %s traducidas (descartadas por perder nombres: %d)" % (name, len(base), counts, lost))
 
 
 if __name__ == "__main__":

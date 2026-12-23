@@ -451,6 +451,64 @@ def tab_tools(request, context=None):
     return list(CATEGORIES["mapas"]) if _TAB_WORDS.search(n) or words & set(re.findall(r"\w+", n)) else []
 
 
+# Herramientas que se piden sin nombrar su tema («¿cuánta gente vive en Quito?», «ése no es», «repite Zona de escuelas»): se describen por
+# lo que dice la frase o por lo que hay en el proyecto. Orden: patrón de la frase, patrón del contexto (None = no importa), herramientas.
+_PICK = r"^(?:(?:si|y|ahora|quiero|usa\w*|baja\w*|trae\w*|descarga\w*|compara\w*|abre|carga\w*|agrega\w*|open|load)\s+)*(?:la|el|the)?\s*" \
+        r"(?:(?:opcion|numero|number)\s+)?(?:\d{1,2}|primera|segunda|tercera|cuarta|ultima)\b"
+_PROC = r"Procedimientos guardados"
+_FOUND = r"campos: [^\n]*revision:String"
+_CHANGES = r"\n\s*- [^\n]*(?:Cambios|→)[^\n]*raster"
+_CHARTS = r"Cartas geológicas del SGM descargadas"
+_TASKS = [
+    (_PICK + r"|\bla \d{1,2} (?:con|y|esta|va) |\b(?:primera|segunda) (?:con|y)\b|cuadricula mundial|de la cuadricula", None,
+     ("download_world_data", "compare_data_sources", "connect_data_service")),
+    (r"cuant\w* (?:gente|personas|habitantes)|how many people|poblacion (?:estimada|que vive)|\bestima\w* la poblacion|"
+     r"\b(?:edificios|construcciones|buildings|batiments|predios|calles|streets|ruas|rios y lagos|rivers and lakes|uso del suelo de overture|"
+     r"farmacias|pharmacies|hospital\w*|escuelas|schools|restaurantes|hoteles|gasolineras|bancos)\b[^?]* (?:de|en|a|in|of|del|do|da|cerca|alrededor) |"
+     r"\b(?:limites|municipios|barrios|localidades|provincias|estados) de |divisi\w* en |"
+     r"cobertura|cubierto|cubria|mancha urbana|urbaniz\w*|se extendio|deforest\w*|bosque|arbol\w*|forest\w*|"
+     r"luz nocturna|luces de noche|night lights?|brillo nocturno|ilumin\w*|poblacion en cuadricula|"
+     r"-?\d{1,2}\.\d+,? -?\d{1,3}\.\d+", None, ("download_world_data",)),
+    (r"\bfuentes?\b|que (?:datos|informacion)|datos abiertos|(?:sacar|consigo|consigue|existe|hay publicado)|what data|quais dados|quelles donnees", None,
+     ("find_data_sources", "compare_data_sources")),
+    (r"\b(?:compar\w*|cruza\w*|combina\w*|mezcla\w*|compatib\w*|diferencia)\b", None, ("compare_data_sources",)),
+    (r"\b(?:hdx|portal\w*|datos abiertos|datos\.gob\.mx)\b", None, ("search_open_portal",)),
+    (r"\bbitacora|historial|registro de (?:operaciones|pasos)|que (?:has|hemos|llevamos) hecho|operaciones (?:que hiciste|dieron)|"
+     r"(?:como|con que pasos) (?:se )?(?:hice|hizo|obtuvo|salio)|de donde salio|origen de|how did i|work log", None, ("work_log", "clear_work_log")),
+    (r"\binforme|\breporte|documento tecnico|\breport\b|relatorio|rapport", None, ("write_report", "check_report")),
+    (r"satelit\w*|sentinel|desde el espacio|satellite", None, ("satellite_change",)),
+    (r"\b(?:cambi\w*|volvi\w*|gan\w* y perd\w*|matriz|transicion\w*|compar\w*|dudosas|pasa de)\b", r"\n\s*- [^\n]*\] raster[^\n]*\n\s*- [^\n]*\] raster",
+     ("class_change", "compare_periods")),
+    (r"\b(?:puntos?|sitios?|exactitud|acierta|acierto|comprobar|validar|como salio)\b", _CHANGES, ("change_check_points", "change_accuracy")),
+    (r"procedimientos?|procedures?|procedimentos?|\bpasos\b|\bpeticiones\b|\bpedidos\b|\brecetas?\b|\bflujo\b|lo que (?:hiciste|hicimos|acabas)|"
+     r"\brepetir\b|\bguard(?:a|ar|alo|es)\b|\bgraba\w*|owen\.json", None,
+     ("save_procedure", "list_procedures", "describe_procedure", "run_procedure", "preview_procedure_file", "import_procedure")),
+    (r"\bimport\w*|\bguardalo\b|quedate con el|agregalo", None, ("import_procedure", "preview_procedure_file")),
+    (r"\b(?:correcto|incorrecto|dudoso|siguiente|bien|mal|equivoc\w*|no se|si es|ese|esa|eso|salta\w*|nada que ver|sombra|distingue|"
+     r"revis\w*|calific\w*|objetos?|incorrectos|buenos|limpia|marcaste|encontraste|review|correct|wrong)\b", _FOUND, ("review_objects", "finish_object_review")),
+    (r"\b(?:compar\w*|mide|medir|evalua\w*|precision|aciertos?|atin\w*|detect\w*|encontro|creer|porcentaje|calcula)\b", _FOUND, ("evaluate_objects",)),
+    (r"\b(?:edificios|casas|construcciones|arboles|autos|buildings|trees|cars|edificios|batiments)\b", r"\] raster", ("run_ai_model", "download_ai_model")),
+    (r"rumbos?|echados?|datos estructurales|structural data|strikes?|dados estruturais|donnees structurales|se inclinan|actitudes", _CHARTS,
+     ("load_downloaded", "download_data")),
+    (r"rumbos?|echados?|geologi\w*|estructurales", None, ("download_data",)),
+]
+_TASKS = [(re.compile(a), re.compile(b) if b else None, tools) for a, b, tools in _TASKS]
+
+
+def task_tools(request, context=None):
+    """Herramientas que el modelo necesita ver descritas aunque la frase no traiga palabras de su categoría."""
+    n, ctx, out = normalize(request), "\n" + (context or ""), []
+    for asked, there, tools in _TASKS:
+        if asked.search(n) and (there is None or there.search(ctx)):
+            out += [t for t in tools if t not in out]
+    saved = re.search(_PROC + r"[^\n]*", ctx)
+    if saved:                                   # nombra uno de los suyos: «repite Zona de escuelas con Pozos»
+        names = [normalize(x) for x in re.findall(r"«([^»]+)»", saved.group(0))]
+        if any(x and x in n for x in names):
+            out += [t for t in ("run_procedure", "describe_procedure", "export_procedure", "delete_procedure", "save_procedure") if t not in out]
+    return out
+
+
 def map_tools(request, context=None):
     """Herramientas de mapas que se describen para esta petición (sólo las que vienen al caso)."""
     tabs = tab_tools(request, context)
@@ -547,7 +605,7 @@ def _canonical(names, api=1):
     return sorted(names, key=lambda n: (n == "run_pyqgis",) + pos.get(n, tail))
 
 
-def select_tools(request, available, code_enabled=False, designer=False, wide=False, api=1, maps=()):
+def select_tools(request, available, code_enabled=False, designer=False, wide=False, api=1, maps=(), tasks=()):
     """Devuelve (detalladas, resto) — listas de nombres de herramientas disponibles.
 
     En el diseñador de layouts las herramientas de layout van siempre (y primero): ahí «el mapa», «mueve»,
@@ -572,6 +630,7 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
         chosen += [nm for nm in ("make_time_animation", "list_time_layers") if nm in available and nm not in chosen]
     if site_study.siting(normalize(request)):         # «¿dónde haría falta un centro de salud?»
         chosen += [nm for nm in ("site_study", "open_site_planner") if nm in available and nm not in chosen]
+    chosen += [nm for nm in tasks if nm in available and nm not in chosen]
     # Herramientas nuevas sin categoría: siempre detalladas.
     known = {n for names in CATEGORIES.values() for n in toolset.map_category(names, api)}
     chosen += [n for n in available if n not in known and n not in chosen]
@@ -590,7 +649,8 @@ def tools_text(registry, request, code_enabled=False, context=None, available=No
         return registry.describe_some(names)
     designer = in_designer(context)
     chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide, api=api,
-                                maps=map_tools(request, context) if api >= 2 else ())
+                                maps=map_tools(request, context) if api >= 2 else (),
+                                tasks=task_tools(request, context) if api >= 2 else ())
     if not designer:              # en el diseñador las de layout van primero a propósito
         chosen = _canonical(chosen, api)
     if not rest:

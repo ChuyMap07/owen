@@ -3967,6 +3967,83 @@
   ]
  },
  {
+  "name": "evaluate_objects",
+  "description": "Compara los objetos que reconoció la IA con una capa de referencia (edificios, árboles… dibujados o verificados): aciertos, falsos, omitidos, precisión, exhaustividad y F1, y qué confianza mínima conviene. Crea una capa con cada caso.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "detected",
+    "type": "string",
+    "description": "capa de objetos reconocidos (vacío = la más reciente)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "reference",
+    "type": "string",
+    "description": "capa de referencia: polígonos o puntos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "overlap",
+    "type": "number",
+    "description": "encimado mínimo para contar como acierto (0.5 = 50 %)",
+    "required": false,
+    "default": 0.5,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa con la zona donde la referencia está completa",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "review_objects",
+  "description": "Revisa uno por uno los objetos que reconoció la IA: acerca el mapa al siguiente y guarda tu respuesta. mark = correcto, incorrecto, dudoso o siguiente, para el objeto que se está viendo.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de objetos (vacío = la más reciente)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "mark",
+    "type": "string",
+    "description": "respuesta para el objeto que se ve",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "finish_object_review",
+  "description": "Termina la revisión de objetos: crea una capa sin los incorrectos y calcula la precisión con lo que revisaste, con su margen de error.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de objetos (vacío = la que se está revisando)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "geoai_status",
   "description": "Diagnóstico de IA geoespacial: bibliotecas instaladas (scikit-learn, onnxruntime…), si hay GPU, complementos de IA instalados (GeoAI, Deepness, AI Segmentation, SamGeo), modelos descargados y qué herramienta conviene para cada tarea (clasificar cobertura, agua/inundación, detectar árboles, autos o edificios, segmentar con texto). Úsala para «¿qué puedo hacer con IA?», «¿cómo detecto…?» o antes de una tarea de IA si no sabes si hay dependencias.",
   "risk": "read",
@@ -4271,7 +4348,7 @@
  },
  {
   "name": "run_ai_model",
-  "description": "Aplica un modelo de IA preentrenado ONNX (formato Deepness) a una imagen por teselas: segmentación (edificios, caminos, cobertura → ráster de clases) o detección de objetos (árboles, autos, aviones, barcos → polígonos con clase y confianza). Remuestrea la imagen a la resolución del modelo. area 'vista' procesa solo lo que se ve en pantalla (recomendado en imágenes grandes).",
+  "description": "Aplica un modelo de IA preentrenado ONNX (formato Deepness) a una imagen por teselas: segmentación (edificios y caminos → polígonos; cobertura → ráster de clases) o detección de objetos (árboles, autos, aviones, barcos → polígonos con clase, confianza y revisión). Remuestrea la imagen a la resolución del modelo. area 'vista' procesa solo lo que se ve en pantalla (recomendado en imágenes grandes).",
   "risk": "edit",
   "params": [
    {
@@ -4301,7 +4378,27 @@
    {
     "name": "confidence",
     "type": "number",
-    "description": "confianza mínima 0-1 (detección)",
+    "description": "confianza mínima 0-1",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "output",
+    "type": "string",
+    "description": "poligonos (un polígono por objeto) o raster (mapa de clases)",
+    "required": false,
+    "default": "auto",
+    "enum": [
+     "auto",
+     "poligonos",
+     "raster"
+    ]
+   },
+   {
+    "name": "min_area",
+    "type": "number",
+    "description": "superficie mínima del objeto en m²",
     "required": false,
     "default": null,
     "enum": null
@@ -6168,6 +6265,159 @@
   ]
  },
  {
+  "name": "satellite_change",
+  "description": "Compara dos fechas con imágenes Sentinel-2 que Owen busca y baja solo (sin cuenta): elige la misma época del año y las imágenes con menos nubes en la zona, mapea vegetación perdida o ganada, agua y suelo desnudo o construcción nueva, y marca aparte las ZONAS DUDOSAS (nubes, cambios cerca del límite, manchas pequeñas). Para imágenes que ya están abiertas usa compare_periods.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "primera fecha: 2019, 2019-03 o 2019-03-15",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "segunda fecha, igual",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos (respeta la selección) o «vista»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "una clave INEGI 1:50 000",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "state",
+    "type": "string",
+    "description": "estado de México",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "qué buscar",
+    "required": false,
+    "default": "todo",
+    "enum": [
+     "todo",
+     "vegetacion",
+     "agua",
+     "construccion"
+    ]
+   },
+   {
+    "name": "threshold",
+    "type": "number",
+    "description": "cambio mínimo del índice de vegetación",
+    "required": false,
+    "default": 0.15,
+    "enum": null
+   },
+   {
+    "name": "min_area_ha",
+    "type": "number",
+    "description": "mancha mínima en hectáreas",
+    "required": false,
+    "default": 0.5,
+    "enum": null
+   },
+   {
+    "name": "max_cloud",
+    "type": "number",
+    "description": "nubes máximas de la escena en porcentaje",
+    "required": false,
+    "default": 40,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "class_change",
+  "description": "Compara dos mapas de clases ráster (WorldCover, coberturas, clasificaciones) con matriz de cambios, ganancias y pérdidas por clase y una capa de ZONAS DUDOSAS: bordes entre clases, manchas pequeñas y cambios que casi nunca ocurren o entre clases que se confunden. Para polígonos usa landuse_change.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "before",
+    "type": "string",
+    "description": "mapa de clases anterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "after",
+    "type": "string",
+    "description": "mapa de clases posterior",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "min_area_ha",
+    "type": "number",
+    "description": "mancha mínima en hectáreas",
+    "required": false,
+    "default": 0.5,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "change_check_points",
+  "description": "Crea puntos al azar, repartidos por clase, para revisar a la vista un mapa de cambios o de clases: en cada punto se elige qué hay de verdad (campo «real»). Después change_accuracy calcula la exactitud.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "mapa de cambios (vacío = el último)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "per_class",
+    "type": "integer",
+    "description": "puntos por clase, mínimo",
+    "required": false,
+    "default": 20,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "change_accuracy",
+  "description": "Calcula qué tan exacto es un mapa de cambios o de clases con los puntos ya revisados: exactitud global, por clase y superficie corregida, con su margen de error al 95 %.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos revisados (vacío = la última)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "travel_time_area",
   "description": "Corredores por intervalos desde un punto en una red vial conectada.",
   "risk": "edit",
@@ -7690,7 +7940,7 @@
  },
  {
   "name": "download_sgm_charts",
-  "description": "Descarga del Servicio Geológico Mexicano (SGM) la carta geológico-minera en PDF por su clave (1:50 000 como G14-A61 o 1:250 000 como G14-8), o las que caen en un polígono, a «SGM_Cartas/<CLAVE>» en la carpeta de descargas con un LEEME (ligas a la página de la carta y a sus otros productos: geofísica, geoquímica, informe). Por omisión también la vectoriza como import_map_pdf: contactos (polígonos de las unidades con clave, descripción y edad), estructuras (fallas, fracturas, pliegues) y la carta georreferenciada de fondo, en ITRF2008, en un grupo «SGM · <CLAVE>».",
+  "description": "Descarga del Servicio Geológico Mexicano (SGM) la carta geológico-minera en PDF por su clave (1:50 000 como G14-A61 o 1:250 000 como G14-8), o las que caen en un polígono, a «SGM_Cartas/<CLAVE>» en la carpeta de descargas con un LEEME (ligas a la página de la carta y a sus otros productos: geofísica, geoquímica, informe). Por omisión también la vectoriza como import_map_pdf: contactos (polígonos de las unidades con clave, descripción y edad), estructuras (fallas, fracturas, pliegues), datos estructurales (rumbos y echados de la carta y de sus informes, con su bibliografía) y la carta georreferenciada de fondo, en ITRF2008, en un grupo «SGM · <CLAVE>».",
   "risk": "read",
   "params": [
    {
@@ -7723,6 +7973,14 @@
     "description": "escala de las cartas por área: 50000 (por omisión) o 250000",
     "required": false,
     "default": null,
+    "enum": null
+   },
+   {
+    "name": "reports",
+    "type": "boolean",
+    "description": "leer también los informes en PDF de la carta para sacar sus rumbos y echados",
+    "required": false,
+    "default": true,
     "enum": null
    },
    {
@@ -7783,15 +8041,15 @@
  },
  {
   "name": "load_sgm_layers",
-  "description": "Carga al mapa capas de cartas geológicas del SGM YA descargadas y vectorizadas, sin volver a vectorizar: contactos (unidades), estructuras (fallas, pliegues) y/o la carta de fondo georreferenciada. Entran sueltas arriba de la lista. Sin claves: la carta más reciente.",
+  "description": "Carga al mapa capas de cartas geológicas del SGM YA descargadas y vectorizadas, sin volver a vectorizar: contactos (unidades), estructuras (fallas, pliegues), datos estructurales (rumbos y echados) y/o la carta de fondo georreferenciada. Entran sueltas arriba de la lista. Sin claves: la carta más reciente.",
   "risk": "edit",
   "params": [
    {
     "name": "what",
     "type": "string",
-    "description": "qué capas: contactos, estructuras, fondo o todo (varias separadas por comas)",
+    "description": "qué capas: contactos, estructuras, datos estructurales, fondo o todo (varias separadas por comas)",
     "required": false,
-    "default": "contactos, estructuras, fondo",
+    "default": "contactos, estructuras, datos estructurales, fondo",
     "enum": null
    },
    {
@@ -8800,6 +9058,205 @@
     "name": "load",
     "type": "boolean",
     "description": "abrir en el mapa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "connect_data_service",
+  "description": "Conecta un servicio de mapas o un archivo por su dirección (WMS, WMTS, WFS, OGC API, ArcGIS REST, STAC, CKAN, teselas XYZ, GeoJSON, GPKG, TIF…). Sin layer enumera sus capas; con layer abre esa. En CKAN layer es el texto a buscar; en STAC, la colección (con zone y fechas).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "url",
+    "type": "string",
+    "description": "dirección http(s) del servicio; vacía = el último revisado",
+    "required": false,
+    "default": "",
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "número de la lista, nombre o parte del título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zone",
+    "type": "string",
+    "description": "zona (sólo STAC)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "desde AAAA-MM-DD (sólo STAC)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "hasta AAAA-MM-DD (sólo STAC)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "search_open_portal",
+  "description": "Busca datos geográficos en un portal de datos abiertos CKAN: hdx (ONU), mexico, chile, argentina, peru o la dirección de otro. Enumera los archivos; después se abre uno por su número.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "text",
+    "type": "string",
+    "description": "qué buscar",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "portal",
+    "type": "string",
+    "description": "hdx, mexico, chile, argentina, peru o una dirección",
+    "required": false,
+    "default": "hdx",
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "find_data_sources",
+  "description": "Busca qué fuentes de datos geográficos existen de un tema en una zona del mundo y las compara: qué miden, año, detalle, licencia y si piden cuenta. No descarga.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "topic",
+    "type": "string",
+    "description": "tema: poblacion, bosque, cobertura, agua, relieve, clima, calles, edificios, lugares, limites, imagenes, luz, geologia, suelos, sismos, riesgos, incendios, biodiversidad",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zone",
+    "type": "string",
+    "description": "vista del mapa, capa, carta, estado, país, ciudad o municipio, «oeste,sur,este,norte» o «lat, lon, 5 km»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "year",
+    "type": "integer",
+    "description": "año que se necesita",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "compare_data_sources",
+  "description": "Compara de 2 a 4 fuentes del catálogo y avisa qué cuidar antes de cruzarlas (fechas, detalle, método y licencia).",
+  "risk": "read",
+  "params": [
+   {
+    "name": "sources",
+    "type": "array",
+    "description": "números de la última búsqueda o nombres, p. ej. [1, 3] o [\"censo\", \"worldpop\"]",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "download_world_data",
+  "description": "Baja datos abiertos de cualquier parte del mundo, sin cuenta y sólo de la zona. source: edificios, lugares (category: farmacias, hospitales, escuelas…), calles, agua (ríos y lagos), uso_suelo, limites (level: pais, estados, municipios, localidades, colonias), cobertura (10 m, por año desde 2017; con year y year2 mide el cambio), bosque (pérdida de arbolado desde 2001), agua_superficial (qué tan seguido hubo agua), luz_nocturna (year, month), poblacion_malla (personas estimadas dentro de la zona).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "qué bajar",
+    "required": true,
+    "default": null,
+    "enum": [
+     "edificios",
+     "lugares",
+     "calles",
+     "agua",
+     "uso_suelo",
+     "limites",
+     "cobertura",
+     "bosque",
+     "agua_superficial",
+     "luz_nocturna",
+     "poblacion_malla"
+    ]
+   },
+   {
+    "name": "zone",
+    "type": "string",
+    "description": "vista del mapa, capa, carta, estado, país, ciudad o municipio, «oeste,sur,este,norte» o «lat, lon, 5 km»",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "year",
+    "type": "integer",
+    "description": "año (cobertura, bosque, luz_nocturna)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "year2",
+    "type": "integer",
+    "description": "segundo año para medir el cambio",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "month",
+    "type": "integer",
+    "description": "mes de luz_nocturna, 1 a 12",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "category",
+    "type": "string",
+    "description": "tipo de lugar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "description": "nivel de los límites",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "load",
+    "type": "boolean",
+    "description": "añadir al mapa",
     "required": false,
     "default": true,
     "enum": null
@@ -11189,6 +11646,133 @@
   ]
  },
  {
+  "name": "write_report",
+  "description": "Informe técnico del proyecto en Word (editable) y PDF: objetivo, datos y fuentes, metodología (las operaciones que hizo Owen), mapa, resultados con superficies, longitudes y conteos por clase, límites, conclusiones y referencias. Cada cifra lleva una clave que dice de qué capa salió, cómo y cuándo. Lo que falta queda marcado como pendiente; no lo inventes. update=true rehace el último informe con los datos de ahora.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas que se miden (vacío = las visibles)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "author",
+    "type": "string",
+    "description": "quién lo elabora",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "objective",
+    "type": "string",
+    "description": "objetivo, con las palabras del usuario",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "conclusions",
+    "type": "string",
+    "description": "conclusiones que dictó el usuario",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "notes",
+    "type": "string",
+    "description": "observaciones que dictó el usuario",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layouts",
+    "type": "array",
+    "description": "layouts que van como figuras (vacío = los del proyecto)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo para desglosar por clase",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "format",
+    "type": "string",
+    "description": "archivo",
+    "required": false,
+    "default": "ambos",
+    "enum": [
+     "ambos",
+     "word",
+     "pdf"
+    ]
+   },
+   {
+    "name": "update",
+    "type": "boolean",
+    "description": "rehacer el último informe",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "check_report",
+  "description": "Revisa un informe de Owen: vuelve a medir sus capas y dice qué cifras ya no coinciden con los datos de ahora. Sin ruta revisa el más reciente.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "carpeta o archivo del informe",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "work_log",
+  "description": "Bitácora del proyecto: qué operaciones ha hecho Owen, cuándo y qué capas salieron. Con layer dice cómo se obtuvo esa capa.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa cuyo origen se quiere saber",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "clear_work_log",
+  "description": "Borra la bitácora de este proyecto (no toca capas ni archivos).",
+  "risk": "edit",
+  "params": []
+ },
+ {
   "name": "download_data",
   "description": "Descarga datos oficiales a la carpeta de descargas. source: inegi (cartas topográficas 1:50 000, codes=claves como F14B24 o area=capa), sgm (cartas geológico-mineras, codes como G14-C67; las vectoriza; options: vectorize, labels), smn (datos de estaciones del SMN: codes=claves de estación, themes=diarios|mensuales|extremos|normales…; o area), smn_estaciones (catálogo de estaciones), marco (Marco Geoestadístico: codes=estados, themes=estados|municipios|localidades|ageb|manzanas…), censo (Censo de Población y Vivienda unido al Marco: codes=estados, themes=variables como población, indígena, viviendas sin agua; options.level=municipios|localidades|ageb|manzanas), copernicus_dem, worldcover o sentinel2 (area, codes u options.country, para Sentinel-2 options.start, end y max_cloud), osm (calles, edificios, escuelas, hospitales o ríos por area y themes), cem (Continuo de Elevaciones: codes=cartas, area o options.state), uso_suelo (uso del suelo y vegetación 1:250 000: codes=cartas 1:50 000 o 1:250 000, area o options.state), conabio (áreas naturales protegidas, regiones prioritarias, ecorregiones, AICAS, Ramsar: themes=temas, codes=cartas, area o options.state; «México» = todo el país), ssn (sismos del Servicio Sismológico Nacional: themes=recientes|fuertes|catalogo, codes=estados o area; options: start, end, days, min_mag, max_mag, min_depth, max_depth, provider auto|emsc|usgs|csn, country para otro país en UTC, file), país de la lista (hojas topográficas por clave, themes opcional).",
   "risk": "read",
@@ -11274,7 +11858,7 @@
  },
  {
   "name": "load_downloaded",
-  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, fondo o todo), país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
+  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, datos estructurales, fondo o todo), país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
   "risk": "edit",
   "params": [
    {
@@ -11740,6 +12324,181 @@
     "type": "object",
     "description": "otros valores de la receta, p. ej. {\"interval\": 10}",
     "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "save_procedure",
+  "description": "Guarda los pasos que Owen acaba de hacer como un procedimiento con nombre, para repetirlo con otras capas, claves o valores.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "description",
+    "type": "string",
+    "description": "para qué sirve",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "turns",
+    "type": "integer",
+    "description": "cuántas peticiones anteriores incluir",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "replace",
+    "type": "boolean",
+    "description": "reemplazar el que tenga ese nombre",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "list_procedures",
+  "description": "Procedimientos guardados por el usuario: nombre y qué necesita cada uno.",
+  "risk": "read",
+  "params": []
+ },
+ {
+  "name": "describe_procedure",
+  "description": "Qué hace un procedimiento guardado, qué necesita y qué toca.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "run_procedure",
+  "description": "Repite un procedimiento guardado con otros datos. layers = capas en el orden en que las pide (con una sola entrada de capa y varias capas se repite con cada una); codes = claves; values = otros valores, p. ej. {\"distance\": 300}.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layers",
+    "type": "array",
+    "description": "capas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "claves",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "values",
+    "type": "object",
+    "description": "otros valores",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_procedure",
+  "description": "Exporta un procedimiento a un archivo para compartirlo (sin rutas de este equipo).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "carpeta (vacío = la de descargas)",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "preview_procedure_file",
+  "description": "Revisa un archivo de procedimiento ajeno sin guardarlo: qué hace, qué necesita y qué toca.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "archivo .owen.json",
+    "required": true,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "import_procedure",
+  "description": "Guarda un procedimiento de un archivo que ya se revisó con preview_procedure_file.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "archivo .owen.json",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "replace",
+    "type": "boolean",
+    "description": "reemplazar el que tenga ese nombre",
+    "required": false,
+    "default": false,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "delete_procedure",
+  "description": "Borra un procedimiento guardado (no toca capas ni resultados).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "nombre",
+    "required": true,
     "default": null,
     "enum": null
    }
