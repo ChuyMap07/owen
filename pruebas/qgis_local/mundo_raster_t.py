@@ -35,7 +35,7 @@ def test(folder):
     ds.GetRasterBand(1).WriteArray(arr)
     ds = None
     with patch.object(tools, "_remote", return_value=path), patch.object(
-            tools.data, "scene", return_value=(1, "S2A_20250105", ["a","b","c","d"])), patch.object(
+            tools.data, "scene", return_value=(1, "S2A_20250105", [["a","b","c","d"]])), patch.object(
                 source_tools, "_in_thread", side_effect=lambda fn: fn()), patch.object(
                     source_tools, "ask_download_dir", return_value=folder):
         for key in tools.data.SOURCES:
