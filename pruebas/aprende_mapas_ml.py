@@ -76,17 +76,20 @@ for split in range(3):
         for case in F.examples(split, i, random.Random(100 * split + i)):
             for s in case.steps:
                 registry.get(s["tool"]).validate(s["args"])
-            chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context))
+            chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context),
+                                            tasks=R.task_tools(case.request, case.context))
             lost = {s["tool"] for s in toolset.steps_to_general(case.steps)} - set(chosen)
             check("descrita: " + case.request, not lost, lost)
 import preparar_mapas as M
-for mod in M.families():            # atlas, animaciones, CAD y las que vengan después
+for mod, _rounds in M.families():            # atlas, animaciones, CAD y las que vengan después
     for split in range(3):
         for case in [c for i in range(3) for c in M.cases(mod.examples(split, i, random.Random(100 * split + i)))] + M.cases(mod.reserved()):
-            chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context))
+            chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context),
+                                            tasks=R.task_tools(case.request, case.context))
             check("descrita: " + case.request, not {s["tool"] for s in toolset.steps_to_general(case.steps)} - set(chosen))
 for case in F.reserved():
-    chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context))
+    chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context),
+                                            tasks=R.task_tools(case.request, case.context))
     check("examen: " + case.request, not {s["tool"] for s in toolset.steps_to_general(case.steps)} - set(chosen))
 # y no se mete donde no va
 for text in ("calcula la pendiente del MDE", "agrega un mapa base de satélite", "haz un mapa de calor de escuelas", "haz un mapa de pendientes",
