@@ -40,5 +40,15 @@ last = tools.registry.execute("carga_de_prueba", {})["id"]
 assert tools.resolve_layer("Censo 2020 por municipio, Colima").id() == last
 layer()
 assert tools.resolve_layer("Censo 2020 por municipio, Colima").id() == last
-print("OK 3 BAD 0", flush=True)
+# La pregunta por la transformación se calla sólo mientras trabaja la herramienta.
+from qgis.core import QgsSettings
+KEY, seen = "app/projections/promptWhenMultipleTransformsExist", []
+QgsSettings().setValue(KEY, True)
+tools.registry.tool("mira_el_ajuste", "Lee.", [])(lambda: seen.append(QgsSettings().value(KEY, type=bool)) or 1 / 0)
+try:
+    tools.registry.execute("mira_el_ajuste", {})
+except Exception:  # noqa: BLE001 - falla a propósito: el ajuste vuelve igual
+    pass
+assert seen == [False] and QgsSettings().value(KEY, type=bool) is True, seen
+print("OK 5 BAD 0", flush=True)
 os._exit(0)

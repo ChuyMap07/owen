@@ -85,6 +85,8 @@ class QgisTools:
         from ..core.worklog import Worklog
         self.worklog = Worklog(settings.data_dir)
         self.registry.on_done = self._log_operation
+        self.registry.quiet = self._quiet
+        self._prompts = []
         self._register()
         from . import site_study_tools, site_tools
         site_tools.register(self)
@@ -112,6 +114,19 @@ class QgisTools:
             return out
 
     # ---------------------------------------------------------------- helpers
+    def _quiet(self, on):
+        """«Seleccionar transformación» detenía a Owen a media tarea: mientras trabaja, QGIS usa la mejor sin preguntar.
+        El ajuste de la persona se le devuelve al terminar."""
+        from qgis.core import QgsSettings
+        s = QgsSettings()
+        if on:
+            keys = [p + "projections/promptWhenMultipleTransformsExist" for p in ("app/", "/", "qgis/")]
+            self._prompts = [k for k in keys if str(s.value(k, "")).lower() == "true"]
+        for k in self._prompts:
+            s.setValue(k, not on)
+        if not on:
+            self._prompts = []
+
     def _note_loaded(self, layers):
         if self.registry._depth:         # las que agrega el usuario a mano no cuentan
             self.loaded_order.extend(lyr.id() for lyr in layers)
