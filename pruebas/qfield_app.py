@@ -10,7 +10,7 @@ from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
-os.environ["QT_QUICK_CONTROLS_STYLE"] = "Basic"
+os.environ["QT_QUICK_CONTROLS_STYLE"] = "Material"        # el estilo de QField
 from PySide6.QtCore import QObject, QPointF, Qt, QUrl  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
@@ -24,6 +24,8 @@ ApplicationWindow {
     id: win
     visible: true; width: 390; height: 780; color: "#dfe8e4"
     property string toast: ""
+    property real sceneTopMargin: 30
+    property real sceneBottomMargin: 24
     function displayToast(t) { toast = t }
     property QtObject iface: QtObject {
         property var button
@@ -88,12 +90,65 @@ def run(url):
         p = item.mapToScene(QPointF(item.width()/2, item.height()/2)).toPoint()
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, p)
 
+    def box(name):
+        item = find(name)
+        p = item.mapToScene(QPointF(0, 0))
+        return p.y(), p.y()+item.height()
+
+    def typing():
+        """Teclado de teléfono: el cuadro sube antes de pedirlo, queda pegado a él y nada se sale por arriba."""
+        plugin.setProperty("touch", True)
+        plugin.setProperty("keysShown", False)
+        plugin.setProperty("keysHeight", 0)
+        edit = find("owenInput")
+        edit.setProperty("focus", False)
+        low = box("owenBox")
+        assert low[1] > 700, low
+        tap("owenBox")
+        assert not edit.hasActiveFocus()                # primero se mueve
+        until(edit.hasActiveFocus)
+        assert box("owenBox")[1] <= 780/2, box("owenBox")       # y con el foco ya está fuera de donde va el teclado
+        plugin.setProperty("keysShown", True)
+        QTest.qWait(40)
+        assert box("owenBox")[1] <= 780/2               # el teclado aún no dice su alto
+        plugin.setProperty("keysHeight", 300)
+        until(lambda: 0 <= 780-300-box("owenBox")[1] <= 12)     # sin hueco
+        assert box("owenHead")[0] == 0 and box("owenTabs")[0] == 86     # encabezado en su lugar, con la barra de estado libre
+        for text in ("", "Agrega", "una línea\n"*12):
+            edit.setProperty("text", text)
+            QTest.qWait(60)
+            top, bottom = box("owenBox")
+            assert bool(find("owenHint")) == (not text)
+            assert 0 <= 780-300-bottom <= 12 and 44 <= bottom-top <= 120, (top, bottom)
+            if text.count("\n") < 2:
+                line = edit.property("cursorRectangle")
+                middle = edit.mapToScene(line.center()).y()
+                assert abs(middle-(top+bottom)/2) < 2, (middle, top, bottom)
+            shot("teclado_%d" % len(text))
+        window.resize(780, 390)                         # acostado: queda el cuadro con lo escrito
+        plugin.setProperty("keysHeight", 200)
+        edit.setProperty("text", "Agrega")
+        until(lambda: 0 <= 390-200-box("owenBox")[1] <= 12 and not find("owenHead"))
+        assert box("owenChat")[0] == 30
+        shot("acostado")
+        window.resize(390, 780)
+        plugin.setProperty("keysHeight", 300)
+        until(lambda: find("owenHead") and 0 <= 780-300-box("owenBox")[1] <= 12)
+        plugin.setProperty("keysShown", False)          # al cerrarlo vuelve abajo
+        until(lambda: box("owenBox")[1] > 700)
+        tap("owenBox")                                  # y otra vez, con el alto que ya conoce
+        until(lambda: abs(780-300-box("owenBox")[1]-8) < 2)
+        QTest.qWait(1700)                               # teclado físico: no deja el hueco
+        assert box("owenBox")[1] > 700
+        edit.setProperty("text", "")
+
     # Recién instalado abre solo, enseña el número y entra cuando se autoriza en QGIS.
     until(lambda: plugin.property("number"))
     shot("numero")
     until(lambda: plugin.property("phase") == "online")
     until(lambda: plugin.property("epoch"))
     shot("vacio")
+    typing()
     find("owenInput").setProperty("text", "Pinta Parcelas de azul")
     tap("owenSend")
     until(lambda: find("planYes"))
