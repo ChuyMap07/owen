@@ -64,6 +64,7 @@ from ..core.i18n import tr
 from .common import FLAT, KEY, NONE, PROP, SKIP, qenum
 from .dialogs import LayoutDialog, TabNameEdit
 from .map_window import MapViewWindow, SideMapView
+from .scene_page import ScenePage, scene_icon
 from .portable import GROUP_PROP, make_portable, read_document
 from . import layout_links, templates
 from .tabbar import (
@@ -227,6 +228,8 @@ class MultiMapPlugin:
         self._unloaded = False
         self._active_designer = None
         self.on_view_changed = None        # lo pone core/maps.py: avisa qué pestaña se ve
+        self.scene_book = None             # lo pone tools/scene_view.py: las escenas 3D del proyecto
+        self.scene_pages = {}              # id de la escena -> ScenePage (sólo las que tienen pestaña)
         self._layout_strip_window = None   # diseñador que tiene ahora la barra de pestañas
         self._map_strip_pos = None         # donde estan las pestañas en la vista de mapas
         self._map_page = None              # splitter: lienzo principal | vistas acopladas
@@ -462,6 +465,8 @@ class MultiMapPlugin:
         self._unloaded = True
         self.finish_save()               # se guardó al cerrar QGIS: el archivo queda completo antes de salir
         self._show_map_view()
+        if self.scene_book is not None:
+            self.scene_book.shutdown()
         if self.tables is not None:
             self.tables.shutdown()
             self.tables = None
@@ -641,6 +646,8 @@ class MultiMapPlugin:
             return m is not None and self.is_map_open(m)
         if key.startswith("layout:"):
             return key[7:] in self._layouts_by_key
+        if key.startswith("scene:"):
+            return key[6:] in self.scene_pages
         return False
 
     @staticmethod
@@ -1682,6 +1689,8 @@ class MultiMapPlugin:
                 available["layout:" + name] = ("layout", layout)
         for lid in (self.tables.tab_ids() if self.tables is not None else []):
             available["table:" + lid] = ("table", self.tables.panes[lid])
+        for sid in self.scene_pages:
+            available["scene:" + sid] = ("scene", sid)
         ordered = [key for key in self._view_order if key in available]
         ordered.extend(key for key in available if key not in ordered)
         for key in ordered:
@@ -1690,6 +1699,8 @@ class MultiMapPlugin:
                 bar.add_map_tab(self._tab_icon, item["name"], item["id"])
             elif kind == "table":
                 bar.add_view_tab(table_icon(), item.title(), key, tr("Cerrar tabla"))
+            elif kind == "scene":
+                bar.add_view_tab(scene_icon(), self.scene_book.name(item), key, tr("Cerrar vista (la escena sigue en el Catálogo)"))
             else:
                 bar.add_layout_tab(self._layout_icon, item.name(), item.name())
         selected = self.active_view_key or ("map:" + str(self.active_id) if self.active_id else "")
@@ -1705,9 +1716,10 @@ class MultiMapPlugin:
         available.update("layout:" + name for name in self._layouts_by_key)
         if self.tables is not None:
             available.update("table:" + lid for lid in self.tables.tab_ids())
+        available.update("scene:" + sid for sid in self.scene_pages)
         # Layouts y tablas que aun no se han reabierto conservan su lugar en el orden.
         ordered = [key for key in self._view_order
-                   if key in available or key.startswith(("layout:", "table:"))]
+                   if key in available or key.startswith(("layout:", "table:", "scene:"))]
         ordered.extend(key for key in available if key not in ordered)
         self._view_order = list(dict.fromkeys(ordered))
         self._fill_tabbar(self.tabbar)
@@ -1859,6 +1871,9 @@ class MultiMapPlugin:
         if key.startswith("table:"):
             self._show_table_view(key[6:])
             return
+        if key.startswith("scene:"):
+            self._show_scene_view(key[6:])
+            return
         mid = self._tab_id(idx, bar)
         self._show_map_view(mid)
 
@@ -1880,13 +1895,15 @@ class MultiMapPlugin:
             self._open_floating_map(self._tab_id(idx, bar), screen_index)
         elif key.startswith("table:") and self.tables is not None:
             self.tables.set_mode(key[6:], TABLE_DOCK)
+        elif key.startswith("scene:"):
+            self.scene_to_window(key[6:], screen_index)
 
     def _on_tab_moved(self, bar=None):
         order = self._current_view_order(bar)
         map_order = [key[4:] for key in order if key.startswith("map:")]
         self.maps.sort(key=lambda m: map_order.index(m["id"]) if m["id"] in map_order else len(map_order))
         hidden_layouts = [key for key in self._view_order
-                          if key.startswith(("layout:", "table:")) and key not in order]
+                          if key.startswith(("layout:", "table:", "scene:")) and key not in order]
         self._view_order = order + hidden_layouts
         self._refresh_tabs()
         self._persist()
@@ -1894,6 +1911,9 @@ class MultiMapPlugin:
     def _on_tab_rename(self, idx, bar=None):
         """Doble clic: editor de texto sobre la pestana (Enter acepta, Esc cancela)."""
         key = self._tab_key(idx, bar) if idx >= 0 else ""
+        if key.startswith("scene:"):
+            self.catalog_rename(key)
+            return
         layout = self._layouts_by_key.get(key[7:]) if key.startswith("layout:") else None
         m = self._get(self._tab_id(idx, bar)) if key.startswith("map:") else None
         if m is None and layout is None:
@@ -1981,6 +2001,9 @@ class MultiMapPlugin:
         key = self._tab_key(idx, target_bar)
         if key.startswith("table:"):
             self._table_tab_context(key[6:], target_bar.mapToGlobal(pos))
+            return
+        if key.startswith("scene:"):
+            self._scene_tab_context(key, target_bar.mapToGlobal(pos))
             return
         menu = QMenu(target_bar)
         a_ren = menu.addAction(tr("Renombrar"))
@@ -2466,6 +2489,9 @@ class MultiMapPlugin:
             if self.tables is not None:
                 self.tables.close(key[6:])
             return
+        if key.startswith("scene:"):
+            self.catalog_close(key)
+            return
         if key.startswith("layout:"):
             layout = self._layouts_by_key.get(key[7:])
             designer = self._designer_by_layout.get(id(layout)) if layout is not None else None
@@ -2626,6 +2652,103 @@ class MultiMapPlugin:
         if not self._unloaded:
             self._refresh_tabs()
             self._persist_soon()
+
+    # ------------------------------------------------------ escenas 3D
+    def add_scene_page(self, scene_id):
+        """La pestaña de una escena. La vista 3D se le pone aparte (ScenePage.put)."""
+        page = self.scene_pages.get(scene_id)
+        if page is None:
+            page = self.scene_pages[scene_id] = ScenePage(scene_id, self.strip_height(), self.scene_book, self.view_stack)
+            if self.view_stack is not None:
+                self.view_stack.addWidget(page)
+            self._refresh_tabs()
+        return page
+
+    def show_scene_tab(self, scene_id):
+        self.active_view_key = "scene:" + scene_id
+        self._sync_tab()
+        self._show_scene_view(scene_id)
+
+    def _show_scene_view(self, scene_id):
+        page = self.scene_pages.get(scene_id)
+        if page is None or self.view_stack is None:
+            return
+        self.active_view_key = "scene:" + scene_id
+        if self.view_stack.indexOf(page) < 0:       # estaba en su propia ventana
+            page.setParent(self.view_stack)
+            page.header.show()
+            self.view_stack.addWidget(page)
+        self._restore_main_chrome()
+        self._active_designer = None
+        self.view_stack.setCurrentWidget(page)
+        if self.placer is not None:
+            self.strip.setParent(page.header)
+            page.fit_strip()
+            self.strip.show()
+            QTimer.singleShot(0, lambda pg=page: self._qt_object_alive(pg) and pg.fit_strip())
+        self.iface.mainWindow().show()
+        self._view_changed()
+        self.scene_book.shown(scene_id)
+
+    def scene_to_window(self, scene_id, screen_index=0):
+        """Saca la escena a su propia ventana. Cerrarla, o un clic en su pestaña, la regresa."""
+        page = self.scene_pages.get(scene_id)
+        screens = QApplication.screens()
+        if page is None or not 0 <= screen_index < len(screens):
+            return
+        if self.view_stack is not None and self.view_stack.indexOf(page) >= 0:
+            self._show_map_view()
+            self.active_view_key = "map:" + str(self.active_id) if self.active_id else None
+            self._sync_tab()
+            self.view_stack.removeWidget(page)
+            page.setParent(self.iface.mainWindow(), qenum(Qt, "WindowType", "Window"))
+        page.header.hide()
+        page.setWindowTitle(tr("Owen — %s") % self.scene_book.name(scene_id))
+        area = screens[screen_index].availableGeometry()
+        page.resize(int(area.width() * .7), int(area.height() * .75))
+        frame = page.frameGeometry()
+        frame.moveCenter(area.center())
+        page.move(frame.topLeft())
+        page.show()
+        page.raise_()
+        self.scene_book.shown(scene_id)
+
+    def remove_scene_page(self, scene_id):
+        page = self.scene_pages.pop(scene_id, None)
+        if page is None:
+            return
+        key = "scene:" + scene_id
+        if self.active_view_key == key:
+            self.active_view_key = "map:" + str(self.active_id) if self.active_id else None
+            self._show_map_view()
+        if self.strip.parent() is page.header:
+            self._return_strip()
+        if self.view_stack is not None and self.view_stack.indexOf(page) >= 0:
+            self.view_stack.removeWidget(page)
+        page.hide()
+        page.setParent(None)
+        page.deleteLater()
+        if not self._unloaded:
+            self._refresh_tabs()
+
+    def _scene_tab_context(self, key, global_pos):
+        menu = QMenu(self.iface.mainWindow())
+        menu.addAction(tr("Renombrar")).triggered.connect(lambda *_: self.catalog_rename(key))
+        sub = menu.addMenu(tr("Abrir en su propia ventana"))
+        for n, screen in enumerate(QApplication.screens()):
+            sub.addAction("%d: %s" % (n + 1, screen.name() or tr("Pantalla"))).triggered.connect(
+                lambda _c=False, n=n: self.scene_to_window(key[6:], n))
+        menu.addSeparator()
+        menu.addAction(tr("Cerrar vista")).triggered.connect(lambda *_: self.catalog_close(key))
+        run = getattr(menu, "exec", None) or menu.exec_
+        run(global_pos)
+
+    def _catalog_delete_scene(self, scene_id):
+        yes, no = qenum(QMessageBox, "StandardButton", "Yes"), qenum(QMessageBox, "StandardButton", "No")
+        if QMessageBox.question(self.iface.mainWindow(), tr("Eliminar escena 3D"),
+                                tr("Se quitará la escena «%s» del proyecto. Sus archivos se quedan en la carpeta. ¿Continuar?")
+                                % self.scene_book.name(scene_id), yes | no) == yes:
+            self.scene_book.delete(scene_id)
 
     # ------------------------------------------------ abrir / cerrar / eliminar
     def _neighbor_open_map(self, map_id):
@@ -2873,6 +2996,9 @@ class MultiMapPlugin:
         if key.startswith("map:"):
             self.open_map(key[4:])
             return
+        if key.startswith("scene:"):
+            self.scene_book.show(key[6:])
+            return
         if not key.startswith("layout:"):
             return
         layout = self._layouts_by_key.get(key[7:]) or self._layout_by_name(key[7:])
@@ -2889,6 +3015,8 @@ class MultiMapPlugin:
     def catalog_close(self, key):
         if key.startswith("map:"):
             self.close_map_view(key[4:])
+        elif key.startswith("scene:"):
+            self.scene_book.close(key[6:])
         elif key.startswith("layout:"):
             layout = self._layouts_by_key.get(key[7:])
             designer = self._designer_by_layout.get(id(layout)) if layout is not None else None
@@ -2907,6 +3035,12 @@ class MultiMapPlugin:
                                            tr("Nombre del mapa:"), text=m["name"])
             new = new.strip() if ok else ""
             self.rename_map(m["id"], new)
+        elif key.startswith("scene:"):
+            old = self.scene_book.name(key[6:])
+            new, ok = QInputDialog.getText(self.iface.mainWindow(), tr("Renombrar escena 3D"), tr("Nombre de la escena:"), text=old)
+            if ok and new.strip() and new.strip() != old:
+                self.scene_book.rename(key[6:], new.strip())
+                self._refresh_tabs()
         elif key.startswith("layout:"):
             layout = self._layout_by_name(key[7:])
             if layout is None:
@@ -2945,6 +3079,8 @@ class MultiMapPlugin:
     def catalog_delete(self, key):
         if key.startswith("map:"):
             self.delete_map(key[4:])
+        elif key.startswith("scene:"):
+            self._catalog_delete_scene(key[6:])
         elif key.startswith("layout:"):
             layout = self._layout_by_name(key[7:])
             if layout is None:

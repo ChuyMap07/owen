@@ -254,7 +254,7 @@ def focus(map_id):
     shown = m.active_view_key or ""
     if not m.activate(map_id):
         return False
-    if not shown.startswith(("layout:", "table:")):      # con un layout a la vista, no se lo quita de enfrente
+    if not shown.startswith(("layout:", "table:", "scene:")):      # con un layout a la vista, no se lo quita de enfrente
         m.active_view_key = "map:" + map_id
         m._refresh_tabs()
     return True

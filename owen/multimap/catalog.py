@@ -8,6 +8,7 @@ from qgis.PyQt.QtWidgets import QDockWidget, QMenu, QTreeWidget, QTreeWidgetItem
 
 from ..core.i18n import tr
 from .common import qenum
+from .scene_page import scene_icon
 from .tabbar import style_colors, tab_icon
 
 _ROLE = qenum(Qt, "ItemDataRole", "UserRole")
@@ -59,6 +60,7 @@ class CatalogDock(QDockWidget):
         self._layout_icon = _icon("layout")
         self._folder_maps = None
         self._folder_layouts = None
+        self._folder_scenes = None
         self.refresh()
 
     # ------------------------------------------------------------ contenido
@@ -73,9 +75,10 @@ class CatalogDock(QDockWidget):
             expanded = {
                 "maps": self._folder_maps.isExpanded() if self._folder_maps is not None else True,
                 "layouts": self._folder_layouts.isExpanded() if self._folder_layouts is not None else True,
+                "scenes": self._folder_scenes.isExpanded() if self._folder_scenes is not None else True,
             }
         except RuntimeError:
-            selected, expanded = None, {"maps": True, "layouts": True}
+            selected, expanded = None, {"maps": True, "layouts": True, "scenes": True}
         tree = self.tree
         tree.clear()
         p = self.plugin
@@ -100,6 +103,20 @@ class CatalogDock(QDockWidget):
             self._decorate(it, active=(key == p.active_view_key), opened=p.is_layout_open(layout))
             if key == selected:
                 reselect = it
+        scenes = p.scene_book.items() if p.scene_book is not None else []
+        self._folder_scenes = None
+        if scenes:
+            self._folder_scenes = QTreeWidgetItem(tree, [tr("Escenas 3D")])
+            self._folder_scenes.setData(0, _ROLE, "folder:scenes")
+            for sid, name in scenes:
+                key = "scene:" + sid
+                it = QTreeWidgetItem(self._folder_scenes, [name])
+                it.setIcon(0, scene_icon())
+                it.setData(0, _ROLE, key)
+                self._decorate(it, active=(key == p.active_view_key), opened=p.is_view_open(key))
+                if key == selected:
+                    reselect = it
+            self._folder_scenes.setExpanded(expanded["scenes"])
         self._folder_maps.setExpanded(expanded["maps"])
         self._folder_layouts.setExpanded(expanded["layouts"])
         if reselect is not None:
@@ -129,6 +146,8 @@ class CatalogDock(QDockWidget):
         p = self.plugin
         menu = QMenu(self.tree)
         key = item.data(0, _ROLE) if item is not None else None
+        if key == "folder:scenes":
+            return
         if key is None or key.startswith("folder:"):
             if key != "folder:layouts":
                 menu.addAction(tr("Nuevo mapa")).triggered.connect(lambda *_: p.add_map())
@@ -136,7 +155,7 @@ class CatalogDock(QDockWidget):
                 menu.addAction(tr("Nuevo Layout")).triggered.connect(lambda *_: p.new_layout())
                 p._fill_template_menu(menu.addMenu(tr("Plantillas")))
         else:
-            is_map = key.startswith("map:")
+            is_map, is_scene = key.startswith("map:"), key.startswith("scene:")
             opened = p.is_view_open(key)
             menu.addAction(tr("Abrir")).triggered.connect(lambda *_: p.catalog_open(key))
             if is_map:
@@ -149,9 +168,10 @@ class CatalogDock(QDockWidget):
             a_close.triggered.connect(lambda *_: p.catalog_close(key))
             menu.addSeparator()
             menu.addAction(tr("Renombrar") + "\tF2").triggered.connect(lambda *_: p.catalog_rename(key))
-            menu.addAction(tr("Duplicar")).triggered.connect(lambda *_: p.catalog_duplicate(key))
+            if not is_scene:
+                menu.addAction(tr("Duplicar")).triggered.connect(lambda *_: p.catalog_duplicate(key))
             menu.addSeparator()
-            a_del = menu.addAction(tr("Eliminar mapa") if is_map else tr("Eliminar Layout"))
+            a_del = menu.addAction(tr("Eliminar mapa") if is_map else tr("Eliminar escena 3D") if is_scene else tr("Eliminar Layout"))
             a_del.triggered.connect(lambda *_: p.catalog_delete(key))
             if is_map and len(p.maps) <= 1:
                 a_del.setEnabled(False)
