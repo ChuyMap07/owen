@@ -118,13 +118,14 @@ class SetupDialog(QDialog):
         self.installer = settings.installer()
         self.ram = total_ram_gb()
         self._worker = None
+        self.manual_after = None
         self._build_ui()
         self._load()
 
     # ------------------------------------------------------------------ UI
     PAGE_ICONS = {"general": "gear", "modelo": "chip", "memoria": "bookmark", "privacidad": "shield",
                   "geoia": "sparkle", "mejorar": "chart", "fuentes": "globe", "atajos": "keyboard",
-                  "aprender": "book", "acerca": "help"}
+                  "aprender": "book", "manual": "manual", "acerca": "help"}
 
     def _page(self, key, title, subtitle=""):
         """Una sección del menú lateral: devuelve el layout donde van sus controles."""
@@ -495,6 +496,8 @@ class SetupDialog(QDialog):
                                          tr("Todo lo que puedes hacer en el panel sin soltar el teclado.")))
         self._build_learn(self._page("aprender", tr("Aprender"), tr("Ideas de lo que puedes pedirle a Owen. "
                                                                      "Haz clic en una para copiarla.")))
+        self._build_manual(self._page("manual", tr("Manual"), tr("Todo lo que hace Owen, explicado paso a paso. Pulsa una "
+                                                                 "petición en verde para pasarla al chat.")))
         self._build_about(self._page("acerca", tr("Acerca de")))
 
         btns = QHBoxLayout()
@@ -675,12 +678,25 @@ class SetupDialog(QDialog):
                 b.clicked.connect(lambda _=False, t=tr(ph): self._copy(t))
                 bv.addWidget(b)
             lv.addWidget(box)
-        guide = QLabel(tr('Guía completa y novedades: <a href="%s">github.com/ChuyMap07/owen</a>')
-                       % "https://github.com/ChuyMap07/owen")
-        guide.setOpenExternalLinks(True)
+        guide = QLabel(tr('Paso a paso y con ejemplos: <a href="manual">Manual de Owen</a>'))
+        guide.linkActivated.connect(lambda _l: self.show_page("manual"))
         theme.link_color(guide, self._t)
         lv.addWidget(guide)
         lv.addStretch(1)
+
+    def _build_manual(self, lv):
+        from .manual_view import ManualView
+        self.manual = ManualView(self._t, self._manual_window)
+        self.manual.note_text = tr("Pasé la petición al chat. Cierra Configuración para revisarla y enviarla.")
+        lv.addWidget(self.manual, 1)
+
+    def _manual_window(self):
+        """El manual en su ventana. Configuración no deja usar el resto de QGIS, así que primero se cierra."""
+        if self._worker:
+            self.manual.say(tr("Espera a que termine la descarga del modelo para cerrar Configuración."))
+            return
+        self.manual_after = self.manual.current or ""
+        self.reject()
 
     def _copy(self, text):
         QApplication.clipboard().setText(text)

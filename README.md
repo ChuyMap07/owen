@@ -66,6 +66,11 @@ The image model (~2.6 GB) is downloaded only if you use images.
 
 You can also install it from a ZIP: *Plugins › Manage and Install Plugins… › Install from ZIP*.
 
+### Manual
+
+Owen ships its manual inside QGIS (*Settings › Manual*, in Spanish for now). You can also
+[read it here](owen/resources/manual/01_empezar.md).
+
 ### Privacy
 
 The chat runs locally. Sharing reports with the author is **off by default**. If enabled, reports can contain
@@ -164,6 +169,11 @@ terminar la descarga, borra la anterior.
 1. En QGIS: *Complementos › Administrar e instalar complementos…*, busca **Owen** e instálalo. Mientras esté
    como experimental, primero activa *Configuración › Mostrar también los complementos experimentales*.
 2. Abre la pestaña **Owen**. La primera vez te ofrece instalar el motor y el modelo.
+
+### Manual
+
+Owen trae su manual dentro de QGIS: *Configuración › Manual* (o escribe «abre el manual» en el chat). También se puede
+[leer aquí](owen/resources/manual/01_empezar.md).
 
 ### Privacidad
 

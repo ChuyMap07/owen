@@ -986,6 +986,12 @@ class ChatDock(QDockWidget):
             del self._sent[:-50]
         self._set_reply_lang(text)
         self.chat.add_user(text)
+        from ..core import manual
+        if manual.wants(text) and not phone and not remote:
+            from .manual_view import show_manual
+            show_manual()
+            self._note(tr("Abrí el manual de Owen. También está en Configuración › Manual."))
+            return
         ok, msg = self.provider.status()
         if not ok:
             self._note(tr("No puedo responder: %s Pulsa «Modelo…» para configurarlo.") % msg, "#c62828")

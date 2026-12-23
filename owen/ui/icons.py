@@ -585,6 +585,32 @@ def book_icon(color, size=20, hover=None):
     return _icon(draw, color, size, hover)
 
 
+def manual_icon(color, size=20, hover=None):
+    """Manual: libro cerrado con un signo de ayuda en la tapa."""
+    def draw(p):
+        cover = QPainterPath()
+        cover.moveTo(19, 17)
+        cover.lineTo(19, 3)
+        cover.lineTo(7.5, 3)
+        cover.quadTo(5, 3, 5, 5.5)
+        cover.lineTo(5, 18.8)
+        cover.quadTo(5, 21, 7.5, 21)
+        cover.lineTo(19, 21)
+        p.drawPath(cover)
+        spine = QPainterPath()
+        spine.moveTo(5, 18.8)
+        spine.quadTo(5, 17, 7.5, 17)
+        spine.lineTo(19, 17)
+        p.drawPath(spine)
+        ask = QPainterPath()
+        ask.moveTo(10.1, 7.6)
+        ask.cubicTo(10.4, 5.4, 14.2, 5.5, 14.1, 7.8)
+        ask.cubicTo(14, 9.4, 12.1, 9.4, 12.1, 11)
+        p.drawPath(ask)
+        p.drawPoint(QPointF(12.1, 13.6))
+    return _icon(draw, color, size, hover)
+
+
 MODE_ICONS = {"✦": sparkle_icon, "?": help_icon, "</>": code_icon, "⊞": table_icon, "!": alert_icon}
 
 
