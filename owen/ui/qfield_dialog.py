@@ -300,7 +300,7 @@ class QFieldDialog(QDialog):
         self.problem = ""
         self.setObjectName("OwenQField")
         self.setWindowTitle(tr("Owen · QField"))
-        self.resize(560, 640)
+        self.resize(600, 560)
         t = theme.tokens()
         self.setStyleSheet(theme.dialog_qss(t, self.objectName()) + """
             QFrame#ask { background: %(accent_soft)s; border: 1px solid %(accent)s; border-radius: 8px; }
@@ -348,11 +348,16 @@ class QFieldDialog(QDialog):
         self.pairing = QWidget()
         form = QVBoxLayout(self.pairing)
         form.setContentsMargins(0, 0, 0, 0)
+        sides, steps = QHBoxLayout(), QVBoxLayout()     # pasos y código lado a lado: así cabe en pantallas bajas
+        sides.setSpacing(14)
         for step in STEPS:
-            form.addWidget(_text(step))
+            steps.addWidget(_text(step))
+        steps.addStretch(1)
+        sides.addLayout(steps, 1)
         self.qr = QLabel()
         self.qr.setAlignment(getattr(Qt, "AlignmentFlag", Qt).AlignCenter)
-        form.addWidget(self.qr)
+        sides.addWidget(self.qr)
+        form.addLayout(sides)
         self.address = QLabel()
         self.address.setTextInteractionFlags(getattr(Qt, "TextInteractionFlag", Qt).TextSelectableByMouse)
         self.address.setAlignment(getattr(Qt, "AlignmentFlag", Qt).AlignCenter)
