@@ -236,17 +236,6 @@ def register(qtools):
                             % marco.state(cve)["short"])
         return folders[0], True
 
-    def _release(path):
-        from qgis.core import QgsProject
-        proj = QgsProject.instance()
-        for lid, lyr in list(proj.mapLayers().items()):
-            try:
-                src = lyr.source().split("|")[0]
-            except Exception:  # noqa: BLE001
-                continue
-            if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(path)):
-                proj.removeMapLayer(lid)
-
     def _load(path, layers, cols, level, title, style_cols):
         from qgis.core import QgsProject, QgsVectorLayer
         from ..core import censo
@@ -379,7 +368,7 @@ def register(qtools):
             tag = hashlib.md5(",".join(use).encode(), usedforsecurity=False).hexdigest()[:6]
             out = os.path.join(folder, "censo_%s_%s.gpkg" % (lv, tag))
             background._notify(base + span * 0.7, "Uno el Censo al mapa de %s…" % st["short"])
-            _release(out)          # una capa abierta de una vez anterior bloquea el archivo en Windows
+            out = background.free_file(out)          # una capa abierta de una vez anterior bloquea el archivo en Windows
             try:
                 res = _in_thread(lambda: join_to_gpkg(shps, table, use, out, "censo_" + lv, lv))
             except Exception as exc:  # noqa: BLE001

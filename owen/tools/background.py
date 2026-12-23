@@ -248,6 +248,56 @@ class _FunctionTaskError(Exception):
     pass
 
 
+def free_file(path, wait=6.0):
+    """Suelta un archivo que se va a volver a escribir y devuelve la ruta donde se puede escribir.
+
+    En Windows un archivo abierto no se puede reemplazar. Se quitan sus capas del proyecto y se espera a que QGIS lo suelte:
+    si el mapa todavía lo estaba dibujando, tarda un momento. Si algo más lo tiene abierto (otra ventana de QGIS, otra
+    pestaña de mapas), se usa «nombre_2», «nombre_3»… en vez de fallar. Va en el hilo principal.
+    """
+    import os
+    import time
+
+    from qgis.core import QgsProject
+    if not os.path.exists(path):
+        return path
+    proj = QgsProject.instance()
+    key = os.path.normcase(os.path.abspath(path))
+    mine = [lid for lid, lyr in proj.mapLayers().items()
+            if os.path.normcase(os.path.abspath(lyr.source().split("|")[0])) == key]
+    if mine:
+        try:
+            from qgis.utils import iface
+            iface.mapCanvas().stopRendering()
+        except Exception:  # noqa: BLE001 - sin ventana no hay nada que detener
+            pass
+        proj.removeMapLayers(mine)
+    until = time.time() + (wait if mine else 0.5)
+    while _in_use(path) and time.time() < until:
+        if _app_running():
+            from qgis.PyQt.QtCore import QCoreApplication, QEventLoop
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        time.sleep(0.1)
+    base, ext = os.path.splitext(path)
+    n = 2
+    while _in_use(path):
+        path = "%s_%d%s" % (base, n, ext)
+        n += 1
+    return path
+
+
+def _in_use(path):
+    """¿Otro programa (o este mismo) lo tiene abierto? Cambiarle el nombre por el mismo sólo falla en ese caso."""
+    import os
+    if not os.path.exists(path):
+        return False
+    try:
+        os.rename(path, path)
+        return False
+    except OSError:
+        return True
+
+
 def close_connections():
     """Cierra las conexiones de red de GDAL (/vsicurl) de ESTE hilo. Llamarlo siempre al final de un hilo que descarga.
 

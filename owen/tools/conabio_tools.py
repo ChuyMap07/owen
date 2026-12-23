@@ -156,17 +156,6 @@ def register(qtools):
             return lyr.name(), _to_ll((b.xMinimum(), b.yMinimum(), b.xMaximum(), b.yMaximum())), g.asWkt()
         return None
 
-    def _release(path):
-        from qgis.core import QgsProject
-        proj = QgsProject.instance()
-        for lid, lyr in list(proj.mapLayers().items()):
-            try:
-                src = lyr.source().split("|")[0]
-            except Exception:  # noqa: BLE001
-                continue
-            if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(path)):
-                proj.removeMapLayer(lid)
-
     def _style(lyr, key):
         from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory,
                                QgsSingleSymbolRenderer)
@@ -251,7 +240,7 @@ def register(qtools):
                 continue
             out = conabio.out_path(root, key, name)
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            _release(out)
+            out = background.free_file(out)
             try:
                 n = _in_thread(lambda: write_gpkg(raw, out, key, clip))
             except Exception as exc:  # noqa: BLE001
