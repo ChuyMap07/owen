@@ -7,7 +7,7 @@ import sys
 _d = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [_d, os.path.dirname(_d)]
 ROOT = os.path.dirname(_d)
 from ctx_usuario_real import CTX2
-from owen.core import manual
+from owen.core import diagram, manual
 from owen.providers.hybrid import HybridProvider
 from owen.providers.rules import RulesProvider
 
@@ -127,6 +127,8 @@ seen = 0
 for ch in manual.chapters():
     for text in manual.requests(ch["body"]):
         seen += 1
+        if diagram.wants(text) is not None:      # lo abre el chat, sin pasar por las reglas
+            continue
         answer = understand(text, CTX + (TABS if ch["id"].startswith("12_") else ""))
         tools = [s["tool"] for s in answer.get("steps") or []]
         if "--ver" in sys.argv:

@@ -52,6 +52,34 @@ def snap(widget, name, width=0):
     image.save(os.path.join(OUT, name + ".png"))
 
 
+def diagram_panel(chat):
+    """El diagrama con un análisis ya hecho, sin ejecutarlo."""
+    from qgis.core import QgsProject, QgsVectorLayer
+    from owen.core.diagram import LIVE
+    from owen.core.schema import Step
+    from owen.ui.diagram import DiagramPanel
+    ids = {}
+    for name, kind in (("Escuelas", "Point"), ("Municipios", "Polygon"), ("Buffer 500 m Escuelas", "Polygon"),
+                       ("Municipios recortados", "Polygon")):
+        layer = QgsVectorLayer(kind + "?crs=EPSG:32614&field=region:string", name, "memory")
+        QgsProject.instance().addMapLayer(layer)
+        ids[name] = {"id": layer.id(), "name": name, "kind": kind.lower(), "fields": ["region"]}
+    rows = [("buffer_layer", {"layer": "Escuelas", "distance": 500}, "Buffer 500 m Escuelas"),
+            ("clip_layer", {"layer": "Municipios", "mask": "Buffer 500 m Escuelas"}, "Municipios recortados")]
+    LIVE.begin("Municipios a menos de 500 m de una escuela")
+    for box, (tool, args, out) in zip(LIVE.take([Step(t, a) for t, a, _o in rows]), rows):
+        LIVE.done(box[0], args, {v: ids[v] for v in args.values() if v in ids}, [(ids[out]["id"], out)], {},
+                  {ids[out]["id"]: "polygon"})
+    panel = DiagramPanel(chat)
+    panel.resize(1080, 330)
+    panel.show()
+    for _ in range(12):
+        app.processEvents()  # noqa: F821
+        time.sleep(.02)
+    panel.view.nodes["b1"].setSelected(True)
+    return panel
+
+
 def main():
     from owen.core import settings
     from owen.core.schema import Step
@@ -87,6 +115,7 @@ def main():
             Step("set_labels", {"layer": "Curvas de nivel F14B24", "field": "ELEVACION", "size": 7})])
         snap(d, "plan")
         d.close()
+        snap(diagram_panel(dock(440)), "diagrama", 1200)
         d = SourcesDialog(plugin.get_tools(), mw)  # noqa: F821
         d.resize(960, 640)
         d.show()

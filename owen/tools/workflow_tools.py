@@ -495,6 +495,8 @@ def register(qtools):
             pass
         return path, len(inputs), len(steps)
 
+    reg.build_model = _build_model          # el diagrama (ui/diagram.py) guarda como modelo las cajas que se elijan
+
     def _is_layer_id(v):
         from qgis.core import QgsProject
         return QgsProject.instance().mapLayer(v) is not None

@@ -53,6 +53,12 @@ def finish(qtools, before, tool, args, inputs, result, record=True):
     return made, extra
 
 
+def kinds(qtools, made):
+    """{id: tipo} de las capas nuevas."""
+    infos = [layer_info(layer) for layer in (qtools.project.mapLayer(i) for i, _n in made) if layer is not None]
+    return {x["id"]: x["kind"] for x in infos if x}
+
+
 def advance(steps, i, made, extra):
     """El paso i terminó: escribe sus capas en los pasos que las esperan."""
     for k in range(i + 1, len(steps)):
@@ -80,6 +86,15 @@ def expand(qtools, args):
     return [(s["tool"], s["args"]) for s in steps]
 
 
+def lean(reg, records):
+    """Los pasos sin los valores que la herramienta ya pone sola."""
+    out = []
+    for r in records:
+        usual = {q.name: q.default for q in reg.get(r["tool"]).params if q.default is not None}
+        out.append(dict(r, args={k: v for k, v in r["args"].items() if usual.get(k) != v or type(usual.get(k)) is not type(v)}))
+    return out
+
+
 def register(qtools):
     reg = qtools.registry
     reg.procedure_expand = lambda args: expand(qtools, args)       # core/toolset.py lo cambia por sus pasos
@@ -104,10 +119,7 @@ def register(qtools):
               risk=RISK_EDIT, aliases={"nombre": "name", "descripcion": "description", "title": "name"})
     def save_procedure(name, description=None, turns=1, replace=False):
         from ..core import plugin_update
-        records = []
-        for r in procedures.RECORD.last(int(turns or 1)):         # sin los valores que la herramienta ya pone sola
-            usual = {q.name: q.default for q in reg.get(r["tool"]).params if q.default is not None}
-            records.append(dict(r, args={k: v for k, v in r["args"].items() if usual.get(k) != v or type(usual.get(k)) is not type(v)}))
+        records = lean(reg, procedures.RECORD.last(int(turns or 1)))
         proc = guard(procedures.build, records, name, description, "", plugin_update.version(), date.today().isoformat())
         proc = guard(procedures.check, proc, set(reg.names()))
         path = guard(procedures.save, proc, None, bool(replace))

@@ -560,6 +560,14 @@ class ChatDock(QDockWidget):
         self.flows.setToolTip(tr("Automatizar") + " · " + tr("Mis automatizaciones"))
         self.flows.clicked.connect(self.open_automations)
         row.addWidget(self.flows)
+        self.diagram_btn = QToolButton()
+        self.diagram_btn.setObjectName("toolChip")
+        self.diagram_btn.setIcon(icons.mindmap_icon(ink, 16, hot))
+        self.diagram_btn.setAccessibleName(tr("Diagrama"))
+        self.diagram_btn.setToolTip(tr("Diagrama: tus pasos como cajas que puedes cambiar y repetir"))
+        self.diagram_btn.clicked.connect(lambda _=False: self.toggle_diagram())
+        self.diagram_btn.setVisible(self.layout_target is None)
+        row.addWidget(self.diagram_btn)
         self.reason_chip = QToolButton()
         self.reason_chip.setObjectName("toolChip")
         rmenu = QMenu(self.reason_chip)
@@ -657,7 +665,7 @@ class ChatDock(QDockWidget):
         self.mode_chip.setToolButtonStyle(_enum_dock(
             Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon" if named else "ToolButtonIconOnly"))
         self.mode_chip.setText(" " + m["label"])
-        others = [w for w in (self.mode_chip, self.flows, self.reason_chip, self.btn_mic, self.btn_send)
+        others = [w for w in (self.mode_chip, self.flows, self.diagram_btn, self.reason_chip, self.btn_mic, self.btn_send)
                   if not w.isHidden()]
         box, row = self._input_box.layout().contentsMargins(), self._tool_row
         free = width - 24 - 2 - box.left() - box.right() - (len(others) + 1) * max(0, row.spacing()) \
@@ -902,6 +910,8 @@ class ChatDock(QDockWidget):
         if self._recorder is not None:
             self._stop_recording()
         self.new_conversation()
+        from ..core import diagram
+        diagram.LIVE.clear(False)               # sus capas ya no existen: tampoco se puede deshacer
 
     def new_conversation(self):
         if self._remote_turn:
@@ -920,6 +930,8 @@ class ChatDock(QDockWidget):
         self.agent.reset()
         from ..core import procedures
         procedures.RECORD.clear()
+        from ..core import diagram
+        diagram.LIVE.clear()
         self._turn_steps = []
         self._turn_created = []
         self._attempts = []
@@ -992,6 +1004,11 @@ class ChatDock(QDockWidget):
             show_manual()
             self._note(tr("Abrí el manual de Owen. También está en Configuración › Manual."))
             return
+        from ..core import diagram
+        wanted = None if phone or remote else diagram.wants(text)
+        if wanted is not None:
+            self._note(self.open_diagram(wanted))
+            return
         ok, msg = self.provider.status()
         if not ok:
             self._note(tr("No puedo responder: %s Pulsa «Modelo…» para configurarlo.") % msg, "#c62828")
@@ -1007,6 +1024,7 @@ class ChatDock(QDockWidget):
         self._remote_turn = remote
         from ..core import procedures
         procedures.RECORD.begin()
+        diagram.LIVE.begin(text)
         self.agent.start_turn(self._with_attachments(text))
         self._turn_steps = []
         self._turn_created = []
@@ -1204,8 +1222,22 @@ class ChatDock(QDockWidget):
             return True
         return False
 
-    def _show_plan(self, decision):
+    def _used_layers(self, steps):
+        """Capas que nombra cada paso, para dibujarlas en el diagrama antes de ejecutarlo."""
+        from ..tools import procedure_tools
+        try:
+            return [procedure_tools.snapshot(self.tools, s.args)[1] for s in steps]
+        except Exception:  # noqa: BLE001 - el diagrama nunca debe detener un plan
+            return []
+
+    def _show_plan(self, decision, boxes=None):
+        """`boxes`: cajas del diagrama que se van a repetir; sin ellas, los pasos se agregan como propuesta."""
         self._pending = decision.steps
+        from ..core import diagram
+        if boxes:
+            diagram.LIVE.bind(decision.steps, boxes)
+        else:
+            diagram.LIVE.propose(decision.steps, self._used_layers(decision.steps))
         self.chat.stop_thinking()
         self._plan_card = self.chat.add_plan(decision.message, decision.steps, self._desk_only(decision.steps))
         self._send_icon(False)
@@ -1228,6 +1260,70 @@ class ChatDock(QDockWidget):
             dialog.deleteLater()
         if done and phrase:           # «Mis procedimientos» pide lo mismo que se escribiría en el chat
             self._send_text(phrase)
+
+    # --------------------------------------------------------- diagrama
+    def open_diagram(self, name=None):
+        """Abre el diagrama junto al mapa. Con el nombre de un procedimiento, lo pone como cajas. Devuelve qué hizo."""
+        from ..core import procedures
+        from .diagram import show_diagram
+        try:
+            show_diagram(self, name)
+        except procedures.ProcedureError as exc:
+            from ..core.i18n import translate_text
+            return translate_text(str(exc))
+        if name:
+            return tr("Abrí «%s» como diagrama. Revisa las cajas y pulsa Ejecutar.") % name
+        return tr("Abrí el diagrama. Cada paso que haga aparecerá ahí como una caja.")
+
+    def toggle_diagram(self):
+        from .diagram import toggle
+        toggle(self)
+
+    def run_diagram(self, boxes, title, replace=False):
+        """Ejecuta cajas del diagrama con el mismo motor del chat (se ve el avance y se puede detener). Los pasos que sólo se
+        aceptan frente a QGIS enseñan antes su tarjeta. Devuelve "" o el motivo por el que no empezó."""
+        from ..core import diagram, plan_review, procedures
+        from ..core.schema import Step
+        if self.busy or self._pending or self._remote_turn or self._recorder is not None:
+            return tr("Termina o descarta el plan actual antes de abrir otro.")
+        if self.mode != modes.ACCIONES:
+            return tr("Cambia el modo de Owen a Acciones para ejecutar el diagrama.")
+        live, project = diagram.LIVE, self.tools.project
+        self._configure_turn()
+        try:
+            raw, ids = live.compile(boxes, lambda lid: project.mapLayer(lid) is not None)
+            steps, _notice = plan_review.review("procedimiento", [Step(s["tool"], s["args"]) for s in raw], self.tools, self._available)
+        except (diagram.DiagramError, ToolError, plan_review.Clarification) as exc:
+            from ..core.i18n import translate_text
+            return translate_text(str(exc))
+        self._discard_remaining()
+        self._phone_turn = False
+        procedures.RECORD.begin()
+        self.chat.add_user(title)
+        self.agent.start_turn(title)
+        self.agent.full_context = self._last_context = None
+        self._turn_steps, self._turn_created = [], []
+        self._replace_old = bool(replace)
+        self._from_diagram = True
+        if self._desk_only(steps):
+            from ..core.agent import Decision
+            self._show_plan(Decision(CONFIRM, tr("Estos pasos vienen del diagrama."), steps), ids)
+        else:
+            live.bind(steps, ids)
+            self._set_busy(True)
+            self._run_steps(steps)
+        return ""
+
+    def _drop_layers(self, ids):
+        """Quita del proyecto los resultados que el diagrama acaba de sustituir. Se puede deshacer."""
+        project = self.tools.project
+        for lid in ids:
+            layer = project.mapLayer(lid)
+            if layer is None or getattr(layer, "isEditable", lambda: False)():
+                continue
+            name, copy = layer.name(), layer.clone()
+            project.removeMapLayer(lid)
+            self.tools._push_undo("capa quitada '%s'" % name, lambda c=copy: project.addMapLayer(c.clone()))
 
     def _save_pause(self):
         from ..core import session_pause
@@ -1267,6 +1363,8 @@ class ChatDock(QDockWidget):
         title = tr("Recuperar pausa") if restored else tr("Mis automatizaciones")
         from ..core import procedures
         procedures.RECORD.begin()
+        from ..core import diagram
+        diagram.LIVE.begin(title)
         self.chat.add_user(title)
         self.agent.start_turn(title)
         self.agent.full_context = self._last_context = None
@@ -1509,6 +1607,9 @@ class ChatDock(QDockWidget):
             self._log_failure("plan_cancelado", detail={"pasos": [s.to_dict() for s in self._pending]})
         self._turn_steps = []
         self._pending = None
+        self._from_diagram = False
+        from ..core import diagram
+        diagram.LIVE.reject()
         if self._plan_card is not None and not self._plan_card.b_cancel.isHidden():
             self._plan_card.cancel.disconnect()
             self._plan_card._decide(False)
@@ -1522,9 +1623,13 @@ class ChatDock(QDockWidget):
     # ■ detiene el plan.
     def _run_steps(self, steps, resume=None):
         from ..tools import background
+        from ..core import diagram
         background.reset_cancel()
+        mine, self._from_diagram = getattr(self, "_from_diagram", False), False
         self._exec = {"steps": list(steps), "i": 0, "results": [], "label": "",
-                      "offset": resume.done if resume else 0, "resumed": resume is not None}
+                      "offset": resume.done if resume else 0, "resumed": resume is not None or mine,
+                      "boxes": diagram.LIVE.take(steps, self._used_layers(steps)),
+                      "replaced": [] if mine and self._replace_old else None}
         self._send_icon(True)
         self.btn_send.setToolTip(tr("Detener"))
         background.set_progress_listener(self._on_step_progress)
@@ -1563,6 +1668,9 @@ class ChatDock(QDockWidget):
         self.chat.start_thinking(ex["label"])
         layout_tools.set_preferred(self.layout_target)
         t0 = time.time()
+        from ..core.diagram import LIVE
+        box, known_box = ex["boxes"][i]
+        LIVE.start(box)
         try:
             from ..core import checks
             problem = checks.pre_check(step, self.tools)
@@ -1576,10 +1684,12 @@ class ChatDock(QDockWidget):
             known, used = procedure_tools.snapshot(self.tools, step.args)
             expected = expectation(step, self.tools)
             before = len(self.tools.result_order)
+            flow_mark = background.FLOW[-1] if background.FLOW else None
             result = self.tools.registry.execute(step.tool, step.args)
             if self._exec is not ex:
                 return
-            procedure_tools.advance(steps, i, *procedure_tools.finish(self.tools, known, step.tool, step.args, used, result))
+            made, extra = procedure_tools.finish(self.tools, known, step.tool, step.args, used, result)
+            procedure_tools.advance(steps, i, made, extra)
             warn = checks.post_check(step, result, self.tools, self.tools.result_order[before:], expected)
             if (self._remote_turn and not warn and step.tool == "buffer_layer"
                     and not self._remote_turn.proposal.bind_result(self.tools, self.tools.result_order[before:], result)):
@@ -1589,6 +1699,10 @@ class ChatDock(QDockWidget):
                 ex["warning"] = warn
                 if not (result.get("message") or "").endswith(warn):
                     result["message"] = ((result.get("message") or "") + "\n" + warn).strip()
+            old = LIVE.done(box, step.args, used, made, extra, procedure_tools.kinds(self.tools, made),
+                            background.flow_since(flow_mark), time.time() - t0, warn or "", known_box)
+            if ex["replaced"] is not None and made:
+                ex["replaced"] += old
             results.append({"tool": step.tool, "ok": True, "result": result})
             self._turn_steps.append(step.to_dict())
             created = result.get("layers") if isinstance(result, dict) else None
@@ -1612,6 +1726,7 @@ class ChatDock(QDockWidget):
                 self._log_failure("error_herramienta", detail={"tool": step.tool, "args": step.args,
                                                                "error": str(exc)})
             results.append({"tool": step.tool, "ok": False, "error": str(exc)})
+            LIVE.fail(box, exc)
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, "%s\n%s" % (describe_args(step.args, 400), exc), False,
                                time.time() - t0)
@@ -1622,6 +1737,7 @@ class ChatDock(QDockWidget):
             self._turn_steps.append({"tool": step.tool, "failed": True})
             _log("Fallo en %s: %r" % (step.tool, exc), "Critical")
             results.append({"tool": step.tool, "ok": False, "error": tr("Error interno: %s") % exc})
+            LIVE.fail(box, exc)
             self.chat.stop_thinking()
             self.chat.add_step(step.tool, tr("Error interno: %s") % exc, False, time.time() - t0)
             self._owl(react="error")
@@ -1674,6 +1790,8 @@ class ChatDock(QDockWidget):
         total = offset + len(ex["steps"])
         failure = ex["results"] and not ex["results"][-1]["ok"]
         self.agent.record_results(ex["results"])
+        if ex.get("replaced") and not stopped and not failure and not ex.get("warning"):
+            self._drop_layers(ex["replaced"])
         if stopped:
             background.reset_cancel()
         if self._remote_turn:

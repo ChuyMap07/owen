@@ -109,6 +109,12 @@ def record(alg_id, name, params, results):
     del FLOW[:-40]
 
 
+def flow_since(mark):
+    """Algoritmos que se ejecutaron después de la anotación `mark` (None = desde el principio)."""
+    at = next((i for i, e in enumerate(FLOW) if e is mark), -1)
+    return FLOW[at + 1:]
+
+
 def clear_flow():
     del FLOW[:]
 

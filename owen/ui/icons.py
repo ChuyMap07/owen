@@ -52,6 +52,50 @@ def flow_icon(color, size=20, hover=None):
     return _icon(draw, color, size, hover)
 
 
+def mindmap_icon(color, size=20, hover=None):
+    """Una idea que se abre en ramas: el diagrama de los pasos."""
+    def draw(p):
+        p.drawRoundedRect(QRectF(2.5, 9, 7, 6), 2, 2)
+        for y in (3, 10, 17):
+            p.drawRoundedRect(QRectF(16, y, 5.5, 4), 1.5, 1.5)
+            path = QPainterPath(QPointF(9.5, 12))
+            path.cubicTo(13.5, 12, 12, y + 2, 16, y + 2)
+            p.drawPath(path)
+    return _icon(draw, color, size, hover)
+
+
+def play_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawPolygon(QPolygonF([QPointF(7, 4.5), QPointF(19, 12), QPointF(7, 19.5)]))
+    return _icon(draw, color, size, hover)
+
+
+def plus_icon(color, size=20, hover=None):
+    def draw(p):
+        p.drawLine(QPointF(12, 5), QPointF(12, 19))
+        p.drawLine(QPointF(5, 12), QPointF(19, 12))
+    return _icon(draw, color, size, hover)
+
+
+def undo_icon(color, size=20, hover=None):
+    def draw(p):
+        path = QPainterPath(QPointF(5, 9))
+        path.lineTo(14, 9)
+        path.cubicTo(21, 9, 21, 19, 14, 19)
+        path.lineTo(9, 19)
+        p.drawPath(path)
+        p.drawPolyline(QPolygonF([QPointF(9, 5), QPointF(5, 9), QPointF(9, 13)]))
+    return _icon(draw, color, size, hover)
+
+
+def fit_icon(color, size=20, hover=None):
+    def draw(p):
+        for x, y, dx, dy in ((4, 4, 5, 5), (20, 4, -5, 5), (4, 20, 5, -5), (20, 20, -5, -5)):
+            p.drawPolyline(QPolygonF([QPointF(x + dx, y), QPointF(x, y), QPointF(x, y + dy)]))
+        p.drawRoundedRect(QRectF(9, 9.5, 6, 5), 1, 1)
+    return _icon(draw, color, size, hover)
+
+
 def mic_icon(color, size=20, hover=None):
     """Micrófono de línea (cápsula, arco y pie), como el de Claude."""
     def draw(p):

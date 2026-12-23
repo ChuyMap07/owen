@@ -2,9 +2,37 @@
 titulo: Automatizar
 icono: flow
 grupo: Ir más lejos
-resumen: Guardar pasos para repetirlos, lotes, recetas y otros complementos.
+resumen: El diagrama de pasos, procedimientos, lotes, recetas y otros complementos.
 herramientas: save_procedure, list_procedures, describe_procedure, run_procedure, export_procedure, preview_procedure_file, import_procedure, delete_procedure, list_recipes, run_recipe, save_as_model, write_pyqgis_script, run_pyqgis, list_plugins, open_plugin_tool, list_app_actions, run_app_action, read_open_window, fill_open_window, describe_plugin
 ---
+## Ver y cambiar tus pasos en un diagrama
+
+`Abre el diagrama`, o pulsa su botón junto a **Automatizar**. Aparece debajo del mapa y se dibuja solo: cada paso que hace Owen es una caja, y las capas que entran y salen quedan conectadas. Cada petición tiene su color.
+
+![Dos pasos conectados y el formulario del primero](img/diagrama.png)
+
+**Cambiar un dato y repetir**
+
+1. Haz clic en una caja, por ejemplo **Crear buffer**.
+2. Cambia el dato en el formulario de la derecha, como la distancia.
+3. Pulsa **Ejecutar cambios**. Owen repite esa caja y las que usan su resultado, no todo.
+
+Si no quieres capas repetidas, abre la flecha junto a **Ejecutar** y marca **Sustituir los resultados anteriores**.
+
+**Armar un flujo tú mismo**
+
+1. Pulsa **Agregar paso** y busca: buffer, recortar, pendiente… Están las herramientas de Owen y los algoritmos de QGIS.
+2. Jala el punto que sale a la derecha de una capa o de una caja y suéltalo sobre otra caja para conectarlas. Si lo sueltas en un lugar vacío, eliges ahí mismo el paso que sigue.
+3. Una línea punteada con **Elige una capa** indica lo que falta.
+
+- **Supr** quita la caja o la conexión elegida; tus capas se quedan. **Ctrl+Z** deshace.
+- La rueda del ratón acerca y aleja; arrastra el fondo para moverte.
+- **Guardar** lo convierte en un procedimiento, para usarlo otro día con otras capas. Hazlo antes de cerrar el proyecto o de empezar una conversación nueva, porque el diagrama se vacía.
+- Un procedimiento guardado también se abre como cajas: `Abre el procedimiento «Zona de servicio» como diagrama`
+- El menú **⋯** lo guarda como imagen o lo pasa al Modelador de QGIS. Al Modelador sólo pasan los geoprocesos ya ejecutados; las descargas, los estilos y los mapas sólo los hace Owen.
+
+> Los pasos con código, SQL o que borran datos se ven en el diagrama, pero sólo se repiten pidiéndolos en el chat.
+
 ## Guardar algo que ya funcionó
 
 1. Pide algo a Owen y revisa que quedó bien.

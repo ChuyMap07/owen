@@ -81,6 +81,9 @@ class Procedures(QDialog):
         self.b_delete.clicked.connect(self._delete)
         self.b_export = QPushButton(tr("Exportar"))
         self.b_export.clicked.connect(self._export)
+        self.b_diagram = QPushButton(tr("Abrir como diagrama"))
+        self.b_diagram.setToolTip(tr("Los pasos como cajas que puedes cambiar antes de ejecutarlos"))
+        self.b_diagram.clicked.connect(self._diagram)
         self.b_use = QPushButton(tr("Ver los pasos en el chat"))
         self.b_use.setObjectName("owenPrimary")
         theme.set_class(self.b_use, "primary")
@@ -88,10 +91,12 @@ class Procedures(QDialog):
         row.addWidget(self.b_delete)
         row.addWidget(self.b_export)
         row.addStretch(1)
+        row.addWidget(self.b_diagram)
         row.addWidget(self.b_use)
         root.addLayout(row)
         finish(self, colors, ((self.b_save, icons.bookmark_icon), (self.b_import, icons.folder_icon),
                               (self.b_delete, icons.trash_icon), (self.b_export, icons.download_icon),
+                              (self.b_diagram, icons.mindmap_icon),
                               (self.b_use, icons.chat_icon)))
         self.b_save.setEnabled(bool(P.RECORD.last()))
         if not P.RECORD.last():
@@ -118,7 +123,7 @@ class Procedures(QDialog):
         page = QWidget()
         form = QFormLayout(page)
         form.setContentsMargins(0, 0, 8, 0)
-        for b in (self.b_use, self.b_export, self.b_delete):
+        for b in (self.b_use, self.b_diagram, self.b_export, self.b_delete):
             b.setEnabled(item is not None)
         if item is None:
             form.addRow(_label(tr("Todavía no tienes procedimientos. Pide algo a Owen, revisa que salga bien y pulsa «Guardar los últimos pasos».")))
@@ -155,6 +160,10 @@ class Procedures(QDialog):
         self.status.setText("")
 
     # ------------------------------------------------------------ acciones
+    def _diagram(self):
+        self.phrase = "abre el procedimiento «%s» como diagrama" % self.current()[1]["nombre"]
+        self.accept()
+
     def _use(self):
         """Escribe la petición con lo elegido. Los ids evitan confundir capas con el mismo nombre."""
         proc = self.current()[1]

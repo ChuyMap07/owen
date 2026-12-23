@@ -230,3 +230,4 @@ abre QGIS con ventana (Xvfb) y prueba las pestañas, los layouts incrustados, gu
 - `cambios_ml.py` y `qgis_local/cambios_v16_t.py`: cambios entre fechas de la v16 (escenas falsas con superficies conocidas, zonas dudosas, puntos de revisión y exactitud contra el ejemplo publicado de Olofsson).
 - `procedimientos_ml.py` y `qgis_local/procedimientos_v17_t.py`: procedimientos de la v17 (grabar, repetir con otras capas, archivos ajenos con código o rutas escondidas, frases, ventana).
 - `objetos_ml.py` y `qgis_local/objetos_v18_t.py`: objetos reconocidos de la v18 (polígonos y confianza con un modelo falso, aciertos contra una referencia, revisión uno por uno, frases).
+- `diagrama_ml.py` y `qgis_local/diagrama_t.py`: diagrama de pasos de la 2.70.0 (se dibuja con el chat, cambiar y repetir, sustituir resultados, conectar con el ratón, guardar y abrir procedimientos, imagen y Modelador de QGIS).

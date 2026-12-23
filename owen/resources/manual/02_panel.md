@@ -33,7 +33,7 @@ El primer icono de abajo cambia lo que hace Owen con tu mensaje. Normalmente bas
 
 {{modos}}
 
-Junto al modo está **Automatizar**, para repetir tareas. Se explica en [Automatizar](16_automatizar.md).
+Junto al modo están **Automatizar**, para repetir tareas, y **Diagrama**, que muestra tus pasos como cajas conectadas que puedes cambiar. Los dos se explican en [Automatizar](16_automatizar.md).
 
 ## Debajo de cada respuesta
 
