@@ -49,19 +49,42 @@ def scene(bbox, start, end=None, max_cloud=20, fetch=None):
               "datetime": "%sT00:00:00Z/%sT23:59:59Z" % (a, b), "limit": 100,
               "sortby": "+properties.eo:cloud_cover"}
     result = (fetch or _read)(STAC + "?" + urllib.parse.urlencode(params))
-    found = []
+    found, days, clouds = [], {}, {}
     for item in result["features"]:
         cloud = item["properties"].get("eo:cloud_cover")
-        if cloud is None or not 0 <= cloud <= max_cloud:
+        if cloud is None:
+            continue
+        day = str(item["properties"].get("datetime") or "")[:10]
+        if day:
+            clouds.setdefault(day, []).append(cloud)
+        if not 0 <= cloud <= max_cloud:
             continue
         box = item["bbox"]
-        if not (box[0] <= bbox[0] and box[1] <= bbox[1] and box[-2] >= bbox[2] and box[-1] >= bbox[3]):
-            continue
         assets = item["assets"]
         urls = [assets.get(key, {}).get("href", "") for key in ("blue", "green", "red", "nir")]
         if all(re.fullmatch(r"https://sentinel-cogs\.s3\.us-west-2\.amazonaws\.com/"
                             r"sentinel-s2-l2a-cogs/[\w./-]+\.tif", u) and ".." not in u for u in urls):
-            found.append((cloud, item["id"], urls))
-    if not found:
-        raise ValueError("No encontré una escena que cubra el rectángulo. Reduce el área o amplía las fechas.")
-    return min(found)
+            if box[0] <= bbox[0] and box[1] <= bbox[1] and box[-2] >= bbox[2] and box[-1] >= bbox[3]:
+                found.append((cloud, item["id"], [urls]))
+            elif day:
+                days.setdefault(day, []).append((cloud, item["id"], urls, box))
+    if found:
+        return min(found)
+    for parts in days.values():          # la zona cae entre dos cuadros: se juntan los del mismo día
+        parts.sort()
+        if _covered(bbox, [p[3] for p in parts]):
+            found.append((sum(p[0] for p in parts) / len(parts), " + ".join(p[1] for p in parts), [p[2] for p in parts]))
+    if found:
+        return min(found)
+    if clouds:
+        cloud, day = min((sum(v) / len(v), d) for d, v in clouds.items())
+        if cloud > max_cloud:
+            raise ValueError("Todas las imágenes de esas fechas tienen más de %d %% de nubes; la más despejada es la del "
+                             "%s (%d %%). Amplía las fechas o acepta más nubes." % (max_cloud, day, round(cloud)))
+    raise ValueError("No encontré una escena que cubra el rectángulo. Reduce el área o amplía las fechas.")
+
+
+def _covered(bbox, boxes, n=15):
+    w, s, e, t = bbox
+    points = [(w + (e-w)*i/(n-1), s + (t-s)*j/(n-1)) for i in range(n) for j in range(n)]
+    return all(any(b[0] <= x <= b[-2] and b[1] <= y <= b[-1] for b in boxes) for x, y in points)

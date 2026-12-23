@@ -67,7 +67,8 @@ def change_intent(text, n, context=None):
         dates.append(date.today().strftime("%Y-%m") if len(dates[0]) > 4 else str(date.today().year))
     if not satellite and not (_WHAT.search(n) and len(dates) == 2):
         return None
-    if any(d.replace("-", "") in re.sub(r"\D", "", x["name"]) for d in dates for x in rasters):
+    # las dos imágenes ya abiertas, una por fecha («Pérdida 2001-2024» no es una imagen de 2024)
+    if not inegi.codes_in(text) and any(sum(d.replace("-", "") in re.sub(r"\D", "", x["name"]) for d in dates) == 1 for x in rasters):
         return None                                      # ya tiene las imágenes abiertas: compare_periods
     if len(dates) != 2:
         if len(dates) < 2 and re.search(r"\b(?:descarg|baja)\w*", n):

@@ -34,4 +34,22 @@ _k, _p = _pi("descarga el relieve de Copernicus de Colima", "")
 assert _k == "plan" and _p["steps"][0] == {"tool": "download_copernicus_dem", "args": {"state": "Colima"}}, _p
 _k, _p = _pi("descarga WorldCover de la carta F14B24", "")
 assert _p["steps"][0]["args"] == {"codes": ["F14B24"]}, _p
-print("OK 17 BAD 0")
+
+# 2.68.4: la zona cae entre dos cuadros del mismo día, o todo está nublado
+_root = "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/"
+
+
+def _item(i, cloud, day, box):
+    return {"id": i, "properties": {"eo:cloud_cover": cloud, "datetime": day + "T17:00:00Z"}, "bbox": box,
+            "assets": {k: {"href": _root + i + k + ".tif"} for k in ("blue", "green", "red", "nir")}}
+
+
+_two = [_item("a", 4, "2025-01-05", [-1, -1, .6, 2]), _item("b", 8, "2025-01-05", [.5, -1, 2, 2]), _item("c", 1, "2025-01-10", [-1, -1, .6, 2])]
+_cloud, _name, _sets = g.scene([0, 0, 1, 1], "2025-01-01", fetch=lambda u: {"features": _two})
+assert (_cloud, _name, len(_sets)) == (6, "a + b", 2), (_cloud, _name)
+try:
+    g.scene([0, 0, 1, 1], "2025-01-01", max_cloud=3, fetch=lambda u: {"features": _two[:2]})
+    raise SystemExit("aceptó nubes de más")
+except ValueError as exc:
+    assert "2025-01-05 (6 %)" in str(exc), exc
+print("OK 19 BAD 0")
