@@ -152,5 +152,5 @@ check("relieve suave se estira", S.auto_exaggeration(z, 8000) > 1)
 check("sierra abrupta no", S.auto_exaggeration(z * 10, 8000), 1.0)
 for text, want in (("desde el norte", "norte"), ("north-west", "noroeste"), ("sud-ouest", "suroeste"), ("de cima", "arriba"), ("hola", None)):
     check("lado " + text, S.side_of(text), want)
-print("escena3d_ml: %d bien, %d mal" % (ok, bad))
+print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

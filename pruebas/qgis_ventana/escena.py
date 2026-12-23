@@ -4,7 +4,7 @@ import numpy as np
 from osgeo import gdal, osr
 from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtWidgets import QApplication, QMessageBox
-from qgis.core import QgsFeature, QgsGeometry, QgsProject, QgsRasterLayer, QgsRectangle, QgsVectorLayer, QgsVectorFileWriter
+from qgis.core import QgsCoordinateReferenceSystem, QgsFeature, QgsGeometry, QgsProject, QgsRasterLayer, QgsRectangle, QgsVectorLayer, QgsVectorFileWriter
 import qgis.utils
 import ayuda
 
@@ -105,6 +105,15 @@ def run():
             ck("en esta versión la escena sale como página web", True)
             return
         m, book = maps.manager(), scene_view.book()
+        for crs in ("", "EPSG:4326"):        # con el proyecto vacío QGIS se quedaba trabado al crear su vista
+            prj.clear(); prj.setCrs(QgsCoordinateReferenceSystem(crs)); pump(.3)
+            sid0, _f = scene_view.start(iface).open({"name": "Vacío", "dem": os.path.join(WORK, "mde.tif"), "rect": [500000, 2491000, 509000, 2500000], "epsg": 32614,
+                                                     "exaggeration": 2.0, "side": "sur", "walls": True})
+            pump(1)
+            ck("abre con el proyecto vacío «%s»" % crs, book.scenes[sid0].canvas is not None and prj.viewSettings().presetFullExtent().isNull())
+        prj.clear(); prj.setCrs(QgsCoordinateReferenceSystem("EPSG:32614")); pump(.5)
+        dem = ground(os.path.join(WORK, "mde2.tif")); prj.addMapLayer(dem)
+        casas = houses(os.path.join(WORK, "casas2.gpkg")); prj.addMapLayer(casas); iface.mapCanvas().setExtent(dem.extent()); pump(.5)
         r = do("view_3d", area="MDE de prueba", layer="Casas", exaggeration=2)
         log("     " + r["message"].replace("\n", " | ")); pump(4)
         ck("hay una escena", len(book.items()) == 1, book.items())

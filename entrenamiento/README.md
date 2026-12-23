@@ -23,7 +23,7 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 
 ## El ZIP
 
-Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.com/ChuyMap07/owen/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen 2.71.0).
+Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.com/ChuyMap07/owen/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen 2.72.0).
 **No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.
 
 ## Lo que hay que saber

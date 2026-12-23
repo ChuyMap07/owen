@@ -8,6 +8,7 @@ import json
 import math
 import os
 import uuid
+from contextlib import contextmanager
 
 from ..core import maps
 from ..core import scene3d as S
@@ -367,7 +368,8 @@ class Book:
             before = _widgets()
             # QGIS olvida una vista cerrada un momento después: repetir su nombre le quitaría la nueva
             scene.native = scene.data["native"] = "Owen 3D %s" % uuid.uuid4().hex[:8]
-            scene.canvas = self.iface.createNewMapCanvas3D(scene.native)
+            with _framed(scene.data):
+                scene.canvas = self.iface.createNewMapCanvas3D(scene.native)
             scene.widget = next((w for w in _widgets() if not any(w is b for b in before)), None)
             if scene.canvas is None or scene.widget is None:
                 scene.canvas, scene.native = None, ""
@@ -590,7 +592,7 @@ class Book:
             # el bloque completo cabe a lo ancho y a lo alto con el campo de visión de QGIS (45°)
             size = scene.canvas.size()
             shape = max(.4, size.width() / max(1, size.height()))
-            distance = math.hypot(x1 - x0, y1 - y0) * (1.25 if above else 1.0) * max(1.0, 1.3 / shape)
+            distance = math.hypot(x1 - x0, y1 - y0) * (1.25 if above else 1.15 if yaw % 90 else 1.0) * max(1.0, 1.3 / shape)
         controller.setLookingAtMapPoint(QgsVector3D(x, y, z), distance, pitch, yaw)
 
     def _camera(self, scene):
@@ -607,6 +609,22 @@ class Book:
         if self.scenes and not self.loading:
             from qgis.core import QgsProject
             QgsProject.instance().writeEntry(SCOPE, ENTRY, json.dumps([s.data for s in self.scenes.values()], ensure_ascii=False))
+
+
+@contextmanager
+def _framed(d):
+    """QGIS prepara su vista con la extensión del proyecto y, si no hay capas, se queda trabado: mientras la crea, la extensión es la escena."""
+    from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRectangle, QgsReferencedRectangle
+    project = QgsProject.instance()
+    view, crs, own = project.viewSettings(), project.crs(), QgsCoordinateReferenceSystem("EPSG:%d" % d["epsg"])
+    before, dirty = view.presetFullExtent(), project.isDirty()
+    view.setPresetFullExtent(QgsReferencedRectangle(
+        QgsCoordinateTransform(own, crs, project).transformBoundingBox(QgsRectangle(*d["rect"])) if crs.isValid() else QgsRectangle(*d["rect"]), crs if crs.isValid() else own))
+    try:
+        yield
+    finally:
+        view.setPresetFullExtent(before)
+        project.setDirty(dirty)
 
 
 def _valid(d):

@@ -31,8 +31,8 @@ def check(name, got, extra=""):
 def fails(name, text, **args):
     tool = args.pop("tool", "export_3d")
     try:
-        qt.registry.execute(tool, args)
-        check(name, False, "no falló")
+        got = qt.registry.execute(tool, args)
+        check(name, False, "no falló: %s" % (got,))
     except ToolError as exc:
         check(name, text in str(exc), str(exc))
 
@@ -106,7 +106,7 @@ with TemporaryDirectory() as folder:
         # ---- seguimientos sin escena en pestaña
         r = qt.registry.execute("export_3d", {"format": "glb"})
         check("guardar lo mismo sin repetir la zona", r["buildings"] == 12 and len(r["files"]) == 1, r)
-        r = qt.registry.execute("view_3d", {"area": "Sierra"})
+        r = qt.registry.execute("view_3d", {"area": "Sierra", "buildings": False})
         check("sin vista 3D se abre la página", bool(opened) and r["files"] and "navegador" in r["message"], r["message"])
         r = qt.registry.execute("view_3d", {"look_from": "norte", "exaggeration": 3})
         check("y los cambios se aplican a la misma zona", r["exaggeration"] == 3 and "Sierra" in r["message"], r["message"])
