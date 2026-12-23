@@ -7,6 +7,7 @@ ejecuta como antes (en el hilo principal), avisando el progreso para que la inte
 
 El panel de chat se suscribe con `set_progress_listener()` y detiene con `cancel_current()`.
 """
+import sys
 
 _listener = None       # función(porcentaje: float, texto: str)
 _current = None        # QgsProcessingFeedback del algoritmo en curso
@@ -241,6 +242,20 @@ class _FunctionTaskError(Exception):
     pass
 
 
+def close_connections():
+    """Cierra las conexiones de red de GDAL (/vsicurl) de ESTE hilo. Llamarlo siempre al final de un hilo que descarga.
+
+    Si el hilo termina con ellas abiertas, en Windows GDAL las cierra mientras el sistema tiene tomado el cargador de DLL
+    y la siguiente vez que algo crea un hilo o importa un módulo QGIS se congela para siempre (22-dic-2026).
+    """
+    gdal = sys.modules.get("osgeo.gdal")
+    if gdal is not None:
+        try:
+            gdal.VSICurlClearCache()
+        except Exception:  # noqa: BLE001 - nunca tapar el resultado de la descarga
+            pass
+
+
 def run_function(func, description="Owen"):
     """Ejecuta `func(progress, canceled)` en una tarea de QGIS sin congelar la interfaz.
 
@@ -285,6 +300,8 @@ def run_function(func, description="Owen"):
                 except Exception as exc:  # noqa: BLE001
                     outcome["error"] = exc
                     return False
+                finally:
+                    close_connections()
 
             def finished(self, ok):
                 outcome["done"] = True
