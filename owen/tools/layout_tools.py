@@ -66,6 +66,11 @@ def set_preferred(layout):
     _PREFERRED[0] = layout
 
 
+def last_created():
+    """Nombre del último layout que creó Owen, o None."""
+    return _LAST_CREATED[0]
+
+
 def _open_layout():
     """Layout del único diseñador abierto (o del que está al frente)."""
     try:

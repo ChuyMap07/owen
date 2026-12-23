@@ -16,10 +16,10 @@ FULL_THINK, FULL_RUN = 1800, 7200
 def occupied(dock, full=False):
     from qgis.PyQt.QtWidgets import QApplication
     if full:    # con control completo se guarda el borrador y se vuelve al modo Acciones
-        return (dock.busy or dock.attachments or dock._recorder is not None or dock.layout_target is not None
+        return (dock.busy or dock.attachments or dock._recorder is not None or dock.own_layout is not None
                 or getattr(dock, "_voice_worker", None) or QApplication.activeModalWidget() is not None)
     return (dock.busy or dock.attachments or dock.input.toPlainText() or dock._recorder is not None
-            or dock._checkpoint is not None or dock.mode != modes.ACCIONES or dock.layout_target is not None
+            or dock._checkpoint is not None or dock.mode != modes.ACCIONES or dock.own_layout is not None
             or getattr(dock, "_voice_worker", None) or QApplication.activeModalWidget() is not None)
 
 

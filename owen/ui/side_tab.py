@@ -79,6 +79,7 @@ class SideTabBar(QToolBar):
     def __init__(self, main_window, on_toggle):
         super().__init__("Owen", main_window)
         self.setObjectName("OwenSideTab")
+        self.setProperty("owen_chat", True)     # sigue a la vista al abrir un layout en su pestaña (multimap/manager.py)
         self.setMovable(False)
         self.setFloatable(False)
         self.setOrientation(_enum(Qt, "Orientation", "Vertical"))

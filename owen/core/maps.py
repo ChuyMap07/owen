@@ -11,6 +11,7 @@ from .text import normalize, rank_candidates
 
 STANDALONE = "multimap_layout"       # el complemento suelto, de donde viene esta función
 _STATE = {"manager": None, "error": ""}
+_WATCHERS = []                       # a quién avisar cuando cambia lo que se ve (ver `watch`)
 
 
 def enabled():
@@ -71,6 +72,8 @@ def start(iface):
             _log("Tampoco se pudieron retirar del todo: %s" % again)
         return False
     _STATE["manager"], _STATE["error"] = item, ""
+    item.on_view_changed = _view_changed
+    _view_changed()
     return True
 
 
@@ -82,6 +85,7 @@ def stop():
         except Exception as exc:  # noqa: BLE001
             _STATE["error"] = "%s: %s" % (type(exc).__name__, exc)
             _log("Al apagar los mapas con pestañas: %s" % _STATE["error"])
+        _view_changed()
 
 
 def apply(iface):
@@ -177,6 +181,48 @@ def finish_save():
     m = manager()
     if m is not None:
         m.finish_save()
+
+
+def watch(function):
+    """Llama a `function()` cada vez que cambia la pestaña a la vista, su nombre o la ventana donde está un layout."""
+    if function not in _WATCHERS:
+        _WATCHERS.append(function)
+
+
+def unwatch(function):
+    if function in _WATCHERS:
+        _WATCHERS.remove(function)
+
+
+def _view_changed():
+    for function in list(_WATCHERS):
+        try:
+            function()
+        except RuntimeError:            # el panel que lo pidió ya se borró
+            unwatch(function)
+        except Exception as exc:  # noqa: BLE001 - un aviso nunca debe impedir cambiar de pestaña
+            _log("Al cambiar de pestaña: %s: %s" % (type(exc).__name__, exc))
+
+
+def is_embedded(designer):
+    """¿Ese diseñador vive en una pestaña de la ventana principal? Falso si está en su propia ventana."""
+    m = manager()
+    try:
+        return m is not None and m.view_stack is not None and m.view_stack.indexOf(designer.window()) >= 0
+    except RuntimeError:
+        return False
+
+
+def active_layout():
+    """El layout de la pestaña que se está viendo; None si se ve un mapa o una tabla."""
+    m = manager()
+    return m._current_layout() if m is not None else None
+
+
+def has_tabs():
+    """¿Hay entre qué escoger? (varios mapas o algún layout en pestaña)"""
+    m = manager()
+    return m is not None and (len(m.maps) > 1 or any(is_embedded(d) for d in m._designers()))
 
 
 def any_layer(layer_id):
