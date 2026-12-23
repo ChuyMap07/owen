@@ -5,8 +5,8 @@ En el teléfono ves el mismo chat de QGIS, el mapa y los layouts. Lo que escribe
 ## Conectarlo (una sola vez)
 
 1. Conecta el teléfono y la computadora a la **misma red Wi-Fi**. En campo, conecta la laptop a la zona Wi-Fi del teléfono.
-2. En QGIS abre Owen y pulsa **Conexiones** (el icono de enchufe) **→ Conectar QField**. Si Windows pregunta si QGIS puede usar la red, permítelo en **redes privadas**.
-3. En QField abre **Configuración → Complementos → Instalar complemento desde URL** y toca el **icono de código QR** de ese cuadro.
+2. En QGIS abre Owen y pulsa **Conexiones** (el icono de enchufe) **→ Conectar QField**. La primera vez pulsa **Permitir mi teléfono** y responde **Sí** a Windows.
+3. En QField abre el menú lateral, toca **⋮** y entra a los complementos (en algunas versiones están en **Configuración → General**, más abajo, en **Interfaz de usuario**). Toca **Instalar complemento desde URL** y luego el **icono de código QR**.
 4. Escanea el código que muestra QGIS y permite el complemento Owen.
 5. En las dos pantallas sale el mismo número. Pulsa **Autorizar** en QGIS.
 
@@ -38,7 +38,7 @@ Después basta con abrir QGIS y tocar el búho en QField.
 ## Si no conecta
 
 1. Comprueba que los dos equipos estén en la misma red. Si la computadora tiene varias, elige otra en **Red**.
-2. En Windows abre **Permitir una aplicación a través de Firewall** y marca QGIS en redes privadas.
+2. Si la ventana de QField muestra **Deja entrar a tu teléfono**, pulsa el botón y responde **Sí** a Windows. Se crea una regla del Firewall llamada «Owen - QField»: sólo para QGIS, sólo sus puertos (47811 a 47820) y sólo para equipos de tu misma red o de Tailscale. Vale también en redes públicas, por ejemplo la zona Wi-Fi del teléfono. Para quitarla, bórrala en «Firewall de Windows con seguridad avanzada».
 3. Si el teléfono pide permiso para usar la red local, acéptalo.
 4. Si cambió la dirección de la computadora y no la encuentra, pulsa **Conectar otro teléfono** y escanea el código nuevo.
 5. Si QField sigue mostrando el enlace anterior, ciérralo por completo y vuelve a abrirlo.

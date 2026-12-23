@@ -16,8 +16,8 @@ Es la forma recomendada: ves el mismo chat, el mapa y los layouts. Es gratis y s
 Conectarlo, una sola vez:
 
 1. Pon el teléfono y la computadora en la **misma red Wi-Fi**. En campo, conecta la laptop a la zona Wi-Fi del teléfono.
-2. En QGIS pulsa **Conexiones › Conectar QField**. Si Windows pregunta, permite QGIS en **redes privadas**.
-3. En QField abre **Configuración › Complementos › Instalar complemento desde URL** y toca el icono de código QR.
+2. En QGIS pulsa **Conexiones › Conectar QField**. La primera vez pulsa **Permitir mi teléfono** y responde **Sí** a Windows; no hay que cambiar nada más.
+3. En QField abre el menú lateral, toca **⋮** y entra a los complementos. Si no están ahí, ve a **Configuración › General** y baja hasta **Interfaz de usuario**. Toca **Instalar complemento desde URL** y luego el icono de código QR.
 4. Escanea el código que muestra QGIS.
 5. En las dos pantallas aparece un número. Si es el mismo, pulsa **Autorizar** en QGIS.
 
@@ -46,5 +46,6 @@ Ejecutar código, borrar datos o abrir ventanas sólo se acepta frente a QGIS.
 ## Si no conecta
 
 1. Comprueba que los dos equipos estén en la misma red. Las de hoteles, escuelas y oficinas suelen impedirlo.
-2. En Windows abre **Permitir una aplicación a través de Firewall** y marca QGIS en redes privadas.
-3. Si la computadora cambió de red, pulsa **Conectar otro teléfono** y escanea el código nuevo.
+2. Si la ventana de QField muestra **Deja entrar a tu teléfono**, pulsa el botón y responde **Sí** a Windows. El permiso es sólo para QGIS y para equipos conectados a tu misma red.
+3. Si la computadora tiene varias redes, elige la del teléfono en **Red**; cada una sale con su nombre, por ejemplo **Wi-Fi**.
+4. Si la computadora cambió de red, pulsa **Conectar otro teléfono** y escanea el código nuevo.

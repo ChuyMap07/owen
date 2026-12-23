@@ -2,13 +2,15 @@
 import math
 import os
 import queue
+import threading
+import time
 
-from qgis.PyQt.QtCore import QObject, QSize, Qt, QTimer
+from qgis.PyQt.QtCore import QCoreApplication, QObject, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
                                  QVBoxLayout, QWidget)
 
-from ..core import i18n, phone_link, qfield_link, qr, settings
+from ..core import i18n, phone_link, qfield_link, qr, settings, win_network
 from ..core.i18n import tr
 from . import data_icons, icons, theme
 from .widgets import DialogHead, OptionCard
@@ -16,11 +18,17 @@ from .data_hub import _row, _text
 
 PACKAGE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "qfield")
 STEPS = ("1. Conecta el teléfono a la misma red Wi-Fi que esta computadora, o esta computadora a la zona Wi-Fi del teléfono.",
-         "2. En QField abre Configuración › Complementos y toca «Instalar complemento desde URL».",
+         "2. En QField abre el menú lateral, toca ⋮ y entra a los complementos. Si no están ahí, ve a Configuración › General y baja "
+         "hasta «Interfaz de usuario». Toca «Instalar complemento desde URL».",
          "3. Toca el icono de código QR de ese cuadro y escanea este código.",
          "4. Permite el complemento Owen. En las dos pantallas saldrá el mismo número: autorízalo aquí.")
-HELP = ("¿No conecta? La primera vez Windows pregunta si QGIS puede usar la red: permítelo en redes privadas. "
-        "Las redes de hoteles, escuelas u oficinas suelen impedir que dos equipos se vean; usa la zona Wi-Fi del teléfono.")
+HELP = ("¿No conecta? Las redes de hoteles, escuelas u oficinas suelen impedir que dos equipos se vean; usa la zona Wi-Fi del teléfono.")
+PERMIT = ("Deja entrar a tu teléfono",
+          "El Firewall de Windows no deja que el teléfono llegue a Owen. Pulsa el botón y responde «Sí» a Windows: es una sola vez.",
+          "El permiso es sólo para QGIS y sólo para equipos conectados a la misma red que tú, también en redes públicas. "
+          "Además, Owen contesta únicamente a los teléfonos que autorices aquí.")
+DENIED = ("Windows no dio el permiso. Vuelve a intentarlo o, si es la red de tu casa u oficina, márcala como «Red privada» en la "
+          "configuración de Windows y permite QGIS en su Firewall.")
 SIDE = 1100
 QUALITY = 68        # el teléfono descifra la imagen: pesa más el tamaño que un poco de nitidez
 
@@ -292,10 +300,11 @@ class QFieldDialog(QDialog):
         self.problem = ""
         self.setObjectName("OwenQField")
         self.setWindowTitle(tr("Owen · QField"))
-        self.resize(560, 640)
+        self.resize(600, 560)
         t = theme.tokens()
         self.setStyleSheet(theme.dialog_qss(t, self.objectName()) + """
             QFrame#ask { background: %(accent_soft)s; border: 1px solid %(accent)s; border-radius: 8px; }
+            QFrame#notice { background: %(bg_surface)s; border: 1px solid %(warning)s; border-radius: 8px; }
             QLabel#number { color: %(accent_text)s; font-size: 30px; font-weight: bold; }""" % t)
         v = QVBoxLayout(self)
         v.setContentsMargins(19, 16, 19, 18)
@@ -318,21 +327,43 @@ class QFieldDialog(QDialog):
             box.addWidget(w)
         box.addLayout(_row(no, yes))
         v.addWidget(self.ask)
+        # --- lo que falta en Windows
+        self.waits = self.asking = self.denied = False      # falta el permiso; se está pidiendo; dijeron que no
+        self._shape = None
+        self.networks, self._checking, self._checked, self._result, self._answer = {}, False, 0.0, None, None
+        self.warn = QFrame()
+        self.warn.setObjectName("notice")
+        box = QVBoxLayout(self.warn)
+        title, self.warn_text, detail = (_text(s) for s in PERMIT)
+        title.setStyleSheet("font-weight: bold;")
+        detail.setStyleSheet(theme.muted(t, 11))
+        self.fix = theme.set_class(QPushButton(tr("Permitir mi teléfono")), "primary")
+        self.fix.clicked.connect(self.permit)
+        for w in (title, self.warn_text, detail):
+            box.addWidget(w)
+        box.addLayout(_row(self.fix))
+        self.warn.hide()
+        v.addWidget(self.warn)
         # --- código
         self.pairing = QWidget()
         form = QVBoxLayout(self.pairing)
         form.setContentsMargins(0, 0, 0, 0)
+        sides, steps = QHBoxLayout(), QVBoxLayout()     # pasos y código lado a lado: así cabe en pantallas bajas
+        sides.setSpacing(14)
         for step in STEPS:
-            form.addWidget(_text(step))
+            steps.addWidget(_text(step))
+        steps.addStretch(1)
+        sides.addLayout(steps, 1)
         self.qr = QLabel()
         self.qr.setAlignment(getattr(Qt, "AlignmentFlag", Qt).AlignCenter)
-        form.addWidget(self.qr)
+        sides.addWidget(self.qr)
+        form.addLayout(sides)
         self.address = QLabel()
         self.address.setTextInteractionFlags(getattr(Qt, "TextInteractionFlag", Qt).TextSelectableByMouse)
         self.address.setAlignment(getattr(Qt, "AlignmentFlag", Qt).AlignCenter)
         form.addWidget(self.address)
         self.network = QComboBox()
-        self.network.currentIndexChanged.connect(self.draw)
+        self.network.currentIndexChanged.connect(self.change_network)
         self.pick = QWidget()
         line = QHBoxLayout(self.pick)
         line.setContentsMargins(0, 0, 0, 0)
@@ -369,16 +400,90 @@ class QFieldDialog(QDialog):
     # ---- vida
     def open(self):
         self.problem = ""
-        if not self.bridge.start():
-            self.problem = tr("Otra ventana de QGIS o un programa ya usa esta conexión. Ciérralo y vuelve a intentar.")
-        elif not self.bridge.phones.items:
-            self.new_code()
+        self._checked = 0.0
+        self.denied = False
+        self.warn_text.setText(tr(PERMIT[1]))
+        self.waits = not self.bridge.server and win_network.unknown(self.program())
+        if not self.waits:              # escuchar dispara la pregunta de Windows: antes se explica y se pide el permiso exacto
+            self.connect_now()
         self.shown = None
         self.refresh()
         self.timer.start()
         self.show()
         self.raise_()
         self.activateWindow()
+
+    def connect_now(self):
+        if not self.bridge.start():
+            self.problem = tr("Otra ventana de QGIS o un programa ya usa esta conexión. Ciérralo y vuelve a intentar.")
+        elif not self.bridge.phones.items:
+            self.new_code()
+
+    # ---- la red en Windows
+    @staticmethod
+    def program():
+        return QCoreApplication.applicationFilePath()
+
+    def permit(self):
+        """Pide a Windows el permiso para el teléfono; la espera va en otro hilo."""
+        if self.asking:
+            return
+        self.asking = True
+        self.fix.setEnabled(False)
+        program, window = self.program(), int(self.winId())
+
+        def work():
+            try:
+                self._answer = win_network.allow_phone(program, list(qfield_link.PORTS), window)
+            except Exception:  # noqa: BLE001 - sin permiso todo sigue igual y se explica en la ventana
+                self._answer = False
+        threading.Thread(target=work, daemon=True).start()
+
+    def watch_network(self, online):
+        """Mientras se conecta, revisa cada pocos segundos y en otro hilo si Windows deja entrar al teléfono."""
+        if self._answer is not None:
+            allowed, self._answer = self._answer, None
+            self.asking, self.waits, self.denied, self._checked = False, not allowed, not allowed, 0.0
+            self.fix.setEnabled(True)
+            self.warn_text.setText(tr(PERMIT[1] if allowed else DENIED))
+            if not self.bridge.server:
+                self.connect_now()
+        if self._result is not None:
+            (host, (allowed, found)), self._result = self._result, None
+            self._checking = False
+            if found and found != self.networks:
+                self.networks = found
+                self.name_networks()
+            if host == self.host() and not self.asking:
+                self.waits = not allowed
+        if online:
+            self.waits = False
+        elif (os.name == "nt" and self.bridge.server and self.host() and not self._checking and not self.asking
+              and time.monotonic()-self._checked > 8):
+            self._checking, self._checked = True, time.monotonic()
+            host, program = self.host(), self.program()
+
+            def work():
+                self._result = (host, win_network.check(host, program))
+            threading.Thread(target=work, daemon=True).start()
+        self.warn.setVisible(self.waits)
+
+    def fit(self):
+        """Crece a lo alto cuando aparece el código, sin salirse de la pantalla."""
+        need = self.layout().totalHeightForWidth(self.width()) if self.layout().hasHeightForWidth() else self.layout().sizeHint().height()
+        screen = self.screen()
+        if need > self.height():
+            self.resize(self.width(), min(need, screen.availableGeometry().height()-40) if screen else need)
+
+    def host(self):
+        return self.network.currentData() or ""
+
+    def name_networks(self):
+        """«192.168.1.6 · Wi-Fi»: con varias redes, el nombre dice cuál es la del teléfono."""
+        for i in range(self.network.count()):
+            ip = self.network.itemData(i)
+            name = self.networks.get(ip, ("",))[0]
+            self.network.setItemText(i, "%s · %s" % (ip, name) if name else ip)
 
     def resume(self):
         """Al abrir QGIS, si ya hay un teléfono autorizado."""
@@ -411,14 +516,20 @@ class QFieldDialog(QDialog):
         found = qfield_link.addresses()
         self.network.blockSignals(True)
         self.network.clear()
-        self.network.addItems(found)
+        for ip in found:
+            self.network.addItem(ip, ip)
+        self.name_networks()
         self.network.blockSignals(False)
         self.pick.setVisible(len(found) > 1)
         self.draw()
         self.refresh()
 
+    def change_network(self, *_):
+        self._checked = 0.0
+        self.draw()
+
     def draw(self, *_):
-        server, host = self.bridge.server, self.network.currentText()
+        server, host = self.bridge.server, self.host()
         if not server or not server.link or not host:
             self.qr.clear()
             self.address.setText("")
@@ -436,6 +547,7 @@ class QFieldDialog(QDialog):
         image = image.scaled(side*math.ceil(5*ratio), side*math.ceil(5*ratio))
         image.setDevicePixelRatio(ratio)
         self.qr.setPixmap(QPixmap.fromImage(image))
+        self.qr.setMinimumSize(side*5, side*5)      # un código recortado no se puede escanear
         self.address.setText(url)
 
     def accept_phone(self):
@@ -463,6 +575,8 @@ class QFieldDialog(QDialog):
 
     def refresh(self):
         server, phones = self.bridge.server, self.bridge.phones.items
+        self.watch_network(bool(server and (server.candidate or any(server.online(k) for k in phones))))
+        server = self.bridge.server
         link = server.link if server else None
         if link and not link.alive() and not server.candidate:
             self.new_code()             # el código dura 15 minutos: se renueva solo mientras se ve
@@ -473,14 +587,20 @@ class QFieldDialog(QDialog):
         if c:
             self.who.setText(tr("%s quiere conectarse. Autorízalo sólo si ves este número en su pantalla:") % c["name"])
             self.number.setText(c["number"])
-        self.pairing.setVisible(bool(link) and not c)
-        if link and not self.network.count():
+        self.pairing.setVisible(bool(link) and not c and (self.denied or not self.waits))     # sin permiso, escanear no sirve
+        if self.waits:
+            self.status.setText("")
+        elif link and not self.network.count():
             self.status.setText(tr("Esta computadora no está conectada a ninguna red. Conéctala y vuelve a abrir esta ventana."))
         elif not server:
             self.status.setText(self.problem)
         else:
             self.status.setText("" if link or not phones else tr("Listo. Abre Owen en QField cuando quieras."))
         self.add.setVisible(bool(server and phones and not link))
+        shape = (self.waits, self.denied, bool(link), bool(c))
+        if shape != self._shape:            # sólo al cambiar lo que se ve: después manda el tamaño que ponga la persona
+            self._shape = shape
+            QTimer.singleShot(0, self.fit)
         rows = [(kid, p["name"], p["since"], bool(server and server.online(kid))) for kid, p in phones.items()]
         if rows != getattr(self, "_rows", None):
             self._rows = rows
