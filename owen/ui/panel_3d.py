@@ -1,0 +1,200 @@
+"""Panel «Capas 3D» de una escena: qué capa se levanta, desde qué altura y con qué forma, como en una escena de ArcGIS Pro.
+
+Se basa en la pestaña 3D del complemento Simbología Avanzada de Jesús Mora. Cada cambio se ve al momento en la escena.
+"""
+from qgis.PyQt.QtCore import QTimer
+from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QScrollArea, QVBoxLayout, QWidget)
+
+from ..core import symbol3d as S3
+from ..core.i18n import tr
+
+
+def _combo(options):
+    out = QComboBox()
+    for key, text in options.items():
+        out.addItem(tr(text[0] if isinstance(text, tuple) else text), key)
+    return out
+
+
+def _spin(low, high, suffix="", decimals=1):
+    out = QDoubleSpinBox()
+    out.setRange(low, high)
+    out.setDecimals(decimals)
+    out.setSuffix(suffix)
+    out.setKeyboardTracking(False)
+    return out
+
+
+class Layer3DPanel(QScrollArea):
+    """`layers()` da las capas de la escena y `scale()` su exageración."""
+
+    def __init__(self, layers, scale, parent=None):
+        super().__init__(parent)
+        from qgis.gui import QgsColorButton, QgsFieldExpressionWidget, QgsFileWidget
+        self.layers, self.scale, self.layer, self.loading = layers, scale, None, False
+        self.setWidgetResizable(True)
+        self.setMinimumWidth(270)
+        body = QWidget()
+        self.setWidget(body)
+        root = QVBoxLayout(body)
+        self.pick = QComboBox()
+        root.addWidget(self.pick)
+        self.enabled = QCheckBox(tr("Mostrar en 3D"))
+        self.enabled.setToolTip(tr("Sin marcar, la capa se dibuja plana sobre el terreno."))
+        root.addWidget(self.enabled)
+        self.fields = {"enabled": self.enabled}
+        self.rows = {}
+
+        def group(title, *rows):
+            box = QGroupBox(tr(title))
+            form = QFormLayout(box)
+            for key, label, widget, kinds in rows:
+                form.addRow(tr(label), widget)
+                self.fields[key] = widget
+                self.rows[key] = (form.labelForField(widget), widget, kinds)
+            root.addWidget(box)
+            return box
+        height = QgsFieldExpressionWidget()
+        height.setAllowEmptyFieldName(True)
+        model = QgsFileWidget()
+        model.setFilter("3D (*.obj *.gltf *.glb *.fbx *.dae *.3ds *.stl *.ply)")
+        self.g1 = group("Elevación", ("elevation", "Las entidades están", _combo(S3.ELEVATION), (0, 1, 2)),
+                        ("offset", "Subir o bajar", _spin(-100000, 100000, " m"), (0, 1, 2)))
+        self.g2 = group("Extrusión", ("extrusion", "Tipo", _combo(S3.EXTRUSION), (1, 2)), ("height", "Campo o expresión", height, (1, 2)),
+                        ("height_value", "Altura fija", _spin(0, 1000000), (1, 2)), ("unit", "Unidad", _combo(S3.UNITS), (1, 2)))
+        self.g3 = group("Símbolo", ("colors", "Color", _combo(S3.COLORS), (0, 1, 2)), ("color", "", QgsColorButton(), (0, 1, 2)),
+                        ("material", "Material", _combo(S3.MATERIALS), (0, 1, 2)), ("opacity", "Opacidad", _spin(0, 100, " %", 0), (0, 1, 2)),
+                        ("edges", "", QCheckBox(tr("Dibujar bordes")), (2,)), ("edge_color", "Color del borde", QgsColorButton(), (2,)),
+                        ("line", "Línea", _combo(S3.LINES), (1,)), ("line_width", "Ancho", _spin(.01, 100000, " m", 2), (1,)),
+                        ("line_height", "Alto del muro", _spin(.01, 100000, " m", 2), (1,)),
+                        ("shape", "Forma", _combo(S3.SHAPES), (0,)), ("size", "Tamaño", _spin(.01, 1000000, " m", 2), (0,)),
+                        ("model", "Archivo", model, (0,)))
+        self.note = QLabel("")
+        self.note.setWordWrap(True)
+        root.addWidget(self.note)
+        root.addStretch(1)
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.setInterval(350)
+        self.timer.timeout.connect(self.apply)
+        for w in self.fields.values():
+            for name in ("toggled", "currentIndexChanged", "valueChanged", "colorChanged", "fieldChanged", "fileChanged"):
+                signal = getattr(w, name, None)
+                if signal is not None and hasattr(signal, "connect"):
+                    signal.connect(self._changed)
+                    break
+        self.pick.currentIndexChanged.connect(lambda *_: self._choose(self.pick.currentData()))
+        self.refresh()
+
+    # -------------------------------------------------------- capas
+    def refresh(self, *_):
+        """La lista de capas, sin perder la elegida."""
+        from qgis.core import QgsVectorLayer
+        found = [x for x in self.layers() if isinstance(x, QgsVectorLayer) and x.isSpatial()]
+        keep = self.layer.id() if self._alive() else ""
+        self.pick.blockSignals(True)
+        self.pick.clear()
+        for x in found:
+            self.pick.addItem(x.name(), x.id())
+        self.pick.setCurrentIndex(max(0, self.pick.findData(keep)) if found else -1)
+        self.pick.blockSignals(False)
+        self._choose(self.pick.currentData())
+
+    def _alive(self):
+        try:
+            return self.layer is not None and self.layer.isValid()
+        except RuntimeError:                 # la capa se borró
+            self.layer = None
+            return False
+
+    def _choose(self, layer_id):
+        if self.timer.isActive():
+            self.timer.stop()
+            self.apply()
+        self.layer = next((x for x in self.layers() if x.id() == layer_id), None) if layer_id else None
+        for w in (self.enabled, self.g1, self.g2, self.g3):
+            w.setEnabled(self.layer is not None)
+        self.note.setText("" if self.layer is not None else tr("Esta escena no tiene capas de puntos, líneas o polígonos."))
+        if self.layer is None:
+            return
+        self.loading = True
+        try:
+            self.fields["height"].setLayer(self.layer)
+            self.show_config(S3.read(self.layer))
+        except S3.Symbol3DError as exc:
+            self.note.setText(tr(str(exc)))
+        finally:
+            self.loading = False
+        self._rows()
+
+    def show_config(self, config):
+        for key, w in self.fields.items():
+            v = config[key]
+            if key == "height":
+                w.setField(str(v or ""))
+            elif key == "model":
+                w.setFilePath(str(v or ""))
+            elif key in S3.OPTIONS:
+                w.setCurrentIndex(max(0, w.findData(v)))
+            elif key in ("color", "edge_color"):
+                w.setColor(QColor(v))
+            elif isinstance(w, QCheckBox):
+                w.setChecked(bool(v))
+            else:
+                w.setValue(float(v) * (100 if key == "opacity" else 1))
+
+    def config(self):
+        out = dict(S3.read(self.layer))      # lo que el panel no enseña (`scaled`) se conserva
+        for key, w in self.fields.items():
+            if key == "height":
+                out[key] = w.currentField()[0] or ""
+            elif key == "model":
+                out[key] = w.filePath()
+            elif key in S3.OPTIONS:
+                out[key] = w.currentData()
+            elif key in ("color", "edge_color"):
+                out[key] = w.color().name()
+            elif isinstance(w, QCheckBox):
+                out[key] = w.isChecked()
+            else:
+                out[key] = w.value() / (100 if key == "opacity" else 1)
+        return out
+
+    def _rows(self):
+        """Sólo lo que aplica al tipo de capa y a lo elegido."""
+        if not self._alive():
+            return
+        kind, c = S3._kind(self.layer), self.config()
+        on = c["enabled"]
+        extrude = c["extrusion"] != "ninguna"
+        hide = {"color": c["colors"] == "mapa", "edge_color": not c["edges"], "height": not extrude, "unit": not extrude,
+                "height_value": not extrude or bool(c["height"]), "line_height": c["line"] != "muro" or extrude, "model": c["shape"] != "modelo",
+                "size": c["shape"] in ("modelo", "simbolo"), "opacity": c["material"] != "normal"}
+        for key, (label, widget, kinds) in self.rows.items():
+            show = kind in kinds and not hide.get(key)
+            widget.setVisible(show)
+            if label is not None:
+                label.setVisible(show)
+        self.g2.setVisible(kind in (1, 2))
+        for g in (self.g1, self.g2, self.g3):
+            g.setEnabled(on)
+
+    # -------------------------------------------------------- aplicar
+    def _changed(self, *_):
+        if not self.loading and self._alive():
+            self._rows()
+            self.timer.start()
+
+    def apply(self):
+        if not self._alive():
+            return
+        config = self.config()
+        if config["shape"] == "modelo" and not config["model"] and S3._kind(self.layer) == 0:
+            self.note.setText(tr("Elige el archivo del modelo 3D."))
+            return
+        try:
+            S3.apply(self.layer, config, self.scale())
+            self.note.setText("")
+        except S3.Symbol3DError as exc:
+            self.note.setText(tr(str(exc)))

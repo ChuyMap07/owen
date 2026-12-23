@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 
 from ..core import scene3d as S
+from ..core import symbol3d
 from ..core.i18n import lang, tr
 from ..core.text import normalize
 from . import scene_view
@@ -518,3 +519,100 @@ def register(qtools):
             _open_page(files[0])
         return {"message": "\n".join(lines), "files": files, "path": files[0], "folder": str(prepared.folder), "exaggeration": ex,
                 "buildings": len(scene.buildings)}
+
+    @qtools.registry.tool(
+        "relief_3d", "Relieve con volumen en la escena 3D abierta: terrazas apiladas (maqueta de capas) o curvas de nivel gruesas a su altura.",
+        [Param("kind", "string", "terrazas o curvas", enum=["terrazas", "curvas"]),
+         Param("interval", "number", "metros entre un escalón y otro; sin decirlo, se elige", required=False)],
+        risk=RISK_EDIT, aliases={"tipo": "kind", "intervalo": "interval"})
+    def relief_3d(kind, interval=None):
+        from qgis.core import QgsProject
+        book = _book()
+        sid = book.current()
+        layer, step, count = book.relief(sid, kind, interval)
+        qtools.mark_result(layer)
+        book.show(sid)
+        qtools._push_undo(tr("relieve con volumen"), lambda i=layer.id(): QgsProject.instance().removeMapLayer(i) if QgsProject.instance().mapLayer(i) else None)
+        text = tr("Agregué %d terrazas a «%s», una cada %g m.") if kind == "terrazas" else tr("Agregué curvas con volumen en %d altitudes a «%s», una cada %g m.")
+        return {"message": text % (count, book.name(sid), step), "layers": [layer.name()], "interval": step}
+
+    @qtools.registry.tool(
+        "style_3d", "Cómo se ve una capa en la escena 3D: levantar polígonos con un campo o metros, líneas como muro o tubo, puntos como esfera, "
+                    "cilindro, cono o cubo; o dejarla plana.",
+        [Param("layer", "string", "capa de puntos, líneas o polígonos"),
+         Param("height", "string", "altura de la extrusión: un campo, metros o una expresión", required=False),
+         Param("unit", "string", "unidad de la altura", required=False, enum=["m", "pisos", "km", "ft"]),
+         Param("form", "string", "líneas: franja, muro, tubo o simple; puntos: esfera, cilindro, cono, cubo, toro, plano o simbolo", required=False),
+         Param("size", "number", "tamaño de la forma, ancho de la línea o alto del muro, en metros", required=False),
+         Param("offset", "number", "metros que se sube o se baja la capa", required=False),
+         Param("color", "string", "un color para toda la capa; sin decirlo, los colores del mapa", required=False),
+         Param("opacity", "number", "opacidad de 0 a 100", required=False),
+         Param("enabled", "boolean", "false = plana, sobre el terreno", required=False, default=True)],
+        risk=RISK_EDIT, aliases={"capa": "layer", "altura": "height", "unidad": "unit", "forma": "form", "shape": "form", "tamano": "size"})
+    def style_3d(layer, height=None, unit=None, form=None, size=None, offset=None, color=None, opacity=None, enabled=True):
+        from qgis.PyQt.QtGui import QColor
+        from .style_tools import _color
+        if not _three_d():
+            raise ToolError("Esta versión de QGIS no permite cambiar el 3D de una capa desde Owen. Actualiza QGIS a la 3.42 o más nueva.")
+        target = qtools.resolve_layer(layer, vector=True)
+        before = (target.renderer3D().clone() if target.renderer3D() is not None else None, target.customProperty(symbol3d.KEY))
+        try:
+            kind = symbol3d._kind(target)
+            config = symbol3d.read(target)
+            config["enabled"] = enabled is not False
+            if height not in (None, "") and kind in (1, 2):
+                m = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:m|metros|meters|metres)?\s*", str(height))
+                field = next((n for n in target.fields().names() if normalize(n) == normalize(str(height))), None)
+                config["extrusion"] = "plana" if kind == 2 else "base"
+                config["height"] = "" if m else field or str(height)
+                if m:
+                    config["height_value"] = float(m[1].replace(",", "."))
+                config["unit"] = unit or ("pisos" if field and S.FLOOR_FIELD.match(field) else "m")
+            if form:
+                key = "line" if kind == 1 else "shape"
+                if kind == 2 or form not in symbol3d.OPTIONS[key]:
+                    raise ToolError("«%s» no aplica a «%s». Opciones: %s." % (
+                        form, target.name(), ", ".join(symbol3d.OPTIONS[key]) if kind != 2 else "los polígonos se levantan con una altura"))
+                config[key] = form
+            if size:
+                config[("size", "line_height" if config["line"] == "muro" else "line_width", "height_value")[kind]] = float(size)
+            if offset is not None:
+                config["offset"] = float(offset)
+            if color:
+                config.update(colors="uno", color=QColor(_color(color)).name())
+            if opacity is not None:
+                config["opacity"] = max(0.0, min(100.0, float(opacity))) / 100
+            book = scene_view.book()
+            sid = book.current() if book is not None else None
+            symbol3d.apply(target, config, book.scale(sid) if sid else 1.0)
+        except symbol3d.Symbol3DError as exc:
+            raise ToolError(str(exc)) from exc
+
+        def undo():
+            target.setRenderer3D(before[0])
+            target.setCustomProperty(symbol3d.KEY, before[1]) if before[1] else target.removeCustomProperty(symbol3d.KEY)
+        qtools._push_undo(tr("3D de «%s»") % target.name(), undo)
+        if sid:
+            book.show(sid)
+            book.panel_changed(sid)
+        text = tr("«%s» quedó plana sobre el terreno.") if not config["enabled"] else tr("«%s» ya se ve en 3D.")
+        lines = [text % target.name()]
+        if not sid:
+            lines.append(tr("Todavía no hay una escena abierta. Pídeme «muéstrame este mapa en 3D»."))
+        return {"message": " ".join(lines), "layers": [target.name()]}
+
+
+def _three_d():
+    try:
+        import qgis._3d  # noqa: F401
+        from qgis.core import Qgis
+        return hasattr(Qgis, "Point3DShape")
+    except ImportError:
+        return False
+
+
+def _book():
+    book = scene_view.book()
+    if book is None or not book.scenes:
+        raise ToolError("Primero abre una escena 3D: pídeme «muéstrame este mapa en 3D».")
+    return book

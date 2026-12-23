@@ -11,7 +11,7 @@ import ayuda
 OUT, WORK = os.environ["OWEN_OUT"], os.environ["OWEN_WORK"]
 import faulthandler
 TRACE = open(OUT + ".pila", "w")
-faulthandler.dump_traceback_later(60, file=TRACE)          # si algo se traba, dónde
+faulthandler.dump_traceback_later(200, file=TRACE)          # si algo se traba, dónde
 SHOTS = os.environ.get("OWEN_CAPTURAS")
 lines = []
 
@@ -142,6 +142,28 @@ def run():
         ck("al cerrar la ventana regresa a su pestaña", not page.isWindow() and m.view_stack.currentWidget() is page)
         do("view_3d", area="MDE de prueba", look_from="norte"); pump(2)
         ck("la misma zona usa la misma pestaña", len(book.items()) == 1, book.items())
+        r = do("relief_3d", kind="terrazas"); pump(3); shot("terrazas")
+        log("     " + r["message"])
+        terraces = [x for x in prj.mapLayers().values() if x.customProperty("owen_relieve3d") == "terrazas"][0]
+        ck("las terrazas quitan las paredes sueltas", "Paredes" not in [x.name() for x in scene.canvas.mapSettings().layers()])
+        ck("las terrazas cubren toda la zona", abs(sum(f.geometry().area() for f in terraces.getFeatures()) / 81e6 - 1) < .01,
+           sum(f.geometry().area() for f in terraces.getFeatures()))
+        book.change(sid, exaggeration=4); pump(2); shot("terrazas_x4")
+        ck("crecen con el relieve", terraces.customProperty("owen_escala3d") == 4, terraces.customProperty("owen_escala3d"))
+        r = do("relief_3d", kind="curvas", interval=50); pump(3); shot("curvas")
+        log("     " + r["message"])
+        ck("las curvas ocultan las terrazas", not prj.layerTreeRoot().findLayer(terraces.id()).isVisible()
+           and "Paredes" in [x.name() for x in scene.canvas.mapSettings().layers()])
+        page.show_panel(True); pump(1); page.panel.pick.setCurrentIndex(page.panel.pick.findText("Casas")); pump(1)
+        ck("el panel lee la capa", page.panel.layer is casas and page.panel.fields["extrusion"].currentData() == "plana", page.panel.config())
+        page.panel.fields["height"].setField("pisos"); page.panel.fields["unit"].setCurrentIndex(page.panel.fields["unit"].findData("pisos"))
+        page.panel.fields["colors"].setCurrentIndex(0); page.panel.fields["edges"].setChecked(True); pump(3); shot("panel")
+        from owen.core import symbol3d
+        now = symbol3d.saved(casas)
+        ck("y la cambia", now["unit"] == "pisos" and now["height"] == "pisos" and now["edges"], now)
+        r = do("style_3d", layer="Casas", height="300", color="rojo"); pump(2); shot("rojo")
+        ck("también desde el chat", symbol3d.saved(casas)["height_value"] == 300 and symbol3d.saved(casas)["color"] == "#e31a1c" and page.panel.fields["height_value"].value() == 300, (r, symbol3d.saved(casas)))
+        page.show_panel(False)
         book.rename(sid, "Cerro"); m._refresh_tabs()
         path = os.path.join(WORK, "p.qgz"); prj.write(path); pump(1)
         prj.clear(); pump(1)

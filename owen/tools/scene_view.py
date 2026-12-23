@@ -11,6 +11,7 @@ import uuid
 
 from ..core import maps
 from ..core import scene3d as S
+from ..core import symbol3d
 from ..core.i18n import tr
 
 SCOPE, ENTRY = "owen", "escenas_3d"
@@ -134,27 +135,7 @@ def _no_culling():
 
 def raise_buildings(layer, expression):
     """Levanta los polígonos de la capa: su base sigue el terreno."""
-    from qgis._3d import QgsPhongMaterialSettings, QgsPolygon3DSymbol, QgsVectorLayer3DRenderer
-    from qgis.core import Qgis, QgsAbstract3DSymbol, QgsProperty, QgsPropertyCollection
-    from qgis.PyQt.QtGui import QColor
-    symbol = QgsPolygon3DSymbol()
-    group = getattr(QgsAbstract3DSymbol, "Property", QgsAbstract3DSymbol)
-    props = QgsPropertyCollection()
-    key = getattr(group, "ExtrusionHeight", None)
-    props.setProperty(key if key is not None else group.PropertyExtrusionHeight, QgsProperty.fromExpression(expression))
-    symbol.setDataDefinedProperties(props)
-    symbol.setAltitudeClamping(Qgis.AltitudeClamping.Relative)
-    symbol.setAltitudeBinding(Qgis.AltitudeBinding.Centroid)
-    paint = QgsPhongMaterialSettings()
-    paint.setDiffuse(QColor("#e4dccf"))
-    paint.setAmbient(QColor("#6e675d"))
-    paint.setSpecular(QColor("#1c1c1c"))
-    symbol.setMaterialSettings(paint)
-    renderer = QgsVectorLayer3DRenderer(symbol)
-    renderer.setLayer(layer)
-    layer.setRenderer3D(renderer)
-    if hasattr(layer, "trigger3DUpdate"):
-        layer.trigger3DUpdate()
+    symbol3d.apply(layer, {"elevation": "relativa", "extrusion": "plana", "height": expression, "colors": "uno"})
 
 
 class _Scene:
@@ -434,6 +415,7 @@ class Book:
             layer = maps.any_layer(d["buildings"]) or QgsProject.instance().mapLayer(d["buildings"])
             if layer is not None and layer.renderer3D() is None:
                 raise_buildings(layer, d["expression"])
+        self._rescale(scene)
         side = max(d["rect"][2] - d["rect"][0], d["rect"][3] - d["rect"][1])
         terrain = QgsDemTerrainSettings.create() if hasattr(QgsDemTerrainSettings, "create") else QgsDemTerrainSettings()
         terrain.setLayer(scene.terrain)
@@ -454,12 +436,24 @@ class Book:
             scene.busy = False
         self._apply(scene)
 
+    def _rescale(self, scene):
+        """QGIS estira las altitudes pero no la extrusión: terrazas y curvas llevan la exageración en su altura."""
+        for layer in self._map_layers(scene):
+            config = symbol3d.saved(layer) if hasattr(layer, "renderer3D") else None
+            if config and config["scaled"] and config["enabled"] and layer.customProperty("owen_escala3d") != scene.data["exaggeration"]:
+                symbol3d.apply(layer, config, scene.data["exaggeration"])
+                layer.setCustomProperty("owen_escala3d", scene.data["exaggeration"])
+
+    def _map_layers(self, scene):
+        if scene.data["map"] in (None, maps.active_id()):
+            scene.layers = [x for x in self.iface.mapCanvas().layers() if x.crs().isValid()]
+        return [x for x in scene.layers if _living(x)]
+
     def _wanted(self, scene):
         """Las capas encendidas de su mapa, de arriba a abajo; debajo el relieve y, sueltas, las paredes."""
-        if scene.data["map"] in (None, maps.active_id()):
-            scene.layers = [x for x in self.iface.mapCanvas().layers() if x.crs().isValid() and x is not scene.terrain]
-        keep = [x for x in scene.layers if _living(x)]
-        return ([scene.walls] if scene.walls is not None else []) + keep + [scene.terrain]
+        keep = self._map_layers(scene)
+        block = any(x.customProperty("owen_relieve3d") == "terrazas" for x in keep)      # las terrazas ya traen sus costados
+        return ([scene.walls] if scene.walls is not None and not block else []) + keep + [scene.terrain]
 
     def _apply(self, scene):
         if scene.busy or not _alive(scene.canvas) or scene.terrain is None:
@@ -469,6 +463,8 @@ class Book:
             wanted, settings = self._wanted(scene), scene.canvas.mapSettings()
             if [x.id() for x in settings.layers()] != [x.id() for x in wanted]:
                 settings.setLayers(wanted)
+                self._rescale(scene)
+                self.panel_changed(scene.data["id"])
             _later(*scene.old)
             scene.old = []
         finally:
@@ -525,6 +521,55 @@ class Book:
             out["layer"] = d["source_layer"]
         return out
 
+    def layers(self, sid):
+        """Capas de la escena que se pueden levantar."""
+        return self._map_layers(self.scenes[sid]) if sid in self.scenes else []
+
+    def panel_changed(self, sid):
+        """El panel «Capas 3D» vuelve a leer las capas."""
+        m = maps.manager()
+        page = m.scene_pages.get(sid) if m is not None else None
+        if page is not None:
+            page.layers_changed()
+
+    def scale(self, sid):
+        return self.scenes[sid].data["exaggeration"] if sid in self.scenes else 1.0
+
+    def current(self):
+        """La escena a la vista; si no, la última que se abrió."""
+        m = maps.manager()
+        key = (m.active_view_key or "") if m is not None else ""
+        if key[6:] in self.scenes and key.startswith("scene:"):
+            return key[6:]
+        return next((k for k in reversed(self.scenes) if self.scenes[k].canvas is not None), next(reversed(self.scenes), None))
+
+    def relief(self, sid, kind, interval=None):
+        """Agrega terrazas o curvas con volumen al mapa de la escena. → (capa, intervalo, escalones)"""
+        from qgis.core import QgsProject
+        from . import scene_relief
+        scene = self.scenes[sid]
+        if scene.data["map"]:
+            maps.focus(scene.data["map"])
+        for old in [x for x in self.iface.mapCanvas().layers() if x.customProperty("owen_relieve3d") and x.name().endswith("· " + scene.data["name"])]:
+            node = QgsProject.instance().layerTreeRoot().findLayer(old.id())
+            if node is not None:
+                node.setItemVisibilityChecked(False)             # dos relieves en el mismo sitio se tapan
+        layer, step, count = scene_relief.make(scene, kind, interval)
+        QgsProject.instance().addMapLayer(layer, False)
+        QgsProject.instance().layerTreeRoot().insertLayer(0, layer)
+        return layer, step, count
+
+    def ask_relief(self, sid, kind):
+        """Desde el menú de la escena: pregunta el intervalo y lo pide en el chat."""
+        from qgis.PyQt.QtWidgets import QInputDialog
+        from . import scene_relief
+        _e, low, high = _edges(self.scenes[sid].data["dem"])
+        good = scene_relief.nice_interval(max(1.0, high - low))
+        step, ok = QInputDialog.getDouble(self.iface.mainWindow(), tr("Relieve con volumen"), tr("Metros entre un escalón y otro:"), good, .1, 5000, 1)
+        if ok and callable(self.ask):
+            self.ask((tr("haz terrazas apiladas en la escena 3D cada %g m") if kind == "terrazas"
+                      else tr("haz curvas de nivel con volumen en la escena 3D cada %g m")) % step)
+
     # -------------------------------------------------------- cámara
     def look(self, sid):
         """Pone la cámara: donde la dejó la persona o, si no, de frente a la escena completa."""
@@ -572,6 +617,7 @@ def _valid(d):
             and isinstance(d.get("rect"), list) and len(d["rect"]) == 4 and all(number(v) for v in d["rect"])
             and d["rect"][0] < d["rect"][2] and d["rect"][1] < d["rect"][3] and isinstance(d.get("epsg"), int)
             and number(d.get("exaggeration")) and 0 < d["exaggeration"] <= 50 and (d.get("side") in S.SIDES or d.get("side") == "arriba")
+            and str(d.get("native") or "Owen 3D ").startswith("Owen 3D ")
             and (camera is None or isinstance(camera, list) and len(camera) == 6 and all(number(v) for v in camera))
             and all(d.get(k) is None or isinstance(d[k], str) for k in ("map", "buildings", "expression", "source_layer", "native")))
 

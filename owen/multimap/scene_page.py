@@ -3,7 +3,7 @@
 pestañas (viaja aquí mientras la escena está a la vista), luego los controles de Owen y debajo la vista 3D de QGIS."""
 
 from qgis.PyQt.QtCore import QTimer, Qt
-from qgis.PyQt.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMenu, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ..core.i18n import tr
 from .attribute_table import _StripHolder
@@ -34,7 +34,11 @@ class ScenePage(QWidget):
         self.wait = QLabel(tr("Preparo la escena 3D…"))
         self.wait.setAlignment(qenum(Qt, "AlignmentFlag", "AlignCenter"))
         self.wait.setWordWrap(True)
-        lay.addWidget(self.wait, 1)
+        self.panel = None                    # «Capas 3D», se crea al pedirlo
+        self.body = QSplitter()
+        self.body.setChildrenCollapsible(False)
+        self.body.addWidget(self.wait)
+        lay.addWidget(self.body, 1)
 
     def _menu_button(self, text):
         b = QToolButton()
@@ -63,6 +67,18 @@ class ScenePage(QWidget):
         self.c_walls.setToolTip(tr("Cierra los bordes del terreno para que se vea como un bloque macizo"))
         self.c_walls.clicked.connect(lambda on: self.book.change(self.scene_id, walls=bool(on)))
         row.addWidget(self.c_walls)
+        b = self._menu_button(tr("Volumen"))
+        b.setToolTip(tr("Convierte el relieve en una maqueta de capas o en curvas gruesas"))
+        for kind, text in (("terrazas", "Terrazas apiladas…"), ("curvas", "Curvas de nivel con volumen…")):
+            b.menu().addAction(tr(text)).triggered.connect(lambda _c=False, k=kind: self.book.ask_relief(self.scene_id, k))
+        row.addWidget(b)
+        self.b_layers = QToolButton()
+        self.b_layers.setText(tr("Capas 3D"))
+        self.b_layers.setToolTip(tr("Levanta edificios, muros o puntos: altura, forma y color de cada capa"))
+        self.b_layers.setAutoRaise(True)
+        self.b_layers.setCheckable(True)
+        self.b_layers.toggled.connect(self.show_panel)
+        row.addWidget(self.b_layers)
         b = self._menu_button(tr("Guardar modelo"))
         for kind, text in (("pagina", "Página web para compartir"), ("glb", "GLB para Blender"), ("stl", "STL para impresora 3D")):
             b.menu().addAction(tr(text)).triggered.connect(lambda _c=False, k=kind: self.book.export(self.scene_id, k))
@@ -81,8 +97,26 @@ class ScenePage(QWidget):
         """La vista 3D de QGIS entra en la página."""
         self.content = widget
         self.wait.hide()
-        self.layout().addWidget(widget, 1)
+        self.body.insertWidget(0, widget)
+        self.body.setStretchFactor(0, 1)
         widget.show()
+
+    def show_panel(self, on):
+        if on and self.panel is None:
+            from ..ui.panel_3d import Layer3DPanel
+            self.panel = Layer3DPanel(lambda: self.book.layers(self.scene_id), lambda: self.book.scale(self.scene_id), self)
+            self.body.addWidget(self.panel)
+            self.body.setStretchFactor(self.body.count() - 1, 0)
+        if self.panel is not None:
+            self.panel.setVisible(on)
+            if on:
+                self.panel.refresh()
+        if self.b_layers.isChecked() != on:
+            self.b_layers.setChecked(on)
+
+    def layers_changed(self):
+        if self.panel is not None and self.panel.isVisible():
+            self.panel.refresh()
 
     def lost(self, text):
         """QGIS cerró la vista 3D: la página queda lista para volver a abrirla."""

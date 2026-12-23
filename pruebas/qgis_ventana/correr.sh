@@ -5,7 +5,7 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TMP="$(mktemp -d)"
 status=0
-[ $# -gt 0 ] || set -- general compat edge ui tables owen un_owen
+[ $# -gt 0 ] || set -- general compat edge ui tables owen un_owen escena
 una() {
   local t="$1" PLUG
   PLUG="$TMP/$t/profiles/default/python/plugins"
