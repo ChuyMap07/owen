@@ -91,8 +91,9 @@ class QgisTools:
         from . import site_study_tools, site_tools
         site_tools.register(self)
         site_study_tools.register(self)
-        from . import route_tools
+        from . import route_tools, scene3d_tools
         route_tools.register(self)
+        scene3d_tools.register(self)
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,
@@ -360,6 +361,10 @@ class QgisTools:
             lines.append("... y %d capas más (usa list_layers)." % (len(layers) - max_layers))
         from ..core import maps
         line = maps.context_line()
+        if line:
+            lines.append(line)
+        from . import scene_view
+        line = scene_view.context_line()
         if line:
             lines.append(line)
         try:

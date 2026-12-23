@@ -186,6 +186,7 @@ class OwenPlugin:
         except Exception:  # noqa: BLE001
             pass
         self._start_maps()
+        self._start_scenes()
         # Asistente de errores: botón «Preguntar a Owen» cuando falla un geoproceso o un script.
         self.error_watcher = None
         try:
@@ -205,6 +206,14 @@ class OwenPlugin:
                 return
             maps.watch(self._one_owen)
             maps.start(self.iface)
+        except Exception:  # noqa: BLE001 - nunca impedir que cargue
+            pass
+
+    def _start_scenes(self):
+        """Las escenas 3D del proyecto, en pestañas junto a los mapas."""
+        try:
+            from .tools import scene_view
+            scene_view.start(self.iface, lambda text: (self.toggle(True), self.main.dock._send_text(text)))
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
 
@@ -418,6 +427,11 @@ class OwenPlugin:
             close_diagram()
         except Exception:  # noqa: BLE001
             pass
+        try:
+            from .tools import scene_view
+            scene_view.stop()
+        except Exception:  # noqa: BLE001
+            pass
         try:                       # primero los mapas: devuelve sus capas al proyecto y la ventana a su lugar
             from .core import maps
             maps.unwatch(self._one_owen)
@@ -493,6 +507,7 @@ class OwenPlugin:
             from .core import maps
             if maps.enabled() != (maps.manager() is not None) and not maps.standalone_active():
                 maps.apply(self.iface)
+                self._start_scenes()
         except Exception:  # noqa: BLE001
             pass
         for surface in [self.main] + list(self.designers.values()):

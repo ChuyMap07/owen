@@ -60,7 +60,7 @@ CATEGORIES = {
               "weighted_overlay", "run_ai_model", "evaluate_objects", "review_objects", "finish_object_review", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
               "clip_layer", "raster_statistics"],
     "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
-    "analisis": ["site_study", "open_site_planner", "design_route", "route_standards", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+    "analisis": ["site_study", "open_site_planner", "design_route", "route_standards", "view_3d", "export_3d", "relief_3d", "style_3d", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
                  "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
     "calidad": ["verify_result", "check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
@@ -469,6 +469,10 @@ _TASKS = [
      r"\b(?:carretera|autopista|camino|tren|ferrocarril|road|railway)\b.*\b(?:de|entre|desde|from|between|una)\b.+\b(?:a|y|hasta|to|and|con)\b|"
      r"\bcurvas?\b.*\btipo (?:et|[abcd])\d?\b", None, ("design_route", "route_standards")),
     (r"^(?:y |ahora|lo mismo|now|repit\w*|prueba)\b|\bevit\w*|\bkm/h|\bvelocidad\b|pendiente", r"Cortes y terraplenes", ("design_route",)),
+    (r"^(?:y |ahora|mejor|now|gira\w*|hazl[oa])\b|\bdesde\b|\bfrom the\b|relieve|paredes|escalon\w*|\bcurvas\b|gruesas|estira\w*|exagera\w*|sube\w*|vuelta|guarda\w*|"
+     r"archivo|pagina web|telefono|\bglb\b|\bconos?|cilindros?|esferas?|tubos?|muros?|\balt[ao]\b|altura", r"Escena 3D abierta", ("view_3d", "export_3d", "relief_3d", "style_3d")),
+    (r"\b3 ?-?d\b|tres dimensiones|tridimensional|three dimensions|trois dimensions|\b(?:escena|scene|cena|maqueta|blender|stl|extru\w+|volumen)\b|"
+     r"\bimpr\w+ 3|\bterrazas\b|\b(?:levanta\w*|raise|eleva\w*)\b", None, ("view_3d", "export_3d", "relief_3d", "style_3d")),
     (r"cuant\w* (?:gente|personas|habitantes)|how many people|poblacion (?:estimada|que vive)|\bestima\w* la poblacion|"
      r"\b(?:edificios|construcciones|buildings|batiments|predios|calles|streets|ruas|rios y lagos|rivers and lakes|uso del suelo de overture|"
      r"farmacias|pharmacies|hospital\w*|escuelas|schools|restaurantes|hoteles|gasolineras|bancos)\b[^?]* (?:de|en|a|in|of|del|do|da|cerca|alrededor) |"

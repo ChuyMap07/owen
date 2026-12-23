@@ -230,7 +230,7 @@ def fix_phrases(text):
 _VERBATIM = re.compile(r'"[^"\n]*"|«[^»\n]*»|\b[A-Za-z]:[\\/][^\s"«»]*|\bhttps?://\S+|'
                        r'[\w\-()]+\.(?:dwg|dxf|dgn|gdb|lyrx?|mapx|aprx|[mlp]pkx?|mdb|mxd)\b|\b(?:[Tt]ipo|[Tt]ype) [A-D]\d?\b')
 # «traza una carretera de Güémez a Llera»: los pueblos chicos no están en el vocabulario y se «corregían» (Llera → lleras).
-_ROUTE = re.compile(r"(?i)\b(?:tra[zsc]\w*|dise[nñ]\w*|prop\w+|plane\w*|plan|design|projet\w*)\b.*\b(?:carretera|autopista|libramiento|camino|v[ií]a|tren|ferrocarril|road|highway|"
+_ROUTE = re.compile(r"(?i)\b3 ?-?d\b|\b(?:stl|glb)\b|\b(?:tra[zsc]\w*|dise[nñ]\w*|prop\w+|plane\w*|plan|design|projet\w*)\b.*\b(?:carretera|autopista|libramiento|camino|v[ií]a|tren|ferrocarril|road|highway|"
                     r"rail\w*|rodovia|ferrovia|estrada|route|autoroute|voie|chemin)\b|\b(?:pasando|passing|passando|passant)\b|"
                     r"\b(?:carretera|autopista|libramiento|f[eé]rrea|tren|ferrocarril|road|highway|railway|railroad)\b.*\b(?:de|desde|entre|from|between) (?-i:[A-ZÁÉÍÓÚÑ])\w+.* "
                     r"(?:a|al|hasta|y|to|and) (?-i:[A-ZÁÉÍÓÚÑ])|"

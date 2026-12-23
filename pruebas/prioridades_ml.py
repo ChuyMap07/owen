@@ -51,6 +51,14 @@ CASES = [
     ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
     ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
     ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- escenas 3D ---
+    ("es", "muéstrame el Cerro de la Silla en 3D", "base", "escena3d", "view_3d"),
+    ("es", "haz una vista 3D de Reynosa con edificios", "base", "escena3d", "view_3d"),
+    ("es", "ponme la carta F14B24 en 3D", "base", "escena3d", "view_3d"),
+    ("es", "exporta a STL el Nevado de Toluca", "base", "escena3d", "export_3d"),
+    ("en", "show me Grand Canyon in 3D", "base", "escena3d", "view_3d"),
+    ("pt", "mostre este mapa em 3D", "base", "escena3d", "view_3d"),
+    ("fr", "montre cette carte en 3D", "base", "escena3d", "view_3d"),
     # --- trazos nuevos de carreteras y vías férreas (dibujar las que ya existen es OSM o INEGI) ---
     ("es", "traza una carretera tipo C de Ciudad Victoria a Jaumave", "base", "trazo", "design_route"),
     ("es", "traza una vía férrea de carga de Reynosa a Matamoros", "base", "trazo", "design_route"),

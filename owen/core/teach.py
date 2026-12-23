@@ -285,6 +285,31 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "view_3d": (
+        "Una escena 3D junta tres cosas: un modelo de elevación que da la altura, tu mapa puesto encima como una tela y los edificios levantados "
+        "con su altura. El relieve se exagera porque a escala real casi no se nota: una sierra de 1 km en 40 km de ancho parece plana.",
+        ["Ver › Vistas de mapa 3D › Nueva vista de mapa 3D.",
+         "En la vista, Configurar › Terreno: tipo «MDE (capa ráster)», elige tu modelo de elevación y sube la Escala vertical a 2 o 3.",
+         "En una capa de polígonos, Propiedades › Vista 3D › Símbolo único, y en Extrusión pon el campo de altura (o pisos × 3).",
+         "Gira con el botón central del ratón y acerca con la rueda."]),
+    "relief_3d": (
+        "Cada terraza agrupa el terreno entre dos altitudes y se levanta completa, como una maqueta de cartón: así se leen los desniveles sin "
+        "fijarse en los colores. El intervalo decide el detalle: muchos escalones se confunden y pocos esconden las formas.",
+        ["Ráster › Extracción › Curvas de nivel, con la casilla «Polígonos de contorno» y tu intervalo.",
+         "Propiedades › Vista 3D de la capa nueva: altura absoluta y extrusión con el campo de altitud.",
+         "Ábrela en Ver › Vistas de mapa 3D."]),
+    "export_3d": (
+        "El terreno se convierte en una malla de triángulos con tu mapa como textura. Para imprimir, además se cierra con paredes y piso: una "
+        "impresora 3D necesita un sólido sin huecos.",
+        ["En la vista 3D de QGIS: Exportar escena 3D (OBJ).",
+         "Ábrela en Blender para revisarla; para imprimir, ciérrala y guárdala como STL.",
+         "Revisa la escala: 10 km en 20 cm son 1:50 000."]),
+    "style_3d": (
+        "La extrusión levanta cada figura desde el suelo hasta el valor que indiques. Si no es una altura de verdad (por ejemplo, población), dilo en "
+        "la leyenda: quien mire puede creer que son edificios.",
+        ["Propiedades de la capa › Vista 3D.",
+         "Elige Símbolo único y la fijación de altitud (relativa al terreno o absoluta).",
+         "En Extrusión usa el botón de definido por datos para elegir un campo."]),
     "design_route": (
         "Un trazo se arma en tres pasos. En planta, tangentes unidas con curvas y espirales: la espiral deja que el volante gire poco a poco y que la "
         "sobreelevación crezca sin brincos. En perfil, una rasante con pendientes que el vehículo sí puede subir y curvas verticales para ver a "
