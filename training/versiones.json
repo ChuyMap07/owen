@@ -1,0 +1,9 @@
+{
+ "v12": {"desde": "v11", "familias": ["mapas", "atlas", "animacion", "cad"], "refuerzo": []},
+ "v13": {"desde": "v12", "familias": ["sitios", "varios_mapas"], "refuerzo": []},
+ "v14": {"desde": "v13", "familias": ["mundo"], "refuerzo": []},
+ "v15": {"desde": "v14", "familias": ["informes"], "refuerzo": []},
+ "v16": {"desde": "v15", "familias": ["cambios"], "refuerzo": []},
+ "v17": {"desde": "v16", "familias": ["procedimientos"], "refuerzo": []},
+ "v18": {"desde": "v17", "familias": ["objetos", "geologia"], "refuerzo": []}
+}

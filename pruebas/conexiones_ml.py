@@ -29,6 +29,8 @@ CASES = [
 ("es", "las curvas de nivel de la carta que acabas de descargar", [(LD, CURV)]),
 ("es", "dame los ríos de la carta que descargué", [(LD, {"what": "corrientes de agua", "codes": ["F14B24"]})]),
 ("en", "load the contour lines of the chart you just downloaded", [(LD, CURV)]),
+("en", "load the rivers of the chart you just downloaded", [(LD, {"what": "corrientes de agua", "codes": ["F14B24"]})]),
+("en", "load the schools of the chart you just downloaded", [(LD, {"what": "escuelas", "codes": ["F14B24"]})]),
 ("pt", "carregue as curvas de nível da carta que você acabou de baixar", [(LD, CURV)]),
 ("fr", "charge les courbes de niveau de la carte que tu viens de télécharger", [(LD, CURV)]),
 # sin clave: la más reciente; «de todas las cartas»: todas

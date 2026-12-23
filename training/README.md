@@ -129,24 +129,22 @@ Abre el cuaderno [owen_v9_colab.ipynb](owen_v9_colab.ipynb) en una sesión GPU c
 
 Para ensayar la generación sin GPU desde la raíz ejecuta `python training/preparar_v9.py --conversations 180 --out ruta-vacia`. Regenera las especificaciones desde el complemento, comprueba que estén las herramientas de v9, valida los pasos y mezcla los ejemplos nuevos con repaso. La ejecución completa usa 5000 conversaciones de base. El archivo resumen_v9.json registra el reparto por plantilla. El cuaderno utiliza las versiones instalables de las dependencias de Colab y guarda la lista efectiva de cada ejecución.
 
-## Preparar v12: el entrenamiento completo (desde el complemento 2.58.6)
+## Preparar de la v12 en adelante
 
-`training/owen_v12_mapas_colab.ipynb` parte del LoRA de v11 y usa `preparar_mapas.py`:
-
-- `familias_mapas.py` genera peticiones de `design_map`, `edit_layout_*`, `set_layout_text`, pastel, Wada y mapas de población, con
-  capas, campos, lugares y palabras repartidos entre entrenamiento, validación y prueba. El examen (`reserved()`) está escrito a mano.
-- Cualquier archivo `training/familias_<tema>.py` con `PREFIX`, `TOPICS`, `examples(split, i, rng)` y `reserved()` se suma solo.
-- Hoy suma mapas, atlas y dashboards, animaciones y CAD/ArcGIS Pro, además de lo de `owen_v12_colab.ipynb` (ese cuaderno ya no hace falta).
-- El repaso sale de `preparar_v12.py` si ya está integrado o, si no, de `preparar_v11.py`.
+Los cuadernos de Colab, el ZIP y el orden están en [`entrenamiento/`](../entrenamiento/README.md). `versiones.json` dice qué familias (`familias_*.py`)
+estrena cada versión; lo anterior entra como repaso.
 
 ```bash
-python training/preparar_mapas.py --conversations 5000 --out training/data   # 5,853 filas de entrenamiento
-python training/preparar_mapas.py --out training/data --verify               # después de traducir
+python training/preparar_mapas.py --version v13 --conversations 5000 --out training/data
+python training/preparar_mapas.py --version v13 --out training/data --verify     # después de traducir
+python training/hacer_cuadernos.py                                               # reescribe entrenamiento/ (cuadernos, ZIP y LEEME)
 ```
 
-En `resultado.json`, compara las filas `examen_mapas_*` y `mapas_*` del modelo anterior y del nuevo. Al publicar:
-`make_catalog_entry.py --tool-api 2 --min-plugin 2.58.6`.
+- Familia nueva: `familias_<tema>.py` con `PREFIX`, `TOPICS`, `examples(split, i, rng)` y `reserved()` (piezas comunes en `ejemplos.py`), anotada en
+  `versiones.json`. La prueba falla si se olvida anotarla, si el enrutador no ofrece la herramienta o si un ejemplo no es válido.
+- Si una versión olvida algo, se pone esa familia en `refuerzo` de la siguiente: repasa el doble.
+- Tras cambiar herramientas de Owen: `python training/export_specs_mock.py` antes de `hacer_cuadernos.py`.
 
 ## Entrenar en Kaggle
 
-`owen_v12_kaggle.ipynb` hace lo mismo que `owen_v12_mapas_colab.ipynb`, pero pensado para **Save Version › Save & Run All**: busca el LoRA de v11 en las entradas, baja el código de GitHub en una versión fija y guarda todo en `/kaggle/working/owen-entrenamiento-v12`. `train.py --max-hours` se detiene antes de que se acabe la sesión, deja `pausa.json` y, al agregar esa salida como entrada, continúa desde el último punto de control. Sin `--max-hours`, `train.py` funciona igual que antes en Colab.
+`owen_v12_kaggle.ipynb` es la v12 para Kaggle (los demás entrenamientos son en Colab), pensado para **Save Version › Save & Run All**: busca el LoRA de v11 en las entradas, baja el código de GitHub en una versión fija y guarda todo en `/kaggle/working/owen-entrenamiento-v12`. `train.py --max-hours` se detiene antes de que se acabe la sesión, deja `pausa.json` y, al agregar esa salida como entrada, continúa desde el último punto de control. Sin `--max-hours`, `train.py` funciona igual que antes en Colab.
