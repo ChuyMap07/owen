@@ -193,7 +193,7 @@ def list_intent(text, n, context=None):
 def inegi_download_intent(text, n, context=None):
     if not _VERB.search(n):
         return None
-    codes = inegi.codes_in(text)
+    codes = inegi.codes_in(re.sub(r"(?i)(?<![\w\\/])([A-I]\d{2})-([A-D]\d{2})\b", r"\1\2", str(text)))    # «G14-C73» = G14C73
     if codes:
         if not (_WHAT.search(n) or len(" ".join(n.split())) < 60):
             return None

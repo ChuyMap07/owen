@@ -1294,3 +1294,7 @@ viaducto
 ferrovia
 rodovia
 railway
+geologia
+geology
+geologie
+sgm

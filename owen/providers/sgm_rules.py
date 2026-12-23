@@ -3,6 +3,7 @@
 - «descarga la carta geológica G14-A61» / «baja y vectoriza la carta del SGM g14c67»  → download_sgm_charts(codes)
 - «… sin vectorizar» / «sólo el PDF»                                                   → vectorize=False
 - «… con etiquetas»                                                                     → labels=True
+- «descarga la carta de geología de México G14-C73» / «baja la geología de G14-C73»  → lo mismo
 - «descarga las cartas geológicas que caen en ese polígono / en la cuenca»              → download_sgm_charts(area)
 - «descarga los rumbos y echados de G14-C67»                                            → download_sgm_charts(codes)
 - «muestra el índice de cartas geológicas (1:250 000)»                                  → show_sgm_index
@@ -36,6 +37,25 @@ _MINE = re.compile(r"\b(?:tengo|descargad\w*|downloaded|have|tenho|baixad\w*|j a
 
 _GEO_TXT = re.compile(r"(?i)\bgeol[oó]gic\w*(?:[- ]miner\w*)?|\bgeological\b|\bg[ée]ologiques?\b|\bSGM\b|"
                       r"servicio geol[oó]gico mexicano")
+
+
+_NOUN_GEO = r"geolog[ií]a|geology|g[ée]ologie"
+_SPOKEN = (
+    # «carta de geología», «mapa de la geología», «carte de géologie» = carta geológica
+    (re.compile(r"(?i)\b(cartas?|mapas?|hojas?|cartes?|folhas?|feuilles?)\s+(?:de\s+(?:la\s+|a\s+)?|da\s+)?(?:%s)\b" % _NOUN_GEO), r"\1 geologica"),
+    (re.compile(r"(?i)\b(?:geology)\s+(charts?|maps?|sheets?)\b"), r"geological \1"),
+    (re.compile(r"(?i)\bcartas?\s+miner[ao]s?\b"), "carta geologica minera"),
+    # «la geología de (la carta) G14-C73»
+    (re.compile(r"(?i)\b(?:%s)\s+(?:(?:de|da|du|of|for|en)\s+)?(?:(?:la|the|a)\s+)?(?:(?:carta|hoja|chart|sheet|map|folha|carte|feuille)\s+)?"
+                r"(?=[a-i]\d{2}[- ]?[a-d]?\d{1,2}\b)" % _NOUN_GEO), "carta geologica "),
+)
+
+
+def spoken(text):
+    """«Carta de geología» y «la geología de G14-C73» dicho como lo entienden las reglas: «carta geologica»."""
+    for rx, new in _SPOKEN:
+        text = rx.sub(new, text)
+    return text
 
 
 def _area(text, context):
@@ -113,9 +133,13 @@ def load_layers_intent(text, n, context=None):
 
 
 def sgm_intent(text, n, context=None):
-    loaded = load_layers_intent(text, n, context)
-    if loaded:
-        return loaded
+    loaded = load_layers_intent(text, n, context)      # aquí «la geología» son los contactos ya vectorizados
+    wanted = sgm.codes_in(text)
+    if loaded and not (wanted and re.search(r"\bmapas? de (?:la )?geologia\b", n) and _DOWN.search(n)
+                       and not any(c in (context or "") for c in wanted)):
+        return loaded                                  # «quiero el mapa de geología» de una carta sin bajar: descargarla
+    if not re.search(r"\.pdf\b", str(text), re.I):
+        text, n = spoken(str(text)), spoken(n)
     if not is_sgm(text, n):
         return None
     scale = "250000" if _SCALE250.search(n) else None

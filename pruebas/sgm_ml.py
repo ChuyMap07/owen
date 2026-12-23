@@ -103,3 +103,24 @@ for t in ("pon el fondo", "carga la capa municipios"):
     _extra += good
     print("OK" if good else "XX", "sin SGM:", t)
 print("capas ya vectorizadas: %d / %d" % (_extra, len(_CASES) + 7))
+
+# 23-dic: Chuy pidió «descarga la carta de geologia de mexico G14-C73» y el modelo la buscó en CONABIO.
+from owen.core.understand import fix_words as _fw
+_ok = 0
+_SPOKEN = [("es", "descarga la carta de geologia de mexico G14-C73", "G14-C73"), ("es", "descarga la carta de geología de México G14C73", "G14-C73"),
+           ("es", "baja la geología de G14-C73", "G14-C73"), ("es", "descarga geología de la carta G14-C73", "G14-C73"),
+           ("es", "quiero el mapa de geología G14-C73", "G14-C73"), ("es", "descarga la carta minera G14-C73", "G14-C73"),
+           ("es", "descarga la carta de geología de Pachuca", "F14-D81"), ("en", "download the geology map of Mexico G14-C73", "G14-C73"),
+           ("pt", "baixe a carta de geologia G14-C73", "G14-C73"), ("fr", "télécharge la carte de géologie G14-C73", "G14-C73")]
+for lang, t, code in _SPOKEN:
+    sp = _fw(t) if lang == "es" else to_spanish(t, lang, "Capas: ninguna")
+    r = parse_intent(sp or t, "Capas: ninguna")
+    st = r[1]["steps"] if r and r[0] in ("plan", "workflow") else []
+    good = [(x["tool"], x["args"]) for x in st] == [("download_sgm_charts", {"codes": [code]})]
+    _ok += good
+    print("OK" if good else "XX", "carta de geología:", lang, t, "->", st)
+r = parse_intent("descarga la carta G14-C73", "Capas: ninguna")
+good = r[1]["steps"] == [{"tool": "download_inegi_charts", "args": {"codes": ["G14C73"]}}] if r and r[0] == "plan" else False
+_ok += good
+print("OK" if good else "XX", "sin geología sigue siendo INEGI", r)
+print("carta de geología: %d / %d" % (_ok, len(_SPOKEN) + 1))
