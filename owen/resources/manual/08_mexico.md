@@ -60,6 +60,7 @@ La clasificación es la de Köppen modificada por Enriqueta García. `Haz el cli
 
 - `Muestra el índice de cartas geológicas`
 - `Descarga la carta geológica G14-A61`
+- `Descarga la carta de geología de México G14-C73`
 - `Carga las fallas de G14-A61`
 - `Carga los datos estructurales de G14-A61`
 

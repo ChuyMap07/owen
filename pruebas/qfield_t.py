@@ -131,4 +131,27 @@ with tempfile.TemporaryDirectory() as tmp:
     server.forget(kid)
     assert send(key, kid, {"op": "hello"})[0]["e"] == "unknown" and not L.Phones(tmp).items
     server.stop()
+# ---- lo que Windows deja entrar (reglas reales de un equipo con la red marcada como pública)
+from owen.core import win_network as W  # noqa: E402
+EXE = "C:\\Program Files\\QGIS 4.0.2\\bin\\qgis-bin.exe"
+RULE = "v2.31|Action=%s|Active=TRUE|Dir=In|Protocol=%d|Profile=%s|App=C:\\program files\\qgis 4.0.2\\bin\\qgis-bin.exe|Name=QGIS Desktop|"
+mine = [W.parse_rule(RULE % row, "TCP Query User{%d}" % i) for i, row in enumerate(
+    (("Allow", 6, "Private"), ("Block", 6, "Public"), ("Block", 17, "Public"), ("Allow", 17, "Private")))]
+other = W.parse_rule("v2.31|Action=Allow|Active=TRUE|Dir=In|App=C:\\otro.exe|Name=Otro|")
+assert other["profiles"] == {"public", "private", "domain"}
+assert W.access(mine, EXE, "public") == "block" and W.access(mine, EXE.replace("\\", "/"), "private") == "allow"
+assert W.access([other], EXE, "private") == "ask" and W.access(mine, "D:\\otro\\qgis-bin.exe", "private") == "ask"
+assert W.blockers(mine, EXE) == ["TCP Query User{1}"] and not W.phone_allowed(mine, EXE)
+ours = W.parse_rule("v2.31|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort2_10=47811-47820|RA4=LocalSubnet|App=%s|Name=Owen - QField|" % EXE, W.RULE)
+assert not W.phone_allowed(mine+[ours], EXE)                    # bloquear gana: por eso se desactiva la regla que estorba
+assert W.phone_allowed([r for r in mine if r["name"] != "TCP Query User{1}"]+[ours], EXE)
+code = W.script("C:/D'Ana/qgis-bin.exe", list(L.PORTS), ["TCP Query User{1}"])
+assert "'C:\\D''Ana\\qgis-bin.exe'" in code and "'47811-47820'" in code and "'LocalSubnet'" in code and '"' not in code and "\n" not in code
+assert "-Enabled False" in code and "Remove-NetFirewallRule -Name 'OwenQField'" in code and code.count("Remove-") == 1
+assert W.parse_networks('[{"ip":"192.168.1.6","name":"Wi-Fi","kind":0},{"ip":"172.30.218.90","name":"vEthernet (WSL)","kind":null}]') == {
+    "192.168.1.6": ("Wi-Fi", "public"), "172.30.218.90": ("vEthernet (WSL)", None)}
+assert W.parse_networks('{"ip":"10.0.0.2","name":"Ethernet","kind":1}') == {"10.0.0.2": ("Ethernet", "private")} and W.parse_networks("") == {}
+if os.name != "nt":
+    assert W.check("192.168.1.6", EXE) == (True, {}) and W.unknown(EXE) is False
+
 print("OK 1 BAD 0")

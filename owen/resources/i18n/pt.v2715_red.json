@@ -1,0 +1,10 @@
+{
+ "2. En QField abre el menú lateral, toca ⋮ y entra a los complementos. Si no están ahí, ve a Configuración › General y baja hasta «Interfaz de usuario». Toca «Instalar complemento desde URL».": "2. No QField abra o menu lateral, toque em ⋮ e entre nos complementos. Se não estiverem lá, vá em Configurações › Geral e desça até «Interface do usuário». Toque em «Instalar complemento a partir de URL».",
+ "Deja entrar a tu teléfono": "Deixe o seu telefone entrar",
+ "El Firewall de Windows no deja que el teléfono llegue a Owen. Pulsa el botón y responde «Sí» a Windows: es una sola vez.": "O Firewall do Windows não deixa o telefone chegar ao Owen. Clique no botão e responda «Sim» ao Windows: é uma única vez.",
+ "El permiso es sólo para QGIS y sólo para equipos conectados a la misma red que tú, también en redes públicas. Además, Owen contesta únicamente a los teléfonos que autorices aquí.": "A permissão é só para o QGIS e só para aparelhos na mesma rede que você, também em redes públicas. Além disso, o Owen responde apenas aos telefones que você autorizar aqui.",
+ "Listo. En la pantalla de inicio de QField toca «Ver mi QGIS».": "Pronto. Na tela inicial do QField toque em «Ver meu QGIS».",
+ "Permitir mi teléfono": "Permitir meu telefone",
+ "Windows no dio el permiso. Vuelve a intentarlo o, si es la red de tu casa u oficina, márcala como «Red privada» en la configuración de Windows y permite QGIS en su Firewall.": "O Windows não deu a permissão. Tente de novo ou, se for a rede da sua casa ou escritório, marque-a como «Rede privada» nas configurações do Windows e permita o QGIS no Firewall.",
+ "¿No conecta? Las redes de hoteles, escuelas u oficinas suelen impedir que dos equipos se vean; usa la zona Wi-Fi del teléfono.": "Não conecta? Redes de hotéis, escolas ou escritórios costumam impedir que dois aparelhos se vejam; use o ponto de acesso do telefone."
+}

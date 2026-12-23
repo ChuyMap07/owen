@@ -226,6 +226,7 @@ class MultiMapPlugin:
         self._legacy_noted = set()      # layouts a los que ya se ofrecio enlazar elementos sueltos
         self._unloaded = False
         self._active_designer = None
+        self.on_view_changed = None        # lo pone core/maps.py: avisa qué pestaña se ve
         self._layout_strip_window = None   # diseñador que tiene ahora la barra de pestañas
         self._map_strip_pos = None         # donde estan las pestañas en la vista de mapas
         self._map_page = None              # splitter: lienzo principal | vistas acopladas
@@ -1712,6 +1713,11 @@ class MultiMapPlugin:
         self._fill_tabbar(self.tabbar)
         self._fill_tabbar(self.layout_tabbar)
         self._refresh_catalog()
+        self._view_changed()
+
+    def _view_changed(self):
+        if callable(self.on_view_changed):
+            self.on_view_changed()
 
     def _sync_tab(self):
         self._fill_tabbar(self.tabbar)
@@ -1733,6 +1739,7 @@ class MultiMapPlugin:
             self._active_designer = designer
         except RuntimeError:
             pass
+        self._view_changed()
 
     def _show_map_view(self, map_id=None):
         self._return_strip()
@@ -1744,6 +1751,7 @@ class MultiMapPlugin:
         QTimer.singleShot(0, self._capture_map_strip_pos)
         if map_id and map_id != self.active_id and self._get(map_id) is not None:
             self.activate(map_id)
+        self._view_changed()
 
     def _hide_main_chrome(self):
         if self._main_chrome_visibility is not None:
@@ -1996,6 +2004,10 @@ class MultiMapPlugin:
                         lambda _checked=False, idx=screen_index, lay=layout:
                             self._move_layout_to_screen(lay, idx)
                     )
+                designer = self._designer_by_layout.get(id(layout))
+                if designer is not None and self.view_stack.indexOf(designer.window()) < 0:
+                    a_back = menu.addAction(tr("Volver a la ventana principal"))
+                    a_back.triggered.connect(lambda _checked=False, k=key: self.catalog_open(k))
         elif key.startswith("map:"):
             map_id = self._tab_id(idx, target_bar)
             a_side = menu.addAction(tr("Abrir al lado"))
@@ -2031,12 +2043,17 @@ class MultiMapPlugin:
             self._on_tab_close(idx, target_bar)
 
     def _move_layout_to_screen(self, layout, screen_index):
+        """Saca el layout a su propia ventana, en esa pantalla. Un clic en su pestaña lo regresa."""
         designer = self._designer_by_layout.get(id(layout))
         screens = QApplication.screens()
         if designer is None or screen_index < 0 or screen_index >= len(screens):
             return
         try:
             window = designer.window()
+            if self.view_stack is not None and self.view_stack.indexOf(window) >= 0:
+                self._detach_layout_toolbar(window)
+                self.view_stack.removeWidget(window)
+                window.setParent(self.iface.mainWindow(), qenum(Qt, "WindowType", "Window"))
             window.showNormal()
             frame = window.frameGeometry()
             area = screens[screen_index].availableGeometry()
@@ -2046,7 +2063,11 @@ class MultiMapPlugin:
             window.raise_()
             window.activateWindow()
         except RuntimeError:
-            pass
+            return
+        if self._active_designer is designer:
+            self.active_view_key = "map:" + str(self.active_id) if self.active_id else None
+            self._show_map_view()
+        self._refresh_tabs()
 
     def _map_tree_items(self, map_id):
         if map_id == self.active_id:
@@ -2571,6 +2592,7 @@ class MultiMapPlugin:
             self.strip.show()
             QTimer.singleShot(0, lambda pg=page: self._qt_object_alive(pg) and pg.fit_strip())
         self.iface.mainWindow().show()
+        self._view_changed()
 
     def _return_strip(self):
         """Devuelve la barra de pestañas a su sitio sobre el lienzo."""

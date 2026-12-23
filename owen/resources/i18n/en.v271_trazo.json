@@ -220,6 +220,7 @@
  "todo el trazo": "the whole alignment",
  "una carretera tipo %s": "a type %s road",
  "una vía férrea": "a railway",
+ "«%s» aparece como municipio o zona, no como población: usé su centro. Si no es ahí, da las coordenadas.": "“%s” appears as a municipality or area, not as a town: I used its center. If that is not the place, give the coordinates.",
  "«%s» no sirve como MDE: hace falta un ráster guardado en el equipo y con sistema de coordenadas.": "“%s” cannot be used as a DEM: it must be a raster stored on this computer with a coordinate system.",
  "«%s» no son coordenadas válidas. Escríbelas como latitud, longitud.": "“%s” are not valid coordinates. Write them as latitude, longitude.",
  "«%s» tiene %d puntos. Usa hasta 12, en el orden en que debe pasar el trazo.": "“%s” has %d points. Use up to 12, in the order the alignment must follow.",

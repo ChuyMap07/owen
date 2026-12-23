@@ -31,6 +31,8 @@ class _Surface:
         self.remove_dock = remove_dock
         self.layout = layout
         self.dock = None
+        self.suspended = False
+        self._was_open = False
         self.tab = SideTabBar(window, self.toggle)
 
     def visible(self):
@@ -54,8 +56,26 @@ class _Surface:
             dock.input.setFocus()   # la primera vez, la instalación aparece como tarjeta dentro del chat
         self.tab.set_checked(bool(show))
 
+    def suspend(self, on):
+        """Un layout en pestaña no lleva Owen propio: lo atiende el panel principal. Su conversación, si tenía una, se
+        guarda y reaparece al sacarlo a su ventana. Devuelve True si acaba de esconder un panel abierto."""
+        if on == self.suspended:
+            return False
+        self.suspended = on
+        closed = False
+        if on:
+            self._was_open = closed = self.dock is not None and not self.dock.isHidden()
+            if self.dock is not None:
+                self.dock.hide()
+        elif self.dock is not None and self._was_open:
+            self.dock.show()
+        self.tab.setVisible(not on)
+        return closed
+
     def remove(self):
         if self.dock is not None:
+            from .core import maps
+            maps.unwatch(self.dock._follow_view)
             self.dock.disconnect_mobile()
             try:
                 self.remove_dock(self.dock)
@@ -183,6 +203,7 @@ class OwenPlugin:
                 from qgis.PyQt.QtCore import QTimer
                 QTimer.singleShot(2500, self._offer_own_maps)
                 return
+            maps.watch(self._one_owen)
             maps.start(self.iface)
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
@@ -376,6 +397,15 @@ class OwenPlugin:
         window = designer.window()
         self.designers[key] = _Surface(self, window, window.addDockWidget, window.removeDockWidget,
                                        layout=designer.layout())
+        self._one_owen()
+
+    def _one_owen(self):
+        """Un solo Owen por ventana: los layouts en pestaña usan el panel principal; los que tienen ventana propia, el suyo."""
+        from .core import maps
+        for designer in getattr(self.iface, "openLayoutDesigners", lambda: [])():
+            surface = self.designers.get(id(designer))
+            if surface is not None and surface.suspend(maps.is_embedded(designer)) and not self.main.visible():
+                self.main.toggle(True)          # estaba usando Owen en ese layout: que lo siga teniendo a la vista
 
     def on_designer_closed(self, designer):
         surface = self.designers.pop(id(designer), None)
@@ -390,6 +420,7 @@ class OwenPlugin:
             pass
         try:                       # primero los mapas: devuelve sus capas al proyecto y la ventana a su lugar
             from .core import maps
+            maps.unwatch(self._one_owen)
             maps.stop()
         except Exception:  # noqa: BLE001
             pass

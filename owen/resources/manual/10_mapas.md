@@ -35,7 +35,7 @@ Lleva marco, cuadrícula de coordenadas UTM y geográficas, escala numérica y g
 - `Cambia el fondo del layout a gris claro`
 - `Agrega la fuente: INEGI, 2020`
 
-Cuando el diseñador de layouts está abierto, Owen también aparece ahí.
+Estas peticiones van al layout que estás viendo: el panel de Owen lo dice arriba, en **Trabaja en**. Es el mismo panel del mapa; sólo si sacas el layout a su propia ventana, esa ventana lleva su propio Owen.
 
 ## Revisar antes de entregar
 
