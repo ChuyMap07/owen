@@ -19,17 +19,25 @@ herramientas: save_procedure, list_procedures, describe_procedure, run_procedure
 
 Si no quieres capas repetidas, abre la flecha junto a **Ejecutar** y marca **Sustituir los resultados anteriores**.
 
+También puedes pedirlo en el chat: `Ejecuta el diagrama` corre lo que falta, igual que el botón, y `Ejecuta todo el diagrama` repite todas las cajas.
+
 **Armar un flujo tú mismo**
 
 1. Pulsa **Agregar paso** y busca: buffer, recortar, pendiente… Están las herramientas de Owen y los algoritmos de QGIS.
 2. Jala el punto que sale a la derecha de una capa o de una caja y suéltalo sobre otra caja para conectarlas. Si lo sueltas en un lugar vacío, eliges ahí mismo el paso que sigue.
 3. Una línea punteada con **Elige una capa** indica lo que falta.
+4. Pulsa **Ejecutar** o dile a Owen que lo ejecute.
 
 - **Supr** quita la caja o la conexión elegida; tus capas se quedan. **Ctrl+Z** deshace.
 - La rueda del ratón acerca y aleja; arrastra el fondo para moverte.
-- **Guardar** lo convierte en un procedimiento, para usarlo otro día con otras capas. Hazlo antes de cerrar el proyecto o de empezar una conversación nueva, porque el diagrama se vacía.
-- Un procedimiento guardado también se abre como cajas: `Abre el procedimiento «Zona de servicio» como diagrama`
 - El menú **⋯** lo guarda como imagen o lo pasa al Modelador de QGIS. Al Modelador sólo pasan los geoprocesos ya ejecutados; las descargas, los estilos y los mapas sólo los hace Owen.
+
+**Guardar tus diagramas**
+
+- El diagrama se guarda solo dentro del proyecto. Guarda el proyecto como siempre y, al abrirlo otra vez, las cajas vuelven a su lugar. La primera vez que las ejecutes, Owen te enseña antes los pasos.
+- Para usarlo en otro proyecto o con otras capas, ponle nombre con el botón **Guardar** o en el chat: `Guarda el diagrama como «Zona de servicio»`
+- Los guardados están en **Abrir** y también en **Automatizar › Mis procedimientos**. En el chat: `Abre el procedimiento «Zona de servicio» como diagrama`
+- Una conversación nueva no borra el diagrama. Para empezar de cero usa **⋯ › Vaciar el diagrama**.
 
 > Los pasos con código, SQL o que borran datos se ven en el diagrama, pero sólo se repiten pidiéndolos en el chat.
 

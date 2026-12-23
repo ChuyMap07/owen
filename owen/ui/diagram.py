@@ -8,7 +8,7 @@ import json
 from datetime import date
 
 from qgis.PyQt.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
-from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen
+from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QFileDialog, QFrame, QGraphicsPathItem, QGraphicsScene,
                                  QGraphicsView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                  QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
@@ -19,7 +19,7 @@ from ..core.text import normalize
 from ..tools import diagram_fields as F
 from ..tools.registry import ToolError
 from . import icons, theme
-from .diagram_items import BRANCHES, BandItem, EdgeItem, PillItem, StepItem, curve, font, title_of
+from .diagram_items import BRANCHES, BandItem, EdgeItem, PillItem, StepItem, curve, font, mix, title_of, tool_icon, STATE_TEXT
 
 ROLE = Qt.ItemDataRole.UserRole
 D.NAME[0] = title_of
@@ -127,11 +127,11 @@ class DiagramView(QGraphicsView):
             return min(size.width() / (r.width() + 40.0), size.height() / (r.height() + 30.0))
         target = whole
         chosen = next((i for i in self.scene_.selectedItems() if isinstance(i, StepItem)), None)
-        if scale(whole) < 0.62:
+        if scale(whole) < 0.7:
             target = max(bands, key=lambda r: r.y())
             if chosen is not None:
                 target = next((r for r in bands if r.contains(chosen.pos())), target)
-        k = max(0.5, min(1.0, scale(target)))
+        k = max(0.62, min(1.1, scale(target)))
         self.resetTransform()
         self.scale(k, k)
         if target.height() * k > size.height() or target.width() * k > size.width():      # no cabe: esquina del último paso
@@ -149,14 +149,37 @@ class DiagramView(QGraphicsView):
     def drawForeground(self, p, _rect):  # noqa: N802
         if self.panel.live.boxes:
             return
+        t, c = self.t, QPointF(self.viewport().rect().center())
         p.save()
         p.resetTransform()
-        p.setFont(font(13))
-        p.setPen(QColor(self.t["text_secondary"]))
-        p.drawText(QRectF(self.viewport().rect()).adjusted(30, 0, -30, 0), int(Qt.AlignmentFlag.AlignCenter.value if hasattr(
-            Qt.AlignmentFlag.AlignCenter, "value") else Qt.AlignmentFlag.AlignCenter) | int(getattr(Qt.TextFlag.TextWordWrap, "value", Qt.TextFlag.TextWordWrap)),
-            tr("Pide algo a Owen y aquí se dibujará cada paso.\nTambién puedes empezar tú con «Agregar paso» o abrir un procedimiento guardado."))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(mix(t["bg_base"], t["accent"], 0.14))
+        p.drawRoundedRect(QRectF(c.x() - 29, c.y() - 84, 58, 58), 16, 16)
+        icons.mindmap_icon(t["accent_text"], 30).paint(p, QRectF(c.x() - 15, c.y() - 70, 30, 30).toRect())
+        center = int(getattr(Qt.AlignmentFlag.AlignHCenter, "value", Qt.AlignmentFlag.AlignHCenter)) | int(
+            getattr(Qt.TextFlag.TextWordWrap, "value", Qt.TextFlag.TextWordWrap))
+        wide = min(560.0, self.viewport().width() - 40.0)
+        p.setFont(font(15, True))
+        p.setPen(QColor(t["text_primary"]))
+        p.drawText(QRectF(c.x() - wide / 2, c.y() - 12, wide, 22), center, tr("Aquí se dibujan tus pasos"))
+        p.setFont(font(12))
+        p.setPen(QColor(t["text_secondary"]))
+        p.drawText(QRectF(c.x() - wide / 2, c.y() + 14, wide, 60), center, tr(
+            "Pide algo a Owen y cada paso aparecerá como una caja. También puedes armarlo tú con «Agregar paso» o abrir uno guardado."))
         p.restore()
+
+    def drawBackground(self, p, rect):  # noqa: N802
+        """Puntos suaves, como papel de cuadrícula: ayudan a acomodar y a notar que el lienzo se mueve."""
+        super().drawBackground(p, rect)
+        if not self.panel.live.boxes or self.transform().m11() < 0.45:
+            return
+        step = 24
+        pen = QPen(mix(self.t["bg_base"], self.t["text_secondary"], 0.22), 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        x0, y0 = int(rect.left() // step) * step, int(rect.top() // step) * step
+        p.drawPoints(QPolygonF([QPointF(x, y) for x in range(x0, int(rect.right()) + step, step) for y in range(y0, int(rect.bottom()) + step, step)]))
 
     # ------------------------------------------------------------ ratón y teclado
     def wheelEvent(self, event):  # noqa: N802
@@ -291,7 +314,21 @@ class Inspector(QScrollArea):
 
     def _fill(self, lay, box):
         t, reg = self.t, self.panel.tools.registry
-        lay.addWidget(self._note(title_of(box), "font-weight: 600; font-size: 14px;"))
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        tile = QLabel()
+        tile.setFixedSize(36, 36)
+        tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        tile.setStyleSheet("background: %s; border-radius: 9px;" % t["accent_soft"])
+        tile.setPixmap(tool_icon(box["tool"])(t["accent_text"], 19).pixmap(19, 19))
+        words = QVBoxLayout()
+        words.setSpacing(1)
+        words.addWidget(self._note(title_of(box), "font-weight: 600; font-size: 14px;"))
+        tone = {"ok": "accent_text", "run": "accent_text", "error": "danger", "warn": "warning", "changed": "warning"}.get(box["state"], "text_secondary")
+        words.addWidget(self._note(tr(STATE_TEXT[box["state"]]), "color: %s; font-size: 11px;" % t[tone]))
+        head.addWidget(tile, 0, Qt.AlignmentFlag.AlignTop)
+        head.addLayout(words, 1)
+        lay.addLayout(head)
         if box["error"]:
             color = t["danger"] if box["state"] == "error" else t["warning"]
             lay.addWidget(self._note(translate_text(box["error"])[:700], "color: %s; font-size: 11px;" % color))
@@ -500,7 +537,8 @@ class StepPicker(QFrame):
                            + "QListWidget { background: transparent; border: none; outline: 0; color: %s; } QListWidget::item { padding: 5px 6px; "
                              "border-radius: 6px; } QListWidget::item:selected { background-color: %s; color: %s; }" % (
                                  t["text_primary"], t["accent_soft"], t["accent_text"]))
-        self.resize(380, 360)
+        self.tone = (t["accent_text"], t["text_secondary"])          # verde: herramientas de Owen; gris: algoritmos de QGIS
+        self.resize(420, 400)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(10, 10, 10, 10)
         self.find = QLineEdit()
@@ -510,6 +548,7 @@ class StepPicker(QFrame):
         self.find.installEventFilter(self)
         lay.addWidget(self.find)
         self.list = QListWidget()
+        self.list.setIconSize(QSize(20, 20))
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.list.itemClicked.connect(self._take)
@@ -534,6 +573,7 @@ class StepPicker(QFrame):
         self.list.clear()
         for _rank, _i, (title, hint, tool, args) in sorted(hits, key=lambda h: h[:2])[:80]:
             item = QListWidgetItem("%s\n%s" % (title, tr("QGIS") + " · " + hint if tool == "run_processing" else hint.split(".")[0][:90]), self.list)
+            item.setIcon(tool_icon(args.get("algorithm") or tool)(self.tone[tool == "run_processing"], 20))
             item.setToolTip(hint)
             item.setData(ROLE, (tool, args))
         self.list.setCurrentRow(0)
@@ -565,7 +605,7 @@ class DiagramPanel(QWidget):
         bar.setSpacing(6)
         self.b_run = QPushButton()
         theme.set_class(self.b_run, "primary")
-        self.b_run.clicked.connect(self.run_main)
+        self.b_run.clicked.connect(lambda _=False: self.run_main())
         bar.addWidget(self.b_run)
         self.b_which = self._tool(icons.chevron_down_icon, tr("Qué ejecutar"), None)
         menu = QMenu(self.b_which)
@@ -597,7 +637,7 @@ class DiagramPanel(QWidget):
         self.b_open.clicked.connect(self.open_menu)
         bar.addWidget(self.b_open)
         self.b_save = theme.outline(QPushButton(tr("Guardar")), icons.bookmark_icon, t)
-        self.b_save.setToolTip(tr("Guárdalo como procedimiento para repetirlo con otras capas"))
+        self.b_save.setToolTip(tr("Guárdalo con nombre para abrirlo en otro proyecto o con otras capas. En este proyecto se guarda solo, junto con él."))
         self.b_save.clicked.connect(self.save)
         bar.addWidget(self.b_save)
         self.b_more = self._tool(None, tr("Más"), None)
@@ -631,6 +671,7 @@ class DiagramPanel(QWidget):
         self._wait.setSingleShot(True)
         self._wait.setInterval(40)
         self._wait.timeout.connect(self.refresh)
+        self._seen = None
         self.live.listeners.append(self._later)
         project = self.tools.project
         for name in ("layersAdded", "layersRemoved"):
@@ -662,6 +703,10 @@ class DiagramPanel(QWidget):
                 pass
 
     def _later(self, *_a):
+        last = self.live._undo[-1] if self.live._undo else None
+        if last is not None and last is not self._seen:      # un cambio a mano: QGIS preguntará si se guarda el proyecto
+            self._seen = last
+            self.tools.project.setDirty(True)
         if not self._wait.isActive():
             self._wait.start()
 
@@ -767,7 +812,7 @@ class DiagramPanel(QWidget):
         self.picker.picked.connect(lambda tool, args: self._added(tool, args, node, at))
         corner = self.view.mapToGlobal(self.view.mapFromScene(QPointF(*at))) if at else self.b_add.mapToGlobal(self.b_add.rect().bottomLeft())
         screen = self.screen().availableGeometry() if hasattr(self, "screen") else self.window().geometry()
-        self.picker.move(max(screen.left(), min(corner.x(), screen.right() - 390)), max(screen.top(), min(corner.y() + 4, screen.bottom() - 370)))
+        self.picker.move(max(screen.left(), min(corner.x(), screen.right() - 430)), max(screen.top(), min(corner.y() + 4, screen.bottom() - 410)))
         self.picker.show()
 
     def _added(self, tool, args, node, at):
@@ -865,14 +910,17 @@ class DiagramPanel(QWidget):
         self.tools._canvas_extent_for(layer, layer.extent())
 
     # ------------------------------------------------------------ ejecutar
-    def run_main(self):
-        self.run(self.live.dirty() or [b["id"] for b in self.live.boxes if not D.locked(b["tool"])])
+    def run_main(self, everything=False, said=""):
+        """Lo que falta o, si no falta nada, todo. `said`: lo que se escribió en el chat. Devuelve "" o por qué no empezó."""
+        if not self.live.boxes:
+            return tr("El diagrama está vacío. Agrega un paso o pídeme algo y aparecerá ahí.")
+        return self.run((not everything and self.live.dirty()) or [b["id"] for b in self.live.boxes if not D.locked(b["tool"])], said)
 
     def run_from(self, boxes):
         if boxes:
             self.run(set(boxes) | {i for i in self.live.descendants(boxes) if not D.locked(self.live.box(i)["tool"])})
 
-    def run(self, boxes):
+    def run(self, boxes, said=""):
         boxes = list(boxes)
         focus = self.focusWidget()
         if isinstance(focus, QLineEdit):
@@ -885,26 +933,33 @@ class DiagramPanel(QWidget):
                 if item is not None:
                     item.setSelected(True)
                     self.view.ensureVisible(item, 40, 40)
-                self.say(tr("A «%s» le falta una capa.") % title_of(box), True)
-                return
-        title = tr("Ejecutar el diagrama (%d pasos)") % len(boxes) if len(boxes) != 1 else tr("Repetir «%s»") % title_of(self.live.box(boxes[0]))
-        problem = self.chat.run_diagram(boxes, title, self.a_replace.isChecked())
+                problem = tr("A «%s» le falta una capa.") % title_of(box)
+                self.say(problem, True)
+                return problem
+        title = said or tr("Ejecutar el diagrama (%d pasos)") % len(boxes) if said or len(boxes) != 1 else tr("Repetir «%s»") % title_of(self.live.box(boxes[0]))
+        problem = self.chat.run_diagram(boxes, title, self.a_replace.isChecked(), bool(said))
         self.say(problem, bool(problem))
         self._later()
+        return problem
 
     # ------------------------------------------------------------ guardar y abrir
-    def save(self):
+    def save(self, name=""):
+        """Guarda las cajas elegidas (o todas) con nombre. Devuelve qué pasó, para decirlo también en el chat."""
         from ..core import plugin_update
         from ..tools.procedure_tools import lean
         chosen = [i.node["box"]["id"] for i in self.view.scene_.selectedItems() if isinstance(i, StepItem)]
         boxes = chosen if len(chosen) > 1 else [b["id"] for b in self.live.boxes]
-        name, ok = QInputDialog.getText(self, "Owen", tr("Se guardan %d cajas. Nombre del procedimiento:") % len(boxes),
-                                        text=self.live.turns[0]["title"][:60] if self.live.turns else "")
-        if not ok:
-            return
+        if not boxes:
+            return tr("El diagrama está vacío. Agrega un paso o pídeme algo y aparecerá ahí.")
+        if not name:
+            name, ok = QInputDialog.getText(self, "Owen", tr("Se guardan %d cajas. Nombre del diagrama:") % len(boxes),
+                                            text=self.live.turns[0]["title"][:60] if self.live.turns else "")
+            if not ok:
+                return tr("No guardé el diagrama.")
         reg = self.tools.registry
         try:
             proc = P.build(lean(reg, self.live.records(self.info, boxes)), name, "", "", plugin_update.version(), date.today().isoformat())
+            proc["grupos"] = self.live.groups(boxes)
             proc = P.check(proc, set(reg.names()))
             try:
                 P.save(proc)
@@ -913,21 +968,23 @@ class DiagramPanel(QWidget):
                     raise exc
                 Y = QMessageBox.StandardButton
                 if QMessageBox.question(self, "Owen", tr("Ya tienes un procedimiento con ese nombre. ¿Reemplazarlo?"), Y.Yes | Y.No, Y.No) != Y.Yes:
-                    return
+                    return tr("No guardé el diagrama.")
                 P.save(proc, None, True)
         except (P.ProcedureError, D.DiagramError, OSError) as exc:
             self.say(translate_text(str(exc)), True)
-            return
-        self.say(tr("Guardé «%s». Está en Abrir y en Automatizar › Mis procedimientos.") % proc["nombre"])
+            return translate_text(str(exc))
+        done = tr("Guardé el diagrama «%s». Lo encuentras en Abrir, en cualquier proyecto.") % proc["nombre"]
+        self.say(done)
+        return done
 
     def open_menu(self):
         items = P.library()
         if not items:
-            self.say(tr("Todavía no tienes procedimientos. Arma uno aquí y pulsa Guardar."))
+            self.say(tr("Todavía no tienes diagramas guardados. Arma uno aquí y pulsa Guardar."))
             return
         menu = QMenu(self)
         for _path, p in items[:40]:
-            menu.addAction("%s (%s)" % (p["nombre"], tr("%d pasos") % len(p["pasos"])), lambda p=p: self.open_procedure(p["nombre"]))
+            menu.addAction(icons.mindmap_icon(self.t["text_secondary"], 16), "%s (%s)" % (p["nombre"], tr("%d pasos") % len(p["pasos"])), lambda p=p: self.open_procedure(p["nombre"]))
         _run_menu(menu, self.b_open.mapToGlobal(self.b_open.rect().bottomLeft()))
 
     def open_procedure(self, name):
@@ -953,7 +1010,10 @@ class DiagramPanel(QWidget):
         path, _f = QFileDialog.getSaveFileName(self, "Owen", "diagrama.png", "PNG (*.png)")
         if path:
             path = path if path.lower().endswith(".png") else path + ".png"
-            self.say(tr("Guardé la imagen en %s.") % path if self.picture().save(path) else tr("No pude guardar la imagen en %s.") % path)
+            done = tr("Guardé la imagen en %s.") % path if self.picture().save(path) else tr("No pude guardar la imagen en %s.") % path
+            self.say(done)
+            return done
+        return tr("No guardé la imagen.")
 
     def picture(self, scale=2.0):
         self.view.scene_.clearSelection()
@@ -1031,7 +1091,7 @@ def ensure(chat):
     dock.setMinimumHeight(230)
     chat.iface.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
     if hasattr(window, "resizeDocks"):
-        window.resizeDocks([dock], [330], Qt.Orientation.Vertical)
+        window.resizeDocks([dock], [370], Qt.Orientation.Vertical)
     _DOCK["dock"] = dock
     return dock
 
@@ -1043,6 +1103,11 @@ def show_diagram(chat, procedure=None):
     dock.show()
     dock.raise_()
     return dock
+
+
+def shown():
+    dock = _DOCK["dock"]
+    return _alive(dock) and dock.isVisible()
 
 
 def toggle(chat):

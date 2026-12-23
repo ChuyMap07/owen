@@ -193,6 +193,12 @@ class StepItem(_Node):
         r = QRectF(0, 0, self.w, self.h)
         p.setOpacity(0.8 if state == "offer" else 1.0)
         edge = {"error": t["danger"], "changed": t["warning"], "warn": t["warning"], "run": t["accent"]}.get(state, t["border_strong"])
+        if state not in ("offer", "new"):                  # sombra suave: las cajas firmes se levantan del lienzo
+            p.setPen(_NO_PEN)
+            shade = QColor(0, 0, 0, 34 if t["dark"] else 10)
+            p.setBrush(shade)
+            for grow in (3, 2, 1):
+                p.drawRoundedRect(r.adjusted(-grow + 1, 1, grow - 1, grow + 1), 11, 11)
         p.setPen(self.outline(edge, 1.4 if state in ("error", "changed", "warn", "run") else 1.0, state in ("offer", "new")))
         p.setBrush(QColor(t["bg_elevated"] if self.hover else t["bg_surface"]))
         p.drawRoundedRect(r, 10, 10)
@@ -204,7 +210,7 @@ class StepItem(_Node):
         big, small = font(12, True), font(11)
         p.setFont(big)
         p.setPen(QColor(t["text_primary"]))
-        lines = wrap(self.title, big, width, 1 if self.sub else 2)
+        lines = wrap(self.title, big, width, 2)
         y = (self.h - 16 * len(lines) - (15 if self.sub else 0)) / 2.0
         for line in lines:
             p.drawText(QRectF(54, y, width, 16), _LEFT, line)
@@ -274,13 +280,15 @@ class PillItem(_Node):
         color = QColor(t["warning"] if kind == "hole" else self.color if self.alive else t["text_muted"])
         p.setPen(self.outline(mix(t["bg_base"], color, 0.65), 1.2, self.dashed))
         p.setBrush(mix(t["bg_base"], color, 0.05 if self.dashed else 0.24 if self.hover else 0.16))
-        p.drawRoundedRect(QRectF(0, 0, self.w, self.h), self.h / 2.0, self.h / 2.0)
+        p.drawRoundedRect(QRectF(0, 0, self.w, self.h), 15, 15)
         self.glyph(p, QRectF(11, self.h / 2.0 - 7, 14, 14), color)
         f = font(11, kind in ("layer", "layout") and not self.dashed)
         p.setFont(f)
         p.setPen(QColor(t["text_secondary"] if self.dashed else t["text_primary"]))
         width = self.w - 44
-        p.drawText(QRectF(32, 0, width, self.h), _LEFT, QFontMetricsF(f).elidedText(self.name, _ELIDE, width))
+        lines = wrap(self.name, f, width, 2)
+        for i, line in enumerate(lines):
+            p.drawText(QRectF(32, self.h / 2.0 - 7 * len(lines) + 14 * i, width, 14), _LEFT, line)
         self.port(p)
 
     def glyph(self, p, r, color):
@@ -366,6 +374,10 @@ class EdgeItem(QGraphicsItem):
         p.setPen(pen)
         p.setBrush(_NO_BRUSH)
         p.drawPath(self.line)
+        tip = self.b.left()                                 # punta: hacia dónde va el dato
+        p.setPen(_NO_PEN)
+        p.setBrush(color)
+        p.drawPolygon(QPolygonF([tip, tip + QPointF(-8, -4.5), tip + QPointF(-8, 4.5)]))
 
 
 class BandItem(QGraphicsItem):
@@ -385,8 +397,11 @@ class BandItem(QGraphicsItem):
         p.setPen(QPen(mix(self.t["bg_base"], self.color, 0.22), 1))
         p.setBrush(mix(self.t["bg_base"], self.color, 0.045))
         p.drawRoundedRect(self.r, 14, 14)
-        f = font(11, True)
+        p.setPen(_NO_PEN)
+        p.setBrush(QColor(self.color))
+        p.drawEllipse(QPointF(self.r.x() + 18, self.r.y() + 15), 3.5, 3.5)
+        f = font(12, True)
         p.setFont(f)
         p.setPen(QColor(self.color))
-        width = self.r.width() - 28
-        p.drawText(QRectF(self.r.x() + 14, self.r.y() + 6, width, 18), _LEFT, QFontMetricsF(f).elidedText(self.title or tr("Tus pasos"), _ELIDE, width))
+        width = self.r.width() - 42
+        p.drawText(QRectF(self.r.x() + 28, self.r.y() + 6, width, 18), _LEFT, QFontMetricsF(f).elidedText(self.title or tr("Tus pasos"), _ELIDE, width))

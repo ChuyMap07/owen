@@ -299,6 +299,9 @@ def check(proc, tools=None, version="", foreign=False):
         clean_steps.append({"tool": tool, "args": s["args"]})
     out = {"formato": FORMAT, "nombre": name.strip(), "descripcion": str(proc.get("descripcion") or "")[:500], "autor": str(proc.get("autor") or "")[:80],
            "creado": str(proc.get("creado") or "")[:20], "owen_minimo": need[:20], "entradas": clean_inputs, "pasos": clean_steps}
+    groups = proc.get("grupos")          # peticiones de las que salió cada paso; sólo para dibujarlo como diagrama
+    if isinstance(groups, list) and len(groups) == len(steps) and all(isinstance(g, str) for g in groups):
+        out["grupos"] = [re.sub(r"[\x00-\x1f<>]", " ", g)[:120] for g in groups]
     out["huella"] = fingerprint(out)
     if foreign:
         out["origen"] = "archivo"
@@ -306,6 +309,13 @@ def check(proc, tools=None, version="", foreign=False):
     elif proc.get("origen") == "archivo":
         out["origen"] = "archivo"
     return out
+
+
+def safe_algorithm(args):
+    """¿Es un geoproceso que se puede repetir desde un archivo ajeno?"""
+    alg, params = str(args.get("algorithm") or ""), args.get("parameters") or {}
+    return bool(_ALG.match(alg) and not _ALG_NO.search(alg) and isinstance(params, dict)
+                and not any(_ALG_KEYS.match(str(k)) and v not in (None, "", []) for k, v in params.items()))
 
 
 def _version(text):

@@ -127,7 +127,7 @@ seen = 0
 for ch in manual.chapters():
     for text in manual.requests(ch["body"]):
         seen += 1
-        if diagram.wants(text) is not None:      # lo abre el chat, sin pasar por las reglas
+        if diagram.wants(text) is not None or (diagram.wants_save(text) or diagram.wants_run(text)) is not None:      # lo abre el chat, sin pasar por las reglas
             continue
         answer = understand(text, CTX + (TABS if ch["id"].startswith("12_") else ""))
         tools = [s["tool"] for s in answer.get("steps") or []]

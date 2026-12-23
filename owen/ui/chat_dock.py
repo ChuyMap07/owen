@@ -353,6 +353,9 @@ class ChatDock(QDockWidget):
 
         set_layer_name_resolver(_layer_name)
         QgsProject.instance().cleared.connect(self._project_closed)
+        if self.layout_target is None:
+            QgsProject.instance().writeProject.connect(self._diagram_to_project)
+            QgsProject.instance().readProject.connect(self._diagram_from_project)
         self.refresh_status()
         self._warm_started = False
         QTimer.singleShot(2500, self._prewarm)
@@ -930,8 +933,6 @@ class ChatDock(QDockWidget):
         self.agent.reset()
         from ..core import procedures
         procedures.RECORD.clear()
-        from ..core import diagram
-        diagram.LIVE.clear()
         self._turn_steps = []
         self._turn_created = []
         self._attempts = []
@@ -1008,6 +1009,19 @@ class ChatDock(QDockWidget):
         wanted = None if phone or remote else diagram.wants(text)
         if wanted is not None:
             self._note(self.open_diagram(wanted))
+            return
+        saving = None if phone or remote else diagram.wants_save(text)
+        if saving is not None:
+            from .diagram import show_diagram
+            panel = show_diagram(self).panel
+            self._note(panel.export_image() if saving[0] == "imagen" else panel.save(saving[1]))
+            return
+        wanted = None if phone or remote or self.mode != modes.ACCIONES else diagram.wants_run(text, self._diagram_waits())
+        if wanted is not None:
+            from .diagram import show_diagram
+            problem = show_diagram(self).panel.run_main(wanted == "all", said=text)
+            if problem:
+                self._note(problem)
             return
         ok, msg = self.provider.status()
         if not ok:
@@ -1279,9 +1293,33 @@ class ChatDock(QDockWidget):
         from .diagram import toggle
         toggle(self)
 
-    def run_diagram(self, boxes, title, replace=False):
+    def _diagram_to_project(self, *_a):
+        """Al guardar el proyecto, el diagrama se guarda dentro de él."""
+        from ..core.diagram import LIVE
+        project = self.tools.project
+        text = LIVE.dump()
+        if text:
+            project.writeEntry("owen", "diagrama", text)
+        elif project.readEntry("owen", "diagrama", "")[0]:
+            project.removeEntry("owen", "diagrama")
+
+    def _diagram_from_project(self, *_a):
+        from ..core.diagram import LIVE
+        text = self.tools.project.readEntry("owen", "diagrama", "")[0]
+        if text:
+            LIVE.restore(text, set(self.tools.registry.names()))
+
+    def _diagram_waits(self):
+        """¿El diagrama está a la vista con cajas por ejecutar y el chat no está esperando otra respuesta?"""
+        from ..core.diagram import LIVE
+        from .diagram import shown
+        last = self.agent.messages[-1] if self.agent.messages else {}
+        asked = last.get("role") == "assistant" and '"ask"' in str(last.get("content"))
+        return bool(shown() and LIVE.dirty() and not asked)
+
+    def run_diagram(self, boxes, title, replace=False, said=False):
         """Ejecuta cajas del diagrama con el mismo motor del chat (se ve el avance y se puede detener). Los pasos que sólo se
-        aceptan frente a QGIS enseñan antes su tarjeta. Devuelve "" o el motivo por el que no empezó."""
+        aceptan frente a QGIS enseñan antes su tarjeta. `said`: la petición ya está escrita en el chat. Devuelve "" o el motivo por el que no empezó."""
         from ..core import diagram, plan_review, procedures
         from ..core.schema import Step
         if self.busy or self._pending or self._remote_turn or self._recorder is not None:
@@ -1299,13 +1337,14 @@ class ChatDock(QDockWidget):
         self._discard_remaining()
         self._phone_turn = False
         procedures.RECORD.begin()
-        self.chat.add_user(title)
+        if not said:
+            self.chat.add_user(title)
         self.agent.start_turn(title)
         self.agent.full_context = self._last_context = None
         self._turn_steps, self._turn_created = [], []
         self._replace_old = bool(replace)
         self._from_diagram = True
-        if self._desk_only(steps):
+        if self._desk_only(steps) or any(live.box(i).get("foreign") for i in ids):      # también lo que llegó dentro del proyecto
             from ..core.agent import Decision
             self._show_plan(Decision(CONFIRM, tr("Estos pasos vienen del diagrama."), steps), ids)
         else:

@@ -8,6 +8,7 @@
 - `graph` calcula dónde va cada cosa. La ventana (ui/diagram.py) sólo dibuja.
 """
 
+import json
 import re
 
 from . import procedures as P
@@ -15,7 +16,7 @@ from .text import normalize
 
 REF = re.compile(r"^\{sale-(\d+)(?:\.(\d{1,2})|:(path|folder|layout))\}$")
 _STEP = re.compile(r"^\{paso-(\d{1,2})(?:\.(\d{1,2})|:(path|folder|layout))\}$")
-MAX_BOXES, MAX_PILLS = 200, 6
+MAX_BOXES, MAX_PILLS, MAX_SAVED = 200, 6, 1000000
 # Estados: propuesta (falta aceptar el plan), new, run, ok, changed (se cambió algo suyo o de lo que usa), warn, error
 NAME = [lambda box: box["tool"]]          # la ventana pone aquí el nombre legible de cada caja
 DIRTY = ("new", "changed", "error")
@@ -81,6 +82,25 @@ def set_in(args, path, value):
         args.pop(last, None)
     elif isinstance(last, int) and last < len(args):
         del args[last]
+
+
+def _saved_box(raw, turns, tools):
+    """Una caja leída del proyecto, o None si no se puede usar."""
+    tool, args = raw["tool"], raw["args"]
+    if (not isinstance(tool, str) or not isinstance(args, dict) or tools is not None and tool not in tools or raw["turn"] not in turns
+            or raw["state"] not in ("new", "run", "ok", "changed", "warn", "error")):
+        return None
+    if locked(tool):
+        args = {}
+    elif tool == "run_processing" and not P.safe_algorithm(args):
+        return None
+    made = [{"id": str(m["id"]), "name": str(m["name"])[:200], "kind": str(m["kind"])} for m in raw["made"][:200]]
+    inputs = {str(k): {"id": str(k), "name": str(v["name"])[:200], "kind": str(v["kind"]), "fields": [str(x) for x in (v.get("fields") or [])[:200]]}
+              for k, v in raw["inputs"].items()}
+    return {"id": int(raw["id"]), "tool": tool, "args": walk(args, lambda _p, v: "" if P._HIDDEN.search(v) else v), "turn": raw["turn"],
+            "state": "new" if raw["state"] == "run" else raw["state"], "made": made,
+            "extra": {k: str(v) for k, v in raw["extra"].items() if k in ("path", "folder", "layout")}, "inputs": inputs, "flow": [],
+            "error": str(raw.get("error") or "")[:300], "seconds": None, "foreign": True}
 
 
 class Diagram:
@@ -201,6 +221,7 @@ class Diagram:
             b = self.box(i)
             if b:
                 b["state"], b["error"] = "new", ""
+                b.pop("foreign", None)
         self.changed()
         return [(i, not mine) for _s, i, mine in offer]
 
@@ -475,8 +496,8 @@ class Diagram:
     def load(self, proc, match=lambda entry: None):
         """Abre un procedimiento como cajas. `match(entrada de capa)`: ficha de la capa del proyecto que le sirve, o None."""
         self.remember()
-        self._title = proc["nombre"]
-        turn, ids, values, infos = self._turn(), [], {}, {}
+        groups = proc.get("grupos") or [proc["nombre"]] * len(proc["pasos"])
+        ids, values, infos, turns = [], {}, {}, {}
         for e in proc["entradas"]:
             if e["tipo"] == "capa":
                 info = match(e)
@@ -498,12 +519,75 @@ class Diagram:
             if m:
                 return ref(ids[len(ids) - int(m[1])], int(m[2]) if m[2] else m[3])
             return value
-        for s in proc["pasos"]:
-            box = self._new(s["tool"], fill(s["args"]), turn, "new")
+        for s, group in zip(proc["pasos"], groups):
+            if group not in turns:
+                self._title = group or proc["nombre"]
+                turns[group] = self._turn()
+            box = self._new(s["tool"], fill(s["args"]), turns[group], "new")
             box["inputs"] = {v: infos[v] for _k, v in P.refs(box["args"]) if v in infos}
             ids.append(box["id"])
         self.changed()
         return ids
+
+    def groups(self, box_ids=None):
+        """El título de la petición de cada caja, en el orden de `records`."""
+        titles = {t["id"]: t["title"] for t in self.turns}
+        return [titles.get(b["turn"], "") for b in self.order(box_ids)]
+
+    # ------------------------------------------------------------ guardar con el proyecto
+    def dump(self):
+        """El diagrama como texto para el archivo del proyecto, o "" si no hay nada que guardar. No lleva código, SQL ni claves."""
+        def clean(value, key=""):
+            if P._SECRET.search(str(key)):
+                return ""
+            if isinstance(value, dict):
+                return {str(k): clean(v, k) for k, v in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [clean(v, key) for v in value]
+            if value is None or isinstance(value, (bool, int, float, str)):
+                return value
+            return value.authid() if hasattr(value, "authid") else str(value)
+        boxes = [dict({k: clean(b[k]) for k in ("id", "tool", "turn", "state", "made", "extra", "inputs")},
+                      args={} if locked(b["tool"]) else clean(b["args"]), error=str(b["error"])[:300])
+                 for b in self.boxes if b["state"] != "offer"]
+        if not boxes:
+            return ""
+        text = json.dumps({"formato": 1, "cajas": boxes, "peticiones": self.turns, "lugares": self.pos}, ensure_ascii=False, separators=(",", ":"))
+        return text if len(text) <= MAX_SAVED else ""
+
+    def restore(self, text, tools=None):
+        """Recupera el diagrama de un proyecto. El archivo puede ser ajeno: lo que no se entiende o no se permite se quita, y
+        cada caja enseña su tarjeta la primera vez que se ejecuta (`foreign`). Devuelve cuántas cajas quedaron."""
+        self.clear(False)
+        try:
+            data = json.loads(text) if len(text) <= MAX_SAVED else {}
+            if data.get("formato") != 1:
+                return 0
+            turns = {int(t["id"]): " ".join(str(t["title"]).split())[:120] for t in data["peticiones"]}
+            boxes, seen = [], set()
+            for raw in data["cajas"][:MAX_BOXES]:
+                b = _saved_box(raw, turns, tools)
+                if b and b["id"] not in seen:
+                    seen.add(b["id"])
+                    boxes.append(b)
+            for b in boxes:                                  # conexiones con cajas que ya no están
+                b["args"] = walk(b["args"], lambda _p, v: "" if REF.match(v) and int(REF.match(v)[1]) not in seen else v)
+            used = {b["turn"] for b in boxes}
+            pos = {str(k)[:200]: (float(v[0]), float(v[1])) for k, v in list(data["lugares"].items())[:2000]}
+            if any(not abs(x) < 1e6 for xy in pos.values() for x in xy):
+                pos = {}
+        except (ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError):
+            return 0
+        self.boxes, self.pos = boxes, pos
+        self.turns = [{"id": i, "title": title} for i, title in sorted(turns.items()) if i in used]
+        try:
+            self.order()
+        except DiagramError:
+            self.clear(False)
+            return 0
+        self._id, self._turn_id = max(seen, default=0), max(turns, default=0)
+        self.changed()
+        return len(boxes)
 
     # ------------------------------------------------------------ dibujo
     def graph(self, missing=lambda box: (), makes=lambda box: False):
@@ -561,7 +645,7 @@ class Diagram:
         self._place(nodes, edges)
         return {"nodes": nodes, "edges": edges, "bands": self._bands(nodes)}
 
-    COL, ROW, STEP_W, STEP_H, PILL_W, PILL_H = 232, 46, 196, 64, 164, 32
+    COL, ROW, STEP_W, STEP_H, PILL_W, PILL_H = 242, 48, 200, 66, 176, 36
 
     def _place(self, nodes, edges):
         """Columnas por profundidad (capa → paso → capa…); cada petición es una franja, de arriba abajo en el tiempo."""
@@ -582,7 +666,7 @@ class Diagram:
             for s in into.get("b%d" % box["id"], []):
                 if nodes[s]["type"] in ("hole",) or s.startswith("l"):
                     depth[s] = min(depth[t] for t in out[s]) - 1
-        top = 0
+        placed, above = [], 0                              # (izquierda, derecha, abajo) de las franjas ya puestas
         for turn in [t["id"] for t in self.turns]:
             taken, y = {}, {}
 
@@ -611,6 +695,9 @@ class Diagram:
                             put(k, y[key] + (i - (len(group) - 1) / 2.0) * self.ROW)
             if not y:
                 continue
+            left, right = min(depth[k] for k in y), max(depth[k] for k in y)      # al lado de la anterior si a lo ancho no se enciman
+            top = max([b for a, z, b in placed if a <= right and z >= left] + [above])
+            above = top
             low = min(a for col in taken.values() for a, _b in col)
             high = max(b for col in taken.values() for _a, b in col)
             for k, v in y.items():
@@ -620,7 +707,7 @@ class Diagram:
                 n.update(w=w, h=h, x=x, y=top + v - low - h / 2.0)
                 if k in self.pos:
                     n["x"], n["y"] = self.pos[k]
-            top += high - low + 62
+            placed.append((left, right, top + high - low + 62))
 
     def _bands(self, nodes):
         out = []
@@ -663,3 +750,43 @@ def wants(text):
         name = _NAMED.search(text)
         return name["name"].strip() if name else None
     return "" if _REST.fullmatch(m["rest"]) else None
+
+
+_RUN = re.compile(r"(?:por favor |please )?(?:(?:puedes |quiero que |can you |pode )?(?:ejecut(?:a|ar|es|e)|corr(?:e|er|as|a)|ha(?:z|cer|gas)|realiza(?:r)?|repit(?:e|a|as)|repetir|"
+                  r"actualiza(?:r)?|run|execute|do|rerun|update|execut(?:a|ar)|roda(?:r)?|faca|faire|fais|lance(?:r)?|executez|relance))"
+                  r"(?P<all1> todo| toda| all| tudo| tout)? (?:(?:lo que (?:esta|hay|puse|arme) en|los pasos|las cajas|los cambios|the steps (?:in|of)|os passos|les etapes) )?"
+                  r"(?:(?:el|del|de mi|mi|tu|este|ese|the|my|this|o|do|meu|le|du|mon|ce) )?(?:diagrama|mapa mental|diagram|mind map|diagramme|carte mentale)"
+                  r"(?P<all2> completo| entero| todo| completa| from scratch| inteiro| complet| en entier| desde el principio| desde cero)?"
+                  r"(?: (?:otra vez|de nuevo|again|de novo|a nouveau|encore))?(?: (?:por favor|please|s il te plait))?")
+_IT = re.compile(r"(?:ya |ahora |ok |listo |si )*(?:ejecutalo|ejecutala|ejecutalos|correlo|correlos|hazlo|hazlos|run it|do it|execute o|roda isso|execute le|lance le)(?: (?:ya|ahora|now|por favor|please))*")
+
+
+def wants_run(text, waiting=False):
+    """¿Pide ejecutarlo? None = no; "all" = completo; "" = lo que falta (o todo, si no falta nada), igual que el botón.
+    `waiting`: el diagrama está a la vista con cajas por ejecutar; entonces «ejecútalo» o «hazlo» también se refieren a él."""
+    n = " ".join(re.sub(r"[^\w ]+", " ", normalize(text)).split())
+    m = _RUN.fullmatch(n)
+    if m:
+        return "all" if m["all1"] or m["all2"] else ""
+    return "" if waiting and _IT.fullmatch(n) else None
+
+
+_SAVE = re.compile(r"^\W*(?:por favor |please )?(?:guard(?:a|ar|ame)|salva(?:r)?|save|enregistre(?:r)?|sauvegarde(?:r)?)(?: (?:el|mi|este|the|my|this|o|meu|le|mon|ce))? "
+                   r"(?:diagrama|mapa mental|diagram|mind map|diagramme|carte mentale)\b(?P<rest>.*)$", re.I | re.S)
+
+
+def wants_save(text):
+    """¿Pide guardarlo? None = no; ("imagen", ""); o ("nombre", el que dijo o "" para preguntarlo)."""
+    m = _SAVE.match(" ".join(text.split()))
+    if not m:
+        return None
+    rest = m["rest"].strip(" .!¡")
+    if re.search(r"\b(?:imagen|png|foto|image|picture|imagem)\b", rest, re.I):
+        return "imagen", ""
+    quoted = re.search(r"[«\"“'](?P<n>[^«»\"”']+)[»\"”']", rest)
+    if quoted:
+        return "nombre", quoted["n"].strip()
+    name = re.match(r"(?:de pasos )?(?:con el nombre(?: de)?|con nombre|como(?: un)?(?: procedimiento)?|as(?: a procedure)?|named|com o nome|comme)\b\s*(?P<n>.*)$", rest, re.I)
+    if name:
+        return "nombre", name["n"].strip()
+    return ("nombre", "") if not rest or re.fullmatch(r"(?:de pasos|de owen|por favor|please)", rest, re.I) else None

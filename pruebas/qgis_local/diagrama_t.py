@@ -139,6 +139,8 @@ def main(folder):
     try:
         live.clear(False)
         # 1) se abre desde el chat, sin gastar el modelo
+        chat._send_text("ejecuta el diagrama")
+        check("vacío lo explica", not chat.busy and U.shown())
         chat._send_text("abre el diagrama")
         pump()
         dock = U._DOCK["dock"]
@@ -275,6 +277,29 @@ def main(folder):
         wait(chat)
         check("y se ejecuta completo", all(b["state"] == "ok" for b in live.boxes), [(b["tool"], b["state"], b["error"]) for b in live.boxes])
 
+        # 8b) pedirlo en el chat, sin gastar el modelo
+        def users():
+            return sum(m["role"] == "user" and "diagrama" in str(m["content"]) for m in chat.agent.messages)
+        head = live.boxes[0]["id"]
+        live.set(head, ("distance",), 300)
+        pump()
+        before = users()
+        chat._send_text("ejecuta el diagrama")
+        wait(chat)
+        zone = project.mapLayer(live.box(head)["made"][0]["id"])
+        check("«ejecuta el diagrama» lo corre", not live.dirty() and zone and abs(area(zone) / (4 * 3.1416 * 300 ** 2) - 1) < 0.04, live.box(head))
+        check("la petición queda una vez", users() == before + 1, (before, users()))
+        live.set(head, ("distance",), 350)
+        chat._send_text("hazlo")
+        wait(chat)
+        check("«hazlo» con cajas pendientes también", not live.dirty() and "350" in live.box(head)["made"][0]["name"], live.box(head)["made"])
+        U._DOCK["dock"].hide()
+        live.set(head, ("distance",), 360)
+        check("con el diagrama cerrado, «hazlo» no es suyo", not chat._diagram_waits())
+        chat._send_text("ejecuta todo el diagrama")
+        wait(chat)
+        check("lo abre y lo ejecuta", U.shown() and not live.dirty())
+
         # 9) imagen y Modelador de QGIS
         image = panel.picture()
         check("imagen", image.width() > 800 and image.save(os.path.join(folder, "d.png")))
@@ -297,7 +322,60 @@ def main(folder):
         check("sin errores al redibujar", "b%d" % locked["id"] in view.nodes)
         chat.new_conversation()
         pump()
-        check("conversación nueva: vacío", not live.boxes)
+        count = len(live.boxes)
+        check("una conversación nueva no borra el diagrama", count)
+
+        # 11) se guarda dentro del proyecto y vuelve al abrirlo
+        live.boxes[0]["args"]["api_key"] = "secreto"
+        view.scene_.clearSelection()
+        chat._send_text("guarda el diagrama como «Zona guardada»")
+        pump()
+        check("código: no se puede guardar con nombre y lo dice", not any(p["nombre"] == "Zona guardada" for _f, p in P.library()))
+        live.remove([locked["id"]])
+        live.boxes[0]["args"].pop("api_key")
+        titles = [t["title"] for t in live.turns]
+        chat._send_text("guarda el diagrama como «Zona guardada»")
+        saved = next((p for _f, p in P.library() if p["nombre"] == "Zona guardada"), {})
+        check("guardar desde el chat", len(saved.get("grupos") or []) == len(live.boxes), panel.status.text())
+        live.boxes[0]["args"]["api_key"] = "secreto"
+        live.pos["b%d" % live.boxes[0]["id"]] = (12.0, 34.0)
+        args = live.boxes[0]["args"].get("distance")
+        size = len(live.boxes)
+        path = os.path.join(folder, "p.qgz")
+        check("proyecto guardado", project.write(path) and not project.isDirty())
+        import zipfile
+        with zipfile.ZipFile(path) as z:
+            text = z.read([x for x in z.namelist() if x.endswith(".qgs")][0]).decode("utf-8")
+        check("sin claves en el archivo", "diagrama" in text and "secreto" not in text)
+        project.clear()
+        pump()
+        check("otro proyecto empieza vacío", not live.boxes and not live.can_undo())
+        check("se abre", project.read(path))
+        pump()
+        check("vuelve igual", len(live.boxes) == size and [t["title"] for t in live.turns] == titles and live.boxes[0]["args"].get("distance") == args, live.boxes[:1])
+        check("con sus lugares", live.pos.get("b%d" % live.boxes[0]["id"]) == (12.0, 34.0), live.pos)
+        fresh = layer("Escuelas", "Point", 4)
+        live.set(live.boxes[0]["id"], ("layer",), fresh.id(), panel.info(fresh.id()))
+        chat._send_text("ejecuta el diagrama")
+        pump()
+        first = live.boxes[0]
+        waiting = bool(chat._pending)
+        check("la primera vez enseña los pasos antes", waiting or "ya no está" in panel.status.text(), panel.status.text())
+        if waiting:
+            chat._plan_card.cancel.emit()
+        panel.run([first["id"]])
+        check("y espera a que se acepte", bool(chat._pending) and chat._exec is None and first["state"] != "run", panel.status.text())
+        if chat._pending:
+            chat._plan_card.b_run.click()
+            wait(chat)
+        check("aceptado, corre", first["state"] == "ok", (first["state"], first["error"]))
+        live.set(first["id"], ("distance",), 210)
+        panel.run([first["id"]])
+        check("después ya no pregunta", not chat._pending)
+        wait(chat)
+        live.clear()
+        project.write(path)
+        check("vaciarlo también se guarda", project.readEntry("owen", "diagrama", "")[0] == "")
         U.close()
         check("cerrar deja de escuchar", not live.listeners and U._DOCK["dock"] is None, live.listeners)
     finally:

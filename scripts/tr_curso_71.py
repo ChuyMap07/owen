@@ -4,6 +4,14 @@ import os
 
 T = [tuple(part.replace("\\n", "\n") for part in row.split("|")) for row in r"""No hay cajas que ejecutar.|There are no boxes to run.|Não há caixas para executar.|Aucune boîte à exécuter.
 Son %d pasos y el máximo es %d. Ejecuta el diagrama por partes.|There are %d steps and the maximum is %d. Run the diagram in parts.|São %d passos e o máximo é %d. Execute o diagrama por partes.|Il y a %d étapes et le maximum est %d. Exécutez le diagramme par parties.
+No guardé la imagen.|I did not save the image.|Não salvei a imagem.|L’image n’a pas été enregistrée.
+Aquí se dibujan tus pasos|Your steps are drawn here|Seus passos são desenhados aqui|Vos étapes se dessinent ici
+Pide algo a Owen y cada paso aparecerá como una caja. También puedes armarlo tú con «Agregar paso» o abrir uno guardado.|Ask Owen for something and each step will appear as a box. You can also build it yourself with “Add step” or open a saved one.|Peça algo ao Owen e cada passo aparecerá como uma caixa. Você também pode montar com “Adicionar passo” ou abrir um salvo.|Demandez quelque chose à Owen et chaque étape apparaîtra comme une boîte. Vous pouvez aussi le construire avec « Ajouter une étape » ou en ouvrir un enregistré.
+Guárdalo con nombre para abrirlo en otro proyecto o con otras capas. En este proyecto se guarda solo, junto con él.|Save it with a name to open it in another project or with other layers. In this project it is saved automatically with the project.|Salve com um nome para abrir em outro projeto ou com outras camadas. Neste projeto ele é salvo junto com o projeto.|Enregistrez-le avec un nom pour l’ouvrir dans un autre projet ou avec d’autres couches. Dans ce projet, il est enregistré avec lui.
+Guardé el diagrama «%s». Lo encuentras en Abrir, en cualquier proyecto.|I saved the diagram “%s”. Find it under Open, in any project.|Salvei o diagrama “%s”. Está em Abrir, em qualquer projeto.|Le diagramme « %s » est enregistré. Il est dans Ouvrir, dans tous les projets.
+No guardé el diagrama.|I did not save the diagram.|Não salvei o diagrama.|Le diagramme n’a pas été enregistré.
+Todavía no tienes diagramas guardados. Arma uno aquí y pulsa Guardar.|You have no saved diagrams yet. Build one here and press Save.|Você ainda não tem diagramas salvos. Monte um aqui e clique em Salvar.|Vous n’avez pas encore de diagrammes enregistrés. Créez-en un ici et cliquez sur Enregistrer.
+Se guardan %d cajas. Nombre del diagrama:|%d boxes will be saved. Diagram name:|Serão salvas %d caixas. Nome do diagrama:|%d boîtes seront enregistrées. Nom du diagramme :
 El diagrama está vacío.|The diagram is empty.|O diagrama está vazio.|Le diagramme est vide.
 Hay cajas conectadas en círculo.|Some boxes are connected in a loop.|Há caixas conectadas em círculo.|Des boîtes sont reliées en boucle.
 No se puede: ese resultado depende de esta misma caja.|Not possible: that result depends on this very box.|Não é possível: esse resultado depende desta mesma caixa.|Impossible : ce résultat dépend de cette même boîte.
@@ -13,7 +21,6 @@ La capa «%s» ya no está en el proyecto. Elige otra en la caja que la usa.|The
 Una de las cajas usa el resultado de otra que no elegiste. Elige las dos.|One of the boxes uses the result of another one you did not select. Select both.|Uma das caixas usa o resultado de outra que você não escolheu. Escolha as duas.|Une des boîtes utilise le résultat d’une autre non sélectionnée. Sélectionnez les deux.
 Falta elegir una capa en una de las cajas.|One of the boxes still needs a layer.|Falta escolher uma camada em uma das caixas.|Il reste une couche à choisir dans une des boîtes.
 Diagrama de Owen|Owen diagram|Diagrama do Owen|Diagramme d’Owen
-Pide algo a Owen y aquí se dibujará cada paso.\nTambién puedes empezar tú con «Agregar paso» o abrir un procedimiento guardado.|Ask Owen for something and each step will be drawn here.\nYou can also start yourself with “Add step” or open a saved procedure.|Peça algo ao Owen e cada passo será desenhado aqui.\nVocê também pode começar com “Adicionar passo” ou abrir um procedimento salvo.|Demandez quelque chose à Owen et chaque étape sera dessinée ici.\nVous pouvez aussi commencer avec « Ajouter une étape » ou ouvrir une procédure enregistrée.
 Este paso y los que usan su resultado|This step and those that use its result|Este passo e os que usam seu resultado|Cette étape et celles qui utilisent son résultat
 Buscar un paso: buffer, recortar, pendiente…|Find a step: buffer, clip, slope…|Buscar um passo: buffer, recortar, declividade…|Chercher une étape : tampon, découper, pente…
 Qué ejecutar|What to run|O que executar|Que faut-il exécuter
@@ -23,7 +30,6 @@ Ejecutar sólo la caja elegida|Run only the selected box|Executar só a caixa es
 Sustituir los resultados anteriores|Replace previous results|Substituir os resultados anteriores|Remplacer les résultats précédents
 Al terminar quita del proyecto las capas que esas cajas dieron antes. Se puede deshacer.|When finished, removes from the project the layers those boxes gave before. It can be undone.|Ao terminar, remove do projeto as camadas que essas caixas deram antes. Pode ser desfeito.|À la fin, retire du projet les couches que ces boîtes avaient données. Annulable.
 Deshacer el último cambio del diagrama (Ctrl+Z)|Undo the last diagram change (Ctrl+Z)|Desfazer a última mudança do diagrama (Ctrl+Z)|Annuler la dernière modification du diagramme (Ctrl+Z)
-Guárdalo como procedimiento para repetirlo con otras capas|Save it as a procedure to repeat it with other layers|Salve como procedimento para repetir com outras camadas|Enregistrez-le comme procédure pour le répéter avec d’autres couches
 Más|More|Mais|Plus
 Guardar como imagen…|Save as image…|Salvar como imagem…|Enregistrer comme image…
 Abrir en el Modelador de QGIS…|Open in the QGIS Model Designer…|Abrir no Modelador do QGIS…|Ouvrir dans le Modeleur de QGIS…
@@ -39,9 +45,6 @@ Espera a que Owen termine.|Wait for Owen to finish.|Espere o Owen terminar.|Atte
 Ese paso sólo se cambia desde el chat.|That step can only be changed from the chat.|Esse passo só se muda pelo chat.|Cette étape ne se modifie que depuis le chat.
 Ejecutar el diagrama (%d pasos)|Run the diagram (%d steps)|Executar o diagrama (%d passos)|Exécuter le diagramme (%d étapes)
 Repetir «%s»|Repeat “%s”|Repetir “%s”|Répéter « %s »
-Se guardan %d cajas. Nombre del procedimiento:|%d boxes will be saved. Procedure name:|Serão salvas %d caixas. Nome do procedimento:|%d boîtes seront enregistrées. Nom de la procédure :
-Guardé «%s». Está en Abrir y en Automatizar › Mis procedimientos.|I saved “%s”. It is under Open and in Automate › My procedures.|Salvei “%s”. Está em Abrir e em Automatizar › Meus procedimentos.|« %s » est enregistré. Il est dans Ouvrir et dans Automatiser › Mes procédures.
-Todavía no tienes procedimientos. Arma uno aquí y pulsa Guardar.|You have no procedures yet. Build one here and press Save.|Você ainda não tem procedimentos. Monte um aqui e clique em Salvar.|Vous n’avez pas encore de procédures. Créez-en une ici et cliquez sur Enregistrer.
 Abrí «%s». Revisa las capas y pulsa Ejecutar.|I opened “%s”. Check the layers and press Run.|Abri “%s”. Revise as camadas e clique em Executar.|J’ai ouvert « %s ». Vérifiez les couches et cliquez sur Exécuter.
 El Modelador de QGIS sólo admite geoprocesos ya ejecutados y aquí no hay ninguno.|The QGIS Model Designer only takes geoprocesses that have already run, and there are none here.|O Modelador do QGIS só aceita geoprocessos já executados e aqui não há nenhum.|Le Modeleur de QGIS n’accepte que des géotraitements déjà exécutés et il n’y en a aucun ici.
 Flujo de Owen|Owen workflow|Fluxo do Owen|Flux d’Owen
@@ -85,6 +88,7 @@ Cambió: vuelve a ejecutarla|Changed: run it again|Mudou: execute de novo|Modifi
 Lista|Done|Pronta|Terminée
 Revisa el resultado|Check the result|Revise o resultado|Vérifiez le résultat
 No se pudo|It failed|Não deu certo|Échec
+El diagrama está vacío. Agrega un paso o pídeme algo y aparecerá ahí.|The diagram is empty. Add a step or ask me for something and it will appear there.|O diagrama está vazio. Adicione um passo ou me peça algo e aparecerá ali.|Le diagramme est vide. Ajoutez une étape ou demandez-moi quelque chose et elle y apparaîtra.
 Filtro|Filter|Filtro|Filtre""".split("\n")]
 
 if __name__ == "__main__":

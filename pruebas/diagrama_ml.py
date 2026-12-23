@@ -1,11 +1,12 @@
 # Diagrama de pasos, sin QGIS: cajas y conexiones, qué falta repetir, procedimientos y las frases que lo abren.
 # Correr desde la raíz:  python3 pruebas/diagrama_ml.py
+import json
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from owen.core import procedures as P
-from owen.core.diagram import Diagram, DiagramError, locked, wants
+from owen.core.diagram import Diagram, DiagramError, locked, wants, wants_run, wants_save
 from owen.core.schema import Step
 
 ok = n = 0
@@ -111,5 +112,50 @@ check("diagrama del procedimiento", wants("abre el diagrama del procedimiento «
 for text in ("abre el diagrama ombrotérmico", "haz un diagrama de pastel", "ver el diagrama de dispersión", "abre la capa diagrama",
              "pon diagramas de barras en Municipios", "haz un buffer de 500 m", "usa el procedimiento «Zona»"):
     check("no es esto: " + text, wants(text) is None, wants(text))
+for text in ("ejecuta el diagrama", "Corre el diagrama por favor", "haz lo que está en el diagrama", "ejecuta los pasos del diagrama", "haz el diagrama", "repite el diagrama",
+             "¿puedes ejecutar mi diagrama?", "ejecuta los cambios del diagrama", "run the diagram", "execute o diagrama", "lance le diagramme"):
+    check("lo ejecuta: " + text, wants_run(text) == "" and wants(text) is None, (wants_run(text), wants(text)))
+for text in ("ejecuta todo el diagrama", "ejecuta el diagrama completo", "corre el diagrama desde el principio"):
+    check("completo: " + text, wants_run(text) == "all", wants_run(text))
+for text in ("ejecútalo", "hazlo", "córrelo ya", "ok, hazlo", "run it"):
+    check("sólo si el diagrama espera: " + text, wants_run(text) is None and wants_run(text, True) == "", wants_run(text, True))
+for text in ("haz un diagrama de pastel", "haz el diagrama ombrotérmico de Reynosa", "haz un diagrama de barras", "abre el diagrama", "hazlo más grande", "ejecuta el script"):
+    check("no lo ejecuta: " + text, wants_run(text, True) is None, wants_run(text, True))
+for text, want in (("guarda el diagrama", ("nombre", "")), ("guarda el diagrama como «Zona Norte»", ("nombre", "Zona Norte")), ("Guarda el diagrama con el nombre Mis Escuelas.", ("nombre", "Mis Escuelas")),
+                   ("guarda el diagrama como imagen", ("imagen", "")), ("save the diagram as Zone A", ("nombre", "Zone A")), ("guarda este diagrama como procedimiento «X1»", ("nombre", "X1"))):
+    check("lo guarda: " + text, wants_save(text) == want, wants_save(text))
+for text in ("guarda el diagrama ombrotérmico", "guarda los pasos como procedimiento «X»", "guarda el proyecto"):
+    check("no lo guarda: " + text, wants_save(text) is None, wants_save(text))
+
+# dentro del proyecto: ida y vuelta, y archivos ajenos o rotos
+d, (one, two) = worked()
+d.pos["b1"] = (5.0, 6.0)
+code = d._new("run_pyqgis", {"code": "import os"}, d.turns[0]["id"], "ok")
+text = d.dump()
+check("sin código en el proyecto", "import os" not in text and text)
+e = Diagram()
+check("vuelve", e.restore(text) == 3 and [b["args"] for b in e.boxes[:2]] == [b["args"] for b in d.boxes[:2]] and e.pos == {"b1": (5.0, 6.0)} and not e.dirty())
+check("las cajas nuevas siguen la cuenta", e.add("centroids", {}) == 4 and all(b.get("foreign") for b in e.boxes[:3]))
+check("herramientas que no existen se quitan", e.restore(text, {"clip_layer"}) == 1 and e.boxes[0]["args"]["layer"] == "", e.boxes)
+bad = text.replace('"mun1"', '"/vsicurl/http://x.y/z"')
+e.restore(bad)
+check("fuentes escondidas no pasan", "vsicurl" not in str([b["args"] for b in e.boxes]), e.boxes)
+alg = json.dumps({"formato": 1, "peticiones": [{"id": 1, "title": "x"}], "lugares": {}, "cajas": [{"id": 1, "tool": "run_processing", "turn": 1, "state": "new", "made": [],
+                 "extra": {}, "inputs": {}, "args": {"algorithm": "native:filedownloader", "parameters": {"URL": "http://x"}}}]})
+check("algoritmos que no se permiten", e.restore(alg) == 0)
+loop = text.replace('"layer":"esc1"', '"layer":"{sale-2.1}"')
+check("en círculo no se abre", e.restore(loop) == 0 and not e.boxes)
+for junk in ("", "{", "[]", "null", '{"formato":1}', '{"formato":1,"peticiones":[],"cajas":[1],"lugares":{}}', '{"formato":2}'):
+    check("archivo roto: " + junk, e.restore(junk) == 0 and not e.boxes)
+
+# al abrirlo por nombre conserva los grupos
+d, ids = worked()
+d.begin("Otra petición")
+d.done(d.take([Step("centroids", {"layer": "Municipios"})], [{"Municipios": MUN}])[0][0], {"layer": "Municipios"}, {"Municipios": MUN}, [("k1", "Centros")], {})
+raw = P.build(d.records(INFOS.get), "Todo")
+raw["grupos"] = d.groups()
+e = Diagram()
+e.load(P.check(raw))
+check("conserva las franjas", [t["title"] for t in e.turns] == ["Zona de las escuelas", "Otra petición"], e.turns)
 print("%d / %d" % (ok, n))
 sys.exit(ok != n)
