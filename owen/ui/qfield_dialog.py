@@ -595,7 +595,7 @@ class QFieldDialog(QDialog):
         elif not server:
             self.status.setText(self.problem)
         else:
-            self.status.setText("" if link or not phones else tr("Listo. Abre Owen en QField cuando quieras."))
+            self.status.setText("" if link or not phones else tr("Listo. En la pantalla de inicio de QField toca «Ver mi QGIS»."))
         self.add.setVisible(bool(server and phones and not link))
         shape = (self.waits, self.denied, bool(link), bool(c))
         if shape != self._shape:            # sólo al cambiar lo que se ve: después manda el tamaño que ponga la persona

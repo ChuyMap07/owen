@@ -923,6 +923,7 @@ class ChatView(QScrollArea):
 
     def __init__(self, parent=None, suggestions=None):
         super().__init__(parent)
+        self._in_designer = bool(suggestions)       # vive en la ventana de un layout: sin tarjetas de instalación
         if suggestions:
             self.SUGGESTIONS = suggestions
         self.setObjectName("owenChat")
@@ -995,10 +996,9 @@ class ChatView(QScrollArea):
         lay.setContentsMargins(0, 12, 0, 12)
         lay.setSpacing(6)
         lay.addStretch(1)
-        in_layout = self.SUGGESTIONS is self.LAYOUT_SUGGESTIONS
-        heading = tr("¿Qué quieres hacer en este layout?") if in_layout else tr("¿Qué quieres hacer hoy?")
+        heading = self._heading_text()
         center = _enum(Qt, "AlignmentFlag", "AlignHCenter")
-        title = QLabel(heading)
+        title = self._heading = QLabel(heading)
         title.setStyleSheet("font-size: 18px; font-weight: 600;")
         sub = QLabel(tr("Te muestro cada cambio antes de aplicarlo."))
         sub.setStyleSheet("color:%s;" % MUTED)
@@ -1012,12 +1012,12 @@ class ChatView(QScrollArea):
         lay.addSpacing(8)
         lay.addWidget(title)
         lay.addWidget(sub)
-        if not in_layout and StartCard.needed():
+        if not self._in_designer and StartCard.needed():
             lay.addSpacing(10)
             self.start_card = StartCard()
             self.start_card.installed.connect(self.model_installed.emit)
             lay.addWidget(self.start_card)
-        if not in_layout and not _settings.SIMPLE_UI:
+        if not self._in_designer and not _settings.SIMPLE_UI:
             cards = ModeCards()
             cards.chosen.connect(self.mode_chosen.emit)
             lay.addWidget(cards)
@@ -1029,6 +1029,16 @@ class ChatView(QScrollArea):
         self._welcome = self._add(w, 100)       # ocupa el alto libre para que el saludo quede centrado
         if callable(getattr(self, "on_empty", None)):
             self.on_empty(True)
+
+    def _heading_text(self):
+        return (tr("¿Qué quieres hacer en este layout?") if self.SUGGESTIONS is self.LAYOUT_SUGGESTIONS
+                else tr("¿Qué quieres hacer hoy?"))
+
+    def set_layout_mode(self, on):
+        """El panel pasó de un mapa a un layout o al revés: cambia el saludo, sin tocar la conversación."""
+        self.SUGGESTIONS = self.LAYOUT_SUGGESTIONS if on else type(self).SUGGESTIONS
+        if getattr(self, "_welcome", None) is not None:
+            self._heading.setText(self._heading_text())
 
     def add_model_update(self):
         """Avisa en el propio chat que hay un modelo nuevo, con el botón para bajarlo (una tarjeta a la vez)."""

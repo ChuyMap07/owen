@@ -26,6 +26,12 @@ Las peticiones sobre capas («pinta los ríos de azul») se aplican al mapa acti
 Tus proyectos se abren igual, con los mismos mapas. No deben funcionar los dos a la vez: Owen avisa y ofrece el botón
 **Usar el de Owen**, que apaga el complemento suelto sin borrarlo. Si apagas la función en Owen, puedes volver a activarlo.
 
+## Un solo Owen
+
+El panel de la derecha es el mismo en todas las pestañas y trabaja en la que estás viendo; arriba dice en cuál («Trabaja en:
+Layout «Plano»»). A media petición no cambia de lugar. Un layout que se saca a su propia ventana (clic derecho en su
+pestaña › **Mover Layout a pantalla**) lleva su propio Owen; un clic en su pestaña lo regresa.
+
 ## Límites
 
 - QGIS sólo mantiene en memoria del proyecto las capas del mapa activo; otros complementos ven sólo esas.

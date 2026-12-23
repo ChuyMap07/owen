@@ -14,6 +14,7 @@ from qgis.PyQt.QtWidgets import (
     QLabel,
     QMenu,
     QPlainTextEdit,
+    QSizePolicy,
     QPushButton,
     QToolButton,
     QVBoxLayout,
@@ -293,7 +294,8 @@ _HOWTO = re.compile(r"^\s*[¿¡]?\s*(?:c[oó]mo|d[oó]nde|qu[eé] es|qu[eé] sig
 class ChatDock(QDockWidget):
     def __init__(self, iface, tools, open_settings, parent=None, layout=None):
         super().__init__("Owen", parent)
-        self.layout_target = layout  # QgsPrintLayout si el panel vive en un diseñador
+        self.own_layout = layout     # QgsPrintLayout si el panel vive en la ventana de un diseñador
+        self.layout_target = layout  # el layout sobre el que trabaja; el panel principal sigue la pestaña a la vista
         self.setObjectName("OwenChatDock")
         self.setProperty("owen_chat", True)      # sigue a la vista al abrir un layout en su pestaña (multimap/manager.py)
         self.iface = iface
@@ -331,6 +333,7 @@ class ChatDock(QDockWidget):
         self._generation = 0
         self._remote_turn = None
         self._phone_turn = False
+        self._made_before = None         # último layout que Owen había creado al empezar la petición
         self._worker = None
         self._pending = None
         self._saved_pause = None
@@ -353,7 +356,10 @@ class ChatDock(QDockWidget):
 
         set_layer_name_resolver(_layer_name)
         QgsProject.instance().cleared.connect(self._project_closed)
-        if self.layout_target is None:
+        from ..core import maps
+        maps.watch(self._follow_view)
+        self._follow_view()
+        if self.own_layout is None:
             QgsProject.instance().writeProject.connect(self._diagram_to_project)
             QgsProject.instance().readProject.connect(self._diagram_from_project)
         self.refresh_status()
@@ -423,8 +429,7 @@ class ChatDock(QDockWidget):
         self.owl.setToolTip(tr("Owen"))
         self.owl.poked.connect(lambda: self.input.setFocus())
         hl.addWidget(self.owl)
-        title = QLabel(tr("<b>Owen</b>") + (("  <span style='color:%s'>" % self._t["text_secondary"]) + tr("· Layout")
-                                            + "</span>" if self.layout_target is not None else ""))
+        title = QLabel(tr("<b>Owen</b>"))
         title.setStyleSheet("font-size: 14px;")
         self.status_dot = QLabel("●")
         hl.addSpacing(2)
@@ -433,7 +438,7 @@ class ChatDock(QDockWidget):
         hl.addStretch(1)
         from . import icons
         ink, hot = self._t["text_secondary"], self._t["text_primary"]
-        if self.layout_target is None:
+        if self.own_layout is None:
             from .data_hub import connect_button
             # WhatsApp necesita un número de empresa en Meta y un servidor propio: va al final, para quien ya los tenga.
             self.connect_btn = connect_button(self.open_data_hub, self._t, (
@@ -448,7 +453,7 @@ class ChatDock(QDockWidget):
         hl.addWidget(self._icon_button("", tr("Nueva conversación"), self.new_conversation,
                                        icons.new_chat_icon(ink, 20, hot)))
         hl.addWidget(self._icon_button("", tr("Fuentes de datos"), self.open_sources, icons.globe_icon(ink, 20, hot)))
-        if self.layout_target is None:
+        if self.own_layout is None:
             hl.addWidget(self._icon_button("", tr("Explorar complementos"), self.open_plugins,
                                            icons.extensions_icon(ink, 20, hot)))
         menu_btn = self._icon_button("", tr("Configuración"), lambda: self.open_settings(),
@@ -457,13 +462,14 @@ class ChatDock(QDockWidget):
         hl.addWidget(self._icon_button("", tr("Ocultar Owen"), self.hide, icons.close_icon(ink, 20, hot)))
         self.setTitleBarWidget(header)
 
-        self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.layout_target is not None else None)
+        self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.own_layout is not None else None)
         self.chat.suggestion.connect(self._send_text)
         self.chat.feedback.connect(self._on_feedback)
         self.chat.speak.connect(self._speak_toggle)
         self.chat.mode_chosen.connect(self.set_mode)
         self.chat.model_installed.connect(self.reload_provider)
         self.chat.explain_error.connect(self.ask_about_error)
+        lay.addWidget(self._scope_bar())
         lay.addWidget(self.chat, 1)
         self.resume_row = QFrame()
         self.resume_row.setObjectName("planCard")
@@ -494,12 +500,15 @@ class ChatDock(QDockWidget):
         pg = QGridLayout(self.prompt_row)
         pg.setContentsMargins(12, 0, 12, 6)
         pg.setSpacing(6)
-        in_layout = self.layout_target is not None
-        prompts = ChatView.LAYOUT_SUGGESTIONS if in_layout else self.QUICK_PROMPTS
-        for i, (text, (icon, label)) in enumerate(zip(prompts, self.LAYOUT_LABELS if in_layout else self.QUICK_LABELS)):
-            b = PromptCard(self._t, getattr(icons, icon), tr(label), tr(text))
-            b.clicked.connect(lambda _=False, t=tr(text): self._send_text(t))
-            pg.addWidget(b, i // 2, i % 2)
+        self._prompt_cards = {}             # en un layout (True) o en un mapa (False): se ven unas u otras
+        for in_layout, prompts, labels in ((False, self.QUICK_PROMPTS, self.QUICK_LABELS),
+                                           (True, ChatView.LAYOUT_SUGGESTIONS, self.LAYOUT_LABELS)):
+            for i, (text, (icon, label)) in enumerate(zip(prompts, labels)):
+                b = PromptCard(self._t, getattr(icons, icon), tr(label), tr(text))
+                b.clicked.connect(lambda _=False, t=tr(text): self._send_text(t))
+                pg.addWidget(b, i // 2 + (2 if in_layout else 0), i % 2)
+                b.setVisible(in_layout == (self.layout_target is not None))
+                self._prompt_cards.setdefault(in_layout, []).append(b)
         lay.addWidget(self.prompt_row)
         self.chat.on_empty = self.prompt_row.setVisible
 
@@ -569,7 +578,7 @@ class ChatDock(QDockWidget):
         self.diagram_btn.setAccessibleName(tr("Diagrama"))
         self.diagram_btn.setToolTip(tr("Diagrama: tus pasos como cajas que puedes cambiar y repetir"))
         self.diagram_btn.clicked.connect(lambda _=False: self.toggle_diagram())
-        self.diagram_btn.setVisible(self.layout_target is None)
+        self.diagram_btn.setVisible(self.own_layout is None)
         row.addWidget(self.diagram_btn)
         self.reason_chip = QToolButton()
         self.reason_chip.setObjectName("toolChip")
@@ -816,6 +825,63 @@ class ChatDock(QDockWidget):
         else:
             self.chat.stop_thinking()
             self.refresh_status()
+            QTimer.singleShot(0, self._follow_view)     # si cambió de pestaña mientras Owen trabajaba
+
+    # ------------------------------------------------- sobre qué trabaja: la pestaña que se está viendo
+    def _scope_bar(self):
+        """«Trabaja en: Layout «X»», debajo del encabezado. Sólo se ve cuando hay entre qué escoger."""
+        self.scope_row = QWidget()
+        row = QHBoxLayout(self.scope_row)
+        row.setContentsMargins(14, 0, 12, 6)
+        row.setSpacing(6)
+        self.scope_icon = QLabel()
+        self.scope_label = QLabel()
+        self.scope_label.setTextFormat(getattr(Qt, "TextFormat", Qt).PlainText)
+        self.scope_label.setStyleSheet("color: %s; font-size: 12px;" % self._t["text_secondary"])
+        policy = getattr(QSizePolicy, "Policy", QSizePolicy)
+        self.scope_label.setSizePolicy(policy.Ignored, policy.Preferred)
+        row.addWidget(self.scope_icon)
+        row.addWidget(self.scope_label, 1)
+        self.scope_row.hide()
+        return self.scope_row
+
+    def _follow_view(self):
+        """El panel principal trabaja sobre la pestaña a la vista. A media petición no cambia: termina donde empezó."""
+        if self.busy:
+            return
+        from ..core import maps
+        layout = self.own_layout if self.own_layout is not None else maps.active_layout()
+        try:
+            name = layout.name() if layout is not None else next((x["name"] for x in maps.items() if x["active"]), "")
+        except RuntimeError:                # el layout se borró
+            layout, name = None, ""
+        changed = (layout is None) != (self.layout_target is None)
+        self.layout_target = layout
+        text = (tr("Trabaja en: Layout «%s»") if layout is not None else tr("Trabaja en: Mapa «%s»")) % name
+        if text != self.scope_label.text():
+            from . import icons
+            draw = icons.page_icon if layout is not None else icons.map_icon
+            self.scope_icon.setPixmap(draw(self._t["accent_text"], 16).pixmap(16, 16))
+            self.scope_label.setText(text)
+            self.scope_label.setToolTip(tr("Owen trabaja en la pestaña que estás viendo. Cambia de pestaña para pedir algo "
+                                           "en otro mapa o layout.") if self.own_layout is None else text)
+        self.scope_row.setVisible(bool(name) and (layout is not None or maps.has_tabs()))
+        if changed:
+            for in_layout, cards in self._prompt_cards.items():
+                for card in cards:
+                    card.setVisible(in_layout == (layout is not None))
+            self.chat.set_layout_mode(layout is not None)
+            self._update_chips()
+
+    def _work_layout(self):
+        """El layout donde caen los pasos: el que Owen creó en esta petición o, si no, el de la pestaña."""
+        from ..tools import layout_tools
+        made = layout_tools.last_created()
+        if made is not None and made != self._made_before:
+            found = self.tools.project.layoutManager().layoutByName(made)
+            if found is not None:
+                return found
+        return self.layout_target
 
     @property
     def busy(self):
@@ -851,7 +917,7 @@ class ChatDock(QDockWidget):
     def _prewarm(self):
         """Arranca el modelo en segundo plano al abrir QGIS, para que la primera pregunta no espere a que lea
         todas sus instrucciones. Sin bloquear la interfaz; si algo falla, se intenta normalmente al preguntar."""
-        if self._warm_started or self.layout_target is not None:
+        if self._warm_started or self.own_layout is not None:
             return
         from ..providers.llamacpp import LlamaCppProvider
         model = getattr(self.provider, "model", None)
@@ -987,6 +1053,9 @@ class ChatDock(QDockWidget):
         text = self.input.toPlainText().strip()
         if not text:
             return
+        self._follow_view()
+        from ..tools.layout_tools import last_created
+        self._made_before = last_created()
         self._phone_turn = phone         # se pidió desde QField: nadie está frente a QGIS
         self.input.clear()
         if self._checkpoint is not None and not self.attachments and text.lower().strip(" .!") in (
@@ -1101,15 +1170,16 @@ class ChatDock(QDockWidget):
             context = self.tools.project_context(request=self.agent.current_request())
         except Exception as exc:  # noqa: BLE001
             context = tr("(no se pudo leer el proyecto: %s)") % exc
-        if self.layout_target is not None:
+        target = self._work_layout() if self.layout_target is not None else None
+        if target is not None:
             try:
                 from ..tools.layout_tools import designer_context_for
                 try:
-                    context += "\n" + designer_context_for(self.layout_target)
+                    context += "\n" + designer_context_for(target)
                 except (ValueError, TypeError, AttributeError) as exc:  # nunca dejar el chat sin responder
                     _log("Contexto del diseñador incompleto: %s" % exc, "Warning")
                     from ..core.designer import designer_context
-                    context += "\n" + designer_context(self.layout_target.name())
+                    context += "\n" + designer_context(target.name())
             except RuntimeError:  # el layout se borró
                 self.layout_target = None
         try:      # notas fijas del usuario («trabajo en EPSG:6372»): al final, para no romper la caché del prompt
@@ -1705,7 +1775,7 @@ class ChatDock(QDockWidget):
             return
         ex["label"] = self._step_label(i + ex["offset"], len(steps) + ex["offset"], step)
         self.chat.start_thinking(ex["label"])
-        layout_tools.set_preferred(self.layout_target)
+        layout_tools.set_preferred(self._work_layout())
         t0 = time.time()
         from ..core.diagram import LIVE
         box, known_box = ex["boxes"][i]
@@ -1906,13 +1976,13 @@ class ChatDock(QDockWidget):
         from . import icons
         self.mode_chip.setIcon(icons.mode_icon(m["icon"], self._t["accent_text"], 16))
         self.mode_chip.setAccessibleName(m["label"])
-        self.flows.setVisible(self.mode == modes.ACCIONES and self.layout_target is None)
+        self.flows.setVisible(self.mode == modes.ACCIONES and self.own_layout is None)
         self.mode_chip.setToolTip("%s · %s" % (m["label"], m["card"]))
         r = modes.REASONING[self.reasoning]
         self.reason_chip.setText("%s  ▾" % r["label"])
         self.reason_chip.setToolTip(tr("Razonamiento: %s") % r["tip"])
-        if self.layout_target is None:
-            self.input.setPlaceholderText(m["placeholder"])
+        self.input.setPlaceholderText(m["placeholder"] if self.layout_target is None
+                                      else tr("Pide algo para este layout…"))
         self._fit_toolbar()
 
     def set_mode(self, key):
@@ -1973,9 +2043,9 @@ class ChatDock(QDockWidget):
     def resume_mobile(self):
         """Al abrir QGIS: vuelve a conectar el teléfono que el usuario pidió recordar."""
         from ..core import phone_link, qfield_link
-        if self.layout_target is None and qfield_link.Phones(settings.data_dir()).items:
+        if self.own_layout is None and qfield_link.Phones(settings.data_dir()).items:
             self.qfield().resume()
-        if self.layout_target is None and getattr(self, "_mobile", None) is None:
+        if self.own_layout is None and getattr(self, "_mobile", None) is None:
             record = phone_link.load(settings.data_dir())
             if record:
                 from .mobile_dialog import MobileDialog

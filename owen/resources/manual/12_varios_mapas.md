@@ -14,6 +14,18 @@ Debajo del mapa hay una pestaña por cada mapa y cada layout del proyecto. Cada 
 3. Con clic derecho puedes duplicarlo, abrirlo al lado o en otra pantalla.
 4. Para pasar capas de un mapa a otro, haz clic derecho en la capa y busca **Owen** en el menú.
 
+## Un solo Owen para todas las pestañas
+
+Al abrir un layout en su pestaña sigues con el mismo panel de Owen, el de la derecha, y con la misma conversación. Trabaja en la pestaña que estás viendo y lo dice arriba, por ejemplo **Trabaja en: Layout «Plano»** o **Trabaja en: Mapa «Base»**.
+
+![El panel de Owen junto a un layout abierto en su pestaña](img/un_owen.jpg)
+
+- Para pedir algo en otro mapa o layout, cambia de pestaña y escribe.
+- Si cambias de pestaña mientras Owen trabaja, termina donde empezó.
+- Se abre y se cierra con la pestaña **Owen**, a la derecha, o con Ctrl + Alt + O.
+
+Con clic derecho en la pestaña de un layout, **Mover Layout a pantalla** lo saca a su propia ventana. Ahí sí tiene su propio Owen, que trabaja sólo en ese layout. Un clic en su pestaña lo regresa.
+
 ## Con el chat
 
 - `¿Qué mapas tengo?`

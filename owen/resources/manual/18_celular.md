@@ -21,7 +21,11 @@ Conectarlo, una sola vez:
 4. Escanea el código que muestra QGIS.
 5. En las dos pantallas aparece un número. Si es el mismo, pulsa **Autorizar** en QGIS.
 
-Después basta con abrir QGIS y tocar el búho en QField. Con el botón de ubicación guardas dónde estás en la capa **Puntos del teléfono**.
+Después basta con abrir QGIS y tocar **Ver mi QGIS** en la pantalla de inicio de QField; no hace falta abrir un proyecto. Si estás en un mapa de QField, toca el búho de arriba a la derecha.
+
+> Cuando actualices Owen en la computadora, el teléfono sigue con la versión que instalaste. Para actualizarlo pulsa **Conectar otro teléfono** y escanea el código otra vez.
+
+Con el botón de ubicación guardas dónde estás en la capa **Puntos del teléfono**.
 
 ## Con Telegram
 

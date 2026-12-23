@@ -27,11 +27,13 @@ ApplicationWindow {
     function displayToast(t) { toast = t }
     property QtObject iface: QtObject {
         property var button
-        function addItemToPluginsToolbar(item) { button = item }
+        function addItemToPluginsToolbar(item) { button = item; item.parent = bar }
         function mainWindow() { return win }
         function positioning() { return {active: true, positionInformation: {latitudeValid: true, longitudeValid: true,
             latitude: 25.5, longitude: -98.5, haccValid: true, hacc: 4}} }
     }
+    Item { anchors.fill: parent; Row { id: bar; anchors { right: parent.right; top: parent.top; margins: 8 } }
+        Rectangle { objectName: "inicio"; anchors.fill: parent; visible: false; color: "#1c1b20" } }
     Loader { id: plugin; objectName: "loader"; source: "main.qml" }
 }
 """
@@ -119,6 +121,15 @@ def run(url):
     find("owenInput").setProperty("text", "Pozo")
     tap("owenPoint")
     until(lambda: "Puntos del tel" in plugin.property("notice"))
+    # En la pantalla de inicio, que tapa la barra, sale el botón propio; sobre el mapa sólo queda el de la barra.
+    tap("owenClose")
+    until(lambda: not plugin.property("away") and not find("owenHome"))
+    window.findChild(QObject, "inicio").setProperty("visible", True)
+    until(lambda: find("owenHome"))
+    shot("inicio")
+    tap("owenHome")
+    until(lambda: find("owenTabs"))
+    window.findChild(QObject, "inicio").setProperty("visible", False)
     # Al volver a abrir QField se conecta con la clave guardada, sin escanear.
     assert plugin.property("store") is not None
     plugin.setProperty("phase", "off")

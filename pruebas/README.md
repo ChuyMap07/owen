@@ -228,6 +228,7 @@ abre QGIS con ventana (Xvfb) y prueba las pestañas, los layouts incrustados, gu
 - `secuencias_v13_t.py` cubre las órdenes compuestas. `qgis_local/remoto_v13_t.py` comprueba la corrección de tildes, el rechazo previo del lote y una secuencia real de buffer, color, conteo y exportación.
 - `informes_ml.py` y `qgis_local/informes_v15_t.py`: informes de la v15 (cifras contra medidas conocidas, Word y PDF, revisión de cifras tras un cambio, bitácora, textos recortados).
 - `cambios_ml.py` y `qgis_local/cambios_v16_t.py`: cambios entre fechas de la v16 (escenas falsas con superficies conocidas, zonas dudosas, puntos de revisión y exactitud contra el ejemplo publicado de Olofsson).
+- `qgis_ventana/un_owen.py`: un solo panel de Owen con layouts en pestaña, sobre qué trabaja y qué pasa al sacarlos a su ventana.
 - `procedimientos_ml.py` y `qgis_local/procedimientos_v17_t.py`: procedimientos de la v17 (grabar, repetir con otras capas, archivos ajenos con código o rutas escondidas, frases, ventana).
 - `objetos_ml.py` y `qgis_local/objetos_v18_t.py`: objetos reconocidos de la v18 (polígonos y confianza con un modelo falso, aciertos contra una referencia, revisión uno por uno, frases).
 - `diagrama_ml.py` y `qgis_local/diagrama_t.py`: diagrama de pasos de la 2.70.0 (se dibuja con el chat, cambiar y repetir, sustituir resultados, conectar con el ratón, guardar y abrir procedimientos, imagen y Modelador de QGIS).

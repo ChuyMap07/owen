@@ -37,6 +37,7 @@ Item {
 
     // ------------------------------------------------------------------ idioma
     readonly property var words: ({
+        "Ver mi QGIS": ["See my QGIS", "Ver meu QGIS", "Voir mon QGIS"],
         "Mapa": ["Map", "Mapa", "Carte"],
         "Escribe a Owen…": ["Write to Owen…", "Escreva para o Owen…", "Écris à Owen…"],
         "Aceptar": ["Accept", "Aceitar", "Accepter"],
@@ -475,6 +476,63 @@ Item {
         background: Rectangle { color: openButton.down ? "#04523f" : "#10b981"; radius: 24 }
         contentItem: Image { source: "owen.svg"; sourceSize: Qt.size(64, 64); fillMode: Image.PreserveAspectFit }
         onClicked: panel.open()
+    }
+
+    // En la pantalla de inicio de QField no se ve su barra de complementos: ahí Owen pone su propio botón.
+    Button {
+        id: homeButton
+        objectName: "owenHome"
+        parent: owen.mainWindow.contentItem
+        z: 1000
+        visible: owen.away
+        anchors { right: parent ? parent.right : undefined; bottom: parent ? parent.bottom : undefined
+                  rightMargin: 16; bottomMargin: 20 + (owen.mainWindow.sceneBottomMargin || 0) }
+        implicitHeight: 56
+        leftPadding: 10
+        rightPadding: 18
+        Accessible.name: text
+        text: owen.tr("Ver mi QGIS")
+        background: Rectangle { color: homeButton.down ? "#04523f" : "#10b981"; radius: 28 }
+        contentItem: Row {
+            spacing: 8
+            Image { source: "owen.svg"; sourceSize: Qt.size(72, 72); width: 36; height: 36; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: homeButton.text; color: "#052e16"; font { pixelSize: 16; bold: true }
+                   anchors.verticalCenter: parent.verticalCenter }
+        }
+        onClicked: panel.open()
+    }
+
+    property bool away: false
+
+    // ¿El botón de la barra queda tapado por otra pantalla de QField?
+    function covered() {
+        const top = mainWindow.contentItem
+        try {
+            const home = iface.findItemByObjectName("welcomeScreen")
+            if (home)
+                return home.visible
+        } catch (e) { }
+        if (!openButton.visible || !openButton.width)
+            return true
+        // Baja desde la ventana por lo que está encima en ese punto; si se sale del camino del botón, algo lo tapa.
+        const path = []
+        for (let i = openButton; i && i !== top; i = i.parent)
+            path.push(i)
+        for (let at = top; at !== openButton;) {
+            const p = openButton.mapToItem(at, openButton.width / 2, openButton.height / 2)
+            at = at.childAt(p.x, p.y)
+            if (path.indexOf(at) < 0)
+                return true
+        }
+        return false
+    }
+
+    Timer {
+        interval: 700
+        repeat: true
+        running: Qt.application.state === Qt.ApplicationActive
+        triggeredOnStart: true
+        onTriggered: owen.away = owen.covered()
     }
 
     // ------------------------------------------------------------------ panel

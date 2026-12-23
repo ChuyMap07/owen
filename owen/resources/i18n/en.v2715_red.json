@@ -3,6 +3,7 @@
  "Deja entrar a tu teléfono": "Let your phone in",
  "El Firewall de Windows no deja que el teléfono llegue a Owen. Pulsa el botón y responde «Sí» a Windows: es una sola vez.": "Windows Firewall is keeping the phone from reaching Owen. Press the button and answer “Yes” to Windows: just once.",
  "El permiso es sólo para QGIS y sólo para equipos conectados a la misma red que tú, también en redes públicas. Además, Owen contesta únicamente a los teléfonos que autorices aquí.": "The permission is only for QGIS and only for devices on the same network as you, public networks included. Owen also answers only the phones you authorize here.",
+ "Listo. En la pantalla de inicio de QField toca «Ver mi QGIS».": "Ready. On QField’s home screen tap “See my QGIS”.",
  "Permitir mi teléfono": "Allow my phone",
  "Windows no dio el permiso. Vuelve a intentarlo o, si es la red de tu casa u oficina, márcala como «Red privada» en la configuración de Windows y permite QGIS en su Firewall.": "Windows did not grant the permission. Try again or, if this is your home or office network, set it as “Private network” in the Windows settings and allow QGIS in its firewall.",
  "¿No conecta? Las redes de hoteles, escuelas u oficinas suelen impedir que dos equipos se vean; usa la zona Wi-Fi del teléfono.": "Not connecting? Hotel, school and office networks often keep devices from seeing each other; use the phone’s hotspot."

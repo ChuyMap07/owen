@@ -10,7 +10,7 @@ En el teléfono ves el mismo chat de QGIS, el mapa y los layouts. Lo que escribe
 4. Escanea el código que muestra QGIS y permite el complemento Owen.
 5. En las dos pantallas sale el mismo número. Pulsa **Autorizar** en QGIS.
 
-Después basta con abrir QGIS y tocar el búho en QField.
+Después basta con abrir QGIS y tocar **Ver mi QGIS** en la pantalla de inicio de QField. No hace falta abrir un proyecto; si ya estás en un mapa de QField, toca el búho de la barra. El complemento del teléfono se actualiza escaneando otra vez el código con **Conectar otro teléfono**.
 
 ## Qué puedes hacer
 
