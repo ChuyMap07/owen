@@ -32,7 +32,8 @@ def place(text):
 def riesgos_intent(text, n, context=None):
     atlas = re.search(r"\batlas (?:municipal )?de riesgos(?: municipal)?\b", n)
     flood = re.search(r"\b(?:descarga|baja|trae)\w* (?:(?:el|las?|los) )?(?:zonas? de inundacion|"
-                      r"(?:indice (?:anri )?de )?inundabilidad(?: anri)?)\b", n)
+                      r"(?:indice (?:anri )?de )?inundabilidad(?: anri)?|"
+                      r"(?:mapas? de |indices? de )?(?:peligros?|riesgos?) (?:de |por )inundaci(?:on|ones))\b", n)
     if atlas or flood:
         parts = n[(atlas or flood).end():].split(" con ", 1)
         target = place(parts[0])
@@ -46,6 +47,9 @@ def riesgos_intent(text, n, context=None):
                 extras["zone"] = zones[0]["id"]
             if elevation:
                 extras["dem"] = elevation[0]["id"]
+        if not target.get("municipality") and flood and not atlas:
+            return _ask("La inundación se consulta por municipio. ¿De cuál? Por ejemplo «descarga la inundabilidad de "
+                        "Tampico, Tamaulipas».")
         if not target.get("municipality"):
             return _ask("Indica un municipio. Por ejemplo «atlas de riesgos de Reynosa, Tamaulipas».")
         name = ", ".join(target.values())

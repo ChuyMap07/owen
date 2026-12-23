@@ -10,9 +10,11 @@ herramientas: search_algorithms, describe_algorithm, run_processing, open_algori
 - `Haz un buffer de 500 m a las escuelas`
 - `Recorta los ríos con los municipios`
 - `Disuelve los municipios`
+- `Disuelve los municipios por región`: une los que comparten el mismo valor en ese campo
 - `Cuenta las escuelas que caen en cada municipio`
 - `Extrae las escuelas que están dentro de la zona de estudio`
 - `Diferencia de parcelas con la zona de estudio`
+- `Quita de los municipios lo que cae en las zonas inundables`
 
 El resultado siempre es una capa nueva. La original no cambia.
 

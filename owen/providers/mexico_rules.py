@@ -70,6 +70,8 @@ def marco_intent(text, n, context=None):
         return None
     if re.search(r"\b(?:complemento|plugin|extension|extensao)\b", n):
         return None          # «carga los municipios con el complemento Índices INEGI»: opción de ese complemento
+    if re.search(r"\bcrecimiento\b", n):
+        return None          # «el crecimiento por AGEB de Colima» pide datos del Censo, no los límites
     levels = marco.levels_in(n)
     if not levels and re.search(r"\bmarco geoestadistico\b", n):
         levels = ["estados", "municipios"]      # «descarga el marco geoestadístico de Nuevo León»

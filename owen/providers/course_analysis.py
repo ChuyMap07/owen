@@ -6,6 +6,21 @@ from .course_layers import _plan, _ask, _layers, _named, _dem, _streams, _num, _
 from .course_layers import _field_in, _image, _two_by_year, _path, _num_es
 
 
+_FLOOD = r"\binundab\w*|\binundacion(?:es)?\b"
+_OVERLAY = re.compile(r"\b(?:diferencia|quit\w*|borr\w*|elimin\w*|rest(?:a|ale|ar)|saca\w*|cort\w*|recort\w*|divid\w*|intersec\w*|"
+                      r"intersect\w*|cruz\w*|une|unir|cuent\w*|cuant[oa]s?|seleccion\w*|extra\w*)\b")
+
+
+def _uses_flood_layer(n, context):
+    """«Quita de los municipios lo que cae en las zonas inundables», con esa capa en el proyecto y otra más."""
+    if not _OVERLAY.search(n):
+        return False
+    vectors = [l for l in _layers(context) if l["kind"] != "raster"]
+    flood = [l for l in vectors if re.search(_FLOOD, normalize(l["name"]))
+             and re.search(r"(?<!\w)%s(?!\w)" % re.escape(normalize(l["name"])), n)]
+    return bool(flood) and any(l not in flood for l in _named(n, vectors))
+
+
 # ============================================================================== análisis
 def analysis_intent(text, n, context):
     if _QUESTION.match(n):
@@ -29,8 +44,8 @@ def analysis_intent(text, n, context):
         return _plan("Extraigo las %s de «%s» que caen dentro de «%s»." % (m.group(1), who["name"], zone["name"]),
                      [{"tool": "extract_by_location", "args": {"layer": who["id"], "other": zone["id"],
                                                                "predicate": "intersecta"}}])
-    # zonas inundables
-    if re.search(r"\binundab\w*|\binundacion(?:es)?\b|\banegab\w*|\bzonas? de inundacion\b|\bflood", n):
+    # zonas inundables (si ya es una capa y se pide recortar, restar… con ella, no hay que calcularlas)
+    if not _uses_flood_layer(n, context) and re.search(r"\binundab\w*|\binundacion(?:es)?\b|\banegab\w*|\bzonas? de inundacion\b|\bflood", n):
         d, s = _dem(n, context), _streams(n, context)
         if not d:
             return _ask("Para las zonas inundables necesito el MDE.")

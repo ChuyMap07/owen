@@ -41,6 +41,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/animacion_ml.py` | GIF y video en el tiempo (2.55.0): fechas, series, pasos, clases, frases en es/en/pt/fr y los ejemplos de entrenamiento. En QGIS: `qgis_local/animacion_t.py`. | 2.55.0 |
 | `python3 pruebas/atlas_ml.py` | Mapas en serie, dashboards y exportar el atlas, por el camino completo del chat en es/en/pt/fr; frases vecinas y ejemplos de entrenamiento. En QGIS: `qgis_local/atlas_t.py`. | 2.56.0 |
 | `python3 pruebas/norma_ml.py` | Mapa con norma (A2) sin QGIS: escala redonda, zona UTM, bloques de la hoja sin encimarse, créditos y reglas es/en/pt/fr. | 60/60 (2.32.0) |
+| `python3 pruebas/frases_manual_ml.py` | Frases que Owen entendía mal, vistas al escribir el manual |
 | `python3 pruebas/manual_ml.py` | El manual está completo (cada herramienta en un capítulo), al día con la versión y bien armado, y sus peticiones de ejemplo se entienden. `--ver` las muestra. En QGIS: `qgis_local/manual_t.py`. | 834/834 (2.69.0) |
 | `python3 pruebas/practica_ml.py` | Prácticas para alumnos (A4) sin QGIS: temas, claves, pasos de datos, hoja HTML y reglas es/en/pt/fr. | 49/49 (2.33.0) |
 | `python3 pruebas/censo_ml.py` | Censo de INEGI (B3) sin QGIS: variables, niveles, CVEGEO, lectura del ZIP, porcentajes y reglas es/en/pt/fr. | 69/69 (2.34.0) |

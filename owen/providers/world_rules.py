@@ -391,8 +391,16 @@ def service_intent(text, n, context=None):
     return _service(text, l, context) or _portal(text.strip(), l) or _numbered(text, l, context)
 
 
+# «pon los ríos hasta arriba», «put the rivers on top»: ordenar las capas, no bajar datos de un lugar llamado así
+_STACK = re.compile(r"\b(?:hasta (?:el )?(?:arriba|abajo|frente|fondo)|(?:arriba|abajo|encima|debajo) de (?:todo|todos|todas|la capa)|al (?:frente|fondo|tope)|"
+                    r"(?:to|on|at) (?:the )?(?:top|bottom|front|back)|no topo|para o (?:topo|fundo)|em cima de tud[oa]|"
+                    r"tout en (?:haut|bas)|au[- ]dessus de tou[st]?|au premier plan)\b")
+
+
 def world_intent(text, n, context=None):
     l = low(text).strip()
+    if _STACK.search(l):
+        return None
     return _finder(text, l, context) or _compare(l) or _download(text, l, context)
 
 
