@@ -138,6 +138,17 @@ def main(folder):
         w.show()
     try:
         live.clear(False)
+        # 0) lo que Owen hizo con el panel sin abrir también se puede pedir como diagrama
+        plan(chat, "Buffer de escuelas", [("buffer_layer", {"layer": "Escuelas", "distance": 300}), ("clip_layer", {"layer": "Municipios", "mask": "{paso-1.1}"})])
+        check("se anota sin abrirlo", not U.shown() and [b["state"] for b in live.boxes] == ["ok", "ok"], live.boxes)
+        chat._send_text("haz un diagrama de lo que hiciste")
+        pump()
+        first = U._DOCK["dock"]
+        check("y se dibuja al pedirlo", U.shown() and not chat.busy and len([k for k in first.panel.view.nodes if k in ("b%d" % live.boxes[0]["id"], "b%d" % live.boxes[1]["id"])]) == 2)
+        project.removeMapLayers([m["id"] for b in live.boxes for m in b["made"]])
+        U.close()
+        chat.new_conversation()
+        live.clear(False)
         # 1) se abre desde el chat, sin gastar el modelo
         chat._send_text("ejecuta el diagrama")
         check("vacío lo explica", not chat.busy and U.shown())

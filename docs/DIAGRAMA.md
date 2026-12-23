@@ -1,10 +1,10 @@
-# Diagrama de pasos (2.70.1)
+# Diagrama de pasos (2.70.2)
 
 Un panel debajo del mapa donde cada paso que hace Owen es una caja conectada con las capas que usa y las que entrega. Es el equivalente del Modelador de QGIS, pero se arma solo mientras conversas y admite todo lo que hace Owen: descargas, estilos y mapas, además de geoprocesos.
 
 ## Uso
 
-1. Escribe «abre el diagrama» o pulsa su botón, junto a Automatizar.
+1. Escribe «abre el diagrama» o pulsa su botón, junto a Automatizar. Los pasos se anotan aunque el panel esté cerrado: «haz un diagrama de lo que hiciste» enseña los que ya se hicieron.
 2. Pide algo a Owen. Las cajas aparecen punteadas con el plan y quedan firmes al ejecutarse.
 3. Haz clic en una caja para cambiar sus datos y pulsa «Ejecutar cambios». Se repite esa caja y lo que usa su resultado. En el chat, «ejecuta el diagrama» hace lo mismo que el botón y «ejecuta todo el diagrama» repite todo.
 4. «Agregar paso» busca entre las herramientas de Owen y los algoritmos de QGIS. Jala el punto de la derecha de una capa o caja hacia otra caja para conectarlas.

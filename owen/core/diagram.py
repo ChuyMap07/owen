@@ -736,6 +736,18 @@ _AS_ONE = re.compile(r"\b(?:procedimiento|procedure|procedimento)\s*[«\"“']?(
                      r"(?:como|as|comme|em|en) (?:un |a |um )?(?:diagrama|diagram|diagramme|mapa mental)\s*[.!]*$", re.I)
 
 
+_WHAT = r"(?:diagrama|mapa mental|diagram|mind map|flowchart|diagramme|carte mentale)(?: de flujo| visual)?"
+_MAKE = (r"(?:(?:me |podrias |puedes |quiero (?:que me )?|can you |could you )*(?:ha(?:z|zme|cer|cerme|ces|gas)|arma(?:me)?|crea(?:me)?|genera(?:me)?|dibuja(?:me)?|pon(?:me|lo|los)?|"
+         r"pasa(?:me|lo|los)?|convierte(?:lo|los)?|muestra(?:me|lo|los)?|ensena(?:me|lo|los)?|abre|ver(?:lo|los)?|make|create|draw|show(?: me)?|put|turn|"
+         r"faca|crie|mostre|desenhe|coloque|fais|cree|montre|dessine|mets) )")
+_DONE = (r"(?:(?:los|las|tus|esos|estos|the|your|those|these|os|seus|esses|les|tes|ces) (?:ultimos |last )?(?:pasos|steps|passos|etapas|etapes)"
+         r"(?: (?:que )?(?:hiciste|has hecho|acabas de hacer|seguiste|hizo owen|you (?:did|took|made)|voce fez|que tu as faites))?|"
+         r"(?:todo )?(?:lo que|eso que|what|o que|que|ce que) (?:hiciste|has hecho|acabas de hacer|hicimos|hizo owen|you did|you just did|voce fez|tu as fait))")
+_FROM_DONE = re.compile(r"(?:por favor |please )?(?:%s(?:(?:un|el|a|the|um|o|le) )?%s (?:de|con|of|with|do|da|com|avec) ?%s|"
+                        r"%s?%s (?:como|en|as|in|into|em|comme|dans) (?:(?:un|el|a|the|um|o|le) )?%s)(?: (?:por favor|please))?"
+                        % (_MAKE, _WHAT, _DONE, _MAKE, _DONE, _WHAT))
+
+
 def wants(text):
     """¿Pide ver el diagrama? None = no; "" = el de esta conversación; o el nombre de un procedimiento para abrirlo como diagrama.
     «Abre el diagrama ombrotérmico» o «diagrama de pastel» no son esto."""
@@ -743,6 +755,8 @@ def wants(text):
     as_one = _AS_ONE.search(text)
     if as_one:
         return as_one["name"].strip()
+    if _FROM_DONE.fullmatch(" ".join(n.split())):
+        return ""
     m = _ASK.fullmatch(" ".join(n.split()))
     if m is None:
         return None

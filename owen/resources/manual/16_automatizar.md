@@ -9,6 +9,8 @@ herramientas: save_procedure, list_procedures, describe_procedure, run_procedure
 
 `Abre el diagrama`, o pulsa su botón junto a **Automatizar**. Aparece debajo del mapa y se dibuja solo: cada paso que hace Owen es una caja, y las capas que entran y salen quedan conectadas. Cada petición tiene su color.
 
+Si Owen ya terminó y no lo tenías abierto, no importa: los pasos quedan anotados. Pide `Haz un diagrama de lo que hiciste` o `Muéstrame los pasos como diagrama`
+
 ![Dos pasos conectados y el formulario del primero](img/diagrama.png)
 
 **Cambiar un dato y repetir**

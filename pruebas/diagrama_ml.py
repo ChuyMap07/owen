@@ -127,6 +127,13 @@ for text, want in (("guarda el diagrama", ("nombre", "")), ("guarda el diagrama 
 for text in ("guarda el diagrama ombrotérmico", "guarda los pasos como procedimiento «X»", "guarda el proyecto"):
     check("no lo guarda: " + text, wants_save(text) is None, wants_save(text))
 
+for text in ("Haz un diagrama de lo que hiciste", "hazme un diagrama con los pasos que hiciste", "muéstrame los pasos como diagrama", "pon lo que hiciste en un diagrama",
+             "enséñame los pasos en un mapa mental", "¿Puedes hacer un diagrama de esos pasos?", "convierte los pasos en diagrama", "quiero ver lo que hiciste como diagrama", "crea un mapa mental de los pasos",
+             "make a diagram of what you did", "show me the steps as a diagram", "faça um diagrama do que você fez", "fais un diagramme de ce que tu as fait"):
+    check("lo ya hecho como diagrama: " + text, wants(text) == "", wants(text))
+for text in ("haz un diagrama de pastel de la población", "haz un diagrama de los municipios", "guarda los pasos como procedimiento", "haz un diagrama de flujo de la cuenca", "crea un diagrama ombrotérmico", "haz el diagrama"):
+    check("no es lo ya hecho: " + text, wants(text) is None, wants(text))
+
 # dentro del proyecto: ida y vuelta, y archivos ajenos o rotos
 d, (one, two) = worked()
 d.pos["b1"] = (5.0, 6.0)
