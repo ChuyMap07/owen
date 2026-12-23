@@ -324,17 +324,6 @@ def register(qtools):
         canvas.setExtent(ext)
         canvas.refresh()
 
-    def _release(path):
-        from qgis.core import QgsProject
-        proj = QgsProject.instance()
-        for lid, lyr in list(proj.mapLayers().items()):
-            try:
-                src = lyr.source().split("|")[0]
-            except Exception:  # noqa: BLE001
-                continue
-            if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(path)):
-                proj.removeMapLayer(lid)
-
     def _area(area):
         """(nombre, bbox lon/lat, geometría en EPSG:4326) de una capa de área."""
         from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsProject
@@ -607,7 +596,7 @@ def register(qtools):
         name = ssn.layer_name(kind, start, end, mn, where)
         if provider == "csn":
             name += " · CSN"
-        _release(out)
+        out = background.free_file(out)
         background._notify(88, "Guardo %s sismos…" % "{:,}".format(len(recs)))
         _in_thread(lambda: write_gpkg(recs, out))
         ssn.write_csv(out[:-5] + ".csv", recs)
@@ -917,7 +906,8 @@ def register(qtools):
                 if r["magnitud"] is not None:
                     mags[r["cve_ent"]] = max(mags.get(r["cve_ent"], -9), r["magnitud"])
         out = os.path.join(root, ssn.FOLDER, "por_estado_%s.gpkg" % ssn.slug(title))
-        _release(out)
+        from . import background
+        out = background.free_file(out)
 
         def build():
             from osgeo import ogr

@@ -584,7 +584,7 @@ def register(qtools):
                     "seconds": round(time.time() - t0, 1)}
         stem = "%s_%s%s" % (variable or key, lv, ("_" + "-".join(cves)) if cves else "")
         out = os.path.join(folder, stem + ".gpkg")
-        _release(out)
+        out = background.free_file(out)
         made, rows = _in_thread(lambda: write_layers(root, key, lv, out, cves or None, variable))
         if not rows:
             raise ToolError("No encontré datos de %s en el Censo." % (place or "México"))
@@ -669,16 +669,5 @@ def register(qtools):
                                       P.SOURCE_MIG if key == "migracion" else P.SOURCE))
         lines.append("Para imprimirlo pídeme «haz el mapa con norma».")
         return {"message": "\n".join(lines), "layers": ids, "files": [out], "seconds": round(time.time() - t0, 1)}
-
-    def _release(path):
-        from qgis.core import QgsProject
-        proj = QgsProject.instance()
-        for lid, lyr in list(proj.mapLayers().items()):
-            try:
-                src = lyr.source().split("|")[0]
-            except Exception:  # noqa: BLE001
-                continue
-            if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(path)):
-                proj.removeMapLayer(lid)
 
     return reg

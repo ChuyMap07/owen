@@ -232,17 +232,6 @@ def register(qtools):
         r = xf.transformBoundingBox(QgsRectangle(*bb))
         return (r.xMinimum(), r.yMinimum(), r.xMaximum(), r.yMaximum())
 
-    def _release(path):
-        from qgis.core import QgsProject
-        proj = QgsProject.instance()
-        for lid, lyr in list(proj.mapLayers().items()):
-            try:
-                src = lyr.source().split("|")[0]
-            except Exception:  # noqa: BLE001
-                continue
-            if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(path)):
-                proj.removeMapLayer(lid)
-
     def _style(lyr):
         from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory
         from ..core import usv
@@ -393,7 +382,7 @@ def register(qtools):
                     errors.append("%s: no hay polígonos de uso del suelo ahí (¿está fuera de México?)." % name)
                     os.remove(tmp)
                     continue
-                _release(dst)
+                dst = background.free_file(dst)
                 os.replace(tmp, dst)
             except OSError as exc:
                 errors.append("%s: %s" % (name, exc))

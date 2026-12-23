@@ -50,5 +50,20 @@ try:
 except Exception:  # noqa: BLE001 - falla a propósito: el ajuste vuelve igual
     pass
 assert seen == [False] and QgsSettings().value(KEY, type=bool) is True, seen
-print("OK 5 BAD 0", flush=True)
+# Volver a bajar lo mismo con su capa abierta: se quita la capa y, si otro programa tiene el archivo, se usa otro nombre.
+import tempfile
+from owen.tools import background
+from qgis.core import QgsProject, QgsVectorFileWriter, QgsVectorLayer
+path = os.path.join(tempfile.mkdtemp(), "censo.gpkg")
+opts = QgsVectorFileWriter.SaveVectorOptions()
+QgsVectorFileWriter.writeAsVectorFormatV3(QgsVectorLayer("Point?crs=EPSG:4326&field=a:int", "p", "memory"), path,
+                                          QgsProject.instance().transformContext(), opts)
+lyr = QgsVectorLayer(path + "|layername=censo", "Censo", "ogr")
+assert lyr.isValid()
+QgsProject.instance().addMapLayer(lyr)
+lid = lyr.id()
+assert background.free_file(path) == path and QgsProject.instance().mapLayer(lid) is None
+background._in_use = lambda p: p == path          # otra ventana de QGIS lo tiene abierto
+assert background.free_file(path) == path[:-5] + "_2.gpkg"
+print("OK 7 BAD 0", flush=True)
 os._exit(0)

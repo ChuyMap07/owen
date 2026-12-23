@@ -49,6 +49,11 @@ for text, lang, tool in [("write a technical report of this project in Word", "e
                          ("fais un rapport de ce projet en pdf", "fr", "write_report")]:
     got = steps(text, lang)
     check(text, isinstance(got, list) and got[0][0] == tool, got)
+QUAKES = "Sismos — Oaxaca 2023-01-01 a 2023-12-31 M≥5"          # el nombre de la capa no es lo que se pide
+CTX_Q = CTX.replace("Layouts:", "- %s [id=sis1] vector/Point, SRC EPSG:4326, visible, 9 entidades, campos: magnitud:Real\nLayouts:" % QUAKES)
+got = parse_intent("haz un informe en Word de la capa " + QUAKES, CTX_Q)
+check("informe de una capa de sismos", got and got[0] == "plan" and [(s["tool"], s["args"]) for s in got[1]["steps"]] ==
+      [("write_report", {"layers": [QUAKES], "format": "word"})], got)
 for text in ("haz un reporte por cada municipio", "haz un informe de los sismos de Guerrero", "revisa las cifras del censo de Colima", "borra la capa zona de estudio"):
     got = steps(text)
     check("no es un informe: " + text, not isinstance(got, list) or got[0][0] not in ("write_report", "check_report", "work_log", "clear_work_log"), got)

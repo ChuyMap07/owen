@@ -618,12 +618,13 @@ def _free_folder(folder):
     si algo sigue bloqueado, usa «carpeta_2», «carpeta_3»…"""
     import glob
     from qgis.core import QgsProject
+    from . import background
     proj = QgsProject.instance()
     norm = os.path.normcase(os.path.abspath(folder))
-    ids = [l.id() for l in proj.mapLayers().values()
+    mine = [l for l in proj.mapLayers().values()
            if os.path.normcase(os.path.abspath(l.source().split("|")[0])).startswith(norm + os.sep)]
-    if ids:
-        proj.removeMapLayers(ids)
+    if mine:
+        background.release(mine)
     base, n = folder, 1
     while True:
         os.makedirs(folder, exist_ok=True)

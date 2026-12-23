@@ -248,6 +248,65 @@ class _FunctionTaskError(Exception):
     pass
 
 
+def free_file(path, wait=2.0):
+    """Suelta un archivo que se va a volver a escribir y devuelve la ruta donde se puede escribir.
+
+    En Windows un archivo abierto no se puede reemplazar. Se quitan sus capas del proyecto; `release` hace falta porque QGIS
+    conserva abierto un minuto el archivo de una capa que ya se dibujó, aunque se quite (23-dic-2026). Si algo más lo tiene abierto (otra ventana de QGIS, otra
+    pestaña de mapas), se usa «nombre_2», «nombre_3»… en vez de fallar. Va en el hilo principal.
+    """
+    import os
+    import time
+
+    from qgis.core import QgsProject
+    if not os.path.exists(path):
+        return path
+    proj = QgsProject.instance()
+    key = os.path.normcase(os.path.abspath(path))
+    mine = [lyr for lyr in proj.mapLayers().values()
+            if os.path.normcase(os.path.abspath(lyr.source().split("|")[0])) == key]
+    if mine:
+        release(mine)
+    until = time.time() + (wait if mine else 0.5)
+    while _in_use(path) and time.time() < until:
+        if _app_running():
+            from qgis.PyQt.QtCore import QCoreApplication, QEventLoop
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        time.sleep(0.1)
+    base, ext = os.path.splitext(path)
+    n = 2
+    while _in_use(path):
+        path = "%s_%d%s" % (base, n, ext)
+        n += 1
+    return path
+
+
+def release(layers):
+    """Quita capas del proyecto y cierra de verdad sus archivos."""
+    from qgis.core import QgsProject
+    try:
+        from qgis.utils import iface
+        iface.mapCanvas().stopRendering()
+    except Exception:  # noqa: BLE001 - sin ventana no hay nada que detener
+        pass
+    for lyr in layers:
+        if lyr.dataProvider() is not None:
+            lyr.dataProvider().reloadData()          # suelta las conexiones que QGIS guarda para volver a dibujar
+    QgsProject.instance().removeMapLayers([lyr.id() for lyr in layers])
+
+
+def _in_use(path):
+    """¿Otro programa (o este mismo) lo tiene abierto? Cambiarle el nombre por el mismo sólo falla en ese caso."""
+    import os
+    if not os.path.exists(path):
+        return False
+    try:
+        os.rename(path, path)
+        return False
+    except OSError:
+        return True
+
+
 def close_connections():
     """Cierra las conexiones de red de GDAL (/vsicurl) de ESTE hilo. Llamarlo siempre al final de un hilo que descarga.
 

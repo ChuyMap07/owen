@@ -68,7 +68,10 @@ def report_intent(text, n, context=None):
         if len(named) == 1:
             return _plan("Busco cómo se obtuvo «%s»." % named[0]["name"], "work_log", {"layer": named[0]["name"]})
         return None
-    if _NOT.search(n) or not re.search(r"\b%s\b" % _NOUN, n):
+    asked = n                 # lo que se pide, sin los nombres de las capas («Sismos — Oaxaca 2023» no pide sismos)
+    for layer in _layers(n, context):
+        asked = asked.replace(normalize(layer["name"]), " ")
+    if _NOT.search(asked) or not re.search(r"\b%s\b" % _NOUN, asked):
         return None
     if _UPDATE.search(n):
         return _plan("Rehago el informe con los datos de ahora.", "write_report", {"update": True})
