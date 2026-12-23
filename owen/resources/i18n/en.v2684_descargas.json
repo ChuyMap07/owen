@@ -1,5 +1,6 @@
 {
-  "ese servidor no usa conexión segura; escribe la misma dirección con http:// en vez de https://": "that server has no secure connection; type the same address with http:// instead of https://",
-  "Todas las imágenes de esas fechas tienen más de %d %% de nubes; la más despejada es la del %s (%d %%). Amplía las fechas o acepta más nubes.": "All images from those dates have more than %d %% clouds; the clearest is from %s (%d %%). Widen the dates or accept more clouds.",
-  "No encontré una escena que cubra el rectángulo. Reduce el área o amplía las fechas.": "I found no scene covering the rectangle. Reduce the area or widen the dates."
+ "El servidor de descargas del SGM (%s) no está respondiendo; no es tu Internet ni la clave. Vuelve a pedirla más tarde.": "The SGM download server (%s) is not responding; it is not your Internet or the chart code. Ask for it again later.",
+ "No encontré una escena que cubra el rectángulo. Reduce el área o amplía las fechas.": "I found no scene covering the rectangle. Reduce the area or widen the dates.",
+ "Todas las imágenes de esas fechas tienen más de %d %% de nubes; la más despejada es la del %s (%d %%). Amplía las fechas o acepta más nubes.": "All images from those dates have more than %d %% clouds; the clearest is from %s (%d %%). Widen the dates or accept more clouds.",
+ "ese servidor no usa conexión segura; escribe la misma dirección con http:// en vez de https://": "that server has no secure connection; type the same address with http:// instead of https://"
 }

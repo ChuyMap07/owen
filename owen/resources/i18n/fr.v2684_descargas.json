@@ -1,5 +1,6 @@
 {
-  "ese servidor no usa conexión segura; escribe la misma dirección con http:// en vez de https://": "ce serveur n'utilise pas de connexion sécurisée ; écris la même adresse avec http:// au lieu de https://",
-  "Todas las imágenes de esas fechas tienen más de %d %% de nubes; la más despejada es la del %s (%d %%). Amplía las fechas o acepta más nubes.": "Toutes les images de ces dates ont plus de %d %% de nuages ; la plus dégagée est celle du %s (%d %%). Élargis les dates ou accepte plus de nuages.",
-  "No encontré una escena que cubra el rectángulo. Reduce el área o amplía las fechas.": "Je n'ai trouvé aucune scène couvrant le rectangle. Réduis la zone ou élargis les dates."
+ "El servidor de descargas del SGM (%s) no está respondiendo; no es tu Internet ni la clave. Vuelve a pedirla más tarde.": "Le serveur de téléchargement du SGM (%s) ne répond pas ; ce n'est ni votre Internet ni le code. Redemandez-la plus tard.",
+ "No encontré una escena que cubra el rectángulo. Reduce el área o amplía las fechas.": "Je n'ai trouvé aucune scène couvrant le rectangle. Réduis la zone ou élargis les dates.",
+ "Todas las imágenes de esas fechas tienen más de %d %% de nubes; la más despejada es la del %s (%d %%). Amplía las fechas o acepta más nubes.": "Toutes les images de ces dates ont plus de %d %% de nuages ; la plus dégagée est celle du %s (%d %%). Élargis les dates ou accepte plus de nuages.",
+ "ese servidor no usa conexión segura; escribe la misma dirección con http:// en vez de https://": "ce serveur n'utilise pas de connexion sécurisée ; écris la même adresse avec http:// au lieu de https://"
 }

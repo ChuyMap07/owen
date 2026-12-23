@@ -61,4 +61,14 @@ open(os.path.join(tmp, "SGM_Cartas", "G14-A61", "contactos_g14-a61.gpkg"), "w").
 got = G.downloaded(tmp)
 check("lista lo descargado y si está vectorizado", [(d["clave"], bool(d["vector"])) for d in got] == [("G14-A61", True)], got)
 check("línea de contexto", G.context_line(tmp) == "Cartas geológicas del SGM descargadas: G14-A61")
+def _refuse(_url, *_a):
+    raise ConnectionRefusedError(111, "Connection refused")
+
+
+G._request, G.time.sleep = _refuse, lambda _s: None
+try:
+    G.fetch(G.pdf_url(row))
+    check("dice que el servidor del SGM no contesta", False)
+except G.SgmError as exc:
+    check("dice que el servidor del SGM no contesta", "mapserver.sgm.gob.mx" in str(exc) and "no es tu Internet" in str(exc), exc)
 print("%d/%d" % (ok, ok + fail))

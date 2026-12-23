@@ -210,6 +210,11 @@ def fetch(url, progress=None, cancelled=None, opener=None, tries=4):
             else:
                 last = exc
             time.sleep(min(2 ** (attempt + 1), 10))   # cortes cortos de Internet o DNS: ~30 s en total
+    reason = str(last)
+    if isinstance(last, OSError) and re.search(r"refused|reset|10061|10054|Errno 111|50[234]", reason):
+        # Hay Internet: el que no contesta es su servidor de archivos (pasó del 22 al 23-dic-2026)
+        raise SgmError("El servidor de descargas del SGM (%s) no está respondiendo; no es tu Internet ni la clave. "
+                       "Vuelve a pedirla más tarde." % url.split("/")[2])
     raise SgmError("No pude consultar al SGM (¿hay Internet?): %s" % last)
 
 
