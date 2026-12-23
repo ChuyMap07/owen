@@ -205,6 +205,7 @@ class Tool:
 class ToolRegistry:
     def __init__(self):
         self._tools = {}
+        self.quiet = None          # función(activar): calla las ventanas de QGIS mientras trabaja una herramienta
         self.on_done = None        # aviso de cada operación terminada (bitácora); las que llama otra herramienta no cuentan
         self._depth = 0
 
@@ -241,6 +242,8 @@ class ToolRegistry:
         tool = self.get(name)
         clean = tool.validate(args)
         self._depth += 1
+        if self.quiet is not None and self._depth == 1:
+            self.quiet(True)
         try:
             result = tool.func(**clean)
         except ToolError as exc:
@@ -257,6 +260,8 @@ class ToolRegistry:
             raise ToolError(text) from exc
         finally:
             self._depth -= 1
+            if self.quiet is not None and not self._depth:
+                self.quiet(False)
         if self.on_done is not None and not self._depth:
             try:
                 self.on_done(name, clean, result)

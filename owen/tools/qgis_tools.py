@@ -75,14 +75,18 @@ class QgisTools:
         self._undo = []  # [(descripción, función de restauración)]
         self.result_ids = set()  # capas creadas por Owen (resultados)
         self.result_order = []   # los mismos ids, del más viejo al más nuevo
+        self.loaded_order = []   # todo lo que una herramienta agregó al mapa (también lo descargado)
         from .view_tools import CanvasTracker
         self.canvases = CanvasTracker(iface)
         self.project.cleared.connect(self._clear_project)
+        self.project.layersAdded.connect(self._note_loaded)
         self.registry = ToolRegistry()
         from ..core import settings
         from ..core.worklog import Worklog
         self.worklog = Worklog(settings.data_dir)
         self.registry.on_done = self._log_operation
+        self.registry.quiet = self._quiet
+        self._prompts = []
         self._register()
         from . import site_study_tools, site_tools
         site_tools.register(self)
@@ -110,10 +114,28 @@ class QgisTools:
             return out
 
     # ---------------------------------------------------------------- helpers
+    def _quiet(self, on):
+        """«Seleccionar transformación» detenía a Owen a media tarea: mientras trabaja, QGIS usa la mejor sin preguntar.
+        El ajuste de la persona se le devuelve al terminar."""
+        from qgis.core import QgsSettings
+        s = QgsSettings()
+        if on:
+            keys = [p + "projections/promptWhenMultipleTransformsExist" for p in ("app/", "/", "qgis/")]
+            self._prompts = [k for k in keys if str(s.value(k, "")).lower() == "true"]
+        for k in self._prompts:
+            s.setValue(k, not on)
+        if not on:
+            self._prompts = []
+
+    def _note_loaded(self, layers):
+        if self.registry._depth:         # las que agrega el usuario a mano no cuentan
+            self.loaded_order.extend(lyr.id() for lyr in layers)
+
     def _clear_project(self):
         self._undo.clear()
         self.result_ids.clear()
         self.result_order.clear()
+        self.loaded_order.clear()
         self.worklog.forget_session()
 
     def project_key(self):
@@ -161,7 +183,8 @@ class QgisTools:
         if len(exact) == 1:
             return exact[0]
         if len(exact) > 1:
-            newest = [lid for lid in reversed(self.result_order) if lid in [l.id() for l in exact]]
+            ids = [l.id() for l in exact]
+            newest = [lid for order in (self.result_order, self.loaded_order) for lid in reversed(order) if lid in ids]
             if newest:      # varios resultados con el mismo nombre: el más reciente
                 return self.project.mapLayer(newest[0])
             raise ToolError("Varias capas se llaman '%s': %s. Usa el id."

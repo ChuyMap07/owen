@@ -9,6 +9,8 @@ herramientas: ndvi, ndvi_trend, load_landsat, band_composite, spectral_index, un
 
 - `Descarga Sentinel-2 de la zona de estudio entre 2025-01-01 y 2025-01-31`
 
+Si la zona cae entre dos imágenes, Owen junta las del mismo día. Si todas tienen muchas nubes, te dice cuál es la más despejada para que amplíes las fechas.
+
 Son gratis y sin cuenta. Cada celda mide 10 m. Si ya tienes imágenes Landsat: `Carga las imágenes Landsat de la carpeta D:/landsat`.
 
 ## Vegetación y agua

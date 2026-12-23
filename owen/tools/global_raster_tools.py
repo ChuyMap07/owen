@@ -95,13 +95,14 @@ def _warp(key, bbox, epsg, polygon, path, start, end, max_cloud, hill):
         mask = Path(tmp) / "area.geojson"
         mask.write_text(json.dumps({"type": "FeatureCollection", "features": [
             {"type": "Feature", "properties": {}, "geometry": json.loads(polygon)}]}), encoding="utf-8")
-        inputs = [_remote(u) for u in urls]
+        inputs = [] if key == "sentinel2" else [_remote(u) for u in urls]
         if key == "sentinel2":
             # GDAL 3.4 no reconoce strict. Comprobamos que ninguna banda se haya omitido.
-            stack = gdal.BuildVRT("", inputs, separate=True)
-            if stack is None or stack.RasterCount != 4:
-                raise ToolError("No se pudieron leer las cuatro bandas de Sentinel.")
-            inputs = stack
+            for bands in urls:
+                stack = gdal.BuildVRT("", [_remote(u) for u in bands], separate=True)
+                if stack is None or stack.RasterCount != 4:
+                    raise ToolError("No se pudieron leer las cuatro bandas de Sentinel.")
+                inputs.append(stack)
         output = gdal.Warp(path, inputs, format="GTiff", dstSRS="EPSG:%d" % epsg, xRes=pixel, yRes=pixel,
                            cutlineDSName=str(mask), cropToCutline=True, dstNodata=-9999 if pixel == 30 else 0,
                            outputType=gdal.GDT_Float32 if pixel == 30 else gdal.GDT_Unknown,
@@ -116,8 +117,7 @@ def _warp(key, bbox, epsg, polygon, path, start, end, max_cloud, hill):
             values, counts = np.unique(output.GetRasterBand(1).ReadAsArray(), return_counts=True)
             label += " · " + ", ".join("%s %.2f ha" % (data.CLASSES[v][0], count/100)
                                      for v, count in zip(values, counts) if v in data.CLASSES)
-        output = None
-        stack = None
+        output = stack = inputs = None
     if key == "copernicus_dem":
         ds = gdal.DEMProcessing(hill, path, "hillshade", computeEdges=True)
         if ds is None:
