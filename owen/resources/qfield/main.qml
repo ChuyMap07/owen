@@ -35,6 +35,14 @@ Item {
         accent: "#059669", soft: "#dff5ec", onAccent: "#ffffff", ink: "#1f2937", dim: "#5b6470", bad: "#c62828"})
     property bool dark: true
 
+    // Medidas del teléfono. Si QField no dice cuánto ocupa la barra de estado y la ventana llega hasta arriba, se deja su alto usual.
+    property bool touch: Qt.platform.os === "android" || Qt.platform.os === "ios"
+    readonly property real topGap: mainWindow.sceneTopMargin || (touch && mainWindow.height >= Screen.height - 1 ? 32 : 0)
+    readonly property real bottomGap: mainWindow.sceneBottomMargin || 0
+    property bool keysShown: Qt.inputMethod.visible
+    property real keysHeight: Qt.inputMethod.keyboardRectangle.height
+    property real keysUsual: 0          // lo que midió el teclado la última vez, como parte del alto de la pantalla
+
     // ------------------------------------------------------------------ idioma
     readonly property var words: ({
         "Ver mi QGIS": ["See my QGIS", "Ver meu QGIS", "Voir mon QGIS"],
@@ -467,7 +475,7 @@ Item {
         }
     }
 
-    Button {
+    AbstractButton {
         id: openButton
         objectName: "owenButton"
         implicitWidth: 48
@@ -479,14 +487,14 @@ Item {
     }
 
     // En la pantalla de inicio de QField no se ve su barra de complementos: ahí Owen pone su propio botón.
-    Button {
+    AbstractButton {
         id: homeButton
         objectName: "owenHome"
         parent: owen.mainWindow.contentItem
         z: 1000
         visible: owen.away
         anchors { right: parent ? parent.right : undefined; bottom: parent ? parent.bottom : undefined
-                  rightMargin: 16; bottomMargin: 20 + (owen.mainWindow.sceneBottomMargin || 0) }
+                  rightMargin: 16; bottomMargin: 20 + owen.bottomGap }
         implicitHeight: 56
         leftPadding: 10
         rightPadding: 18
@@ -547,14 +555,57 @@ Item {
         closePolicy: Popup.CloseOnEscape
         background: Rectangle { color: owen.c.base }
         property real tallest: 0
-        onHeightChanged: tallest = Math.max(tallest, height)
-        // Hueco para el teclado, sólo si el sistema no encogió ya la ventana.
-        readonly property real keyboard: {
-            if (!Qt.inputMethod.visible || tallest - height > 100)
-                return 0
-            const h = Qt.inputMethod.keyboardRectangle.height
-            return h > height * 0.75 ? h / Screen.devicePixelRatio : h
+        function turned() {             // al girar el teléfono se mide de nuevo
+            tallest = height
+            owen.keysUsual = 0
+            learn()
         }
+        function learn() {
+            if (owen.keysShown && owen.keysHeight > 80 && keyboard > 80)
+                owen.keysUsual = keyboard / height
+        }
+        onHeightChanged: tallest = Math.max(tallest, height)
+        onWidthChanged: Qt.callLater(turned)
+        // Android recorre toda la ventana hacia arriba si el teclado va a tapar el cuadro, y se lleva el encabezado.
+        // Por eso el cuadro sube primero, con el hueco que el teclado suele ocupar, y después se pide el teclado.
+        property bool reserved: false
+        readonly property real keyboard: {
+            if (tallest - height > 100)         // el sistema ya encogió la ventana
+                return 0
+            const usual = reserved ? height * (owen.keysUsual || 0.5) : 0
+            if (!owen.keysShown)
+                return usual
+            const h = owen.keysHeight > height * 0.75 ? owen.keysHeight / Screen.devicePixelRatio : owen.keysHeight
+            return h > 80 ? h : usual
+        }
+        readonly property bool typing: keyboard > 0
+        function type() {
+            reserved = true
+            calling.restart()
+            giveUp.restart()
+        }
+        Connections {
+            target: owen
+            function onKeysShownChanged() {
+                if (!owen.keysShown)
+                    panel.reserved = false
+            }
+        }
+        onKeyboardChanged: {
+            Qt.callLater(learn)
+            if (typing)
+                Qt.callLater(chat.positionViewAtEnd)
+        }
+        Timer {         // ya con el cuadro en su lugar nuevo
+            id: calling
+            interval: 60
+            onTriggered: {
+                input.forceActiveFocus()
+                Qt.inputMethod.show()
+            }
+        }
+        Timer { id: giveUp; interval: 1500; onTriggered: if (!owen.keysShown) panel.reserved = false }    // teclado físico
+        onClosed: reserved = false
         onOpened: {
             if (owen.phase === "off" || owen.phase === "lost" || owen.phase === "denied") {
                 owen.tries = 0
@@ -567,12 +618,22 @@ Item {
         contentItem: ColumnLayout {
             spacing: 0
 
-            Rectangle {     // encabezado
+            Rectangle {     // sin encabezado, la hora y los iconos del teléfono siguen libres
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56 + (owen.mainWindow.sceneTopMargin || 0)
+                Layout.preferredHeight: owen.topGap
+                visible: !head.visible
+                color: owen.c.side
+            }
+
+            Rectangle {
+                id: head
+                Layout.fillWidth: true
+                objectName: "owenHead"
+                visible: !panel.typing || panel.height - panel.keyboard > 260      // teléfono acostado: primero el cuadro
+                Layout.preferredHeight: 56 + owen.topGap
                 color: owen.c.side
                 RowLayout {
-                    anchors { fill: parent; topMargin: owen.mainWindow.sceneTopMargin || 0; leftMargin: 12; rightMargin: 6 }
+                    anchors { fill: parent; topMargin: owen.topGap; leftMargin: 12; rightMargin: 6 }
                     spacing: 10
                     Image { source: "owen.svg"; sourceSize: Qt.size(72, 72); Layout.preferredWidth: 34; Layout.preferredHeight: 34 }
                     ColumnLayout {
@@ -604,9 +665,15 @@ Item {
                 id: tabs
                 objectName: "owenTabs"
                 Layout.fillWidth: true
-                visible: owen.online
+                visible: owen.online && (!panel.typing || panel.height - panel.keyboard > 260)
                 spacing: 0
                 background: Rectangle { color: owen.c.side }
+                contentItem: ListView {         // sin la raya rosa del estilo de QField
+                    model: tabs.contentModel
+                    currentIndex: tabs.currentIndex
+                    orientation: ListView.Horizontal
+                    interactive: false
+                }
                 Repeater {
                     model: ["Chat", owen.tr("Mapa"), "Layouts"]
                     TabButton {
@@ -962,20 +1029,61 @@ Item {
                                                      function (a, problem) { if (!problem) input.clear() })
                                     }
                                 }
-                                TextArea {
-                                    id: input
-                                    objectName: "owenInput"
+                                // Con TextEdit y no con TextArea: el estilo de QField encima el letrero y lo escrito.
+                                Rectangle {
+                                    objectName: "owenBox"
                                     Layout.fillWidth: true
-                                    Layout.maximumHeight: 120
-                                    Layout.minimumHeight: 44
-                                    wrapMode: TextEdit.Wrap
-                                    placeholderText: owen.tr("Escribe a Owen…")
-                                    placeholderTextColor: owen.c.dim
-                                    color: owen.c.ink
-                                    font.pixelSize: 15
-                                    padding: 11
-                                    background: Rectangle { color: owen.c.base; radius: 12
-                                        border.color: input.activeFocus ? owen.c.accent : owen.c.line }
+                                    Layout.alignment: Qt.AlignBottom
+                                    implicitHeight: Math.max(44, Math.min(120, input.implicitHeight + 22))
+                                    color: owen.c.base
+                                    radius: 12
+                                    border.color: input.activeFocus ? owen.c.accent : owen.c.line
+                                    Flickable {
+                                        id: scroll
+                                        anchors { fill: parent; margins: 11 }
+                                        contentHeight: input.height
+                                        clip: true
+                                        interactive: contentHeight > height
+                                        boundsBehavior: Flickable.StopAtBounds
+                                        TextEdit {
+                                            id: input
+                                            objectName: "owenInput"
+                                            width: scroll.width
+                                            height: Math.max(implicitHeight, scroll.height)
+                                            wrapMode: TextEdit.Wrap
+                                            textFormat: TextEdit.PlainText
+                                            verticalAlignment: TextEdit.AlignVCenter
+                                            color: owen.c.ink
+                                            selectionColor: owen.c.accent
+                                            selectedTextColor: owen.c.onAccent
+                                            selectByMouse: true
+                                            font.pixelSize: 15
+                                            Accessible.name: owen.tr("Escribe a Owen…")
+                                            onCursorRectangleChanged: {
+                                                const y = cursorRectangle.y, end = y + cursorRectangle.height
+                                                if (y < scroll.contentY)
+                                                    scroll.contentY = y
+                                                else if (end > scroll.contentY + scroll.height)
+                                                    scroll.contentY = end - scroll.height
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        objectName: "owenHint"
+                                        anchors { fill: parent; margins: 11 }
+                                        visible: !input.length && !input.preeditText
+                                        text: owen.tr("Escribe a Owen…")
+                                        color: owen.c.dim
+                                        font.pixelSize: 15
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                    MouseArea {         // sin teclado a la vista, tocar hace lugar antes de pedirlo
+                                        anchors.fill: parent
+                                        enabled: owen.touch && !owen.keysShown
+                                        visible: enabled
+                                        onClicked: panel.type()
+                                    }
                                 }
                                 Flat {
                                     objectName: "owenSend"
@@ -1155,7 +1263,7 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true
-                   Layout.preferredHeight: Math.max(panel.keyboard, owen.mainWindow.sceneBottomMargin || 0) }
+                   Layout.preferredHeight: Math.max(panel.keyboard, owen.bottomGap) }
         }
     }
 }
