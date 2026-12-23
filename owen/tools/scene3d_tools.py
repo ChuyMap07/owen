@@ -35,6 +35,23 @@ def _is_raster(layer):
     return isinstance(layer, QgsRasterLayer) and layer.crs().isValid() and os.path.exists(rkit.source_path(layer))
 
 
+def _named_dem(qtools, area):
+    """La zona es una capa ráster de alturas («muéstrame Sierra en 3D»): una banda con decimales o su nombre lo dice."""
+    from qgis.core import Qgis
+    if not area:
+        return None
+    try:
+        layer = qtools.resolve_layer(area)
+    except ToolError:
+        return None
+    if not _is_raster(layer) or layer.bandCount() != 1:
+        return None
+    name = normalize(layer.name()).replace("_", " ")
+    kind = layer.dataProvider().dataType(1)
+    numbers = kind in (Qgis.DataType.Float32, Qgis.DataType.Float64, Qgis.DataType.Int16)
+    return layer if (numbers or _DEM.search(name)) and not _DERIVED.search(name) else None
+
+
 def _own_dem(rect, crs):
     """El MDE del proyecto que cubre toda la zona, el más fino. Se reconoce por su nombre."""
     from .qgis_tools import own_layers
@@ -131,8 +148,15 @@ def _loaded(path):
     return next((x for x in own_layers() if os.path.normcase(os.path.abspath(x.source().split("|")[0])) == want), None)
 
 
-def _filled(path, z):
-    """Copia del terreno con los huecos al nivel más bajo."""
+def _reduce(ds):
+    """Copias reducidas: así la vista lejana no lee todo el archivo."""
+    side = max(ds.RasterXSize, ds.RasterYSize)
+    if side > 1000:
+        ds.BuildOverviews("AVERAGE", [2 ** k for k in range(1, 6) if side / 2 ** k > 200])
+
+
+def _filled(path, z, level):
+    """Copia del terreno con los huecos a esa altitud."""
     import numpy as np
     from osgeo import gdal
     from . import background
@@ -142,8 +166,9 @@ def _filled(path, z):
     target = Path(background.free_file(str(target)))
     source = gdal.Open(str(path))
     ds = gdal.GetDriverByName("GTiff").CreateCopy(str(target), source, 0, ["COMPRESS=DEFLATE", "TILED=YES"])
-    ds.GetRasterBand(1).WriteArray(np.where(np.isfinite(z), z, np.nanmin(z)))
+    ds.GetRasterBand(1).WriteArray(np.where(np.isfinite(z), z, level))
     ds.GetRasterBand(1).ComputeStatistics(False)
+    _reduce(ds)
     return target
 
 
@@ -189,7 +214,7 @@ def _prepare(qtools, area, dem, buildings, layer, height):
     r = QgsRectangle(r.xMinimum() - grow(r.width()), r.yMinimum() - grow(r.height()), r.xMaximum() + grow(r.width()), r.yMaximum() + grow(r.height()))
     side = max(r.width(), r.height())
     # ---- terreno
-    raster = qtools.resolve_layer(dem) if dem else _own_dem(r, crs)
+    raster = qtools.resolve_layer(dem) if dem else _named_dem(qtools, area) or _own_dem(r, crs)
     if raster is not None and not _is_raster(raster):
         raise ToolError("«%s» no sirve como MDE: hace falta un ráster guardado en el equipo y con sistema de coordenadas." % raster.name())
     if raster is not None:
@@ -226,8 +251,8 @@ def _prepare(qtools, area, dem, buildings, layer, height):
         if ds is None:
             raise ToolError("No pude leer el MDE en la zona." if source else
                             "No pude bajar el terreno. Revisa tu conexión o usa un MDE tuyo: «con el MDE …».")
-        if not fresh and max(cols, rows) > 1000:             # copias reducidas: así la vista lejana no lee todo el archivo
-            ds.BuildOverviews("AVERAGE", [2 ** k for k in range(1, 6) if max(cols, rows) / 2 ** k > 200])
+        if not fresh:
+            _reduce(ds)
         return ds.ReadAsArray().astype("float32")
     if source and path.exists() and os.path.getmtime(source) > path.stat().st_mtime:
         path = Path(background.free_file(str(path)))        # el MDE cambió: se vuelve a recortar
@@ -237,10 +262,13 @@ def _prepare(qtools, area, dem, buildings, layer, height):
     if not np.isfinite(z).any():
         raise ToolError("El MDE no tiene datos en la zona." if source else "No hay terreno en la zona: ¿es mar abierto?")
     out.gaps = float(np.mean(~np.isfinite(z)))
-    if out.gaps > .02:
+    level = float(np.nanmin(z))
+    if source is None:                           # Copernicus no trae las cuadrículas que son sólo mar
+        level = max(level, min(0.0, level + 50))
+    elif out.gaps > .02:
         out.notes.append(tr("El terreno no tiene datos en %.0f %% de la zona; ahí quedó al nivel más bajo.") % (100 * out.gaps))
     if out.gaps:                                 # la vista 3D y sus paredes necesitan un terreno sin huecos
-        path = _filled(path, z)
+        path = _filled(path, z, level)
     out.dem = path
     # ---- edificios
     out.buildings, out.items = None, []
@@ -447,12 +475,41 @@ def register(qtools):
             text += " " + tr("Lleva %d edificios.") % len(prepared.items)
         return text
 
+    def change(book, sid, exaggeration, look_from, walls):
+        side = S.side_of(look_from) if look_from else None
+        if look_from and side is None:
+            raise ToolError("No entendí desde dónde mirar. Usa norte, sur, este, oeste, noreste, noroeste, sureste, suroeste o arriba.")
+        if exaggeration is not None and not 1 <= float(exaggeration) <= 10:
+            raise ToolError("La exageración del relieve va de 1 a 10.")
+        old = {k: book.scenes[sid].data[k] for k in ("exaggeration", "side", "walls")}
+        book.show(sid)
+        book.change(sid, exaggeration=exaggeration, side=side, walls=walls)
+        qtools._push_undo(tr("vista 3D"), lambda: book.change(sid, **old))
+        said = []
+        if exaggeration is not None:
+            said.append(tr("relieve ×%g") % float(exaggeration))
+        if side:
+            said.append(tr("vista desde arriba") if side == "arriba" else tr("vista desde el %s") % tr(side))
+        if walls is not None:
+            said.append(tr("con paredes") if walls else tr("sin paredes"))
+        return {"message": tr("Listo, la escena «%s» quedó así: %s.") % (book.name(sid), ", ".join(said)), "layers": []}
+
     @qtools.registry.tool(
         "view_3d", "Abre una zona en 3D: el relieve con el mapa encima y los edificios con su altura. Consigue solo el terreno y los edificios. "
                    "También cambia la escena que ya está abierta.",
-        shared + [Param("walls", "boolean", "true = paredes macizas en los bordes; false = sin ellas", required=False, default=True)], risk=RISK_EDIT, aliases=names)
-    def view_3d(area=None, buildings=None, layer=None, height=None, exaggeration=None, look_from=None, dem=None, walls=True):
+        shared + [Param("walls", "boolean", "true = paredes macizas en los bordes; false = sin ellas", required=False)], risk=RISK_EDIT, aliases=names)
+    def view_3d(area=None, buildings=None, layer=None, height=None, exaggeration=None, look_from=None, dem=None, walls=None):
         from qgis.core import QgsProject
+        book = scene_view.book()
+        sid = book.current() if book is not None else None
+        changes = [v for v in (exaggeration, look_from, walls) if v is not None]
+        if not area and not layer and not dem and (changes or buildings is not None):
+            if sid and buildings is None:            # sólo se mueve la escena abierta: no hay nada que volver a preparar
+                return change(book, sid, exaggeration, look_from, walls)
+            area, layer, height, dem = (S.LAST.get(k) for k in ("area", "layer", "height", "dem"))
+            exaggeration, look_from = exaggeration or S.LAST.get("exaggeration"), look_from or S.LAST.get("look_from")
+            if buildings is False:
+                layer = height = None
         prepared, ex, side = ready(area, buildings, layer, height, exaggeration, look_from, dem)
         project, new = QgsProject.instance(), prepared.new
         layer3d = prepared.buildings
@@ -473,9 +530,11 @@ def register(qtools):
             try:
                 sid, fresh = scene_view.start(qtools.iface).open(
                     {"name": prepared.zone.name, "dem": str(prepared.dem), "rect": [r.xMinimum(), r.yMinimum(), r.xMaximum(), r.yMaximum()],
-                     "epsg": prepared.epsg, "exaggeration": ex, "side": side, "walls": walls is not False,
+                     "epsg": prepared.epsg, "exaggeration": ex, "side": side, "walls": walls is not False if walls is not None or not sid
+                     else bool(book.scenes[sid].data["walls"]),
                      "buildings": layer3d.id() if layer3d is not None else None, "expression": prepared.expression if layer3d is not None else None,
-                     "source_layer": layer or None})
+                     "source_layer": layer or None,
+                     "request": {k: v for k, v in S.LAST.items() if k in ("area", "layer", "height", "dem", "buildings")}})
                 lines.append(tr("Abrí la escena 3D en su propia pestaña.") if fresh else tr("Actualicé la escena 3D."))
             except scene_view.Unavailable as exc:
                 native = False
@@ -508,6 +567,10 @@ def register(qtools):
         kinds = list(S.FORMATS) if format == "todos" else [format or "pagina"]
         if "stl" in kinds and not 20 <= float(size_mm or 150) <= 1000:
             raise ToolError("La maqueta puede medir de 20 a 1000 mm por lado.")
+        if not area and not layer and S.LAST:        # «guárdalo para imprimir»: la escena que se está viendo
+            area, layer, height, dem = (S.LAST.get(k) for k in ("area", "layer", "height", "dem"))
+            buildings = S.LAST.get("buildings") if buildings is None else buildings
+            exaggeration, look_from = exaggeration or S.LAST.get("exaggeration"), look_from or S.LAST.get("look_from")
         prepared, ex, side = ready(area, buildings, layer, height, exaggeration, look_from, dem)
         scene = _model(qtools, prepared, ex)
         files, scale = _write(scene, prepared, kinds, side, float(size_mm or 150))

@@ -363,6 +363,10 @@ class QgisTools:
         line = maps.context_line()
         if line:
             lines.append(line)
+        from . import scene_view
+        line = scene_view.context_line()
+        if line:
+            lines.append(line)
         try:
             from .layout_tools import layouts_context
             layouts = layouts_context()

@@ -84,6 +84,11 @@ CASES = [
     ("Trazo", "es", "¿qué pide la norma para una carretera tipo B a 90 km/h?", "route_standards", ""),
     ("Trazo", "es", "traza una carretera tipo C de Comala, Colima a Cuauhtémoc, Colima a 60 km/h", "design_route", ""),
     ("Trazo", "es", "ahora como vía férrea de carga", "design_route", ""),
+    # Escenas 3D (2.72.0): terreno de Copernicus; en QGIS anterior a la 3.42 se abre como página web
+    ("Escena 3D", "es", "muéstrame el Volcán de Colima en 3D", "view_3d", ""),
+    ("Escena 3D", "es", "ahora desde el norte", "view_3d", ""),
+    ("Escena 3D", "es", "haz terrazas apiladas en la escena 3D cada 200 m", "relief_3d", ""),
+    ("Escena 3D", "es", "guarda la escena 3D para Blender", "export_3d", ""),
     # Laboratorio de SIG 1 (2.42.0): ejercicios de clase con los sismos que bajó la batería (otros datos)
     ("Laboratorio", "es", "selecciona los {capa:Sismos} con magnitud entre 4.5 y 6", "select_features", ""),
     ("Laboratorio", "es", "resalta en amarillo las filas de {capa:Sismos} cuya magnitud sea mayor a 5",

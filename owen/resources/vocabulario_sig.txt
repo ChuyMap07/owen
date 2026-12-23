@@ -1298,3 +1298,10 @@ geologia
 geology
 geologie
 sgm
+glb
+stl
+extruye
+extruir
+extrusión
+extrude
+modelador

@@ -698,6 +698,271 @@
   ]
  },
  {
+  "name": "view_3d",
+  "description": "Abre una zona en 3D: el relieve con el mapa encima y los edificios con su altura. Consigue solo el terreno y los edificios. También cambia la escena que ya está abierta.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "zona: «vista del mapa», capa, carta, municipio, cerro o «lat, lon, 3 km»; sin decirla, la vista del mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "buildings",
+    "type": "boolean",
+    "description": "true = con edificios de Overture Maps; false = sin edificios; sin decirlo, sólo en zonas de hasta 6 km",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos del proyecto que se levanta con altura (edificios, manzanas, lotes)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height",
+    "type": "string",
+    "description": "altura de esa capa: un campo (altura o pisos) o metros",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "exaggeration",
+    "type": "number",
+    "description": "cuántas veces se estira el relieve (1 a 10); sin decirlo, se elige",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "look_from",
+    "type": "string",
+    "description": "desde dónde se mira: norte, sur, este, oeste, noreste, noroeste, sureste, suroeste o arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE del proyecto; sin decirlo, el que cubra la zona o Copernicus de 30 m",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "walls",
+    "type": "boolean",
+    "description": "true = paredes macizas en los bordes; false = sin ellas",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_3d",
+  "description": "Guarda un modelo 3D de una zona: página web que se gira con el dedo y abre sin Internet, GLB para Blender o maqueta STL para impresora 3D.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "format",
+    "type": "string",
+    "description": "pagina, glb, stl o todos",
+    "required": false,
+    "default": "pagina",
+    "enum": [
+     "pagina",
+     "glb",
+     "stl",
+     "todos"
+    ]
+   },
+   {
+    "name": "area",
+    "type": "string",
+    "description": "zona: «vista del mapa», capa, carta, municipio, cerro o «lat, lon, 3 km»; sin decirla, la vista del mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "buildings",
+    "type": "boolean",
+    "description": "true = con edificios de Overture Maps; false = sin edificios; sin decirlo, sólo en zonas de hasta 6 km",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de polígonos del proyecto que se levanta con altura (edificios, manzanas, lotes)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height",
+    "type": "string",
+    "description": "altura de esa capa: un campo (altura o pisos) o metros",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "exaggeration",
+    "type": "number",
+    "description": "cuántas veces se estira el relieve (1 a 10); sin decirlo, se elige",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "look_from",
+    "type": "string",
+    "description": "desde dónde se mira: norte, sur, este, oeste, noreste, noroeste, sureste, suroeste o arriba",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE del proyecto; sin decirlo, el que cubra la zona o Copernicus de 30 m",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_mm",
+    "type": "number",
+    "description": "lado mayor de la maqueta STL en milímetros",
+    "required": false,
+    "default": 150,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "relief_3d",
+  "description": "Relieve con volumen en la escena 3D abierta: terrazas apiladas (maqueta de capas) o curvas de nivel gruesas a su altura.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "terrazas o curvas",
+    "required": true,
+    "default": null,
+    "enum": [
+     "terrazas",
+     "curvas"
+    ]
+   },
+   {
+    "name": "interval",
+    "type": "number",
+    "description": "metros entre un escalón y otro; sin decirlo, se elige",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "style_3d",
+  "description": "Cómo se ve una capa en la escena 3D: levantar polígonos con un campo o metros, líneas como muro o tubo, puntos como esfera, cilindro, cono o cubo; o dejarla plana.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa de puntos, líneas o polígonos",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height",
+    "type": "string",
+    "description": "altura de la extrusión: un campo, metros o una expresión",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "unidad de la altura",
+    "required": false,
+    "default": null,
+    "enum": [
+     "m",
+     "pisos",
+     "km",
+     "ft"
+    ]
+   },
+   {
+    "name": "form",
+    "type": "string",
+    "description": "líneas: franja, muro, tubo o simple; puntos: esfera, cilindro, cono, cubo, toro, plano o simbolo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño de la forma, ancho de la línea o alto del muro, en metros",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "offset",
+    "type": "number",
+    "description": "metros que se sube o se baja la capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "un color para toda la capa; sin decirlo, los colores del mapa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "opacity",
+    "type": "number",
+    "description": "opacidad de 0 a 100",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "enabled",
+    "type": "boolean",
+    "description": "false = plana, sobre el terreno",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_layouts",
   "description": "Lista los layouts (diseños de impresión) con tamaño de página y guías.",
   "risk": "read",

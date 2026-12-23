@@ -17,7 +17,7 @@ from ..core.i18n import tr
 SCOPE, ENTRY = "owen", "escenas_3d"
 WALL_POINTS = 1200                           # puntos por lado de las paredes
 _EDGES = {}                                  # {(archivo, fecha): bordes y altitudes}
-SAVED = ("id", "name", "dem", "rect", "epsg", "exaggeration", "side", "walls", "map", "open", "camera", "buildings", "expression", "source_layer", "native")
+SAVED = ("id", "name", "dem", "rect", "epsg", "exaggeration", "side", "walls", "map", "open", "camera", "buildings", "expression", "source_layer", "native", "request")
 
 
 class Unavailable(RuntimeError):
@@ -233,6 +233,7 @@ class Book:
             for sid in list(self.scenes):
                 self._shut(sid)
             self.scenes = {}
+            S.LAST.clear()
         finally:
             self.loading = was
 
@@ -315,6 +316,7 @@ class Book:
         scene = self.scenes.get(sid)
         if scene is None:
             return
+        self._note(sid)
         if not _alive(scene.widget):
             self._build(sid)
         elif _alive(scene.canvas):
@@ -332,6 +334,8 @@ class Book:
         if sid in self.scenes:
             self._shut(sid)
             del self.scenes[sid]
+            if not self.scenes:
+                S.LAST.clear()
             self._save()
             m = maps.manager()
             if m is not None:
@@ -505,21 +509,17 @@ class Book:
     def export(self, sid, kind):
         """Los botones de guardar escriben la petición en el chat, para que se vea qué se hizo y dónde quedó."""
         d = self.scenes[sid].data
-        S.LAST.update(self._request(d))
+        self._note(sid)
         words = {"pagina": tr("guarda la escena 3D como página web"), "glb": tr("guarda la escena 3D para Blender"),
                  "stl": tr("guarda la escena 3D para impresora 3D")}
         if callable(self.ask):
             self.ask(words[kind])
 
-    def _request(self, d):
-        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRectangle
-        box = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:%d" % d["epsg"]), QgsCoordinateReferenceSystem("EPSG:4326"),
-                                     QgsProject.instance()).transformBoundingBox(QgsRectangle(*d["rect"]))
-        out = {"area": "%.6f, %.6f, %.6f, %.6f" % (box.xMinimum(), box.yMinimum(), box.xMaximum(), box.yMaximum()),
-               "exaggeration": d["exaggeration"], "look_from": d["side"]}
-        if d["source_layer"]:
-            out["layer"] = d["source_layer"]
-        return out
+    def _note(self, sid):
+        """Lo que se pidió para esta escena, para «ahora desde el norte» o «guárdala para Blender»."""
+        d = self.scenes[sid].data
+        S.LAST.clear()
+        S.LAST.update(d["request"] or {}, exaggeration=d["exaggeration"], look_from=d["side"])
 
     def layers(self, sid):
         """Capas de la escena que se pueden levantar."""
@@ -619,6 +619,8 @@ def _valid(d):
             and number(d.get("exaggeration")) and 0 < d["exaggeration"] <= 50 and (d.get("side") in S.SIDES or d.get("side") == "arriba")
             and str(d.get("native") or "Owen 3D ").startswith("Owen 3D ")
             and (camera is None or isinstance(camera, list) and len(camera) == 6 and all(number(v) for v in camera))
+            and (d.get("request") is None or isinstance(d["request"], dict) and all(
+                k in ("area", "layer", "height", "dem", "buildings") and isinstance(v, (str, int, float)) for k, v in d["request"].items()))
             and all(d.get(k) is None or isinstance(d[k], str) for k in ("map", "buildings", "expression", "source_layer", "native")))
 
 
@@ -662,6 +664,17 @@ _STATE = {"book": None}
 
 def book():
     return _STATE["book"]
+
+
+def context_line():
+    """«Escena 3D abierta: «Cerro» (relieve ×2, vista desde el sur, con paredes)» para el modelo."""
+    b = book()
+    sid = b.current() if b is not None else None
+    if not sid or not b.scenes[sid].data["open"]:
+        return ""
+    d = b.scenes[sid].data
+    return "Escena 3D abierta: «%s» (relieve ×%g, vista desde %s, %s paredes)" % (
+        d["name"], d["exaggeration"], "arriba" if d["side"] == "arriba" else "el " + d["side"], "con" if d["walls"] else "sin")
 
 
 def start(iface, ask=None):
