@@ -7,7 +7,8 @@ from ..core.memory import project_key
 from ..core.i18n import tr, translate_text
 from ..tools import site_tools as sites
 from ..tools.registry import ToolError
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 from .data_hub import _text, _row
 
 
@@ -46,11 +47,10 @@ class SiteDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 18, 18)
         v.setSpacing(10)
-        title = _text("Priorizar sitios")
-        title.setStyleSheet("font-size: 19px; font-weight: bold")
-        v.addWidget(title)
-        v.addWidget(_text("Se favorece mayor demanda, mayor distancia al servicio existente y menor distancia "
-                          "a la vía. Son distancias en línea recta, sin tiempos de viaje."))
+        t = theme.tokens()
+        v.addWidget(DialogHead(t, icons.pin_icon, tr("Priorizar sitios"),
+                               tr("Se favorece mayor demanda, mayor distancia al servicio existente y menor distancia "
+                                  "a la vía. Son distancias en línea recta, sin tiempos de viaje.")))
         if ask:
             v.addLayout(self.finder())
         self.form = QWidget()
@@ -119,6 +119,7 @@ class SiteDialog(QDialog):
         self.evaluate.clicked.connect(self.run)
         self.add.clicked.connect(self.publish)
         v.addLayout(_row(self.evaluate, self.toggle, self.add))
+        finish(self, t, ((self.evaluate, icons.chart_icon), (self.add, icons.layers_icon)))
         self.reset()
 
     def finder(self):
@@ -133,7 +134,11 @@ class SiteDialog(QDialog):
         go.setEnabled(False)
         self.town.textChanged.connect(lambda text: go.setEnabled(bool(text.strip())))
         go.clicked.connect(self.find)
-        return _row(_text("¿No tienes las capas? Yo las consigo:"), self.service, self.town, go)
+        theme.outline(go, icons.search_icon)
+        self.service.setMaximumWidth(170)
+        row = _row(_text("¿No tienes las capas? Yo las consigo:"), self.service, self.town, go)
+        row.setStretch(2, 1)
+        return row
 
     def find(self):
         from ..core.site_study import SERVICES

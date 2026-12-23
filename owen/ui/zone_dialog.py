@@ -7,7 +7,8 @@ from ..core.i18n import tr, translate_text
 from ..core import zone_sources as data
 from ..tools import zone_tools
 from ..tools.registry import ToolError
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 from .data_hub import _row, _text
 
 
@@ -26,9 +27,8 @@ class ZoneDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(10)
-        title = _text("Buscar por zona")
-        title.setStyleSheet("font-size: 20px; font-weight: bold;")
-        layout.addWidget(title)
+        layout.addWidget(DialogHead(colors, icons.select_icon, tr("Buscar por zona"),
+                                    tr("Se envían los límites y el filtro. El recorte por selección o capa se hace aquí.")))
         self.form = QWidget()
         form = QFormLayout(self.form)
         form.setContentsMargins(0, 0, 0, 0)
@@ -53,7 +53,6 @@ class ZoneDialog(QDialog):
         self.note = _text("")
         self.note.setStyleSheet(theme.muted(colors))
         layout.addWidget(self.note)
-        layout.addWidget(_text("Se envían los límites y el filtro. El recorte por selección o capa se hace aquí."))
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels([tr("Resultado"), tr("Fecha"), tr("Detalle")])
         self.table.setEditTriggers(getattr(QAbstractItemView, "EditTrigger", QAbstractItemView).NoEditTriggers)
@@ -65,6 +64,7 @@ class ZoneDialog(QDialog):
         self.search = theme.set_class(QPushButton(tr("Consultar")), "primary")
         self.add = theme.set_class(QPushButton(tr("Guardar y añadir al mapa")), "secondary")
         layout.addLayout(_row(self.search, self.add))
+        finish(self, colors, ((self.search, icons.search_icon), (self.add, icons.layers_icon)))
         self.search.clicked.connect(self.query)
         self.add.clicked.connect(self.publish)
         self.source.currentIndexChanged.connect(self.configure)

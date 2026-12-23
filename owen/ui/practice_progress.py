@@ -6,7 +6,8 @@ from qgis.PyQt.QtWidgets import QDialog, QLineEdit, QMessageBox, QPushButton, QV
 from ..core import settings, practice_progress as P
 from ..core.i18n import tr
 from .automations import _label, _line, _Picker
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 
 
 class Practice(QDialog):
@@ -19,9 +20,10 @@ class Practice(QDialog):
         self.levels = P.read(settings.get(P.KEY, ""))
         box = QVBoxLayout(self)
         box.setContentsMargins(20, 18, 20, 18)
-        self.title = _label("")
-        self.title.setStyleSheet("font-weight: bold; font-size: 17px;")
-        box.addWidget(self.title)
+        t = theme.tokens(self)
+        head = DialogHead(t, icons.book_icon, "", tr("Se guarda sólo el nivel de cada tema en este perfil."))
+        self.title = head.title
+        box.addWidget(head)
         self.topic = _Picker()
         self.topic.addItem(tr("Reforzar mis temas pendientes"), "")
         for k, title in P.TOPICS.items():
@@ -37,7 +39,6 @@ class Practice(QDialog):
         box.addLayout(_line(self.value, self.submit))
         self.comment = _label("")
         box.addWidget(self.comment, 1)
-        box.addWidget(_label("Se guarda sólo el nivel de cada tema en este perfil."))
         reset = QPushButton(tr("Borrar progreso"))
         reset.clicked.connect(self.reset)
         self.forward = QPushButton(tr("Siguiente ejercicio"))
@@ -46,6 +47,8 @@ class Practice(QDialog):
             button.setAutoDefault(False)
         self.value.returnPressed.connect(self.grade)
         box.addLayout(_line(reset, self.forward))
+        finish(self, t, ((self.submit, icons.check_icon), (reset, icons.trash_icon),
+                         (self.forward, icons.chevron_right_icon)))
         self.current = None
         self.topic.currentIndexChanged.connect(self.next)
         self.next()

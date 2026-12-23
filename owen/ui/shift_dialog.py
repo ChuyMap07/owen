@@ -5,7 +5,8 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QDialog, QDoubleSpinBox, QHe
 from ..core.i18n import tr, translate_text
 from ..tools import shift_tools as shifts
 from ..tools.registry import ToolError
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 from .data_hub import _row, _text
 
 
@@ -26,9 +27,7 @@ class ShiftDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
         layout.setSpacing(11)
-        title = _text("Medir desplazamientos")
-        title.setStyleSheet("font-size: 19px; font-weight: bold;")
-        layout.addWidget(title)
+        layout.addWidget(DialogHead(hub.colors, icons.ruler_icon, tr("Medir desplazamientos")))
         project = QgsProject.instance()
         before, after = [shifts.versions.resolve(project, args[k]) for k in ("before", "after")]
         pair = _text("")
@@ -62,6 +61,7 @@ class ShiftDialog(QDialog):
         layout.addLayout(_row(close, self.add))
         self.threshold.valueChanged.connect(self.clear)
         project.cleared.connect(self.reject)
+        finish(self, hub.colors, ((run, icons.ruler_icon),))
         self.clear()
 
     def clear(self, *_):

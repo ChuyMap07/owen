@@ -11,7 +11,7 @@ from osgeo import ogr
 from qgis.core import QgsApplication, QgsProject, QgsProviderRegistry, Qgis
 from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 
-from owen.ui.data_hub import DataHub, connect_button
+from owen.ui.data_hub import DataHub, connect_button, mark
 from owen.ui import theme, data_icons
 from owen.core import i18n
 from owen.tools import layer_tools, coords_tools, work_tools, data_tools
@@ -64,6 +64,20 @@ def test(root):
     assert len(opened) == hub.nav.count()
     opened[2].trigger()
     assert hub.stack.currentIndex() == 2
+    # conexiones del teléfono y del proyecto: cada una con su icono y su función
+    calls = []
+    more = connect_button(hub.open_page, theme.tokens(), (("Teléfono", (
+        ("qfield", "Conectar QField", lambda: calls.append("qfield")),
+        ("telegram", "Conectar Telegram", lambda: calls.append("telegram")))),))
+    assert list(more.links) == ["qfield", "telegram"]
+    assert all(not a.icon().isNull() for a in more.links.values())
+    more.links["telegram"].trigger()
+    assert calls == ["telegram"]
+    plain_tip = more.toolTip()
+    mark(more, "telegram", "Telegram · 2 pendientes")
+    assert more.toolTip().endswith("Telegram · 2 pendientes")
+    mark(more, "telegram", "")
+    assert more.toolTip() == plain_tip
     strip.setAttribute(getattr(Qt, "WidgetAttribute", Qt).WA_DontShowOnScreen)
     strip.show()
     QgsApplication.processEvents()

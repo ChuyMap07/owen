@@ -3,7 +3,8 @@ from qgis.PyQt.QtWidgets import QDialog, QFormLayout, QHBoxLayout, QLineEdit, QP
 from qgis.core import QgsRasterLayer
 
 from .automations import _label, _Picker, _line
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead
 from ..core.i18n import tr
 from ..core.ndvi_series import timeline
 from ..core.result_review import _local
@@ -22,7 +23,9 @@ class SeriesDialog(QDialog):
         self.project = tools.project
         box = QVBoxLayout(self)
         box.setContentsMargins(18, 18, 18, 18)
-        box.addWidget(_label("Elige entre 3 y 8 capas NDVI distintas, cada una con su fecha."))
+        t = theme.tokens(self)
+        box.addWidget(DialogHead(t, icons.chart_icon, tr("Tendencia de NDVI"),
+                                 tr("Elige entre 3 y 8 capas NDVI distintas, cada una con su fecha.")))
         box.addWidget(_label("Usa imágenes de una banda ya alineadas y con las nubes enmascaradas."))
         rows = QFormLayout()
         box.addLayout(rows)

@@ -13,7 +13,8 @@ from ..core import procedures as P
 from ..core.i18n import tr, translate_text
 from ..tools.procedure_tools import layer_info
 from ..tools.registry import ToolError
-from . import theme
+from . import icons, theme
+from .widgets import DialogHead, finish
 
 BUTTON = getattr(QMessageBox, "StandardButton", QMessageBox)
 PLAIN = getattr(Qt, "TextFormat", Qt).PlainText
@@ -42,10 +43,9 @@ class Procedures(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 18, 20, 18)
         root.setSpacing(11)
-        header = _label(tr("Mis procedimientos"))
-        header.setStyleSheet("font-size: 19px; font-weight: bold;")
-        root.addWidget(header)
-        root.addWidget(_label(tr("Guarda lo que Owen acaba de hacer y repítelo con otras capas, cartas o distancias.")))
+        colors = theme.tokens(self)
+        root.addWidget(DialogHead(colors, icons.list_icon, tr("Mis procedimientos"),
+                                  tr("Guarda lo que Owen acaba de hacer y repítelo con otras capas, cartas o distancias.")))
         body = QHBoxLayout()
         body.setSpacing(14)
         left = QVBoxLayout()
@@ -90,6 +90,9 @@ class Procedures(QDialog):
         row.addStretch(1)
         row.addWidget(self.b_use)
         root.addLayout(row)
+        finish(self, colors, ((self.b_save, icons.bookmark_icon), (self.b_import, icons.folder_icon),
+                              (self.b_delete, icons.trash_icon), (self.b_export, icons.download_icon),
+                              (self.b_use, icons.chat_icon)))
         self.b_save.setEnabled(bool(P.RECORD.last()))
         if not P.RECORD.last():
             self.b_save.setToolTip(tr("Primero pide algo a Owen en esta conversación."))

@@ -6,7 +6,7 @@ Le escribes a Owen por Telegram y él trabaja en el QGIS de tu computadora. Es g
 
 ## Conectarlo la primera vez (unos cinco minutos)
 
-1. En QGIS abre Owen y pulsa **Agente de proyecto → Otras conexiones → Conectar Telegram**.
+1. En QGIS abre Owen y pulsa **Conexiones** (el icono de enchufe) **→ Conectar Telegram**.
 2. Pulsa **Abrir BotFather en este equipo**. Es la cuenta oficial de Telegram para crear bots ([web.telegram.org](https://web.telegram.org) también sirve si no tienes Telegram instalado en la computadora).
 3. Escríbele `/newbot`, ponle un nombre y un usuario que termine en `bot`. BotFather te contesta con un **token**, una clave larga.
 4. Copia el token y pégalo en la ventana de Owen. No se lo mandes a nadie, tampoco a un chat de ayuda.
@@ -58,7 +58,7 @@ Si prefieres algo más limitado, deja sin marcar **Control completo**. Hay una m
 | Botones, archivos y mapas | Sí | Limitado en Owen a consultas y puntos | No recibe respuestas |
 | Condiciones | Permite bots | Desde el 15 de enero de 2026 Meta [prohíbe los asistentes generales de IA](https://techcrunch.com/2025/10/18/whatssapp-changes-its-terms-to-bar-general-purpose-chatbots-from-its-platform) en su plataforma de empresas | Sin restricción |
 
-El puente de WhatsApp sigue disponible en **Agente de proyecto → Otras conexiones** para quien ya tenga la cuenta y el servidor ([guía](V13_WHATSAPP.md)). QField se queda para capturar datos sin señal, y su [botón Owen](V13_QFIELD.md) prepara el mensaje de Telegram con tu posición.
+El puente de WhatsApp sigue disponible en **Conexiones → Conectar WhatsApp** para quien ya tenga la cuenta y el servidor ([guía](V13_WHATSAPP.md)). QField se queda para capturar datos sin señal, y su [botón Owen](V13_QFIELD.md) prepara el mensaje de Telegram con tu posición.
 
 ## Si algo falla
 

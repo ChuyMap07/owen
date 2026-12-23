@@ -27,7 +27,7 @@ def test():
     dock = QDialog()
     dock.tools = QgisTools(None)
     project = dock.tools.project
-    dock.agent_btn, dock.whatsapp_action = QToolButton(), QToolButton()
+    dock.connect_btn, dock.whatsapp_action = QToolButton(), QToolButton()
     dock.busy, dock.attachments, dock._checkpoint, dock._recorder = False, [], None, None
     dock.input = QPlainTextEdit()
     received, sent, panels = [], [], []

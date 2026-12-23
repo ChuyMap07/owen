@@ -13,6 +13,10 @@ THEME = {"postgres": "mIconPostgis", "pgadmin": "mActionAddPostgisLayer", "gdb":
          "excel": "mIconTableLayer", "gpkg": "mGeoPackage", "save": "mActionFileSaveAs",
          "csv": "mIconDelimitedText", "join": "mIconTableLayer", "versions": "mActionDuplicateLayer"}
 
+# Servicios del teléfono y del proyecto: dibujo propio sobre un color, no su logotipo.
+BADGES = {"qfield": ("phone_icon", "#4d9a2a"), "telegram": ("send_icon", "#2a8fcf"),
+          "whatsapp": ("chat_icon", "#1fa855"), "sites": ("pin_icon", "#0d8f6b")}
+
 
 @lru_cache(maxsize=2)
 def installed(key):
@@ -49,6 +53,10 @@ def installed(key):
 
 
 def icon(key):
+    if key in BADGES:
+        from . import icons
+        maker, color = BADGES[key]
+        return icons.badge_icon(getattr(icons, maker), color, 48)
     path = installed(key)
     if path:
         native = QFileIconProvider().icon(QFileInfo(path))
