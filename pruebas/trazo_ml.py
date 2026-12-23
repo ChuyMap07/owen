@@ -229,5 +229,29 @@ for text in ("descarga las carreteras de Tamaulipas", "carga las carreteras de l
     check("no es trazo: " + text, [s["tool"] for s in out.get("steps") or [] if s["tool"] in ("design_route", "route_standards")], [])
 # ------------------------------------------------------------------------------- encadenado con capas abiertas
 check("trae capas nuevas", bool(guards._BRINGS.search("design_route")))
+# ------------------------------------------------------------------------------- una biblioteca de cálculo que se equivoca
+# (OpenBLAS 0.3.20 de QGIS 3.28 en Ubuntu: con procesadores nuevos la rasante salía mal; pasó en GitHub el 23-dic-2026)
+rng = np.random.default_rng(7)
+A, B = rng.random((150, 90)), rng.random((150, 90))
+GRAM = np.einsum("ij,ik->jk", A, A, optimize=False) + np.eye(90)      # sin OpenBLAS, para no comparar contra el mismo error
+real_close, real_inv = R._close, np.linalg.inv
+
+
+def is_inverse(m):
+    x = rng.random(90)
+    return np.allclose(m @ (GRAM @ x), x, rtol=1e-7)
+
+
+check("inversa", is_inverse(R._inverse(GRAM)))
+for name, factor in (("sin números", np.nan), ("con error", 1.01)):
+    np.linalg.inv = lambda m: real_inv(m) * factor
+    check("inversa mal calculada, " + name, is_inverse(R._inverse(GRAM)))
+np.linalg.inv = real_inv
+WANT = np.einsum("ij,ik->jk", A, B, optimize=False)
+check("producto", np.allclose(R._product(A, B), WANT, rtol=1e-10))
+R._close = lambda a, b: False
+check("producto de respaldo", np.allclose(R._product(A, B), WANT, rtol=1e-10))
+R._close = real_close
+check("detecta números inválidos", R._close(np.array([np.nan]), np.array([1.0])), False)
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

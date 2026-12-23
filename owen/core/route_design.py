@@ -422,11 +422,50 @@ def horizontal(pis, p, wish=2.5):
 
 
 # ------------------------------------------------------------------ 4. rasante
+def _close(a, b):
+    return bool(np.max(np.abs(a - b)) <= 1e-6 * max(1.0, np.max(np.abs(b))))        # con NaN da falso
+
+
+def _probe(n):
+    """Vector para comprobar una matriz con productos de matriz por vector, que sí son confiables."""
+    return np.cos(np.arange(n) * 1.7) + .3
+
+
+def _product(a, b):
+    """aᵀ·b. OpenBLAS 0.3.20 (el de QGIS 3.28 en Ubuntu) se equivoca en procesadores nuevos: se comprueba y, si hace falta, se calcula sin él."""
+    out = a.T @ b
+    x = _probe(b.shape[1])
+    return out if _close(out @ x, a.T @ (b @ x)) else np.einsum("ij,ik->jk", a, b, optimize=False)
+
+
+def _inverse(m):
+    """Inversa de una matriz simétrica positiva, comprobada igual que `_product`; el respaldo es Gauss-Jordan."""
+    x = _probe(len(m))
+    try:
+        out = np.linalg.inv(m)
+        if _close(out @ (m @ x), x):
+            return out
+    except np.linalg.LinAlgError:
+        pass
+    out = np.array(m, dtype=float)
+    for k in range(len(out)):
+        pivot = out[k, k]
+        col = out[:, k].copy()
+        out[k] /= pivot
+        col[k] = 0
+        row = out[k].copy()
+        out -= col[:, None] * row
+        out[:, k] = -col / pivot
+        out[k, k] = 1 / pivot
+    return out
+
+
 def _admm(basis, target, weight, rows, low, high, rounds, rho):
     """min |basis·z − target|² con low ≤ rows·z ≤ high. Convexo: siempre llega al mismo resultado."""
-    h = (basis.T * weight) @ basis
-    q = (basis.T * weight) @ target
-    z = np.linalg.solve(h + 1e-9 * np.eye(len(h)), q)
+    heavy = basis * weight[:, None]
+    h = _product(heavy, basis)
+    q = heavy.T @ target
+    z = _inverse(h + 1e-9 * np.eye(len(h))) @ q
     y = rows @ z
     if (y >= low - 1e-9).all() and (y <= high + 1e-9).all():
         return z                                      # pegado al terreno ya cumple
@@ -435,7 +474,7 @@ def _admm(basis, target, weight, rows, low, high, rounds, rho):
     block = 60
     for turn in range(max(1, rounds // block)):
         rows_r = rows * rho[:, None]
-        inv = np.linalg.inv(h + rows.T @ rows_r)
+        inv = _inverse(h + _product(rows, rows_r))
         for _ in range(block):
             z = inv @ (q + rows_r.T @ (y - u))
             rz = rows @ z
