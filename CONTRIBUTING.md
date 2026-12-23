@@ -45,6 +45,10 @@ Corren solas en cada PR (GitHub Actions, pestaña «Checks»). Ninguna debe empe
 agrega su prueba en `pruebas/` (que imprima al final «aciertos / total») y su fila en `pruebas/README.md`.
 Las pruebas con QGIS real están en `pruebas/qgis_local/` (ver `pruebas/README.md`).
 
+**El manual va en el mismo PR.** Si cambias algo que el usuario ve o puede pedir, actualiza su capítulo en
+`owen/resources/manual/` (Markdown normal; el texto entre `` ` `` es una petición que se pulsa) y agrega cada herramienta
+nueva a `herramientas:` de ese capítulo. `python3 scripts/correr_pruebas.py manual` avisa si falta algo.
+
 Si agregas o cambias una **regla** (`owen/providers/*_rules.py`), ponla en su nivel de
 `owen/providers/priority.py` y declara en `OVERLAPS` cualquier choque aceptado con su porqué.
 
