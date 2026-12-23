@@ -32,7 +32,7 @@ _ALG = re.compile(r"^(?:native|qgis|gdal|3d|grass|grass7|saga|sagang|pdal):[\w.\
 _ALG_NO = re.compile(r"sql|script|download|filedownloader|httprequest|shellexecute|openurl|raiseexception|deletefile|savelog", re.I)
 _ALG_KEYS = re.compile(r"^(?:EXTRA|OPTIONS|CREATION_OPTIONS|GRASS_.*|SCRIPT.*|EXPRESSION_PYTHON)$", re.I)
 _SECRET = re.compile(r"pass|token|secret|api_?key|contrase|credential|authcfg", re.I)
-_LAYER_KEYS = re.compile(r"^(?:layers?|dem|area|before|after|left|right|image|streams|rivers|basin|overlay|points?|lines|break_lines|polygons|mask|raster|"
+_LAYER_KEYS = re.compile(r"^(?:layers?|dem|line|avoid|area|before|after|left|right|image|streams|rivers|basin|overlay|points?|lines|break_lines|polygons|mask|raster|"
                          r"nir|red|geology|vegetation|landuse|population|sites|services|roads|exclude|related|network|outlet|table|child|parent|other|other_layer|near_layer|context_layer|"
                          r"extent_layer|samples|reference|target|source_layer|join|grid|zone|INPUT|OVERLAY|LAYERS?|MASK|POLYGONS|POINTS|INPUT_2|JOIN)$")
 _EXACT = {"area", "zone", "parent", "point", "related", "reference", "before", "after", "table", "other", "grid", "population", "services", "sites", "roads", "exclude"}     # también pueden ser otra cosa

@@ -19,7 +19,7 @@ _LAYER_LINE = re.compile(r"^- (?P<name>.+?) \[id=(?P<id>[^\]]+)\]", re.M)
 _LAYER_KEYS = ("layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "extent_layer")
 # pasos que traen capas nuevas: lo que un paso posterior nombra puede no existir todavía al revisar el plan
 _BRINGS = re.compile(r"^(?:download_(?!ai_model)|load_|import_(?!to_)|add_(?:layer_from_file|csv_layer|points_from_table|world_map)$|"
-                     r"open_(?:cad|arcgis)$|search_zone$|connect_data_service$|run_recipe$|site_study$|make_population_map$|create_(?:query|virtual)_layer$)")
+                     r"open_(?:cad|arcgis)$|search_zone$|connect_data_service$|run_recipe$|site_study$|design_route$|make_population_map$|create_(?:query|virtual)_layer$)")
 # palabra en la petición -> fragmento esperado en el id del algoritmo
 _ALGO_HINTS = [(r"centroide", "centroid"), (r"buffer|bufer|influencia", "buffer"), (r"disuel|disolv", "dissolve"),
                (r"recort|\bclip\b", "clip"), (r"repar|corrig", "fix"), (r"reproyect", "reproject"),

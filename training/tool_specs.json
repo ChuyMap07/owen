@@ -502,6 +502,202 @@
   ]
  },
  {
+  "name": "route_standards",
+  "description": "Muestra los valores de norma para trazar una carretera o vía férrea (radio, pendiente, espirales, sobreelevación, corona, derecho de vía) y el documento de donde sale cada uno. No dibuja nada.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "qué se traza",
+    "required": true,
+    "default": null,
+    "enum": [
+     "carretera",
+     "ferrocarril"
+    ]
+   },
+   {
+    "name": "type",
+    "type": "string",
+    "description": "carretera: ET, ET4, A, A4, B, C o D; vía férrea: carga, mixta o pasajeros",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "speed",
+    "type": "number",
+    "description": "velocidad de proyecto en km/h",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lanes",
+    "type": "integer",
+    "description": "carriles de la carretera: 2 o 4",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "tracks",
+    "type": "integer",
+    "description": "número de vías: 1 o 2",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_grade",
+    "type": "number",
+    "description": "pendiente máxima en %, si se pide una menor que la de norma",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "terrain",
+    "type": "string",
+    "description": "tipo de terreno",
+    "required": false,
+    "default": null,
+    "enum": [
+     "plano",
+     "lomerio",
+     "montanoso"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "design_route",
+  "description": "TRAZA una carretera o vía férrea NUEVA entre dos lugares con lo que piden las normas: busca la mejor ruta en el terreno y calcula curvas con espiral, sobreelevación, rasante, cortes y terraplenes, puentes, túneles, derecho de vía y cruces; revisa todo contra la norma y entrega capas, perfil, tablas, DXF y memoria. Con line=capa usa el trazo que dibujó la persona.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "qué se traza",
+    "required": true,
+    "default": null,
+    "enum": [
+     "carretera",
+     "ferrocarril"
+    ]
+   },
+   {
+    "name": "start",
+    "type": "string",
+    "description": "origen: lugar, «lat, lon» o capa de un punto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "end",
+    "type": "string",
+    "description": "destino: lugar, «lat, lon» o capa de un punto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "via",
+    "type": "array",
+    "description": "lugares por donde debe pasar, en orden",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "line",
+    "type": "string",
+    "description": "capa de línea (trazo propio) o de puntos en orden, en vez de origen y destino",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "type",
+    "type": "string",
+    "description": "carretera: ET, ET4, A, A4, B, C o D; vía férrea: carga, mixta o pasajeros",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "speed",
+    "type": "number",
+    "description": "velocidad de proyecto en km/h",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "lanes",
+    "type": "integer",
+    "description": "carriles de la carretera: 2 o 4",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "tracks",
+    "type": "integer",
+    "description": "número de vías: 1 o 2",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "max_grade",
+    "type": "number",
+    "description": "pendiente máxima en %, si se pide una menor que la de norma",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "avoid",
+    "type": "string",
+    "description": "capa de polígonos que no debe tocar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE del proyecto; si no, baja Copernicus de 30 m",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "nombre del trazo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "terrain",
+    "type": "string",
+    "description": "tipo de terreno",
+    "required": false,
+    "default": null,
+    "enum": [
+     "plano",
+     "lomerio",
+     "montanoso"
+    ]
+   }
+  ]
+ },
+ {
   "name": "list_layouts",
   "description": "Lista los layouts (diseños de impresión) con tamaño de página y guías.",
   "risk": "read",
@@ -7981,6 +8177,14 @@
     "description": "leer también los informes en PDF de la carta para sacar sus rumbos y echados",
     "required": false,
     "default": true,
+    "enum": null
+   },
+   {
+    "name": "data_from",
+    "type": "string",
+    "description": "de dónde salen los datos estructurales: informe (por omisión: las tablas del PDF; los símbolos de la carta sólo si no hay), carta o ambos",
+    "required": false,
+    "default": "informe",
     "enum": null
    },
    {

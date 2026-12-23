@@ -750,3 +750,13 @@ def mode_icon(symbol, color, size=16, hover=None):
     """Icono de línea para el símbolo de un modo de Owen (modes.MODES[...]['icon'])."""
     return MODE_ICONS.get(symbol, sparkle_icon)(color, size, hover)
 
+
+
+def road_icon(color, size=20, hover=None):
+    """Camino en perspectiva con su raya central."""
+    def draw(p):
+        p.drawLine(QPointF(9, 4), QPointF(4.5, 20))
+        p.drawLine(QPointF(15, 4), QPointF(19.5, 20))
+        for a, b in ((4.5, 7), (10.5, 13.5), (17, 20)):
+            p.drawLine(QPointF(12, a), QPointF(12, b))
+    return _icon(draw, color, size, hover)

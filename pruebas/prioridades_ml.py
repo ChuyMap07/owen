@@ -51,6 +51,13 @@ CASES = [
     ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
     ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
     ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- trazos nuevos de carreteras y vías férreas (dibujar las que ya existen es OSM o INEGI) ---
+    ("es", "traza una carretera tipo C de Ciudad Victoria a Jaumave", "base", "trazo", "design_route"),
+    ("es", "traza una vía férrea de carga de Reynosa a Matamoros", "base", "trazo", "design_route"),
+    ("es", "¿qué pide la norma para una vía férrea a 100 km/h?", "base", "trazo", "route_standards"),
+    ("en", "design a railway from Reynosa to Matamoros", "base", "trazo", "design_route"),
+    ("pt", "trace uma estrada de Reynosa a Matamoros", "base", "trazo", "design_route"),
+    ("fr", "trace une route de Reynosa à Matamoros", "base", "trazo", "design_route"),
     # --- mapas del proyecto (pestañas): sólo con «pestaña», un mapa del contexto o «mapa nuevo» sin tema ---
     ("es", "crea un mapa nuevo llamado Geología", "base", "mapas", "manage_map"),
     ("es", "abre el mapa Geología", "mapas", "mapas", "show_maps"),

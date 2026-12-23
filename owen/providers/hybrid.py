@@ -161,6 +161,9 @@ class HybridProvider(ModelProvider):
                         prev = re.sub(r"\s+(?:en|de)\s+%s\W*$" % re.escape(state.group(1)), "", prev, flags=re.I)
                         town += ", " + state.group(1)
                     completed = "%s en %s" % (prev.rstrip(" .!?"), town)
+                way = understand.answered_route(asked, messages[-1]["content"]) if asked else None
+                if way and not completed and not name:           # «¿De dónde a dónde?» → «de Victoria a Jaumave»
+                    completed = "%s %s" % (prev.rstrip(" .!?"), way)
                 if area and not completed:                                        # «¿De qué zona?» → «Reynosa», «esta vista»
                     completed = "%s de %s" % (prev.rstrip(" .!?"), area)
                 if name or completed:

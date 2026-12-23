@@ -285,6 +285,16 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "design_route": (
+        "Un trazo se arma en tres pasos. En planta, tangentes unidas con curvas y espirales: la espiral deja que el volante gire poco a poco y que la "
+        "sobreelevación crezca sin brincos. En perfil, una rasante con pendientes que el vehículo sí puede subir y curvas verticales para ver a "
+        "tiempo. Y en sección, lo que hay que cortar y rellenar. El radio y la pendiente permitidos salen de la velocidad de proyecto: a más "
+        "velocidad, curvas más abiertas y más obra en la sierra.",
+        ["Carga un MDE y mira Ráster › Análisis › Pendiente: ahí se ve por dónde es caro pasar.",
+         "Crea una capa de líneas y dibuja las tangentes con Añadir línea, de vértice a vértice (cada vértice será una curva).",
+         "Pide «¿qué pide la norma para una carretera tipo C a 60 km/h?» para saber el radio mínimo y la pendiente máxima.",
+         "Abre Ver › Perfil de elevación y revisa el terreno a lo largo de tu línea.",
+         "Pide «traza una carretera tipo C con la línea de la capa …»: Owen le pone curvas, espirales y rasante a tu propia línea y revisa todo."]),
     "site_study": (
         "Comparé los lugares con tres criterios medidos en metros y personas: cuánta gente vive cerca, qué tan lejos está el servicio "
         "que ya existe y qué tan cerca pasa una vía. Cada uno se lleva a la misma escala (0 a 1) antes de sumarlo con su peso; si no, "

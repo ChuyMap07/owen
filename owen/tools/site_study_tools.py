@@ -173,7 +173,7 @@ def _utm_span(box, crs, project):
 
 
 # ------------------------------------------------------------------ OpenStreetMap con punto de recuperación
-def _osm(cache, name, query, parse, log, get=None, sleep=None):
+def _osm(cache, name, query, parse, log, get=None, sleep=None, tries=S.TRIES):
     """Resultado de una consulta: del archivo guardado si es reciente; si no, hasta cuatro intentos entre dos servidores. None si no se pudo."""
     from . import background, geocode_tools
     from .source_tools import _in_thread
@@ -190,7 +190,7 @@ def _osm(cache, name, query, parse, log, get=None, sleep=None):
         if old and (datetime.now() - old[1]).days < S.CACHE_DAYS:
             log.append("%s: OpenStreetMap, consulta guardada del %s." % (name, old[1].strftime("%Y-%m-%d")))
             return old[0]
-    for i in range(S.TRIES):
+    for i in range(tries):
         if background.cancel_requested():
             raise ToolError("Detuve el estudio. Lo que ya se bajó se queda guardado.")
         try:
@@ -202,8 +202,8 @@ def _osm(cache, name, query, parse, log, get=None, sleep=None):
             log.append("%s: OpenStreetMap, %d elementos, consultado el %s." % (name, len(found), datetime.now().strftime("%Y-%m-%d %H:%M")))
             return found
         except (OSError, ValueError, KeyError) as exc:
-            log.append("%s: intento %d de %d sin respuesta (%s)." % (name, i + 1, S.TRIES, str(exc)[:120]))
-            if i + 1 < S.TRIES:
+            log.append("%s: intento %d de %d sin respuesta (%s)." % (name, i + 1, tries, str(exc)[:120]))
+            if i + 1 < tries:
                 _in_thread(lambda i=i: sleep(S.WAIT[i]))
     if old:
         log.append("%s: usé la consulta guardada del %s." % (name, old[1].strftime("%Y-%m-%d")))
@@ -619,6 +619,8 @@ def register(qtools):
         qtools._push_undo("estudio de sitios", lambda ids=tuple(ids): project.removeMapLayers([i for i in ids if project.mapLayer(i)]))
         message = _summary(key, title, best, cases, ranges, radius_m, wanted, used, places, lines, who, notes, remembered, own_pop, folder)
         _readme(folder, message, log, wanted, used, radius_m, len(points), own_services, own_roads)
+        from ..core import route_norms
+        route_norms.LAST.clear()        # «ahora evita la capa X» habla de lo último que se hizo
         S.LAST.clear()
         S.LAST.update(asked, weights=wanted)
         return {"message": message, "layers": [n for _k, n in made], "layer_id": ids[-1], "folder": str(folder), "count": len(best)}

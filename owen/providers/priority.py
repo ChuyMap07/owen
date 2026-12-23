@@ -32,6 +32,7 @@ LEVELS = {
         ("informes", "report_rules:report_intent", "informe técnico en Word y PDF, revisar sus cifras, bitácora y origen de una capa"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
         ("sitios", "site_rules:site_intent", "dónde conviene poner un servicio (busca los datos) y comparar sitios propios"),
+        ("trazo", "route_rules:route_intent", "trazar una carretera o vía férrea nueva y qué pide la norma"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
                                               "exportar el atlas, con cualquier capa"),
@@ -128,6 +129,7 @@ TRANSLATORS = [
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
     ("informes", "report_rules:to_spanish_phrase"),
     ("sitios", "site_rules:to_spanish_phrase"),
+    ("trazo", "route_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
@@ -158,6 +160,8 @@ TRANSLATORS = [
 
 # Choques conocidos y aceptados: (gana, pierde) → por qué. Sólo entre reglas del mismo nivel o anidadas.
 OVERLAPS = {
+    ("trazo", "especiales"): "«traza una carretera de A a B»: es una obra nueva; «trazar» también es vectorizar una imagen",
+    ("trazo", "inegi_cargar"): "«traza una vía férrea de Reynosa a Matamoros»: no pide abrir las vías que ya trae una carta",
     ("sitios", "censo"): "«mejores zonas para una primaria en Zapopan, Jalisco con la población del censo»: el estudio completo, que "
                          "baja el Censo él mismo",
     ("animacion", "curso"): "«haz un timelapse con las capas NDVI»: las capas ya existen; el curso preguntaría de qué imagen "
