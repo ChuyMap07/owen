@@ -122,6 +122,7 @@ Copernicus de 30 m|30 m Copernicus|Copernicus de 30 m|Copernicus 30 m
 Owen está ocupado con otra tarea. Espera a que termine y vuelve a intentarlo.|Owen is busy with another task. Wait for it to finish and try again.|O Owen está ocupado com outra tarefa. Espere terminar e tente de novo.|Owen est occupé par une autre tâche. Attendez qu'elle se termine et réessayez.
 Lo detuviste.|You stopped it.|Você parou.|Vous l'avez arrêté.
 «%s» no está en la zona de esta escena.|“%s” is not in the area of this scene.|«%s» não está na área desta cena.|« %s » n'est pas dans la zone de cette scène.
+Mostrar u ocultar los mapas, layouts y escenas del proyecto|Show or hide the project's maps, layouts and scenes|Mostrar ou ocultar os mapas, layouts e cenas do projeto|Afficher ou masquer les cartes, mises en page et scènes du projet
 Preparo el terreno…|Preparing the terrain…|Preparando o terreno…|Je prépare le terrain…""".split("\n")]
 
 if __name__ == "__main__":

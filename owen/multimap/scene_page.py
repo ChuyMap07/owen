@@ -198,8 +198,7 @@ class ScenePage(QWidget):
         r.big(g, "contenido", "contenido", tr("Contenido"), "", lambda on: self.contents.setVisible(on), checkable=True)
         r.big(g, "simbologia", "simbologia", tr("Simbología"), tr("Altura, forma y color de cada capa"), self.show_panel, checkable=True)
         self.b_layers = r.named["simbologia"]
-        r.small(g, ("catalogo", "catalogo", tr("Catálogo"), "", lambda *_: b.manager().toggle_catalog()),
-                ("navegador", "navegador", tr("Navegador"), "", self._navigator, {"checkable": True}),
+        r.small(g, ("navegador", "navegador", tr("Navegador"), "", self._navigator, {"checkable": True}),
                 ("ventana", "ventana", tr("En su ventana"), "", lambda *_: b.manager().scene_to_window(self.scene_id, 0)))
         r.named["contenido"].setChecked(True)
         r.named["navegador"].setChecked(True)

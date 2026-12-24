@@ -9,10 +9,21 @@ Debajo del mapa hay una pestaña por cada mapa y cada layout del proyecto. Cada 
 
 ## Con el ratón
 
-1. El botón **+** crea un mapa.
+1. El botón **+** pregunta si quieres un mapa, una escena 3D o un layout.
 2. Un clic cambia de mapa y doble clic le cambia el nombre.
 3. Con clic derecho puedes duplicarlo, abrirlo al lado o en otra pantalla.
 4. Para pasar capas de un mapa a otro, haz clic derecho en la capa y busca **Owen** en el menú.
+
+## El Catálogo
+
+El **Catálogo** es la lista de todos los mapas, layouts y escenas del proyecto. Se abre con su pestaña, en la orilla derecha, debajo de la de **Owen**. Las dos comparten el mismo lugar: al abrir una se cierra la otra, y un segundo clic en la misma la esconde.
+
+- Doble clic en un elemento lo abre.
+- Con clic derecho puedes crear, duplicar o cambiar el nombre.
+
+## La tabla de atributos
+
+Se abre como siempre en QGIS: con **F6** o con clic derecho en la capa, **Abrir tabla de atributos**. Aparece abajo del mapa. Si la prefieres en una pestaña o en una ventana aparte, cámbialo en **Complementos › Owen › Al abrir una tabla**.
 
 ## Un solo Owen para todas las pestañas
 

@@ -32,10 +32,34 @@ def run():
         ck("plantillas visibles (completas o menú)", p._tpl_full.isVisible() != p.layout_templates.isVisible()
            and (p._tpl_full.isVisible() or p._layout_filler.width() < p._tpl_full.sizeHint().width() + 8),
            (p._tpl_full.isVisible(), p.layout_templates.isVisible(), p._layout_filler.width()))
-        ck("boton Catálogo en Layout", p.layout_catalog.isVisible())
-        hidden = not p.catalog.isVisible()      # empieza oculto: no llena la ventana
-        p.toggle_catalog(); pump()
-        ck("boton Catálogo oculta y muestra", hidden and p.catalog.isVisible() and p.layout_catalog.isChecked())
+        # Owen y el Catálogo comparten la barra lateral y se alternan, también con un layout a la vista
+        plugin = qgis.utils.plugins["owen"]
+        owen, cat = plugin.main.tab.button, plugin.catalog_tab
+        seen = lambda: (plugin.main.visible(), p.catalog.isVisible(), owen.isChecked(), cat.isChecked())
+        ck("los dos empiezan cerrados", seen() == (False, False, False, False) and cat.isVisible(), seen())
+        cat.click(); pump()
+        ck("«Catálogo» lo abre", seen() == (False, True, False, True), seen())
+        if shot: win.grab().save(shot + "_catalogo.png")
+        owen.click(); pump(20)
+        ck("«Owen» toma su lugar", seen() == (True, False, True, False), seen())
+        place = plugin.main.dock.geometry()
+        if shot: win.grab().save(shot + "_owen.png")
+        cat.click(); pump(20)
+        ck("y el Catálogo vuelve al mismo hueco", seen() == (False, True, False, True) and p.catalog.width() == place.width() and p.catalog.x() == place.x(),
+           (seen(), p.catalog.geometry(), place))
+        plugin.toggle(True); pump()
+        ck("abrir Owen por el menú o con el atajo también alterna", seen() == (True, False, True, False), seen())
+        p.act_catalog.trigger(); pump()
+        ck("y el Catálogo por el menú", seen() == (False, True, False, True), seen())
+        cat.click(); pump()
+        ck("otro clic lo cierra", seen() == (False, False, False, False), seen())
+        ck("sin iconos de tabla ni de catálogo en la barra de pestañas", not hasattr(p, "btn_table") and not hasattr(p, "btn_catalog"))
+        from owen.core import maps
+        maps.stop(); plugin._place_catalog_tab(); pump()
+        ck("sin mapas en pestañas no hay «Catálogo»", plugin.catalog_tab is None and owen.isVisible())
+        maps.start(iface); plugin._place_catalog_tab(); pump(20); p = maps.manager()
+        ck("al encenderlos vuelve", plugin.catalog_tab.isVisible())
+        p._on_tab_changed(next(i for i in range(p.tabbar.count()) if p._tab_key(i).startswith("layout:"))); pump(30)
         # volver a mapas, cambiar ancho del panel de capas y volver al Layout: se realinea
         p._on_tab_changed(next(i for i in range(p.tabbar.count()) if p._tab_key(i).startswith("map:"))); pump(20)
         dock = next(d for d in win.findChildren(__import__("qgis.PyQt.QtWidgets", fromlist=["QDockWidget"]).QDockWidget) if d.objectName() == "Layers")

@@ -9,8 +9,8 @@ herramientas: view_3d, export_3d, relief_3d, style_3d
 
 La escena es una pestaña más, como tus mapas y tus layouts. Hay tres formas de abrirla:
 
-1. Pulsa **Escena**, en la barra de pestañas, junto al botón del Catálogo.
-2. Pulsa **+** y elige **Nueva escena 3D**. También está en el Catálogo, con clic derecho.
+1. Pulsa **Escena**, en el extremo derecho de la barra de pestañas.
+2. Pulsa **+** y elige **Nueva escena 3D**. También está en el **Catálogo**, con clic derecho.
 3. Pídela en el chat.
 
 - `Muéstrame este mapa en 3D`

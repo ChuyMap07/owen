@@ -31,7 +31,6 @@ BODIES = {
     "enlazar": '<path d="M10 14l4-4" stroke="{a}"/><path d="M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2"/>',
     "contenido": '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 4v16"/><path d="M5 8h2M5 11.5h2M5 15h2" stroke="{a}"/>',
     "simbologia": '<path d="M4 20c0-3 2-4.5 4.5-4.5L18 6l-3-3-9.5 9.5"/><path d="M8.5 15.5 5.5 12.5M14 20h7M17 16h4" stroke="{a}"/>',
-    "catalogo": '<path d="M3 19V5h6l2 2.5h10V19z"/><path d="M7 11h10M7 14.5h10" stroke="{a}"/>',
     "navegador": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><path d="M12 1.5l2.5 5h-5z" fill="{a}" stroke="{a}"/>',
     "ventana": '<rect x="3" y="7" width="13" height="13" rx="1"/><path d="M13 11l8-8M15 3h6v6" stroke="{a}"/>',
     "animacion": '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14"/><path d="M10.5 9.5l4 2.5-4 2.5z" stroke="{a}" fill="{a}"/>',
