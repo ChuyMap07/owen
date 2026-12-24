@@ -2,7 +2,7 @@
 
 from qgis.PyQt.QtCore import QRect, QSize, Qt
 from qgis.PyQt.QtGui import QColor, QFont, QIcon, QPainter
-from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar, QToolButton
+from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar, QToolButton, QWidget
 from ..core.i18n import tr
 
 
@@ -84,10 +84,19 @@ class SideTabBar(QToolBar):
         self.setStyleSheet("QToolBar { border: none; spacing: 4px; padding: 2px; }")
         import os
         icon = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "owen.svg")
+        self._gap = QWidget()
+        self._gap_place = self.addWidget(self._gap)
+        self._gap_place.setVisible(False)
         self.button = VerticalTabButton("Owen", self, QIcon(icon), tip=tr("Mostrar u ocultar Owen"))
         self.button.toggled.connect(on_toggle)
         self.addWidget(self.button)
         main_window.addToolBar(_enum(Qt, "ToolBarArea", "RightToolBarArea"), self)
+
+    def drop(self, height):
+        """Hueco arriba: en un layout esta barra empieza más arriba y sin él las pestañas subirían."""
+        height -= self.layout().spacing()            # la separación que la barra pone después del hueco
+        self._gap.setFixedHeight(max(0, height))
+        self._gap_place.setVisible(height > 0)
 
     def add_tab(self, text, icon, icon_on, tip, on_toggle):
         """Otra pestaña debajo de la de Owen. Para quitarla: `removeAction(boton.place)`."""

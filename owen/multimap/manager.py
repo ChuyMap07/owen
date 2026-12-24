@@ -233,6 +233,7 @@ class MultiMapPlugin:
         self.scene_pages = {}              # id de la escena -> ScenePage (sólo las que tienen pestaña)
         self._layout_strip_window = None   # diseñador que tiene ahora la barra de pestañas
         self.scene_bar = None              # la cinta de la escena que se ve
+        self._side_y = 0                   # donde empieza la barra lateral en la vista de mapas
         self._map_strip_pos = None         # donde estan las pestañas en la vista de mapas
         self._map_page = None              # splitter: lienzo principal | vistas acopladas
         self._side_column = None
@@ -1770,6 +1771,7 @@ class MultiMapPlugin:
                 window.setParent(self.view_stack)
                 self.view_stack.addWidget(window)
             self._attach_layout_strip(window)
+            self._restore_main_chrome()       # al venir de una escena seguía la barra de menús y bajaba todo el Layout
             self._hide_main_chrome()
             self.view_stack.setCurrentWidget(window)
             window.show()
@@ -1805,6 +1807,8 @@ class MultiMapPlugin:
             if widget not in unique:
                 unique.append(widget)
         self._main_chrome_visibility = [(widget, widget.isVisible()) for widget in unique]
+        if not menu:
+            self._hold_side_tabs(True)
         for widget, _visible in self._main_chrome_visibility:
             widget.hide()
 
@@ -1817,6 +1821,16 @@ class MultiMapPlugin:
             except RuntimeError:
                 pass
         self._main_chrome_visibility = None
+        self._hold_side_tabs(False)
+
+    def _hold_side_tabs(self, hold):
+        """Con un Layout a la vista la barra lateral empieza hasta arriba: sus pestañas (Owen, Catálogo) se quedan donde estaban."""
+        bar = self.iface.mainWindow().findChild(QToolBar, "OwenSideTab")
+        if bar is None or not hasattr(bar, "drop"):
+            return
+        if hold and bar.y() > 0:
+            self._side_y = bar.y()
+        bar.drop(self._side_y if hold else 0)
 
     def _replace_native_new_layout_action(self):
         """Conserva el botón/menu normal de QGIS, pero crea Layout con nombre automático."""
