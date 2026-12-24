@@ -649,10 +649,12 @@ class Book:
 
     # -------------------------------------------------------- lo que pide la cinta
     def action(self, sid, name):
-        """Una acción de la vista 3D de QGIS por su nombre interno."""
+        """Una acción de la vista 3D de QGIS por su nombre interno o, si no lo trae (QGIS 4.0), por su texto."""
         from qgis.PyQt.QtCore import QObject
         scene = self.scenes.get(sid)
-        return scene.widget.findChild(QObject, name) if scene is not None and _alive(scene.widget) else None
+        if scene is None or not _alive(scene.widget):
+            return None
+        return scene.widget.findChild(QObject, name) or _action_by_text(scene.widget, name)
 
     def state(self, sid):
         """Lo que enseña el Contenido: nombre, capas de su mapa de arriba a abajo con su casilla, terreno y paredes."""
@@ -932,6 +934,30 @@ def _ground_name(d):
     """«Copernicus de 30 m» o el nombre del MDE con que se armó."""
     stem = os.path.splitext(os.path.basename(d["dem"]))[0].replace("_sin_huecos", "")
     return tr("Copernicus de 30 m") if stem == "terreno_copernicus" else stem[8:].replace("_", " ") if stem.startswith("terreno_") else stem
+
+
+# El texto original en inglés de cada acción; QGIS lo traduce a su propio idioma.
+ACTION_TEXT = {"m3DActionCameraControl": "Camera Control", "m3DActionIdentify": "Identify", "m3DActionMeasurementLine": "Measurement Line",
+               "m3DActionToggleOnScreenNavigation": "Toggle On-Screen Navigation", "m3DActionAnimations": "Animations",
+               "m3DActionSaveAsImage": "Save as Image…", "m3DActionEnableShadows": "Show Shadows",
+               "m3DActionEnableAmbientOcclusion": "Show Ambient Occlusion", "m3DActionEnableEyeDome": "Show Eye Dome Lighting",
+               "m3DActionSync2DNavTo3D": "2D Map View Follows 3D Camera", "m3DActionSync3DNavTo2D": "3D Camera Follows 2D Map View",
+               "m3DActionShowFrustumPolygon": "Show Visible Camera Area in 2D Map View",
+               "m3DActionSetClippingPlanes": "Cross Section Tool", "m3DActionDisableCrossSection": "Disable Cross Section"}
+
+
+def _action_by_text(widget, name):
+    from qgis.PyQt.QtCore import QCoreApplication
+    try:
+        from qgis.PyQt.QtGui import QAction
+    except ImportError:                      # Qt 5
+        from qgis.PyQt.QtWidgets import QAction
+    source = ACTION_TEXT.get(name)
+    if not source:
+        return None
+    plain = lambda text: text.replace("&", "").rstrip(".… ").casefold()
+    wanted = {plain(source), plain(QCoreApplication.translate("Qgs3DMapCanvasWidget", source))}
+    return next((a for a in widget.findChildren(QAction) if plain(a.text()) in wanted), None)
 
 
 def _docks(iface):

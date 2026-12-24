@@ -171,6 +171,17 @@ def run():
             page.ribbon.named[key].click(); pump(.4)
             ck("la cinta maneja la vista: " + key, book.action(nsid, name).isChecked() and page.ribbon.named[key].isChecked())
         shot("sombras")
+        # QGIS 4.0 no pone nombre a esas acciones: se encuentran por su texto
+        from qgis.PyQt.QtWidgets import QToolBar
+        named = {n: book.action(nsid, n) for n in scene_view.ACTION_TEXT}
+        ck("todas las acciones existen por nombre", all(named.values()), [n for n, a in named.items() if a is None])
+        for n, a in named.items():
+            a.setObjectName("")
+        ck("sin nombre se encuentran por su texto", all(book.action(nsid, n) is a for n, a in named.items()),
+           [n for n, a in named.items() if book.action(nsid, n) is not a])
+        for n, a in named.items():
+            a.setObjectName(n)
+        ck("no se ve ninguna barra de QGIS en la escena", not any(b.isVisible() for b in page.content.findChildren(QToolBar)))
         page.new_zone(); pump(.5); shot("zona")
         ck("cambiar de zona se puede cancelar", page.setup.b_back.isVisible())
         page.setup.b_back.click(); pump(.5)

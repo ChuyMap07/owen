@@ -7,7 +7,7 @@ en medio la vista con la barra de pestañas (viaja aquí mientras la escena est�
 from qgis.PyQt.QtCore import QPoint, QTimer, Qt
 from qgis.PyQt.QtGui import QCursor
 from qgis.PyQt.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QProgressBar, QPushButton, QSplitter,
-                                 QToolButton, QVBoxLayout, QWidget)
+                                 QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from ..core import symbol3d
 from ..core.i18n import tr
@@ -562,9 +562,8 @@ class ScenePage(QWidget):
         self.wait.hide()
         self.view.insertWidget(0, widget, 1)
         widget.show()
-        for name in ("m3DMapToolBar", "m3DEditingToolBar", "Q3DNavigationWidget"):
-            for part in widget.findChildren(QWidget, name):
-                part.hide()
+        for part in widget.findChildren(QToolBar) + widget.findChildren(QWidget, "Q3DNavigationWidget"):
+            part.hide()                      # por su tipo: en QGIS 4.0 sus barras no tienen nombre
         side = self.book.action(self.scene_id, "m3DActionToggleOnScreenNavigation")
         if side is not None and side.isChecked():
             side.trigger()                   # su brújula ocupa una columna completa; aquí va el navegador
