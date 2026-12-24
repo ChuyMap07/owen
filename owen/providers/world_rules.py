@@ -11,6 +11,7 @@ from ..core import services, timeline
 from ..core import world_catalog as catalog
 from ..core import world_data as data
 from ..core.text import normalize
+from .art_rules import drawn_map
 from .course_layers import _ask, _layers, _plan
 
 ASK_ZONE = "¿De qué zona? Escribe un lugar («Reynosa, Tamaulipas»), el nombre de una capa, «esta vista» o «26.08, -98.28, 5 km»."
@@ -400,6 +401,8 @@ _STACK = re.compile(r"\b(?:hasta (?:el )?(?:arriba|abajo|frente|fondo)|(?:arriba
 def world_intent(text, n, context=None):
     l = low(text).strip()
     if _STACK.search(l):
+        return None
+    if drawn_map(text, n):              # «los estados en papel doblado», «… en un globo»: no son zonas que bajar
         return None
     return _finder(text, l, context) or _compare(l) or _download(text, l, context)
 

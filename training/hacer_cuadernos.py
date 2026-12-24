@@ -21,7 +21,7 @@ WHAT = {
     "v15": "informes que se pueden rastrear y bitácora",
     "v16": "cambios entre fechas con imágenes de satélite",
     "v17": "guardar y repetir procedimientos",
-    "v18": "reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM; trazar carreteras y vías férreas; geomorfología de cuencas en Excel",
+    "v18": "reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM; trazar carreteras y vías férreas; geomorfología de cuencas en Excel; escenas 3D; mapas dibujados como los de John Nelson",
 }
 # Lo que no hace falta para preparar ejemplos ni entrenar, y pesa.
 SKIP = re.compile(r"__pycache__|\.pyc$|^owen/resources/(?:indices/paises|fonts|sources|qfield|certs)/|^owen/resources/.*\.(?:gpkg|png|svg|ttf|otf)$"

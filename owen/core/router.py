@@ -411,6 +411,14 @@ _LOOK = re.compile(
     r"\b(?:pastel\w*|wada|sanzo|lamina|bivariad\w*|bivariate|layouts?|mise en page|leyenda|simbologia|legend\w*|encabezado|titular|titulos?|subtitulos?|"
     r"title|titre|rosa de los vientos|barra de escala|escala grafica|scale ?bar|ranking|tonos? (?:suaves?|claros?)|colores (?:suaves|tenues|claros)|"
     r"(?:colores )?suavecit[oa]s?|elabor[oa]\w*|protagonista|mi nombre|en un mapa|representa\w* .*\ben el pais|mont\w+ en una hoja)\b")
+# mapas dibujados: el estilo se dice sin nombrar el mapa («los estados en acuarela», «algo como lo de John Nelson»)
+_DRAWN = re.compile(
+    r"\bnelson\b|\bacuarelas?\b|\bwater ?colou?r\w*|\baquarel\w+|\btolkien\b|\btierra media\b|\bmiddle earth\b|\bterra media\b|\bterre du milieu\b|"
+    r"\banillos\b|\bplumilla\b|\ba (?:pura )?tinta\b|\bachurad\w*|\bhachur\w*|\btanaka\b|\blego\b|\bladrillitos\b|\bjoy division\b|\bcinematograf\w*|"
+    r"\b(?:a|de) lapiz\b|\bboceto\b|\bafiches?\b|\bcartel\b|\b(?:papel|hoja) (?:viejo|doblad|arrugad|gastad|desgastad|con dobleces)\w*|"
+    r"\b(?:lo demas|el resto|todo|todo lo demas) (?:en |y )?(?:gris|blanco y negro|borros\w*)\b|\bdesenfoc\w*|\bdesenfoque\b|\bflot(?:e|ando)\b|"
+    r"\bhundid[oa]\b|\brelieve (?:muy |bien )?(?:dramatic|cinematograf|oblicu)\w*|\b(?:polo|pole) (?:sur|norte|sud|nord)\b|\b(?:south|north) pole\b|\bplanisferio\b|"
+    r"\b(?:en|como) un globo\b|\bdesde el espacio\b|\b(?:orillas|bordes) oscur\w*|\bbarras por ano\b|\bmapa de cuento\b")
 # con un layout abierto en el proyecto, estas palabras hablan de él aunque no lo digan («y ahora en oscuro»)
 _ABOUT_LAYOUT = re.compile(
     r"\b(?:resalt\w*|destac\w*|destaque|ilumin\w*|enfoc\w*|enfoque|apag\w*|opac\w*|atencion|zona|fondo|hoja|pagina|papel|marco|recuadro|cuadricula|"
@@ -423,7 +431,7 @@ _ABOUT_LAYOUT = re.compile(
 def wants_map(request, context=None):
     """¿Pide un mapa terminado, o cambiar el aspecto de uno? (aunque no diga «layout» ni nombre el estilo)."""
     n = normalize(request)
-    if _LOOK.search(n) or (_MAKE_MAP.search(n) and not _OTHER_MAP.search(n)):
+    if _LOOK.search(n) or (_MAKE_MAP.search(n) and not _OTHER_MAP.search(n)) or _DRAWN.search(n):
         return True
     best = max(category_scores(request).values(), default=0)
     layouts = re.findall(r"^\s*- layout '([^'\n]+)'", context or "", re.M)

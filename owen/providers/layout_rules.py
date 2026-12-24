@@ -7,6 +7,7 @@ la escala («1:50 000») y el autor («elaborado por X»). `to_spanish_phrase` d
 
 import re
 from ..core.text import normalize
+from . import art_rules
 
 _THING = (r"(?:layouts?|mapas?|maps?|plantillas?|templates?|laminas?|composicion(?:es)?|cartes?|mise en page|"
           r"maquettes?|modelos?|diseno de impresion|print layout)")
@@ -192,12 +193,18 @@ _NOT_DESIGN = re.compile(
     r"como (?:hago|puedo|se)|how (?:do|can|to)|por que|why)\b")
 
 
+# «mapa de Jalisco en acuarela», «el terreno como lo haría John Nelson»: con el dibujo dicho no hace falta el verbo
+_MAP_FIRST = re.compile(r"^\W*(?:(?:un|una|el|la|a|an|the|um|uma|une|le|ahora|now) )*%s\b" % _MAP)
+
+
 def _design_title(text, n):
     """«un mapa bonito de los ríos de Colima para redes» → «Ríos de Colima»."""
     m = re.search(r"\b(?:mapa|map|carte|l[aá]mina|layout)\b(?:\s+(?:muy\s+|m[aá]s\s+)?[\w-]+)??\s+(?:de|del|of|do|da|du|des)\s+"
                   r"(?P<t>.+?)(?=\s*(?:[,;.]|$)|\s+(?:con|para|en|estilo|modo|tama[nñ]o|a escala|escala|tipo|with|for|in|"
-                  r"style|at|pour|avec|com|em|vertical|horizontal)\b)", text, re.I)
-    if not m:
+                  r"style|at|pour|avec|com|em|vertical|horizontal|como|al estilo|desde|visto|vista|resaltando|donde|que|like|comme|"
+                  r"from|highlighting|where|hech[oa]|dibujad[oa]|sobre|on|dans|sur|depuis|no estilo|num|oblicu\w*)\b)", text, re.I)
+    if not m or art_rules.style_in(normalize(m.group("t"))) or re.match(
+            r"(?i)(?:todo el )?mundo\b|(?:puras |solo |only )*(?:palabras|letras|nombres|words|letters)$", m.group("t")):
         return None
     t = re.sub(r"^(?:las?|los|el|the|os?|as?|les?|mis?|my)\s+", "", m.group("t").strip(" «»\"“”'"), flags=re.I)
     if len(t) < 3 or re.search(r"^(?:esto|esta vista|lo que|aqu[ií]|capas?|vista|proyecto|this|view)\b", t, re.I):
@@ -214,7 +221,8 @@ def design_intent(text, n, context=None, palette=None):
     pretty = re.search(r"\b%s\b.{0,12}\b%s\b|\b%s\b.{0,60}\b%s\b" % (_PRETTY, _MAP, _MAP, _PRETTY), n)
     screen = re.search(r"\b%s\b" % _SCREEN, n)
     style = re.search(r"\b(?:%s)" % _STYLE, n)
-    if not (improve or palette or (make and (pretty or screen or style))):
+    art = art_rules.options(text, n, context)
+    if not (improve or palette or (make or _MAP_FIRST.search(n)) and art or make and (pretty or screen or style)):
         return None
     args = {"palette": palette} if palette else {}
     title = _title(text)
@@ -227,6 +235,9 @@ def design_intent(text, n, context=None, palette=None):
     if style:
         from ..core.map_style import parse_style
         args["style"] = parse_style(next(g for g in style.groups() if g))
+    args.update(art)
+    if art.get("focus") and normalize(args.get("title") or "") == normalize(art["focus"]):
+        args.pop("title")                   # «resaltando "Jalisco"» no es el título
     if screen:
         from ..core.map_style import parse_screen
         args["size"] = parse_screen(screen.group("w"))[0]
@@ -248,6 +259,8 @@ def design_intent(text, n, context=None, palette=None):
     if context and "layout" not in args:
         from ..core import gis_knowledge as gk
         rest = n.replace(normalize(title), " ") if title else n
+        if art.get("focus"):
+            rest = rest.replace(normalize(art["focus"]), " ")
         named = gk.mentioned_layers(rest, gk.context_layers(context))
         if len(named) == 1:
             args["layer"] = named[0]["name"]
@@ -270,8 +283,7 @@ def spanish_design(a, field=None):
         out += " de la capa %s" % a["layer"]
     if field:
         out += " por el campo %s" % field
-    if a.get("style"):
-        out += " estilo %s" % a["style"]
+    out += art_rules.to_text(a)
     if a.get("size"):
         out += {"cuadrado": " para redes sociales", "historia": " para historias",
                 "presentacion": " para presentacion"}.get(a["size"], " tamaño %s" % a["size"])

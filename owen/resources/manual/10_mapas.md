@@ -20,6 +20,49 @@ Los colores del layout no cambian los de tus capas en el proyecto.
 
 ![Un mismo mapa en varios estilos](img/estilos.jpg)
 
+## Mapas dibujados, como los de John Nelson
+
+- `Haz un mapa como los de John Nelson`
+- `Quiero un mapa tipo Tierra Media de esta zona`
+- `Haz un mapa en acuarela de los estados`
+
+«Como los de John Nelson» elige el dibujo que le queda a tus datos. También puedes pedir uno por su nombre:
+
+| Estilo | Qué hace |
+|---|---|
+| **dramático** | Relieve con sombras largas y fondo del mar |
+| **cartel** | Colores planos, como los carteles de parques nacionales |
+| **iluminado** | Curvas de nivel con luz y sombra (Tanaka) |
+| **marino** | El fondo del mar, con la tierra apagada |
+| **plumilla** | Achurado a tinta, como en el siglo XIX |
+| **fantasía** | Montañas dibujadas una por una, sobre papel viejo |
+| **crestas** | Perfiles apilados |
+| **acuarela**, **boceto** y **bloques** | Pintan lo que tengas en el mapa |
+| **tipográfico** | Calles, ríos y municipios hechos con sus nombres |
+
+Los siete primeros necesitan el terreno: Owen usa tu modelo de elevación si está a la vista y, si no, baja el de la zona. Eso pide Internet la primera vez.
+
+![Los estilos dibujados](img/dibujados.jpg)
+
+**Para que resalte un lugar**, di cómo lo quieres:
+
+- `Haz un mapa de los estados donde Jalisco flote`
+- `Haz un mapa de los estados resaltando Oaxaca y lo demás en gris`
+- `Haz un mapa de los estados resaltando Sonora con el resto borroso`
+
+También puede verse **hundido** o con una **banda por dentro** del límite.
+
+**Papel, planeta y tiempo:**
+
+- `Haz un mapa de los estados en papel doblado`
+- `Haz un mapa dramático con relieve oblicuo`
+- `Haz un mapa de los sismos desde el polo sur con barras por año`
+- `Haz un mapa brillante de los sismos en un globo con tamaño según magnitud`
+
+Con el layout abierto basta decir el cambio: `Ponle estilo acuarela al layout`, `Ponle textura de papel doblado al layout` o `Agrega barras por año al layout`.
+
+El dibujo es una imagen hecha a la medida de la hoja y se guarda en la carpeta **Mapas_artisticos** de tus descargas: si la borras, el mapa se queda sin dibujo. Si cambias la escala o mueves el mapa dentro del layout, pide el mapa otra vez. En un atlas o una animación Owen usa un estilo parecido sin dibujo.
+
 ## Un mapa con norma
 
 - `Haz un mapa con norma con mapa de ubicación`
