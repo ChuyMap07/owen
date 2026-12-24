@@ -10199,7 +10199,7 @@
  },
  {
   "name": "design_map",
-  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
+  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas); con dibujo de terreno, que Owen consigue solo: dramatico, cartel, iluminado (curvas de Tanaka), plumilla (achurado a tinta), fantasia (Tierra Media), crestas, marino (fondo del mar); con las capas que haya: acuarela, boceto, bloques, tipografico; «john nelson» elige el que va con los datos. focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
   "risk": "edit",
   "params": [
    {
@@ -10245,7 +10245,7 @@
    {
     "name": "style",
     "type": "string",
-    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico | dramatico | cartel | iluminado | marino | plumilla | fantasia | crestas | bloques | acuarela | boceto | tipografico",
     "required": false,
     "default": "claro",
     "enum": null
@@ -10310,6 +10310,54 @@
     "name": "focus",
     "type": "string",
     "description": "lugar que se resalta, p. ej. Jalisco",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "focus_effect",
+    "type": "string",
+    "description": "cómo se ve ese lugar: resaltar | elevado | hundido | banda | desenfoque | gris",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "texture",
+    "type": "string",
+    "description": "papel sobre la hoja: papel | doblado | arrugado | gastado | vineta o no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "view",
+    "type": "string",
+    "description": "vista del planeta: polo sur | polo norte | globo | mundo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "oblique",
+    "type": "boolean",
+    "description": "relieve en vista oblicua: las montañas se levantan",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "timeline",
+    "type": "string",
+    "description": "campo de fecha para poner barras por año al pie, o sí",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_by",
+    "type": "string",
+    "description": "campo numérico que da el tamaño de los puntos",
     "required": false,
     "default": null,
     "enum": null
@@ -10644,7 +10692,7 @@
  },
  {
   "name": "edit_layout_page",
-  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico), palette (colores de Sanzo Wada) o focus para resaltar un lugar y apagar lo demás.",
+  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico, dramatico, cartel, iluminado, marino, plumilla, fantasia, crestas, acuarela, boceto, bloques, tipografico), palette (colores de Sanzo Wada), focus para resaltar un lugar y apagar lo demás (focus_effect dice cómo), texture (papel), view (globo o polos), oblique, timeline o size_by.",
   "risk": "edit",
   "params": [
    {
@@ -10699,6 +10747,54 @@
     "name": "palette",
     "type": "string",
     "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»); 'no' para quitarlos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "focus_effect",
+    "type": "string",
+    "description": "cómo se ve el lugar resaltado: resaltar | elevado | hundido | banda | desenfoque | gris",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "texture",
+    "type": "string",
+    "description": "papel | doblado | arrugado | gastado | vineta | no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "view",
+    "type": "string",
+    "description": "polo sur | polo norte | globo | mundo | no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "oblique",
+    "type": "boolean",
+    "description": "relieve en vista oblicua",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "timeline",
+    "type": "string",
+    "description": "campo de fecha para las barras por año, sí o no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_by",
+    "type": "string",
+    "description": "campo numérico que da el tamaño de los puntos; 'no' para quitarlo",
     "required": false,
     "default": null,
     "enum": null

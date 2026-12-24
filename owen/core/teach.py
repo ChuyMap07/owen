@@ -280,7 +280,8 @@ TEACH = {
                      ["En el diseñador: Atlas › Exportar atlas como PDF (o como imágenes)."]),
     "design_map": (
         "Hice un mapa con diseño: el título manda, la simbología va ordenada a un lado, el contexto queda en tonos "
-        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron.",
+        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron. Si pediste un estilo dibujado "
+        "(relieve, acuarela, plumilla…), el dibujo es una imagen hecha a la medida de la hoja y queda guardada en Mapas_artisticos.",
         ["Proyecto › Nuevo diseño de impresión y Añadir elemento › Añadir mapa.",
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",

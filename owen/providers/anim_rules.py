@@ -64,6 +64,7 @@ def _options(text, n):
     """Lo que pide la frase sobre la animación, sin importar de qué capa se trate."""
     from . import layout_rules as L
     from ..core.map_style import parse_screen, parse_style
+    from .art_rules import style_in
     a = {}
     fmt = _format(n)
     if fmt:
@@ -78,6 +79,8 @@ def _options(text, n):
     m = re.search(r"\b(?:%s)" % L._STYLE, n)
     if m:
         a["style"] = parse_style(next(g for g in m.groups() if g))
+    elif style_in(n):
+        a["style"] = style_in(n)
     elif re.search(r"\b(?:pastel(?:es)?|pasteis)\b", n):
         a["style"] = "pastel"
     title = L._title(text)
