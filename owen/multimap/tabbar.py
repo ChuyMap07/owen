@@ -77,13 +77,14 @@ def add_button_stylesheet(c):
         " border-radius: 0px; padding: 0px; font-size: 11pt; }"
         "QToolButton:hover { background: %(hover)s; color: %(text)s; }"
         "QToolButton:pressed { background: %(press)s; }"
+        "QToolButton::menu-indicator { image: none; width: 0px; }"
     ) % c
 
 
 def icon_button_stylesheet(c):
     """Botones de icono de la barra: hover como "+", y fondo marcado cuando estan activos."""
     return (
-        "QToolButton { background: transparent; border: none; border-radius: 2px;"
+        "QToolButton { background: transparent; color: %(text)s; border: none; border-radius: 2px;"
         " padding: 1px 3px 1px 3px; }"
         "QToolButton:hover { background: %(hover)s; }"
         "QToolButton:pressed, QToolButton:checked { background: %(press)s; }"
@@ -117,6 +118,9 @@ _ICONS = {
              '<rect x="0.5" y="1.5" width="12" height="10"/>'
              '<path d="M0.5 4.5h12M0.5 7.5h12M4.5 4.5v7"/></g>'
              '<rect x="1" y="2" width="11" height="2" fill="{c}"/>' + _TRI,
+    # escena 3D: bloques sobre el suelo
+    "scene": '<g fill="none" stroke="{c}" stroke-width="1.2" stroke-linejoin="round">'
+             '<path d="M1 14.5h14M2.5 14.5V6l3-1.5v10M8 14.5V1.5l3.5 2v11M11.5 7.5h2.5v7"/></g>',
     # catalogo: arbol de elementos
     "catalog": '<g fill="none" stroke="{c}" stroke-width="1">'
                '<rect x="1.5" y="1.5" width="5" height="3"/>'

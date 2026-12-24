@@ -16,9 +16,12 @@ from ..core import symbol3d
 from ..core.i18n import tr
 
 SCOPE, ENTRY = "owen", "escenas_3d"
+MAX_BOOKMARKS = 40
 WALL_POINTS = 1200                           # puntos por lado de las paredes
 _EDGES = {}                                  # {(archivo, fecha): bordes y altitudes}
-SAVED = ("id", "name", "dem", "rect", "epsg", "exaggeration", "side", "walls", "map", "open", "camera", "buildings", "expression", "source_layer", "native", "request")
+SAVED = ("id", "name", "dem", "rect", "epsg", "exaggeration", "side", "walls", "map", "open", "camera", "buildings", "expression", "source_layer", "native", "request",
+         "bookmarks", "background")
+BACKGROUNDS = {"claro": "#dfe7ec", "cielo": "#a9cbe6", "blanco": "#ffffff", "oscuro": "#1c2126"}
 
 
 class Unavailable(RuntimeError):
@@ -156,10 +159,14 @@ class Book:
     def __init__(self, iface):
         from qgis.core import QgsProject
         self.iface, self.scenes, self.ask = iface, {}, None
+        self.run = None                      # ejecuta una herramienta de Owen: run(nombre, argumentos)
+        self.target = None                   # la escena que espera el terreno que se está preparando
         self.loading = False
         project = QgsProject.instance()
         self._links = [(iface.projectRead, self.load), (iface.newProjectCreated, self.load), (project.writeProject, self._remember_cameras),
                        (iface.mapCanvas().layersChanged, self._map_changed)]
+        root = project.layerTreeRoot()
+        self._links += [(getattr(root, name), self._tree_changed) for name in ("visibilityChanged", "addedChildren", "removedChildren", "nameChanged")]
         if hasattr(project, "aboutToBeCleared"):
             self._links.append((project.aboutToBeCleared, self._forget))
         for signal, slot in self._links:
@@ -184,10 +191,14 @@ class Book:
         self.scenes[sid].data["name"] = name
         self._save()
 
+    def _text(self):
+        """Lo que se guarda: una escena que todavía no tiene terreno no pasa al proyecto."""
+        return json.dumps([s.data for s in self.scenes.values() if s.data["dem"]], ensure_ascii=False)
+
     def _save(self):
         from qgis.core import QgsProject
         if not self.loading:
-            QgsProject.instance().writeEntry(SCOPE, ENTRY, json.dumps([s.data for s in self.scenes.values()], ensure_ascii=False))
+            QgsProject.instance().writeEntry(SCOPE, ENTRY, self._text())
             QgsProject.instance().setDirty(True)
 
     def load(self, *_):
@@ -259,23 +270,118 @@ class Book:
     # -------------------------------------------------------- abrir y cerrar
     def open(self, data, layers=()):
         """Crea o actualiza una escena y la muestra. La misma zona reutiliza su pestaña. Devuelve (id, ¿es nueva?)."""
-        sid = next((k for k, s in self.scenes.items() if s.data["dem"] == data["dem"] and s.data["rect"] == data["rect"]), None)
-        fresh = sid is None
-        if fresh:
+        sid = self.target if self.target in self.scenes else next(
+            (k for k, s in self.scenes.items() if s.data["dem"] == data["dem"] and s.data["rect"] == data["rect"]), None)
+        fresh = sid is None or not self.scenes[sid].data["dem"]
+        if sid is None:
             sid = uuid.uuid4().hex[:8]
             self.scenes[sid] = _Scene(dict.fromkeys(SAVED))
         scene = self.scenes[sid]
-        name = scene.data["name"] or self._free_name(data["name"])
+        name = scene.data["name"] or self._free_name(tr("Escena: %s") % data["name"])
+        if scene.data["dem"] not in (None, "", data["dem"]) or scene.data["rect"] not in (None, data["rect"]):
+            scene.data["bookmarks"] = None   # eran de otro lugar
+            scene.old.append(scene.terrain)
+            scene.terrain = None
         scene.data.update(data, id=sid, name=name, open=True, map=maps.active_id(), camera=None)
         scene.layers = list(layers)
-        there = scene.canvas is not None
+        there = _alive(scene.canvas)
         self.show(sid)
         if there:                            # si se acaba de crear, ya quedó lista
             self._dress(scene)
             self.look(sid)
+            page = self.page(sid)
+            if page is not None:
+                page.zone_done()
         self._state(sid)
         self._save()
         return sid, fresh
+
+    # -------------------------------------------------------- escena nueva
+    def manager(self):
+        return maps.manager()
+
+    def page(self, sid):
+        m = maps.manager()
+        return m.scene_pages.get(sid) if m is not None else None
+
+    def create(self):
+        """Una pestaña de escena vacía. Si el mapa ya enseña una zona, se arma con ella; si no, la pregunta ahí mismo."""
+        used, k = {s.data["name"] for s in self.scenes.values()}, 1
+        while tr("Escena %d") % k in used:
+            k += 1
+        sid = uuid.uuid4().hex[:8]
+        self.scenes[sid] = _Scene(dict(dict.fromkeys(SAVED), id=sid, name=tr("Escena %d") % k, dem="", open=True, walls=True, map=maps.active_id()))
+        if self._attach() is None:
+            del self.scenes[sid]
+            if callable(self.ask):
+                self.ask(tr("muéstrame este mapa en 3D"))
+            return None
+        self.show(sid)
+        if self._view_fits():
+            self.make(sid, "")
+        return sid
+
+    def _view_fits(self):
+        """¿Lo que se ve en el mapa cabe en una escena?"""
+        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject
+        canvas = self.iface.mapCanvas()
+        crs = canvas.mapSettings().destinationCrs()
+        if not canvas.layers() or not crs.isValid():
+            return False
+        try:
+            box = QgsCoordinateTransform(crs, QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance()).transformBoundingBox(canvas.extent())
+        except Exception:  # noqa: BLE001 - la vista se sale del mundo
+            return False
+        return box.isFinite() and 0 < box.width() < 5 and 0 < box.height() < 5
+
+    def grounds(self):
+        """Ráster del proyecto que pueden ser un modelo de elevación."""
+        from .qgis_tools import own_layers
+        return [x for x in own_layers() if hasattr(x, "bandCount") and x.providerType() == "gdal" and x.bandCount() == 1]
+
+    def make(self, sid, area, dem=""):
+        """Prepara el terreno y lo pone en esta escena. Los errores se dicen en su página."""
+        from . import background
+        page = self.page(sid)
+        if self.scenes.get(sid) is None or page is None:
+            return
+        if page.setup is None:
+            page.ask_zone(cancel=page.content is not None)
+        setup = page.setup
+        if self.target is not None or background._current is not None or not callable(self.run):
+            setup.say(tr("Owen está ocupado con otra tarea. Espera a que termine y vuelve a intentarlo."))
+            return
+        def listen(percent, text=""):
+            if page.setup is setup:
+                setup.busy(True, percent, text)
+        old, self.target = background._listener, sid
+        background.set_progress_listener(listen)
+        setup.busy(True, -1, tr("Preparo el terreno…"))
+        problem = ""
+        try:
+            args = {"area": area or "vista del mapa"}
+            if dem:
+                args["dem"] = dem
+            self.run("view_3d", args)
+        except background.Cancelled:
+            problem = tr("Lo detuviste.")
+        except Exception as exc:  # noqa: BLE001 - el mensaje de la herramienta ya es claro
+            problem = str(exc)
+        finally:
+            self.target = None
+            background.set_progress_listener(old)
+            background.reset_cancel()
+        page = self.page(sid)
+        if page is not None and page.setup is setup:
+            setup.busy(False)
+            if self.scenes[sid].data["dem"] and not problem:
+                page.zone_done()
+            else:
+                setup.say(problem or tr("Esta versión de QGIS no puede mostrar la escena aquí. La abrí en tu navegador."))
+
+    def halt(self):
+        from . import background
+        background.cancel_current()
 
     def _free_name(self, name):
         used, k, out = {s.data["name"] for s in self.scenes.values()}, 2, name
@@ -291,7 +397,7 @@ class Book:
     def _state(self, sid, page=None):
         m, d = maps.manager(), self.scenes[sid].data
         page = page or (m.scene_pages.get(sid) if m is not None else None)
-        if page is not None:
+        if page is not None and d["dem"]:
             x0, y0, x1, y1 = d["rect"]
             page.show_state(d["exaggeration"], bool(d["walls"]), "%.1f × %.1f km" % ((x1 - x0) / 1000, (y1 - y0) / 1000))
 
@@ -317,6 +423,11 @@ class Book:
         scene = self.scenes.get(sid)
         if scene is None:
             return
+        if not scene.data["dem"]:            # todavía no se sabe de dónde es
+            page = self.page(sid)
+            if page is not None and page.setup is None:
+                page.ask_zone()
+            return
         self._note(sid)
         if not _alive(scene.widget):
             self._build(sid)
@@ -325,7 +436,11 @@ class Book:
 
     def close(self, sid):
         """Cierra la pestaña; la escena sigue en el Catálogo."""
-        if sid in self.scenes:
+        if sid in self.scenes and not self.scenes[sid].data["dem"]:
+            if self.target == sid:           # se cierra a medio preparar
+                self.halt()
+            self.delete(sid)
+        elif sid in self.scenes:
             self._remember_cameras()
             self._shut(sid)
             self.scenes[sid].data["open"] = False
@@ -365,11 +480,13 @@ class Book:
         if not problem and not ready(self.iface):
             problem = tr("Esta versión de QGIS no puede mostrar la escena aquí. Pídeme «guárdala como página web».")
         if not problem:
-            before = _widgets()
+            before, docks = _widgets(), _docks(self.iface)
             # QGIS olvida una vista cerrada un momento después: repetir su nombre le quitaría la nueva
             scene.native = scene.data["native"] = "Owen 3D %s" % uuid.uuid4().hex[:8]
             with _framed(scene.data):
                 scene.canvas = self.iface.createNewMapCanvas3D(scene.native)
+            for dock in _docks(self.iface) - docks:      # su panel de identificar aparece vacío al crear la primera vista
+                dock.hide()
             scene.widget = next((w for w in _widgets() if not any(w is b for b in before)), None)
             if scene.canvas is None or scene.widget is None:
                 scene.canvas, scene.native = None, ""
@@ -437,7 +554,7 @@ class Book:
             settings.setExtent(QgsRectangle(*d["rect"]))
             settings.setTerrainSettings(terrain)
             settings.setTerrainShadingEnabled(True)
-            settings.setBackgroundColor(QColor("#dfe7ec"))
+            settings.setBackgroundColor(QColor(BACKGROUNDS.get(d["background"], BACKGROUNDS["claro"])))
         finally:
             scene.busy = False
         self._apply(scene)
@@ -482,11 +599,16 @@ class Book:
             if scene.canvas is not None:
                 QTimer.singleShot(0, lambda s=scene: self._apply(s))
 
+    def _tree_changed(self, *_):
+        m = maps.manager()
+        for page in (m.scene_pages.values() if m is not None else ()):
+            page.contents.later()
+
     # -------------------------------------------------------- cambios
     def change(self, sid, exaggeration=None, side=None, walls=None):
         """Lo que se mueve desde la barra de la escena."""
         scene = self.scenes.get(sid)
-        if scene is None:
+        if scene is None or not scene.data["dem"]:
             return
         d = scene.data
         if exaggeration is not None:
@@ -510,6 +632,8 @@ class Book:
 
     def export(self, sid, kind):
         """Los botones de guardar escriben la petición en el chat, para que se vea qué se hizo y dónde quedó."""
+        if not self.scenes[sid].data["dem"]:
+            return
         d = self.scenes[sid].data
         self._note(sid)
         words = {"pagina": tr("guarda la escena 3D como página web"), "glb": tr("guarda la escena 3D para Blender"),
@@ -522,6 +646,153 @@ class Book:
         d = self.scenes[sid].data
         S.LAST.clear()
         S.LAST.update(d["request"] or {}, exaggeration=d["exaggeration"], look_from=d["side"])
+
+    # -------------------------------------------------------- lo que pide la cinta
+    def action(self, sid, name):
+        """Una acción de la vista 3D de QGIS por su nombre interno."""
+        from qgis.PyQt.QtCore import QObject
+        scene = self.scenes.get(sid)
+        return scene.widget.findChild(QObject, name) if scene is not None and _alive(scene.widget) else None
+
+    def state(self, sid):
+        """Lo que enseña el Contenido: nombre, capas de su mapa de arriba a abajo con su casilla, terreno y paredes."""
+        from qgis.core import QgsProject
+        scene = self.scenes.get(sid)
+        if scene is None:
+            return None
+        d = scene.data
+        if d["map"] in (None, maps.active_id()):
+            found = [(n.layer(), n.itemVisibilityChecked()) for n in QgsProject.instance().layerTreeRoot().findLayers()
+                     if n.layer() is not None and not n.layer().customProperty("owen_ubicacion")]
+        else:
+            found = [(x, True) for x in scene.layers if _living(x)]
+        return {"name": d["name"] or "", "layers": found, "walls": bool(d["walls"]), "dem": _ground_name(d) if d["dem"] else ""}
+
+    def show_layer(self, sid, layer_id, on):
+        from qgis.core import QgsProject
+        node = QgsProject.instance().layerTreeRoot().findLayer(layer_id)
+        if node is not None:
+            node.setItemVisibilityCheckedParentRecursive(True) if on else node.setItemVisibilityChecked(False)
+
+    def zoom_layer(self, sid, layer_id):
+        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRectangle, QgsVector3D
+        scene = self.scenes[sid]
+        layer = next((x for x, _on in self.state(sid)["layers"] if x.id() == layer_id), None)
+        now = self._camera(scene) if _alive(scene.canvas) else None
+        if layer is None or now is None:
+            return
+        try:
+            box = QgsCoordinateTransform(layer.crs(), QgsCoordinateReferenceSystem("EPSG:%d" % scene.data["epsg"]), QgsProject.instance()).transformBoundingBox(layer.extent())
+        except Exception:  # noqa: BLE001 - la capa no se puede llevar al SRC de la escena
+            return
+        box = box.intersect(QgsRectangle(*scene.data["rect"]))
+        if box.isEmpty() and box.width() <= 0 and box.height() <= 0:
+            self.iface.messageBar().pushMessage(tr("Escena 3D"), tr("«%s» no está en la zona de esta escena.") % layer.name())
+            return
+        scene.canvas.cameraController().setLookingAtMapPoint(QgsVector3D(box.center().x(), box.center().y(), now[2]),
+                                                             max(200.0, 1.4 * math.hypot(box.width(), box.height())), now[4], now[5])
+
+    def _move(self, sid, **changes):
+        from qgis.core import QgsVector3D
+        scene = self.scenes.get(sid)
+        now = self._camera(scene) if scene is not None and _alive(scene.canvas) else None
+        if now is not None:
+            distance, pitch, yaw = (changes.get(k, v) for k, v in (("distance", now[3]), ("pitch", now[4]), ("yaw", now[5])))
+            scene.canvas.cameraController().setLookingAtMapPoint(QgsVector3D(*now[:3]), max(10.0, distance), min(89.0, max(0.0, pitch)), yaw % 360)
+
+    def zoom(self, sid, factor=1.0, distance=None):
+        now = self.camera(sid)
+        if now is not None:
+            self._move(sid, distance=distance or now[3] * factor)
+
+    def turn(self, sid, degrees):
+        """Gira la cámara; sin grados, pone el norte arriba."""
+        now = self.camera(sid)
+        if now is not None:
+            self._move(sid, yaw=0.0 if degrees is None else now[5] + degrees)
+
+    def tilt(self, sid, degrees):
+        now = self.camera(sid)
+        if now is not None:
+            self._move(sid, pitch=now[4] - degrees)
+
+    def camera(self, sid):
+        scene = self.scenes.get(sid)
+        return self._camera(scene) if scene is not None and _alive(scene.canvas) else None
+
+    def under(self, sid, pos):
+        """(longitud, latitud, altitud) de lo que hay bajo el ratón, o None."""
+        scene, page = self.scenes.get(sid), self.page(sid)
+        point = page.glass_point(pos) if page is not None else None
+        if point is None or scene is None or not _alive(scene.canvas) or not hasattr(scene.canvas, "castRay"):
+            return None
+        from qgis._3d import QgsRayCastContext
+        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject
+        hits = scene.canvas.castRay(point, QgsRayCastContext()).terrainHits()
+        if not hits:
+            return None
+        p = min(hits, key=lambda h: h.distance()).mapCoordinates()
+        try:
+            geo = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:%d" % scene.data["epsg"]), QgsCoordinateReferenceSystem("EPSG:4326"),
+                                         QgsProject.instance()).transform(QgsPointXY(p.x(), p.y()))
+        except Exception:  # noqa: BLE001 - fuera del SRC
+            return None
+        return geo.x(), geo.y(), p.z() / scene.data["exaggeration"]
+
+    def selected(self, sid):
+        scene = self.scenes.get(sid)
+        return sum(x.selectedFeatureCount() for x in self._map_layers(scene) if hasattr(x, "selectedFeatureCount")) if scene is not None else 0
+
+    def background(self, sid, key):
+        from qgis.PyQt.QtGui import QColor
+        scene = self.scenes[sid]
+        scene.data["background"] = key
+        if _alive(scene.canvas):
+            scene.canvas.mapSettings().setBackgroundColor(QColor(BACKGROUNDS[key]))
+        self._save()
+
+    def bookmarks(self, sid):
+        return self.scenes[sid].data["bookmarks"] or [] if sid in self.scenes else []
+
+    def add_bookmark(self, sid, name):
+        now = self.camera(sid)
+        if now is not None:
+            self.scenes[sid].data["bookmarks"] = (self.bookmarks(sid) + [[name, now]])[-MAX_BOOKMARKS:]
+            self._save()
+
+    def go_bookmark(self, sid, i):
+        self.scenes[sid].data["camera"] = list(self.bookmarks(sid)[i][1])
+        self.look(sid)
+
+    def drop_bookmark(self, sid, i):
+        del self.scenes[sid].data["bookmarks"][i]
+        self._save()
+
+    BASEMAPS = (("esri satelite", "Imagen de satélite"), ("openstreetmap", "OpenStreetMap"))
+
+    def basemap(self, key):
+        """Pone un mapa base debajo de las capas; sin clave, los apaga todos."""
+        from qgis.core import QgsProject
+        found = [n for n in QgsProject.instance().layerTreeRoot().findLayers() if n.layer() is not None and "type=xyz" in n.layer().source()]
+        for n in found:
+            n.setItemVisibilityChecked(False)
+        there = next((n for n in found if key and n.layer().customProperty("owen_mapa_base") == key), None)
+        if there is not None:
+            there.setItemVisibilityCheckedParentRecursive(True)
+        elif key and callable(self.run):
+            try:
+                self.run("add_basemap", {"name": key})
+                nodes = QgsProject.instance().layerTreeRoot().findLayers()
+                if nodes and nodes[-1].layer() is not None:
+                    nodes[-1].layer().setCustomProperty("owen_mapa_base", key)
+            except Exception as exc:  # noqa: BLE001 - el mensaje de la herramienta ya es claro
+                self.iface.messageBar().pushMessage(tr("Escena 3D"), str(exc))
+
+    def to_map(self, sid):
+        """Vuelve al mapa de la escena, para dibujar en él."""
+        m = maps.manager()
+        if m is not None:
+            m.catalog_open("map:" + str(self.scenes[sid].data["map"] or maps.active_id()))
 
     def layers(self, sid):
         """Capas de la escena que se pueden levantar."""
@@ -541,9 +812,10 @@ class Book:
         """La escena a la vista; si no, la última que se abrió."""
         m = maps.manager()
         key = (m.active_view_key or "") if m is not None else ""
-        if key[6:] in self.scenes and key.startswith("scene:"):
+        done = [k for k, s in self.scenes.items() if s.data["dem"]]      # una escena sin terreno todavía no cuenta
+        if key.startswith("scene:") and key[6:] in done:
             return key[6:]
-        return next((k for k in reversed(self.scenes) if self.scenes[k].canvas is not None), next(reversed(self.scenes), None))
+        return next((k for k in reversed(done) if self.scenes[k].canvas is not None), done[-1] if done else None)
 
     def relief(self, sid, kind, interval=None):
         """Agrega terrazas o curvas con volumen al mapa de la escena. → (capa, intervalo, escalones)"""
@@ -565,6 +837,8 @@ class Book:
         """Desde el menú de la escena: pregunta el intervalo y lo pide en el chat."""
         from qgis.PyQt.QtWidgets import QInputDialog
         from . import scene_relief
+        if not self.scenes[sid].data["dem"]:
+            return
         _e, low, high = _edges(self.scenes[sid].data["dem"])
         good = scene_relief.nice_interval(max(1.0, high - low))
         step, ok = QInputDialog.getDouble(self.iface.mainWindow(), tr("Relieve con volumen"), tr("Metros entre un escalón y otro:"), good, .1, 5000, 1)
@@ -608,7 +882,7 @@ class Book:
             scene.data["camera"] = self._camera(scene)
         if self.scenes and not self.loading:
             from qgis.core import QgsProject
-            QgsProject.instance().writeEntry(SCOPE, ENTRY, json.dumps([s.data for s in self.scenes.values()], ensure_ascii=False))
+            QgsProject.instance().writeEntry(SCOPE, ENTRY, self._text())
 
 
 @contextmanager
@@ -639,6 +913,10 @@ def _valid(d):
             and (camera is None or isinstance(camera, list) and len(camera) == 6 and all(number(v) for v in camera))
             and (d.get("request") is None or isinstance(d["request"], dict) and all(
                 k in ("area", "layer", "height", "dem", "buildings") and isinstance(v, (str, int, float)) for k, v in d["request"].items()))
+            and (d.get("background") is None or d["background"] in BACKGROUNDS)
+            and (d.get("bookmarks") is None or isinstance(d["bookmarks"], list) and len(d["bookmarks"]) <= MAX_BOOKMARKS and all(
+                isinstance(b, list) and len(b) == 2 and isinstance(b[0], str) and isinstance(b[1], list) and len(b[1]) == 6 and all(number(v) for v in b[1])
+                for b in d["bookmarks"]))
             and all(d.get(k) is None or isinstance(d[k], str) for k in ("map", "buildings", "expression", "source_layer", "native")))
 
 
@@ -648,6 +926,18 @@ def _later(*layers):
     keep = [x for x in layers if x is not None]
     if keep:
         QTimer.singleShot(5000, keep.clear)
+
+
+def _ground_name(d):
+    """«Copernicus de 30 m» o el nombre del MDE con que se armó."""
+    stem = os.path.splitext(os.path.basename(d["dem"]))[0].replace("_sin_huecos", "")
+    return tr("Copernicus de 30 m") if stem == "terreno_copernicus" else stem[8:].replace("_", " ") if stem.startswith("terreno_") else stem
+
+
+def _docks(iface):
+    """Los paneles de QGIS que están a la vista."""
+    from qgis.PyQt.QtWidgets import QDockWidget
+    return {x for x in iface.mainWindow().findChildren(QDockWidget) if x.isVisible()}
 
 
 def _living(layer):
@@ -695,12 +985,13 @@ def context_line():
         d["name"], d["exaggeration"], "arriba" if d["side"] == "arriba" else "el " + d["side"], "con" if d["walls"] else "sin")
 
 
-def start(iface, ask=None):
+def start(iface, ask=None, run=None):
     """Lo llama el complemento al cargar, después de encender las pestañas."""
     if _STATE["book"] is None and iface is not None and hasattr(iface, "createNewMapCanvas3D"):
         _STATE["book"] = Book(iface)
     if _STATE["book"] is not None:
         _STATE["book"].ask = ask or _STATE["book"].ask
+        _STATE["book"].run = run or _STATE["book"].run
         _STATE["book"]._attach()
     return _STATE["book"]
 

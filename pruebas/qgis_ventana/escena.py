@@ -65,6 +65,13 @@ def ground(path):
     return QgsRasterLayer(path, "MDE de prueba")
 
 
+def ground_at(path, place):
+    from qgis.core import QgsCoordinateTransform, QgsPointXY
+    layer = QgsRasterLayer(path, "x")
+    way = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"), layer.crs(), QgsProject.instance())
+    return layer.dataProvider().sample(way.transform(QgsPointXY(*place[:2])), 1)[0]
+
+
 def houses(path):
     mem = QgsVectorLayer("Polygon?crs=EPSG:32614&field=pisos:integer", "Casas", "memory")
     feats = []
@@ -111,9 +118,70 @@ def run():
                                                      "exaggeration": 2.0, "side": "sur", "walls": True})
             pump(1)
             ck("abre con el proyecto vacío «%s»" % crs, book.scenes[sid0].canvas is not None and prj.viewSettings().presetFullExtent().isNull())
+        prj.clear(); pump(.3)
+        blank = book.create(); pump(.5); shot("vacia")
+        ck("sin mapa, la escena pregunta la zona en su pestaña", m.scene_pages[blank].setup is not None and m.scene_pages[blank].setup.isVisible())
+        ck("y no se guarda hasta tenerla", book._text() == "[]", book._text())
+        m.catalog_close("scene:" + blank); pump(.3)
+        ck("cerrarla no deja rastro", not book.items(), book.items())
         prj.clear(); prj.setCrs(QgsCoordinateReferenceSystem("EPSG:32614")); pump(.5)
         dem = ground(os.path.join(WORK, "mde2.tif")); prj.addMapLayer(dem)
         casas = houses(os.path.join(WORK, "casas2.gpkg")); prj.addMapLayer(casas); iface.mapCanvas().setExtent(dem.extent()); pump(.5)
+        # ---- escena nueva desde la barra de pestañas
+        ck("«Escena» está en la barra y en «+»", m.btn_scene.text() == "Escena" and any("escena" in a.text().lower() for a in m.btn_add.menu().actions()))
+        m.btn_scene.click(); pump(5)
+        new = book.items()
+        ck("un clic abre la «Escena 1» con lo que se ve en el mapa", [n for _k, n in new] == ["Escena 1"] and book.scenes[new[0][0]].canvas is not None, new)
+        page = m.scene_pages[new[0][0]]
+        log("     " + (page.setup.said.text() if page.setup else ""))
+        shot("nueva")
+        from qgis.PyQt.QtWidgets import QToolBar
+        ck("la cinta sustituye a las barras de QGIS", page.ribbon.isVisible() and not any(b.isVisible() for b in win.findChildren(QToolBar) if b.parent() is win and b.objectName() != "OwenSideTab")
+           and win.menuBar().isVisible(), [b.objectName() for b in win.findChildren(QToolBar) if b.isVisible()])
+        for i in range(page.ribbon.bar.count()):
+            page.ribbon.bar.setCurrentIndex(i); shot("cinta_%d" % i)
+        page.ribbon.bar.setCurrentIndex(0)
+        ck("el Contenido separa 3D, 2D y suelo", [page.contents.tree.topLevelItem(0).child(i).text(0) for i in range(3)] == ["Capas 3D", "Capas 2D", "Superficies de elevación"])
+        ck("las casas empiezan tendidas", [page.contents.tree.topLevelItem(0).child(1).child(i).text(0) for i in range(2)] == ["Casas", "MDE de prueba"]
+           and page.contents.tree.topLevelItem(0).child(0).childCount() == 0)
+        page.lift(casas.id(), True); pump(1)
+        ck("y se pueden levantar", page.contents.tree.topLevelItem(0).child(0).childCount() == 1 and casas.renderer3D() is not None)
+        page._put(extrusion="plana", height="pisos", unit="pisos"); pump(1.5); shot("levantadas")
+        page.show_layer(casas.id(), False); pump(1)
+        ck("la casilla apaga la capa en el mapa", not prj.layerTreeRoot().findLayer(casas.id()).isVisible())
+        page.show_layer(casas.id(), True); pump(.5)
+        nsid = new[0][0]
+        was = book.camera(nsid); page.act("acercar"); pump(.4)
+        ck("acerca", book.camera(nsid)[3] < was[3], (was, book.camera(nsid)))
+        book.turn(nsid, 40); pump(.4)
+        ck("gira", abs(book.camera(nsid)[5] - 40) < 1, book.camera(nsid))
+        page.act("al_norte"); pump(.4)
+        ck("vuelve al norte", book.camera(nsid)[5] < 1 or book.camera(nsid)[5] > 359, book.camera(nsid))
+        book.zoom(nsid, distance=5000); pump(.5)
+        ck("la barra de estado dice la distancia", page.height_box.currentText() == "5 000 m", page.height_box.currentText())
+        book.add_bookmark(nsid, "Cima"); page.act("todo"); pump(.4); book.go_bookmark(nsid, 0); pump(.4)
+        ck("un marcador regresa la cámara", abs(book.camera(nsid)[3] - 5000) < 5, book.camera(nsid))
+        from qgis.PyQt.QtCore import QPoint
+        page.act("arriba"); pump(1)
+        found = book.under(nsid, page.glass.mapToGlobal(QPoint(page.glass.width() // 2, page.glass.height() // 2)))
+        ck("las coordenadas bajo el ratón", found is None if not hasattr(book.scenes[nsid].canvas, "castRay") else found is not None and abs(found[2] - ground_at(book.scenes[nsid].data["dem"], found)) < 25, found)
+        log("     bajo el ratón: %s" % (found,))
+        ck("el navegador está sobre la vista", page.navigator is not None and page.navigator.isVisible(), page.navigator)
+        for name, key in (("m3DActionEnableShadows", "sombras"), ("m3DActionIdentify", "identificar")):
+            page.ribbon.named[key].click(); pump(.4)
+            ck("la cinta maneja la vista: " + key, book.action(nsid, name).isChecked() and page.ribbon.named[key].isChecked())
+        shot("sombras")
+        page.new_zone(); pump(.5); shot("zona")
+        ck("cambiar de zona se puede cancelar", page.setup.b_back.isVisible())
+        page.setup.b_back.click(); pump(.5)
+        ck("y la escena sigue ahí", page.setup is None and page.content.isVisible())
+        m.open_map(m.maps[0]["id"]); pump(1)
+        ck("al volver al mapa regresan las barras de QGIS", any(b.isVisible() for b in win.findChildren(QToolBar) if b.parent() is win))
+        ck("el navegador se va con la escena", not page.navigator.isVisible())
+        shot("mapa_con_boton")
+        m.catalog_delete("scene:" + nsid); pump(.5)
+        from owen.core import symbol3d
+        casas.setRenderer3D(None); casas.removeCustomProperty(symbol3d.KEY)
         r = do("view_3d", area="MDE de prueba", layer="Casas", exaggeration=2)
         log("     " + r["message"].replace("\n", " | ")); pump(4)
         ck("hay una escena", len(book.items()) == 1, book.items())

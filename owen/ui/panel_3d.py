@@ -33,6 +33,7 @@ class Layer3DPanel(QScrollArea):
         super().__init__(parent)
         from qgis.gui import QgsColorButton, QgsFieldExpressionWidget, QgsFileWidget
         self.layers, self.scale, self.layer, self.loading = layers, scale, None, False
+        self.applied = None                  # a quién avisar cuando una capa cambió
         self.setWidgetResizable(True)
         self.setMinimumWidth(270)
         body = QWidget()
@@ -40,6 +41,9 @@ class Layer3DPanel(QScrollArea):
         root = QVBoxLayout(body)
         self.pick = QComboBox()
         root.addWidget(self.pick)
+        self.note = QLabel("")
+        self.note.setWordWrap(True)
+        root.addWidget(self.note)
         self.enabled = QCheckBox(tr("Mostrar en 3D"))
         self.enabled.setToolTip(tr("Sin marcar, la capa se dibuja plana sobre el terreno."))
         root.addWidget(self.enabled)
@@ -70,9 +74,6 @@ class Layer3DPanel(QScrollArea):
                         ("line_height", "Alto del muro", _spin(.01, 100000, " m", 2), (1,)),
                         ("shape", "Forma", _combo(S3.SHAPES), (0,)), ("size", "Tamaño", _spin(.01, 1000000, " m", 2), (0,)),
                         ("model", "Archivo", model, (0,)))
-        self.note = QLabel("")
-        self.note.setWordWrap(True)
-        root.addWidget(self.note)
         root.addStretch(1)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -101,6 +102,11 @@ class Layer3DPanel(QScrollArea):
         self.pick.blockSignals(False)
         self._choose(self.pick.currentData())
 
+    def choose(self, layer_id):
+        i = self.pick.findData(layer_id)
+        if i >= 0 and i != self.pick.currentIndex():
+            self.pick.setCurrentIndex(i)
+
     def _alive(self):
         try:
             return self.layer is not None and self.layer.isValid()
@@ -114,8 +120,8 @@ class Layer3DPanel(QScrollArea):
             self.apply()
         self.layer = next((x for x in self.layers() if x.id() == layer_id), None) if layer_id else None
         for w in (self.enabled, self.g1, self.g2, self.g3):
-            w.setEnabled(self.layer is not None)
-        self.note.setText("" if self.layer is not None else tr("Esta escena no tiene capas de puntos, líneas o polígonos."))
+            w.setVisible(self.layer is not None)
+        self.note.setText("" if self.layer is not None else tr("Enciende en el Contenido una capa de puntos, líneas o polígonos para levantarla."))
         if self.layer is None:
             return
         self.loading = True
@@ -196,5 +202,7 @@ class Layer3DPanel(QScrollArea):
         try:
             S3.apply(self.layer, config, self.scale())
             self.note.setText("")
+            if callable(self.applied):
+                self.applied()
         except S3.Symbol3DError as exc:
             self.note.setText(tr(str(exc)))

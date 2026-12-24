@@ -213,7 +213,8 @@ class OwenPlugin:
         """Las escenas 3D del proyecto, en pestañas junto a los mapas."""
         try:
             from .tools import scene_view
-            scene_view.start(self.iface, lambda text: (self.toggle(True), self.main.dock._send_text(text)))
+            scene_view.start(self.iface, lambda text: (self.toggle(True), self.main.dock._send_text(text)),
+                             lambda tool, args: self.get_tools().registry.execute(tool, args))
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
 

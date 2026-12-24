@@ -269,7 +269,7 @@ class MultiMapPlugin:
 
         self.btn_add = QToolButton()
         self.btn_add.setText("+")
-        self.btn_add.setToolTip(tr("Nuevo mapa vacío"))
+        self.btn_add.setToolTip(tr("Nuevo mapa, escena 3D o Layout"))
         self.btn_add.setAutoRaise(True)
         self.btn_add.setFixedSize(h + 6, h)
         self.btn_add.setStyleSheet(add_button_stylesheet(colors))
@@ -314,6 +314,8 @@ class MultiMapPlugin:
         self.btn_table.setMenu(table_menu)
         self.btn_table.setPopupMode(qenum(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
         lay.insertWidget(lay.indexOf(self.btn_side), self.btn_table)
+        self.btn_scene = self._scene_button(h, colors)
+        lay.addWidget(self.btn_scene)
         self.btn_catalog = self._icon_button("catalog", tr("Catálogo: mostrar u ocultar el panel de mapas y Layouts"), h, colors)
         self.btn_catalog.setCheckable(True)
         self.btn_catalog.clicked.connect(lambda *_: self.toggle_catalog())
@@ -359,12 +361,14 @@ class MultiMapPlugin:
         _put_central(win, self.view_stack, size)
         self.tabbar.setContextMenuPolicy(qenum(Qt, "ContextMenuPolicy", "CustomContextMenu"))
         self._connect_tabbar(self.tabbar)
-        self.btn_add.clicked.connect(self.add_map)
+        self._new_menu(self.btn_add)
         self._build_layout_toolbar()
         self._replace_native_new_layout_action()
 
         # Menu de complementos
         self.act_add = QAction(icon, tr("Nuevo mapa"), win)
+        self.act_scene = QAction(scene_icon(), tr("Nueva escena 3D"), win)
+        self.act_scene.triggered.connect(lambda *_: self.new_scene())
         self.act_dup = QAction(icon, tr("Duplicar mapa activo"), win)
         self.act_layout = QAction(icon, tr("Crear layout con todos los mapas…"), win)
         self.act_assign = QAction(icon, tr("Asignar mapa a elementos del layout…"), win)
@@ -387,7 +391,7 @@ class MultiMapPlugin:
                           (manager.layoutRenamed, lambda *_: self._refresh_catalog())):
             sig.connect(slot)
             self._catalog_slots.append((sig, slot))
-        self.menu_actions = [self.act_add, self.act_dup, self.act_layout, self.act_assign, self.act_catalog]
+        self.menu_actions = [self.act_add, self.act_scene, self.act_dup, self.act_layout, self.act_assign, self.act_catalog]
         for a in self.menu_actions:
             self.iface.addPluginToMenu(self.MENU, a)
 
@@ -1420,7 +1424,7 @@ class MultiMapPlugin:
         return b
 
     def _restyle_icon_buttons(self, colors):
-        for name in ("btn_table", "btn_side", "btn_link", "btn_catalog", "layout_catalog"):
+        for name in ("btn_table", "btn_side", "btn_link", "btn_catalog", "layout_catalog", "btn_scene", "layout_scene"):
             b = getattr(self, name, None)
             if b is not None and self._qt_object_alive(b):
                 b.setIcon(strip_icon(b.property("mm_icon"), colors["text"]))
@@ -1460,6 +1464,38 @@ class MultiMapPlugin:
             menu.addAction(tr("Cerrar todas las vistas al lado")).triggered.connect(
                 lambda *_: [self._close_floating_map(mid) for mid in self._side_ids()])
 
+    def _new_menu(self, button):
+        """«+» pregunta qué se abre: un mapa, una escena 3D o un Layout, como «Nuevo mapa» en ArcGIS Pro."""
+        menu = QMenu(button)
+        menu.addAction(self._tab_icon, tr("Nuevo mapa")).triggered.connect(lambda *_: self.add_map())
+        menu.addAction(scene_icon(), tr("Nueva escena 3D")).triggered.connect(lambda *_: self.new_scene())
+        menu.addAction(self._layout_icon, tr("Nuevo Layout")).triggered.connect(lambda *_: self.new_layout())
+        button.setMenu(menu)
+        button.setPopupMode(qenum(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
+
+    def _scene_button(self, h, colors):
+        b = self._icon_button("scene", tr("Escena 3D: abre la que ya tienes o crea una"), h, colors)
+        b.setText(tr("Escena"))
+        b.setToolButtonStyle(qenum(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
+        b.setMinimumWidth(0)
+        b.setMaximumWidth(16777215)
+        b.clicked.connect(lambda *_: self.open_scene())
+        return b
+
+    def new_scene(self):
+        if self.scene_book is not None:
+            self.scene_book.create()
+        else:
+            self._warn(tr("Esta versión de QGIS no trae vista 3D. Pídele a Owen «muéstrame este mapa en 3D» y la abre en tu navegador."))
+
+    def open_scene(self):
+        """La última escena del proyecto; si no hay ninguna, una nueva."""
+        items = self.scene_book.items() if self.scene_book is not None else []
+        if items and not (self.active_view_key or "").startswith("scene:"):
+            self.scene_book.show(items[-1][0])
+        elif not items:
+            self.new_scene()
+
     def _ensure_layout_toolbar(self):
         """La barra del Layout vive dentro del diseñador: si QGIS la destruyo junto con una
         ventana de diseñador, se vuelve a crear."""
@@ -1484,7 +1520,7 @@ class MultiMapPlugin:
         self.layout_toolbar.hide()
         self.layout_add_map = QToolButton()
         self.layout_add_map.setText("+")
-        self.layout_add_map.setToolTip(tr("Nuevo mapa vacío"))
+        self.layout_add_map.setToolTip(tr("Nuevo mapa, escena 3D o Layout"))
         self.layout_add_map.setAutoRaise(True)
         self.layout_add_map.setFixedSize(h + 6, h)
 
@@ -1551,6 +1587,8 @@ class MultiMapPlugin:
         hrow.addWidget(self.layout_tabbar)
         hrow.addWidget(self.layout_add_map)
         hrow.addStretch(1)
+        self.layout_scene = self._scene_button(h, colors)
+        hrow.addWidget(self.layout_scene)
         self.layout_catalog = self._icon_button("catalog", tr("Catálogo: mostrar u ocultar el panel de mapas y Layouts"), h, colors)
         self.layout_catalog.setCheckable(True)
         self.layout_catalog.clicked.connect(lambda *_: self.toggle_catalog())
@@ -1562,7 +1600,7 @@ class MultiMapPlugin:
         self._layout_host = host
 
         self._connect_tabbar(self.layout_tabbar)
-        self.layout_add_map.clicked.connect(self.add_map)
+        self._new_menu(self.layout_add_map)
         self.layout_tabbar.apply_colors(colors)
         self.layout_toolbar.setStyleSheet(
             "QToolBar#MultiMapLayoutViewToolbar { border: none; padding: 0px; spacing: 0px; margin: 0px; }"
@@ -1765,11 +1803,12 @@ class MultiMapPlugin:
             self.activate(map_id)
         self._view_changed()
 
-    def _hide_main_chrome(self):
+    def _hide_main_chrome(self, menu=False):
+        """`menu`: se queda la barra de menús (la escena no trae la suya; el diseñador de Layout sí)."""
         if self._main_chrome_visibility is not None:
             return
         win = self.iface.mainWindow()
-        widgets = [win.menuBar(), win.statusBar()]
+        widgets = [win.statusBar()] if menu else [win.menuBar(), win.statusBar()]
         widgets.extend(child for child in win.children()
                        if isinstance(child, (QToolBar, QDockWidget)))
         unique = []
@@ -2679,6 +2718,7 @@ class MultiMapPlugin:
             page.header.show()
             self.view_stack.addWidget(page)
         self._restore_main_chrome()
+        self._hide_main_chrome(menu=True)    # sus barras son la cinta y el Contenido de la escena
         self._active_designer = None
         self.view_stack.setCurrentWidget(page)
         if self.placer is not None:
