@@ -407,6 +407,12 @@ def _measure(cells, cols, left, loosely=True, own_head=True):
     ``own_head``: el encabezado está en esta página. Sin él, dos números sin letras (124 y 33) no bastan: pueden ser
     leyes de una tabla de análisis."""
     by, loose, who, spare, zone = {}, [], [], [], None
+    for k in range(len(cells) - 2):                      # «N   10° W | 15° NE»: la N quedó en su propia celda
+        a, b, c = cells[k:k + 3]
+        if (re.fullmatch(r"\W*[NS]\W*", _dirs(a[4])) and re.fullmatch(r"\W*\d{1,2}\W*[EW]\W*", _dirs(b[4])) and
+                re.fullmatch(r"\W*\d{1,2}\W*[NS]?[EW]\W*|\W*[NS]?[EW]\W*\d{1,2}\W*", _dirs(c[4]))):
+            cells = cells[:k] + [(a[0], b[1], b[2], b[3], a[4] + " " + b[4])] + cells[k + 2:]
+            break
     for c in cells:
         z = _ZONE.match(c[4].strip().upper())
         col = _column(c, cols)
@@ -440,7 +446,8 @@ def _measure(cells, cols, left, loosely=True, own_head=True):
         # Sin columnas claras: «N45°W/30°SW» en una celda o en dos seguidas. Aquí los dos deben llevar letras: un
         # número suelto puede ser un espesor o una ley.
         texts = [s_txt] * bool(s_txt) + [c[4] for c in cells]
-        tries = [(m.group(1), m.group(2)) for m in (_PAIR.match(t.strip()) for t in texts) if m]
+        tries = [(m.group(1), m.group(2)) for t in texts if strike(t.strip()) is None      # «N 40° E» es un rumbo,
+                 for m in (_PAIR.match(t.strip()),) if m]                                  # no «N» con 40° al E
         tries += [(a, b) for a, b in zip(texts, texts[1:]) if re.search(r"[NSEW]", _dirs(b)) or dip(b)[0] == 90]
         for a, b in tries:
             if re.search(r"[NSEW]", _dirs(a)) and strike(a) is not None:

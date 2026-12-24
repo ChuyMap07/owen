@@ -225,6 +225,17 @@ check("rumbo y echado con su cuadrante en columnas aparte", [(x["rumbo"], x["ech
       [(135, 30, 225, "falla"), (20, 65, 110, "fractura")], rows)
 check("lee la zona UTM", [x["zone"] for x in rows] == [13, 13], rows)
 xs = (30, 80, 150, 230, 290, 350)
+split = table(60, ("ESTACION", "X", "Y", "RUMBO", "ECHADO"), (30, 80, 150, 240, 320)) + \
+    table(75, ("PL-1", "432000", "2740100", "N", "10° W", "15° NE"), (30, 80, 150, 230, 250, 320)) + \
+    table(89, ("PL-2", "432500", "2740900", "N", "86° W"), (30, 80, 150, 240, 320))
+rows = R.read_table([(1, split)])
+check("la N separada de su número sigue siendo el rumbo", [(x["rumbo"], x["echado"], x["dir_echado"]) for x in rows] ==
+      [(350, 15, 80), (180, 86, 270)], rows)
+loose = table(75, ("PL-1", "432000", "2740100", "Falla", "N 40° E", "89° NW"), (30, 80, 150, 230, 300, 380)) + \
+    table(89, ("PL-2", "432500", "2740900", "Falla", "N 55° E"), (30, 80, 150, 230, 300))
+rows = R.read_table([(1, loose)])
+check("«N 40° E» es un rumbo y no «N» con 40° al E", [(x["rumbo"], x["echado"], x["dir_echado"]) for x in rows] ==
+      [(220, 89, 310)], rows)
 assay = table(60, ("MUESTRA", "ESTE", "NORTE", "Ag ppm", "Cu ppm", "Zn ppm"), xs) + \
     table(75, ("EM-01", "432000", "2740100", "0.68", "1", "20"), xs) + table(89, ("EM-02", "432500", "2740900", "124", "33", "7"), xs)
 good = table(60, ("ESTACION", "X", "Y", "RUMBO", "ECHADO"), xs) + table(75, ("IT-1", "432000", "2740100", "N45°W", "30°SW"), xs)
