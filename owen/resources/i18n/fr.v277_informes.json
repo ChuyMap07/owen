@@ -1,0 +1,7 @@
+{
+ "- %d de esas mediciones vienen de páginas escaneadas, leídas con OCR: compáralas con el PDF (el campo «nota» lo dice)": "- %d de ces mesures viennent de pages numérisées lues par OCR : comparez-les avec le PDF (le champ « nota » l'indique)",
+ "- El informe tiene páginas escaneadas que no puedo leer: %s. Dime «instala el lector de texto» y pídeme la carta otra vez": "- Le rapport contient des pages numérisées que je ne peux pas lire : %s. Dites « instala el lector de texto » (installer le lecteur de texte) et redemandez la carte",
+ "- Páginas escaneadas que faltan por leer: %s. Pídeme la carta otra vez y sigo con ellas": "- Pages numérisées restant à lire : %s. Redemandez-moi la carte et je continue",
+ "Instalo rapidocr-onnxruntime en el Python de QGIS.": "J'installe rapidocr-onnxruntime dans le Python de QGIS.",
+ "Leo el informe escaneado %s (página %d de %d)…": "Je lis le rapport numérisé %s (page %d sur %d)…"
+}

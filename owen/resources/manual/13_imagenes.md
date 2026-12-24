@@ -48,4 +48,5 @@ Funciona bien con casas separadas y mal en zonas muy densas. En nuestras pruebas
 ## Mapas escaneados
 
 - `Vectoriza la imagen`
+- `Instala el lector de texto`: se hace una sola vez y sirve para leer leyendas, cartas e informes escaneados.
 - `Georreferencia la imagen escaneada`: Owen te pide el archivo, el sistema de coordenadas y al menos tres cruces de la cuadrícula. También puedes usar **Capa › Georreferenciador** de QGIS, donde los puntos se marcan con el ratón.

@@ -83,7 +83,11 @@ def go():
                 dict(base, Y=2722000.0, rumbo=45.0, echado=90, dir_echado=None),
                 dict(base, Y=2723000.0, rumbo=0.0, echado=0, dir_echado=None),
                 dict(base, Y=2724000.0, rumbo=45.0, echado=None, dir_echado=135.0),
-                dict(base, Y=2725000.0, rumbo=45.0, echado=60, dir_echado=135.0, tipo="foliacion")]
+                dict(base, Y=2725000.0, rumbo=45.0, echado=60, dir_echado=135.0, tipo="foliacion"),
+                dict(base, Y=2726000.0, rumbo=45.0, echado=61, dir_echado=135.0, tipo="fractura"),
+                dict(base, Y=2727000.0, rumbo=45.0, echado=90, dir_echado=None, tipo="falla"),
+                dict(base, Y=2728000.0, rumbo=45.0, echado=62, dir_echado=135.0, tipo="veta"),
+                dict(base, Y=2729000.0, rumbo=45.0, echado=63, dir_echado=135.0, tipo="flujo")]
         D.write(ds, srs, rows)
         ds = None
         for table, style in (("estructuras", G.style_structures), ("datos_estructurales", G.style_measures)):
@@ -104,13 +108,16 @@ def go():
         got = {}
         for f in pts.getFeatures():
             ctx.expressionContext().setFeature(f)
-            got[f["echado"] if f["tipo"] != "foliacion" else "fol"] = list(r.legendKeysForFeature(f, ctx))
+            got[f["echado"] if f["tipo"] in ("estratificacion", "fractura", "veta", "flujo") else f["tipo"][:3]] = list(r.legendKeysForFeature(f, ctx))
         r.stopRender(ctx)
         labels = {x.ruleKey(): x.label() for x in r.rootRule().children()}
         kinds = {str(k): [labels[i] for i in v if i in labels] for k, v in got.items()}
-        check("cada medición con UN símbolo", all(len(v) == 1 for v in kinds.values()) and len(kinds) == 5, kinds)
+        check("cada medición con UN símbolo", all(len(v) == 1 for v in kinds.values()) and len(kinds) == 9, kinds)
         check("el que corresponde", kinds.get("90.0") == ["Echado vertical"] and kinds.get("0.0") ==
               ["Capas horizontales"] and kinds.get("fol") == ["Foliación"], kinds)
+        check("fracturas, fallas, vetas y flujos con su propio símbolo", (kinds.get("61.0"), kinds.get("fal"),
+              kinds.get("62.0"), kinds.get("63.0")) == (["Fractura"], ["Plano de falla vertical"],
+              ["Veta, dique o cuerpo mineral"], ["Flujo de lava o pseudoestratificación"]), kinds)
         lines = QgsProject.instance().mapLayersByName("Estructuras G14-C67")[0]
         cats = {c.value() for c in lines.renderer().categories()}
         check("todos los tipos de estructura tienen símbolo", all("%s_%d" % (t, i) in cats for t in S.TYPES

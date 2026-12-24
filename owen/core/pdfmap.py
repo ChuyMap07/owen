@@ -16,6 +16,7 @@ las líneas y las etiquetas como texto. Aquí:
 Solo depende de PyMuPDF (se instala con pip) y de GDAL/OGR (viene con QGIS).
 """
 
+import os
 import logging as _logging
 _logging.getLogger("PIL").setLevel(_logging.WARNING)
 import math
@@ -58,10 +59,12 @@ def _ocr_lines(path, mode="block", lang="spa"):
     import subprocess
     be = ocr_backend()
     if be == "tesseract":
-        psm = {"block": "6", "page": "3", "column": "4"}[mode]
+        psm = {"block": "6", "page": "3", "column": "4", "sparse": "11"}[mode]
         try:
             tsv = subprocess.run([_tesseract(), path, "-", "-l", lang, "--psm", psm, "tsv"], capture_output=True,
-                                 text=True, timeout=300).stdout
+                                 text=True, timeout=300,
+                                 env=dict(os.environ, OMP_THREAD_LIMIT="1"),      # con varios hilos tarda más
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         except (OSError, subprocess.SubprocessError):
             return []
         out = []
@@ -1338,23 +1341,24 @@ def measure_rows(drawings, geo, page, source=None):
 
 def place_rows(rows, dat, zone, out_sr, shift=None, clip=None, margin=1500.0):
     """Pone X, Y (SRC de salida) a cada medición, con la misma transformación que los contactos. Un informe puede
-    venir en otro datum que su carta: ese renglón usa el suyo. Lo que cae fuera de la hoja se aparta."""
+    venir en otro datum o en la zona UTM vecina a la de su carta: ese renglón usa los suyos. Lo que cae fuera de la hoja se aparta."""
     from osgeo import ogr, osr
     area = clip.Buffer(margin) if clip is not None else None
     out, away, cts = [], 0, {}
     for r in rows:
         d = r.get("datum") if r.get("datum") in DATUM_EPSG else dat
-        if shift and d == dat:
+        z = r.get("zona") if r.get("zona") and abs(r["zona"] - zone) == 1 else zone
+        if shift and d == dat and z == zone:
             X, Y = r["x_original"] + shift[0], r["y_original"] + shift[1]
         else:
-            if d not in cts:
+            if (d, z) not in cts:
                 sr = osr.SpatialReference()
-                sr.ImportFromEPSG(DATUM_EPSG[d][1](zone))
+                sr.ImportFromEPSG(DATUM_EPSG[d][1](z))
                 sr.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-                cts[d] = None if sr.IsSame(out_sr) else osr.CoordinateTransformation(sr, out_sr)
+                cts[d, z] = None if sr.IsSame(out_sr) else osr.CoordinateTransformation(sr, out_sr)
             X, Y = r["x_original"], r["y_original"]
-            if cts[d] is not None:
-                X, Y = cts[d].TransformPoint(X, Y)[:2]
+            if cts[d, z] is not None:
+                X, Y = cts[d, z].TransformPoint(X, Y)[:2]
         pt = ogr.Geometry(ogr.wkbPoint)
         pt.AddPoint_2D(X, Y)
         if area is not None and not area.Contains(pt):

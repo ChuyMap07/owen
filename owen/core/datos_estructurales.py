@@ -9,11 +9,12 @@ import math
 
 LAYER = "datos_estructurales"
 FIELDS = (("fuente", "s"), ("tipo", "s"), ("rumbo", "r"), ("echado", "r"), ("dir_echado", "r"), ("rumbo_txt", "s"),
-          ("echado_txt", "s"), ("estacion", "s"), ("unidad", "s"), ("nota", "s"), ("x_original", "r"),
+          ("echado_txt", "s"), ("dato", "s"), ("estacion", "s"), ("unidad", "s"), ("roca", "s"), ("observacion", "s"), ("nota", "s"), ("x_original", "r"),
           ("y_original", "r"), ("datum", "s"), ("documento", "s"), ("pagina", "i"), ("cita", "s"), ("liga", "s"))
 NAMES = {"estratificacion": "Rumbo y echado de estratificación", "foliacion": "Foliación",
          "pseudoestratificacion": "Pseudoestratificación", "falla": "Plano de falla", "fractura": "Fractura medida",
-         "veta": "Veta o dique", "pliegue": "Eje de pliegue", "lineacion": "Lineación",
+         "veta": "Veta o dique", "mineral": "Cuerpo mineral", "flujo": "Flujo de lava", "contacto": "Contacto",
+         "pliegue": "Eje de pliegue", "lineacion": "Lineación",
          "sin especificar": "Rumbo y echado (sin especificar)"}
 
 

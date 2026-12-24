@@ -240,7 +240,7 @@ def products(row, opener=None):
         if url.startswith("http") and (url, ) not in [(u, ) for _t, _n, u in out]:
             out.append((tema, nombre, url))
     if not out:                                    # otro formato de página: al menos las ligas a archivos
-        for url in re.findall(r"href=[\"'](https?://mapserver\.sgm\.gob\.mx/[^\"']+)[\"']", text):
+        for url in re.findall(r"href=[\"'](https?://[\w-]+\.sgm\.gob\.mx/[^\"']+)[\"']", text):
             if url not in [u for _t, _n, u in out]:
                 out.append(("", os.path.basename(url), url))
     return out

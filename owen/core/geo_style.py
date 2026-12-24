@@ -91,6 +91,34 @@ MEASURE_RULES = (
     ("rumbo", "Sólo rumbo (sin dirección del echado)", "ELSE"))
 
 
+# Lo que no es estratificación lleva su propio dibujo y color, para no leer una fractura como si fuera una capa:
+# (tipos, etiqueta, etiqueta si es vertical, color, dibujo inclinado, dibujo vertical).
+MEASURE_TYPES = (
+    (("fractura",), "Fractura", "Fractura vertical", "#1f4e79", '<path d="M0,-9 V9"/><path d="M0,-2.5 H4.5 V2.5 H0 Z"/>',
+     '<path d="M0,-9 V9"/><path d="M-4,-2.5 H4 V2.5 H-4 Z"/>'),
+    (("falla",), "Plano de falla", "Plano de falla vertical", "#c1121f", '<path d="M0,-9 V9 M0,-2 H5 M0,2 H5"/>',
+     '<path d="M0,-9 V9 M-4.5,-2 H4.5 M-4.5,2 H4.5"/>'),
+    (("veta", "mineral"), "Veta, dique o cuerpo mineral", "Veta, dique o cuerpo mineral vertical", "#7b2cbf",
+     '<path d="M0,-9 V9"/><path d="M0,0 L3,-3 L6,0 L3,3 Z"/>', '<path d="M0,-9 V9"/><path d="M-4,0 L0,-4 L4,0 L0,4 Z"/>'),
+    (("flujo", "pseudoestratificacion"), "Flujo de lava o pseudoestratificación", None, "#7a1f1f",
+     '<path d="M0,-9 V9"/><path d="M0,-3.5 L5.5,0 L0,3.5" fill="none"/>', ""))
+
+
+def measure_rules(kinds):
+    """[(etiqueta, expresión, color, dibujo)] para los tipos que hay en la capa; el último es «lo demás»."""
+    own = []
+    for types, label, upright, col, mark, mark_v in MEASURE_TYPES:
+        if not set(types) & set(kinds):
+            continue
+        these = "\"tipo\" IN (%s)" % ", ".join("'%s'" % t for t in types)
+        own.append((label, these + " AND \"dir_echado\" IS NOT NULL AND \"echado\" > 0", col, mark))
+        if upright:
+            own.append((upright, these + " AND \"echado\" = 90 AND \"dir_echado\" IS NULL", col, mark_v))
+    # QGIS aplica todas las reglas que se cumplen: las generales dejan fuera lo que ya tiene la suya
+    taken = " AND NOT (%s)" % " OR ".join("(%s)" % e for _l, e, _c, _m in own) if own else ""
+    return own + [(label, e if e == "ELSE" else e + taken, "#7a1f1f", _MARKS[key]) for key, label, e in MEASURE_RULES]
+
+
 def _svg(text):
     import base64
     return "base64:" + base64.b64encode(text.encode("utf-8")).decode("ascii")
@@ -106,8 +134,9 @@ def style_measures(layer):
     prop = getattr(QgsSymbolLayer, "Property", QgsSymbolLayer)
     angle = getattr(prop, "Angle", None) or getattr(prop, "PropertyAngle", None)
     root = QgsRuleBasedRenderer.Rule(None)
-    for key, label, expr in MEASURE_RULES:
-        sl = QgsSvgMarkerSymbolLayer(_svg(_BAR % (col, col, _MARKS[key])), 5.0)
+    field = layer.fields().indexOf("tipo")
+    for label, expr, tint, mark in measure_rules(layer.uniqueValues(field) if field >= 0 else ()):
+        sl = QgsSvgMarkerSymbolLayer(_svg(_BAR % (tint, tint, mark)), 5.0)
         sl.setDataDefinedProperty(angle, QgsProperty.fromExpression("coalesce(\"rumbo\", 0)"))
         sym = QgsMarkerSymbol()
         sym.changeSymbolLayer(0, sl)

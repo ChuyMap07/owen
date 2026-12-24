@@ -14,7 +14,7 @@ _STATUS = re.compile(r"\b(?:que|cuales?)\b.*\b(?:puedo|se puede|puedes|herramien
                      r"\bcomo\b.*\b(?:detect\w*|segment\w*|extra\w*|clasific\w*)\b.*\b(?:con ia|con inteligencia "
                      r"artificial|con un modelo|con deep learning|automaticamente)\b|"
                      r"\b(?:tengo|esta instalad\w*|hay)\b.*\b(?:onnxruntime|pytorch|torch|gpu|tarjeta grafica)\b")
-_INSTALL = re.compile(r"\binstal\w*\b.*\b(?P<pkg>onnxruntime|onnx|scikit-?learn|sklearn|scipy)\b")
+_INSTALL = re.compile(r"\binstal\w*\b.*\b(?P<pkg>rapidocr\S*|lector de texto|(?<!-)onnxruntime|onnx|scikit-?learn|sklearn|scipy)\b")
 _WATER = re.compile(r"\b(?:extra\w*|detect\w*|mape\w*|calcul\w*|saca\w*|identific\w*|delimit\w*|cuant[ao]s?|"
                     r"obten\w*|genera\w*|haz\w*|crea\w*|dame)\b.*\b(?:agua|cuerpos? de agua|inundad\w*|"
                     r"inundaci\w*|mascara de agua|ndwi|mndwi)\b")
@@ -145,7 +145,8 @@ def geoai_intent(text, n, context):  # noqa: C901 - una rama por tipo de peticiÃ
     m = _INSTALL.search(n)
     if m:
         pkg = m.group("pkg")
-        pkg = "scikit-learn" if pkg.startswith(("scikit", "sklearn")) else "onnxruntime" if pkg.startswith("onnx") \
+        pkg = "rapidocr-onnxruntime" if pkg.startswith(("rapid", "lector")) else \
+            "scikit-learn" if pkg.startswith(("scikit", "sklearn")) else "onnxruntime" if pkg.startswith("onnx") \
             else pkg
         return _plan("Instalo %s en el Python de QGIS." % pkg, [{"tool": "install_ai_package",
                                                                   "args": {"package": pkg}}])

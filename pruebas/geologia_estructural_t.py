@@ -211,5 +211,65 @@ with tempfile.TemporaryDirectory() as tmp:
                     else down(u))
     check("sin servidor dice qué PDF faltan", out["missing"] == [reps[0]["docs"][0][1]] or
           out["reports"][0]["docs"], out)
+# ---- 2.77.0: formatos vistos en informes reales del SGM y páginas escaneadas
+got = [(R.strike(s), R.dip(d)) for s, d in (("N 55° W", "15° SW"), ("N 33º W", "60°NW"), ("N 15`W", "6°NE"))]
+check("rumbo y echado con º, ` y espacios", got == [(305, (15, "SW")), (327, (60, "NW")), (345, (6, "NE"))], got)
+got = R.dip("80-85° NE")
+check("un intervalo de echado da su promedio", got[0] in (82, 82.5, 83) and got[1] == "NE", got)
+xs = (30, 70, 130, 200, 260, 330, 390, 460)
+page = table(60, ("ZONA", "X", "Y", "RUMBO", "RUMBODIR", "ECHADO", "ECHADODIR", "OBSERVACIONES"), xs) + \
+    table(75, ("13Q", "432,000", "2,740,100", "45", "NW", "30", "SW", "Falla"), xs) + \
+    table(89, ("13Q", "432,500", "2,740,900", "20", "NE", "65", "SE", "Fractura"), xs)
+rows = R.read_table([(1, page)])
+check("rumbo y echado con su cuadrante en columnas aparte", [(x["rumbo"], x["echado"], x["dir_echado"], x["kind"]) for x in rows] ==
+      [(135, 30, 225, "falla"), (20, 65, 110, "fractura")], rows)
+check("lee la zona UTM", [x["zone"] for x in rows] == [13, 13], rows)
+xs = (30, 80, 150, 230, 290, 350)
+assay = table(60, ("MUESTRA", "ESTE", "NORTE", "Ag ppm", "Cu ppm", "Zn ppm"), xs) + \
+    table(75, ("EM-01", "432000", "2740100", "0.68", "1", "20"), xs) + table(89, ("EM-02", "432500", "2740900", "124", "33", "7"), xs)
+good = table(60, ("ESTACION", "X", "Y", "RUMBO", "ECHADO"), xs) + table(75, ("IT-1", "432000", "2740100", "N45°W", "30°SW"), xs)
+rows = R.read_table([(1, good), (2, assay)])
+check("los análisis químicos no son mediciones", len(rows) == 1 and rows[0]["page"] == 1, rows)
+
+from owen.core import scan_table as T
+check("sólo vale lo que se leyó igual dos veces", (T._vote(["N 45 W", "N 48 W", "N 45 W"]), T._vote(["N 45 W", "N 48 W", None]))
+      == ("N 45 W", None))
+check("confusiones del OCR", (T.clean_strike("N5S'E"), T.clean_strike("N")) == ("N 55 E", None), T.clean_strike("N5S'E"))
+try:
+    import pymupdf
+except ImportError:
+    pymupdf = None
+if pymupdf:
+    import numpy as np
+    doc = pymupdf.open(); pg = doc.new_page()
+    X, Yy = (60, 130, 210, 300, 380, 470), [100 + 20 * i for i in range(8)]
+    for v in X:
+        pg.draw_line((v, Yy[0]), (v, Yy[-1]))
+    for v in Yy:
+        pg.draw_line((X[0], v), (X[-1], v))
+    body = [("ESTACION", "X", "Y", "RUMBO", "ECHADO")] + [
+        ("IT-%d" % i, "43%d" % (2150 + 100 * i), "2740%d" % (110 + i), "N %d W" % (20 + i), "%d SW" % (30 + i)) for i in range(6)]
+    for i, r in enumerate(body):
+        for j, t in enumerate(r):
+            pg.insert_text((X[j] + 6, Yy[i] + 14), t, fontsize=10)
+    pic = pg.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+    scan = pymupdf.open(); page = scan.new_page()
+    page.insert_image(page.rect, pixmap=pic)
+    found_grid = T.grid(page)
+    check("encuentra las líneas de la tabla escaneada", found_grid and (len(found_grid[1]), len(found_grid[2])) == (8, 6),
+          found_grid and found_grid[1:])
+    check("una página sin tabla no da nada", T.words(pymupdf.open().new_page()) == [])
+    from owen.core import pdfmap
+    if pdfmap.ocr_backend():
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "A.pdf"); scan.save(path)
+            info = R.read_pdf(path)[1]
+            rows, left = R.read_scans(path, info["scanned"], 9e12)
+            bad = [x for x in rows if (x["rumbo"], x["echado"]) not in [((160 - i) % 360, 30 + i) for i in range(6)]]
+            check("lee la tabla escaneada sin inventar", info["scanned"] == [0] and left == 0 and len(rows) >= 4 and not bad and
+                  all("OCR" in x["nota"] for x in rows), (info, rows))
+            real, T.words = T.words, None                                # ya no hace falta volver a leerla
+            check("lo ya leído se conserva para seguir después", R.read_scans(path, info["scanned"], 0) == (rows, 0))
+            T.words = real
 print("%d / %d" % (ok, ok + fail))
 sys.exit(bool(fail))
