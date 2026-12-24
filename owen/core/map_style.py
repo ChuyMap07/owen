@@ -184,7 +184,7 @@ STYLES = {
 
 RELIEF = ("dramatico", "cartel", "iluminado", "marino", "plumilla", "fantasia", "crestas")   # parten del terreno
 FILTERS = ("bloques", "acuarela", "boceto")                                                  # transforman lo que haya
-EFFECTS = ("resaltar", "elevado", "hundido", "banda", "desenfoque", "gris")                  # tratamientos de `focus`
+EFFECTS = ("resaltar", "elevado", "hundido", "banda", "despegado", "desenfoque", "gris")                  # tratamientos de `focus`
 TEXTURES = ("papel", "doblado", "arrugado", "gastado", "vineta")
 VIEWS = ("polo sur", "polo norte", "globo", "mundo")
 
@@ -246,6 +246,7 @@ _EFFECT_WORDS = (
     ("elevado", r"elevad\w*|levant\w*|flot(?:e|a|ar|ando|ante)|raised|floating|elevated|sureleve\w*|flutuand\w*"),
     ("hundido", r"hundid\w*|sumid\w*|calad\w*|depressed|sunken|recessed|enfonce\w*|afundad\w*"),
     ("banda", r"banda\w*|franja\w*|borde interior|inner (?:band|glow)|national geographic|faixa|bande"),
+    ("despegado", r"despega\w*|desprend\w*|peel\w*|descolad\w*|decolle\w*"),
     ("desenfoque", r"desenfo\w*|borros\w*|difumina\w*|blur\w*|flou\w*|desfoc\w*"),
     ("gris", r"gris(?:es)?|blanco y negro|sin color|gr[ae]y(?:scale)?|black and white|cinza|preto e branco|noir et blanc"),
     ("resaltar", r"resalt\w*|highlight\w*|destac\w*|luz"),
@@ -268,6 +269,35 @@ _VIEW_WORDS = (
 def _pick(text, words):
     n = normalize(str(text or "")).replace("_", " ")
     return next((key for key, rx in words if re.search(r"\b(?:%s)\b" % rx, n)), None)
+
+
+# Simbologías de Simbología avanzada que se pueden pedir para una capa dentro de un mapa (las demás piden un campo o un terreno).
+# clave → (geometrías, estilo que le va si no se dice otro, ¿colores distintos entre vecinos?)
+SYMBOLS = {
+    "cruz": ("polygon", "claro", True), "madera": ("polygon", "atlas", True), "acuarela": ("polygon line", "claro", True),
+    "papel": ("polygon", "recorte", True), "banda": ("polygon", "atlas", True), "humo": ("polygon", "claro", True),
+    "rayado": ("polygon", "claro", True), "oleaje": ("polygon", "atlas", False),
+    "costa": ("polygon", "atlas", False), "punteado": ("polygon", "atlas", False), "sombra": ("line polygon", "claro", False),
+    "borde": ("line", "claro", False), "rio": ("line", "claro", False), "cometa": ("line", "oscuro", False),
+    "luciernaga": ("point line polygon", "oscuro", False), "destello": ("point", "oscuro", False), "orbe": ("point", "claro", False),
+    "achurado": ("line", "atlas", False), "montanas": ("point polygon", "atlas", False), "cerros": ("point polygon", "atlas", False),
+    "arboles": ("point polygon", "atlas", False),
+}
+
+
+def parse_symbols(value):
+    """«cruz», «cruz:Municipios, rio:Ríos» o una lista → [(simbología, capa o None)]. ValueError si una no existe."""
+    parts = value if isinstance(value, (list, tuple)) else str(value or "").split(",")
+    out = []
+    for part in parts:
+        key, _sep, layer = str(part).partition(":")
+        key = normalize(key).strip().replace(" ", "_")
+        if not key:
+            continue
+        if key not in SYMBOLS:
+            raise ValueError("No conozco la simbología «%s» para un mapa. Hay: %s." % (key, ", ".join(SYMBOLS)))
+        out.append((key, layer.strip() or None))
+    return out
 
 
 def parse_effect(text):

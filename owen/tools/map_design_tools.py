@@ -559,7 +559,7 @@ def legend_card(legend):
     legend.setBackgroundColor(QColor(255, 255, 255, 225))
 
 
-def _build_legend(lay, mp, layers, rect, st, k, lang, title, side):
+def _build_legend(lay, mp, layers, rect, st, k, lang, title, side, flat=()):
     """Leyenda que cabe en su lugar: baja la letra y, si hay ancho, usa columnas. Devuelve (leyenda, cabe)."""
     from qgis.core import QgsMapLayerLegendUtils
     from ..core import map_review as R
@@ -580,6 +580,13 @@ def _build_legend(lay, mp, layers, rect, st, k, lang, title, side):
     legend.model().setLayerStyleOverrides(mp.layerStyleOverrides())
     for node in root.findLayers():
         legend.model().refreshLayerLegend(node)
+        if node.layerId() in flat:
+            node.setCustomProperty("legend/title-style", "hidden")
+            QgsMapLayerLegendUtils.setLegendNodeOrder(node, [0])
+            QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 0, node.customProperty("legend/title-label"))
+            if flat[node.layerId()] is not None:
+                QgsMapLayerLegendUtils.setLegendNodeCustomSymbol(node, 0, flat[node.layerId()])
+            legend.model().refreshLayerLegend(node)
         # el ráster de una banda trae un renglón «Banda 1 (Gray)» que no dice nada
         if isinstance(node.layer(), QgsRasterLayer) and node.layer().bandCount() == 1:
             nodes = legend.model().layerLegendNodes(node)
@@ -623,7 +630,7 @@ def register(qtools):
               "suizo (relieve) o academico (contornos finos y coordenadas); con dibujo de terreno, que Owen consigue solo: "
               "dramatico, cartel, iluminado (curvas de Tanaka), plumilla (achurado a tinta), fantasia (Tierra Media), crestas, "
               "marino (fondo del mar); con las capas que haya: acuarela, boceto, bloques, tipografico; «john nelson» elige el "
-              "que va con los datos. focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: %s, o "
+              "que va con los datos. symbols dibuja una capa con una simbología especial (punto de cruz, grabado en madera…). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: %s, o "
               "para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya "
               "existe (hace una copia). No cambia las capas del proyecto." % sizes,
               [Param("title", "string", "título (si no, el del proyecto o la capa principal)", required=False),
@@ -644,6 +651,8 @@ def register(qtools):
                      default=True),
                Param("focus", "string", "lugar que se resalta, p. ej. Jalisco", required=False),
                Param("focus_effect", "string", "cómo se ve ese lugar: " + " | ".join(S.EFFECTS), required=False),
+               Param("symbols", "string", "simbología especial de una capa: «cruz» (punto de cruz) o «madera:Municipios, rio:Ríos». Hay: " +
+                     ", ".join(S.SYMBOLS), required=False),
                Param("texture", "string", "papel sobre la hoja: %s o no" % " | ".join(S.TEXTURES), required=False),
                Param("view", "string", "vista del planeta: " + " | ".join(S.VIEWS), required=False),
                Param("oblique", "boolean", "relieve en vista oblicua: las montañas se levantan", required=False),
@@ -659,13 +668,14 @@ def register(qtools):
                                        "tamano": "size", "paper": "size", "escala": "scale", "autor": "author",
                                        "fuente": "source", "name": "title", "theme": "style", "enfoque": "focus",
                                        "resaltar": "focus", "highlight": "focus", "paleta": "palette", "combinacion": "palette",
-                                       "wada": "palette", "efecto": "focus_effect", "effect": "focus_effect", "textura": "texture", "vista": "view",
+                                       "wada": "palette", "efecto": "focus_effect", "effect": "focus_effect", "textura": "texture", "vista": "view", "simbologia": "symbols", "simbolos": "symbols",
+                                       "symbology": "symbols", "recipe": "symbols", "receta": "symbols",
                                        "projection": "view", "proyeccion": "view", "oblicuo": "oblique", "tiempo": "timeline",
                                        "tamano_por": "size_by", "colors": "palette", "colores": "palette"})
     def design_map(title=None, subtitle=None, layer=None, layers=None, layout=None, style="claro", size="carta",
                    orientation=None, scale=None, author=None, source=None, inset=True, labels=True, focus=None, ranking=None, palette=None,
                    replace=False, keep_colors=False, focus_effect=None, texture=None, view=None, oblique=None, timeline=None,
-                   size_by=None):
+                   size_by=None, symbols=None):
         from ..core import map_review as R
         lang = _lang()
         t = norma.texts(lang)
@@ -706,8 +716,16 @@ def register(qtools):
             visible = [qtools.resolve_layer(ref) for ref in layers]
         if not visible:
             raise ToolError("No hay capas visibles: carga o enciende una capa y te hago el mapa.")
+        special = {}
+        if symbols not in (None, "", False):
+            from . import map_symbols as SYM
+            try:
+                special = SYM.choose(qtools, S.parse_symbols(symbols), visible)
+            except ValueError as exc:
+                raise ToolError(str(exc))
+        flat = {}                           # capa → símbolo propio en la leyenda, o None si basta un renglón
         # ---- lugar que se resalta
-        place = None
+        place, outline = None, False
         if focus:
             finder = _world_layers(qtools, lang)
             try:
@@ -720,6 +738,18 @@ def register(qtools):
             if place is None:
                 raise ToolError("No encontré «%s» para resaltarlo: revisa el nombre o carga una capa que lo tenga."
                                 % focus)
+        elif effect == "despegado":         # sin lugar: se despega el contorno de toda la capa de polígonos
+            whole = next((ly for ly in ([qtools.resolve_layer(layer)] if layer else []) + visible if isinstance(ly, QgsVectorLayer) and
+                          ly.geometryType() == QgsWkbTypes.PolygonGeometry), None)
+            if whole is None or not 0 < whole.featureCount() <= 5000:
+                raise ToolError("¿Qué lugar despego? Dime por ejemplo: haz un mapa donde Jalisco tenga la orilla despegada.")
+            union = QgsGeometry.unaryUnion([f.geometry() for f in whole.getFeatures()])
+            if not union.isEmpty():
+                shape = FX.to_crs(union, whole.crs(), pcrs)
+                box = shape.boundingBox()
+                small = shape.simplify(max(box.width(), box.height()) / 2500.0)       # la sombra repite el contorno: con toda la costa tarda
+                place = (small if not small.isEmpty() else shape, whole.name())
+                outline = True
         # ---- extensión y SRC (los grados y Web Mercator no sirven para medir)
         main_layer = qtools.resolve_layer(layer) if layer else None
         if main_layer is not None:
@@ -730,7 +760,7 @@ def register(qtools):
             extent = QgsCoordinateTransform(old["map"].crs(), pcrs, project).transformBoundingBox(old["map"].extent())
         else:
             extent = _data_extent(visible, pcrs, qtools.active_canvas().extent())
-        if place is not None:
+        if place is not None and not outline:
             box = place[0].boundingBox()
             wide = max(box.width() / max(extent.width(), 1e-9), box.height() / max(extent.height(), 1e-9))
             if extent.isEmpty() or not extent.contains(box) or wide < 0.2:      # fuera de la vista o muy chico
@@ -843,7 +873,17 @@ def register(qtools):
                         overrides[ly.id()] = data.xmlData()
                         changed.append(ly.name())
                         continue
-                    if not keep_colors and _is_default(ly, wada_text is not None):
+                    if ly.id() in special:
+                        if SYM.dress(clone, special[ly.id()], st, k, _is_default(ly, wada_text is not None), wada_text is not None):
+                            flat[ly.id()] = None
+                        else:
+                            sample = SYM.legend_sample(clone, special[ly.id()], k)
+                            if sample is not None:
+                                flat[ly.id()] = sample
+                            _tidy_classes(clone, st, lang, k, chars, False)
+                        changed.append(ly.name())
+                        touched = True
+                    elif not keep_colors and _is_default(ly, wada_text is not None):
                         index = polygons.index(ly) if ly in polygons else 0
                         clone.setRenderer(QgsSingleSymbolRenderer(
                             _design_symbol(ly, st, key, index, k, ly in polygons[:1], over)))
@@ -857,12 +897,12 @@ def register(qtools):
                             touched = True
                     if size_by and ly.geometryType() == QgsWkbTypes.PointGeometry:
                         touched = FX.size_by(clone, size_by, k) or touched
-                    if st.get("art") in S.RELIEF and ly in polygons and clone.renderer().type() in (
+                    if st.get("art") in S.RELIEF and ly in polygons and ly.id() not in special and clone.renderer().type() in (
                             "graduatedSymbol", "categorizedSymbol") and not keep_colors:
                         clone.setBlendMode(FX.blend_mode("Multiply"))       # el tema tiñe el relieve en vez de taparlo
                         clone.setOpacity(0.72)
                         touched = True
-                    if st.get("effect") == "paper" and ly in polygons and not keep_colors:
+                    if st.get("effect") == "paper" and ly in polygons and ly.id() not in special and not keep_colors:
                         FX.paper_effect(clone.renderer(), k)
                         touched = True
                     if labels:
@@ -1013,7 +1053,7 @@ def register(qtools):
                 box = (box[0], box[1] + used, box[2], max(box[3] - used, 8.0 * k))
             legend = None
             if listed:
-                legend, fits = _build_legend(lay, mp, listed, box, st, k, lang, t["legend"], b["side"])
+                legend, fits = _build_legend(lay, mp, listed, box, st, k, lang, t["legend"], b["side"], flat)
                 if view == "globo":         # el filtro por mapa no entiende la proyección del globo y la dejaría vacía
                     legend.setLegendFilterByMapEnabled(False)
             if (st.get("ranking") if ranking is None else ranking) and not screen_small and fits:
@@ -1127,7 +1167,8 @@ def register(qtools):
                                  ("ranking", ranking), ("palette", palette or None), ("inset", None if inset else False),
                                  ("labels", None if labels else False), ("keep_colors", keep_colors or None),
                                  ("focus_effect", effect), ("texture", texture if texture != st.get("texture") else None),
-                                 ("view", view), ("oblique", oblique or None), ("timeline", timeline or None), ("size_by", size_by))
+                                 ("view", view), ("oblique", oblique or None), ("timeline", timeline or None), ("size_by", size_by),
+                                 ("symbols", symbols or None))
              if v is not None}))
         previous = None
         if replace:                         # el anterior se guarda para deshacer

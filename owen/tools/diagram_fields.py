@@ -11,7 +11,7 @@ _ALG_LAYER = {"source": ("vector",), "vector": ("vector",), "raster": ("raster",
 _MAKES = re.compile(r"^(?:(?:buffer|clip|dissolve|intersect|difference|merge|reproject|duplicate)_layers?|centroids|count_points_in_polygons|spatial_join|"
                     r"hillshade|slope|aspect|contours|kernel_density|reclassify_\w+|raster_\w+|extract_\w+|voronoi_polygons|interpolate|triangulate|"
                     r"zonal_statistics|ndvi|viewshed|convert_geometry|spectral_index|create_\w*layer|weighted_overlay|classify_image|download_\w+|load_\w+|"
-                    r"add_layer_from_file|open_cad|design_route|relief_3d)$")
+                    r"add_layer_from_file|open_cad|design_route|relief_3d|terrain_style)$")
 _KINDS = {"vector": ("point", "line", "polygon", "table"), "raster": ("raster",)}
 
 

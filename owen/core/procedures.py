@@ -27,7 +27,7 @@ SKIP = re.compile(r"^(?:list_|describe_|search_|suggest_|explain_|inspect_|open_
                   r"clear_work_log|geoai_status|find_(?:data|color)|compare_data|set_class_mode|remember_|forget_|read_open|project_next)")
 # Código, bases de datos, otros programas y borrados: nunca dentro de un procedimiento.
 FORBIDDEN = re.compile(r"pyqgis|sql|postgis|db_|^install_|^run_app|^fill_open|^open_plugin|^delete_|^manage_map$|^remove_layer$|^remove_layout|"
-                       r"^send_|^save_as_model$|^save_project$|^run_(?:recipe|procedure)$|^connect_")
+                       r"^open_symbology$|^send_|^save_as_model$|^save_project$|^run_(?:recipe|procedure)$|^connect_")
 _ALG = re.compile(r"^(?:native|qgis|gdal|3d|grass|grass7|saga|sagang|pdal):[\w.\-]+$")
 _ALG_NO = re.compile(r"sql|script|download|filedownloader|httprequest|shellexecute|openurl|raiseexception|deletefile|savelog", re.I)
 _ALG_KEYS = re.compile(r"^(?:EXTRA|OPTIONS|CREATION_OPTIONS|GRASS_.*|SCRIPT.*|EXPRESSION_PYTHON)$", re.I)

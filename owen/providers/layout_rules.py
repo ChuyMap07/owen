@@ -236,6 +236,11 @@ def design_intent(text, n, context=None, palette=None):
         from ..core.map_style import parse_style
         args["style"] = parse_style(next(g for g in style.groups() if g))
     args.update(art)
+    if art.get("symbols") and "style" not in args:
+        from ..core.map_style import SYMBOLS
+        fits = SYMBOLS[re.match(r"\w+", art["symbols"]).group(0)][1]
+        if fits != "claro":
+            args["style"] = fits            # cada simbología luce sobre un fondo distinto
     if art.get("focus") and normalize(args.get("title") or "") == normalize(art["focus"]):
         args.pop("title")                   # «resaltando "Jalisco"» no es el título
     if screen:
@@ -258,7 +263,10 @@ def design_intent(text, n, context=None, palette=None):
         args["author"] = m.group("a").strip()
     if context and "layout" not in args:
         from ..core import gis_knowledge as gk
-        rest = n.replace(normalize(title), " ") if title else n
+        rest = n
+        if title and normalize(title) in n:         # sólo el título: el nombre de la capa puede ser igual
+            at = n.rfind(normalize(title))
+            rest = n[:at] + " " + n[at + len(normalize(title)):]
         if art.get("focus"):
             rest = rest.replace(normalize(art["focus"]), " ")
         named = gk.mentioned_layers(rest, gk.context_layers(context))

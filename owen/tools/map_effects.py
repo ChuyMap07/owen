@@ -438,7 +438,7 @@ def spotlight(geometry, crs, name, st, k, dark, effect=None, folder=None):
     if folder:                              # guardada en archivo: una capa temporal se vacía al cerrar el proyecto
         lyr = _on_disk(lyr, folder)
     lyr.setCustomProperty(INSET_TAG, True)
-    strong = {"desenfoque": 255, "gris": 255, "banda": 90 if dark else 105, "elevado": 120, "hundido": 150}.get(effect, 178 if dark else 190)
+    strong = {"desenfoque": 255, "gris": 255, "banda": 90 if dark else 105, "despegado": 140, "elevado": 120, "hundido": 150}.get(effect, 178 if dark else 190)
     veil = QgsInvertedPolygonRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
         {"color": _rgba(st["page"], strong), "outline_style": "no"})))
     lyr.setRenderer(veil)
@@ -447,6 +447,11 @@ def spotlight(geometry, crs, name, st, k, dark, effect=None, folder=None):
     edge.setCustomProperty(INSET_TAG, True)
     if effect == "banda":
         edge.setRenderer(QgsSingleSymbolRenderer(_inner_band(st, k)))
+        return [edge, lyr]
+    if effect == "despegado":
+        from ..simbologia.core import recipes
+        symbol = recipes.build_symbol(recipes.PEEL, "polygon", st["page"], k)
+        edge.setRenderer(QgsSingleSymbolRenderer(symbol))
         return [edge, lyr]
     if effect in ("elevado", "hundido"):
         edge.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple({
@@ -568,10 +573,10 @@ def bivariate_legend(lay, rect, renderer, st, k, lang):
 
 
 # ------------------------------------------------------------------------------------------------- vecinos de otro color
-def neighbor_symbol(lyr, colors, border, width):
-    """Símbolo de polígonos donde dos vecinos nunca llevan el mismo color (basta con 4 en casi todos los mapas).
+def neighbor_groups(lyr, limit=4):
+    """{número de color: [ids]} donde dos vecinos nunca llevan el mismo número (basta con 4 en casi todos los mapas).
     None si no conviene: un solo polígono, más de 3000 o ninguno que se toque."""
-    from qgis.core import QgsFeatureRequest, QgsProperty, QgsSpatialIndex, QgsSymbolLayer
+    from qgis.core import QgsFeatureRequest, QgsSpatialIndex
     from ..core import pastel
     if lyr.geometryType() != QgsWkbTypes.PolygonGeometry or not 1 < lyr.featureCount() <= 3000:
         return None
@@ -598,11 +603,20 @@ def neighbor_symbol(lyr, colors, border, width):
                 around[j].add(i)
     if not any(around.values()):
         return None
-    picked = pastel.map_coloring(around, min(4, len(colors)))
-    names = list(colors) + [c for c in pastel.CATEGORIES if c not in colors]
     groups = {}
-    for i, c in picked.items():
+    for i, c in pastel.map_coloring(around, min(4, limit)).items():
         groups.setdefault(c, []).append(i)
+    return groups
+
+
+def neighbor_symbol(lyr, colors, border, width):
+    """Símbolo de polígonos con colores distintos entre vecinos, o None (ver `neighbor_groups`)."""
+    from qgis.core import QgsProperty, QgsSymbolLayer
+    from ..core import pastel
+    groups = neighbor_groups(lyr, len(colors))
+    if not groups:
+        return None
+    names = list(colors) + [c for c in pastel.CATEGORIES if c not in colors]
     main = max(groups, key=lambda c: len(groups[c]))
     expr = "CASE " + " ".join("WHEN $id IN (%s) THEN '%s'" % (",".join(str(i) for i in sorted(ids)), names[c])
                               for c, ids in sorted(groups.items()) if c != main) + " ELSE '%s' END" % names[main]

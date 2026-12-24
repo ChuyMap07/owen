@@ -52,7 +52,25 @@ Los siete primeros necesitan el terreno: Owen usa tu modelo de elevación si est
 
 También puede verse **hundido** o con una **banda por dentro** del límite.
 
-**Papel, planeta y tiempo:**
+## Mapas con símbolos especiales
+
+- `Haz un mapa de los estados en punto de cruz`
+- `Haz un mapa de los estados como grabado en madera`
+- `Haz un mapa de los estados con la orilla despegada`
+- `Haz un mapa de los estados con los ríos que se ensanchan`
+
+![Un mapa con seis simbologías](img/simbolos_mapa.jpg)
+
+| Capa | Simbologías |
+|---|---|
+| **Polígonos** | punto de cruz, grabado en madera, acuarela, papel recortado, banda por dentro, humo, rayado, oleaje, líneas de costa, punteado, árboles |
+| **Líneas** | río que se ensancha, cometa, límite con sombra, línea con borde, luciérnaga, acuarela |
+| **Puntos** | destello, esfera de vidrio, luciérnaga, montañas, cerros, árboles |
+
+También `Haz un mapa donde Jalisco tenga la orilla despegada`: ese lugar se levanta del papel. En un layout que ya existe di `Pon los estados en punto de cruz en el mapa` o `Quita el punto de cruz del layout`. Tus capas del proyecto no cambian; para cambiar la capa misma, mira el capítulo **Simbología avanzada**.
+
+## Papel, planeta y tiempo
+
 
 - `Haz un mapa de los estados en papel doblado`
 - `Haz un mapa dramático con relieve oblicuo`

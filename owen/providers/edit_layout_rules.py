@@ -253,7 +253,7 @@ def _text_clause(text, n):
 
 
 _ART_OFF = ((r"textura|papel|dobleces|arrugas|pliegues|vineta", "texture", "no"), (r"barras (?:por ano|de tiempo)|linea de tiempo", "timeline", "no"),
-            (r"globo|vista del polo", "view", "no"), (r"relieve oblicuo|oblicuo|vista oblicua", "oblique", False),
+            (r"globo|vista del polo", "view", "no"), (r"punto de cruz|grabado(?: en madera)?|simbologia especial|oleaje|punteado", "symbols", "no"), (r"relieve oblicuo|oblicuo|vista oblicua", "oblique", False),
             (r"desenfoque|sombra del lugar|efecto(?: del lugar)?", "focus_effect", "no"))
 
 
@@ -267,6 +267,10 @@ def _art_change(text, n, context, designer, rules):
                 return {key: value}
         return None
     found = rules.options(text, n, context)
+    if not designer and not re.search(r"\b(?:layouts?|mapas?|disenos?|laminas?|hojas?|maps?|cartes?)\b", n):
+        from .symbology_rules import symbology_intent
+        if "symbols" in found or symbology_intent(text, n, context):
+            return None                     # «ponle a Municipios el efecto acuarela» cambia la capa, no el layout
     if set(found) == {"focus"}:         # «resalta Jalisco» ya lo entendía la regla de siempre
         return None
     if not found:

@@ -32,25 +32,34 @@ def error():
     return _STATE["error"]
 
 
-def standalone_active():
-    """¿El complemento Multimap Layout suelto está activo (o QGIS lo va a cargar en este arranque)?"""
+def other_active(name):
+    """¿Ese complemento suelto está activo (o QGIS lo va a cargar en este arranque)?"""
     import os
     try:
         import qgis.utils as utils
-        if STANDALONE in getattr(utils, "plugins", {}):
+        if name in getattr(utils, "plugins", {}):
             return True
         from qgis.PyQt.QtCore import QSettings
-        if str(QSettings().value("PythonPlugins/" + STANDALONE, "false")).lower() != "true":
+        if str(QSettings().value("PythonPlugins/" + name, "false")).lower() != "true":
             return False
-        return any(os.path.isdir(os.path.join(path, STANDALONE)) for path in getattr(utils, "plugin_paths", []))
+        return any(os.path.isdir(os.path.join(path, name)) for path in getattr(utils, "plugin_paths", []))
     except Exception:  # noqa: BLE001
         return False
 
 
-def retire_standalone():
-    """Deja apagado el complemento suelto para el próximo arranque (no se descarga en caliente ni se borra)."""
+def retire(name):
+    """Deja apagado ese complemento suelto para el próximo arranque (no se descarga en caliente ni se borra)."""
     from qgis.PyQt.QtCore import QSettings
-    QSettings().setValue("PythonPlugins/" + STANDALONE, False)
+    QSettings().setValue("PythonPlugins/" + name, False)
+
+
+def standalone_active():
+    """¿Está activo el complemento Multimap Layout suelto?"""
+    return other_active(STANDALONE)
+
+
+def retire_standalone():
+    retire(STANDALONE)
 
 
 def start(iface):

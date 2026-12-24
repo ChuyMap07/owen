@@ -51,9 +51,32 @@ _SIZE = re.compile(
     r"(?:segun|por|de acuerdo a|conforme a|by|according to|selon|par|conforme) (?:su |la |el |the |its |a |o |le |leur )?(?:campo |field |champ )?"
     r"[«\"']?(?P<f>\w+)")
 
+# simbología de Simbología avanzada → cómo se pide dentro de un mapa. «grabado» a secas es la plumilla del terreno.
+_SYMBOL = [(k, re.compile(r"\b(?:%s)(?![a-z0-9])" % rx)) for k, rx in (
+    ("cruz", r"punto(?:s)? de cruz|bordad[oa]s?|cross-? ?stitch(?:ed)?|embroider\w*|ponto cruz|point de croix"),
+    ("madera", r"grabados? en madera|xilografias?|wood ?cuts?|xilogravuras?|gravures? sur bois"),
+    ("rayado", r"rayad[oa]s? con sombra|rayas con sombra|shadowed hatch\w*|hachura com sombra|hachures? ombrees?"),
+    ("oleaje", r"(?:con |de )?oleaje|con olas|with waves|vagues"),
+    ("costa", r"lineas de agua|water ?lines|linhas d'agua|lignes d'eau"),
+    ("punteado", r"punteado(?: costero)?|coastal stippl\w*|stippl\w*|pontilhado|pointille\w*"),
+    ("humo", r"limites suaves|como (?:de )?humo|efecto humo|soft boundaries|smoke effect|fumaca|fumee"),
+    ("orbe", r"(?:esferas?|canicas?|bolitas?) de vidrio|canicas?|glass (?:orbs?|spheres?|marbles?)|esferas? de vidro|billes? de verre"),
+    ("destello", r"destellos|sparkles?|cintil\w*|scintill\w*"),
+    ("rio", r"(?:que )?se (?:van )?ensanch\w+|tapered (?:rivers?|lines?)|tapering|afinad\w+|fusele\w*"),
+    ("cometa", r"como cometas|cometas|comets|cometes"),
+    ("montanas", r"montan[ae]s? (?:a pluma|dibujad[ao]s?)|(?:hand-?)?drawn mountains|montanhas desenhadas|montagnes dessinees"),
+    ("cerros", r"cerros? (?:a pluma|dibujados?)|(?:hand-?)?drawn hills|colinas desenhadas|collines dessinees"),
+    ("arboles", r"arbol(?:es)? (?:a pluma|dibujados?)|(?:hand-?)?drawn trees|arvores desenhadas|arbres dessines"),
+)]
+_SYMBOL_TEXT = {"cruz": "punto de cruz", "madera": "grabado en madera", "rayado": "rayado con sombra", "oleaje": "oleaje", "costa": "lineas de agua",
+                "punteado": "punteado costero", "humo": "limites suaves", "orbe": "esferas de vidrio", "destello": "destellos", "rio": "se ensancha",
+                "cometa": "como cometas", "montanas": "montanas a pluma", "cerros": "cerros a pluma", "arboles": "arboles a pluma"}
+
 _REST = (r"(?:lo demas|el resto|todo lo demas|lo de afuera|alrededor|los alrededores|the rest|everything else|surroundings|o resto|os arredores|le reste|"
          r"les alentours|los demas(?: estados| municipios)?|afuera|fuera)")
 _FX = (
+    ("despegado", re.compile(r"\b(?:(?:orillas?|bordes?|esquinas?|contornos?|puntas?) (?:se |que se |este |esten |como )?(?:despeg\w+|desprend\w+|levantad[oa]s?)|despegad[oa]s?|"
+                             r"peel(?:ed|ing)?(?: up| off)?(?: edges?| corners?)?|borda descolada|bord decolle|decolle\w*|descolad[oa]s?)\b")),
     ("desenfoque", re.compile(r"\b(?:desenfoc\w*|desenfoque|borros[oa]s?|difumin\w*|blur\w*|flou\w*|desfoc\w*)\b")),
     ("gris", re.compile(r"\b%s\b.{0,25}\b(?:en |in |em )?(?:gris(?:es)?|blanco y negro|sin color|gr[ae]y(?:scale)?|black and white|cinza|preto e branco|"
                         r"noir et blanc)\b|\b(?:efecto|effect|efeito|effet) gris\b" % _REST)),
@@ -68,7 +91,7 @@ _PLACE = (
     re.compile(r"(?i:\b(?:resalt\w+|destac\w+|destaqu\w+|enfoc\w+|enfoqu\w+|highlight\w*|mets en [ée]vidence|metti?ant en [ée]vidence|focus(?:ing|ed)? on|hund[ae]\w*|elev[ae]\w*|levant[ae]\w*|raise|lift|sink)\s+"
                r"(?:s[oó]lo\s+|only\s+)?(?:el (?:estado|municipio) de\s+|the state of\s+|a\s+|en\s+|to\s+)?)[«\"']?" + _NAME),
     re.compile(r"(?i:\b(?:que|donde|con|where|with|make|com|o[nù]|avec|onde|faz)\s+(?:se vea\s+|se note\s+|el (?:estado|municipio) de\s+)?)[«\"']?" + _NAME +
-               r"[»\"']?\s+(?i:(?:se vea|salga|quede|aparezca|est[eé]|looks?|is|appears?|to|pare[cç]a|soit|fique|como|muy)?\s*(?:flot\w*|flut\w*|float\w*|elevad\w*|eleve|levantad\w*|raised|hundid\w*|sunken|"
+               r"[»\"']?\s+(?i:(?:se vea|salga|quede|aparezca|tenga|lleve|has|est[eé]|looks?|is|appears?|to|pare[cç]a|soit|fique|como|muy)?\s*(?:flot\w*|flut\w*|float\w*|despegad\w*|(?:la |una )?(?:orilla|borde|esquina) (?:se )?(?:despeg|desprend)\w*|a? ?peel\w*|elevad\w*|eleve|levantad\w*|raised|hundid\w*|sunken|"
                r"resaltad\w*|highlighted|a color|en color|in colou?r|sur[eé]lev\w*|afundad\w*|enfonc\w*|con (?:la |una )?(?:banda|franja)))"),
 )
 
@@ -101,6 +124,10 @@ def options(text, n, context=None):
     """Parámetros de design_map que dice la frase: {} si no trae nada de esto."""
     out = {}
     quoted = re.sub(r"[«\"“].*?[»\"”]", " ", n)     # lo que va entre comillas es un título, no un estilo
+    symbols = _symbols(quoted, context)
+    if symbols:
+        out["symbols"] = symbols
+        quoted = _strip_symbols(quoted)
     style = style_in(quoted)
     if style:
         out["style"] = style
@@ -127,11 +154,38 @@ def options(text, n, context=None):
         if normalize(name).split()[0] not in ("instagram", "facebook", "owen", "qgis"):
             out["focus"] = name
     for key, rx in _FX:
-        if rx.search(quoted) and (out.get("focus") or key in ("desenfoque", "gris") and re.search(r"\b%s\b" % _REST, quoted)
+        if rx.search(quoted) and (out.get("focus") or key == "despegado" or key in ("desenfoque", "gris") and re.search(r"\b%s\b" % _REST, quoted)
                                   or re.search(r"\befecto\b", quoted)):
             out["focus_effect"] = key
             break
     return out
+
+
+def _strip_symbols(n):
+    for _k, rx in _SYMBOL:
+        n = rx.sub(" ", n)
+    return n
+
+
+def _symbols(n, context):
+    """«Municipios en punto de cruz y Ríos que se ensanchan» → «cruz:Municipios, rio:Ríos»; sin capa cerca, sólo la simbología."""
+    from ..core import gis_knowledge as gk
+    layers = gk.context_layers(context) if context else []
+    out, start = [], 0
+    hits = sorted((m.start(), m.end(), k) for k, rx in _SYMBOL for m in [rx.search(n)] if m)
+    for i, (a, b, key) in enumerate(hits):
+        if a < start:
+            continue                        # «punteado» dentro de otra
+        end = hits[i + 1][0] if i + 1 < len(hits) else len(n)
+        before, after = n[start:a], re.split(r"[,;.]| y | and | e | et ", n[b:end], maxsplit=1)[0]
+        named = gk.mentioned_layers(before, layers) or gk.mentioned_layers(after, layers)
+        if len(named) > 1:                  # la que está más cerca
+            named = sorted(named, key=lambda l: before.rfind(normalize(l["name"])))[-1:]
+        kinds = S.SYMBOLS[key][0].split()
+        named = [l for l in named if l["kind"] in kinds]
+        out.append(key + (":" + named[0]["name"] if named else ""))
+        start = b
+    return ", ".join(out) or None
 
 
 def drawn_map(text, n):
@@ -146,6 +200,10 @@ def to_text(a):
     style = a.get("style")
     if style:
         out += " como los de John Nelson" if style == "john nelson" else " estilo %s" % style
+    for part in str(a.get("symbols") or "").split(","):
+        key, _s, layer = part.strip().partition(":")
+        if key in _SYMBOL_TEXT:
+            out += (" con %s" % layer if layer else " con") + " " + ("que " if key == "rio" else "en " if layer else "") + _SYMBOL_TEXT[key]
     if a.get("view"):
         out += {"globo": " en un globo", "mundo": " en planisferio"}.get(a["view"], " desde el %s" % a["view"])
     if a.get("texture"):

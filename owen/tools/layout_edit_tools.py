@@ -660,7 +660,7 @@ def register(qtools):
               "orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, "
               "recorte, suizo, academico, dramatico, cartel, iluminado, marino, plumilla, fantasia, crestas, acuarela, boceto, bloques, "
               "tipografico), palette (colores de Sanzo Wada), focus para resaltar un lugar y apagar lo demás (focus_effect dice cómo), "
-              "texture (papel), view (globo o polos), oblique, timeline o size_by.",
+              "symbols (simbología especial de una capa), texture (papel), view (globo o polos), oblique, timeline o size_by.",
               [lay_param, Param("background", "string", "color de la hoja", required=False),
                Param("orientation", "string", "vertical | horizontal", required=False),
                Param("size", "string", "hoja o formato de pantalla", required=False),
@@ -668,7 +668,8 @@ def register(qtools):
                Param("focus", "string", "lugar que se resalta; 'no' para quitarlo", required=False),
                Param("palette", "string", "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»); 'no' para "
                                           "quitarlos", required=False),
-               Param("focus_effect", "string", "cómo se ve el lugar resaltado: resaltar | elevado | hundido | banda | desenfoque | gris", required=False),
+               Param("focus_effect", "string", "cómo se ve el lugar resaltado: resaltar | elevado | hundido | banda | despegado | desenfoque | gris", required=False),
+               Param("symbols", "string", "simbología especial de una capa: «cruz:Municipios», «madera»…; 'no' para quitarla", required=False),
                Param("texture", "string", "papel | doblado | arrugado | gastado | vineta | no", required=False),
                Param("view", "string", "polo sur | polo norte | globo | mundo | no", required=False),
                Param("oblique", "boolean", "relieve en vista oblicua", required=False),
@@ -682,7 +683,7 @@ def register(qtools):
                                        "combinacion": "palette", "colores": "palette"})
     def edit_layout_page(layout=None, background=None, orientation=None, size=None, style=None, focus=None, palette=None,
                          ranking=None, inset=None, add_page=None, focus_effect=None, texture=None, view=None, oblique=None, timeline=None,
-                         size_by=None):
+                         size_by=None, symbols=None):
         lay = resolve_layout(layout)
         pages = lay.pageCollection()
         messages = []
@@ -693,7 +694,7 @@ def register(qtools):
             orient = None
         made = lay.customProperty(DESIGN)
         art = {key: v for key, v in (("focus_effect", focus_effect), ("texture", texture), ("view", view), ("oblique", oblique),
-                                     ("timeline", timeline), ("size_by", size_by)) if v is not None}
+                                     ("timeline", timeline), ("size_by", size_by), ("symbols", symbols)) if v is not None}
         if style or focus or palette or art or ranking is not None or inset is not None or (made and (orient or size)):
             opts = {}
             if made:
@@ -711,7 +712,7 @@ def register(qtools):
             from ..core import map_style as S
             if S.parse_view(opts.get("view")) and S.STYLES[S.parse_style(opts.get("style"))].get("art") in S.RELIEF:
                 opts.pop("view" if style else "style")      # el terreno y el planeta no van juntos: manda lo último que se pidió
-            for key in ("focus", "palette", "focus_effect", "view", "timeline", "size_by"):
+            for key in ("focus", "palette", "focus_effect", "view", "timeline", "size_by", "symbols"):
                 if normalize(str(opts.get(key) or "")) in ("no", "ninguno", "ninguna", "nada"):
                     opts.pop(key)
             if opts.get("focus_effect") and not opts.get("focus"):

@@ -66,8 +66,19 @@ NEW = [
     ("faça um mapa estilo Terra Média", {"style": "fantasia"}),
     ("fais une carte à l'aquarelle", {"style": "acuarela"}),
     ("fais une carte style Terre du Milieu", {"style": "fantasia"}),
+    # con las simbologías de Simbología avanzada (2.80.0)
+    ("haz un mapa de los estados en punto de cruz", {"symbols": "cruz:estados", "layer": "estados"}),
+    ("haz un mapa de los estados como grabado en madera", {"symbols": "madera:estados", "style": "atlas", "layer": "estados"}),
+    ("haz un mapa de los estados con la orilla despegada", {"focus_effect": "despegado", "layer": "estados"}),
+    ("haz un mapa donde Jalisco tenga la orilla despegada", {"focus": "Jalisco", "focus_effect": "despegado"}),
+    ("haz un mapa de los sismos con esferas de vidrio", {"symbols": "orbe:sismos", "layer": "sismos"}),
+    ("make a cross stitch map of estados", {"symbols": "cruz:estados", "layer": "estados"}),
+    ("faça um mapa de estados em ponto cruz", {"symbols": "cruz:estados", "layer": "estados"}),
+    ("fais une carte de estados en point de croix", {"symbols": "cruz:estados", "layer": "estados"}),
 ]
 EDIT = [
+    ("pon los estados en punto de cruz en el mapa", {"symbols": "cruz:estados"}),
+    ("quita el punto de cruz del layout", {"symbols": "no"}),
     ("ponle estilo acuarela al layout", {"style": "acuarela"}),
     ("pasa el layout a estilo tierra media", {"style": "fantasia"}),
     ("ahora hazlo como los de John Nelson", {"style": "john nelson"}),
@@ -82,7 +93,7 @@ EDIT = [
     ("resalta Jalisco en el mapa", {"focus": "Jalisco"}),
 ]
 # Hablan de otra cosa aunque lleven palabras parecidas
-OTHER = ["resalta los ríos", "dibuja a mano un polígono en el mapa", "crea un buffer de 500 m a los ríos",
+OTHER = ["aplica punto de cruz a los estados", "resalta los ríos", "dibuja a mano un polígono en el mapa", "crea un buffer de 500 m a los ríos",
          "haz un croquis de localización de los estados", "extrae las crestas del MDE", "corta los ríos con los estados",
          "¿qué es un mapa en acuarela?", "haz una gráfica de barras por año de los sismos", "calcula el sombreado del MDE_Jalisco",
          "cambia el tamaño de la letra del título", "haz un perfil topográfico del MDE_Jalisco", "agrega el campo globo a los estados"]

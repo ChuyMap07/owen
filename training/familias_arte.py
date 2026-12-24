@@ -37,8 +37,8 @@ WORDS = (
          places=("Puebla",), areas=("Distritos",), paper=(("sobre papel viejo", "gastado"),), view=(("mirando al polo sur", "polo sur"),), points=("Tornados",),
          years=("y una gráfica de cada año abajo",), other=(("ahora en {s}", None),)),
 )
-FOREIGN = (("en", "make a map like the ones by John Nelson", "I'll draw the map in that style.", "john nelson"),
-           ("pt", "faça um mapa em aquarela", "Faço o mapa em aquarela.", "acuarela"), ("fr", "fais une carte comme la Terre du Milieu", "Je dessine la carte.", "fantasia"))
+FOREIGN = (("en", "make a map of {a} like the ones by John Nelson", "I'll draw the map in that style.", "john nelson"),
+           ("pt", "faça um mapa de {a} em aquarela", "Faço o mapa em aquarela.", "acuarela"), ("fr", "fais une carte de {a} comme la Terre du Milieu", "Je dessine la carte.", "fantasia"))
 NAMES = {"acuarela": "acuarela", "boceto": "boceto a lápiz", "plumilla": "plumilla", "fantasia": "estilo Tierra Media", "dramatico": "relieve dramático"}
 
 
@@ -96,4 +96,4 @@ def examples(split, i, rng):
              step(D, layer="pt%d" % i, size_by=size, timeline=when)),
         case("cambio", seen, cap(rng, rng.choice(w["other"])[0].format(s=NAMES[new])), "Cambio el estilo del mapa.", step(E, style=new), history=past),
         case("ajuste", seen, cap(rng, tune[0]), "Hago los cambios en el layout.", step(E, **tune[1]), history=past),
-        case("idioma", ctx, foreign, reply, step(D, style=style), lang=lang)]
+        case("idioma", ctx, foreign.format(a=area), reply, step(D, layer="ar%d" % i, style=style), lang=lang)]

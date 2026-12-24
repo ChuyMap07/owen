@@ -19,7 +19,7 @@ CATEGORIES = {
     "estilo": ["color_features", "set_layer_color", "set_layer_style", "set_categorized_style",
                "set_graduated_style", "set_labels", "set_layer_opacity", "set_raster_style", "list_color_ramps",
                "auto_style", "find_color_palettes", "apply_color_palette", "set_heatmap_style", "set_proportional_symbols", "density_map", "bivariate_map",
-               "multivariate_map", "set_diagrams", "apply_pastel_colors"],
+               "multivariate_map", "set_diagrams", "apply_pastel_colors", "open_symbology", "apply_symbol_recipe", "export_arcgis_style"],
     "capas": ["make_output_folder", "load_folder", "rename_layer", "remove_layer", "add_layer_from_file", "add_basemap", "list_basemaps", "add_world_map", "add_points_from_table", "set_project_crs",
               "select_by_location", "export_layer",
               "set_project_title", "field_statistics", "set_layer_filter", "clear_layer_filter",
@@ -45,7 +45,7 @@ CATEGORIES = {
     "geoproceso": ["travel_time_area", "convert_geometry", "voronoi_polygons", "split_by_lines", "buffer_layer", "clip_layer", "dissolve_layer", "intersect_layers", "difference_layers",
                    "merge_layers", "reproject_layer", "centroids", "count_points_in_polygons", "spatial_join",
                    "select_by_location"],
-    "terreno": ["terrain_profile", "viewshed", "georeference_image", "interpolate", "triangulate", "delineate_watersheds", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
+    "terreno": ["terrain_profile", "viewshed", "terrain_style", "georeference_image", "interpolate", "triangulate", "delineate_watersheds", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
                 "set_raster_style", "reclassify_slope", "terrain_ruggedness", "find_depressions", "flow_accumulation",
                 "stream_order", "main_channel", "basin_geomorphology", "basin_morphometry", "hypsometric_curve", "drainage_density",
                 "raster_calculator"],
@@ -484,6 +484,14 @@ _TASKS = [
      ("basin_geomorphology", "basin_morphometry", "hypsometric_curve")),
     (r"\b3 ?-?d\b|tres dimensiones|tridimensional|three dimensions|trois dimensions|\b(?:escena|scene|cena|maqueta|blender|stl|extru\w+|volumen)\b|"
      r"\bimpr\w+ 3|\bterrazas\b|\b(?:levanta\w*|raise|eleva\w*)\b", None, ("view_3d", "export_3d", "relief_3d", "style_3d")),
+    (r"simbologia avanzada|advanced symbology|symbologie avancee|\barc ?gis\b|\.?lyrx\b", None, ("open_symbology", "export_arcgis_style")),
+    (r"\barc ?gis\b|\b(?:galeria|gallery|galerie)\b", None, ("use_arcgis_gallery",)),
+    (r"\befectos?\b|\beffects?\b|\befeitos?\b|\beffets?\b|luciernaga|firefl|vaga-?lume|luciole|acuarela|watercolo|aquarel|tanaka|punteado|stippl|pontilhado|pointill|"
+     r"papel recortado|paper ?cut|esferas? de|canicas|marbles|oleaje|achurad|hachur|punto de cruz|cross.stitch|grabado|wood ?cut|humo|smoke|neon|glow|brill|"
+     r"\bcubos\b|\bcubes\b|dibujad|drawn|a pluma|desvanec|\bfade\b|ensanch|iluminad|illuminat|lineas de agua|water ?lines", None, ("apply_symbol_recipe",)),
+    (r"punto de cruz|cross.stitch|ponto cruz|point de croix|bordad|grabado|wood ?cut|despeg|peel|calcomania", r"\n\s*- layout '", ("edit_layout_page",)),
+    (r"luces de colores|colou?red lights|grafito|graphite|grafite|cromatic|chromati|bruma|niebla|neblina|\bmist\b|\bfog\b|nevoa|brume|brouillard|guijarro|pebble|seixo|galet|falso 3|fake 3|faux 3|"
+     r"achurad|hachur|terrazas|terraces|oblicu|obliqu|(?:sombreado|relieve|hillshade|relief|relevo) (?:artistic|bonit|difer|ambient|estilo)", None, ("terrain_style",)),
     (r"cuant\w* (?:gente|personas|habitantes)|how many people|poblacion (?:estimada|que vive)|\bestima\w* la poblacion|"
      r"\b(?:edificios|construcciones|buildings|batiments|predios|calles|streets|ruas|rios y lagos|rivers and lakes|uso del suelo de overture|"
      r"farmacias|pharmacies|hospital\w*|escuelas|schools|restaurantes|hoteles|gasolineras|bancos)\b[^?]* (?:de|en|a|in|of|del|do|da|cerca|alrededor) |"

@@ -350,6 +350,8 @@ class SetupDialog(QDialog):
         self.chk_glide = card.switch(tr("Zoom suave del mapa"), tr("Transición fluida al acercar o alejar"))
         self.chk_maps = card.switch(tr("Varios mapas con pestañas"),
                                     tr("Cada mapa del proyecto con sus propias capas; los layouts también en pestañas"))
+        self.chk_symbology = card.switch(tr("Simbología avanzada"),
+                                         tr("Panel de estilos al modo de ArcGIS Pro · Su botón está arriba de las capas"))
         self.chk_class = card.switch(tr("Modo clase"),
                                      tr("Explica cada paso e incluye instrucciones manuales en QGIS"))
         lv.addWidget(card)
@@ -860,6 +862,8 @@ class SetupDialog(QDialog):
         self.chk_class.setChecked(settings.class_mode())
         from ..core import maps
         self.chk_maps.setChecked(maps.enabled())
+        from ..core import symbology
+        self.chk_symbology.setChecked(symbology.enabled())
         from ..core import i18n
         idx = self.cb_lang.findData(i18n.preference())
         self.cb_lang.setCurrentIndex(max(0, idx))
@@ -1225,7 +1229,7 @@ class SetupDialog(QDialog):
         settings.set_("ollama_model", self.ed_omodel.text().strip())
         settings.set_("learning", "true" if self.chk_learn.isChecked() else "false")
         for key, chk in (("mascot", self.chk_mascot), ("prewarm", self.chk_prewarm), ("glide", self.chk_glide),
-                         ("class_mode", self.chk_class), ("multimap", self.chk_maps)):
+                         ("class_mode", self.chk_class), ("multimap", self.chk_maps), ("simbologia", self.chk_symbology)):
             settings.set_(key, "true" if chk.isChecked() else "false")
         from ..core import i18n
         new_lang = self.cb_lang.currentData()

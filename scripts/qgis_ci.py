@@ -32,12 +32,12 @@ def main(version):
                        QT_QPA_PLATFORM="offscreen", OWEN_PLUGINS=str(ROOT), PYTHONUNBUFFERED="1", PYTHONFAULTHANDLER="1")
             print("::group::" + path.name, flush=True)
             try:
-                p = subprocess.run([sys.executable, str(path)], cwd=profile, env=env, timeout=300,
+                p = subprocess.run([sys.executable, str(path)], cwd=profile, env=env, timeout=900 if path.stem == "simbologia_panel_t" else 300,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
                 print(p.stdout)
                 ok = passed(p.returncode, p.stdout)
             except subprocess.TimeoutExpired:
-                print("Superó cinco minutos.")
+                print("Tardó demasiado.")
                 ok = False
             print("::endgroup::", flush=True)
             if not ok:

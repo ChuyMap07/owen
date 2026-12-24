@@ -7,8 +7,10 @@ Se aplica con el renderizador 3D de QGIS: el proyecto se ve igual sin Owen.
 """
 import copy
 import json
+import re
 
 KEY = "owen/simbolo3d"
+ADVANCED_KEY = "simbologia_avanzada/3d"      # la pestaña 3D del panel Simbología avanzada; en una capa sólo manda una de las dos
 MAX_CLASSES = 60
 
 ELEVATION = {"suelo": "Sobre el suelo", "relativa": "Relativa al suelo", "absoluta": "A una altura absoluta"}
@@ -235,22 +237,83 @@ def apply(layer, config, scale=1.0):
             renderer.setSymbol(_symbol(kind, config, color, names, marker, scale))
             layer.setRenderer3D(renderer)
     layer.setCustomProperty(KEY, json.dumps(config, ensure_ascii=False))
+    layer.removeCustomProperty(ADVANCED_KEY)
     if hasattr(layer, "trigger3DUpdate"):
         layer.trigger3DUpdate()
 
 
-def saved(layer):
+def _json(layer, key):
     try:
-        data = json.loads(str(layer.customProperty(KEY, "") or ""))
+        data = json.loads(str(layer.customProperty(key, "") or ""))
     except ValueError:
         return None
-    return normalized(data) if isinstance(data, dict) else None
+    return data if isinstance(data, dict) else None
+
+
+def saved(layer):
+    data = _json(layer, KEY)
+    return normalized(data) if data is not None else None
+
+
+# ------------------------------------------------------------------ la misma capa en el panel Simbología avanzada
+# «Capas 3D» (la escena) y la pestaña 3D del panel escriben el mismo renderizador de QGIS con opciones distintas. Cada una lee lo que
+# dejó la otra, para que al abrir una capa se vea cómo está y no los valores de fábrica.
+_ALTITUDES = {"suelo": "ground", "relativa": "relative", "absoluta": "absolute"}
+_EXTRUSIONS = {"ninguna": "none", "base": "base", "plana": "min", "absoluta": "absolute"}
+_MATERIALS = {"normal": "matte", "ilustracion": "gooch", "metal": "metal"}
+_LINES = {"franja": "strip", "muro": "wall", "tubo": "square", "simple": "simple"}
+_SHAPES = {"esfera": "sphere", "cilindro": "cylinder", "cono": "cone", "cubo": "cube", "toro": "torus", "plano": "plane",
+           "modelo": "model", "simbolo": "billboard"}
+
+
+def _back(table, value, default):
+    return next((k for k, v in table.items() if v == value), default)
+
+
+def from_advanced(data):
+    """Las opciones de la pestaña 3D del panel, como configuración de la escena; None si no hay."""
+    if data is None:
+        return None
+    unit = data.get("unit", "m")
+    config = {"enabled": True, "elevation": _back(_ALTITUDES, data.get("altitude", "ground"), "suelo"), "offset": data.get("offset", 0.0),
+              "extrusion": "plana" if data.get("extrusion") == "max" else _back(_EXTRUSIONS, data.get("extrusion", "none"), "ninguna"),
+              "height": data.get("expression", ""), "unit": unit if unit in UNITS else "m",
+              "colors": "uno" if data.get("color_source") == "single" else "mapa", "color": data.get("color", "#b3b3b3"),
+              "material": _back(_MATERIALS, data.get("material", "matte"), "normal"),
+              "edges": data.get("edges", False), "edge_color": data.get("edge_color", "#404040"),
+              "line": "muro" if data.get("line_style") == "rectangle" else _back(_LINES, data.get("line_style", "strip"), "franja"),
+              "line_width": data.get("line_width", 2.0), "line_height": data.get("line_height", 2.0),
+              "shape": _back(_SHAPES, data.get("shape", "cylinder"), "cilindro"), "size": data.get("height", 10.0), "model": data.get("model", "")}
+    factor = float(data.get("exaggeration", 1.0) or 1.0)
+    if factor != 1 and config["height"]:
+        text = str(config["height"]).strip()
+        config["height"] = "(%s) * %.12g" % (quoted(text) if re.fullmatch(r"[^\W\d]\w*", text) else text, factor)
+    return normalized(config)
+
+
+def to_advanced(config):
+    """La configuración de la escena, como opciones de la pestaña 3D del panel; None si no hay o la capa está plana."""
+    if config is None or not config["enabled"]:
+        return None
+    height, unit = str(config["height"] or "").strip() or "%.12g" % float(config["height_value"] or 0), config["unit"]
+    out = {"altitude": _ALTITUDES[config["elevation"]], "offset": float(config["offset"]), "extrusion": _EXTRUSIONS[config["extrusion"]],
+           "expression": height if config["extrusion"] != "ninguna" else "", "unit": "m" if unit == "pisos" else unit,
+           "exaggeration": UNITS["pisos"][1] if unit == "pisos" else 1.0,
+           "color_source": "2d" if config["colors"] == "mapa" else "single", "color": config["color"],
+           "material": _MATERIALS[config["material"]], "edges": bool(config["edges"]), "edge_color": config["edge_color"],
+           "line_style": _LINES[config["line"]], "line_width": float(config["line_width"]), "line_height": float(config["line_height"]),
+           "shape": _SHAPES[config["shape"]], "width": float(config["size"]), "height": float(config["size"]), "model": config["model"]}
+    if config["shape"] == "modelo":
+        out.update(width=1.0, height=1.0)
+    elif config["shape"] == "cilindro":
+        out["width"] = float(config["size"]) / 2
+    return out
 
 
 def read(layer):
     """La configuración guardada o una propuesta para la capa, sin aplicarla."""
     from . import scene3d
-    found = saved(layer)
+    found = saved(layer) or from_advanced(_json(layer, ADVANCED_KEY))
     if found:
         return found
     config = normalized({"enabled": layer.renderer3D() is not None})
