@@ -137,6 +137,26 @@ def _no_culling():
     return getattr(Qgs3DTypes, "CullingMode", Qgs3DTypes).NoCulling
 
 
+def tune_effects(settings, side):
+    """Las sombras de QGIS sólo llegan a 1.5 km de la cámara y la profundidad mira 25 m alrededor: en una escena de kilómetros no se ven.
+    Python no tiene esas clases, así que se cambian en el XML de la vista (las capas y el terreno se ponen después)."""
+    from qgis.core import Qgis, QgsReadWriteContext
+    from qgis.PyQt.QtXml import QDomDocument
+    doc, context = QDomDocument("owen"), QgsReadWriteContext()
+    xml = settings.writeXml(doc, context)
+    sun = any(x.type() == Qgis.LightSourceType.Directional for x in settings.lightSources())
+    if xml.isNull() or not sun:
+        return
+    for tag, values in (("shadow-rendering", {"max-shadow-rendering-distance": int(max(1500, 4 * side)), "shadow-map-resolution": 4096, "selected-directional-light": 0}),
+                        ("screen-space-ambient-occlusion", {"radius": max(25.0, side / 30), "intensity": 3})):
+        part = xml.firstChildElement(tag)
+        if part.isNull():
+            return
+        for k, v in values.items():
+            part.setAttribute(k, str(v))
+    settings.readXml(xml, context)
+
+
 def raise_buildings(layer, expression):
     """Levanta los polígonos de la capa: su base sigue el terreno."""
     symbol3d.apply(layer, {"elevation": "relativa", "extrusion": "plana", "height": expression, "colors": "uno"})
@@ -150,7 +170,8 @@ class _Scene:
         self.terrain = self.walls = None     # capas propias, fuera del proyecto
         self.layers = []                     # las últimas capas de su mapa
         self.old = []                        # paredes que ya se cambiaron y la vista todavía puede tener en uso
-        self.busy = False
+        self.busy = self.tuned = False
+        self.identify = False                # con «Identificar» encendido las paredes se quitan: QGIS las contesta a ellas
 
 
 class Book:
@@ -540,6 +561,9 @@ class Book:
                 raise_buildings(layer, d["expression"])
         self._rescale(scene)
         side = max(d["rect"][2] - d["rect"][0], d["rect"][3] - d["rect"][1])
+        if not scene.tuned:
+            scene.tuned = True
+            tune_effects(settings, side)
         terrain = QgsDemTerrainSettings.create() if hasattr(QgsDemTerrainSettings, "create") else QgsDemTerrainSettings()
         terrain.setLayer(scene.terrain)
         terrain.setVerticalScale(d["exaggeration"])
@@ -576,7 +600,7 @@ class Book:
         """Las capas encendidas de su mapa, de arriba a abajo; debajo el relieve y, sueltas, las paredes."""
         keep = self._map_layers(scene)
         block = any(x.customProperty("owen_relieve3d") == "terrazas" for x in keep)      # las terrazas ya traen sus costados
-        return ([scene.walls] if scene.walls is not None and not block else []) + keep + [scene.terrain]
+        return ([scene.walls] if scene.walls is not None and not block and not scene.identify else []) + keep + [scene.terrain]
 
     def _apply(self, scene):
         if scene.busy or not _alive(scene.canvas) or scene.terrain is None:
@@ -592,6 +616,13 @@ class Book:
             scene.old = []
         finally:
             scene.busy = False
+
+    def identifying(self, sid, on):
+        """El rayo de «Identificar» atraviesa el terreno y siempre topa con las paredes o el piso: mientras se usa, no están."""
+        scene = self.scenes.get(sid)
+        if scene is not None and scene.identify != bool(on):
+            scene.identify = bool(on)
+            self._apply(scene)
 
     def _map_changed(self, *_):
         from qgis.PyQt.QtCore import QTimer

@@ -573,6 +573,9 @@ class ScenePage(QWidget):
             self.navigator = Navigator(glass, self.t, self.act, lambda a: self.book.turn(self.scene_id, a), lambda a: self.book.tilt(self.scene_id, a))
             self.navigator.set_wanted(self.nav_on)
             self.glass = glass
+        ask = self.book.action(self.scene_id, "m3DActionIdentify")
+        if ask is not None:
+            ask.toggled.connect(lambda on: self.book.identifying(self.scene_id, on))
         self._sync()
 
     def show_panel(self, on):
@@ -580,6 +583,7 @@ class ScenePage(QWidget):
             from ..ui.panel_3d import Layer3DPanel
             self.panel = Layer3DPanel(lambda: self.book.layers(self.scene_id), lambda: self.book.scale(self.scene_id), self)
             self.panel.applied = self.contents.later
+            self.panel.picked = self._panel_picked
             self.body.addWidget(self.panel)
             self.body.setStretchFactor(self.body.count() - 1, 0)
         if self.panel is not None:
@@ -589,6 +593,13 @@ class ScenePage(QWidget):
                 if self.chosen:
                     self.panel.choose(self.chosen)
         self.b_layers.setChecked(bool(on))
+
+    def _panel_picked(self, layer_id):
+        """Se eligió otra capa en el panel: también manda en la cinta (si no, al primer cambio el panel regresaba a la de antes)."""
+        if self.pick.findData(layer_id) >= 0:
+            self._choose(layer_id)
+        else:
+            self.chosen = layer_id
 
     def layers_changed(self):
         self.contents.later()
