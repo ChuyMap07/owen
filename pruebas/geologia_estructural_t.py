@@ -211,5 +211,165 @@ with tempfile.TemporaryDirectory() as tmp:
                     else down(u))
     check("sin servidor dice qué PDF faltan", out["missing"] == [reps[0]["docs"][0][1]] or
           out["reports"][0]["docs"], out)
+# ---- 2.77.0: formatos vistos en informes reales del SGM y páginas escaneadas
+got = [(R.strike(s), R.dip(d)) for s, d in (("N 55° W", "15° SW"), ("N 33º W", "60°NW"), ("N 15`W", "6°NE"))]
+check("rumbo y echado con º, ` y espacios", got == [(305, (15, "SW")), (327, (60, "NW")), (345, (6, "NE"))], got)
+got = R.dip("80-85° NE")
+check("un intervalo de echado da su promedio", got[0] in (82, 82.5, 83) and got[1] == "NE", got)
+xs = (30, 70, 130, 200, 260, 330, 390, 460)
+page = table(60, ("ZONA", "X", "Y", "RUMBO", "RUMBODIR", "ECHADO", "ECHADODIR", "OBSERVACIONES"), xs) + \
+    table(75, ("13Q", "432,000", "2,740,100", "45", "NW", "30", "SW", "Falla"), xs) + \
+    table(89, ("13Q", "432,500", "2,740,900", "20", "NE", "65", "SE", "Fractura"), xs)
+rows = R.read_table([(1, page)])
+check("rumbo y echado con su cuadrante en columnas aparte", [(x["rumbo"], x["echado"], x["dir_echado"], x["kind"]) for x in rows] ==
+      [(135, 30, 225, "falla"), (20, 65, 110, "fractura")], rows)
+check("lee la zona UTM", [x["zone"] for x in rows] == [13, 13], rows)
+xs = (30, 80, 150, 230, 290, 350)
+split = table(60, ("ESTACION", "X", "Y", "RUMBO", "ECHADO"), (30, 80, 150, 240, 320)) + \
+    table(75, ("PL-1", "432000", "2740100", "N", "10° W", "15° NE"), (30, 80, 150, 230, 250, 320)) + \
+    table(89, ("PL-2", "432500", "2740900", "N", "86° W"), (30, 80, 150, 240, 320))
+rows = R.read_table([(1, split)])
+check("la N separada de su número sigue siendo el rumbo", [(x["rumbo"], x["echado"], x["dir_echado"]) for x in rows] ==
+      [(350, 15, 80), (180, 86, 270)], rows)
+loose = table(75, ("PL-1", "432000", "2740100", "Falla", "N 40° E", "89° NW"), (30, 80, 150, 230, 300, 380)) + \
+    table(89, ("PL-2", "432500", "2740900", "Falla", "N 55° E"), (30, 80, 150, 230, 300))
+rows = R.read_table([(1, loose)])
+check("«N 40° E» es un rumbo y no «N» con 40° al E", [(x["rumbo"], x["echado"], x["dir_echado"]) for x in rows] ==
+      [(220, 89, 310)], rows)
+assay = table(60, ("MUESTRA", "ESTE", "NORTE", "Ag ppm", "Cu ppm", "Zn ppm"), xs) + \
+    table(75, ("EM-01", "432000", "2740100", "0.68", "1", "20"), xs) + table(89, ("EM-02", "432500", "2740900", "124", "33", "7"), xs)
+good = table(60, ("ESTACION", "X", "Y", "RUMBO", "ECHADO"), xs) + table(75, ("IT-1", "432000", "2740100", "N45°W", "30°SW"), xs)
+rows = R.read_table([(1, good), (2, assay)])
+check("los análisis químicos no son mediciones", len(rows) == 1 and rows[0]["page"] == 1, rows)
+
+from owen.core import scan_table as T
+check("sólo vale lo que se leyó igual dos veces", (T._vote(["N 45 W", "N 48 W", "N 45 W"]), T._vote(["N 45 W", "N 48 W", None]))
+      == ("N 45 W", None))
+check("confusiones del OCR", (T.clean_strike("N5S'E"), T.clean_strike("N")) == ("N 55 E", None), T.clean_strike("N5S'E"))
+try:
+    import pymupdf
+except ImportError:
+    pymupdf = None
+if pymupdf:
+    import numpy as np
+    doc = pymupdf.open(); pg = doc.new_page()
+    X, Yy = (60, 130, 210, 300, 380, 470), [100 + 20 * i for i in range(8)]
+    for v in X:
+        pg.draw_line((v, Yy[0]), (v, Yy[-1]))
+    for v in Yy:
+        pg.draw_line((X[0], v), (X[-1], v))
+    body = [("ESTACION", "X", "Y", "RUMBO", "ECHADO")] + [
+        ("IT-%d" % i, "43%d" % (2150 + 100 * i), "2740%d" % (110 + i), "N %d W" % (20 + i), "%d SW" % (30 + i)) for i in range(6)]
+    for i, r in enumerate(body):
+        for j, t in enumerate(r):
+            pg.insert_text((X[j] + 6, Yy[i] + 14), t, fontsize=10)
+    pic = pg.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+    scan = pymupdf.open(); page = scan.new_page()
+    page.insert_image(page.rect, pixmap=pic)
+    found_grid = T.grid(page)
+    check("encuentra las líneas de la tabla escaneada", found_grid and (len(found_grid[1]), len(found_grid[2])) == (8, 6),
+          found_grid and found_grid[1:])
+    check("una página sin tabla no da nada", T.words(pymupdf.open().new_page()) == [])
+    from owen.core import pdfmap
+    if pdfmap.ocr_backend():
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = os.path.join(tmp, "A.pdf"); scan.save(pdf)
+            info = R.read_pdf(pdf)[1]
+            rows, left = R.read_scans(pdf, info["scanned"], 9e12)
+            bad = [x for x in rows if (x["rumbo"], x["echado"]) not in [((160 - i) % 360, 30 + i) for i in range(6)]]
+            check("lee la tabla escaneada sin inventar", info["scanned"] == [0] and left == 0 and len(rows) >= 4 and not bad and
+                  all("OCR" in x["nota"] for x in rows), (info, rows))
+            real, T.words = T.words, None                                # ya no hace falta volver a leerla
+            check("lo ya leído se conserva para seguir después", R.read_scans(pdf, info["scanned"], 0) == (rows, 0))
+            T.words = real
+# ---- 2.77.1: los símbolos de las cartas recientes y la comparación con el informe
+def fill(pts):
+    d = path([pts + [pts[0]]], None)
+    return dict(d, type="f", fill=K, color=None, width=None, items=d["items"][:-1])      # sin repetir el cierre, como el PDF
+
+
+def one(drawings, words=(), glyphs=()):
+    m = Y.measures(drawings, FRAME, list(words), glyphs)
+    return [(x["tipo"], x["dir"] and (round(math.copysign(1, x["dir"][0])) if abs(x["dir"][0]) > 0.5 else 0), x["echado"]) for x in m]
+
+
+box = [fill([(100, 96), (101.5, 96), (101.5, 104), (100, 104)]), path([[(100, 91), (100, 96)]], .72), path([[(100, 104), (100, 109)]], .72)]
+check("fractura: cajita con la barra cortada", one(box, [word("70°", 110, 100)]) == [("fractura", 1, 70)], one(box))
+flow = [path([[(100, 96), (100, 104)]], .72), path([[(100, 98), (106.6, 98)]], .72), path([[(100, 102), (106.6, 102)]], .72),
+        path([[(105, 97), (107.8, 100), (105, 103)]], .72)]
+check("flujo: flecha ancha", one(flow, [word("25°", 116, 100)]) == [("flujo", 1, 25)], one(flow))
+cross = [path([[(100, 91.5), (100, 100)], [(100, 100), (100, 108.5)], [(96.5, 100), (100, 100)], [(100, 100), (103.5, 100)],
+               [(103.5, 100), (103.5, 99), (105.5, 100), (103.5, 101), (103.5, 100)]], .48)]
+check("pseudoestratificación: barra cruzada por su flecha, no echado vertical",
+      one(cross, [word("40°", 112, 100)]) == [("pseudoestratificacion", 1, 40)], one(cross))
+fol = [path([[(100, 91), (100, 109)]], .48), fill([(100, 98), (100, 102), (104, 100)])]
+check("foliación: triángulo relleno que el PDF no cierra", one(fol, [word("61°", 112, 100)]) == [("foliacion", 1, 61)], one(fol))
+zone = [path([[(100, 90), (100, 110)]], .72), path([[(100, 100), (96, 100)]], .72), path([[(100, 110), (96, 110)]], .72)]
+check("un tramo con rayita en la punta es contorno de una zona", one(zone) == [], one(zone))
+two = [path([[(100, 91), (100, 109)]], .72), path([[(100, 100), (104, 100)]], .72), path([[(116, 91), (116, 109)]], .72),
+       path([[(116, 100), (120, 100)]], .72)]
+got = one(two, [word("30", 109, 100), word("65", 127, 100)])
+check("cada número es de un solo símbolo", got == [("rumbo_echado", 1, 30), ("rumbo_echado", 1, 65)], got)
+got = one([], [word("62°", 114, 100)], [("h", 100, 92, (0.0, 1.0), 30), ("!", 200, 100, (1.0, 0.0), 30), ("h", 900, 90, (0.0, 1.0), 30)])
+check("símbolos que son letras", [x[:2] for x in got] == [("foliacion", 1), ("fractura", 1)] and got[0][2] == 62, got)
+
+fault = [path([[(50, 200), (400, 200)]], .54), path([[(50, 300), (200, 300)]], .54), path([[(50, 350), (300, 352)]], 1.08)]
+r = S.extract(fault, FRAME, words=[], laterals=[("╟", 200, 197, (1.0, 0.0), 30)])
+check("falla lateral con sus flechas como letras", sorted((x[0], x[3]) for x in r) ==
+      [("falla_fractura", "trazo"), ("falla_lateral", "simbolo")], [(x[0], x[3]) for x in r])
+
+
+zig = [(100, 98), (100, 100), (106, 100), (106, 98), (112, 98), (112, 100), (118, 100), (118, 98)]
+seen = [path([[zig[0], zig[1], zig[2], zig[3]]], .72), path([[zig[4], zig[5], zig[6], zig[7]]], .72)]
+r = Y.without_spikes([("falla_normal", True, zig, "simbolo"), ("falla_inversa", True, [(0, 0), (2, 0), (1, 2), (0, 0)], "simbolo")], seen)
+check("las rayitas no vuelven zigzag a la falla", len(r) == 1 and {p[1] for p in r[0][2]} == {100}, r)
+
+
+def dash(x, ticks, y=100, size=12):
+    """Un guion de falla con sus rayitas, cada una como dibujo aparte."""
+    return [path([[(x, y), (x + size, y)]])] + [path([[(x + t, y), (x + t, y + 2.2)]]) for t in ticks]
+
+
+row = [d for i in range(5) for d in dash(60 + 18 * i, (0, 6, 12))]
+r = [x for x in S.extract(row, FRAME) if x[0] == "falla_normal"]
+check("cinco guiones con rayitas son una falla inferida", len(r) == 1 and r[0][1] and
+      abs(abs(r[0][2][0][0] - r[0][2][-1][0]) - 84) < 1, r)
+check("un rumbo con su rayita no es un guion", Y.ticked_dashes(dash(60, (6,)) + dash(100, (6,)) + dash(140, (6,)), FRAME) == [])
+solid = [("falla_normal", False, [(a, 0), (a + 40, 0)], "simbolo") for a in (0, 42.5, 85)]
+r = Y.link_dashes(solid)
+check("huecos mínimos: la falla sigue siendo cierta", len(r) == 1 and not r[0][1], r)
+turn = [("falla_normal", True, ln, "simbolo") for ln in ([(0, 0), (12, 0)], [(17, 0), (29, 0)], [(31, 5), (31, 17)])]
+check("no une guiones que no siguen de frente", len(Y.link_dashes(turn)) == 3)
+jog = [("falla_lateral", False, [(0, 0), (100, 0), (100, 9), (200, 9)], "simbolo")]
+r = Y.cut_jogs(jog)
+check("una falla desplazada por otra son dos pedazos", [x[2] for x in r] == [[(0, 0), (100, 0)], [(100, 9), (200, 9)]], r)
+
+
+def dato(x, y, rumbo, echado, **kw):
+    return dict({"X": x, "Y": y, "rumbo": rumbo, "echado": echado, "tipo": "estratificacion", "rumbo_txt": "", "echado_txt": "",
+                 "fuente": "informe"}, **kw)
+
+
+ch = [dato(0, 0, 10, 30), dato(1000, 0, 45, 60, tipo="foliacion_magmatica"), dato(2000, 0, 100, 20, rumbo_txt="N80°W", echado_txt="20°S"),
+      dato(3000, 0, 5, 72, cerca=[72, 45]), dato(9000, 0, 5, 72)]
+rep = [dato(5, 5, 190, 31), dato(1000, 9, 45, 60, tipo="sin especificar"), dato(2003, 0, 100, 70), dato(3000, 1, 5, 45), dato(5000, 0, 5, 45)]
+res = D.check(ch, rep)
+check("compara informe y carta", [x.get("comparacion") for x in rep] == ["coincide", "coincide", "distinta", "coincide", None] and
+      rep[2]["en_carta"] == "N80°W 20°S" and res == {"same": 3, "differ": 1, "extra": 1}, (res, rep))
+check("el tipo que el informe calla sale del símbolo", rep[1]["tipo"] == "foliacion_magmatica" and "símbolo" in rep[1]["nota"], rep[1])
+try:
+    from osgeo import osr
+except ImportError:
+    osr = None
+if osr:
+    from owen.core import pdfmap as P
+    sr = osr.SpatialReference(); sr.ImportFromEPSG(4487); sr.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    old = [dato(0, 0, 5 + 9 * i, 20 + 3 * i, x_original=600000.0 + 900 * i, y_original=2070000.0 + 700 * i, datum="ITRF92",
+                documento="A.PDF") for i in range(12)]
+    chart = P.place_rows([dict(x, datum="NAD27") for x in old], "ITRF92", 14, sr)[0]
+    new, notes = P.true_datum(chart, old, "ITRF92", 14, sr)
+    check("el informe dice un datum y trae otro", {x["datum"] for x in new} == {"NAD27"} and len(notes) == 1, notes)
+    new, notes = P.true_datum([dict(x) for x in P.place_rows(old, "ITRF92", 14, sr)[0]], old, "ITRF92", 14, sr)
+    check("si ya coincide no lo toca", {x["datum"] for x in new} == {"ITRF92"} and not notes, notes)
 print("%d / %d" % (ok, ok + fail))
 sys.exit(bool(fail))

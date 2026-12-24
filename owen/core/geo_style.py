@@ -11,17 +11,28 @@ NAMES = {"falla_normal": "Falla normal", "falla_inversa": "Falla inversa o cabal
          "sinclinal_recumbente": "Eje de sinclinal recumbente", "fractura": "Fractura", "dique": "Dique"}
 
 
-def style_units(layer, styles, labels=False):
-    from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory,
+def style_units(layer, styles, labels=False, hatches=None):
+    from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsLinePatternFillSymbolLayer, QgsRendererCategory,
                            QgsPalLayerSettings, QgsVectorLayerSimpleLabeling, QgsTextFormat)
     cats, seen = [], set()
+    # Hay cartas con la misma clave en dos colores (una por cuenca, p. ej. KaceCz-Do en E14-B65): se separan
+    colors = {}
+    for code, col, _desc in styles:
+        colors.setdefault(code, set()).add(col)
+    split = any(len(c) > 1 for c in colors.values())
     for code, col, desc in styles:
-        if code in seen:
+        value = "%s|%s" % (code, col) if split else code
+        if value in seen:
             continue
-        seen.add(code)
+        seen.add(value)
         sym = QgsFillSymbol.createSimple({"color": col, "outline_color": "#4d4d4d", "outline_width": "0.15"})
-        cats.append(QgsRendererCategory(code, sym, ("%s — %s" % (code, desc)) if desc else code))
-    layer.setRenderer(QgsCategorizedSymbolRenderer("clave", cats))
+        if (code, col) in (hatches or {}):       # la carta le pone un rayado encima a la unidad
+            ink, angle, gap, width = hatches[code, col]
+            sym.appendSymbolLayer(QgsLinePatternFillSymbolLayer.create(
+                {"angle": str(angle), "distance": str(gap), "color": ink, "line_width": str(width)}))
+        cats.append(QgsRendererCategory(value, sym, ("%s — %s" % (code, desc)) if desc else code))
+    layer.setRenderer(QgsCategorizedSymbolRenderer(
+        "concat(\"clave\", '|', \"color\")" if split else "clave", cats))
     pal = QgsPalLayerSettings()
     pal.fieldName = "clave"
     fmt = QgsTextFormat()
@@ -91,6 +102,41 @@ MEASURE_RULES = (
     ("rumbo", "Sólo rumbo (sin dirección del echado)", "ELSE"))
 
 
+# Lo que no es estratificación lleva su propio dibujo y color, para no leer una fractura como si fuera una capa:
+# (tipos, etiqueta, etiqueta si es vertical, color, dibujo inclinado, dibujo vertical).
+MEASURE_TYPES = (
+    (("fractura",), "Fractura", "Fractura vertical", "#1f4e79", '<path d="M0,-9 V9"/><path d="M0,-4 H3 V4 H0 Z"/>',
+     '<path d="M0,-9 V9"/><path d="M-1.8,-4 H1.8 V4 H-1.8 Z"/>'),
+    (("falla",), "Plano de falla", "Plano de falla vertical", "#c1121f", '<path d="M0,-9 V9 M0,-2 H5 M0,2 H5"/>',
+     '<path d="M0,-9 V9 M-4.5,-2 H4.5 M-4.5,2 H4.5"/>'),
+    (("veta", "mineral"), "Veta, dique o cuerpo mineral", "Veta, dique o cuerpo mineral vertical", "#7b2cbf",
+     '<path d="M0,-9 V9"/><path d="M0,0 L3,-3 L6,0 L3,3 Z"/>', '<path d="M0,-9 V9"/><path d="M-4,0 L0,-4 L4,0 L0,4 Z"/>'),
+    (("pseudoestratificacion",), "Pseudoestratificación", None, "#7a1f1f",
+     '<path d="M0,-9 V9 M-3.5,0 H5"/><path d="M5,-2 L9,0 L5,2 Z" fill="none"/>', ""),
+    (("flujo",), "Flujo de lava", None, "#7a1f1f",
+     '<path d="M0,-4.5 V4.5 M0,-2 H7 M0,2 H7"/><path d="M4.5,-4.5 L9,0 L4.5,4.5" fill="none"/>', ""),
+    (("foliacion_magmatica",), "Foliación magmática", None, "#7a1f1f",
+     '<path d="M0,-9 V9"/><path d="M0,-4.5 L7.5,0 L0,4.5 Z M1.8,-1.6 L4.5,0 L1.8,1.6 Z" fill="none"/>', ""))
+
+
+CHECK_RULE = ("Revisar: la carta dibuja otro valor", "\"comparacion\" = 'distinta'")
+
+
+def measure_rules(kinds):
+    """[(etiqueta, expresión, color, dibujo)] para los tipos que hay en la capa; el último es «lo demás»."""
+    own = []
+    for types, label, upright, col, mark, mark_v in MEASURE_TYPES:
+        if not set(types) & set(kinds):
+            continue
+        these = "\"tipo\" IN (%s)" % ", ".join("'%s'" % t for t in types)
+        own.append((label, these + " AND \"dir_echado\" IS NOT NULL AND \"echado\" > 0", col, mark))
+        if upright:
+            own.append((upright, these + " AND \"echado\" = 90 AND \"dir_echado\" IS NULL", col, mark_v))
+    # QGIS aplica todas las reglas que se cumplen: las generales dejan fuera lo que ya tiene la suya
+    taken = " AND NOT (%s)" % " OR ".join("(%s)" % e for _l, e, _c, _m in own) if own else ""
+    return own + [(label, e if e == "ELSE" else e + taken, "#7a1f1f", _MARKS[key]) for key, label, e in MEASURE_RULES]
+
+
 def _svg(text):
     import base64
     return "base64:" + base64.b64encode(text.encode("utf-8")).decode("ascii")
@@ -106,8 +152,9 @@ def style_measures(layer):
     prop = getattr(QgsSymbolLayer, "Property", QgsSymbolLayer)
     angle = getattr(prop, "Angle", None) or getattr(prop, "PropertyAngle", None)
     root = QgsRuleBasedRenderer.Rule(None)
-    for key, label, expr in MEASURE_RULES:
-        sl = QgsSvgMarkerSymbolLayer(_svg(_BAR % (col, col, _MARKS[key])), 5.0)
+    field = layer.fields().indexOf("tipo")
+    for label, expr, tint, mark in measure_rules(layer.uniqueValues(field) if field >= 0 else ()):
+        sl = QgsSvgMarkerSymbolLayer(_svg(_BAR % (tint, tint, mark)), 5.0)
         sl.setDataDefinedProperty(angle, QgsProperty.fromExpression("coalesce(\"rumbo\", 0)"))
         sym = QgsMarkerSymbol()
         sym.changeSymbolLayer(0, sl)
@@ -115,6 +162,10 @@ def style_measures(layer):
         if expr == "ELSE":
             rule.setIsElse(True)
         root.appendChild(rule)
+    if layer.fields().indexOf("comparacion") >= 0:
+        ring = QgsMarkerSymbol.createSimple({"name": "circle", "color": "0,0,0,0", "outline_color": "#e60000",
+                                             "outline_width": "0.6", "size": "7"})
+        root.appendChild(QgsRuleBasedRenderer.Rule(ring, 0, 0, CHECK_RULE[1], CHECK_RULE[0]))
     layer.setRenderer(QgsRuleBasedRenderer(root))
     pal = QgsPalLayerSettings()
     pal.fieldName = "to_string(round(\"echado\"))"

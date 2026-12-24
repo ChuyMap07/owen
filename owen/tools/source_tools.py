@@ -62,8 +62,9 @@ def ask_download_dir(parent=None, force=False):
     return path
 
 
-def _in_thread(func):
-    """Ejecuta `func()` en otro hilo sin congelar QGIS. Devuelve su resultado o vuelve a lanzar su error."""
+def _in_thread(func, tick=None):
+    """Ejecuta `func()` en otro hilo sin congelar QGIS. Devuelve su resultado o vuelve a lanzar su error. ``tick()`` se
+    llama mientras tanto en este hilo (para mostrar el avance)."""
     from .background import close_connections
     box = {}
 
@@ -85,6 +86,8 @@ def _in_thread(func):
     while t.is_alive():
         if pump:
             pump()
+        if tick:
+            tick()
         t.join(0.05)
     if "error" in box:
         raise box["error"]

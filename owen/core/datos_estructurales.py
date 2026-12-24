@@ -9,11 +9,14 @@ import math
 
 LAYER = "datos_estructurales"
 FIELDS = (("fuente", "s"), ("tipo", "s"), ("rumbo", "r"), ("echado", "r"), ("dir_echado", "r"), ("rumbo_txt", "s"),
-          ("echado_txt", "s"), ("estacion", "s"), ("unidad", "s"), ("nota", "s"), ("x_original", "r"),
+          ("echado_txt", "s"), ("dato", "s"), ("estacion", "s"), ("unidad", "s"), ("roca", "s"), ("observacion", "s"), ("nota", "s"),
+          ("comparacion", "s"), ("en_carta", "s"), ("x_original", "r"),
           ("y_original", "r"), ("datum", "s"), ("documento", "s"), ("pagina", "i"), ("cita", "s"), ("liga", "s"))
 NAMES = {"estratificacion": "Rumbo y echado de estratificación", "foliacion": "Foliación",
+         "foliacion_magmatica": "Foliación magmática",
          "pseudoestratificacion": "Pseudoestratificación", "falla": "Plano de falla", "fractura": "Fractura medida",
-         "veta": "Veta o dique", "pliegue": "Eje de pliegue", "lineacion": "Lineación",
+         "veta": "Veta o dique", "mineral": "Cuerpo mineral", "flujo": "Flujo de lava", "contacto": "Contacto",
+         "pliegue": "Eje de pliegue", "lineacion": "Lineación",
          "sin especificar": "Rumbo y echado (sin especificar)"}
 
 
@@ -53,11 +56,11 @@ def from_chart(marks, apply_xy, source=None):
             note = "la carta no trae legible el número del echado"
         elif dip == 90:
             way, strike = None, strike % 180
-        rows.append(dict({"fuente": "carta", "tipo": "foliacion" if m["tipo"] == "foliacion" else "estratificacion",
+        rows.append(dict({"fuente": "carta", "tipo": m["tipo"] if m["tipo"] in NAMES else "estratificacion",
                           "rumbo": round(strike, 1), "echado": dip,
                           "dir_echado": None if way is None else round(way, 1), "rumbo_txt": quadrant(strike),
                           "echado_txt": "" if dip is None else "%d°%s" % (dip, cardinal(way) if way is not None else ""),
-                          "nota": note, "x_original": round(x, 1), "y_original": round(y, 1)}, **(source or {})))
+                          "nota": note, "cerca": m.get("cerca") or [], "x_original": round(x, 1), "y_original": round(y, 1)}, **(source or {})))
     return rows
 
 
@@ -80,6 +83,75 @@ def merge(chart, report):
         if not any(same_measure(c, r) for r in near):
             keep.append(c)
     return report + keep
+
+
+def agreeing(chart, report, reach=60.0):
+    """Cuántas mediciones del informe caen sobre un símbolo de la carta con el mismo rumbo y echado."""
+    cell = {}
+    for c in chart:
+        if c["echado"] is not None:
+            cell.setdefault((int(c["X"] // 100), int(c["Y"] // 100)), []).append(c)
+    return sum(any(same_measure(c, r, reach, 8.0) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                   for c in cell.get((int(r["X"] // 100) + i, int(r["Y"] // 100) + j), ())) for r in report)
+
+
+def check(chart, report, reach=60.0, touch=25.0):
+    """Compara cada medición del informe con el símbolo que la misma carta dibuja en ese punto y anota «comparacion»:
+    «coincide» o «distinta» (en «en_carta», lo que dibuja la carta); vacía si ahí no hay símbolo legible. Si el
+    informe no dice qué se midió, lo toma del símbolo. -> {same, differ, extra: símbolos lejos de toda medición
+    del informe}."""
+    cell, used = {}, set()
+    for i, c in enumerate(chart):
+        cell.setdefault((int(c["X"] // 100), int(c["Y"] // 100)), []).append(i)
+
+    def gap(a, b):
+        return (abs((a["rumbo"] - b["rumbo"] + 90) % 180 - 90), 0 if None in (a["echado"], b["echado"]) else
+                abs(a["echado"] - b["echado"]))
+    spots = {}
+    for r in report:
+        spots[(round(r["X"]), round(r["Y"]))] = spots.get((round(r["X"]), round(r["Y"])), 0) + 1
+    same = differ = 0
+    late = []
+    for r in report:
+        k = (int(r["X"] // 100), int(r["Y"] // 100))
+        near = [(math.hypot(chart[j]["X"] - r["X"], chart[j]["Y"] - r["Y"]), j) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                for j in cell.get((k[0] + a, k[1] + b), ())]
+        fits = [(sum(gap(chart[j], r)), d, j) for d, j in near if d <= reach and chart[j]["echado"] is not None and
+                gap(chart[j], r)[0] <= 8 and gap(chart[j], r)[1] <= 2]
+        if not fits:
+            late.append((r, sorted(near)))
+            continue
+        j = min(fits)[2]
+        used.add(j)
+        same += 1
+        r["comparacion"] = "coincide"
+        if r["tipo"] == "sin especificar" and chart[j]["tipo"] != "estratificacion":
+            r["tipo"] = chart[j]["tipo"]
+            r["nota"] = "; ".join(t for t in (r.get("nota"), "el informe no dice qué se midió: tipo según el símbolo de la "
+                                              "carta") if t)
+    for r, near in late:
+        # con varias mediciones en el mismo punto la carta sólo dibuja una: no es una contradicción
+        free = [j for d, j in near if d <= touch and j not in used and chart[j]["echado"] is not None]
+        if not free or spots[(round(r["X"]), round(r["Y"]))] > 1:
+            continue
+        c = chart[free[0]]
+        used.add(free[0])
+        if gap(c, r)[0] <= 8 and any(abs(v - r["echado"]) <= 2 for v in c.get("cerca") or ()):
+            same += 1                            # dos símbolos juntos: su número también está escrito ahí
+            r["comparacion"] = "coincide"
+            continue
+        differ += 1
+        r["comparacion"], r["en_carta"] = "distinta", "%s %s" % (c["rumbo_txt"], c["echado_txt"])
+    extra = 0
+    where = {}
+    for r in report:
+        where.setdefault((int(r["X"] // 100), int(r["Y"] // 100)), []).append(r)
+    for j, c in enumerate(chart):
+        k = (int(c["X"] // 100), int(c["Y"] // 100))
+        extra += j not in used and c["echado"] is not None and not any(
+            math.hypot(c["X"] - r["X"], c["Y"] - r["Y"]) <= reach for a in (-1, 0, 1) for b in (-1, 0, 1)
+            for r in where.get((k[0] + a, k[1] + b), ()))
+    return {"same": same, "differ": differ, "extra": extra}
 
 
 def choose(chart, report, prefer="informe"):

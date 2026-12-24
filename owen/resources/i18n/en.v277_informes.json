@@ -1,0 +1,7 @@
+{
+ "- %d de esas mediciones vienen de páginas escaneadas, leídas con OCR: compáralas con el PDF (el campo «nota» lo dice)": "- %d of those measurements come from scanned pages read with OCR: compare them with the PDF (the “nota” field says so)",
+ "- El informe tiene páginas escaneadas que no puedo leer: %s. Dime «instala el lector de texto» y pídeme la carta otra vez": "- The report has scanned pages I cannot read: %s. Tell me “instala el lector de texto” (install the text reader) and ask for the chart again",
+ "- Páginas escaneadas que faltan por leer: %s. Pídeme la carta otra vez y sigo con ellas": "- Scanned pages still to read: %s. Ask me for the chart again and I will continue with them",
+ "Instalo rapidocr-onnxruntime en el Python de QGIS.": "I will install rapidocr-onnxruntime in QGIS's Python.",
+ "Leo el informe escaneado %s (página %d de %d)…": "Reading the scanned report %s (page %d of %d)…"
+}

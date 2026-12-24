@@ -262,7 +262,7 @@ def register(qtools):
     def download_sgm_charts(codes=None, area=None, vectorize=True, scale=None, labels=False, reports=True,
                             data_from="informe"):
         from qgis.core import QgsProject
-        from ..core import sgm, sgm_datos
+        from ..core import pdfmap, sgm, sgm_datos
         from .source_tools import _in_thread
         from . import background
         vectorize = str(vectorize).lower() not in ("false", "0", "no")
@@ -304,16 +304,25 @@ def register(qtools):
                 if background.cancel_requested():
                     lines.append("- Detenido antes de vectorizarla.")
                     continue
-                told = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": [], "missing": []}
+                told = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": [], "missing": [], "ocr": 0}
+                can_ocr = pdfmap.ocr_backend() is not None
                 if reports:
                     background._notify(40 + 60.0 * k / max(len(results), 1),
                                        "Busco los informes de la carta %s…" % row["clave"])
+                    seen, pct = {}, 40 + 60.0 * k / max(len(results), 1)
+
+                    def tick(seen=seen, pct=pct):
+                        at = seen.pop("at", None)
+                        if at:
+                            background._notify(pct, "Leo el informe escaneado %s (página %d de %d)…" % at)
                     try:
-                        told = _in_thread(lambda row=row: sgm_datos.collect(row, root,
-                                                                            cancelled=background.cancel_requested))
+                        told = _in_thread(lambda row=row, seen=seen: sgm_datos.collect(
+                            row, root, cancelled=background.cancel_requested, ocr=can_ocr,
+                            notify=lambda *at: seen.update(at=at)), tick=tick)
                     except sgm.Cancelled:
                         lines.append("- Detenido antes de vectorizarla.")
                         continue
+                told["can_ocr"] = can_ocr
                 background._notify(40 + 60.0 * k / max(len(results), 1),
                                    "Vectorizo la carta %s (contactos, estructuras y fondo)…" % row["clave"])
                 before = set(QgsProject.instance().mapLayers())
@@ -346,7 +355,7 @@ def register(qtools):
                 sgm.write_readme(root, row, res["products"], outputs)
                 lines.append("- Vectorizada: %s" % _short(out.get("message", "")))
                 lines.append("- Capas: %s (etiquetas de los contactos apagadas)" % ", ".join(_names(new)))
-                lines += _data_lines(out, told, reports, sgm_datos.report_folder(row, root))
+                lines += _data_lines(out, told, reports, sgm_datos.report_folder(row, root), row["clave"], data_from)
             others = res["products"]
             lines.append("- Carpeta: %s (LEEME_Owen.txt con las ligas%s)" % (
                 res["folder"], (" y %d productos más del SGM: geofísica, geoquímica…" % len(others))
@@ -372,7 +381,7 @@ def register(qtools):
         found = (QgsProject.instance().mapLayer(i) for i in ids)
         return [lyr.name() for lyr in found if lyr is not None]
 
-    def _data_lines(out, told, asked, folder):
+    def _data_lines(out, told, asked, folder, code="", data_from="informe"):
         """Renglones del resumen sobre los rumbos y echados y de dónde salen."""
         info = out.get("measures") or {}
         res = []
@@ -382,10 +391,24 @@ def register(qtools):
                            info["total"], info["total"] - info["report"], info["report"]))
             if asked and not info["report"]:
                 res.append("- Son provisionales: el PDF de los informes no dio mediciones y usé los símbolos dibujados")
+        seen = info.get("compared") or {}
+        if info.get("report") and (seen.get("same") or seen.get("differ")):
+            res.append("- Comparación con los símbolos de la carta: %d coinciden y %d no (con un círculo rojo; el campo "
+                       "«en_carta» dice qué dibuja la carta)" % (seen["same"], seen["differ"]))
+        if data_from == "informe" and info.get("report") and seen.get("extra", 0) >= 20:
+            res.append("- La carta dibuja otras %d mediciones que el informe no trae. Si las quieres: «descarga la carta "
+                       "geológica %s con los símbolos de la carta»" % (seen["extra"], code))
         if info.get("no_dip"):
             res.append("- En %d mediciones no pude leer el número del echado: revísalas con el fondo" % info["no_dip"])
-        if told["scanned"]:
-            res.append("- Informes escaneados, sin texto que pueda leer: %s" % ", ".join(told["scanned"]))
+        if told["ocr"] and info.get("report"):
+            res.append("- %d de esas mediciones vienen de páginas escaneadas, leídas con OCR: compáralas con el PDF (el "
+                       "campo «nota» lo dice)" % told["ocr"])
+        if told["scanned"] and (told["ocr"] or not info.get("report")):
+            names = ", ".join("%s (%d)" % x for x in told["scanned"])
+            res.append("- Páginas escaneadas que faltan por leer: %s. Pídeme la carta otra vez y sigo con ellas" % names
+                       if told["can_ocr"] else
+                       "- El informe tiene páginas escaneadas que no puedo leer: %s. Dime «instala "
+                       "el lector de texto» y pídeme la carta otra vez" % names)
         if asked and told["errors"]:
             res.append("- No pude leer los informes de la carta (%s). Pídemela otra vez más tarde para agregar sus "
                        "mediciones" % _short(told["errors"][0], 160))

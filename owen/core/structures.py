@@ -399,7 +399,7 @@ def _dash_chains(pieces, max_gap=5.0):
     return [g for g in groups.values() if len(g) >= 2]
 
 
-def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True):
+def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True, laterals=()):
     """words: rótulos del mapa [{"text", "x", "y", "dir"}] para reconocer ejes de pliegue sin símbolo (la
     mayoría de las cartas solo escriben «ANTICLINAL …» o «SINCLINAL …» a lo largo de la línea)."""
     try:
@@ -413,12 +413,20 @@ def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True):
     res = [r + ("simbolo",) for r in _extract_marks(single, frame, min_len) if not _is_bar(r[2], bars)]
     hooks = []
     res += sym.thick_lines(drawings, frame, words, res, bars, hooks=hooks)
+    if laterals:
+        res += sym.lateral_lines(single, frame, laterals, res)
+        res = sym.cut_jogs(res)
     if words and not any(d.get("bundle") for d in drawings):
         res += [r + ("rotulo",) for r in folds_by_labels(drawings, frame, words, [r[:3] for r in res])]
     if with_fractures:
         res += [r + ("trazo",) for r in fractures(single, frame, words, [r[:3] for r in res])
                 if not _is_bar(r[2], bars)]
-    return sym.orient(sym.clean(res, bars, words, single), single, frame, hooks)
+    inside = lambda p: frame[0] <= p[0] <= frame[2] and frame[1] <= p[1] <= frame[3]  # noqa: E731
+    res = [r for r in res if r[3] != "trazo" or 2 * sum(map(inside, r[2])) >= len(r[2])]      # el recuadro de la hoja
+    res = sym.link_dashes(res, sym.ticked_dashes(single, frame))
+    res = sym.without_spikes(sym.clean(res, bars, words, single, sections=not laterals), single)
+    res = sym.link_dashes(res)
+    return sym.orient(res, single, frame, hooks)
 
 
 def _is_bar(line, bars):
@@ -576,8 +584,33 @@ def extract_paths(drawings, frame, min_len=12.0):
             ys = [q[1] for q in line]
             extent = math.hypot(max(xs) - min(xs), max(ys) - min(ys))
             if extent >= (25.0 if kind in ("anticlinal", "sinclinal") else min_len):
-                out.append((kind, inferred, line))
+                out.append((_own_kind(kind, votes, line, marks, w), inferred and (_dashed(d) or _in_dashes(line, segs)), line))
     return out
+
+
+def _in_dashes(line, segs):
+    """¿Esta línea va en guiones? Otras del mismo trazo pueden ir en guiones y ésta no."""
+    size = _polylen(line)
+    if size < 30:
+        return True                    # un guion suelto
+    drawn = {frozenset(((round(a[0], 1), round(a[1], 1)), (round(b[0], 1), round(b[1], 1)))) for a, b in segs}
+    gaps = sum(1 for a, b in zip(line, line[1:]) if _d(a, b) > 0.5 and frozenset(
+        ((round(a[0], 1), round(a[1], 1)), (round(b[0], 1), round(b[1], 1)))) not in drawn)
+    return gaps > 0 and size / gaps < 60
+
+
+def _own_kind(kind, votes, line, marks, w):
+    """Un mismo trazo del PDF puede traer fallas normales e inversas: cada línea se decide con sus propias marcas."""
+    if kind not in ("falla_normal", "falla_inversa") or min(votes.get("tick", 0), votes.get("tooth", 0)) < 2:
+        return kind
+    x0, y0 = min(p[0] for p in line) - 5, min(p[1] for p in line) - 5
+    x1, y1 = max(p[0] for p in line) + 5, max(p[1] for p in line) + 5
+    near = [c for c in marks if x0 <= c[0][0][0] <= x1 and y0 <= c[0][0][1] <= y1]
+    own = _classify_marks([list(zip(line, line[1:]))], near, w)
+    tick, tooth = own.get("tick", 0), own.get("tooth", 0)
+    if max(tick, tooth) < 2 or tick == tooth:
+        return kind
+    return "falla_normal" if tick > tooth else "falla_inversa"
 
 
 def extract_global(drawings, frame, min_len=12.0):
@@ -697,7 +730,10 @@ def _split(comps, tol):
             near = {q for s in c for p in s for i in (-1, 0, 1) for j in (-1, 0, 1)
                     for q in tips.get((int(p[0] // 16) + i, int(p[1] // 16) + j), ())}
             touches = any(_dist_seg(q, a, b)[0] <= tol for q in near for a, b in c)
-        (marks if touches or L < 1.5 else mains).append(c)
+        if touches or L < 1.5:
+            marks.append(c)
+        elif L >= 16 or _triangle(c) is None:
+            mains.append(c)              # un triángulo suelto es un diente cuya línea quedó en el trazo siguiente
         for sg in c:
             grid.add(sg, 0)
             for q in sg:
@@ -790,8 +826,11 @@ def _chain(mains, join_gap=0.3):
                 free = [k for k in adj[cur] if (cur, k) not in used]
                 # en una bifurcación sigue de frente; la otra rama se recorre después
                 u = (pt[cur][0] - pt[prev][0], pt[cur][1] - pt[prev][1])
-                nxt = max(free, key=lambda k: (u[0] * (pt[k][0] - pt[cur][0]) + u[1] * (pt[k][1] - pt[cur][1])) /
-                          (_d(pt[k], pt[cur]) or 1.0)) if free else None
+                ahead = {k: (u[0] * (pt[k][0] - pt[cur][0]) + u[1] * (pt[k][1] - pt[cur][1])) /
+                         ((_d(pt[k], pt[cur]) or 1.0) * (math.hypot(*u) or 1.0)) for k in free}
+                nxt = max(free, key=ahead.get) if free else None
+                if len(free) > 1 and ahead[nxt] < 0.6:
+                    nxt = None                   # llegó a otra falla que la corta: no se va por ella
             return [pt[k] for k in path]
         starts = [k for k, v in adj.items() if len(v) == 1] + [k for k, v in adj.items() if len(v) > 2] + \
             [next(iter(adj))]

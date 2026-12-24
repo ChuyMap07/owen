@@ -16,6 +16,7 @@ las líneas y las etiquetas como texto. Aquí:
 Solo depende de PyMuPDF (se instala con pip) y de GDAL/OGR (viene con QGIS).
 """
 
+import os
 import logging as _logging
 _logging.getLogger("PIL").setLevel(_logging.WARNING)
 import math
@@ -58,10 +59,12 @@ def _ocr_lines(path, mode="block", lang="spa"):
     import subprocess
     be = ocr_backend()
     if be == "tesseract":
-        psm = {"block": "6", "page": "3", "column": "4"}[mode]
+        psm = {"block": "6", "page": "3", "column": "4", "sparse": "11"}[mode]
         try:
             tsv = subprocess.run([_tesseract(), path, "-", "-l", lang, "--psm", psm, "tsv"], capture_output=True,
-                                 text=True, timeout=300).stdout
+                                 text=True, timeout=300,
+                                 env=dict(os.environ, OMP_THREAD_LIMIT="1"),      # con varios hilos tarda más
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         except (OSError, subprocess.SubprocessError):
             return []
         out = []
@@ -1299,17 +1302,72 @@ def _shifted(g, dx, dy):
     _ = ogr  # noqa
 
 
+def hatches(drawings, geo, units):
+    """Rayados de color encima de una unidad (PpiCz en H13-C49 es verde con rayas rojas y por eso se ve café).
+    -> {(clave, color): (color de las rayas, ángulo de QGIS, separación mm, grosor mm)}. Sólo si el rayado cubre la mitad
+    o más de la unidad: el de una zona mineralizada pasa por encima de varias y no es de ninguna."""
+    from collections import Counter, defaultdict
+    from osgeo import ogr
+    try:
+        from .structures import _segments
+    except ImportError:
+        from structures import _segments
+    x0, y0, x1, y1 = geo["frame"]
+    size = math.hypot(geo["T"][0], geo["T"][3])                  # metros por punto
+    env = [(u[0].GetEnvelope(), u) for u in units]
+    found = defaultdict(lambda: [0.0, 0.0, 0.0])
+    for d in drawings:
+        r, ink = d["rect"], d.get("color")
+        if d.get("type") != "s" or not ink or max(ink) - min(ink) < 0.25 or len(d["items"]) < 6 or \
+                r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1:
+            continue
+        segs = _segments(d)
+        angles = Counter(int(math.degrees(math.atan2(a[1] - b[1], b[0] - a[0])) % 180 / 5 + 0.5) % 36 * 5 for a, b in segs)
+        if not angles:
+            continue
+        ang, n = angles.most_common(1)[0]
+        if n < 0.8 * len(segs):
+            continue
+        ux, uy = math.cos(math.radians(ang)), -math.sin(math.radians(ang))
+        rows = sorted({round(((a[0] + b[0]) * uy - (a[1] + b[1]) * ux) / 2, 1) for a, b in segs})
+        gaps = sorted(v - u for u, v in zip(rows, rows[1:]) if v - u > 0.3)
+        if len(gaps) < 4 or not 0.4 <= gaps[len(gaps) // 2] <= 8:
+            continue
+        gap = gaps[len(gaps) // 2]
+        key = ("#%02x%02x%02x" % tuple(int(round(v * 255)) for v in ink[:3]), ang)
+        for a, b in segs:
+            X, Y = apply(geo["T"], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            pt = ogr.Geometry(ogr.wkbPoint)
+            pt.AddPoint_2D(X, Y)
+            u = next((u for e, u in env if e[0] <= X <= e[1] and e[2] <= Y <= e[3] and u[0].Contains(pt)), None)
+            if u:
+                f = found[(u[1], u[2]), key]
+                f[0] += math.hypot(b[0] - a[0], b[1] - a[1]) * gap * size * size
+                f[1], f[2] = gap, d.get("width") or 0.24
+    area = Counter()
+    for u in units:
+        area[u[1], u[2]] += u[0].GetArea()
+    out = {}
+    for (unit, (ink, ang)), (cover, gap, width) in sorted(found.items(), key=lambda t: t[1][0]):
+        if cover >= 0.5 * area[unit]:
+            out[unit] = (ink, ang, round(gap * 0.3528, 2), round(width * 0.3528, 2))
+    return out
+
+
 def structure_lines(drawings, geo, page=None):
     """Fallas, anticlinales y sinclinales de la carta -> [(tipo, inferida, geometría OGR en el SRC de la carta)],
     recortadas al marco del mapa."""
     from osgeo import ogr
     try:
-        from . import structures
+        from . import structures, structure_symbols
     except ImportError:  # usado como módulo suelto
         import structures
+        import structure_symbols
     x0, y0, x1, y1 = geo["frame"]
     found = structures.extract(drawings, (x0 - 25, y0 - 25, x1 + 25, y1 + 25),
-                               words=_words(page) if page is not None else None)
+                               words=_words(page) if page is not None else None,
+                               laterals=structure_symbols.glyph_marks(page, structure_symbols.LATERALS)
+                               if page is not None else ())
     T = geo["T"]
     clip = geo.get("clip") or _ogr_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], T)
     out = []
@@ -1332,29 +1390,30 @@ def measure_rows(drawings, geo, page, source=None):
     except ImportError:  # usado como módulo suelto
         import datos_estructurales as datos
         import structure_symbols as sym
-    marks = sym.measures(sym.merge_bundles(drawings), geo["frame"], _words(page))
+    marks = sym.measures(sym.merge_bundles(drawings), geo["frame"], _words(page), sym.glyph_marks(page))
     return datos.from_chart(marks, lambda x, y: apply(geo["T"], x, y), source)
 
 
 def place_rows(rows, dat, zone, out_sr, shift=None, clip=None, margin=1500.0):
     """Pone X, Y (SRC de salida) a cada medición, con la misma transformación que los contactos. Un informe puede
-    venir en otro datum que su carta: ese renglón usa el suyo. Lo que cae fuera de la hoja se aparta."""
+    venir en otro datum o en la zona UTM vecina a la de su carta: ese renglón usa los suyos. Lo que cae fuera de la hoja se aparta."""
     from osgeo import ogr, osr
     area = clip.Buffer(margin) if clip is not None else None
     out, away, cts = [], 0, {}
     for r in rows:
         d = r.get("datum") if r.get("datum") in DATUM_EPSG else dat
-        if shift and d == dat:
+        z = r.get("zona") if r.get("zona") and abs(r["zona"] - zone) == 1 else zone
+        if shift and d == dat and z == zone:
             X, Y = r["x_original"] + shift[0], r["y_original"] + shift[1]
         else:
-            if d not in cts:
+            if (d, z) not in cts:
                 sr = osr.SpatialReference()
-                sr.ImportFromEPSG(DATUM_EPSG[d][1](zone))
+                sr.ImportFromEPSG(DATUM_EPSG[d][1](z))
                 sr.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-                cts[d] = None if sr.IsSame(out_sr) else osr.CoordinateTransformation(sr, out_sr)
+                cts[d, z] = None if sr.IsSame(out_sr) else osr.CoordinateTransformation(sr, out_sr)
             X, Y = r["x_original"], r["y_original"]
-            if cts[d] is not None:
-                X, Y = cts[d].TransformPoint(X, Y)[:2]
+            if cts[d, z] is not None:
+                X, Y = cts[d, z].TransformPoint(X, Y)[:2]
         pt = ogr.Geometry(ogr.wkbPoint)
         pt.AddPoint_2D(X, Y)
         if area is not None and not area.Contains(pt):
@@ -1362,6 +1421,32 @@ def place_rows(rows, dat, zone, out_sr, shift=None, clip=None, margin=1500.0):
             continue
         out.append(dict(r, X=X, Y=Y, datum=d))
     return out, away
+
+
+def true_datum(chart, rows, dat, zone, out_sr, shift=None, clip=None):
+    """Hay informes que dicen un datum y traen las coordenadas en otro (se corren unos 200 m). Los símbolos de la carta
+    lo delatan: por documento, si con el otro datum coinciden claramente más, se usa ése. -> (renglones, avisos)."""
+    try:
+        from . import datos_estructurales as datos
+    except ImportError:
+        import datos_estructurales as datos
+    out, notes, docs = [], [], {}
+    for r in rows:
+        docs.setdefault(r.get("documento"), []).append(r)
+    for doc, mine in docs.items():
+        def score(d):
+            some = [dict(r, datum=d) if d else r for r in mine]
+            return datos.agreeing(chart, place_rows(some, dat, zone, out_sr, shift, clip)[0])
+        now = score(None) if chart else 0
+        best = max(((score(d), d) for d in ("NAD27", "ITRF92")), default=(0, None)) if chart and now < 0.5 * len(mine) else (0, None)
+        if best[0] >= 8 and best[0] > 3 * now:
+            said = mine[0].get("datum") or dat
+            mine = [dict(r, datum=best[1], nota="; ".join(t for t in (r.get("nota"), "coordenadas en %s, no en %s: así caen "
+                         "sobre los símbolos de la carta" % (best[1], said)) if t)) for r in mine]
+            notes.append("Las coordenadas de %s están en %s aunque el informe diga %s: así %d de sus %d mediciones caen "
+                         "sobre el símbolo que dibuja la carta." % (doc or "el informe", best[1], said, best[0], len(mine)))
+        out += mine
+    return out, notes
 
 
 def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200, margin=8):
@@ -1372,6 +1457,13 @@ def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200
     from osgeo import gdal, osr
     import numpy as np
     x0, y0, x1, y1 = geo["frame"]
+    if geo.get("clip") is not None:              # el marco puede ser el de los cruces, más chico que la hoja
+        a, b, c, d, e, f = geo["T"]
+        det = a * e - b * d
+        ring = geo["clip"].GetGeometryRef(0)
+        for X, Y in (ring.GetPoint_2D(i) for i in range(ring.GetPointCount())):
+            px, py = (e * (X - c) - b * (Y - f)) / det, (a * (Y - f) - d * (X - c)) / det
+            x0, y0, x1, y1 = min(x0, px), min(y0, py), max(x1, px), max(y1, py)
     x0, y0 = max(page.rect.x0, x0 - margin), max(page.rect.y0, y0 - margin)
     x1, y1 = min(page.rect.x1, x1 + margin), min(page.rect.y1, y1 + margin)
     s = dpi / 72.0
@@ -1553,6 +1645,10 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
     units = assign_units(polys, labs, legend)
     if merge:
         units = dissolve(units)
+    try:
+        stripes = hatches(drawings, geo, units)
+    except Exception:  # noqa: BLE001 - es sólo el aspecto
+        stripes = {}
     lines = []
     if structures:
         say(85, "Buscando fallas y pliegues")
@@ -1627,11 +1723,11 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                                           else " inferido" if inferred else ""))
             f.SetField("inferida", 1 if inferred else 0)
             f.SetField("fuente", {"simbolo": "símbolo", "rotulo": "rótulo (revisar)",
-                                  "continuacion": "continuación de un eje con símbolo",
+                                  "continuacion": "continuación de una línea con símbolo",
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
-    measures, dropped = [], 0
+    measures, dropped, compared = [], 0, {}
     if chart_rows or report_rows:
         try:
             from . import datos_estructurales as datos
@@ -1639,7 +1735,10 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
             import datos_estructurales as datos
         clip = moved(geo["clip"]) if geo.get("clip") is not None else None
         near, _out = place_rows(chart_rows, dat, zone, out_sr, shift, clip)
-        told, dropped = place_rows(report_rows or [], dat, zone, out_sr, shift, clip)
+        report_rows, moved_docs = true_datum(near, report_rows or [], dat, zone, out_sr, shift, clip)
+        notes += moved_docs
+        told, dropped = place_rows(report_rows, dat, zone, out_sr, shift, clip)
+        compared = datos.check(near, told) if told and near else {}
         measures = datos.choose(near, told, measures_from)
         _unit_of(measures, [(moved(u[0]), u[1]) for u in units])
         if measures:
@@ -1662,12 +1761,13 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "datum": dat, "datum_found": bool(found["datum"]), "epsg_src": epsg_src, "epsg_out": epsg_out,
         "shift": shift, "target": tgt or dat, "legend": len(legend), "labels": len(labs),
         "sources": dict(src_count), "notes": notes,
-        "styles": sorted({(u[1], u[2], u[3]) for u in units}),
+        "styles": sorted({(u[1], u[2], u[3]) for u in units}), "hatches": stripes,
         "structures": dict(Counter((k, bool(i)) for k, i, _g, _s in lines)),
         "structures_by_label": sum(1 for _k, _i, _g, s in lines if s == "rotulo"),
         "fractures": sum(1 for k, _i, _g, _s in lines if k == "fractura"),
         "structures_layer": "estructuras" if lines else None, "raster": raster,
         "measures": len(measures), "measures_report": sum(1 for m in measures if m["fuente"] == "informe"),
         "measures_no_dip": sum(1 for m in measures if m["echado"] is None), "measures_away": dropped,
+        "measures_compared": compared,
         "measures_layer": "datos_estructurales" if measures else None,
     }

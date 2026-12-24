@@ -2,13 +2,16 @@
 
 La página de cada carta liga su ficha bibliográfica («Informe_b.jsp?clav=…»), con la cita y los PDF del informe:
 el texto (T…PDF) y los anexos (A…PDF). Este módulo encuentra la ficha, baja esos PDF y lee las tablas que traen
-coordenadas con rumbo y echado. Cada medición conserva lo que dice el informe, su página y su bibliografía.
+coordenadas con rumbo y echado: casi siempre la «Tabla de datos estructurales» y la de yacimientos, en los anexos.
+Cada medición conserva lo que dice el informe, su página y su bibliografía.
 
-Sin QGIS: la lectura de tablas trabaja con palabras y posiciones, y sólo `read_pdf` necesita PyMuPDF.
+Sin QGIS: la lectura de tablas trabaja con palabras y posiciones, y sólo `read_pdf` necesita PyMuPDF. Las páginas
+escaneadas (informes de los 90) se leen con el OCR de `pdfmap` y quedan marcadas para revisar.
 """
 
 import html
 import io
+import json
 import os
 import re
 import shutil
@@ -39,7 +42,7 @@ def parse_report(clav, page_html):
     raw = _text(page_html)
     raw = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", raw)
     docs = []
-    for url in re.findall(r"href\s*=\s*[\"']?(https://mapserver\.sgm\.gob\.mx/[^\"'>\s]+\.pdf)", raw, re.I):
+    for url in re.findall(r"href\s*=\s*[\"']?(https://[\w-]+\.sgm\.gob\.mx/[^\"'>\s]+\.pdf)", raw, re.I):
         if url not in [u for _n, u in docs]:
             docs.append((url.rsplit("/", 1)[-1], url))
     flat = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw))).strip()
@@ -128,13 +131,13 @@ _QUAD = {"N": 0, "NNE": 22.5, "NE": 45, "ENE": 67.5, "E": 90, "ESE": 112.5, "SE"
 
 def _dirs(text):
     """Mayúsculas, sin acentos; «O»/«SO»/«NO» (oeste) → W; grados y separadores fuera."""
-    t = sgm.plain(text).upper().replace("º", "°")
+    t = sgm.plain(re.sub("[º˚∘ᵒ`]", "°", text)).upper()       # antes de plain, que vuelve «º» una letra o
     t = re.sub(r"(?<![A-Z])([NS]?)O(?![A-Z])", r"\1W", t)
-    return re.sub(r"\s+", " ", re.sub(r"[°*'´’\"]", " ", t)).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[°*'´’‘\"]", " ", t)).strip()
 
 
 def strike(text):
-    """Azimut del rumbo en grados. «N45°W» y «NW45SE» → 315; «N 30 E» → 30; «E-W» → 90; «225» → 225."""
+    """Azimut del rumbo en grados. «N45°W», «NW45SE» y «45°NW» → 315; «N 30 E» → 30; «E-W» → 90; «225» → 225."""
     t = _dirs(text)
     m = re.match(r"^([NS]) ?(\d{1,2}(?:\.\d+)?) ?([EW])\b", t)
     if m:
@@ -148,8 +151,11 @@ def strike(text):
                 return 0.0
             if re.match(r"^E ?[-/]? ?W\b", t) or t in ("E", "W"):
                 return 90.0
-            m = re.match(r"^(\d{1,3}(?:\.\d+)?)$", t)
-            return float(m.group(1)) % 360 if m and float(m.group(1)) <= 360 else None
+            m = re.match(r"^(\d{1,2}(?:\.\d+)?) ?([NS])([EW])$", t)
+            if not m:
+                m = re.match(r"^(\d{1,3}(?:\.\d+)?)$", t)
+                return float(m.group(1)) % 360 if m and float(m.group(1)) <= 360 else None
+            a, ns, ew = float(m.group(1)), m.group(2), m.group(3)
     if a > 90:
         return None
     return {("N", "E"): a, ("N", "W"): 360 - a, ("S", "E"): 180 - a, ("S", "W"): 180 + a}[(ns, ew)] % 360
@@ -162,6 +168,9 @@ def dip(text):
         return 90.0, None
     if t.startswith(("HORIZ", "SUBHORIZ")):
         return 0.0, None
+    m = re.match(r"^(\d{1,2}) ?(?:-|A) ?(\d{1,2}) ?(?:AL )?([NSEW]{1,3})?$", t)       # «80-85 NE»: el promedio
+    if m and int(m.group(1)) <= int(m.group(2)) <= 90 and (m.group(3) or "N") in _QUAD:
+        return (int(m.group(1)) + int(m.group(2))) / 2.0, m.group(3)
     m = re.match(r"^(\d{1,2}(?:\.\d+)?) ?(?:AL |HACIA (?:EL )?|-|/)? ?([NSEW]{1,3})?$", t)
     if not m:
         m2 = re.match(r"^([NSEW]{1,3}) ?(\d{1,2}(?:\.\d+)?)$", t)
@@ -199,25 +208,30 @@ def orient(strike_txt, dip_txt, dip_azimuth=None):
 
 
 # --------------------------------------------------------------------------------- lectura de tablas
-_HEAD = (("dip_az", r"(?:AZIMUT|DIRECCION|DIR\.?|RUMBO) (?:DE |DEL )?(?:ECHADO|BUZAMIENTO|INCLINACION)"),
+_HEAD = (("strike_q", r"RUMBO ?DIR\S*(?: \w+)?"), ("dip_q", r"ECHADO ?DIR\S*(?: \w+)?"),
+         ("dip_az", r"(?:AZIMUT|DIRECCION|DIR\.?|RUMBO) (?:DE |DEL )?(?:ECHADO|BUZAMIENTO|INCLINACION)"),
          ("dip", r"ECHADOS?|BUZAMIENTOS?|INCLINACION|CLAVADO"),
          ("strike", r"RUMBOS?|AZIMUT(?:H|ES)?|DIRECCION"),
+         ("zone", r"ZONA"),
          ("x", r"X|ESTE|COORD\S* X|LONGITUD|UTM ?E|UTM X"),
          ("y", r"Y|NORTE|COORD\S* Y|LATITUD|UTM ?N|UTM Y"),
-         ("unit", r"UNIDAD|FORMACION|LITOLOGIA|ROCA|CLAVE"),
-         ("kind", r"ESTRUCTURAS?|TIPO|DATO|RASGO|ELEMENTO|DESCRIPCION|OBSERVACION(?:ES)?"),
-         ("id", r"ESTACION|PUNTO|MUESTRA|NO\.?|NUM\S*|ID|LOCALIDAD|AFLORAMIENTO"))
+         ("unit", r"UNIDAD(?: \w+)?|FORMACION"),
+         ("rock", r"ROCA(?: ?ENCAJ\S*)?|LITOLOGIA|GEOLOGIA(?: PUNTUAL)?|PUNTUAL"),
+         ("ore", r"SUB?STANCIAS?|MENA|MINERALOGIA|GANGA"),
+         ("key", r"CLAVE"),
+         ("kind", r"ESTRUC(?:TURAS?)?\.?|TIPO|DATO|RASGO|ELEMENTO"),
+         ("obs", r"DESCRIPCION|OBSERVACION(?:ES)?|COMENTARIOS.*"),
+         ("id", r"ESTACION|PUNTO|MUESTRA|NOMBRE|NO\.?(?: ?MUESTRA)?|NUM\S*|ID|LOCALIDAD|AFLORAMIENTO"))
 
-_KINDS = (("estratificacion", r"ESTRATIF|CAPA|SO\b|S0\b"), ("foliacion", r"FOLIA|ESQUISTOS|S1\b|S2\b"),
+_KINDS = (("pseudoestratificacion", r"PSEUDO|SEUDO"), ("estratificacion", r"ESTRATIF|CAPA|SO\b|S0\b"),
+          ("foliacion", r"FOLIA|ESQUISTOS|S1\b|S2\b"),
           ("falla", r"FALLA|CABALGA"), ("fractura", r"FRACT|DIACLASA|JUNTA"), ("veta", r"VETA|VETILLA|DIQUE"),
           ("pliegue", r"PLIEGUE|ANTICLINAL|SINCLINAL|EJE"), ("lineacion", r"LINEACION|ESTRIA"),
-          ("pseudoestratificacion", r"PSEUDO|SEUDO"))
+          ("flujo", r"FLUJO|FLUIDAL|DERRAME"), ("contacto", r"CONTACTO"))
 
 
 def kind_of(text):
     t = _dirs(text)
-    if re.search(r"PSEUDO|SEUDO", t):
-        return "pseudoestratificacion"
     return next((k for k, rx in _KINDS if re.search(rx, t)), "")
 
 
@@ -246,16 +260,28 @@ def _cells(row, gap=None):
     return out
 
 
-def _header(row):
-    """{campo: centro x} si el renglón parece encabezado de una tabla estructural."""
-    found = {}
-    for c in _cells(row):
+def _columns(cells):
+    """[(campo o "", x0, x1)] de un renglón de encabezado; "" es una columna que no nos interesa."""
+    out = []
+    for c in cells:
         t = _dirs(c[4]).strip(" .:")
-        for name, rx in _HEAD:
-            if re.fullmatch(rx + r"(?: ?\(.*\))?", t) and name not in found:
-                found[name] = (c[0], c[2])
-                break
-    return found
+        name = next((n for n, rx in _HEAD if re.fullmatch(rx + r"(?: ?\(.*\))?", t)), "")
+        out.append(("" if name in [o[0] for o in out] and name != "id" else name, c[0], c[2]))
+    return out
+
+
+def _is_head(cols):
+    names = {c[0] for c in cols}
+    return "dip" in names and bool(names & {"strike", "dip_az"})
+
+
+def _header(row):
+    """{campo: (x0, x1)} de las columnas conocidas del renglón."""
+    out = {}
+    for name, a, b in _columns(_cells(row)):
+        if name:
+            out.setdefault(name, (a, b))
+    return out
 
 
 def _number(text):
@@ -264,8 +290,14 @@ def _number(text):
     return float(t) if re.fullmatch(r"\d+(?:\.\d+)?", t) else None
 
 
-def _coords(cells):
-    """(i, j, E, N): las celdas con coordenadas UTM de México, en cualquier orden."""
+def _off(c, a, b):
+    """Qué tan lejos está una celda de una columna: 0 si se enciman, y un poco por el centro para desempatar."""
+    return max(a - c[2], c[0] - b, 0) + 0.01 * abs((c[0] + c[2]) / 2 - (a + b) / 2)
+
+
+def _coords(cells, cols=()):
+    """(i, j, E, N): las celdas con coordenadas UTM de México, en cualquier orden. Si hay más números de ese tamaño
+    (reservas de una mina), manda el que está bajo su columna."""
     es, ns = [], []
     for i, c in enumerate(cells):
         v = _number(c[4])
@@ -275,54 +307,131 @@ def _coords(cells):
             es.append((i, v))
         elif 1500000 <= v <= 3700000:
             ns.append((i, v))
+    for found, name in ((es, "x"), (ns, "y")):
+        col = next((c for c in cols if c[0] == name), None)
+        if len(found) > 1 and col:
+            found[:] = [min(found, key=lambda f: _off(cells[f[0]], col[1], col[2]))]
     if len(es) == 1 and len(ns) == 1:
         return es[0][0], ns[0][0], es[0][1], ns[0][1]
     return None
 
 
-_PAIR = re.compile(r"^(.*?\S)\s*[,;/ ]\s*((?:\d{1,2}(?:\.\d+)?\s*°?\s*(?:NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW|NE|SE|SW|NW|"
-                   r"SO|NO|N|S|E|W|O)?)|(?:NE|SE|SW|NW|SO|NO)\s*\d{1,2}\s*°?)$", re.I)
+_Q2 = r"(?:NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW|NE|SE|SW|NW|SO|NO|N|S|E|W|O)"
+_PAIR = re.compile(r"^(.*?[NSEWO])\s*[-,;/ ]\s*(\d{1,2}\s*°?\s*(?:al\s+)?" + _Q2 + r"|" + _Q2 + r"\s*\d{1,2}\s*°?|"
+                   r"vertical|90\s*°?)$", re.I)
+_ZONE = re.compile(r"^(1[1-6]) ?[Q-S]?$")
 
 
-def read_table(pages):
+_OTHER_TABLE = re.compile(r"\b(?:PPM|PPB|GEOQUIMIC|ANALISIS QUIMIC|ESQUIRLAS|SEDIMENTOS|PETROGRAFI|MINERAGRAFI)")
+
+
+def read_table(pages, ocr=False):
     """pages: [(número de página, [(x0, y0, x1, y1, texto)])] -> mediciones (dict). Sólo renglones con coordenadas
-    UTM y un rumbo y echado legibles; con encabezado, cada celda va a su columna."""
-    out, head, head_page = [], {}, None
+    UTM y un rumbo y echado legibles; con encabezado, cada celda va a su columna. ``ocr``: cada palabra
+    ya es una celda de una página escaneada (`scan_table.words`)."""
+    out, cols, head_page = [], [], None
     for num, words in pages:
-        rows = _lines(words)
-        prev = {}
-        for row in rows:
-            h = _header(row)
-            joined = dict(prev, **h)                  # encabezados en dos renglones
-            if ("strike" in joined or "dip_az" in joined) and "dip" in joined:
-                head, head_page = joined, num
-            prev = h
-            cells = _cells(row)
-            xy = _coords(cells)
+        rows, prev, found, notes = _lines(words), [], [], []
+        for k, row in enumerate(rows):
+            cells = _cells(row) if not ocr else [tuple(c[:5]) for c in row]
+            here = _columns(cells)
+            joined = here + [p for p in prev if p[0] not in [h[0] for h in here if h[0]]]    # en dos renglones
+            if {h[0] for h in here} & {"strike", "dip", "dip_az"} and _is_head(joined) and not _coords(cells):
+                cols, head_page, notes = joined, num, []
+            elif cols and not _coords(cells) and ({"x", "y"} <= {h[0] for h in here} or _OTHER_TABLE.search(
+                    sgm.plain(" ".join(c[4] for c in cells)).upper())):
+                cols = []                                # empieza otra tabla: análisis químicos, muestras…
+            prev = here
+            if head_page is not None and num - head_page > 40:
+                cols = []
+            xy = _coords(cells, cols)
+            obs = next((c for c in cols if c[0] == "obs"), None)
+            if obs:
+                notes += [c for c in cells if _column(c, cols) is obs and not _is_head(here)]
             if not xy:
                 continue
-            if head_page is not None and num - head_page > 40:
-                head = {}
-            i, j, e, n = xy
-            rest = [c for k, c in enumerate(cells) if k not in (i, j)]
-            rec = _measure(rest, head)
+            left = min(cells[xy[0]][0], cells[xy[1]][0])
+            rest = [c for j, c in enumerate(cells) if j not in xy[:2]]
+            here = head_page == num
+            rec = _measure(rest, cols, left, not ocr, here)
+            if rec is None and not ocr:
+                rec = _measure(rest + _beside(rows, k), cols, left, True, here)
+            mid = sum((c[1] + c[3]) / 2 for c in (cells[xy[0]], cells[xy[1]])) / 2
+            found.append((mid, rec))
             if rec:
-                rec.update(x=e, y=n, page=num)
+                rec.update(x=xy[2], y=xy[3], page=num)
                 out.append(rec)
+        _share_notes(found, notes)
     return out
 
 
-def _measure(cells, head):
-    by, loose = {}, []
-    for c in cells:
-        mid = (c[0] + c[2]) / 2
-        best = min(((max(a - c[2], c[0] - b, 0) + 0.01 * abs(mid - (a + b) / 2), f)
-                    for f, (a, b) in head.items() if f not in ("x", "y")), default=(1e9, None))
-        if best[0] < 25:
-            by[best[1]] = (by[best[1]] + " " + c[4]) if best[1] in by else c[4]
+def _beside(rows, k, reach=7.0):
+    """Celdas de los renglones pegados al k que no traen coordenadas: la misma fila de la tabla, un poco desalineada."""
+    y, out = (rows[k][0][1] + rows[k][0][3]) / 2, []
+    for row in rows[max(0, k - 2):k] + rows[k + 1:k + 3]:
+        cells = _cells(row)
+        if abs((row[0][1] + row[0][3]) / 2 - y) <= reach and not _coords(cells):
+            out += cells
+    return sorted(out, key=lambda c: c[0])
+
+
+def _share_notes(found, notes):
+    """La observación ocupa varios renglones alrededor de su medición: se agrupa por los huecos entre párrafos y cada
+    grupo va a la medición que abarca (o a la más cercana)."""
+    if not found:
+        return
+    groups = []
+    for c in sorted(notes, key=lambda c: (round(c[1]), c[0])):
+        if groups and c[1] - groups[-1][-1][3] < 0.45 * (c[3] - c[1]):
+            groups[-1].append(c)
         else:
-            loose.append(c[4])
+            groups.append([c])
+    texts = {}
+    for g in groups:
+        inside = [m for m, _r in found if g[0][1] - 2 <= m <= g[-1][3] + 2]
+        for c in g:
+            mid = (c[1] + c[3]) / 2
+            texts.setdefault(min(inside or [m for m, _r in found], key=lambda m: abs(m - mid)), []).append(c[4])
+    for m, rec in found:
+        if rec and texts.get(m):
+            rec["obs"] = re.sub(r"(?<=[a-záéíóúñ])- (?=[a-záéíóúñ])", "", " ".join(texts[m]))[:600]
+
+
+def _column(cell, cols):
+    best = min(cols, key=lambda c: _off(cell, c[1], c[2]), default=None)
+    return best if best and _off(cell, best[1], best[2]) < 25 else None
+
+
+def _measure(cells, cols, left, loosely=True, own_head=True):
+    """Un renglón -> medición. ``left``: x de las coordenadas; lo que está antes identifica al punto.
+    ``own_head``: el encabezado está en esta página. Sin él, dos números sin letras (124 y 33) no bastan: pueden ser
+    leyes de una tabla de análisis."""
+    by, loose, who, spare, zone = {}, [], [], [], None
+    for k in range(len(cells) - 2):                      # «N   10° W | 15° NE»: la N quedó en su propia celda
+        a, b, c = cells[k:k + 3]
+        if (re.fullmatch(r"\W*[NS]\W*", _dirs(a[4])) and re.fullmatch(r"\W*\d{1,2}\W*[EW]\W*", _dirs(b[4])) and
+                re.fullmatch(r"\W*\d{1,2}\W*[NS]?[EW]\W*|\W*[NS]?[EW]\W*\d{1,2}\W*", _dirs(c[4]))):
+            cells = cells[:k] + [(a[0], b[1], b[2], b[3], a[4] + " " + b[4])] + cells[k + 2:]
+            break
+    for c in cells:
+        z = _ZONE.match(c[4].strip().upper())
+        col = _column(c, cols)
+        if z and (col[0] == "zone" if col else c[2] < left + 200):
+            zone = int(z.group(1))
+        elif c[2] <= left:
+            who.append(c[4])
+        elif col and col[0]:
+            by[col[0]] = (by[col[0]] + " " + c[4]) if col[0] in by else c[4]
+        else:
+            (spare if col else loose).append(c[4])
     res, s_txt, d_txt = None, by.get("strike", ""), by.get("dip", "")
+    if by.get("strike_q"):                               # «RUMBO | DIR | ECHADO | DIR»: 30, NW, 32, SW
+        s_txt = "%s %s" % (s_txt, by["strike_q"])
+    if by.get("dip_q"):
+        d_txt = "%s %s" % (d_txt, by["dip_q"])
+    if s_txt and not re.search(r"[NSEW]", _dirs(s_txt)) and (
+            "." in s_txt + d_txt or not (own_head or re.search(r"[NSEW]", _dirs(d_txt)))):
+        s_txt = d_txt = ""
     if d_txt and by.get("dip_az"):
         az = strike(by["dip_az"])
         s_txt = s_txt or by["dip_az"]
@@ -333,31 +442,51 @@ def _measure(cells, head):
             res = orient("", d_txt, az)
     elif s_txt and d_txt:
         res = orient(s_txt, d_txt)
-    if res is None:
-        # Sin columnas claras: «N45°W/30°SW» en una celda o en dos celdas seguidas. Aquí el rumbo debe llevar letras
-        # (un número suelto puede ser cualquier otra cosa).
-        texts = [c[4] for c in cells]
-        tries = [(m.group(1), m.group(2)) for m in (_PAIR.match(t.strip()) for t in texts) if m]
-        tries += list(zip(texts, texts[1:]))
+    if res is None and loosely:
+        # Sin columnas claras: «N45°W/30°SW» en una celda o en dos seguidas. Aquí los dos deben llevar letras: un
+        # número suelto puede ser un espesor o una ley.
+        texts = [s_txt] * bool(s_txt) + [c[4] for c in cells]
+        tries = [(m.group(1), m.group(2)) for t in texts if strike(t.strip()) is None      # «N 40° E» es un rumbo,
+                 for m in (_PAIR.match(t.strip()),) if m]                                  # no «N» con 40° al E
+        tries += [(a, b) for a, b in zip(texts, texts[1:]) if re.search(r"[NSEW]", _dirs(b)) or dip(b)[0] == 90]
         for a, b in tries:
             if re.search(r"[NSEW]", _dirs(a)) and strike(a) is not None:
                 res = orient(a, b)
                 if res:
                     s_txt, d_txt = a, b
-                    loose = [t for t in texts if t not in (a, b)]
+                    loose = [t for t in loose if t not in (a, b)]
                     break
-    if res is None:
+    ore = any(c[0] == "ore" for c in cols)                # tabla de yacimientos: la estructura es la del mineral
+    if res is None or (ore and not res["echado"]):       # ahí «0° / 0°» es un cuerpo irregular, sin orientación
         return None
-    whole = " ".join([by.get("kind", ""), by.get("unit", "")] + loose)
-    return dict(res, id=by.get("id", "") or (loose[0] if loose else ""), unit=by.get("unit", ""),
-                kind=kind_of(whole), strike_txt=s_txt.strip(), dip_txt=d_txt.strip())
+    if not cols and len(who) > 2:                        # renglón de un párrafo: lo de la izquierda no es un nombre
+        who = []
+    if re.search(r"\d ?- ?\d", _dirs(d_txt)) and not res["nota"]:
+        res["nota"] = "el informe da un intervalo de echado; se usó el promedio"
+    data = by.get("kind", "")
+    if ore:
+        kind = "veta" if kind_of(data) == "veta" or re.match(r"\W*VT", by.get("key", "").upper()) else "mineral"
+    else:
+        kind = kind_of(data) or kind_of(" ".join(loose + spare))
+        if not kind and len(by.get("obs", "").split()) <= 2:       # «Falla»; una frase larga habla de otras cosas
+            kind = kind_of(by.get("obs", ""))
+    return dict(res, id=" / ".join(who) or by.get("id", "") or (loose[0] if loose else ""), unit=by.get("unit", ""),
+                rock=by.get("rock", ""), obs="", data=data, zone=zone, kind=kind, strike_txt=s_txt.strip(" /-,"),
+                dip_txt=d_txt.strip())
+
+
+# --------------------------------------------------------------------------------- PDF y páginas escaneadas
+OCR_NOTE = "página escaneada, leída con OCR: revisar"
+OCR_VERSION = 1                               # subirlo si cambia scan_table: lo guardado se vuelve a leer
+OCR_SECONDS = 420                             # tope por carta: las páginas que falten se avisan
+ENOUGH = 20                                   # con estas mediciones en texto ya no se leen las páginas escaneadas
 
 
 def read_pdf(path, cancelled=None):
-    """-> (mediciones, info). info = {pages, scanned (páginas sin texto), datum (o None)}"""
+    """Tablas con texto. -> (mediciones, info). info = {pages, scanned: [páginas sin texto], datum (o None)}"""
     import pymupdf as fitz
     doc = fitz.open(path)
-    pages, scanned, datums = [], 0, {}
+    pages, scanned, datums = [], [], {}
     for k in range(len(doc)):
         if cancelled and cancelled():
             raise sgm.Cancelled()
@@ -368,14 +497,55 @@ def read_pdf(path, cancelled=None):
             r = fitz.Rect(w[:4]) * rot
             words.append((r.x0, r.y0, r.x1, r.y1, w[4]))
         if len(words) < 5:
-            scanned += 1
-            continue
-        for name, key in datum_mentions(" ".join(w[4] for w in words)):
-            datums[key] = datums.get(key, 0) + 1
-        pages.append((k + 1, words))
+            scanned.append(k)
+        else:
+            pages.append((k + 1, words))
     out = read_table(pages)
-    return out, {"pages": len(doc), "scanned": scanned,
-                 "datum": max(datums, key=datums.get) if datums else None}
+    used = {r["page"] for r in out}
+    for num, words in pages:                             # el datum de la tabla pesa más que uno citado de paso
+        for _rx, key in datum_mentions(" ".join(w[4] for w in words)):
+            datums[key] = datums.get(key, 0) + (1000 if num in used else 1)
+    return out, {"pages": len(doc), "scanned": scanned, "datum": max(datums, key=datums.get) if datums else None}
+
+
+def read_scans(path, numbers, until, cancelled=None, notify=None):
+    """Páginas escaneadas que tienen una tabla con líneas. -> (mediciones, páginas que faltaron al llegar a la hora
+    ``until``)"""
+    import pymupdf as fitz
+    from . import scan_table
+    kept, known = path + ".ocr.json", {}             # lo ya leído: si faltaron páginas, la próxima vez sigue ahí
+    try:
+        with open(kept, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if data.get("version") == OCR_VERSION and data.get("size") == os.path.getsize(path):
+            known = {int(k): [tuple(w) for w in ws] for k, ws in data["pages"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    before, doc = len(known), fitz.open(path)
+    try:
+        for n, k in enumerate(numbers):
+            if cancelled and cancelled():
+                raise sgm.Cancelled()
+            if time.time() > until:
+                break
+            if k not in known:
+                if notify:
+                    notify(n + 1, len(numbers))
+                known[k] = scan_table.words(doc[k])
+    finally:
+        doc.close()
+        if len(known) > before:
+            try:
+                with open(kept, "w", encoding="utf-8") as fh:
+                    json.dump({"version": OCR_VERSION, "size": os.path.getsize(path), "pages": known}, fh)
+            except OSError:
+                pass
+    pages = [(k + 1, known[k]) for k in numbers if known.get(k)]
+    left = sum(k not in known for k in numbers)
+    out = read_table(pages, ocr=True)
+    for r in out:
+        r["nota"] = "; ".join(t for t in (r["nota"], OCR_NOTE) if t)
+    return out, left
 
 
 def datum_mentions(text):
@@ -384,6 +554,10 @@ def datum_mentions(text):
                     (r"WGS(?:19)?84", "WGS84")):
         if re.search(rx, t):
             yield rx, key
+
+
+def _place(r):
+    return round(r["x_original"]), round(r["y_original"]), round(r["rumbo"]), round(r["echado"])
 
 
 def dedupe(rows):
@@ -430,14 +604,17 @@ def rows_for_layer(rows, rep, doc_name, url, datum=None):
     return [{"fuente": "informe", "tipo": r["kind"] or "sin especificar", "rumbo": round(r["rumbo"], 1),
              "echado": r["echado"], "dir_echado": None if r["dir_echado"] is None else round(r["dir_echado"], 1),
              "rumbo_txt": r["strike_txt"], "echado_txt": r["dip_txt"], "estacion": r["id"], "unidad": r["unit"],
+             "dato": r["data"], "roca": r["rock"], "observacion": r["obs"], "zona": r["zone"],
              "nota": r["nota"], "x_original": r["x"], "y_original": r["y"], "datum": datum, "documento": doc_name,
              "pagina": r["page"], "cita": rep["cita"], "liga": url} for r in dedupe(rows)]
 
 
-def collect(row, root, opener=None, progress=None, cancelled=None):
-    """Baja los informes de la carta y lee sus tablas. -> {rows, reports, counts, errors, scanned}. Nunca detiene la
-    carta: si el SGM no responde, lo dice en «errors»."""
-    out = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": [], "missing": []}
+def collect(row, root, opener=None, progress=None, cancelled=None, ocr=False, notify=None):
+    """Baja los informes de la carta y lee sus tablas (``ocr``: también las páginas escaneadas, si el texto no trae
+    mediciones; ``notify(pdf, página, total)``). -> {rows, reports, counts, errors, ocr: mediciones leídas con OCR,
+    scanned: [(PDF, páginas escaneadas sin leer)], missing}. Nunca detiene la carta: si el SGM no responde, lo dice en
+    «errors»."""
+    out = {"rows": [], "reports": [], "counts": {}, "errors": [], "scanned": [], "missing": [], "ocr": 0}
     try:
         try:
             out["reports"] = reports(row, opener=opener, cancelled=cancelled)
@@ -452,6 +629,17 @@ def collect(row, root, opener=None, progress=None, cancelled=None):
     have = {os.path.basename(p) for _r, p in files}
     out["missing"] = [url for rep in out["reports"] for name, url in rep["docs"]
                       if re.sub(r"[^\w.\-]", "_", name) not in have]
+    files.sort(key=lambda f: not os.path.basename(f[1]).upper().startswith("A"))        # las tablas, en los anexos
+
+    def add(found, rep, name, datum):
+        url = next((u for n, u in rep["docs"] if re.sub(r"[^\w.\-]", "_", n) == name), rep["url"])
+        have = {_place(r) for r in out["rows"]}          # el texto suele repetir las vetas de los anexos
+        rows = [r for r in rows_for_layer(found, rep, name, url, datum) if _place(r) not in have]
+        out["rows"] += rows
+        out["counts"][name] = out["counts"].get(name, 0) + len(rows)
+        return len(rows)
+
+    scans = []
     for rep, path in files:
         name = os.path.basename(path)
         try:
@@ -461,10 +649,23 @@ def collect(row, root, opener=None, progress=None, cancelled=None):
         except Exception as exc:  # noqa: BLE001 - un PDF dañado no debe detener la carta
             out["errors"].append("%s: %s" % (name, exc))
             continue
-        url = next((u for n, u in rep["docs"] if re.sub(r"[^\w.\-]", "_", n) == name), rep["url"])
-        rows = rows_for_layer(found, rep, name, url, info["datum"])
-        out["rows"] += rows
-        out["counts"][name] = len(rows)
-        if info["scanned"] > 0.5 * max(info["pages"], 1):
-            out["scanned"].append(name)
+        add(found, rep, name, info["datum"])
+        if info["scanned"]:
+            scans.append((rep, path, name, info))
+    if len(out["rows"]) >= ENOUGH:                       # lo escaneado suele ser la copia firmada de la misma tabla
+        return out
+    until = time.time() + OCR_SECONDS
+    for rep, path, name, info in scans:
+        left = len(info["scanned"])
+        if ocr:
+            try:
+                found, left = read_scans(path, info["scanned"], until, cancelled, notify and (
+                    lambda n, total, name=name: notify(name, n, total)))
+                out["ocr"] += add(found, rep, name, info["datum"])
+            except sgm.Cancelled:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                out["errors"].append("%s: %s" % (name, exc))
+        if left:
+            out["scanned"].append((name, left))
     return out
