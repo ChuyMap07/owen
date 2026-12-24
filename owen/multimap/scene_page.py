@@ -601,6 +601,20 @@ class ScenePage(QWidget):
         self.wait.setText(text)
         self.wait.show()
 
+    def ribbon_home(self):
+        """La cinta regresa a su página: mientras la escena está a la vista, la tiene la ventana principal."""
+        if self.ribbon.parentWidget() is not self:
+            self.layout().insertWidget(0, self.ribbon)
+            self.ribbon.show()
+
+    def nudge(self, dx, dy):
+        """Mueve las pestañas: la cinta crece o encoge `dy` y el Contenido, `dx`."""
+        if dy and self.ribbon.body.isVisibleTo(self.ribbon):
+            self.ribbon.set_room((self.ribbon.room or self.ribbon.height()) + dy)
+        sizes = self.body.sizes()
+        if dx and self.contents.isVisibleTo(self) and self.contents.minimumWidth() <= sizes[0] + dx <= self.width() // 2:
+            self.body.setSizes([sizes[0] + dx, sizes[1] - dx, *sizes[2:]])
+
     def fit_strip(self):
         self.layout().activate()
         for child in self.header.children():

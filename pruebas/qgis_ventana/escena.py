@@ -136,7 +136,7 @@ def run():
         log("     " + (page.setup.said.text() if page.setup else ""))
         shot("nueva")
         from qgis.PyQt.QtWidgets import QToolBar
-        ck("la cinta sustituye a las barras de QGIS", page.ribbon.isVisible() and not any(b.isVisible() for b in win.findChildren(QToolBar) if b.parent() is win and b.objectName() != "OwenSideTab")
+        ck("la cinta sustituye a las barras de QGIS", page.ribbon.isVisible() and not any(b.isVisible() for b in win.findChildren(QToolBar) if b.parent() is win and b.objectName() not in ("OwenSideTab", "OwenSceneRibbon"))
            and win.menuBar().isVisible(), [b.objectName() for b in win.findChildren(QToolBar) if b.isVisible()])
         for i in range(page.ribbon.bar.count()):
             page.ribbon.bar.setCurrentIndex(i); shot("cinta_%d" % i)
@@ -171,6 +171,18 @@ def run():
             page.ribbon.named[key].click(); pump(.4)
             ck("la cinta maneja la vista: " + key, book.action(nsid, name).isChecked() and page.ribbon.named[key].isChecked())
         shot("sombras")
+        m.open_map(m.maps[0]["id"]); pump(1)
+        plugin = qgis.utils.plugins["owen"]
+        at = lambda: [w.mapTo(win, w.rect().topLeft()) for w in (m.tabbar, plugin.main.tab.button, plugin.catalog_tab)]
+        first = at(); shot("altura_mapa")
+        m.catalog_open("scene:" + nsid); pump(1.5)
+        ck("nada brinca de mapa a escena: ni las pestañas ni Owen", at() == first, (first, at())); shot("altura_escena")
+        page.ribbon.bar.setCurrentIndex(0); pump(.3); shot("altura_mapa_cinta")
+        page.ribbon.bar.setCurrentIndex(1); pump(.3); shot("altura_vista")
+        ck("ni al cambiar de pestaña en la cinta", at() == first, (first, at()))
+        m.open_map(m.maps[0]["id"]); pump(.5)
+        ck("ni al regresar", at() == first and page.ribbon.parentWidget() is page, (first, at()))
+        m.catalog_open("scene:" + nsid); pump(1)
         # QGIS 4.0 no pone nombre a esas acciones: se encuentran por su texto
         from qgis.PyQt.QtWidgets import QToolBar
         named = {n: book.action(nsid, n) for n in scene_view.ACTION_TEXT}

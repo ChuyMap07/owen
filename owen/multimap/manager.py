@@ -65,6 +65,7 @@ from .common import FLAT, KEY, NONE, PROP, SKIP, qenum
 from .dialogs import LayoutDialog, TabNameEdit
 from .map_window import MapViewWindow, SideMapView
 from .scene_page import ScenePage, scene_icon
+from .scene_ribbon import RibbonBar
 from .portable import GROUP_PROP, make_portable, read_document
 from . import layout_links, templates
 from .tabbar import (
@@ -231,6 +232,7 @@ class MultiMapPlugin:
         self.scene_book = None             # lo pone tools/scene_view.py: las escenas 3D del proyecto
         self.scene_pages = {}              # id de la escena -> ScenePage (sólo las que tienen pestaña)
         self._layout_strip_window = None   # diseñador que tiene ahora la barra de pestañas
+        self.scene_bar = None              # la cinta de la escena que se ve
         self._map_strip_pos = None         # donde estan las pestañas en la vista de mapas
         self._map_page = None              # splitter: lienzo principal | vistas acopladas
         self._side_column = None
@@ -502,6 +504,11 @@ class MultiMapPlugin:
             except Exception:
                 pass
         self._detach_layout_toolbar()
+        if self.scene_bar is not None:
+            self._ribbons_home()
+            self.iface.mainWindow().removeToolBar(self.scene_bar)
+            self.scene_bar.deleteLater()
+            self.scene_bar = None
         for signal in self._layer_model_signals:
             try:
                 signal.disconnect(self._on_main_layer_tree_changed)
@@ -1793,7 +1800,7 @@ class MultiMapPlugin:
                        if isinstance(child, (QToolBar, QDockWidget)))
         unique = []
         for widget in widgets:
-            if widget is self.catalog or widget.property("owen_chat"):
+            if widget in (self.catalog, self.scene_bar) or widget.property("owen_chat"):
                 continue               # el chat de Owen sigue a la vista
             if widget not in unique:
                 unique.append(widget)
@@ -2603,6 +2610,7 @@ class MultiMapPlugin:
         page = self.tables.pages.get(lid) if self.tables is not None else None
         if page is None or self.view_stack is None:
             return
+        self._ribbons_home()
         self.active_view_key = "table:" + lid
         self._restore_main_chrome()
         self._active_designer = None
@@ -2617,6 +2625,7 @@ class MultiMapPlugin:
 
     def _return_strip(self):
         """Devuelve la barra de pestañas a su sitio sobre el lienzo."""
+        self._ribbons_home()
         if self.placer is None or not self._qt_object_alive(self.strip):
             return
         if self.strip.parent() is not self.placer.host:
@@ -2668,6 +2677,7 @@ class MultiMapPlugin:
         page = self.scene_pages.get(scene_id)
         if page is None or self.view_stack is None:
             return
+        self._capture_map_strip_pos()
         self.active_view_key = "scene:" + scene_id
         if self.view_stack.indexOf(page) < 0:       # estaba en su propia ventana
             page.setParent(self.view_stack)
@@ -2675,16 +2685,45 @@ class MultiMapPlugin:
             self.view_stack.addWidget(page)
         self._restore_main_chrome()
         self._hide_main_chrome(menu=True)    # sus barras son la cinta y el Contenido de la escena
+        self._lend_ribbon(page)
         self._active_designer = None
         self.view_stack.setCurrentWidget(page)
         if self.placer is not None:
             self.strip.setParent(page.header)
             page.fit_strip()
             self.strip.show()
-            QTimer.singleShot(0, lambda pg=page: self._qt_object_alive(pg) and pg.fit_strip())
+            QTimer.singleShot(0, lambda pg=page: self._align_scene(pg))
         self.iface.mainWindow().show()
         self._view_changed()
         self.scene_book.shown(scene_id)
+
+    def _align_scene(self, page, tries=4):
+        """Las pestañas se quedan donde estaban en la vista de mapas: la cinta mide lo que las barras de QGIS que sustituye y el
+        Contenido, lo que los paneles de la izquierda."""
+        if not self._qt_object_alive(page) or self.strip.parent() is not page.header:
+            return
+        page.fit_strip()
+        if self._map_strip_pos is None:
+            return
+        now = self.tabbar.mapTo(self.iface.mainWindow(), QPoint(0, 0))
+        dx, dy = self._map_strip_pos[0] - now.x(), self._map_strip_pos[1] - now.y()
+        if dx or dy:
+            page.nudge(dx, dy)
+            if tries > 1:
+                QTimer.singleShot(30, lambda: self._align_scene(page, tries - 1))
+
+    def _lend_ribbon(self, page):
+        self._ribbons_home(but=page)
+        if self.scene_bar is None:
+            self.scene_bar = RibbonBar(self.iface.mainWindow())
+        self.scene_bar.lend(page.ribbon)
+
+    def _ribbons_home(self, but=None):
+        for page in self.scene_pages.values():
+            if page is not but and self._qt_object_alive(page):
+                page.ribbon_home()
+        if but is None and self.scene_bar is not None:
+            self.scene_bar.hide()
 
     def scene_to_window(self, scene_id, screen_index=0):
         """Saca la escena a su propia ventana. Cerrarla, o un clic en su pestaña, la regresa."""
@@ -2699,6 +2738,7 @@ class MultiMapPlugin:
             self.view_stack.removeWidget(page)
             page.setParent(self.iface.mainWindow(), qenum(Qt, "WindowType", "Window"))
         page.header.hide()
+        page.ribbon.set_room(None)
         page.setWindowTitle(tr("Owen — %s") % self.scene_book.name(scene_id))
         area = screens[screen_index].availableGeometry()
         page.resize(int(area.width() * .7), int(area.height() * .75))
@@ -2713,6 +2753,7 @@ class MultiMapPlugin:
         page = self.scene_pages.pop(scene_id, None)
         if page is None:
             return
+        page.ribbon_home()
         key = "scene:" + scene_id
         if self.active_view_key == key:
             self.active_view_key = "map:" + str(self.active_id) if self.active_id else None
