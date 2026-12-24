@@ -35,7 +35,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Bibliotecas de Excel y pytest (la imagen no las trae y las pruebas corren sin Internet)
-        run: python3 -m pip install --target "$RUNNER_TEMP/extras" --python-version 3.10 --only-binary=:all: openpyxl==3.1.5 pytest
+        run: |
+          python3 -m pip install --target "$RUNNER_TEMP/extras" --python-version 3.10 --only-binary=:all: openpyxl==3.1.5 pytest
       - name: Ejecutar todas las baterías con QGIS sin pantalla
         run: |
           docker network create --internal pruebas
