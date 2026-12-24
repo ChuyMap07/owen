@@ -1305,3 +1305,11 @@ extruir
 extrusión
 extrude
 modelador
+compacidad
+altimetrica
+altimetricas
+altimetrico
+altimetricos
+hipsometrico
+planilha
+planilhas

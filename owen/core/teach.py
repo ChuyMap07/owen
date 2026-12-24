@@ -285,6 +285,15 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "basin_geomorphology": (
+        "La forma de una cuenca dice cómo responde a la lluvia: una compacta (Gravelius cerca de 1) junta el agua de todos lados casi al mismo tiempo y da "
+        "crecidas más bruscas; una alargada la reparte. La curva hipsométrica y su integral dicen cuánto relieve falta por erosionar: arriba de 0.6 "
+        "es una cuenca joven y abajo de 0.35 una muy gastada.",
+        ["Área, perímetro y longitud: abre la calculadora de campos de la cuenca y usa $area y $perimeter; la longitud mídela con la regla.",
+         "Recorta el MDE con la cuenca: Ráster › Extracción › Cortar ráster por capa de máscara.",
+         "Cuenta los píxeles de cada franja: Caja de herramientas › Reclasificar por tabla y luego Informe de valores únicos de capa ráster.",
+         "En Excel, multiplica los píxeles por el área de la celda, saca el porcentaje y acumúlalo de la cumbre a la salida: ésa es la curva hipsométrica.",
+         "La plantilla en blanco de Owen ya trae las fórmulas y las gráficas: pide «dame la plantilla de geomorfología de cuencas»."]),
     "view_3d": (
         "Una escena 3D junta tres cosas: un modelo de elevación que da la altura, tu mapa puesto encima como una tela y los edificios levantados "
         "con su altura. El relieve se exagera porque a escala real casi no se nota: una sierra de 1 km en 40 km de ancho parece plana.",

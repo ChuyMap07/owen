@@ -34,6 +34,7 @@ LEVELS = {
         ("sitios", "site_rules:site_intent", "dónde conviene poner un servicio (busca los datos) y comparar sitios propios"),
         ("trazo", "route_rules:route_intent", "trazar una carretera o vía férrea nueva y qué pide la norma"),
         ("escena3d", "scene3d_rules:scene3d_intent", "ver una zona en 3D, cambiar la escena, darle volumen a una capa y guardar el modelo"),
+        ("geomorfologia", "basin_rules:basin_intent", "parámetros geomorfológicos de cuencas en Excel y su plantilla en blanco"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
                                               "exportar el atlas, con cualquier capa"),
@@ -132,6 +133,7 @@ TRANSLATORS = [
     ("sitios", "site_rules:to_spanish_phrase"),
     ("trazo", "route_rules:to_spanish_phrase"),
     ("escena3d", "scene3d_rules:to_spanish_phrase"),
+    ("geomorfologia", "basin_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),
@@ -230,6 +232,9 @@ OVERLAPS = {
                                 "de clima con el SMN; con la capa (pluviómetros, estaciones) gana «laboratorio»",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
     ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
+    ("geomorfologia", "curso"): "«calcula la morfometría de la cuenca» con el MDE en el proyecto: el libro de Excel trae lo mismo y las "
+    ("geomorfologia", "cuenca"): "«parámetros geomorfológicos de la cuenca» mide la cuenca que ya está dibujada; no delimita otra",
+                                "gráficas; Gravelius o la curva hipsométrica solos siguen en el curso",
     ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "
                          "existe, no delimitar otra (la regla de cuenca es amplia: debe ir después del curso)",
     ("curso", "especiales"): "el curso trae planes completos (NDVI con las bandas de Landsat, morfometría); los "

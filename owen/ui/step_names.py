@@ -16,6 +16,7 @@ MORE = {
     "flow_accumulation": "Acumulación de flujo",
     "stream_order": "Orden de corrientes",
     "main_channel": "Cauce principal",
+    "basin_geomorphology": "Geomorfología de cuencas en Excel",
     "basin_morphometry": "Morfometría de la cuenca",
     "hypsometric_curve": "Curva hipsométrica",
     "terrain_profile": "Perfil del terreno",

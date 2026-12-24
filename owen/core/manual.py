@@ -12,7 +12,7 @@ import re
 import unicodedata
 from urllib.parse import quote, unquote
 
-REVISADO = "2.72"           # última versión (X.Y) para la que se revisó el manual
+REVISADO = "2.75"           # última versión (X.Y) para la que se revisó el manual
 _HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(_HERE, "resources", "manual")
 _HEAD = re.compile(r"\A---\n(.*?)\n---\n", re.S)

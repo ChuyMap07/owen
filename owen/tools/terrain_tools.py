@@ -495,7 +495,8 @@ def register(qtools):
         _metric(b)
         geom = QgsGeometry.unaryUnion([f.geometry() for f in b.getFeatures() if f.hasGeometry()])
         area = geom.area()
-        per = geom.length()
+        from .basin_tools import perimeter
+        per, smooth = perimeter(geom)
         a_km, p_km = area / 1e6, per / 1000.0
         kc = 0.282 * p_km / math.sqrt(a_km) if a_km > 0 else float("nan")
         rc = 4 * math.pi * area / (per ** 2) if per else float("nan")
@@ -538,6 +539,8 @@ def register(qtools):
                 rows.append("- Factor de forma (Horton, A/L²): %.3f" % (a_km / L ** 2 if L else 0))
             except ToolError:
                 pass
+        if smooth:
+            rows.append("- El contorno viene de un ráster: medí el perímetro sin los escalones de las celdas.")
         text = "\n".join(rows)
         return {"message": "Morfometría de '%s':\n%s" % (b.name(), text)}
 
