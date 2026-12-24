@@ -2,7 +2,7 @@
 
 import pytest
 
-from conftest import HAS_QGIS, make_layer, too_wide
+from conftest import HAS_QGIS, make_layer, symbol_of, too_wide
 from test_graduated_options import dock, open_panel  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not HAS_QGIS, reason="QGIS no está instalado")
@@ -489,7 +489,7 @@ def _roads(count=3):
 
     categories = []
     for i in range(count):
-        symbol = QgsLineSymbol([QgsSimpleLineSymbolLayer(QColor("black"), 2.0), QgsSimpleLineSymbolLayer(QColor(["red", "blue", "green"][i]), 1.2)])
+        symbol = symbol_of(QgsLineSymbol, [QgsSimpleLineSymbolLayer(QColor("black"), 2.0), QgsSimpleLineSymbolLayer(QColor(["red", "blue", "green"][i]), 1.2)])
         categories.append(QgsRendererCategory("ABC"[i], symbol, "ABC"[i]))
     return QgsCategorizedSymbolRenderer("tipo", categories)
 

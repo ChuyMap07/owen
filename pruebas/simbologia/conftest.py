@@ -187,3 +187,9 @@ def pytest_unconfigure(config):
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(_EXIT_STATUS)
+
+
+def symbol_of(kind, layers):
+    """El de Owen: ``QgsFillSymbol([capa])`` cierra el QGIS 3.28 de Ubuntu."""
+    from owen.simbologia.compat import symbol_of as make
+    return make(kind, layers)

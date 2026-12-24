@@ -22,7 +22,7 @@ from qgis.core import (
 )
 
 from . import blend, line_effects
-from ..compat import symbol_layer_property
+from ..compat import symbol_layer_property, symbol_of
 from ..i18n import tr
 
 _POINTS = getattr(QgsUnitTypes, "RenderPoints", None) or QgsUnitTypes.RenderUnit.Points
@@ -66,7 +66,7 @@ def _edge(width, move_x, move_y, inner_color, outer_color):
     burst.setWidthUnit(_POINTS)
     generator = QgsGeometryGeneratorSymbolLayer.create({"geometryModifier": expression, "SymbolType": "Line"})
     generator.setUnits(_POINTS)
-    generator.setSubSymbol(QgsLineSymbol([burst]))
+    generator.setSubSymbol(symbol_of(QgsLineSymbol, [burst]))
     return generator
 
 
@@ -105,9 +105,9 @@ def cloak_symbol():
         "difference(buffer(bounds(@all), 1000 * max(bounds_width(@all), bounds_height(@all))), @all))"
     )
     generator = QgsGeometryGeneratorSymbolLayer.create({"geometryModifier": expression, "SymbolType": "Fill"})
-    sub = QgsFillSymbol([_gray_fill()])
+    sub = symbol_of(QgsFillSymbol, [_gray_fill()])
     generator.setSubSymbol(sub)
-    return QgsFillSymbol([generator])
+    return symbol_of(QgsFillSymbol, [generator])
 
 
 def sunken_area(project, aoi_layer, elevated=False):

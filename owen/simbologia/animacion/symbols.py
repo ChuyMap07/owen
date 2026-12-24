@@ -25,6 +25,17 @@ from .model import AnimationError
 from .render import SECONDS_VARIABLE
 from .i18n import tr
 
+
+def symbol_of(kind, layers):
+    """``QgsLineSymbol([capa])`` cierra el QGIS 3.28 de Ubuntu: así el símbolo sí se queda con las capas."""
+    symbol = kind()
+    for layer in layers:
+        symbol.appendSymbolLayer(layer)
+    if symbol.symbolLayerCount() > 1:
+        symbol.deleteSymbolLayer(0)
+    return symbol
+
+
 PULSE, SPIN, BLINK, RADAR, FLOW, GROW = "pulso", "giro", "parpadeo", "onda", "flujo", "crecer"
 EFFECTS = {
     PULSE: (tr("Pulso (cambia de tamaño)"), ("point",)),
@@ -178,7 +189,7 @@ def trail_layers(head, tail, color, width, steps=6, glow=False):
             line = QgsSimpleLineSymbolLayer(tone, width * scale * (0.5 + 0.5 * strength))
             line.setPenCapStyle(cap)
             parts.append(line)
-        layers.append(generator(trail_expression(head, tail, index / steps, strength), QgsLineSymbol(parts)))
+        layers.append(generator(trail_expression(head, tail, index / steps, strength), symbol_of(QgsLineSymbol, parts)))
     return layers
 
 

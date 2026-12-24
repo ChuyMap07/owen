@@ -20,6 +20,7 @@ from qgis.core import (
     QgsSingleSymbolRenderer,
     QgsVectorLayer,
 )
+from ..compat import symbol_of
 from ..i18n import tr
 
 LUMINOSITY, COLOR, HUE, SATURATION, CUT = "luminosidad", "color", "tono", "saturacion", "recorte"
@@ -157,5 +158,5 @@ def vignette_layer(crs, color="#000000", strength=0.6):
     fill.setCoordinateMode(Qgis.SymbolCoordinateReference.Feature)
     fill.setReferencePoint1(QPointF(0.5, 0.5))
     fill.setReferencePoint2(QPointF(1.0, 1.0))
-    layer.setRenderer(QgsInvertedPolygonRenderer(QgsSingleSymbolRenderer(QgsFillSymbol([fill]))))
+    layer.setRenderer(QgsInvertedPolygonRenderer(QgsSingleSymbolRenderer(symbol_of(QgsFillSymbol, [fill]))))
     return layer

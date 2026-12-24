@@ -23,7 +23,7 @@ from qgis.core import (
 )
 
 from .model import AnimationError
-from .symbols import FRAME_RATE, animate, trail_layers
+from .symbols import FRAME_RATE, animate, symbol_of, trail_layers
 from .i18n import tr
 
 UV, SPEED_DIRECTION = "uv", "velocidad_direccion"
@@ -162,7 +162,7 @@ def wind_symbol(color, width=0.35, duration=6.0, tail=0.35, glow=True, fps=FRAME
     """Un destello con estela que recorre la línea. Todas comparten la duración: el ciclo se repite sin corte."""
     # «parte» es la fracción del recorrido completo que cubre la línea: las que se cortan antes no van más despacio
     head = f"(((coalesce(@symbol_frame, 0) / {fps * duration:g} + \"fase\") % 1) * {1 + tail:g} / \"parte\")"
-    symbol = QgsLineSymbol(trail_layers(head, f"({tail:g} / \"parte\")", color, width, glow=glow))
+    symbol = symbol_of(QgsLineSymbol, trail_layers(head, f"({tail:g} / \"parte\")", color, width, glow=glow))
     animate(symbol, fps)
     return symbol
 

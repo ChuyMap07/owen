@@ -20,7 +20,7 @@ from qgis.core import (
 
 from .model import AnimationError
 from .render import SECONDS_VARIABLE
-from .symbols import EASINGS, FRAME_RATE, animate, kind_of, symbol_type
+from .symbols import EASINGS, FRAME_RATE, animate, kind_of, symbol_of, symbol_type
 from .i18n import tr
 
 SAMPLES = 400
@@ -133,7 +133,7 @@ def morph_layer(layer, features, start=0.0, duration=3.0, easing="EaseInOut", fp
         f"with_variable('p', {progress}, if(\"paso\" = round({steps} * {eased}), $geometry, NULL))")})
     generated.setSymbolType(symbol_type({"point": "Marker", "line": "Line", "polygon": "Fill"}[kind]))
     generated.setSubSymbol(symbol)
-    outer = {"point": QgsMarkerSymbol, "line": QgsLineSymbol, "polygon": QgsFillSymbol}[kind]([generated])
+    outer = symbol_of({"point": QgsMarkerSymbol, "line": QgsLineSymbol, "polygon": QgsFillSymbol}[kind], [generated])
     animate(outer, fps)
     output.setRenderer(QgsSingleSymbolRenderer(outer))
     return output

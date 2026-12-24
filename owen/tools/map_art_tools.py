@@ -27,6 +27,7 @@ from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 
 from ..core import map_style as S
 from ..core.i18n import tr
+from ..simbologia.compat import symbol_of
 from . import map_effects as FX
 from .normed_layout_tools import INSET_TAG
 from .registry import ToolError
@@ -342,7 +343,7 @@ def by_hand(symbol, k, polygon=False):
         gen.setUnits(FX.render_mm())
         gen.setSubSymbol(line)
         if out is None:
-            out = QgsFillSymbol([gen]) if polygon else QgsLineSymbol([gen])
+            out = symbol_of(QgsFillSymbol, [gen]) if polygon else symbol_of(QgsLineSymbol, [gen])
         else:
             out.appendSymbolLayer(gen)
     return out

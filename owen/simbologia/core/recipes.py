@@ -42,7 +42,7 @@ from qgis.core import (
 )
 
 from . import blend, drawings, line_effects, textures
-from ..compat import geometry_kind, symbol_layer_property
+from ..compat import geometry_kind, symbol_layer_property, symbol_of
 from ..i18n import tr
 
 POINT, LINE, POLYGON = "point", "line", "polygon"
@@ -158,7 +158,7 @@ def _disc(size, fill, x=0.0, y=0.0):
     marker.setSizeUnit(_POINTS)
     marker.setOffset(QPointF(x, y))
     marker.setOffsetUnit(_POINTS)
-    marker.setSubSymbol(QgsFillSymbol([fill]))
+    marker.setSubSymbol(symbol_of(QgsFillSymbol, [fill]))
     return marker
 
 
@@ -176,7 +176,7 @@ def firefly_point(color, size=1.0):
     """Luciérnaga: centro blanco abrupto, color del tema y desvanecido hasta transparente."""
     ramp = _ramp((0.0, QColor(WHITE)), (0.12, QColor(WHITE)), (0.2, _alpha(color, 0.95)), (0.45, _alpha(color, 0.35)),
                  (1.0, _alpha(color, 0.0)))
-    return QgsMarkerSymbol([_radial(18 * size, ramp)])
+    return symbol_of(QgsMarkerSymbol, [_radial(18 * size, ramp)])
 
 
 def firefly_shimmer(color, size=1.0):
@@ -188,9 +188,9 @@ def firefly_shimmer(color, size=1.0):
         points = ("%r 0" % (length * size), "0 %r" % (width * size), "%r 0" % (-length * size), "0 %r" % (-width * size))
         shape = "rotate(geom_from_wkt('POLYGON((%s))'), %d)" % (",".join(points + points[:1]), angle)
         layers.append(_generated("translate(%s, x($geometry), y($geometry))" % shape, "Fill",
-                                 QgsFillSymbol([_radial_fill(ramp)])))
+                                 symbol_of(QgsFillSymbol, [_radial_fill(ramp)])))
     layers.append(_radial(7 * size, _ramp((0.0, QColor(WHITE)), (0.4, QColor(WHITE)), (1.0, _alpha(color, 0)))))
-    return QgsMarkerSymbol(layers)
+    return symbol_of(QgsMarkerSymbol, layers)
 
 
 def _glow(color, size):
@@ -200,12 +200,12 @@ def _glow(color, size):
 
 
 def firefly_line(color, size=1.0):
-    return QgsLineSymbol(_glow(color, size))
+    return symbol_of(QgsLineSymbol, _glow(color, size))
 
 
 def firefly_polygon(color, size=1.0):
     """Borde con el mismo resplandor y relleno tenue del color."""
-    return QgsFillSymbol([_fill(_alpha(color, 0.15))] + _glow(color, size))
+    return symbol_of(QgsFillSymbol, [_fill(_alpha(color, 0.15))] + _glow(color, size))
 
 
 def glass_orb(color, size=1.0):
@@ -215,7 +215,7 @@ def glass_orb(color, size=1.0):
     base = QgsGradientFillSymbolLayer(_mix(color, WHITE, 0.25), _mix(color, "#000000", 0.45))
     base.setReferencePoint1(QPointF(0.5, 0.0))
     base.setReferencePoint2(QPointF(0.5, 1.0))
-    return QgsMarkerSymbol([
+    return symbol_of(QgsMarkerSymbol, [
         _radial(d * 1.25, _ramp((0.0, _alpha("#000000", 0.55)), (0.6, _alpha("#000000", 0.35)), (1.0, _alpha("#000000", 0))),
                 d * 0.08, d * 0.12),
         _disc(d, base),
@@ -231,16 +231,16 @@ def boundary_shadow_line(color, size=1.0):
     """Trazo translúcido con sombra a ambos lados (ríos, senderos)."""
     shadow = _ramp((0.0, _alpha("#000000", 0)), (0.5, _alpha("#000000", 0.4)), (1.0, _alpha("#000000", 0)))
     moved = _generated("translate($geometry, %r, %r)" % (0.75 * size, 0.75 * size), "Line",
-                       QgsLineSymbol([_burst(shadow, 9 * size)]))
-    return QgsLineSymbol([moved, _line(color, 1.2 * size)])
+                       symbol_of(QgsLineSymbol, [_burst(shadow, 9 * size)]))
+    return symbol_of(QgsLineSymbol, [moved, _line(color, 1.2 * size)])
 
 
 def boundary_shadow_polygon(color, size=1.0):
     """Límite de 1 pt al 50 % sobre una sombra de 7 pt con degradado."""
     shadow = _ramp((0.0, _alpha("#000000", 0)), (0.5, _alpha("#000000", 0.4)), (1.0, _alpha("#000000", 0)))
     moved = _generated("translate(boundary($geometry), %r, %r)" % (0.75 * size, 0.75 * size), "Line",
-                       QgsLineSymbol([_burst(shadow, 7 * size)]))
-    return QgsFillSymbol([moved, _line(_alpha(color, 0.5), size)])
+                       symbol_of(QgsLineSymbol, [_burst(shadow, 7 * size)]))
+    return symbol_of(QgsFillSymbol, [moved, _line(_alpha(color, 0.5), size)])
 
 
 def comet(color, size=1.0):
@@ -268,7 +268,7 @@ def _tapered(ramp, start, end):
     shader = QgsColorRampShader(0, 1, ramp)
     shader.classifyColorRamp(32)
     layer.setInterpolatedColor(QgsInterpolatedLineColor(shader))
-    return QgsLineSymbol([layer])
+    return symbol_of(QgsLineSymbol, [layer])
 
 
 def _light(color, size):
@@ -277,11 +277,11 @@ def _light(color, size):
 
 def illuminate_line(color, size=1.0):
     """Luz ancha para el modo Superponer: aclara el mapa base bajo la entidad."""
-    return QgsLineSymbol([_light(color, size)])
+    return symbol_of(QgsLineSymbol, [_light(color, size)])
 
 
 def illuminate_polygon(color, size=1.0):
-    return QgsFillSymbol([_light(color, size)])
+    return symbol_of(QgsFillSymbol, [_light(color, size)])
 
 
 def hachure_line(color, size=1.0):
@@ -292,8 +292,8 @@ def hachure_line(color, size=1.0):
     hashes.setHashLengthUnit(_POINTS)
     hashes.setOffset(-2.5 * size)  # cuesta abajo con el sentido de las curvas de GDAL
     hashes.setOffsetUnit(_POINTS)
-    hashes.setSubSymbol(QgsLineSymbol([_line(color, 0.5 * size)]))
-    return QgsLineSymbol([hashes])
+    hashes.setSubSymbol(symbol_of(QgsLineSymbol, [_line(color, 0.5 * size)]))
+    return symbol_of(QgsLineSymbol, [hashes])
 
 
 def coast(color, size=1.0):
@@ -302,7 +302,7 @@ def coast(color, size=1.0):
     light = _mix(color, WHITE, 0.45)
 
     def copy(fill_color, x, y):
-        return _generated("translate(%s, %r, %r)" % (inset, x * size, y * size), "Fill", QgsFillSymbol([_fill(fill_color)]))
+        return _generated("translate(%s, %r, %r)" % (inset, x * size, y * size), "Fill", symbol_of(QgsFillSymbol, [_fill(fill_color)]))
 
     water = QgsShapeburstFillSymbolLayer(light, QColor(color))
     water.setUseWholeShape(False)
@@ -313,13 +313,13 @@ def coast(color, size=1.0):
         _fill(color),                              # cauces finos que el recorte de 1 pt borraría
         copy(_mix(color, "#000000", 0.45), -1, -1),  # barranco: arriba a la izquierda
         copy(QColor(SAND), 1, 1),                  # playa: abajo a la derecha
-        _generated(inset, "Fill", QgsFillSymbol([water])),
+        _generated(inset, "Fill", symbol_of(QgsFillSymbol, [water])),
     ]
     for index, dash in enumerate(dashes):
         ring = "boundary(buffer($geometry, -%r))" % ((2.5 + 1.9 * index) * size)
-        layers.append(_generated(ring, "Line", QgsLineSymbol(
+        layers.append(_generated(ring, "Line", symbol_of(QgsLineSymbol, 
             [_line(_alpha(WHITE, 0.65 - 0.07 * index), 0.5 * size, dash=[v * size for v in dash])])))
-    return QgsFillSymbol(layers)
+    return symbol_of(QgsFillSymbol, layers)
 
 
 def coastal_stipple(color, size=1.0):
@@ -328,12 +328,12 @@ def coastal_stipple(color, size=1.0):
     for index, count in enumerate((420, 260, 150, 80, 38, 16)):
         inner, outer = 4.0 * index * size, 4.0 * (index + 1) * size
         layers.append(_generated("difference(buffer($geometry, %r), buffer($geometry, %r))" % (outer, inner), "Fill",
-                                 QgsFillSymbol([_texture(textures.stipple(_name(color), count), 72 * size)])))
+                                 symbol_of(QgsFillSymbol, [_texture(textures.stipple(_name(color), count), 72 * size)])))
     land = _fill("#f4efe2")
     border = _line(color, 0.6 * size)
     land.setRenderingPass(1)  # la tierra tapa los puntos de las islas vecinas
     border.setRenderingPass(1)
-    return QgsFillSymbol(layers + [land, border])
+    return symbol_of(QgsFillSymbol, layers + [land, border])
 
 
 def watercolor(color, size=1.0):
@@ -349,15 +349,15 @@ def watercolor(color, size=1.0):
     pencil = _mix(color, "#202020", 0.7)
     for amplitude, period, seed in ((1.2, 22, 3), (1.8, 31, 11)):
         expression = _wavy(amplitude * size, period * size, seed).replace("$geometry", "boundary($geometry)")
-        layers.append(_generated(expression, "Line", QgsLineSymbol([_line(_alpha(pencil, 0.45), 0.6 * size)])))
-    return QgsFillSymbol(layers)
+        layers.append(_generated(expression, "Line", symbol_of(QgsLineSymbol, [_line(_alpha(pencil, 0.45), 0.6 * size)])))
+    return symbol_of(QgsFillSymbol, layers)
 
 
 def watercolor_line(color, size=1.0):
     pencil = _mix(color, "#202020", 0.4)
-    return QgsLineSymbol([_line(_alpha(color, 0.25), 4 * size)] + [
+    return symbol_of(QgsLineSymbol, [_line(_alpha(color, 0.25), 4 * size)] + [
         _generated(_wavy(amplitude * size, period * size, seed), "Line",
-                   QgsLineSymbol([_line(_alpha(pencil, 0.5), 0.7 * size, dash=[v * size for v in dash])]))
+                   symbol_of(QgsLineSymbol, [_line(_alpha(pencil, 0.5), 0.7 * size, dash=[v * size for v in dash])]))
         for amplitude, period, seed, dash in ((1.0, 22, 3, (30, 3, 17, 2)), (1.6, 31, 11, (21, 4, 38, 3)))])
 
 
@@ -366,13 +366,13 @@ def cut_paper(color, size=1.0):
     shadows = [_moved_fill(_alpha("#000000", opacity), shift * size, shift * size)
                for shift, opacity in ((6, 0.06), (4.5, 0.08), (3, 0.1), (1.5, 0.16))]
     rim = _generated("boundary(buffer($geometry, -%r))" % (0.6 * size), "Line",
-                     QgsLineSymbol([_line(_mix(color, WHITE, 0.55), 1.2 * size)]))
-    return QgsFillSymbol(shadows + [_fill(color), _texture(textures.paper(), 110 * size), rim, _line(_alpha("#000000", 0.25), 0.3 * size)])
+                     symbol_of(QgsLineSymbol, [_line(_mix(color, WHITE, 0.55), 1.2 * size)]))
+    return symbol_of(QgsFillSymbol, shadows + [_fill(color), _texture(textures.paper(), 110 * size), rim, _line(_alpha("#000000", 0.25), 0.3 * size)])
 
 
 def tanaka(color, size=1.0):
     """Curvas iluminadas: luz arriba a la izquierda y sombra abajo a la derecha de cada escalón."""
-    return QgsFillSymbol([_moved_fill("#000000", size, size), _moved_fill(WHITE, -size, -size), _fill(color)])
+    return symbol_of(QgsFillSymbol, [_moved_fill("#000000", size, size), _moved_fill(WHITE, -size, -size), _fill(color)])
 
 
 def fade_symbol(color, size=1.0):
@@ -383,9 +383,9 @@ def fade_symbol(color, size=1.0):
     veil.setDistanceUnit(_POINTS)
     # El renderizador invertido corta el exterior en el borde del mapa: se amplía para que el degradado no nazca ahí.
     outside = "difference(buffer(bounds($geometry), %r), difference(bounds($geometry), $geometry))" % (60 * size)
-    inner = QgsFillSymbol([veil])
+    inner = symbol_of(QgsFillSymbol, [veil])
     inner.setClipFeaturesToExtent(False)
-    symbol = QgsFillSymbol([_generated(outside, "Fill", inner)])
+    symbol = symbol_of(QgsFillSymbol, [_generated(outside, "Fill", inner)])
     symbol.setClipFeaturesToExtent(False)
     return symbol
 
@@ -396,7 +396,7 @@ def cased_line(color, size=1.0):
     case = _line(_mix(color, "#000000", 0.75) if dark else WHITE, 4.6 * size)
     core = _line(color, 2.6 * size)
     core.setRenderingPass(1)
-    return QgsLineSymbol([case, core])
+    return symbol_of(QgsLineSymbol, [case, core])
 
 
 def inner_band(color, size=1.0):
@@ -404,9 +404,9 @@ def inner_band(color, size=1.0):
     layers = [_fill(_mix(color, WHITE, 0.75))]
     for width, opacity in ((9, 0.35), (4, 0.6)):
         layers.append(_generated("difference($geometry, buffer($geometry, -%r))" % (width * size), "Fill",
-                                 QgsFillSymbol([_fill(_alpha(color, opacity))])))
+                                 symbol_of(QgsFillSymbol, [_fill(_alpha(color, opacity))])))
     layers.append(_line("#3a3a3a", 0.9 * size, dash=[0.1 * size, 2.4 * size]))
-    return QgsFillSymbol(layers)
+    return symbol_of(QgsFillSymbol, layers)
 
 
 def smoke(color, size=1.0):
@@ -416,7 +416,7 @@ def smoke(color, size=1.0):
     puff.setMaxDistance(16 * size)
     puff.setDistanceUnit(_POINTS)
     puff.setBlurRadius(8)
-    return QgsFillSymbol([puff])
+    return symbol_of(QgsFillSymbol, [puff])
 
 
 def cross_stitch(color, size=1.0):
@@ -436,18 +436,18 @@ def cross_stitch(color, size=1.0):
     grid.setDistanceXUnit(_POINTS)
     grid.setDistanceYUnit(_POINTS)
     grid.setClipMode(Qgis.MarkerClipMode.CentroidWithin)  # sin puntadas cortadas en el borde
-    grid.setSubSymbol(QgsMarkerSymbol(stitch))
-    return QgsFillSymbol([grid])
+    grid.setSubSymbol(symbol_of(QgsMarkerSymbol, stitch))
+    return symbol_of(QgsFillSymbol, [grid])
 
 
 def surf(color, size=1.0):
     """Oleaje: franjas onduladas con degradado sobre el color del agua."""
-    return QgsFillSymbol([_fill(color), _texture(textures.waves(_name(_mix(color, WHITE, 0.6))), 120 * size)])
+    return symbol_of(QgsFillSymbol, [_fill(color), _texture(textures.waves(_name(_mix(color, WHITE, 0.6))), 120 * size)])
 
 
 def woodcut(color, size=1.0):
     """Grabado en madera: vetas entintadas sobre un tono claro del mismo color."""
-    return QgsFillSymbol([_fill(_mix(color, "#f3e6c8", 0.75)), _texture(textures.wood(_name(color)), 100 * size),
+    return symbol_of(QgsFillSymbol, [_fill(_mix(color, "#f3e6c8", 0.75)), _texture(textures.wood(_name(color)), 100 * size),
                           _line(color, 1.2 * size)])
 
 
@@ -461,16 +461,16 @@ def shadowed_hatch(color, size=1.0):
         hatch.setDistanceUnit(_POINTS)
         hatch.setOffset(-offset * size)
         hatch.setOffsetUnit(_POINTS)
-        hatch.setSubSymbol(QgsLineSymbol([_line(thread, width * size)]))
+        hatch.setSubSymbol(symbol_of(QgsLineSymbol, [_line(thread, width * size)]))
         layers.append(hatch)
-    return QgsFillSymbol(layers + [_line(color, 1.2 * size)])
+    return symbol_of(QgsFillSymbol, layers + [_line(color, 1.2 * size)])
 
 
 def generalized(color, size=1.0):
     """Generalización al vuelo: quita salientes y entrantes de menos de unos 6 pt a cualquier escala."""
     d = 3.0 * size
     shape = "buffer(buffer(buffer($geometry, -%r), %r), -%r)" % (d, 2 * d, d)
-    return QgsFillSymbol([_generated(shape, "Fill", QgsFillSymbol([_fill(color), _line(_mix(color, "#000000", 0.4), 0.7 * size)]))])
+    return symbol_of(QgsFillSymbol, [_generated(shape, "Fill", symbol_of(QgsFillSymbol, [_fill(color), _line(_mix(color, "#000000", 0.4), 0.7 * size)]))])
 
 
 def peeled_edge(color, size=1.0):
@@ -483,8 +483,8 @@ def peeled_edge(color, size=1.0):
         shade.setReferencePoint1(QPointF(0, 0))
         shade.setReferencePoint2(QPointF(1, 1))
         moved = "difference(translate($geometry, %r, %r), $geometry)" % (shift * size, shift * size)
-        layers.append(_generated(moved, "Fill", QgsFillSymbol([shade])))
-    return QgsFillSymbol(layers + [_line(color, 1.2 * size)])
+        layers.append(_generated(moved, "Fill", symbol_of(QgsFillSymbol, [shade])))
+    return symbol_of(QgsFillSymbol, layers + [_line(color, 1.2 * size)])
 
 
 def _drawn(kind, color, width, variant):
@@ -502,7 +502,7 @@ def _drawn(kind, color, width, variant):
 
 
 def _drawn_point(kind, width):
-    return lambda color, size=1.0: QgsMarkerSymbol([_drawn(kind, color, width * size, "$id")])
+    return lambda color, size=1.0: symbol_of(QgsMarkerSymbol, [_drawn(kind, color, width * size, "$id")])
 
 
 def _drawn_area(kind, width, step_x, step_y):
@@ -519,9 +519,9 @@ def _drawn_area(kind, width, step_x, step_y):
             setter(_POINTS)
         grid.setSeed(7)
         grid.setClipMode(Qgis.MarkerClipMode.CentroidWithin)
-        grid.setSubSymbol(QgsMarkerSymbol([_drawn(kind, color, width * size,
+        grid.setSubSymbol(symbol_of(QgsMarkerSymbol, [_drawn(kind, color, width * size,
                                                   "abs(@symbol_marker_row * 7 + @symbol_marker_column * 3)")]))
-        return QgsFillSymbol([grid])
+        return symbol_of(QgsFillSymbol, [grid])
     return build
 
 
@@ -538,7 +538,7 @@ def _cube_faces(center, radius, color, opacity, edge):
     layers = []
     for points, paint in faces:
         shape = "make_polygon(make_line(%s))" % ", ".join(points + points[:1])
-        layers.append((shape, QgsFillSymbol([_fill(_alpha(paint, opacity)), _line(_alpha(edge, 0.8), 0.4)])))
+        layers.append((shape, symbol_of(QgsFillSymbol, [_fill(_alpha(paint, opacity)), _line(_alpha(edge, 0.8), 0.4)])))
     return layers
 
 
@@ -553,7 +553,7 @@ def cube_symbol(kind, color, size, field, maximum):
     parts += _cube_faces((x, lowered), inner, color, 1.0, _mix(color, "#000000", 0.5))
     layers = [_generated("if(%s > 0, %s, NULL)" % (inner if index > 2 else "1", shape), "Fill", symbol)
               for index, (shape, symbol) in enumerate(parts)]
-    return QgsMarkerSymbol(layers) if kind == POINT else QgsFillSymbol(layers)
+    return symbol_of(QgsMarkerSymbol, layers) if kind == POINT else symbol_of(QgsFillSymbol, layers)
 
 
 # ---------------------------------------------------------------------------

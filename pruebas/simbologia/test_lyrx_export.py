@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("qgis.core")
 
-from conftest import make_layer  # noqa: E402
+from conftest import make_layer, symbol_of  # noqa: E402
 
 PT = 72 / 25.4
 STROKE = 0.4  # contorno del marcador de prueba (mm)
@@ -142,7 +142,7 @@ def test_raster_marker_not_square(qgis_app, tmp_path):
     path = str(tmp_path / "foto.png")
     image.save(path)
     layer = make_layer("Point")
-    set_style(layer, QgsSingleSymbolRenderer(QgsMarkerSymbol([QgsRasterMarkerSymbolLayer(path, 10)])))
+    set_style(layer, QgsSingleSymbolRenderer(symbol_of(QgsMarkerSymbol, [QgsRasterMarkerSymbolLayer(path, 10)])))
     definition, _, renderer, _ = roundtrip(layer, tmp_path)
     cim_marker = definition["renderer"]["symbol"]["symbol"]["symbolLayers"][0]
     assert cim_marker["type"] == "CIMPictureMarker"
@@ -173,7 +173,7 @@ def test_patterns_and_placements(qgis_app):
     center.setSubSymbol(marker(size=3))
     center.setPointOnSurface(True)
     notes = []
-    result = convert_symbol(symbol_to_cim(QgsFillSymbol([hatch, grid, center]), notes), notes)
+    result = convert_symbol(symbol_to_cim(symbol_of(QgsFillSymbol, [hatch, grid, center]), notes), notes)
     first, second, third = (result.symbolLayer(i) for i in range(3))
     assert (first.lineAngle(), first.distance(), first.offset()) == pytest.approx((30, 2 * PT, PT), abs=1e-4)
     assert first.subSymbol().color().name() == "#0000ff"
@@ -186,7 +186,7 @@ def test_patterns_and_placements(qgis_app):
     ends = QgsMarkerLineSymbolLayer(False)
     ends.setSubSymbol(marker(size=2))
     ends.setPlacements(_flags(places.LastVertex))
-    line = convert_symbol(symbol_to_cim(QgsLineSymbol([along, ends]), notes), notes)
+    line = convert_symbol(symbol_to_cim(symbol_of(QgsLineSymbol, [along, ends]), notes), notes)
     first, second = line.symbolLayer(0), line.symbolLayer(1)
     assert first.placements() == places.Interval and first.interval() == pytest.approx(7 * PT, abs=1e-4)
     assert second.placements() == places.LastVertex and not second.rotateSymbols()
@@ -408,7 +408,7 @@ def test_effects_of_one_symbol_layer(qgis_app, tmp_path):
     layer = make_layer("LineString")
     cut = {"type": "CIMGeometricEffectCut", "beginCut": 2, "endCut": 3}
     effects = [dict(cut, symbolLayer=1)]
-    symbol = QgsLineSymbol([QgsSimpleLineSymbolLayer(QColor("#ff0000"), 2), QgsSimpleLineSymbolLayer(QColor("#0000ff"), 1)])
+    symbol = symbol_of(QgsLineSymbol, [QgsSimpleLineSymbolLayer(QColor("#ff0000"), 2), QgsSimpleLineSymbolLayer(QColor("#0000ff"), 1)])
     cim.apply_line_effects(symbol, effects)
     set_style(layer, QgsSingleSymbolRenderer(symbol), renderer="single_symbol", line_effects=effects)
     definition, _, _, _ = roundtrip(layer, tmp_path)
@@ -426,13 +426,13 @@ def test_what_is_lost_is_reported(qgis_app, tmp_path):
     simple = QgsSimpleFillSymbolLayer()
     simple.setDataDefinedProperty(symbol_layer_property("FillColor"), QgsProperty.fromExpression("'red'"))
     generator = QgsGeometryGeneratorSymbolLayer.create({"geometryModifier": "buffer($geometry, 1)", "SymbolType": "Fill"})
-    set_style(layer, QgsSingleSymbolRenderer(QgsFillSymbol([simple, generator])))
+    set_style(layer, QgsSingleSymbolRenderer(symbol_of(QgsFillSymbol, [simple, generator])))
     notes = " ".join(lyrx_export.export_lyrx(layer, str(tmp_path / "a.lyrx")))
     for text in ("propiedades definidas por datos", "geometría por expresión", "los datos de la capa"):
         assert text in notes
 
     path = tmp_path / "b.lyrx"
-    set_style(layer, QgsSingleSymbolRenderer(QgsFillSymbol([generator.clone()])))
+    set_style(layer, QgsSingleSymbolRenderer(symbol_of(QgsFillSymbol, [generator.clone()])))
     with pytest.raises(ValueError, match="ninguna capa que se pueda exportar"):
         lyrx_export.export_lyrx(layer, str(path))
     set_style(layer, QgsRuleBasedRenderer(fill()))

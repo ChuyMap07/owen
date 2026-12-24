@@ -4,6 +4,7 @@ import pytest
 
 pytest.importorskip("qgis.core")
 
+from conftest import symbol_of  # noqa: E402
 from test_phase3_dock import dock, make_layer  # noqa: E402,F401
 
 SYMBOLS = ("Marker", "Line", "Fill")
@@ -180,7 +181,7 @@ def test_every_effect_draws_something():
 
     shapes = {"Line": "LineString(0 0, 100 0, 100 60)", "Fill": "Polygon((0 0, 100 0, 100 60, 0 60, 0 0))"}
     cases = [(QgsLineSymbol.createSimple({}), "Line"), (QgsFillSymbol.createSimple({}), "Fill"),
-             (QgsFillSymbol([layer_edit.new_layer("SimpleLine")]), "Fill")]
+             (symbol_of(QgsFillSymbol, [layer_edit.new_layer("SimpleLine")]), "Fill")]
     for symbol, shape in cases:
         original = symbol.symbolLayer(0).layerType()
         for name, kind, params in layer_edit.effects_for(symbol.symbolLayer(0), EFFECTS):

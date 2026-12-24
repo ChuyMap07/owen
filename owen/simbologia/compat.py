@@ -46,6 +46,20 @@ LINE = _geometry_constant("Line", "LineGeometry")
 POLYGON = _geometry_constant("Polygon", "PolygonGeometry")
 
 
+def symbol_of(kind, layers):
+    """Símbolo de la clase ``kind`` (p. ej. ``QgsFillSymbol``) hecho con ``layers``.
+
+    No usar ``QgsFillSymbol([capa])``: en el QGIS 3.28 de Ubuntu el símbolo no se queda con las capas de la lista, Python las
+    borra al salir de la función y QGIS se cierra. ``appendSymbolLayer`` sí las entrega en todas las versiones.
+    """
+    symbol = kind()  # nace con una capa sencilla, que se quita al final
+    for layer in layers:
+        symbol.appendSymbolLayer(layer)
+    if symbol.symbolLayerCount() > 1:
+        symbol.deleteSymbolLayer(0)
+    return symbol
+
+
 def geometry_kind(layer):
     """``"point"``, ``"line"``, ``"polygon"`` o ``None`` para tablas sin geometría."""
     if layer is None or not hasattr(layer, "geometryType"):

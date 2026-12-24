@@ -45,7 +45,8 @@ def drawn(layer, scale):
     extent.scale(1.2)
     settings.setExtent(extent)
     settings.setBackgroundColor(QColor("white"))
-    context = QgsExpressionContext([QgsExpressionContextUtils.globalScope(), QgsExpressionContextUtils.mapSettingsScope(settings)])
+    context = QgsExpressionContext()  # con la lista en el constructor se cierra el QGIS 3.28 de Ubuntu
+    context.appendScopes([QgsExpressionContextUtils.globalScope(), QgsExpressionContextUtils.mapSettingsScope(settings)])
     context.lastScope().setVariable("map_scale", float(scale))
     settings.setExpressionContext(context)
     image = QImage(200, 120, QImage.Format.Format_RGB32)

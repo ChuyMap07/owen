@@ -2,7 +2,7 @@
 
 import pytest
 
-from conftest import make_layer
+from conftest import make_layer, symbol_of
 from test_lyrx_export import own_notes, roundtrip
 from test_lyrx_export_more import apply_now, choose, dock, saved  # noqa: F401
 
@@ -47,7 +47,7 @@ def test_marker_line_offset_changes_side(qgis_app, tmp_path):
 
     layer, line = make_layer("LineString"), QgsMarkerLineSymbolLayer(True, 4)
     line.setOffset(2)
-    set_style(layer, QgsSingleSymbolRenderer(QgsLineSymbol([line])))
+    set_style(layer, QgsSingleSymbolRenderer(symbol_of(QgsLineSymbol, [line])))
     definition, _, renderer, _ = roundtrip(layer, tmp_path)
     placement = definition["renderer"]["symbol"]["symbol"]["symbolLayers"][0]["markerPlacement"]
     assert placement["offset"] == pytest.approx(-2 * PT, abs=1e-5)

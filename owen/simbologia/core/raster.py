@@ -27,7 +27,7 @@ from qgis.core import (
     QgsSingleBandPseudoColorRenderer,
 )
 
-from ..compat import contrast_algorithm, shader_type
+from ..compat import contrast_algorithm, shader_type, symbol_of
 from . import classification as cls
 from . import ramps
 from ..i18n import tr
@@ -871,7 +871,7 @@ def style_wind_barbs(layer, color="#1f4e79", size=16.0):
         marker = QgsSvgMarkerSymbolLayer("base64:" + encoded, size)
         marker.setFillColor(QColor(color))
         marker.setStrokeColor(QColor(color))
-        symbol = QgsMarkerSymbol([marker])
+        symbol = symbol_of(QgsMarkerSymbol, [marker])
         symbol.setDataDefinedAngle(QgsProperty.fromExpression('("direccion" + 180) % 360'))
         categories.append(QgsRendererCategory(knots, symbol, tr("Calma") if knots == 0 else tr("{knots} nudos").format(knots=knots)))
     layer.setRenderer(QgsCategorizedSymbolRenderer("clase", categories))

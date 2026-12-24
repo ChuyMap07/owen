@@ -19,6 +19,7 @@ from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice, QPointF, Qt
 from qgis.PyQt.QtGui import QColor, QImage, QPainter
 
 from . import halo, line_effects
+from ..compat import symbol_of
 from ..i18n import tr
 
 PT_PER_PX = 72.0 / 96.0
@@ -346,7 +347,7 @@ def _svg_color(name, opacity):
 
 
 def _draw(layer, opacity, painter, scale=1.0):
-    symbol = QgsMarkerSymbol([layer.clone()])
+    symbol = symbol_of(QgsMarkerSymbol, [layer.clone()])
     symbol.setOpacity(opacity)
     context = QgsRenderContext.fromQPainter(painter)
     context.setScaleFactor(PX_PER_MM * scale)

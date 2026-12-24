@@ -19,6 +19,7 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QColor, QPainter
 
 from ..core import map_style as S
+from ..simbologia.compat import symbol_of
 from .normed_layout_tools import INSET_TAG
 
 
@@ -353,7 +354,7 @@ def lifted_style(lyr, xml, result):
         from qgis.core import QgsSymbol
         gen.setSymbolType(kinds.Marker if kinds else QgsSymbol.Marker)
         gen.setSubSymbol(sym.clone())
-        return QgsMarkerSymbol([gen])
+        return symbol_of(QgsMarkerSymbol, [gen])
     r = clone.renderer()
     if r is not None and r.type() == "singleSymbol":
         r.setSymbol(change(r.symbol()))
@@ -415,7 +416,7 @@ def _inner_band(st, k):
     fill.setUseWholeShape(False)
     fill.setMaxDistance(4.5 * k)
     fill.setDistanceUnit(render_mm())
-    sym = QgsFillSymbol([fill])
+    sym = symbol_of(QgsFillSymbol, [fill])
     sym.appendSymbolLayer(QgsFillSymbol.createSimple({"style": "no", "outline_color": st["accent"], "outline_width": "%g" % (.3 * k),
                                                       "joinstyle": "round"}).takeSymbolLayer(0))
     return sym

@@ -199,7 +199,8 @@ def evaluate_at(layer_property, scale):
     scope = QgsExpressionContextScope()
     if scale is not None:
         scope.setVariable("map_scale", scale)
-    context = QgsExpressionContext([scope])
+    context = QgsExpressionContext()  # con la lista en el constructor se cierra el QGIS 3.28 de Ubuntu
+    context.appendScope(scope)
     return layer_property.value(context, None)[0]
 
 

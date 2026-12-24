@@ -26,7 +26,7 @@ from qgis.core import (
 )
 
 from . import blend, raster as raster_core
-from ..compat import symbol_layer_property
+from ..compat import symbol_layer_property, symbol_of
 from ..i18n import tr
 
 
@@ -440,7 +440,7 @@ def style_aspect_hachures(layer, color="#3b2a20"):
     lines.setSubSymbol(stroke)
     # El ángulo del patrón se mide desde el este, en sentido antihorario; el rumbo, desde el norte y horario.
     lines.setDataDefinedProperty(symbol_layer_property("LineAngle"), QgsProperty.fromExpression("90 - %s" % bearing))
-    layer.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol([lines])))
+    layer.setRenderer(QgsSingleSymbolRenderer(symbol_of(QgsFillSymbol, [lines])))
     layer.triggerRepaint()
 
 

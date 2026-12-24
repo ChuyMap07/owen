@@ -10,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 try:
     import pytest  # noqa: F401
 except ImportError:
+    if os.path.isdir("/extras"):                # en GitHub sí debe estar: que no se salte sin que nadie lo note
+        raise
     print("OK sin pytest: no se corrieron las pruebas de pruebas/simbologia")
     sys.exit(0)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))

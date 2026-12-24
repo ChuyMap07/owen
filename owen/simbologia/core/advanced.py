@@ -25,7 +25,7 @@ from qgis.core import (
     QgsSingleSymbolRenderer,
 )
 
-from ..compat import symbol_layer_property
+from ..compat import symbol_layer_property, symbol_of
 from . import classification as cls
 from . import ramps
 from .class_table import FILL, paint
@@ -662,7 +662,7 @@ def chart_size_legend(values, bar, outline, leader, title=""):
         symbol = QgsMarkerSymbol.createSimple({"color": "0,0,0,0", "outline_color": QColor(outline).name(), "outline_width": "0.2"})
     else:
         width, length = bar
-        symbol = QgsMarkerSymbol([QgsEllipseSymbolLayer.create({
+        symbol = symbol_of(QgsMarkerSymbol, [QgsEllipseSymbolLayer.create({
             "symbol_name": "rectangle", "symbol_width": str(width), "symbol_height": str(length), "size": str(length), "color": "0,0,0,0",
             "outline_color": QColor(outline).name(), "outline_width": "0.2"})])
     legend = QgsDataDefinedSizeLegend()
