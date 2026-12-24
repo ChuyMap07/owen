@@ -47,6 +47,10 @@ La pestaña tiene el mismo orden que una escena de ArcGIS Pro. Mientras está ab
 | **Capa 3D** | Elevación, extrusión, color y material de la capa elegida |
 | **Compartir** | Página web, Blender, impresora 3D, imagen y animación |
 
+**Identificar** contesta sobre la capa que elegiste en el Contenido y sobre lo que esté levantado en 3D. Mientras lo usas, las paredes
+se quitan; regresan al pulsar **Explorar**. Los puntos levantados en 3D no se pueden identificar en la escena: hazlo en el mapa.
+**Sombras** y **Profundidad** alcanzan toda la escena, aunque mida muchos kilómetros.
+
 En el **Contenido**, la casilla enciende o apaga la capa también en tu mapa. Para levantar una capa de puntos, líneas o polígonos, arrástrala de **Capas 2D** a **Capas 3D**. Con clic derecho tienes acercar, simbología y tabla.
 
 ## Moverte

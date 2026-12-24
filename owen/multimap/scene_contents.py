@@ -78,7 +78,7 @@ class Contents(QWidget):
         lay.addWidget(QLabel(tr("Orden de dibujo")))
         self.tree = _Tree(self)
         self.tree.itemChanged.connect(self._checked)
-        self.tree.currentItemChanged.connect(lambda *_: None if self.loading else self.page.picked(self.current()))
+        self.tree.currentItemChanged.connect(self._current)
         self.tree.itemDoubleClicked.connect(self._double)
         self.tree.customContextMenuRequested.connect(self._menu)
         self.tree.itemCollapsed.connect(lambda i: None if self.loading else self.closed.add(i.data(0, _ROLE)))
@@ -88,6 +88,16 @@ class Contents(QWidget):
         self.timer.setSingleShot(True)
         self.timer.setInterval(60)
         self.timer.timeout.connect(self.refresh)
+
+    def _current(self, *_):
+        """La capa elegida aquí es también la activa de QGIS: «Identificar» contesta sobre ella, igual que en el mapa."""
+        if self.loading:
+            return
+        key = self.current()
+        layer = self.page.layer(key) if key else None
+        if layer is not None:
+            self.page.book.iface.setActiveLayer(layer)
+        self.page.picked(key)
 
     def later(self, *_):
         self.timer.start()

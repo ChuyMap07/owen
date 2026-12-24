@@ -34,6 +34,7 @@ class Layer3DPanel(QScrollArea):
         from qgis.gui import QgsColorButton, QgsFieldExpressionWidget, QgsFileWidget
         self.layers, self.scale, self.layer, self.loading = layers, scale, None, False
         self.applied = None                  # a quién avisar cuando una capa cambió
+        self.picked = None                   # y cuando la persona elige otra en la lista
         self.setWidgetResizable(True)
         self.setMinimumWidth(270)
         body = QWidget()
@@ -85,7 +86,7 @@ class Layer3DPanel(QScrollArea):
                 if signal is not None and hasattr(signal, "connect"):
                     signal.connect(self._changed)
                     break
-        self.pick.currentIndexChanged.connect(lambda *_: self._choose(self.pick.currentData()))
+        self.pick.currentIndexChanged.connect(self._picked)
         self.refresh()
 
     # -------------------------------------------------------- capas
@@ -101,6 +102,11 @@ class Layer3DPanel(QScrollArea):
         self.pick.setCurrentIndex(max(0, self.pick.findData(keep)) if found else -1)
         self.pick.blockSignals(False)
         self._choose(self.pick.currentData())
+
+    def _picked(self, *_):
+        self._choose(self.pick.currentData())
+        if callable(self.picked) and self.layer is not None:
+            self.picked(self.layer.id())
 
     def choose(self, layer_id):
         i = self.pick.findData(layer_id)
