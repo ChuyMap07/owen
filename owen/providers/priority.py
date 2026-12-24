@@ -232,8 +232,8 @@ OVERLAPS = {
                                 "de clima con el SMN; con la capa (pluviómetros, estaciones) gana «laboratorio»",
     ("fuentes", "especiales"): "las fuentes de datos van antes que «carga capa…» genérico",
     ("clima", "cuenca"): "«haz el mapa de climas de la cuenca»: «cuenca» es el área, no pedir delimitarla",
-    ("geomorfologia", "curso"): "«calcula la morfometría de la cuenca» con el MDE en el proyecto: el libro de Excel trae lo mismo y las "
     ("geomorfologia", "cuenca"): "«parámetros geomorfológicos de la cuenca» mide la cuenca que ya está dibujada; no delimita otra",
+    ("geomorfologia", "curso"): "«calcula la morfometría de la cuenca» con el MDE en el proyecto: el libro de Excel trae lo mismo y las "
                                 "gráficas; Gravelius o la curva hipsométrica solos siguen en el curso",
     ("curso", "cuenca"): "«calcula el área / la curva hipsométrica de la cuenca»: morfometría de una cuenca que ya "
                          "existe, no delimitar otra (la regla de cuenca es amplia: debe ir después del curso)",
