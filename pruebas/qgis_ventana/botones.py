@@ -436,7 +436,8 @@ def run():
             from qgis.PyQt.QtGui import QCursor
             b = [x for x in page.findChildren(QToolButton) if "Contenido" in x.toolTip() and x is not r.named["contenido"] and not r.isAncestorOf(x)][0]
             QTest.mouseClick(b, LEFT); pump(.4); off = not page.contents.isVisible(); QTest.mouseClick(b, LEFT); pump(.4); ck("Barra de estado: botón Contenido", off and page.contents.isVisible())
-            click("todo", 1.5); QCursor.setPos(page.glass.mapToGlobal(QPoint(page.glass.width() // 2, page.glass.height() // 2))); pump(1); ck("Barra de estado: coordenadas", "°" in page.where.text() or not hasattr(scene.canvas, "castRay"), page.where.text())
+            click("todo", 1.5); QCursor.setPos(page.glass.mapToGlobal(QPoint(page.glass.width() * 6 // 10, page.glass.height() // 2)))      # no en el centro justo: QGIS no resuelve un rayo que va derecho al norte
+            pump(1); log("     bajo el ratón: %s, cámara %s" % ([book.under(sid, page.glass.mapToGlobal(QPoint(page.glass.width() * 6 // 10, page.glass.height() * k // 10))) for k in range(3, 9)], cam())); ck("Barra de estado: coordenadas", "°" in page.where.text() or not hasattr(scene.canvas, "castRay"), page.where.text())
             QTest.mouseClick(r.fold, LEFT); pump(.4); off = not r.body.isVisible(); QTest.mouseClick(r.fold, LEFT); pump(.4); ck("Plegar la cinta", off and r.body.isVisible())
 
         def compartir():
