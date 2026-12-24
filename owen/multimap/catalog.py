@@ -105,8 +105,8 @@ class CatalogDock(QDockWidget):
                 reselect = it
         scenes = p.scene_book.items() if p.scene_book is not None else []
         self._folder_scenes = None
-        if scenes:
-            self._folder_scenes = QTreeWidgetItem(tree, [tr("Escenas 3D")])
+        if p.scene_book is not None:
+            self._folder_scenes = QTreeWidgetItem(tree, [tr("Escenas")])
             self._folder_scenes.setData(0, _ROLE, "folder:scenes")
             for sid, name in scenes:
                 key = "scene:" + sid
@@ -146,12 +146,12 @@ class CatalogDock(QDockWidget):
         p = self.plugin
         menu = QMenu(self.tree)
         key = item.data(0, _ROLE) if item is not None else None
-        if key == "folder:scenes":
-            return
         if key is None or key.startswith("folder:"):
-            if key != "folder:layouts":
+            if key in (None, "folder:maps"):
                 menu.addAction(tr("Nuevo mapa")).triggered.connect(lambda *_: p.add_map())
-            if key != "folder:maps":
+            if key in (None, "folder:scenes"):
+                menu.addAction(tr("Nueva escena 3D")).triggered.connect(lambda *_: p.new_scene())
+            if key in (None, "folder:layouts"):
                 menu.addAction(tr("Nuevo Layout")).triggered.connect(lambda *_: p.new_layout())
                 p._fill_template_menu(menu.addMenu(tr("Plantillas")))
         else:

@@ -65,6 +65,7 @@ from .common import FLAT, KEY, NONE, PROP, SKIP, qenum
 from .dialogs import LayoutDialog, TabNameEdit
 from .map_window import MapViewWindow, SideMapView
 from .scene_page import ScenePage, scene_icon
+from .scene_ribbon import RibbonBar
 from .portable import GROUP_PROP, make_portable, read_document
 from . import layout_links, templates
 from .tabbar import (
@@ -231,6 +232,7 @@ class MultiMapPlugin:
         self.scene_book = None             # lo pone tools/scene_view.py: las escenas 3D del proyecto
         self.scene_pages = {}              # id de la escena -> ScenePage (sólo las que tienen pestaña)
         self._layout_strip_window = None   # diseñador que tiene ahora la barra de pestañas
+        self.scene_bar = None              # la cinta de la escena que se ve
         self._map_strip_pos = None         # donde estan las pestañas en la vista de mapas
         self._map_page = None              # splitter: lienzo principal | vistas acopladas
         self._side_column = None
@@ -269,7 +271,7 @@ class MultiMapPlugin:
 
         self.btn_add = QToolButton()
         self.btn_add.setText("+")
-        self.btn_add.setToolTip(tr("Nuevo mapa vacío"))
+        self.btn_add.setToolTip(tr("Nuevo mapa, escena 3D o Layout"))
         self.btn_add.setAutoRaise(True)
         self.btn_add.setFixedSize(h + 6, h)
         self.btn_add.setStyleSheet(add_button_stylesheet(colors))
@@ -307,17 +309,8 @@ class MultiMapPlugin:
         self.btn_side.setMenu(side_menu)
         self.btn_side.setPopupMode(qenum(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
         lay.insertWidget(lay.indexOf(self.btn_link), self.btn_side)
-        # Tabla de atributos de la capa activa: abajo (por defecto) o en una pestaña propia.
-        self.btn_table = self._icon_button("table", tr("Tabla de atributos (abajo, en pestaña o en ventana)"), h, colors)
-        table_menu = QMenu(self.btn_table)
-        table_menu.aboutToShow.connect(lambda m=table_menu: self._fill_table_menu(m))
-        self.btn_table.setMenu(table_menu)
-        self.btn_table.setPopupMode(qenum(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
-        lay.insertWidget(lay.indexOf(self.btn_side), self.btn_table)
-        self.btn_catalog = self._icon_button("catalog", tr("Catálogo: mostrar u ocultar el panel de mapas y Layouts"), h, colors)
-        self.btn_catalog.setCheckable(True)
-        self.btn_catalog.clicked.connect(lambda *_: self.toggle_catalog())
-        lay.addWidget(self.btn_catalog)
+        self.btn_scene = self._scene_button(h, colors)
+        lay.addWidget(self.btn_scene)
 
         self.strip = w
         self.placer = None
@@ -359,12 +352,18 @@ class MultiMapPlugin:
         _put_central(win, self.view_stack, size)
         self.tabbar.setContextMenuPolicy(qenum(Qt, "ContextMenuPolicy", "CustomContextMenu"))
         self._connect_tabbar(self.tabbar)
-        self.btn_add.clicked.connect(self.add_map)
+        self._new_menu(self.btn_add)
         self._build_layout_toolbar()
         self._replace_native_new_layout_action()
 
         # Menu de complementos
         self.act_add = QAction(icon, tr("Nuevo mapa"), win)
+        self.act_scene = QAction(scene_icon(), tr("Nueva escena 3D"), win)
+        self.act_scene.triggered.connect(lambda *_: self.new_scene())
+        self.act_tables = QAction(table_icon(), tr("Al abrir una tabla (F6, menú de la capa…)"), win)
+        places = QMenu(win)
+        places.aboutToShow.connect(lambda: self._fill_table_places(places))
+        self.act_tables.setMenu(places)
         self.act_dup = QAction(icon, tr("Duplicar mapa activo"), win)
         self.act_layout = QAction(icon, tr("Crear layout con todos los mapas…"), win)
         self.act_assign = QAction(icon, tr("Asignar mapa a elementos del layout…"), win)
@@ -378,16 +377,14 @@ class MultiMapPlugin:
         self.act_catalog.setIcon(icon)
         self.act_catalog.setText(tr("Catálogo de mapas y Layouts"))
         self.act_catalog.setToolTip(tr("Catálogo de mapas y Layouts"))
-        self.catalog.hide()          # el botón de la barra lo muestra: la ventana no se llena de paneles
-        self.catalog.visibilityChanged.connect(lambda *_: self._sync_catalog_buttons())
-        self._sync_catalog_buttons()
+        self.catalog.hide()          # lo abre su pestaña de la barra lateral, donde está la de Owen (plugin.py)
         manager = QgsProject.instance().layoutManager()
         for sig, slot in ((manager.layoutAdded, self._on_layout_added),
                           (manager.layoutRemoved, self._on_layout_removed),
                           (manager.layoutRenamed, lambda *_: self._refresh_catalog())):
             sig.connect(slot)
             self._catalog_slots.append((sig, slot))
-        self.menu_actions = [self.act_add, self.act_dup, self.act_layout, self.act_assign, self.act_catalog]
+        self.menu_actions = [self.act_add, self.act_scene, self.act_dup, self.act_layout, self.act_assign, self.act_catalog, self.act_tables]
         for a in self.menu_actions:
             self.iface.addPluginToMenu(self.MENU, a)
 
@@ -507,6 +504,11 @@ class MultiMapPlugin:
             except Exception:
                 pass
         self._detach_layout_toolbar()
+        if self.scene_bar is not None:
+            self._ribbons_home()
+            self.iface.mainWindow().removeToolBar(self.scene_bar)
+            self.scene_bar.deleteLater()
+            self.scene_bar = None
         for signal in self._layer_model_signals:
             try:
                 signal.disconnect(self._on_main_layer_tree_changed)
@@ -1420,27 +1422,21 @@ class MultiMapPlugin:
         return b
 
     def _restyle_icon_buttons(self, colors):
-        for name in ("btn_table", "btn_side", "btn_link", "btn_catalog", "layout_catalog"):
+        for name in ("btn_side", "btn_link", "btn_scene", "layout_scene"):
             b = getattr(self, name, None)
             if b is not None and self._qt_object_alive(b):
                 b.setIcon(strip_icon(b.property("mm_icon"), colors["text"]))
                 b.setStyleSheet(icon_button_stylesheet(colors))
 
-    def toggle_catalog(self):
-        if self.catalog is None:
-            return
-        show = not self.catalog.isVisible()
-        self.catalog.setVisible(show)
-        if show:
-            self.catalog.raise_()
-        self._sync_catalog_buttons()
+    @staticmethod
+    def catalog_icon(color):
+        return strip_icon("catalog", color)
 
-    def _sync_catalog_buttons(self):
-        visible = self.catalog is not None and self._qt_object_alive(self.catalog) and self.catalog.isVisible()
-        for name in ("btn_catalog", "layout_catalog"):
-            b = getattr(self, name, None)
-            if b is not None and self._qt_object_alive(b):
-                b.setChecked(visible)
+    def show_catalog(self, show=True):
+        if self.catalog is not None:
+            self.catalog.setVisible(bool(show))
+            if show:
+                self.catalog.raise_()
 
     def _fill_side_menu(self, menu):
         menu.clear()
@@ -1459,6 +1455,38 @@ class MultiMapPlugin:
             menu.addSeparator()
             menu.addAction(tr("Cerrar todas las vistas al lado")).triggered.connect(
                 lambda *_: [self._close_floating_map(mid) for mid in self._side_ids()])
+
+    def _new_menu(self, button):
+        """«+» pregunta qué se abre: un mapa, una escena 3D o un Layout, como «Nuevo mapa» en ArcGIS Pro."""
+        menu = QMenu(button)
+        menu.addAction(self._tab_icon, tr("Nuevo mapa")).triggered.connect(lambda *_: self.add_map())
+        menu.addAction(scene_icon(), tr("Nueva escena 3D")).triggered.connect(lambda *_: self.new_scene())
+        menu.addAction(self._layout_icon, tr("Nuevo Layout")).triggered.connect(lambda *_: self.new_layout())
+        button.setMenu(menu)
+        button.setPopupMode(qenum(QToolButton, "ToolButtonPopupMode", "InstantPopup"))
+
+    def _scene_button(self, h, colors):
+        b = self._icon_button("scene", tr("Escena 3D: abre la que ya tienes o crea una"), h, colors)
+        b.setText(tr("Escena"))
+        b.setToolButtonStyle(qenum(Qt, "ToolButtonStyle", "ToolButtonTextBesideIcon"))
+        b.setMinimumWidth(0)
+        b.setMaximumWidth(16777215)
+        b.clicked.connect(lambda *_: self.open_scene())
+        return b
+
+    def new_scene(self):
+        if self.scene_book is not None:
+            self.scene_book.create()
+        else:
+            self._warn(tr("Esta versión de QGIS no trae vista 3D. Pídele a Owen «muéstrame este mapa en 3D» y la abre en tu navegador."))
+
+    def open_scene(self):
+        """La última escena del proyecto; si no hay ninguna, una nueva."""
+        items = self.scene_book.items() if self.scene_book is not None else []
+        if items and not (self.active_view_key or "").startswith("scene:"):
+            self.scene_book.show(items[-1][0])
+        elif not items:
+            self.new_scene()
 
     def _ensure_layout_toolbar(self):
         """La barra del Layout vive dentro del diseñador: si QGIS la destruyo junto con una
@@ -1484,7 +1512,7 @@ class MultiMapPlugin:
         self.layout_toolbar.hide()
         self.layout_add_map = QToolButton()
         self.layout_add_map.setText("+")
-        self.layout_add_map.setToolTip(tr("Nuevo mapa vacío"))
+        self.layout_add_map.setToolTip(tr("Nuevo mapa, escena 3D o Layout"))
         self.layout_add_map.setAutoRaise(True)
         self.layout_add_map.setFixedSize(h + 6, h)
 
@@ -1551,10 +1579,8 @@ class MultiMapPlugin:
         hrow.addWidget(self.layout_tabbar)
         hrow.addWidget(self.layout_add_map)
         hrow.addStretch(1)
-        self.layout_catalog = self._icon_button("catalog", tr("Catálogo: mostrar u ocultar el panel de mapas y Layouts"), h, colors)
-        self.layout_catalog.setCheckable(True)
-        self.layout_catalog.clicked.connect(lambda *_: self.toggle_catalog())
-        hrow.addWidget(self.layout_catalog)
+        self.layout_scene = self._scene_button(h, colors)
+        hrow.addWidget(self.layout_scene)
         hl.addWidget(row, 1)
         vbox.addWidget(line)
         self._layout_row = row
@@ -1562,14 +1588,13 @@ class MultiMapPlugin:
         self._layout_host = host
 
         self._connect_tabbar(self.layout_tabbar)
-        self.layout_add_map.clicked.connect(self.add_map)
+        self._new_menu(self.layout_add_map)
         self.layout_tabbar.apply_colors(colors)
         self.layout_toolbar.setStyleSheet(
             "QToolBar#MultiMapLayoutViewToolbar { border: none; padding: 0px; spacing: 0px; margin: 0px; }"
             + strip_stylesheet(colors))
         self.layout_add_map.setStyleSheet(add_button_stylesheet(colors))
         self._set_filler_width(self._tpl_full.sizeHint().width() + 8)
-        self._sync_catalog_buttons()
 
     def _set_filler_width(self, width):
         """Ancho del hueco izquierdo; muestra las plantillas completas si caben, si no un menu."""
@@ -1765,16 +1790,17 @@ class MultiMapPlugin:
             self.activate(map_id)
         self._view_changed()
 
-    def _hide_main_chrome(self):
+    def _hide_main_chrome(self, menu=False):
+        """`menu`: se queda la barra de menús (la escena no trae la suya; el diseñador de Layout sí)."""
         if self._main_chrome_visibility is not None:
             return
         win = self.iface.mainWindow()
-        widgets = [win.menuBar(), win.statusBar()]
+        widgets = [win.statusBar()] if menu else [win.menuBar(), win.statusBar()]
         widgets.extend(child for child in win.children()
                        if isinstance(child, (QToolBar, QDockWidget)))
         unique = []
         for widget in widgets:
-            if widget is self.catalog or widget.property("owen_chat"):
+            if widget in (self.catalog, self.scene_bar) or widget.property("owen_chat"):
                 continue               # el chat de Owen sigue a la vista
             if widget not in unique:
                 unique.append(widget)
@@ -2536,41 +2562,17 @@ class MultiMapPlugin:
         self._persist_soon()
         return pane
 
-    def _fill_table_menu(self, menu):
+    @staticmethod
+    def _fill_table_places(menu):
+        """Dónde se abren las tablas al pedirlas como siempre en QGIS."""
         menu.clear()
-        places = ((TABLE_DOCK, "abajo"), (TABLE_TAB, tr("en pestaña")), (TABLE_WINDOW, tr("en ventana normal")))
-        layer = self.iface.activeLayer()
-        if isinstance(layer, QgsVectorLayer):
-            for mode, text in places:
-                a = menu.addAction(table_icon(), tr("Abrir «%s» %s") % (layer.name(), text))
-                a.triggered.connect(lambda _c=False, l=layer, m=mode: self.open_table(l, m))
-        else:
-            a = menu.addAction(tr("Selecciona una capa vectorial en el panel de capas"))
-            a.setEnabled(False)
-        others = [l for l in self._active_layers()
-                  if isinstance(l, QgsVectorLayer) and l is not layer]
-        if others:
-            sub = menu.addMenu(tr("Otra capa de este mapa"))
-            for l in others:
-                s2 = sub.addMenu(l.name())
-                for mode, text in places:
-                    a = s2.addAction(text[0].upper() + text[1:])
-                    a.triggered.connect(lambda _c=False, x=l, m=mode: self.open_table(x, m))
-        menu.addSeparator()
-        sub = menu.addMenu(tr("Al abrir una tabla (F6, menú de la capa…)"))
         current = table_default_mode()
         for mode, text in ((TABLE_DOCK, tr("Abajo")), (TABLE_TAB, tr("En pestaña")),
                            (TABLE_WINDOW, tr("En ventana normal de QGIS"))):
-            a = sub.addAction(text)
+            a = menu.addAction(text)
             a.setCheckable(True)
             a.setChecked(mode == current)
             a.triggered.connect(lambda _c=False, m=mode: set_table_default_mode(m))
-        if self.tables is not None and self.tables.panes:
-            a = menu.addAction(tr("Mostrar el panel de tablas de abajo"))
-            a.setEnabled(bool(self.tables.dock.panes()))
-            a.triggered.connect(lambda *_: (self.tables.dock.show(), self.tables.dock.raise_()))
-            a = menu.addAction(tr("Cerrar todas las tablas"))
-            a.triggered.connect(lambda *_: self.tables.close_all())
 
     def _table_tab_context(self, lid, global_pos):
         menu = QMenu(self.iface.mainWindow())
@@ -2608,6 +2610,7 @@ class MultiMapPlugin:
         page = self.tables.pages.get(lid) if self.tables is not None else None
         if page is None or self.view_stack is None:
             return
+        self._ribbons_home()
         self.active_view_key = "table:" + lid
         self._restore_main_chrome()
         self._active_designer = None
@@ -2622,6 +2625,7 @@ class MultiMapPlugin:
 
     def _return_strip(self):
         """Devuelve la barra de pestañas a su sitio sobre el lienzo."""
+        self._ribbons_home()
         if self.placer is None or not self._qt_object_alive(self.strip):
             return
         if self.strip.parent() is not self.placer.host:
@@ -2673,22 +2677,53 @@ class MultiMapPlugin:
         page = self.scene_pages.get(scene_id)
         if page is None or self.view_stack is None:
             return
+        self._capture_map_strip_pos()
         self.active_view_key = "scene:" + scene_id
         if self.view_stack.indexOf(page) < 0:       # estaba en su propia ventana
             page.setParent(self.view_stack)
             page.header.show()
             self.view_stack.addWidget(page)
         self._restore_main_chrome()
+        self._hide_main_chrome(menu=True)    # sus barras son la cinta y el Contenido de la escena
+        self._lend_ribbon(page)
         self._active_designer = None
         self.view_stack.setCurrentWidget(page)
         if self.placer is not None:
             self.strip.setParent(page.header)
             page.fit_strip()
             self.strip.show()
-            QTimer.singleShot(0, lambda pg=page: self._qt_object_alive(pg) and pg.fit_strip())
+            QTimer.singleShot(0, lambda pg=page: self._align_scene(pg))
         self.iface.mainWindow().show()
         self._view_changed()
         self.scene_book.shown(scene_id)
+
+    def _align_scene(self, page, tries=4):
+        """Las pestañas se quedan donde estaban en la vista de mapas: la cinta mide lo que las barras de QGIS que sustituye y el
+        Contenido, lo que los paneles de la izquierda."""
+        if not self._qt_object_alive(page) or self.strip.parent() is not page.header:
+            return
+        page.fit_strip()
+        if self._map_strip_pos is None:
+            return
+        now = self.tabbar.mapTo(self.iface.mainWindow(), QPoint(0, 0))
+        dx, dy = self._map_strip_pos[0] - now.x(), self._map_strip_pos[1] - now.y()
+        if dx or dy:
+            page.nudge(dx, dy)
+            if tries > 1:
+                QTimer.singleShot(30, lambda: self._align_scene(page, tries - 1))
+
+    def _lend_ribbon(self, page):
+        self._ribbons_home(but=page)
+        if self.scene_bar is None:
+            self.scene_bar = RibbonBar(self.iface.mainWindow())
+        self.scene_bar.lend(page.ribbon)
+
+    def _ribbons_home(self, but=None):
+        for page in self.scene_pages.values():
+            if page is not but and self._qt_object_alive(page):
+                page.ribbon_home()
+        if but is None and self.scene_bar is not None:
+            self.scene_bar.hide()
 
     def scene_to_window(self, scene_id, screen_index=0):
         """Saca la escena a su propia ventana. Cerrarla, o un clic en su pestaña, la regresa."""
@@ -2703,6 +2738,7 @@ class MultiMapPlugin:
             self.view_stack.removeWidget(page)
             page.setParent(self.iface.mainWindow(), qenum(Qt, "WindowType", "Window"))
         page.header.hide()
+        page.ribbon.set_room(None)
         page.setWindowTitle(tr("Owen — %s") % self.scene_book.name(scene_id))
         area = screens[screen_index].availableGeometry()
         page.resize(int(area.width() * .7), int(area.height() * .75))
@@ -2717,6 +2753,7 @@ class MultiMapPlugin:
         page = self.scene_pages.pop(scene_id, None)
         if page is None:
             return
+        page.ribbon_home()
         key = "scene:" + scene_id
         if self.active_view_key == key:
             self.active_view_key = "map:" + str(self.active_id) if self.active_id else None

@@ -2,7 +2,7 @@
 
 import os
 
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QEvent, QObject, QTimer, Qt
 from qgis.PyQt.QtGui import QIcon
 from .core.i18n import tr
 try:
@@ -18,6 +18,21 @@ _HERE = os.path.dirname(__file__)
 def _right_area():
     value = getattr(Qt, "RightDockWidgetArea", None)
     return value if value is not None else Qt.DockWidgetArea.RightDockWidgetArea
+
+
+class _WhenShown(QObject):
+    """Avisa cuando se abre un panel, venga de donde venga: su pestaña, el menú Ver › Paneles o el atajo. `visibilityChanged`
+    no sirve: si comparte lugar con otro panel abierto, aparece detrás y no lo dice."""
+
+    def __init__(self, dock, callback):
+        super().__init__(dock)
+        self.callback = callback
+        dock.installEventFilter(self)
+
+    def eventFilter(self, dock, event):
+        if event.type() == getattr(QEvent, "Type", QEvent).Show and not event.spontaneous():
+            QTimer.singleShot(0, lambda: None if dock.isHidden() else self.callback())
+        return False
 
 
 class _Surface:
@@ -46,10 +61,13 @@ class _Surface:
             self.dock.setAllowedAreas(_right_area())
             self.add_dock(_right_area(), self.dock)
             self.dock.visibilityChanged.connect(self.tab.set_checked)
+            _WhenShown(self.dock, lambda: self.plugin.alternate(self))
         return self.dock
 
     def toggle(self, show):
         dock = self.ensure_dock()
+        if show:
+            self.plugin.alternate(self)
         dock.setVisible(bool(show))
         if show:
             dock.raise_()
@@ -96,6 +114,7 @@ class OwenPlugin:
         self.action = None
         self.tools = None
         self.main = None
+        self.catalog_tab = None      # la pestaña lateral «Catálogo», sólo con los mapas en pestañas
         self.designers = {}  # id(designer) -> _Surface
 
     # Compatibilidad con código anterior.
@@ -206,14 +225,53 @@ class OwenPlugin:
                 return
             maps.watch(self._one_owen)
             maps.start(self.iface)
+            self._place_catalog_tab()
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
+
+    def _place_catalog_tab(self):
+        """«Catálogo» en la barra lateral, debajo de «Owen». Los dos paneles ocupan el mismo lugar y se alternan."""
+        from .core import maps
+        m = maps.manager()
+        if self.catalog_tab is not None:
+            self.main.tab.removeAction(self.catalog_tab.place)
+            self.catalog_tab.place.deleteLater()      # se lleva su botón
+            self.catalog_tab = None
+        if m is None or m.catalog is None:
+            return
+        self.catalog_tab = self.main.tab.add_tab(tr("Catálogo"), m.catalog_icon("#134e4a"), m.catalog_icon("#ffffff"),
+                                                 tr("Mostrar u ocultar los mapas, layouts y escenas del proyecto"), m.show_catalog)
+        m.catalog.visibilityChanged.connect(self._catalog_shown)
+        _WhenShown(m.catalog, lambda: self.alternate(None))
+
+    def _catalog_shown(self, shown):
+        if self.main is None or self.catalog_tab is None:
+            return
+        self.main.tab.set_checked(shown, self.catalog_tab)
+
+    def alternate(self, surface):
+        """Se abre Owen (`surface`) o el Catálogo (None) en la ventana principal: el otro se cierra."""
+        from .core import maps
+        m = maps.manager()
+        if m is None or m.catalog is None or self.main is None or surface not in (None, self.main):
+            return
+        catalog, dock, window = m.catalog, self.main.dock, self.iface.mainWindow()
+        other = dock if surface is None else catalog
+        if other is not None and not other.isHidden():
+            other.hide()
+        if surface is None and dock is None and not catalog.isFloating() and not catalog.property("owen_ancho"):
+            catalog.setProperty("owen_ancho", True)      # la primera vez QGIS le da el ancho de otro panel; después manda la persona
+            window.resizeDocks([catalog], [300], getattr(Qt, "Orientation", Qt).Horizontal)
+        if dock is not None and window.dockWidgetArea(dock) == window.dockWidgetArea(catalog) \
+                and not dock.isFloating() and not catalog.isFloating() and catalog not in window.tabifiedDockWidgets(dock):
+            window.tabifyDockWidget(dock, catalog)       # el mismo hueco: al alternar no cambia el ancho del mapa
 
     def _start_scenes(self):
         """Las escenas 3D del proyecto, en pestañas junto a los mapas."""
         try:
             from .tools import scene_view
-            scene_view.start(self.iface, lambda text: (self.toggle(True), self.main.dock._send_text(text)))
+            scene_view.start(self.iface, lambda text: (self.toggle(True), self.main.dock._send_text(text)),
+                             lambda tool, args: self.get_tools().registry.execute(tool, args))
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
 
@@ -507,6 +565,7 @@ class OwenPlugin:
             from .core import maps
             if maps.enabled() != (maps.manager() is not None) and not maps.standalone_active():
                 maps.apply(self.iface)
+                self._place_catalog_tab()
                 self._start_scenes()
         except Exception:  # noqa: BLE001
             pass

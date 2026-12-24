@@ -676,6 +676,6 @@ def _three_d():
 
 def _book():
     book = scene_view.book()
-    if book is None or not book.scenes:
+    if book is None or not book.current():
         raise ToolError("Primero abre una escena 3D: pídeme «muéstrame este mapa en 3D».")
     return book
