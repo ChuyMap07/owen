@@ -399,7 +399,7 @@ def _dash_chains(pieces, max_gap=5.0):
     return [g for g in groups.values() if len(g) >= 2]
 
 
-def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True):
+def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True, laterals=()):
     """words: rótulos del mapa [{"text", "x", "y", "dir"}] para reconocer ejes de pliegue sin símbolo (la
     mayoría de las cartas solo escriben «ANTICLINAL …» o «SINCLINAL …» a lo largo de la línea)."""
     try:
@@ -413,12 +413,15 @@ def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True):
     res = [r + ("simbolo",) for r in _extract_marks(single, frame, min_len) if not _is_bar(r[2], bars)]
     hooks = []
     res += sym.thick_lines(drawings, frame, words, res, bars, hooks=hooks)
+    if laterals:
+        res += sym.lateral_lines(single, frame, laterals, res)
     if words and not any(d.get("bundle") for d in drawings):
         res += [r + ("rotulo",) for r in folds_by_labels(drawings, frame, words, [r[:3] for r in res])]
     if with_fractures:
         res += [r + ("trazo",) for r in fractures(single, frame, words, [r[:3] for r in res])
                 if not _is_bar(r[2], bars)]
-    return sym.orient(sym.clean(res, bars, words, single), single, frame, hooks)
+    res = sym.without_spikes(sym.clean(res, bars, words, single, sections=not laterals), single)
+    return sym.orient(res, single, frame, hooks)
 
 
 def _is_bar(line, bars):

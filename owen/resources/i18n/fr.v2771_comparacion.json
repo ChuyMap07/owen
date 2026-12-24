@@ -1,0 +1,8 @@
+{
+ "- Comparación con los símbolos de la carta: %d coinciden y %d no (con un círculo rojo; el campo «en_carta» dice qué dibuja la carta)": "- Comparaison avec les symboles de la carte : %d concordent et %d non (cercle rouge ; le champ « en_carta » indique ce que montre la carte)",
+ "- La carta dibuja otras %d mediciones que el informe no trae. Si las quieres: «descarga la carta geológica %s con los símbolos de la carta»": "- La carte montre %d autres mesures absentes du rapport. Si vous les voulez : « télécharge la carte géologique %s avec les symboles de la carte »",
+ "Flujo de lava": "Coulée de lave",
+ "Foliación magmática": "Foliation magmatique",
+ "Pseudoestratificación": "Pseudostratification",
+ "Revisar: la carta dibuja otro valor": "À vérifier : la carte montre une autre valeur"
+}

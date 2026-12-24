@@ -119,8 +119,15 @@ for lang, t, code in _SPOKEN:
     good = [(x["tool"], x["args"]) for x in st] == [("download_sgm_charts", {"codes": [code]})]
     _ok += good
     print("OK" if good else "XX", "carta de geología:", lang, t, "->", st)
+for lang, t in (("es", "descarga la carta geológica F14-C13 con los símbolos de la carta"),
+                ("en", "download the geological chart F14-C13 with the symbols on the chart")):
+    sp = _fw(t) if lang == "es" else to_spanish(t, lang, "Capas: ninguna")
+    r = parse_intent(sp or t, "Capas: ninguna")
+    good = bool(r) and r[1].get("steps") == [{"tool": "download_sgm_charts", "args": {"codes": ["F14-C13"], "data_from": "ambos"}}]
+    _ok += good
+    print("OK" if good else "XX", "símbolos de la carta:", lang, t, "->", r and r[1].get("steps"))
 r = parse_intent("descarga la carta G14-C73", "Capas: ninguna")
 good = r[1]["steps"] == [{"tool": "download_inegi_charts", "args": {"codes": ["G14C73"]}}] if r and r[0] == "plan" else False
 _ok += good
 print("OK" if good else "XX", "sin geología sigue siendo INEGI", r)
-print("carta de geología: %d / %d" % (_ok, len(_SPOKEN) + 1))
+print("carta de geología: %d / %d" % (_ok, len(_SPOKEN) + 3))

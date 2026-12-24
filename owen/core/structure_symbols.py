@@ -196,11 +196,143 @@ def _bar(comp):
     return a, b, L
 
 
-def measures(drawings, frame, words):
+def _box(pts):
+    """(centro, dirección, largo, lados largos) si el relleno es la cajita alargada con que el SGM marca una fractura."""
+    pts = [p for i, p in enumerate(pts) if all(st._d(p, q) > 0.2 for q in pts[:i])]
+    if len(pts) != 4:
+        return None
+    c = (sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4)
+    pts.sort(key=lambda p: math.atan2(p[1] - c[1], p[0] - c[0]))
+    sides = [(pts[i], pts[(i + 1) % 4]) for i in range(4)]
+    a, b = sum(st._d(*q) for q in sides[::2]) / 2, sum(st._d(*q) for q in sides[1::2]) / 2
+    long_, short = max(a, b), min(a, b)
+    if not (4.5 <= long_ <= 11 and 0.9 <= short <= 3.2 and long_ > 2.6 * short):
+        return None
+    pair = sides[::2] if a > b else sides[1::2]
+    return c, pair
+
+
+def _fractures(boxes, strokes):
+    """Cajita rellena pegada a su barra (a veces la barra viene cortada en dos por la caja) -> [(a, b, hacia, punta)]."""
+    cell = defaultdict(list)
+    for k, (p, q) in enumerate(strokes):
+        cell[(int((p[0] + q[0]) / 2 // 12), int((p[1] + q[1]) / 2 // 12))].append(k)
+    out = []
+    for c, pair in boxes:
+        near = [strokes[k] for i in (-1, 0, 1) for j in (-1, 0, 1)
+                for k in cell.get((int(c[0] // 12) + i, int(c[1] // 12) + j), ())]
+        best = None
+        for p, q in pair:
+            L = st._d(p, q)
+            ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+            on = [0.0, L]
+            for a, b in near:
+                off = [abs((z[0] - p[0]) * uy - (z[1] - p[1]) * ux) for z in (a, b)]
+                pos = [(z[0] - p[0]) * ux + (z[1] - p[1]) * uy for z in (a, b)]
+                if max(off) < 0.6 and min(pos) > -9 and max(pos) < L + 9:
+                    on += pos
+            size = max(on) - min(on)
+            if size > L + 4 and size <= 26 and (best is None or size > best[0]):
+                A = (p[0] + ux * min(on), p[1] + uy * min(on))
+                B = (p[0] + ux * max(on), p[1] + uy * max(on))
+                best = (size, A, B)
+        if best:
+            _s, A, B = best
+            mid = ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)
+            out.append((A, B, (c[0] - mid[0], c[1] - mid[1]), c))
+    return out
+
+
+def _flows(chevrons, strokes):
+    """Flecha ancha de flujo: una barra corta y, a unos 8 puntos, una punta abierta que mira al echado."""
+    out = []
+    for tip, u, v in chevrons:
+        m = ((u[0] + v[0]) / 2, (u[1] + v[1]) / 2)
+        h = st._d(tip, m)
+        if h < 1.5:
+            continue
+        ax, ay = (tip[0] - m[0]) / h, (tip[1] - m[1]) / h
+        for a, b in strokes:
+            L = st._d(a, b)
+            if not 6 <= L <= 10 or abs((b[0] - a[0]) * ax + (b[1] - a[1]) * ay) > 0.15 * L:
+                continue
+            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            d = (tip[0] - mid[0], tip[1] - mid[1])
+            if 6 < d[0] * ax + d[1] * ay < 9.5 and abs(d[0] * ay - d[1] * ax) < 1.0:
+                out.append((a, b, d, tip))
+                break
+    return out
+
+
+def _crossed(comp):
+    """Barra atravesada por su flecha y dibujadas de un solo trazo -> (barra (a, b, largo), flecha, triángulo) o None."""
+    if not 5 <= len(comp) <= 14:
+        return None
+    tri = st._triangle(comp)
+    if tri is None:
+        return None
+    rest = [q for q in comp if not all(any(st._d(z, t) < 0.12 for t in tri) for z in q)]
+    lines = []
+    for a, b in sorted(rest, key=lambda q: -st._d(*q)):
+        L = st._d(a, b)
+        for ln in lines:
+            if max(st._dist_seg(z, *ln)[0] if st._dist_seg(z, *ln)[0] < 0.3 else
+                   abs((z[0] - ln[0][0]) * (ln[1][1] - ln[0][1]) - (z[1] - ln[0][1]) * (ln[1][0] - ln[0][0])) /
+                   st._d(*ln) for z in (a, b)) < 0.35:
+                ln[:] = max(((p, q) for p in (*ln, a, b) for q in (*ln, a, b)), key=lambda pq: st._d(*pq))
+                break
+        else:
+            if L > 0.8:
+                lines.append([a, b])
+    if len(lines) != 2:
+        return None
+    lines.sort(key=lambda q: -st._d(*q))
+    L = st._d(*lines[0])
+    return ((*lines[0], L), tuple(lines[1]), tri) if 9 <= L <= 26 and 1.8 <= st._d(*lines[1]) <= 11 else None
+
+
+# Tipo de letra «simbolos» de las cartas recientes: cada símbolo es una letra girada. (tipo, dónde queda el centro
+# del símbolo en tamaños de letra a lo largo y a la izquierda del renglón, ¿la barra va atravesada al renglón?)
+GLYPHS = {"h": ("foliacion", 0.265, 0.0, False), "!": ("fractura", 0.25, 0.29, True),
+          "‰": ("foliacion_magmatica", 0.27, 0.27, False), "é": ("falla", 0.26, 0.0, False),
+          "M": ("estratificacion", 0.25, 0.0, False), "i": ("pseudoestratificacion", 0.25, 0.13, False),
+          "≈": ("veta", 0.27, 0.06, False)}
+
+
+LATERALS = "╟╠|"                                 # las medias flechas de una falla lateral, en el mismo tipo de letra
+
+
+def glyph_marks(page, letters=None):
+    """Letras del tipo «simbolos» de una página -> [(letra, x, y, (dx, dy), tamaño)]."""
+    letters = letters or GLYPHS
+    if not any("simbolos" in f[3].lower() for f in page.get_fonts()):
+        return []
+    return [(ch["c"], ch["origin"][0], ch["origin"][1], ln["dir"], sp["size"])
+            for bl in page.get_text("rawdict")["blocks"] for ln in bl.get("lines", ())
+            for sp in ln["spans"] if "simbolos" in sp["font"].lower() for ch in sp["chars"] if ch["c"] in letters]
+
+
+def _from_glyphs(glyphs, frame):
+    x0, y0, x1, y1 = frame
+    out = []
+    for c, x, y, (dx, dy), size in glyphs:
+        kind, along, left, across = GLYPHS[c]
+        mid = (x + size * (along * dx + left * dy), y + size * (along * dy - left * dx))
+        if not (x0 <= mid[0] <= x1 and y0 <= mid[1] <= y1):
+            continue                             # la simbología del margen
+        ux, uy = (dy, -dx) if across else (dx, dy)
+        way = (dx, dy) if across else (dy, -dx)
+        r = 0.28 * size
+        out.append(((mid[0] - ux * r, mid[1] - uy * r), (mid[0] + ux * r, mid[1] + uy * r), way,
+                    (mid[0] + 4 * way[0], mid[1] + 4 * way[1]), kind))
+    return out
+
+
+def measures(drawings, frame, words, glyphs=()):
     """Símbolos de rumbo y echado -> [{x, y, rumbo, dir (vector de página hacia donde inclina) o None, echado,
     tipo, bar}] en coordenadas de página. El echado es el número escrito junto a la rayita (None si no se lee)."""
     x0, y0, x1, y1 = frame
-    bars, ticks, tris = [], [], []
+    bars, ticks, tris, boxes, strokes, chevrons = [], [], [], [], [], []
     for d in drawings:
         r = d["rect"]
         if r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1:
@@ -211,6 +343,18 @@ def measures(drawings, frame, words):
             for c in st._parts(st._segments(d), max_len=6.5):
                 L = st._length(c)
                 b = _bar(c)
+                if len(c) == 1 and 2.5 <= L <= 26:
+                    strokes.append(c[0])
+                elif len(c) == 2 and 6 <= L <= 11 and abs(st._d(*c[0]) - st._d(*c[1])) < 0.6:
+                    ends = [(p, q, r) for p, q in (c[0], c[0][::-1]) for z, r in (c[1], c[1][::-1]) if st._d(p, z) < 0.1]
+                    if ends and 5 < st._d(ends[0][1], ends[0][2]) < 7.5:
+                        chevrons.append(ends[0])
+                cross = None if b else _crossed(c)
+                if cross:
+                    bars.append(cross[0])
+                    ticks.append(cross[1])
+                    tris.append((cross[2], False))
+                    continue
                 if b:
                     bars.append(b)
                 elif len(c) == 1 and 1.8 <= L <= 7.5:
@@ -218,13 +362,22 @@ def measures(drawings, frame, words):
                 elif st._triangle(c) is not None and L < 16:
                     tris.append((st._triangle(c), False))
         elif t == "f" and st._dark(d.get("fill")) and max(r.width, r.height) < 7:
-            tri = st._triangle(st._segments(d))
-            if tri is not None and max(r.width, r.height) > 1.5:
+            segs = st._segments(d)               # un relleno se cierra solo aunque el PDF no repita el primer punto
+            tri = st._triangle(segs + [(segs[-1][1], segs[0][0])] if segs else segs)
+            if tri is not None and len(tri) == 3 and max(r.width, r.height) > 1.5:
                 tris.append((tri, True))
+        if t == "f" and st._dark(d.get("fill")) and max(r.width, r.height) < 12 and len(d["items"]) <= 4:
+            b = _box([p for q in st._segments(d) for p in q])
+            if b:
+                boxes.append(b)
     cell = defaultdict(list)
     for k, (a, b) in enumerate(ticks):
         for p in (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)):
             cell[(int(p[0] // 10), int(p[1] // 10))].append(k)
+    tcell = defaultdict(list)
+    for tri, filled in tris:
+        c = (sum(p[0] for p in tri) / len(tri), sum(p[1] for p in tri) / len(tri))
+        tcell[(int(c[0] // 10), int(c[1] // 10))].append((tri, filled, c))
     nums = []
     for w in words or ():
         m = re.fullmatch(r"(\d{1,2})\s*[°º]?", w["text"].strip())
@@ -239,6 +392,9 @@ def measures(drawings, frame, words):
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         cx, cy = int(mid[0] // 10), int(mid[1] // 10)
         found = []
+        near = [t for i in (-1, 0, 1) for j in (-1, 0, 1) for t in tcell.get((cx + i, cy + j), ())]
+        points = [(((t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2), c) for t, full, c in near if not full for t in (
+            (t[0], t[1]), (t[1], t[2]), (t[2], t[0]))]        # puntas de flecha: a dónde les llega el asta
         for k in {k for i in (-1, 0, 1) for j in (-1, 0, 1) for k in cell.get((cx + i, cy + j), ())}:
             p, q = ticks[k]
             h = st._d(p, q)
@@ -249,17 +405,24 @@ def measures(drawings, frame, words):
             foot = p if abs(sp) < abs(sq) else q
             along = (foot[0] - a[0]) * ux + (foot[1] - a[1]) * uy
             off = abs(along - L / 2) / L
-            if min(abs(sp), abs(sq)) < 0.9 and off < 0.3:
+            head = next((z for z in (p, q) if any(st._d(z, t) < 0.6 or st._d(z, c) < 1.6 for t, c in points)), None)
+            if head is not None and off < 0.3 and abs(sp - sq) > 0.8 * h and st._d(head, mid) > 1.2:
+                found.append((off, "pseudoestratificacion", (head[0] - mid[0], head[1] - mid[1]), head))
+            elif min(abs(sp), abs(sq)) < 0.9 and off < 0.3:
                 far = q if foot is p else p
                 found.append((off, "tick", (far[0] - foot[0], far[1] - foot[1]), far))
+            elif min(abs(sp), abs(sq)) < 0.9 and off > 0.42 and 0.9 * h < abs(sp - sq):
+                found.append((off, "remate", None, mid))
             elif sp * sq < 0 and abs(abs(sp) - abs(sq)) < 0.35 * h and off < 0.2:
                 found.append((off, "vertical", None, mid))
-        for tri, filled in tris:
-            c = (sum(p[0] for p in tri) / len(tri), sum(p[1] for p in tri) / len(tri))
+        for tri, filled, c in near:
             if st._d(c, mid) < 7:
                 base = [p for p in tri if st._dist_seg(p, a, b)[0] < 0.9]
                 if len(base) == 2 and filled:
                     found.append((0.0, "foliacion", (c[0] - mid[0], c[1] - mid[1]), c))
+        if any(f[1] == "remate" for f in found) and not any(f[1] in ("foliacion", "pseudoestratificacion") for f in found):
+            continue                             # rayita en la punta: tramo del contorno de una zona mineralizada
+        found = [f for f in found if f[1] != "remate"]
         if not found or len([f for f in found if f[1] == "tick"]) > 1 and not any(
                 f[1] == "vertical" for f in found):
             ticks_ = [f for f in found if f[1] == "tick"]
@@ -267,33 +430,42 @@ def measures(drawings, frame, words):
             if not same:
                 continue                         # varias rayitas de un lado: falla normal, no una medición
             found = [(0.0, "vertical", None, mid)]
-        _o, kind, vec, tip = min(found, key=lambda f: (f[1] != "foliacion", f[0]))
-        num = None
+        _o, kind, vec, tip = min(found, key=lambda f: (f[1] not in ("foliacion", "pseudoestratificacion"), f[0]))
+        out.append((a, b, vec, tip, kind))
+    out = [(*m, "fractura") for m in _fractures(boxes, strokes)] + [(*m, "flujo") for m in _flows(chevrons, strokes)] + \
+        _from_glyphs(glyphs, frame) + out
+    # el mismo símbolo dibujado dos veces
+    seen, uniq = [], defaultdict(list)
+    for a, b, vec, tip, kind in out:
+        x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        key = (int(x // 4), int(y // 4))
+        if any(math.hypot(o["x"] - x, o["y"] - y) < 1.0 and abs(_cos(o["strike"], (0, 0), (b[0] - a[0], b[1] - a[1]))) > 0.98
+               for i in (-1, 0, 1) for j in (-1, 0, 1) for o in uniq.get((key[0] + i, key[1] + j), ())):
+            continue
+        m = {"x": x, "y": y, "strike": (b[0] - a[0], b[1] - a[1]), "dir": vec, "echado": 90 if kind == "vertical" else None,
+             "tipo": "rumbo_echado" if kind in ("tick", "vertical") else kind, "bar": (a, b), "tip": tip}
+        uniq[key].append(m)
+        seen.append(m)
+    # Cada número es de un solo símbolo: se reparten del más cercano al más lejano.
+    pairs = []
+    for k, m in enumerate(seen):
+        if m["echado"] is not None:
+            continue
+        tip, vec = m.pop("tip"), m["dir"]
         nx, ny = int(tip[0] // 30), int(tip[1] // 30)
         for v, wx, wy in (n for i in (-1, 0, 1) for j in (-1, 0, 1) for n in ncell.get((nx + i, ny + j), ())):
             dist = math.hypot(wx - tip[0], wy - tip[1])
-            if vec is not None:                  # el número va del lado al que inclina
-                h = math.hypot(*vec) or 1.0
-                side = ((wx - mid[0]) * vec[0] + (wy - mid[1]) * vec[1]) / h
-                if side < 0:
-                    dist += 6
-            if dist < 17 and (num is None or dist < num[0]):
-                num = (dist, v)
-        if kind == "vertical":
-            dip = 90
-        else:
-            dip = num[1] if num else None
-        out.append({"x": mid[0], "y": mid[1], "strike": (b[0] - a[0], b[1] - a[1]), "dir": vec, "echado": dip,
-                    "tipo": "foliacion" if kind == "foliacion" else "rumbo_echado", "bar": (a, b)})
-    # el mismo símbolo dibujado dos veces
-    seen, uniq = [], defaultdict(list)
-    for m in out:
-        key = (int(m["x"] // 4), int(m["y"] // 4))
-        near = [o for i in (-1, 0, 1) for j in (-1, 0, 1) for o in uniq.get((key[0] + i, key[1] + j), ())]
-        if any(math.hypot(o["x"] - m["x"], o["y"] - m["y"]) < 1.0 for o in near):
-            continue
-        uniq[key].append(m)
-        seen.append(m)
+            if vec is not None and (wx - m["x"]) * vec[0] + (wy - m["y"]) * vec[1] < 0:
+                dist += 6                        # el número va del lado al que inclina
+            if dist < 22:
+                m.setdefault("cerca", []).append(v)      # todos los números escritos junto al símbolo
+            if dist < 17:
+                pairs.append((dist, k, v, (wx, wy)))
+    used = set()
+    for _dist, k, v, where in sorted(pairs):
+        if seen[k]["echado"] is None and where not in used:
+            seen[k]["echado"] = v
+            used.add(where)
     return seen
 
 
@@ -330,14 +502,14 @@ def _section(line, words):
     return hook or letter or sum(st._d(*g) for g in legs) > 700
 
 
-def clean(found, bars, words, drawings=()):
+def clean(found, bars, words, drawings=(), sections=True):
     """Quita lo que no es estructura: líneas de sección con sus puntas, y rumbos vecinos encadenados."""
     grid = st._Grid()
     for k, b in enumerate(bars):
         grid.add(b, k)
     ends, out, cuts = [], [], []
     for r in found:
-        if _section(r[2], words):
+        if sections and _section(r[2], words):
             ends += [r[2][0], r[2][-1]]
             cuts.append(r[2])
         else:
@@ -679,6 +851,130 @@ def thick_lines(drawings, frame, words, known=(), bars=(), max_gap=16.0, hooks=N
             for line in _join([lines[i] for i in part], gap):
                 if sum(1 for p in line if grid.near(p, 1.6)) < 0.6 * len(line) and st._polylen(line) >= 10:
                     out.append((kind, inferred, line, source))
+    return out
+
+
+def without_spikes(found, drawings):
+    """Quita de las fallas las puntas de sus rayitas (al encadenar guiones, la línea se iba por ellas en zigzag) y los
+    dientes sueltos que quedaron como una línea cerrada diminuta."""
+    drawn = set()
+    key = lambda p, q: tuple(sorted(((round(p[0], 1), round(p[1], 1)), (round(q[0], 1), round(q[1], 1)))))  # noqa: E731
+    for d in drawings:
+        if "s" in (d.get("type") or "") and max(d["rect"].width, d["rect"].height) > 0.8:
+            drawn.update(key(a, b) for a, b in st._segments(d))
+
+    def turn(a, b, c):
+        u, v = (b[0] - a[0], b[1] - a[1]), (c[0] - b[0], c[1] - b[1])
+        h = math.hypot(*u) * math.hypot(*v)
+        return h and (u[0] * v[0] + u[1] * v[1]) / h < 0.6
+    out = []
+    for r in found:
+        line = [p for i, p in enumerate(r[2]) if i == 0 or st._d(p, r[2][i - 1]) > 0.05]
+        if r[0].startswith("falla") and len(line) > 2:
+            if st._d(line[0], line[-1]) < 0.3 and st._polylen(line) < 14:
+                continue
+            keep = []
+            for i, b in enumerate(line):
+                a, c = line[i - 1] if i else None, line[i + 1] if i + 1 < len(line) else None
+                before, after = a and key(a, b) in drawn, c and key(b, c) in drawn
+                spike = False
+                if a and c and before != after:
+                    spike = st._d(a, b) < 9 and turn(a, b, c) if before else st._d(b, c) < 9 and turn(a, b, c)
+                elif not a and after and st._d(b, c) < 3 and len(line) > i + 2:
+                    spike = turn(b, c, line[i + 2])
+                elif not c and before and st._d(a, b) < 3 and i > 1:
+                    spike = turn(line[i - 2], a, b)
+                if not spike:
+                    keep.append(b)
+            line = keep
+        if len(line) > 1:
+            out.append((*r[:2], line, *r[3:]))
+    return out
+
+
+def lateral_lines(drawings, frame, glyphs, known=()):
+    """Cartas recientes: la falla lateral es un trazo sencillo y sus medias flechas son letras. -> [(tipo, inferida,
+    puntos, fuente)]; los demás trazos de ese mismo grosor, sin marca, salen como falla o fractura por revisar."""
+    x0, y0, x1, y1 = frame
+    marks = [(x + 0.27 * z * dx, y + 0.27 * z * dy, dx, dy) for _c, x, y, (dx, dy), z in glyphs
+             if x0 <= x <= x1 and y0 <= y <= y1]
+    if not marks:
+        return []
+    grid = st._Grid()
+    for k, r in enumerate(known):
+        for sg in zip(r[2], r[2][1:]):
+            grid.add(sg, k)
+    lines = []
+    for d in drawings:
+        r, w = d["rect"], d.get("width") or 0
+        if d.get("type") != "s" or not st._dark(d.get("color")) or not 0.45 <= w < 0.9 or max(r.width, r.height) < 20 or \
+                r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1:
+            continue
+        for comp in st._parts(st._segments(d)):
+            if st._length(comp) >= 20 and not st._closed(comp):
+                lines.append((max(st._chain([comp]), key=st._polylen), w))
+    hit = defaultdict(int)
+    for x, y, dx, dy in marks:
+        best = None
+        for i, (line, _w) in enumerate(lines):
+            for a, b in zip(line, line[1:]):
+                far, v = st._dist_seg((x, y), a, b)
+                if far < 9 and abs(v[0] * dx + v[1] * dy) > 0.94 * math.hypot(*v) and (best is None or far < best[0]):
+                    best = (far, i)
+        if best:
+            hit[best[1]] += 1
+    widths = {round(lines[i][1], 2) for i in hit}
+    ticks = defaultdict(list)
+    for d in drawings:
+        if d.get("type") == "s" and st._dark(d.get("color")) and (d.get("width") or 0) >= 0.4:
+            for a, b in st._segments(d):
+                if 1 < st._d(a, b) < 5:
+                    ticks[(int(a[0] // 20), int(a[1] // 20))].append((a, b))
+
+    def ticked(line):
+        """Rayitas a escuadra por cada 15 puntos de línea: 1 o más, falla normal; menos, son de otra que la cruza."""
+        n = 0
+        for a, b in {t for p in st._resample(line, 1 + int(st._polylen(line) // 10)) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                     for t in ticks.get((int(p[0] // 20) + i, int(p[1] // 20) + j), ())}:
+            for p, q in zip(line, line[1:]):
+                near = [st._dist_seg(z, p, q)[0] for z in (a, b)]
+                if min(near) < 0.8 and _cos(a, b, (q[0] - p[0], q[1] - p[1])) < 0.4:
+                    n += 1
+                    break
+        return n * 15 / max(1.0, st._polylen(line))
+    out = []
+    for i, (line, w) in enumerate(lines):
+        L = st._polylen(line)
+        some = st._resample(line, 1 + int(L // 10))
+        owners = [grid.near(p, 1.6) for p in some]
+        if sum(1 for h in owners if h) >= 0.6 * len(some):
+            if hit[i] and ticked(line) < 1:      # sus rayitas eran de la falla que la cruza
+                for k in {h[2] for h in owners if h}:
+                    mine = st._Grid()
+                    for sg in zip(line, line[1:]):
+                        mine.add(sg, 0)
+                    old = known[k]
+                    pts = st._resample(old[2], 20)
+                    if old[0] == "falla_normal" and sum(1 for p in pts if mine.near(p, 1.6)) >= 0.7 * len(pts):
+                        known[k] = ("falla_lateral", old[1], old[2], "simbolo")
+            continue
+        if hit[i]:
+            out.append(("falla_lateral", False, line, "simbolo"))
+        elif round(w, 2) in widths and L >= 40 and st._turning(line) < 0.035 * L:
+            out.append(("falla_normal", False, line, "simbolo") if ticked(line) >= 1 else
+                       ("falla_fractura", False, line, "trazo"))
+    # la falla normal inferida son guiones sueltos, cada uno con sus rayitas: se encadenan
+    short = [k for k, r in enumerate(known) if r[0] == "falla_normal" and st._polylen(r[2]) < 40]
+    joined = [ln for ln in _join([known[k][2] for k in short], 14.0) if st._polylen(ln) >= 45]
+    if joined:
+        whole = st._Grid()
+        for k, ln in enumerate(joined):
+            for sg in zip(ln, ln[1:]):
+                whole.add(sg, k)
+        for k in sorted(short, reverse=True):
+            if whole.near(known[k][2][0], 0.5) and whole.near(known[k][2][-1], 0.5):
+                del known[k]
+        out += [("falla_normal", True, ln, "simbolo") for ln in joined]
     return out
 
 

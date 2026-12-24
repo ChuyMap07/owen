@@ -1,0 +1,8 @@
+{
+ "- Comparación con los símbolos de la carta: %d coinciden y %d no (con un círculo rojo; el campo «en_carta» dice qué dibuja la carta)": "- Compared with the symbols on the chart: %d agree and %d do not (red circle; the “en_carta” field says what the chart shows)",
+ "- La carta dibuja otras %d mediciones que el informe no trae. Si las quieres: «descarga la carta geológica %s con los símbolos de la carta»": "- The chart shows %d more measurements that the report does not list. If you want them: “download the geological chart %s with the symbols on the chart”",
+ "Flujo de lava": "Lava flow",
+ "Foliación magmática": "Magmatic foliation",
+ "Pseudoestratificación": "Pseudo-bedding",
+ "Revisar: la carta dibuja otro valor": "Check: the chart shows another value"
+}

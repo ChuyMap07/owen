@@ -355,7 +355,7 @@ def register(qtools):
                 sgm.write_readme(root, row, res["products"], outputs)
                 lines.append("- Vectorizada: %s" % _short(out.get("message", "")))
                 lines.append("- Capas: %s (etiquetas de los contactos apagadas)" % ", ".join(_names(new)))
-                lines += _data_lines(out, told, reports, sgm_datos.report_folder(row, root))
+                lines += _data_lines(out, told, reports, sgm_datos.report_folder(row, root), row["clave"], data_from)
             others = res["products"]
             lines.append("- Carpeta: %s (LEEME_Owen.txt con las ligas%s)" % (
                 res["folder"], (" y %d productos más del SGM: geofísica, geoquímica…" % len(others))
@@ -381,7 +381,7 @@ def register(qtools):
         found = (QgsProject.instance().mapLayer(i) for i in ids)
         return [lyr.name() for lyr in found if lyr is not None]
 
-    def _data_lines(out, told, asked, folder):
+    def _data_lines(out, told, asked, folder, code="", data_from="informe"):
         """Renglones del resumen sobre los rumbos y echados y de dónde salen."""
         info = out.get("measures") or {}
         res = []
@@ -391,6 +391,13 @@ def register(qtools):
                            info["total"], info["total"] - info["report"], info["report"]))
             if asked and not info["report"]:
                 res.append("- Son provisionales: el PDF de los informes no dio mediciones y usé los símbolos dibujados")
+        seen = info.get("compared") or {}
+        if info.get("report") and (seen.get("same") or seen.get("differ")):
+            res.append("- Comparación con los símbolos de la carta: %d coinciden y %d no (con un círculo rojo; el campo "
+                       "«en_carta» dice qué dibuja la carta)" % (seen["same"], seen["differ"]))
+        if data_from == "informe" and info.get("report") and seen.get("extra", 0) >= 20:
+            res.append("- La carta dibuja otras %d mediciones que el informe no trae. Si las quieres: «descarga la carta "
+                       "geológica %s con los símbolos de la carta»" % (seen["extra"], code))
         if info.get("no_dip"):
             res.append("- En %d mediciones no pude leer el número del echado: revísalas con el fondo" % info["no_dip"])
         if told["ocr"] and info.get("report"):

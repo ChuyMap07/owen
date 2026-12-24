@@ -273,14 +273,83 @@ if pymupdf:
     from owen.core import pdfmap
     if pdfmap.ocr_backend():
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "A.pdf"); scan.save(path)
-            info = R.read_pdf(path)[1]
-            rows, left = R.read_scans(path, info["scanned"], 9e12)
+            pdf = os.path.join(tmp, "A.pdf"); scan.save(pdf)
+            info = R.read_pdf(pdf)[1]
+            rows, left = R.read_scans(pdf, info["scanned"], 9e12)
             bad = [x for x in rows if (x["rumbo"], x["echado"]) not in [((160 - i) % 360, 30 + i) for i in range(6)]]
             check("lee la tabla escaneada sin inventar", info["scanned"] == [0] and left == 0 and len(rows) >= 4 and not bad and
                   all("OCR" in x["nota"] for x in rows), (info, rows))
             real, T.words = T.words, None                                # ya no hace falta volver a leerla
-            check("lo ya leído se conserva para seguir después", R.read_scans(path, info["scanned"], 0) == (rows, 0))
+            check("lo ya leído se conserva para seguir después", R.read_scans(pdf, info["scanned"], 0) == (rows, 0))
             T.words = real
+# ---- 2.77.1: los símbolos de las cartas recientes y la comparación con el informe
+def fill(pts):
+    d = path([pts + [pts[0]]], None)
+    return dict(d, type="f", fill=K, color=None, width=None, items=d["items"][:-1])      # sin repetir el cierre, como el PDF
+
+
+def one(drawings, words=(), glyphs=()):
+    m = Y.measures(drawings, FRAME, list(words), glyphs)
+    return [(x["tipo"], x["dir"] and (round(math.copysign(1, x["dir"][0])) if abs(x["dir"][0]) > 0.5 else 0), x["echado"]) for x in m]
+
+
+box = [fill([(100, 96), (101.5, 96), (101.5, 104), (100, 104)]), path([[(100, 91), (100, 96)]], .72), path([[(100, 104), (100, 109)]], .72)]
+check("fractura: cajita con la barra cortada", one(box, [word("70°", 110, 100)]) == [("fractura", 1, 70)], one(box))
+flow = [path([[(100, 96), (100, 104)]], .72), path([[(100, 98), (106.6, 98)]], .72), path([[(100, 102), (106.6, 102)]], .72),
+        path([[(105, 97), (107.8, 100), (105, 103)]], .72)]
+check("flujo: flecha ancha", one(flow, [word("25°", 116, 100)]) == [("flujo", 1, 25)], one(flow))
+cross = [path([[(100, 91.5), (100, 100)], [(100, 100), (100, 108.5)], [(96.5, 100), (100, 100)], [(100, 100), (103.5, 100)],
+               [(103.5, 100), (103.5, 99), (105.5, 100), (103.5, 101), (103.5, 100)]], .48)]
+check("pseudoestratificación: barra cruzada por su flecha, no echado vertical",
+      one(cross, [word("40°", 112, 100)]) == [("pseudoestratificacion", 1, 40)], one(cross))
+fol = [path([[(100, 91), (100, 109)]], .48), fill([(100, 98), (100, 102), (104, 100)])]
+check("foliación: triángulo relleno que el PDF no cierra", one(fol, [word("61°", 112, 100)]) == [("foliacion", 1, 61)], one(fol))
+zone = [path([[(100, 90), (100, 110)]], .72), path([[(100, 100), (96, 100)]], .72), path([[(100, 110), (96, 110)]], .72)]
+check("un tramo con rayita en la punta es contorno de una zona", one(zone) == [], one(zone))
+two = [path([[(100, 91), (100, 109)]], .72), path([[(100, 100), (104, 100)]], .72), path([[(116, 91), (116, 109)]], .72),
+       path([[(116, 100), (120, 100)]], .72)]
+got = one(two, [word("30", 109, 100), word("65", 127, 100)])
+check("cada número es de un solo símbolo", got == [("rumbo_echado", 1, 30), ("rumbo_echado", 1, 65)], got)
+got = one([], [word("62°", 114, 100)], [("h", 100, 92, (0.0, 1.0), 30), ("!", 200, 100, (1.0, 0.0), 30), ("h", 900, 90, (0.0, 1.0), 30)])
+check("símbolos que son letras", [x[:2] for x in got] == [("foliacion", 1), ("fractura", 1)] and got[0][2] == 62, got)
+
+fault = [path([[(50, 200), (400, 200)]], .54), path([[(50, 300), (200, 300)]], .54), path([[(50, 350), (300, 352)]], 1.08)]
+r = S.extract(fault, FRAME, words=[], laterals=[("╟", 200, 197, (1.0, 0.0), 30)])
+check("falla lateral con sus flechas como letras", sorted((x[0], x[3]) for x in r) ==
+      [("falla_fractura", "trazo"), ("falla_lateral", "simbolo")], [(x[0], x[3]) for x in r])
+
+
+zig = [(100, 98), (100, 100), (106, 100), (106, 98), (112, 98), (112, 100), (118, 100), (118, 98)]
+seen = [path([[zig[0], zig[1], zig[2], zig[3]]], .72), path([[zig[4], zig[5], zig[6], zig[7]]], .72)]
+r = Y.without_spikes([("falla_normal", True, zig, "simbolo"), ("falla_inversa", True, [(0, 0), (2, 0), (1, 2), (0, 0)], "simbolo")], seen)
+check("las rayitas no vuelven zigzag a la falla", len(r) == 1 and {p[1] for p in r[0][2]} == {100}, r)
+
+
+def dato(x, y, rumbo, echado, **kw):
+    return dict({"X": x, "Y": y, "rumbo": rumbo, "echado": echado, "tipo": "estratificacion", "rumbo_txt": "", "echado_txt": "",
+                 "fuente": "informe"}, **kw)
+
+
+ch = [dato(0, 0, 10, 30), dato(1000, 0, 45, 60, tipo="foliacion_magmatica"), dato(2000, 0, 100, 20, rumbo_txt="N80°W", echado_txt="20°S"),
+      dato(3000, 0, 5, 72, cerca=[72, 45]), dato(9000, 0, 5, 72)]
+rep = [dato(5, 5, 190, 31), dato(1000, 9, 45, 60, tipo="sin especificar"), dato(2003, 0, 100, 70), dato(3000, 1, 5, 45), dato(5000, 0, 5, 45)]
+res = D.check(ch, rep)
+check("compara informe y carta", [x.get("comparacion") for x in rep] == ["coincide", "coincide", "distinta", "coincide", None] and
+      rep[2]["en_carta"] == "N80°W 20°S" and res == {"same": 3, "differ": 1, "extra": 1}, (res, rep))
+check("el tipo que el informe calla sale del símbolo", rep[1]["tipo"] == "foliacion_magmatica" and "símbolo" in rep[1]["nota"], rep[1])
+try:
+    from osgeo import osr
+except ImportError:
+    osr = None
+if osr:
+    from owen.core import pdfmap as P
+    sr = osr.SpatialReference(); sr.ImportFromEPSG(4487); sr.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    old = [dato(0, 0, 5 + 9 * i, 20 + 3 * i, x_original=600000.0 + 900 * i, y_original=2070000.0 + 700 * i, datum="ITRF92",
+                documento="A.PDF") for i in range(12)]
+    chart = P.place_rows([dict(x, datum="NAD27") for x in old], "ITRF92", 14, sr)[0]
+    new, notes = P.true_datum(chart, old, "ITRF92", 14, sr)
+    check("el informe dice un datum y trae otro", {x["datum"] for x in new} == {"NAD27"} and len(notes) == 1, notes)
+    new, notes = P.true_datum([dict(x) for x in P.place_rows(old, "ITRF92", 14, sr)[0]], old, "ITRF92", 14, sr)
+    check("si ya coincide no lo toca", {x["datum"] for x in new} == {"ITRF92"} and not notes, notes)
 print("%d / %d" % (ok, ok + fail))
 sys.exit(bool(fail))

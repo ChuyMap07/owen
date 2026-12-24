@@ -1307,12 +1307,15 @@ def structure_lines(drawings, geo, page=None):
     recortadas al marco del mapa."""
     from osgeo import ogr
     try:
-        from . import structures
+        from . import structures, structure_symbols
     except ImportError:  # usado como módulo suelto
         import structures
+        import structure_symbols
     x0, y0, x1, y1 = geo["frame"]
     found = structures.extract(drawings, (x0 - 25, y0 - 25, x1 + 25, y1 + 25),
-                               words=_words(page) if page is not None else None)
+                               words=_words(page) if page is not None else None,
+                               laterals=structure_symbols.glyph_marks(page, structure_symbols.LATERALS)
+                               if page is not None else ())
     T = geo["T"]
     clip = geo.get("clip") or _ogr_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], T)
     out = []
@@ -1335,7 +1338,7 @@ def measure_rows(drawings, geo, page, source=None):
     except ImportError:  # usado como módulo suelto
         import datos_estructurales as datos
         import structure_symbols as sym
-    marks = sym.measures(sym.merge_bundles(drawings), geo["frame"], _words(page))
+    marks = sym.measures(sym.merge_bundles(drawings), geo["frame"], _words(page), sym.glyph_marks(page))
     return datos.from_chart(marks, lambda x, y: apply(geo["T"], x, y), source)
 
 
@@ -1368,6 +1371,32 @@ def place_rows(rows, dat, zone, out_sr, shift=None, clip=None, margin=1500.0):
     return out, away
 
 
+def true_datum(chart, rows, dat, zone, out_sr, shift=None, clip=None):
+    """Hay informes que dicen un datum y traen las coordenadas en otro (se corren unos 200 m). Los símbolos de la carta
+    lo delatan: por documento, si con el otro datum coinciden claramente más, se usa ése. -> (renglones, avisos)."""
+    try:
+        from . import datos_estructurales as datos
+    except ImportError:
+        import datos_estructurales as datos
+    out, notes, docs = [], [], {}
+    for r in rows:
+        docs.setdefault(r.get("documento"), []).append(r)
+    for doc, mine in docs.items():
+        def score(d):
+            some = [dict(r, datum=d) if d else r for r in mine]
+            return datos.agreeing(chart, place_rows(some, dat, zone, out_sr, shift, clip)[0])
+        now = score(None) if chart else 0
+        best = max(((score(d), d) for d in ("NAD27", "ITRF92")), default=(0, None)) if chart and now < 0.5 * len(mine) else (0, None)
+        if best[0] >= 8 and best[0] > 3 * now:
+            said = mine[0].get("datum") or dat
+            mine = [dict(r, datum=best[1], nota="; ".join(t for t in (r.get("nota"), "coordenadas en %s, no en %s: así caen "
+                         "sobre los símbolos de la carta" % (best[1], said)) if t)) for r in mine]
+            notes.append("Las coordenadas de %s están en %s aunque el informe diga %s: así %d de sus %d mediciones caen "
+                         "sobre el símbolo que dibuja la carta." % (doc or "el informe", best[1], said, best[0], len(mine)))
+        out += mine
+    return out, notes
+
+
 def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200, margin=8):
     """Renderiza el marco del mapa de la página y lo guarda como GeoTIFF georreferenciado con la misma afín que
     los vectores (página -> UTM de la carta), ya en el SRC de salida. -> ruta del GeoTIFF o None."""
@@ -1376,6 +1405,13 @@ def page_raster(page, geo, out_tif, epsg_src, epsg_out=None, shift=None, dpi=200
     from osgeo import gdal, osr
     import numpy as np
     x0, y0, x1, y1 = geo["frame"]
+    if geo.get("clip") is not None:              # el marco puede ser el de los cruces, más chico que la hoja
+        a, b, c, d, e, f = geo["T"]
+        det = a * e - b * d
+        ring = geo["clip"].GetGeometryRef(0)
+        for X, Y in (ring.GetPoint_2D(i) for i in range(ring.GetPointCount())):
+            px, py = (e * (X - c) - b * (Y - f)) / det, (a * (Y - f) - d * (X - c)) / det
+            x0, y0, x1, y1 = min(x0, px), min(y0, py), max(x1, px), max(y1, py)
     x0, y0 = max(page.rect.x0, x0 - margin), max(page.rect.y0, y0 - margin)
     x1, y1 = min(page.rect.x1, x1 + margin), min(page.rect.y1, y1 + margin)
     s = dpi / 72.0
@@ -1635,7 +1671,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
-    measures, dropped = [], 0
+    measures, dropped, compared = [], 0, {}
     if chart_rows or report_rows:
         try:
             from . import datos_estructurales as datos
@@ -1643,7 +1679,10 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
             import datos_estructurales as datos
         clip = moved(geo["clip"]) if geo.get("clip") is not None else None
         near, _out = place_rows(chart_rows, dat, zone, out_sr, shift, clip)
-        told, dropped = place_rows(report_rows or [], dat, zone, out_sr, shift, clip)
+        report_rows, moved_docs = true_datum(near, report_rows or [], dat, zone, out_sr, shift, clip)
+        notes += moved_docs
+        told, dropped = place_rows(report_rows, dat, zone, out_sr, shift, clip)
+        compared = datos.check(near, told) if told and near else {}
         measures = datos.choose(near, told, measures_from)
         _unit_of(measures, [(moved(u[0]), u[1]) for u in units])
         if measures:
@@ -1673,5 +1712,6 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "structures_layer": "estructuras" if lines else None, "raster": raster,
         "measures": len(measures), "measures_report": sum(1 for m in measures if m["fuente"] == "informe"),
         "measures_no_dip": sum(1 for m in measures if m["echado"] is None), "measures_away": dropped,
+        "measures_compared": compared,
         "measures_layer": "datos_estructurales" if measures else None,
     }

@@ -1842,24 +1842,9 @@ def register(qtools):
         layer = QgsVectorLayer("%s|layername=unidades" % out, name, "ogr")
         if not layer.isValid():
             raise ToolError("No pude abrir el resultado (%s)." % out)
-        from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory,
-                               QgsPalLayerSettings, QgsVectorLayerSimpleLabeling, QgsTextFormat)
-        cats, seen = [], set()
-        for code, col, desc in res["styles"]:
-            if code in seen:
-                continue
-            seen.add(code)
-            sym = QgsFillSymbol.createSimple({"color": col, "outline_color": "#4d4d4d", "outline_width": "0.15"})
-            cats.append(QgsRendererCategory(code, sym, ("%s — %s" % (code, desc)) if desc else code))
-        layer.setRenderer(QgsCategorizedSymbolRenderer("clave", cats))
-        pal = QgsPalLayerSettings()
-        pal.fieldName = "clave"
-        fmt = QgsTextFormat()
-        fmt.setSize(7)
-        pal.setFormat(fmt)
-        layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
-        layer.setLabelsEnabled(labels)        # las claves quedan configuradas pero apagadas: se encienden en Etiquetas
+        from qgis.core import QgsCategorizedSymbolRenderer
         from ..core import geo_style as _gs
+        _gs.style_units(layer, res["styles"], labels)    # las claves, configuradas pero apagadas
         _gs.save_default(layer, "unidades")
         styled = layer
         layer = QgsVectorLayer("%s|layername=unidades" % out, name, "ogr")   # abre de nuevo, ya con su estilo
@@ -1984,7 +1969,7 @@ def register(qtools):
                         "contactos: si algo no coincide, edita la capa con la herramienta de vértices." % bname)
         return {"message": msg, "layers": layers_out, "count": res["n"],
                 "measures": {"total": res["measures"], "report": res["measures_report"],
-                             "no_dip": res["measures_no_dip"]}}
+                             "no_dip": res["measures_no_dip"], "compared": res["measures_compared"]}}
 
     def _dm(v, hemi="W"):
         d = abs(v)

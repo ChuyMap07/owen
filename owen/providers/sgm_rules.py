@@ -30,6 +30,10 @@ _NOVEC = re.compile(r"\b(?:sin vectorizar|solo (?:el )?pdf|nada mas (?:el )?pdf|
                     r"sans vectoris\w*|seulement le pdf)\b")
 _LABELS = re.compile(r"\b(?:con (?:las )?etiquetas|etiquetad\w*|with labels|com (?:os )?rotulos|com etiquetas|"
                      r"avec (?:les )?etiquettes)\b")
+# además de los del informe, los rumbos y echados que sólo están dibujados en la carta
+_BOTH = re.compile(r"\b(?:con|with|com|avec) (?:tambien )?(?:los|the|os|les) (?:simbolos|symbols|symboles) (?:de la carta|"
+                   r"dibujados|(?:on|from|of) the (?:chart|map|sheet)|da carta|de la (?:carte|feuille))\b|"
+                   r"\bdel informe y (?:de )?la carta\b")
 _SCALE250 = re.compile(r"\b(?:1\s*:\s*)?250[ ,.]?000\b|\b250\s?k\b")
 _WHICH = re.compile(r"^[¿]?(?:que|cuales|cuantas|which|what|how many|quais|quantas|quelles?|combien)\b")
 _MINE = re.compile(r"\b(?:tengo|descargad\w*|downloaded|have|tenho|baixad\w*|j ai|telechargee?s)\b")
@@ -170,6 +174,8 @@ def sgm_intent(text, n, context=None):
             args["vectorize"] = False
         if _LABELS.search(n):
             args["labels"] = True
+        if _BOTH.search(n):
+            args["data_from"] = "ambos"
         rows = [sgm.lookup(c) for c in codes]
         if len(codes) == 1:
             msg = "Descargo del SGM la carta geológica %s%s%s." % (
@@ -219,7 +225,8 @@ def to_spanish_phrase(text, context=None):
     if tool == "show_sgm_index":
         return "muestra el indice de cartas geologicas" + (" 1:250 000" if args.get("scale") else "")
     tail = (" sin vectorizar" if args.get("vectorize") is False else "") + \
-        (" con etiquetas" if args.get("labels") else "")
+        (" con etiquetas" if args.get("labels") else "") + \
+        (" con los simbolos de la carta" if args.get("data_from") else "")
     if args.get("codes"):
         return "descarga la carta geologica %s%s" % (" y ".join(args["codes"]), tail)
     _id, name = _area(text, context)
