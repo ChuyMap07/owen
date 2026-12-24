@@ -11,6 +11,8 @@ import re
 
 KEY = "owen/simbolo3d"
 ADVANCED_KEY = "simbologia_avanzada/3d"      # la pestaña 3D del panel Simbología avanzada; en una capa sólo manda una de las dos
+PAUSED_KEY = "owen/simbolo3d_avanzado"      # lo que tenía esa pestaña cuando la capa se tendió: vuelve al levantarla otra vez
+KEYS = (KEY, ADVANCED_KEY, PAUSED_KEY)
 MAX_CLASSES = 60
 
 ELEVATION = {"suelo": "Sobre el suelo", "relativa": "Relativa al suelo", "absoluta": "A una altura absoluta"}
@@ -200,6 +202,12 @@ def _symbol(kind, config, color, names, marker, scale):
     return symbol
 
 
+def can_rise(layer):
+    """¿Se le puede poner 3D? Sólo capas vectoriales: `renderer3D` lo tienen también las imágenes."""
+    from qgis.core import QgsVectorLayer
+    return isinstance(layer, QgsVectorLayer) and layer.isSpatial()
+
+
 def _kind(layer):
     kind = int(getattr(layer.geometryType(), "value", layer.geometryType()))
     if kind not in (0, 1, 2):
@@ -212,6 +220,13 @@ def apply(layer, config, scale=1.0):
     from qgis import _3d as q3
     from qgis.core import QgsExpression, QgsRenderContext
     config = normalized(config)
+    advanced = _json(layer, ADVANCED_KEY) or _json(layer, PAUSED_KEY)
+    if advanced is not None and config["enabled"]:
+        options = merged(advanced, config)
+        if options is not None:              # sus texturas, giros o modelos se conservan: los dibuja su propio motor
+            from .symbology import apply_3d
+            apply_3d(layer, options)
+            return
     if not config["enabled"]:
         layer.setRenderer3D(None)
     else:
@@ -237,6 +252,10 @@ def apply(layer, config, scale=1.0):
             renderer.setSymbol(_symbol(kind, config, color, names, marker, scale))
             layer.setRenderer3D(renderer)
     layer.setCustomProperty(KEY, json.dumps(config, ensure_ascii=False))
+    if advanced is not None and not config["enabled"]:
+        layer.setCustomProperty(PAUSED_KEY, json.dumps(advanced, ensure_ascii=False))
+    else:
+        layer.removeCustomProperty(PAUSED_KEY)
     layer.removeCustomProperty(ADVANCED_KEY)
     if hasattr(layer, "trigger3DUpdate"):
         layer.trigger3DUpdate()
@@ -308,6 +327,30 @@ def to_advanced(config):
     elif config["shape"] == "cilindro":
         out["width"] = float(config["size"]) / 2
     return out
+
+
+# opciones que dependen una de otra: si cambia una, valen las tres nuevas
+_TOGETHER = (("expression", "unit", "exaggeration"), ("shape", "width", "height"))
+
+
+def _same(key, a, b):
+    if key in ("color", "edge_color"):       # aquí el color no lleva transparencia; allá sí
+        return str(a).lower()[-6:] == str(b).lower()[-6:]
+    if isinstance(a, float) and isinstance(b, float):
+        return abs(a - b) < .006             # lo que redondea una casilla de dos decimales
+    return a == b
+
+
+def merged(advanced, config):
+    """Las opciones de la pestaña 3D del panel con sólo lo que cambió en `config`; None si allá no se pueden decir."""
+    if config["scaled"] or config["opacity"] < 1:
+        return None
+    old, new = to_advanced(from_advanced(advanced)), to_advanced(config)
+    changed = {k for k in new if not _same(k, old[k], new[k])}
+    for group in _TOGETHER:
+        if changed & set(group):
+            changed |= set(group)
+    return dict(advanced, **{k: new[k] for k in changed})
 
 
 def read(layer):

@@ -10,7 +10,8 @@ from qgis.PyQt.QtGui import QColor
 
 from . import advanced, cim, cim_ramps, ramps, renderers, variation
 from .class_table import FILL
-from .expressions import quote_field, value_expression
+from .expressions import NORMALIZE_FIELD, NORMALIZE_NONE, quote_field, value_expression
+from ..i18n import tr
 
 POINT_TO_MM = 0.352778
 DEFAULT_COLORS = ("#d7191c", "#2c7bb6", "#1a9641", "#fdae61", "#7b3294", "#636363")
@@ -48,7 +49,7 @@ def _outside(data, layer, notes):
         return None
     symbol = _symbol(data.get("defaultSymbol"), notes)
     if symbol is None or not renderers.is_compatible(symbol, layer):
-        notes.append("símbolo de los valores fuera de rango omitido: no corresponde a la geometría de la capa")
+        notes.append(tr("símbolo de los valores fuera de rango omitido: no corresponde a la geometría de la capa"))
         return None
     return symbol, data.get("defaultLabel") or renderers.OUT_OF_RANGE_LABEL
 
@@ -95,7 +96,7 @@ def _require_kind(layer, allowed, what):
 
     kind = geometry_kind(layer)
     if kind not in allowed:
-        raise ValueError(f"{what} de ArcGIS no se puede aplicar a la geometría de esta capa.")
+        raise ValueError(tr("{what} de ArcGIS no se puede aplicar a la geometría de esta capa.").format(what=what))
     return kind
 
 
@@ -103,23 +104,23 @@ def _check(layer, names):
     from .arcgis_import import _check_fields
 
     if not names:
-        raise ValueError("La capa de ArcGIS no indica los campos (o usa expresiones Arcade, que no se pueden importar).")
+        raise ValueError(tr("La capa de ArcGIS no indica los campos (o usa expresiones Arcade, que no se pueden importar)."))
     _check_fields(layer, names)
 
 
 def _proportional(data, layer, notes):
-    kind = _require_kind(layer, ("point", "line", "polygon"), "Los símbolos proporcionales")
-    source, is_expression, normalization = _numeric(data, layer, notes, "símbolos proporcionales")
+    kind = _require_kind(layer, ("point", "line", "polygon"), tr("Los símbolos proporcionales"))
+    source, is_expression, normalization = _numeric(data, layer, notes, tr("símbolos proporcionales"))
     low, high = float(data.get("minDataValue") or 0), float(data.get("maxDataValue") or 0)
     real_unit = _real_unit(data.get("unitSymbolization"), kind, notes)
     if real_unit is None and _own_size(data) is None and (low <= 0 or high < low):
-        raise ValueError("Los símbolos proporcionales de ArcGIS necesitan un mínimo de datos mayor que cero.")
+        raise ValueError(tr("Los símbolos proporcionales de ArcGIS necesitan un mínimo de datos mayor que cero."))
     template = _symbol(data.get("minSymbol"), notes)
     if template is None:
-        raise ValueError("Los símbolos proporcionales de ArcGIS no tienen símbolo mínimo.")
+        raise ValueError(tr("Los símbolos proporcionales de ArcGIS no tienen símbolo mínimo."))
     background = _symbol(data.get("backgroundSymbol"), notes) if kind == "polygon" else None
     if (kind == "line") != hasattr(template, "width") or not hasattr(template, "width" if kind == "line" else "size"):
-        raise ValueError("El símbolo proporcional de ArcGIS no corresponde a la geometría de esta capa.")
+        raise ValueError(tr("El símbolo proporcional de ArcGIS no corresponde a la geometría de esta capa."))
     base = template.width() if kind == "line" else template.size()
     # ArcGIS: el símbolo mínimo corresponde al valor mínimo y el resto crece sin tope ("Sin tamaño máximo" del panel).
     if kind == "line":
@@ -137,7 +138,7 @@ def _proportional(data, layer, notes):
         maximum = advanced.unbounded_max_size(low, high, base, scale)
         if maximum > advanced.MAX_SYMBOL_SIZE:
             # Misma curva desde cero; solo se recorta el extremo.
-            notes.append(f"tamaño máximo de {maximum:.0f} pt recortado a 500")
+            notes.append(tr("tamaño máximo de {maximum:.0f} pt recortado a 500").format(maximum=maximum))
             unbounded, maximum, base, size_low = False, advanced.MAX_SYMBOL_SIZE, 0.0, 0.0
     outside = _outside(data, layer, notes)
     legend_count = min(10, int(data.get("legendSymbolCount") or 0))
@@ -182,12 +183,12 @@ def _real_unit(info, kind, notes):
     allowed = advanced.REPRESENTATIONS["line" if kind == "line" else "point"]
     representation = info.get("valueRepresentation") or next(iter(allowed))
     if unit is None or representation not in allowed:
-        notes.append("unidad de los símbolos proporcionales sin equivalente: se usan los tamaños en puntos")
+        notes.append(tr("unidad de los símbolos proporcionales sin equivalente: se usan los tamaños en puntos"))
         return None
     if code == 9003:
-        notes.append("pies de EE. UU. tratados como pies internacionales")
+        notes.append(tr("pies de EE. UU. tratados como pies internacionales"))
     if representation == advanced.AREA and info.get("symbolShape") == "Square":
-        notes.append("símbolo cuadrado por área: el lado se calcula como si fuera un círculo")
+        notes.append(tr("símbolo cuadrado por área: el lado se calcula como si fuera un círculo"))
     return unit, representation
 
 
@@ -195,17 +196,17 @@ def _unclassed(data, layer, notes):
     """Colores sin clasificar: ``CIMClassBreaksRenderer`` con ``UnclassedColor`` y la rampa en una variable visual de color."""
     from .visual_variables import _color
 
-    kind = _require_kind(layer, ("point", "line", "polygon"), "Los colores sin clasificar")
+    kind = _require_kind(layer, ("point", "line", "polygon"), tr("Los colores sin clasificar"))
     variable = next((v for v in data.get("visualVariables") or [] if v.get("type") == "CIMColorVisualVariable"), None)
     if variable is None:
-        raise ValueError("Los colores sin clasificar de ArcGIS no indican la rampa (falta la variable visual de color).")
+        raise ValueError(tr("Los colores sin clasificar de ArcGIS no indican la rampa (falta la variable visual de color)."))
     color = _color(variable, layer, kind, notes)
     data["visualVariables"] = [v for v in data["visualVariables"] if v is not variable]  # ya es la simbología primaria
     breaks = data.get("breaks") or []
     template = _symbol(breaks[0].get("symbol"), notes) if breaks else None
     if template is None or not renderers.is_compatible(template, layer):
         template = renderers.default_symbol(layer)
-        notes.append("plantilla de los colores sin clasificar no legible: se usa el símbolo predeterminado")
+        notes.append(tr("plantilla de los colores sin clasificar no legible: se usa el símbolo predeterminado"))
     target = color["target"] if kind == "polygon" else FILL
     expression = value_expression(color["source"], color["is_expression"], *color["normalization"])
     renderer = advanced.build_unclassed(template, expression, color["data_min"], color["data_max"], ramps.ramp_from_config(color["ramp"]),
@@ -241,18 +242,18 @@ def _bivariate_cells(classes, count):
 
 def _bivariate(data, layer, notes):
     """Bivariado: ``CIMUniqueValueRenderer`` con los cortes de los dos campos en ``authoringInfo``."""
-    _require_kind(layer, ("point", "line", "polygon"), "Los colores bivariantes")
+    _require_kind(layer, ("point", "line", "polygon"), tr("Los colores bivariantes"))
     info = data["authoringInfo"]
     count = {"TwoByTwo": 2, "ThreeByThree": 3, "FourByFour": 4}.get(info.get("gridSize"), 3)
     field_infos = info.get("fieldInfos") or []
     if len(field_infos) != 2:
-        raise ValueError("Los colores bivariantes de ArcGIS no indican los dos campos.")
+        raise ValueError(tr("Los colores bivariantes de ArcGIS no indican los dos campos."))
     axes = []
     for number, field_info in enumerate(field_infos, start=1):
-        source, is_expression, normalization = _numeric(field_info, layer, notes, f"campo {number}")
+        source, is_expression, normalization = _numeric(field_info, layer, notes, tr("campo {number}").format(number=number))
         breaks = [float(value) for value in field_info.get("upperBounds") or []]
         if len(breaks) != count:
-            raise ValueError(f"Los colores bivariantes de ArcGIS traen {len(breaks)} cortes en el campo {number}; se esperaban {count}.")
+            raise ValueError(tr("Los colores bivariantes de ArcGIS traen {breaks} cortes en el campo {number}; se esperaban {count}.").format(breaks=len(breaks), number=number, count=count))
         axes.append({"source": source, "is_expression": is_expression, "normalization": normalization,
                      "breaks": breaks, "label": field_info.get("defaultLabel") or ""})
     classes = [item for group in data.get("groups") or [] for item in group.get("classes") or []]
@@ -260,7 +261,7 @@ def _bivariate(data, layer, notes):
     colors = {}
     template = _symbol(info.get("templateSymbol"), notes)
     if cells is None:
-        notes.append("colores bivariantes: no se reconoció qué clase es cada celda; se usa el esquema turquesa / magenta, revísalo")
+        notes.append(tr("colores bivariantes: no se reconoció qué clase es cada celda; se usa el esquema turquesa / magenta, revísalo"))
     else:
         for key, item in cells.items():
             symbol = _symbol(item.get("symbol"), notes)
@@ -310,20 +311,20 @@ def _marker_color(layer_json, notes):
 
 
 def _dot_density(data, layer, notes):
-    _require_kind(layer, ("polygon",), "La densidad de puntos")
-    fields = _expression_fields(data, layer, notes, "densidad de puntos")
+    _require_kind(layer, ("polygon",), tr("La densidad de puntos"))
+    fields = _expression_fields(data, layer, notes, tr("densidad de puntos"))
     dot_value, dot_size = float(data.get("dotValue") or 0), float(data.get("dotSize") or 2)
-    options = {"dot_name": data.get("symbolLabel") or "punto", "unit": data.get("unitLabel") or "",
+    options = {"dot_name": data.get("symbolLabel") or tr("punto"), "unit": data.get("unitLabel") or "",
                "seed": max(1, min(999999, int(data.get("randomSeed") or 1000))), "density": advanced.DENSITY_FIXED, "reference_scale": 0}
     if data.get("maintainDensity"):
         if float(data.get("referenceScale") or 0) > 0:
             options.update(density=advanced.DENSITY_SIZE, reference_scale=float(data["referenceScale"]))
-            notes.append("mantener densidad: el archivo no dice si cambia el tamaño o el valor del punto; se cambia el tamaño")
+            notes.append(tr("mantener densidad: el archivo no dice si cambia el tamaño o el valor del punto; se cambia el tamaño"))
         else:
-            notes.append("mantener densidad omitido: el archivo no trae la escala de referencia")
+            notes.append(tr("mantener densidad omitido: el archivo no trae la escala de referencia"))
     if data.get("useMasking"):
         name = re.split(r"[/\\\\=]", str(data.get("maskingLayer") or ""))[-1].rsplit(".", 1)[0]
-        notes.append(f"máscara de la densidad de puntos: elige la capa «{name or 'de máscara'}» en el panel")
+        notes.append(tr("máscara de la densidad de puntos: elige la capa «{v}» en el panel").format(v=name or tr('de máscara')))
     for item, color in zip(fields, _dot_colors(data, len(fields), notes)):
         item["color"] = color
     # excludeDotsFromMaskedArea: fuera de la máscara; si no, se supone que los puntos van solo dentro.
@@ -339,10 +340,10 @@ def _dot_density(data, layer, notes):
 
 
 def _heat_map(data, layer, notes):
-    _require_kind(layer, ("point",), "El mapa de calor")
+    _require_kind(layer, ("point",), tr("El mapa de calor"))
     ramp = cim_ramps.ramp_from_cim(data.get("colorScheme"), notes)
     if ramp is None:
-        raise ValueError("El mapa de calor de ArcGIS no tiene un esquema de color que se pueda leer.")
+        raise ValueError(tr("El mapa de calor de ArcGIS no tiene un esquema de color que se pueda leer."))
     field = data.get("field")
     weight = None
     if field:
@@ -351,19 +352,19 @@ def _heat_map(data, layer, notes):
     radius = float(data.get("searchRadius") or data.get("radius") or 25) * POINT_TO_MM
     scale = float(data.get("referenceScale") or 0)
     labels = [data.get("minLabel") or "", data.get("maxLabel") or ""]
-    notes.append("intensidad máxima del mapa de calor calculada por QGIS (la escala de densidad es distinta)")
+    notes.append(tr("intensidad máxima del mapa de calor calculada por QGIS (la escala de densidad es distinta)"))
     renderer = advanced.build_heatmap(ramp, radius, weight, reference_scale=scale, labels=labels)
     return renderer, {"renderer": "heatmap", "reference_scale": scale, "labels": labels}, None
 
 
 def _charts(data, layer, notes):
-    _require_kind(layer, ("point", "line", "polygon"), "Los gráficos")
-    fields = _expression_fields(data, layer, notes, "gráficos")
+    _require_kind(layer, ("point", "line", "polygon"), tr("Los gráficos"))
     chart = (data.get("chartSymbol") or {}).get("symbol") or {}
     marker = next((m for m in chart.get("symbolLayers") or [] if m.get("type") in CHART_MARKERS), None)
     if marker is None:
-        raise ValueError("El tipo de gráfico de ArcGIS no tiene equivalente en QGIS.")
+        raise ValueError(tr("El tipo de gráfico de ArcGIS no tiene equivalente en QGIS."))
     chart_type = CHART_MARKERS[marker["type"]]
+    fields, normalization = _chart_fields(data, layer, notes, chart_type != advanced.CHART_PIE)
     for item, color in zip(fields, _chart_colors(data, marker, len(fields), notes)):
         item["color"] = color
     size = float(marker.get("size") or 32) * POINT_TO_MM
@@ -376,11 +377,37 @@ def _charts(data, layer, notes):
     style = _chart_style(marker, chart_type, notes)
     scaling, config = _pie_size(data.get("proportionalPieSizeOptions"), fields, layer, notes) if chart_type == advanced.CHART_PIE else ({}, {})
     style["flannery"] = config.pop("flannery", False)
+    style["normalization"] = normalization
+    style["size_legend"] = bool(data.get("showSizeLegend"))
+    style["legend_title"] = data.get("sizeLegendHeading") or ""
+    for key, name in (("legend_outline", "sizeLegendOutlineColor"), ("legend_leader", "sizeLegendLeaderlineColor")):
+        if data.get(name):
+            style[key] = cim.cim_color(data[name], notes).name()
     renderer = renderers.build_single_symbol(base)
     diagram = advanced.build_diagram_renderer(chart_type, fields, size=size, max_value=max_value, **scaling, **style)
     config = {"renderer": "charts", "chart_type": chart_type, "fields": fields, "scaled": False, "size": size,
               "avoid_overlap": bool(data.get("preventChartOverlap")), **style, **config}
     return renderer, config, diagram
+
+
+_DIVISION = re.compile(r"\s*IIf\((?P<zero>.+?) == 0, null, (?P<top>.+) / (?P<bottom>.+)\)\s*|\s*(?P<top2>[^/]+?)\s*/\s*(?P<bottom2>[^/]+?)\s*")
+_ONE_FIELD = re.compile(r"\$feature\.\w+|\$feature\[[^\]]+\]")
+
+
+def _chart_fields(data, layer, notes, normalized):
+    """``(campos, normalización)``: si todos los valores se dividen por el mismo campo, ese campo es la normalización."""
+    infos = [info for info in data.get("valueExpressionInfos") or [] if (info or {}).get("expression")]
+    parts = [_DIVISION.fullmatch(info["expression"]) for info in infos] if normalized else []
+    divisors = {part.group("bottom") or part.group("bottom2") for part in parts if part}
+    if parts and all(parts) and len(divisors) == 1:
+        divisor = divisors.pop()
+        if _ONE_FIELD.fullmatch(divisor) and all(part.group("zero") in (None, divisor) for part in parts):
+            from .visual_variables import _source
+
+            plain = [{**info, "expression": re.sub(r"^\((.*)\)$", r"\1", part.group("top") or part.group("top2"))} for info, part in zip(infos, parts)]
+            field, _ = _source({"valueExpressionInfo": {"expression": divisor}}, layer, notes, tr("gráficos"))
+            return _expression_fields({**data, "valueExpressionInfos": plain}, layer, notes, tr("gráficos")), [NORMALIZE_FIELD, field]
+    return _expression_fields(data, layer, notes, tr("gráficos")), [NORMALIZE_NONE, None]
 
 
 def _chart_style(marker, chart_type, notes):
@@ -432,13 +459,13 @@ def _pie_size(options, fields, layer, notes):
         return {}, {}
     minimum, low = float(options.get("minimumSize") or 0) * POINT_TO_MM, float(options.get("minimumValue") or 0)
     if minimum <= 0 or low <= 0:
-        notes.append("tamaño de los gráficos según un valor: faltan el tamaño o el valor mínimo; se importan de tamaño fijo")
+        notes.append(tr("tamaño de los gráficos según un valor: faltan el tamaño o el valor mínimo; se importan de tamaño fijo"))
         return {}, {}
     field, is_expression = None, False
     info = options.get("proportionalExpressionInfo")
     if not options.get("proportionalBySum"):
         if (info or {}).get("expression"):
-            field, is_expression = _source({"valueExpressionInfo": info}, layer, notes, "tamaño de los gráficos")
+            field, is_expression = _source({"valueExpressionInfo": info}, layer, notes, tr("tamaño de los gráficos"))
         elif options.get("proportionalFieldName"):
             field = options["proportionalFieldName"]
             _check(layer, [field])

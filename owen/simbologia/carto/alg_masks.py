@@ -30,20 +30,21 @@ from .alg_base import (
 from .footprint import POINTS, Footprints, to_map_units
 from .geometry import Index, as_multi, polygon_parts
 from .masks import grow, intersection_masks, mask_shape, usable_kind
+from ..i18n import tr
 
-HOW_TO = ("\n\nPara usarlas: panel Simbología avanzada → pestaña Dibujo → Enmascaramiento, y elige la capa "
-          "resultante como capa de máscaras.")
+HOW_TO = (tr("\n\nPara usarlas: panel Simbología avanzada → pestaña Dibujo → Enmascaramiento, y elige la capa "
+          "resultante como capa de máscaras."))
 
 
 class _MaskAlgorithm(Algorithm):
-    GROUP, GROUP_ID = "Máscaras", "mascaras"
+    GROUP, GROUP_ID = tr("Máscaras"), "mascaras"
     USES_SYMBOLS = True
 
     def add_mask_options(self, kinds=KINDS, default_kind=1):
         self.add_scale()
-        self.add_number("MARGIN", "Margen", 1.0)
-        self.add_options("MARGIN_UNITS", "Unidades del margen", UNITS)
-        self.add_options("KIND", "Tipo de máscara", kinds, default_kind)
+        self.add_number("MARGIN", tr("Margen"), 1.0)
+        self.add_options("MARGIN_UNITS", tr("Unidades del margen"), UNITS)
+        self.add_options("KIND", tr("Tipo de máscara"), kinds, default_kind)
 
     def read_mask_options(self, parameters, context, crs, kinds=KINDS):
         scale = self.parameterAsDouble(parameters, "SCALE", context)
@@ -53,21 +54,21 @@ class _MaskAlgorithm(Algorithm):
 
 
 class FeatureOutlineMasks(_MaskAlgorithm):
-    ID, TITLE = "mascaras_contorno_entidades", "Máscaras de contorno de entidades"
-    TAGS = ("feature outline masks", "máscara", "contorno", "símbolo")
-    HELP = ("Crea un polígono de máscara alrededor de cada entidad tal como se dibuja, con su símbolo a la escala "
+    ID, TITLE = "mascaras_contorno_entidades", tr("Máscaras de contorno de entidades")
+    TAGS = ("feature outline masks", tr("máscara"), "contorno", tr("símbolo"))
+    HELP = (tr("Crea un polígono de máscara alrededor de cada entidad tal como se dibuja, con su símbolo a la escala "
             "de referencia. Equivale a Feature Outline Masks.\n\nEl rectángulo, la envolvente convexa y la exacta "
             "simplificada solo se aplican a puntos; en líneas y polígonos la máscara siempre es exacta, como en "
-            "ArcGIS Pro. Los guiones se toman como línea continua." + HOW_TO)
+            "ArcGIS Pro. Los guiones se toman como línea continua.") + HOW_TO)
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Capa simbolizada", [QgsProcessing.TypeVectorAnyGeometry]))
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Capa simbolizada"), [QgsProcessing.TypeVectorAnyGeometry]))
         self.add_mask_options()
-        self.add_options("ATTRIBUTES", "Atributos que se copian", TRANSFER)
-        self.add(QgsProcessingParameterBoolean("KEEP_SMALL", "Conservar máscaras muy pequeñas", False),
-                 help_text="Si no, se descartan las que miden menos de 1 punto de ancho y de alto.")
+        self.add_options("ATTRIBUTES", tr("Atributos que se copian"), TRANSFER)
+        self.add(QgsProcessingParameterBoolean("KEEP_SMALL", tr("Conservar máscaras muy pequeñas"), False),
+                 help_text=tr("Si no, se descartan las que miden menos de 1 punto de ancho y de alto."))
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Máscaras", QgsProcessing.TypeVectorPolygon)
+        self.add_sink("OUTPUT", tr("Máscaras"), QgsProcessing.TypeVectorPolygon)
 
     def run_tool(self, parameters, context, feedback):
         layer = self.layer(parameters, "INPUT", context)
@@ -102,33 +103,33 @@ class FeatureOutlineMasks(_MaskAlgorithm):
                 attributes = [] if transfer == ONLY_FID else original.attributes()
                 write(sink, mask, attributes + ([] if transfer == NO_FID else [original.id()]))
         if undrawn:
-            feedback.pushInfo(f"{undrawn} entidades no se dibujan con la simbología actual: no tienen máscara.")
+            feedback.pushInfo(tr("{undrawn} entidades no se dibujan con la simbología actual: no tienen máscara.").format(undrawn=undrawn))
         if small:
-            feedback.pushInfo(f"Se descartaron {small} máscaras de menos de 1 punto.")
+            feedback.pushInfo(tr("Se descartaron {small} máscaras de menos de 1 punto.").format(small=small))
         return {"OUTPUT": output}
 
 
 class IntersectingLayersMasks(_MaskAlgorithm):
-    ID, TITLE = "mascaras_interseccion_capas", "Máscaras de intersección de capas"
-    TAGS = ("intersecting layers masks", "máscara", "intersección")
-    HELP = ("Crea una máscara en cada lugar donde los símbolos de una capa se enciman con los de otra. Equivale a "
+    ID, TITLE = "mascaras_interseccion_capas", tr("Máscaras de intersección de capas")
+    TAGS = ("intersecting layers masks", tr("máscara"), tr("intersección"))
+    HELP = (tr("Crea una máscara en cada lugar donde los símbolos de una capa se enciman con los de otra. Equivale a "
             "Intersecting Layers Masks.\n\nLa capa que enmascara se ve completa; la enmascarada se oculta bajo las "
-            "máscaras. FID_mascara y FID_enmascarada identifican a las dos entidades." + HOW_TO)
+            "máscaras. FID_mascara y FID_enmascarada identifican a las dos entidades.") + HOW_TO)
 
     def initAlgorithm(self, _config=None):  # noqa: N802
         kinds = [QgsProcessing.TypeVectorAnyGeometry]
-        self.add(QgsProcessingParameterVectorLayer("MASKING", "Capa que enmascara (se ve completa)", kinds))
-        self.add(QgsProcessingParameterVectorLayer("MASKED", "Capa enmascarada (se oculta)", kinds))
+        self.add(QgsProcessingParameterVectorLayer("MASKING", tr("Capa que enmascara (se ve completa)"), kinds))
+        self.add(QgsProcessingParameterVectorLayer("MASKED", tr("Capa enmascarada (se oculta)"), kinds))
         self.add_mask_options()
-        self.add_options("ATTRIBUTES", "Atributos que se copian", TRANSFER)
+        self.add_options("ATTRIBUTES", tr("Atributos que se copian"), TRANSFER)
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Máscaras", QgsProcessing.TypeVectorPolygon)
+        self.add_sink("OUTPUT", tr("Máscaras"), QgsProcessing.TypeVectorPolygon)
 
     def run_tool(self, parameters, context, feedback):
         masking = self.layer(parameters, "MASKING", context)
         masked = self.layer(parameters, "MASKED", context)
         if masking.id() == masked.id():
-            raise QgsProcessingException("Elige dos capas distintas.")
+            raise QgsProcessingException(tr("Elige dos capas distintas."))
         crs = self.calculation_crs(parameters, context, masked)
         scale, margin, kind = self.read_mask_options(parameters, context, crs)
         kind = usable_kind(kind, masking, masked)
@@ -179,35 +180,34 @@ class IntersectingLayersMasks(_MaskAlgorithm):
 
 
 class LabelMasks(_MaskAlgorithm):
-    ID, TITLE = "mascaras_etiquetas", "Máscaras de contorno de etiquetas"
-    TAGS = ("feature outline masks", "annotation", "anotación", "etiquetas", "máscara", "curvas de nivel")
-    HELP = ("Crea una máscara alrededor de cada etiqueta visible a la escala de referencia, por ejemplo para cortar "
+    ID, TITLE = "mascaras_etiquetas", tr("Máscaras de contorno de etiquetas")
+    TAGS = ("feature outline masks", "annotation", tr("anotación"), "etiquetas", tr("máscara"), tr("curvas de nivel"))
+    HELP = (tr("Crea una máscara alrededor de cada etiqueta visible a la escala de referencia, por ejemplo para cortar "
             "las curvas de nivel bajo sus cotas. ArcGIS lo hace con capas de anotación; aquí se usan las etiquetas, "
             "colocadas con «Extraer etiquetas» de QGIS.\n\nSi después cambian el etiquetado, la escala o la extensión, "
-            "hay que volver a crear las máscaras: QGIS puede mover las etiquetas." + HOW_TO)
+            "hay que volver a crear las máscaras: QGIS puede mover las etiquetas.") + HOW_TO)
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Capa con etiquetas", [QgsProcessing.TypeVectorAnyGeometry]))
-        self.add(QgsProcessingParameterExtent("EXTENT", "Extensión del mapa"))
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Capa con etiquetas"), [QgsProcessing.TypeVectorAnyGeometry]))
+        self.add(QgsProcessingParameterExtent("EXTENT", tr("Extensión del mapa")))
         self.add_scale()
-        self.add_number("MARGIN", "Margen", 1.0)
-        self.add_options("MARGIN_UNITS", "Unidades del margen", UNITS)
-        self.add(QgsProcessingParameterBoolean("UNPLACED", "Incluir las etiquetas sin colocar", False))
-        self.add_sink("OUTPUT", "Máscaras de etiquetas", QgsProcessing.TypeVectorPolygon)
+        self.add_number("MARGIN", tr("Margen"), 1.0)
+        self.add_options("MARGIN_UNITS", tr("Unidades del margen"), UNITS)
+        self.add(QgsProcessingParameterBoolean("UNPLACED", tr("Incluir las etiquetas sin colocar"), False))
+        self.add_sink("OUTPUT", tr("Máscaras de etiquetas"), QgsProcessing.TypeVectorPolygon)
 
     def run_tool(self, parameters, context, feedback):
         layer = self.layer(parameters, "INPUT", context)
         project = context.project()
         if project is None or project.mapLayer(layer.id()) is None:
-            raise QgsProcessingException("La capa con etiquetas debe estar en el proyecto.")
+            raise QgsProcessingException(tr("La capa con etiquetas debe estar en el proyecto."))
         if not layer.labelsEnabled():
-            raise QgsProcessingException(f"La capa «{layer.name()}» no tiene las etiquetas encendidas.")
+            raise QgsProcessingException(tr("La capa «{name}» no tiene las etiquetas encendidas.").format(name=layer.name()))
         if sum(1 for other in project.mapLayers().values() if other.name() == layer.name()) > 1:
-            raise QgsProcessingException(f"Hay más de una capa llamada «{layer.name()}» y las etiquetas no se podrían "
-                                         "distinguir: cambia el nombre de una.")
+            raise QgsProcessingException(tr("Hay más de una capa llamada «{name}» y las etiquetas no se podrían distinguir: cambia el nombre de una.").format(name=layer.name()))
         algorithm = QgsApplication.processingRegistry().createAlgorithmById("native:extractlabels")
         if algorithm is None:
-            raise QgsProcessingException("No está disponible «Extraer etiquetas» de QGIS (native:extractlabels).")
+            raise QgsProcessingException(tr("No está disponible «Extraer etiquetas» de QGIS (native:extractlabels)."))
         scale = self.parameterAsDouble(parameters, "SCALE", context)
         margin_unit = self.option(parameters, "MARGIN_UNITS", UNITS, context)
         extent = self.parameterAsExtent(parameters, "EXTENT", context, project.crs())
@@ -218,7 +218,7 @@ class LabelMasks(_MaskAlgorithm):
              "INCLUDE_UNPLACED": self.parameterAsBool(parameters, "UNPLACED", context)}, context, feedback)
         labels = QgsProcessingUtils.mapLayerFromString(results["OUTPUT"], context) if ok else None
         if labels is None:
-            raise QgsProcessingException("QGIS no pudo extraer las etiquetas.")
+            raise QgsProcessingException(tr("QGIS no pudo extraer las etiquetas."))
         margin = to_map_units(self.parameterAsDouble(parameters, "MARGIN", context), margin_unit, scale, labels.crs())
         fields = make_fields(("FID_origen", "Int"), ("texto", "String"))
         sink, output = self.sink(parameters, "OUTPUT", context, fields, QgsWkbTypes.Polygon, labels.crs())
@@ -230,7 +230,7 @@ class LabelMasks(_MaskAlgorithm):
             write(sink, label_box(corner.x(), corner.y(), label["LabelWidth"], label["LabelHeight"],
                                   label["LabelRotation"], margin), [label["FeatureID"], label["LabelText"]])
             count += 1
-        feedback.pushInfo(f"{count} etiquetas enmascaradas.")
+        feedback.pushInfo(tr("{count} etiquetas enmascaradas.").format(count=count))
         return {"OUTPUT": output}
 
 

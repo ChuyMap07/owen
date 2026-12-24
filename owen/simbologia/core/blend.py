@@ -1,41 +1,42 @@
 """Modos de mezcla de capa (ArcGIS Pro: Layer blend / Feature blend) como modos de composición de QGIS."""
 
 from qgis.PyQt.QtGui import QPainter
+from ..i18n import tr
 
 # etiqueta ArcGIS (español), nombre en QGIS 4 (Qgis.BlendMode), nombre en QGIS 3 (QPainter.CompositionMode_*)
 MODES = [
     ("Normal", "Normal", "SourceOver"),
-    ("Multiplicar", "Multiply", "Multiply"),
-    ("Pantalla", "Screen", "Screen"),
-    ("Superponer", "Overlay", "Overlay"),
-    ("Luz suave", "SoftLight", "SoftLight"),
-    ("Luz fuerte", "HardLight", "HardLight"),
-    ("Color Dodge", "ColorDodge", "ColorDodge"),
-    ("Dodge lineal", "Addition", "Plus"),
-    ("Color quemado", "ColorBurn", "ColorBurn"),
-    ("Oscurecer", "Darken", "Darken"),
-    ("Aclarar", "Lighten", "Lighten"),
-    ("Diferencia", "Difference", "Difference"),
-    ("Exclusión", "Exclusion", "Exclusion"),
+    (tr("Multiplicar"), "Multiply", "Multiply"),
+    (tr("Pantalla"), "Screen", "Screen"),
+    (tr("Superponer"), "Overlay", "Overlay"),
+    (tr("Luz suave"), "SoftLight", "SoftLight"),
+    (tr("Luz fuerte"), "HardLight", "HardLight"),
+    (tr("Color Dodge"), "ColorDodge", "ColorDodge"),
+    (tr("Dodge lineal"), "Addition", "Plus"),
+    (tr("Color quemado"), "ColorBurn", "ColorBurn"),
+    (tr("Oscurecer"), "Darken", "Darken"),
+    (tr("Aclarar"), "Lighten", "Lighten"),
+    (tr("Diferencia"), "Difference", "Difference"),
+    (tr("Exclusión"), "Exclusion", "Exclusion"),
 ]
 
 
 # ``blendingMode`` del CIM (enumeración BlendingMode) → etiqueta. Medidos en ArcGIS Pro 3.4 con 64 pares de colores: dibujan lo mismo que QGIS.
 CIM_MODES = {
-    "Multiply": "Multiplicar", "Screen": "Pantalla", "Overlay": "Superponer", "SoftLight": "Luz suave", "HardLight": "Luz fuerte",
-    "ColorDodge": "Color Dodge", "LinearDodge": "Dodge lineal", "ColorBurn": "Color quemado", "Darken": "Oscurecer", "Lighten": "Aclarar",
-    "Difference": "Diferencia", "Exclusion": "Exclusión",
+    "Multiply": tr("Multiplicar"), "Screen": tr("Pantalla"), "Overlay": tr("Superponer"), "SoftLight": tr("Luz suave"), "HardLight": tr("Luz fuerte"),
+    "ColorDodge": tr("Color Dodge"), "LinearDodge": tr("Dodge lineal"), "ColorBurn": tr("Color quemado"), "Darken": tr("Oscurecer"), "Lighten": tr("Aclarar"),
+    "Difference": tr("Diferencia"), "Exclusion": tr("Exclusión"),
 }
 CIM_NORMAL = ("Normal", "Alpha", "None", "Add")  # «Add» se dibuja como «Alpha»
-CIM_BAKED = {"Luminosity": "Luminosidad", "Color": "Color", "Hue": "Tono", "Saturation": "Saturación"}
-CIM_MISSING = {"LinearBurn": "Quemadura lineal", "LinearLight": "Luz lineal", "PinLight": "Luz de chincheta", "VividLight": "Luz intensa"}
+CIM_BAKED = {"Luminosity": tr("Luminosidad"), "Color": tr("Color"), "Hue": tr("Tono"), "Saturation": tr("Saturación")}
+CIM_MISSING = {"LinearBurn": tr("Quemadura lineal"), "LinearLight": tr("Luz lineal"), "PinLight": tr("Luz de chincheta"), "VividLight": tr("Luz intensa")}
 
 
 def _from_cim(name, notes):
     if name in CIM_BAKED:
-        notes.append(f"combinación «{CIM_BAKED[name]}» omitida: está en ≡ → Terreno → Mezclas calculadas")
+        notes.append(tr("combinación «{v}» omitida: está en ≡ → Terreno → Mezclas calculadas").format(v=CIM_BAKED[name]))
     elif name not in CIM_MODES and name not in CIM_NORMAL:
-        notes.append(f"combinación «{CIM_MISSING.get(name, name)}» omitida: QGIS no la tiene")
+        notes.append(tr("combinación «{get}» omitida: QGIS no la tiene").format(get=CIM_MISSING.get(name, name)))
     return CIM_MODES.get(name, "Normal")
 
 
@@ -59,7 +60,7 @@ def to_cim(layer, notes):
         if label != "Normal":
             result[key] = names[label]
         elif value != _mode_value("Normal"):
-            notes.append("modo de mezcla omitido: ArcGIS no lo tiene")
+            notes.append(tr("modo de mezcla omitido: ArcGIS no lo tiene"))
     return result
 
 
@@ -71,7 +72,7 @@ def _entry(label):
     for item in MODES:
         if item[0] == label:
             return item
-    raise ValueError("Modo de mezcla desconocido: %s" % label)
+    raise ValueError(tr("Modo de mezcla desconocido: %s") % label)
 
 
 def _mode_value(label):

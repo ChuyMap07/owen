@@ -30,6 +30,7 @@ from qgis.core import (
 from ..compat import contrast_algorithm, shader_type
 from . import classification as cls
 from . import ramps
+from ..i18n import tr
 
 MIN_MAX = "minmax"
 STD_DEV = "stddev"
@@ -41,15 +42,15 @@ SQUARE_ROOT = "square_root"
 LOGARITHM = "logarithm"
 ESRI = "esri"
 STRETCHES = {
-    NONE: "Ninguno",
-    MIN_MAX: "Mínimo Máximo",
-    STD_DEV: "Desviación Típica",
-    PERCENT_CLIP: "Porcentaje recortado",
-    EQUALIZE: "Histograma de nivelación",
-    SPECIFICATION: "Especificación del histograma",
-    SQUARE_ROOT: "Raíz cuadrada",
-    LOGARITHM: "Logaritmo (aproximado)",
-    ESRI: "Esri (aproximado)",
+    NONE: tr("Ninguno"),
+    MIN_MAX: tr("Mínimo Máximo"),
+    STD_DEV: tr("Desviación Típica"),
+    PERCENT_CLIP: tr("Porcentaje recortado"),
+    EQUALIZE: tr("Histograma de nivelación"),
+    SPECIFICATION: tr("Especificación del histograma"),
+    SQUARE_ROOT: tr("Raíz cuadrada"),
+    LOGARITHM: tr("Logaritmo (aproximado)"),
+    ESRI: tr("Esri (aproximado)"),
 }
 #: El realce de contraste de QGIS es lineal: el compuesto RGB solo admite estos.
 RGB_STRETCHES = (NONE, MIN_MAX, STD_DEV, PERCENT_CLIP)
@@ -61,8 +62,8 @@ VIEW = "view"
 CUSTOM = "custom"
 STATISTICS = {
     DATASET: "Dataset",
-    VIEW: "Extensión actual de la vista (DRA)",
-    CUSTOM: "Personalizado",
+    VIEW: tr("Extensión actual de la vista (DRA)"),
+    CUSTOM: tr("Personalizado"),
 }
 
 MAX_UNIQUE_VALUES = 1024
@@ -81,14 +82,14 @@ def view_extent(canvas, layer):
     from qgis.core import QgsCoordinateTransform, QgsProject
 
     if canvas is None:
-        raise ValueError("No hay una vista de mapa para calcular las estadísticas.")
+        raise ValueError(tr("No hay una vista de mapa para calcular las estadísticas."))
     extent = canvas.extent()
     source = canvas.mapSettings().destinationCrs()
     if source.isValid() and layer.crs().isValid() and source != layer.crs():
         extent = QgsCoordinateTransform(source, layer.crs(), QgsProject.instance()).transformBoundingBox(extent)
     visible = extent.intersect(layer.extent())
     if visible.isEmpty():
-        raise ValueError("La vista actual no cubre el ráster: acércate a él para usar sus estadísticas.")
+        raise ValueError(tr("La vista actual no cubre el ráster: acércate a él para usar sus estadísticas."))
     return visible
 
 
@@ -99,7 +100,7 @@ def sample_values(layer, band=1, max_pixels=DEFAULT_SAMPLE, extent=None):
     """
     provider = layer.dataProvider()
     if provider is None or band < 1 or band > layer.bandCount():
-        raise ValueError("Elige una banda válida.")
+        raise ValueError(tr("Elige una banda válida."))
     width, height = layer.width(), layer.height()
     if width <= 0 or height <= 0:
         return []
@@ -112,7 +113,7 @@ def sample_values(layer, band=1, max_pixels=DEFAULT_SAMPLE, extent=None):
     rows = max(1, int(height / factor))
     block = provider.block(band, extent if extent is not None else full, columns, rows)
     if block is None or not block.isValid():
-        raise ValueError("No se pudo leer la banda del ráster.")
+        raise ValueError(tr("No se pudo leer la banda del ráster."))
     values = []
     has_no_data = block.hasNoDataValue() or block.hasNoData()
     for row in range(rows):
@@ -131,7 +132,7 @@ def stretch_range(values, method=MIN_MAX, std_factor=2.0, clip_low=0.5, clip_hig
     """``(mínimo, máximo)`` del estirado, como en ArcGIS Pro."""
     data = cls.clean_values(values)
     if not data:
-        raise ValueError("La banda no tiene valores.")
+        raise ValueError(tr("La banda no tiene valores."))
     if method in (MIN_MAX, EQUALIZE, SPECIFICATION, NONE, *CURVES):
         return data[0], data[-1]
     if method == STD_DEV:
@@ -141,7 +142,7 @@ def stretch_range(values, method=MIN_MAX, std_factor=2.0, clip_low=0.5, clip_hig
         return low, high
     if method == PERCENT_CLIP:
         return _percentile(data, float(clip_low)), _percentile(data, 100.0 - float(clip_high))
-    raise ValueError(f"Tipo de extensión desconocido: {method}")
+    raise ValueError(tr("Tipo de extensión desconocido: {method}").format(method=method))
 
 
 def unstretched_range(layer, band, values):
@@ -227,9 +228,9 @@ def clean_points(points):
     """Puntos ``(entrada, salida)`` ordenados por entrada; la salida va de 0 a 255."""
     clean = sorted((float(x), min(255.0, max(0.0, float(y)))) for x, y in points)
     if len(clean) < 2:
-        raise ValueError("La especificación de histograma necesita al menos dos puntos.")
+        raise ValueError(tr("La especificación de histograma necesita al menos dos puntos."))
     if any(b[0] <= a[0] for a, b in zip(clean, clean[1:])):
-        raise ValueError("Hay dos puntos de la especificación con el mismo valor de entrada.")
+        raise ValueError(tr("Hay dos puntos de la especificación con el mismo valor de entrada."))
     return clean
 
 
@@ -269,7 +270,7 @@ def reference_quantiles(values):
     """Forma del histograma de referencia: posición (0 a 1 entre su mínimo y su máximo) de cada cuantil."""
     data = cls.clean_values(values)
     if not data or data[-1] <= data[0]:
-        raise ValueError("El ráster de referencia no tiene suficiente variación.")
+        raise ValueError(tr("El ráster de referencia no tiene suficiente variación."))
     span = data[-1] - data[0]
     return [(_percentile(data, 100.0 * i / (SPECIFICATION_SAMPLES - 1)) - data[0]) / span for i in range(SPECIFICATION_SAMPLES)]
 
@@ -279,7 +280,7 @@ def quantiles_from_histogram(counts):
     counts = [max(0.0, float(c)) for c in counts or []]
     total = sum(counts)
     if len(counts) < 2 or total <= 0:
-        raise ValueError("El histograma de referencia está vacío.")
+        raise ValueError(tr("El histograma de referencia está vacío."))
     result, index, below = [], 0, 0.0
     for i in range(SPECIFICATION_SAMPLES):
         target = total * i / (SPECIFICATION_SAMPLES - 1)
@@ -295,7 +296,7 @@ def mapping_from_reference(values, quantiles):
     """Igualación de histogramas: cada cuantil de los datos toma la posición del mismo cuantil de la referencia."""
     data = cls.clean_values(values)
     if not data:
-        raise ValueError("La banda no tiene valores.")
+        raise ValueError(tr("La banda no tiene valores."))
     last = len(quantiles) - 1
     return [(_percentile(data, 100.0 * i / last), float(q)) for i, q in enumerate(quantiles)]
 
@@ -378,13 +379,13 @@ def build_stretch(layer, band, ramp, minimum, maximum, decimals=2, gamma=1.0, in
     ``curve``: uno de ``CURVES`` (``mean`` centra la de Esri); ``background``: ``(valor, color)`` del fondo.
     """
     if float(maximum) <= float(minimum):
-        raise ValueError("El máximo de la extensión debe ser mayor que el mínimo.")
+        raise ValueError(tr("El máximo de la extensión debe ser mayor que el mínimo."))
     if float(gamma) <= 0:
-        raise ValueError("El gamma debe ser mayor que cero.")
+        raise ValueError(tr("El gamma debe ser mayor que cero."))
     pairs = _stretch_items(ramp, minimum, maximum, float(gamma), bool(invert), equalize_values,
                            curve, _center(mean, minimum, maximum), mapping)
     if len(pairs) < 2:
-        raise ValueError("Los datos no tienen suficiente variación para este tipo de extensión.")
+        raise ValueError(tr("Los datos no tienen suficiente variación para este tipo de extensión."))
     if background is not None:
         pairs = _add_background(pairs, *background)
     items = []
@@ -459,14 +460,14 @@ def build_discrete(layer, band, ramp, minimum, maximum, count, decimals=2, repea
     repiten a lo largo del rango. Sin él, el rango se parte en ``count`` intervalos iguales, uno por color."""
     count = int(count)
     if not 2 <= count <= MAX_DISCRETE_COLORS:
-        raise ValueError(f"El número de colores debe estar entre 2 y {MAX_DISCRETE_COLORS}.")
+        raise ValueError(tr("El número de colores debe estar entre 2 y {MAX_DISCRETE_COLORS}.").format(MAX_DISCRETE_COLORS=MAX_DISCRETE_COLORS))
     if float(maximum) <= float(minimum):
-        raise ValueError("El máximo de la extensión debe ser mayor que el mínimo.")
+        raise ValueError(tr("El máximo de la extensión debe ser mayor que el mínimo."))
     if repeat:
         first, last = math.floor(float(minimum)), math.floor(float(maximum))
         if last - first >= MAX_REPEATED_VALUES:
-            raise ValueError(f"El ráster abarca {last - first + 1} valores enteros y los colores repetidos admiten {MAX_REPEATED_VALUES}: "
-                             "acorta el rango o desactiva «Repetir los colores».")
+            raise ValueError(tr("El ráster abarca {v} valores enteros y los colores repetidos admiten {MAX_REPEATED_VALUES}: acorta "
+                                "el rango o desactiva «Repetir los colores».").format(v=last - first + 1, MAX_REPEATED_VALUES=MAX_REPEATED_VALUES))
         palette = [QColor(ramps.ramp_color_at(ramp, i / (count - 1))) for i in range(count)]
         # El color vale de ``n`` hasta justo antes de ``n + 1``.
         items = [QgsColorRampShader.ColorRampItem(n + 1 - 1e-6, palette[n % count], str(n)) for n in range(first, last + 1)]
@@ -481,7 +482,7 @@ def build_discrete(layer, band, ramp, minimum, maximum, count, decimals=2, repea
 def build_classified(layer, band, classification, colors, labels):
     """Clases discretas: cada píxel toma el color de la primera clase cuyo límite superior lo contiene."""
     if not classification.breaks:
-        raise ValueError("No hay clases.")
+        raise ValueError(tr("No hay clases."))
     items = [
         QgsColorRampShader.ColorRampItem(float(upper), QColor(color), label)
         for upper, color, label in zip(classification.breaks, colors, labels)
@@ -496,7 +497,7 @@ def unique_raster_values(layer, band):
     classes = QgsPalettedRasterRenderer.classDataFromRaster(layer.dataProvider(), int(band))
     if len(classes) > MAX_UNIQUE_VALUES:
         raise ValueError(
-            f"La banda tiene más de {MAX_UNIQUE_VALUES} valores distintos: parece continua. Usa Extender o Clasificar."
+            tr("La banda tiene más de {MAX_UNIQUE_VALUES} valores distintos: parece continua. Usa Extender o Clasificar.").format(MAX_UNIQUE_VALUES=MAX_UNIQUE_VALUES)
         )
     return sorted(float(item.value) for item in classes)
 
@@ -508,7 +509,7 @@ def build_unique(layer, band, entries):
         for item in entries
     ]
     if not classes:
-        raise ValueError("No hay valores para mostrar.")
+        raise ValueError(tr("No hay valores para mostrar."))
     return QgsPalettedRasterRenderer(layer.dataProvider(), int(band), classes)
 
 
@@ -521,7 +522,7 @@ def colormap_from_band(layer, band):
     """Entradas ``{"value", "color", "label"}`` de la tabla de colores guardada en la banda (GeoTIFF paletado)."""
     table = layer.dataProvider().colorTable(int(band))
     if not table:
-        raise ValueError("La banda no tiene tabla de colores. Carga un archivo .clr o usa Valores únicos.")
+        raise ValueError(tr("La banda no tiene tabla de colores. Carga un archivo .clr o usa Valores únicos."))
     classes = QgsPalettedRasterRenderer.colorTableToClassData(table)
     # La tabla de un ráster de 8 bits trae 256 entradas: se dejan solo los valores que hay en la banda.
     try:
@@ -541,7 +542,7 @@ def colormap_from_file(path):
     """
     classes = QgsPalettedRasterRenderer.classDataFromFile(str(path))
     if not classes:
-        raise ValueError(f"No se encontraron colores en el archivo: {path}")
+        raise ValueError(tr("No se encontraron colores en el archivo: {path}").format(path=path))
     return _entries_from_classes(classes)
 
 
@@ -600,7 +601,7 @@ def rotate_hue(renderer, degrees):
         shader = clone.shader()
         function = shader.rasterShaderFunction() if shader is not None else None
         if function is None:
-            raise ValueError("El renderizador no tiene rampa de colores.")
+            raise ValueError(tr("El renderizador no tiene rampa de colores."))
         source = function.sourceColorRamp()
         if isinstance(source, QgsGradientColorRamp):  # QGIS la usa al recalcular con la vista
             stops = [QgsGradientStop(stop.offset, rotate_color(stop.color, degrees)) for stop in source.stops()]
@@ -611,8 +612,8 @@ def rotate_hue(renderer, degrees):
             QgsColorRampShader.ColorRampItem(item.value, rotate_color(item.color, degrees), item.label) for item in items
         ])
         return clone
-    raise ValueError("Rotar tono solo se aplica a rásteres con colores (Extender con rampa, Clasificar, Discreto, "
-                     "Valores únicos o Mapa de color).")
+    raise ValueError(tr("Rotar tono solo se aplica a rásteres con colores (Extender con rampa, Clasificar, Discreto, "
+                     "Valores únicos o Mapa de color)."))
 
 def _value_label(value):
     value = float(value)
@@ -658,20 +659,20 @@ WIND_BARBS = "wind_barbs"
 BEAUFORT = "beaufort"
 OCEAN = "ocean_current"
 VECTOR_SYMBOLS = {
-    ARROW: "Flecha simple",
-    CLASSIFIED_ARROW: "Flecha clasificada",
-    WIND_BARBS: "Barbas de viento",
-    BEAUFORT: "Viento Beaufort",
-    OCEAN: "Corriente oceánica",
-    SCALAR: "Escalar",
+    ARROW: tr("Flecha simple"),
+    CLASSIFIED_ARROW: tr("Flecha clasificada"),
+    WIND_BARBS: tr("Barbas de viento"),
+    BEAUFORT: tr("Viento Beaufort"),
+    OCEAN: tr("Corriente oceánica"),
+    SCALAR: tr("Escalar"),
 }
 #: Unidad → (nombre, nudos por unidad). 1 nudo = 1852 m/h.
 SPEED_UNITS = {
-    "m/s": ("Metros por segundo", 3600 / 1852),
-    "km/h": ("Kilómetros por hora", 1000 / 1852),
-    "nudos": ("Nudos", 1.0),
-    "ft/s": ("Pies por segundo", 0.3048 * 3600 / 1852),
-    "mph": ("Millas por hora", 1609.344 / 1852),
+    "m/s": (tr("Metros por segundo"), 3600 / 1852),
+    "km/h": (tr("Kilómetros por hora"), 1000 / 1852),
+    "nudos": (tr("Nudos"), 1.0),
+    "ft/s": (tr("Pies por segundo"), 0.3048 * 3600 / 1852),
+    "mph": (tr("Millas por hora"), 1609.344 / 1852),
 }
 #: Límites iniciales de las corrientes, en m/s. Son **nuestros**: no encontramos publicados los de Esri.
 OCEAN_LIMITS = (0.25, 0.5, 0.75, 1.0)
@@ -683,7 +684,7 @@ def _read_grid(layer, band, columns, rows):
     provider = layer.dataProvider()
     block = provider.block(int(band), layer.extent(), columns, rows)
     if block is None or not block.isValid():
-        raise ValueError(f"No se pudo leer la banda {band} del ráster.")
+        raise ValueError(tr("No se pudo leer la banda {band} del ráster.").format(band=band))
     return block
 
 
@@ -713,9 +714,9 @@ def vector_field_layer(layer, band_a, band_b, mode=MAGNITUDE_DIRECTION, step=10,
     from ..compat import field_type
 
     if symbol not in VECTOR_SYMBOLS:
-        raise ValueError(f"Tipo de símbolo desconocido: {symbol}")
+        raise ValueError(tr("Tipo de símbolo desconocido: {symbol}").format(symbol=symbol))
     if unit not in SPEED_UNITS or (legend_unit or unit) not in SPEED_UNITS:
-        raise ValueError(f"Unidad de velocidad desconocida: {unit} / {legend_unit}")
+        raise ValueError(tr("Unidad de velocidad desconocida: {unit} / {legend_unit}").format(unit=unit, legend_unit=legend_unit))
     if symbol == OCEAN:
         if limits is None:
             limits = [limit * SPEED_UNITS["m/s"][1] / SPEED_UNITS[legend_unit or unit][1] for limit in OCEAN_LIMITS]
@@ -725,7 +726,7 @@ def vector_field_layer(layer, band_a, band_b, mode=MAGNITUDE_DIRECTION, step=10,
     width, height = layer.width(), layer.height()
     columns, rows = max(1, width // step), max(1, height // step)
     if columns * rows > MAX_ARROWS:
-        raise ValueError(f"Saldrían {columns * rows} flechas (máximo {MAX_ARROWS}). Usa un paso mayor.")
+        raise ValueError(tr("Saldrían {v} flechas (máximo {MAX_ARROWS}). Usa un paso mayor.").format(v=columns * rows, MAX_ARROWS=MAX_ARROWS))
     block_a, block_b = _read_grid(layer, band_a, columns, rows), _read_grid(layer, band_b, columns, rows)
     extent = layer.extent()
     cell_x, cell_y = extent.width() / columns, extent.height() / rows
@@ -736,7 +737,7 @@ def vector_field_layer(layer, band_a, band_b, mode=MAGNITUDE_DIRECTION, step=10,
     if wind:
         fields.append(QgsField("nudos", field_type("Double")))
         fields.append(QgsField("clase", field_type("Int")))
-    output = QgsVectorLayer("Point", name or f"{layer.name()} · flechas", "memory")
+    output = QgsVectorLayer("Point", name or tr("{name} · flechas").format(name=layer.name()), "memory")
     output.setCrs(layer.crs())
     provider = output.dataProvider()
     provider.addAttributes(list(fields))
@@ -772,7 +773,7 @@ def vector_field_layer(layer, band_a, band_b, mode=MAGNITUDE_DIRECTION, step=10,
             feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, y)))
             features.append(feature)
     if not features:
-        raise ValueError("Las bandas no tienen valores válidos.")
+        raise ValueError(tr("Las bandas no tienen valores válidos."))
     provider.addFeatures(features)
     output.updateExtents()
     if symbol == ARROW:
@@ -872,7 +873,7 @@ def style_wind_barbs(layer, color="#1f4e79", size=16.0):
         marker.setStrokeColor(QColor(color))
         symbol = QgsMarkerSymbol([marker])
         symbol.setDataDefinedAngle(QgsProperty.fromExpression('("direccion" + 180) % 360'))
-        categories.append(QgsRendererCategory(knots, symbol, "Calma" if knots == 0 else f"{knots} nudos"))
+        categories.append(QgsRendererCategory(knots, symbol, tr("Calma") if knots == 0 else tr("{knots} nudos").format(knots=knots)))
     layer.setRenderer(QgsCategorizedSymbolRenderer("clase", categories))
 
 
@@ -885,7 +886,8 @@ def beaufort_label(force, unit="nudos"):
         text = f"≥ {limits[-1]}"
     else:
         text = f"{limits[force - 1]} - {limits[force]}"
-    return f"Fuerza {force} ({text} {unit})"
+    unit = SPEED_UNITS[unit][0].lower() if unit == "nudos" else unit  # «m/s» y «km/h» no cambian con el idioma
+    return tr("Fuerza {force} ({text} {unit})").format(force=force, text=text, unit=unit)
 
 
 def _arrow_symbol(color, size):
@@ -916,7 +918,7 @@ def clean_limits(limits):
     """Límites de velocidad entre clases: positivos y crecientes."""
     limits = [float(limit) for limit in limits]
     if not limits or limits[0] <= 0 or any(b <= a for a, b in zip(limits, limits[1:])) or not all(map(math.isfinite, limits)):
-        raise ValueError("Los límites de velocidad deben ser positivos y estar de menor a mayor.")
+        raise ValueError(tr("Los límites de velocidad deben ser positivos y estar de menor a mayor."))
     return limits
 
 

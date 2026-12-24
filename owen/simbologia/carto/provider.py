@@ -9,6 +9,7 @@ from .alg_conflicts import DetectGraphicConflict, PropagateDisplacement, Resolve
 from .alg_generalization import AggregatePoints, AggregatePolygons, CollapseDualLines, CollapseHydroPolygon, Simplify, Smooth
 from .alg_masks import FeatureOutlineMasks, IntersectingLayersMasks, LabelMasks
 from .alg_refinement import CreateOverpass, CreateUnderpass, DisperseMarkers, PolygonMainAngle
+from ..i18n import tr
 
 PROVIDER_ID = "simbologia_avanzada"
 ALGORITHMS = (
@@ -29,7 +30,7 @@ class CartographyProvider(QgsProcessingProvider):
         return PROVIDER_ID
 
     def name(self):
-        return "Simbología avanzada (cartografía)"
+        return tr("Simbología avanzada (cartografía)")
 
     def icon(self):
         return self._icon if self._icon is not None else super().icon()

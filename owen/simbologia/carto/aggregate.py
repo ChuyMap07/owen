@@ -5,6 +5,7 @@ import math
 from qgis.core import QgsGeometry, QgsPointXY
 
 from .geometry import Groups, Index, delaunay, polygon_parts
+from ..i18n import tr
 
 
 def _segments(geometry):
@@ -123,7 +124,7 @@ def aggregate_polygons(geometries, distance, orthogonal=False, barriers=(), min_
     entidad se unen.
     """
     if distance <= 0:
-        raise ValueError("La distancia de agregación debe ser mayor que cero.")
+        raise ValueError(tr("La distancia de agregación debe ser mayor que cero."))
     solid = QgsGeometry.unaryUnion(geometries)
     tiny = distance * 1e-4
 
@@ -182,7 +183,7 @@ def aggregate_points(points, distance):
     y polígonos que se tocan en un vértice.
     """
     if distance <= 0:
-        raise ValueError("La distancia de agregación debe ser mayor que cero.")
+        raise ValueError(tr("La distancia de agregación debe ser mayor que cero."))
     unique, members = [], {}
     for position, point in enumerate(points):
         if point not in members:

@@ -1,17 +1,12 @@
 """Pruebas del motor de clasificación (no necesitan QGIS)."""
 
-import importlib.util
 import math
-import os
 import random
 
 import pytest
 
-# Se carga el módulo directamente para no importar el paquete del plugin (que requiere QGIS).
-_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "owen", "simbologia", "core", "classification.py")
-_spec = importlib.util.spec_from_file_location("classification", _PATH)
-c = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(c)
+# Solo este módulo: el motor de cálculo se prueba también sin QGIS.
+from owen.simbologia.core import classification as c
 
 VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 

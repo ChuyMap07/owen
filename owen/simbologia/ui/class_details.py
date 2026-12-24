@@ -21,6 +21,7 @@ from ..core import class_details
 from .class_view import ScaleRangeDelegate, style_class_table
 from .inline import ask
 from .widgets import edit_symbol_inline, symbol_icon
+from ..i18n import tr
 
 
 def scale_text(value):
@@ -40,7 +41,7 @@ class ScalesPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
         self.table = QTreeWidget()
-        self.table.setHeaderLabels(["Símbolo", "Clase", "Rango de escala"])
+        self.table.setHeaderLabels([tr("Símbolo"), tr("Clase"), tr("Rango de escala")])
         self.table.setRootIsDecorated(False)
         style_class_table(self.table, 0, arrow=False)
         self.range_delegate = ScaleRangeDelegate(self.table)
@@ -55,11 +56,11 @@ class ScalesPage(QWidget):
         self.table.itemDoubleClicked.connect(self._on_double_click)
         layout.addWidget(self.table, 1)
         buttons = QHBoxLayout()
-        self.add_button = QPushButton("Símbolo alternativo")
-        self.add_button.setToolTip("Usar otro símbolo en parte del rango de la clase seleccionada (doble clic para editarlo)")
+        self.add_button = QPushButton(tr("Símbolo alternativo"))
+        self.add_button.setToolTip(tr("Usar otro símbolo en parte del rango de la clase seleccionada (doble clic para editarlo)"))
         self.add_button.clicked.connect(self.add_alternate)
-        self.remove_button = QPushButton("Quitar")
-        self.remove_button.setToolTip("Quitar los símbolos alternativos seleccionados")
+        self.remove_button = QPushButton(tr("Quitar"))
+        self.remove_button.setToolTip(tr("Quitar los símbolos alternativos seleccionados"))
         self.remove_button.clicked.connect(self.remove_alternates)
         buttons.addWidget(self.add_button)
         buttons.addWidget(self.remove_button)
@@ -68,8 +69,8 @@ class ScalesPage(QWidget):
         form = QFormLayout()
         self.minimum, self.maximum = QgsScaleWidget(), QgsScaleWidget()
         for widget, key, text, tip in (
-            (self.minimum, "min_scale", "Mínima", "La clase no se dibuja si el mapa está más alejado que esta escala"),
-            (self.maximum, "max_scale", "Máxima", "La clase no se dibuja si el mapa está más cerca que esta escala"),
+            (self.minimum, "min_scale", tr("Mínima"), tr("La clase no se dibuja si el mapa está más alejado que esta escala")),
+            (self.maximum, "max_scale", tr("Máxima"), tr("La clase no se dibuja si el mapa está más cerca que esta escala")),
         ):
             widget.setAllowNull(True)
             widget.setNull()
@@ -80,8 +81,8 @@ class ScalesPage(QWidget):
             widget.scaleChanged.connect(lambda value, key=key: self._changed(key, value))
             form.addRow(text, widget)
         layout.addLayout(form)
-        clear = QPushButton("Quitar límites")
-        clear.setToolTip("Dibujar en todas las escalas las clases seleccionadas (o todas)")
+        clear = QPushButton(tr("Quitar límites"))
+        clear.setToolTip(tr("Dibujar en todas las escalas las clases seleccionadas (o todas)"))
         clear.clicked.connect(self.clear_limits)
         layout.addWidget(clear)
 
@@ -92,7 +93,7 @@ class ScalesPage(QWidget):
         for symbol, label, detail in rows:
             self._rows.append((symbol, label, detail, detail))
             for alternate in detail["alternates"]:
-                self._rows.append((alternate["symbol"], "    ↳ alternativo", alternate, detail))
+                self._rows.append((alternate["symbol"], "    ↳ " + tr("alternativo"), alternate, detail))
         self._updating = True
         try:
             self.table.clear()
@@ -100,7 +101,7 @@ class ScalesPage(QWidget):
                 item = QTreeWidgetItem(["", label])
                 item.setIcon(0, symbol_icon(symbol))
                 item.setData(2, Qt.ItemDataRole.UserRole, [limits["min_scale"], limits["max_scale"]])
-                item.setToolTip(2, f"Mínima {scale_text(limits['min_scale'])} · máxima {scale_text(limits['max_scale'])}")
+                item.setToolTip(2, tr("Mínima {v} · máxima {v2}").format(v=scale_text(limits['min_scale']), v2=scale_text(limits['max_scale'])))
                 self.table.addTopLevelItem(item)
                 item.setSelected(index in selected)
         finally:
@@ -197,7 +198,7 @@ class ScalesPage(QWidget):
             alternate["symbol"] = symbol
             self._on_change()
 
-        edit_symbol_inline(alternate["symbol"], self._layer(), self, update, "Símbolo alternativo")
+        edit_symbol_inline(alternate["symbol"], self._layer(), self, update, tr("Símbolo alternativo"))
 
 
 class ClassDetailsMixin:
@@ -218,7 +219,7 @@ class ClassDetailsMixin:
     def fill_details_menu(self, menu):
         """Agrega "Descripción…" y "Parche de leyenda" para las clases seleccionadas."""
         selected = self._selected_indexes()
-        describe = menu.addAction("Descripción…")
+        describe = menu.addAction(tr("Descripción…"))
         describe.setEnabled(bool(selected))
         describe.triggered.connect(lambda *_: self._ask_description())
         shapes = class_details.PATCHES.get(self.kind)
@@ -226,23 +227,23 @@ class ClassDetailsMixin:
             return
         for old in menu.findChildren(QMenu, "patches"):  # el menú se rellena cada vez que se abre
             old.deleteLater()
-        patches = QMenu("Parche de leyenda", menu)
+        patches = QMenu(tr("Parche de leyenda"), menu)
         patches.setObjectName("patches")
         patches.setEnabled(bool(selected))
         patches.setToolTipsVisible(True)
         rows = self.detail_rows()
         current = {rows[i][2]["patch"] for i in selected if i < len(rows)}
-        for key, name in {"": "Predeterminado", **shapes}.items():
+        for key, name in {"": tr("Predeterminado"), **shapes}.items():
             action = patches.addAction(name)
             action.setCheckable(True)
             action.setChecked(current == {key})
-            action.setToolTip("Se ve en la leyenda de las composiciones de impresión")
+            action.setToolTip(tr("Se ve en la leyenda de las composiciones de impresión"))
             action.triggered.connect(lambda *_, key=key: self.set_detail("patch", key))
-        custom = patches.addAction("Desde la entidad seleccionada")
+        custom = patches.addAction(tr("Desde la entidad seleccionada"))
         custom.setCheckable(True)
         custom.setChecked(len(current) == 1 and next(iter(current)).startswith(class_details.CUSTOM))
         custom.setEnabled(self.layer is not None and self.layer.selectedFeatureCount() == 1)
-        custom.setToolTip("Usa la forma de la entidad seleccionada en el mapa (una sola)")
+        custom.setToolTip(tr("Usa la forma de la entidad seleccionada en el mapa (una sola)"))
         custom.triggered.connect(lambda *_: self.patch_from_selection())
         menu.addMenu(patches)
 
@@ -255,7 +256,7 @@ class ClassDetailsMixin:
 
     def _ask_description(self):
         rows, selected = self.detail_rows(), self._selected_indexes()
-        ask(self, "Descripción de la clase", "Aparece debajo de la etiqueta en la leyenda:",
+        ask(self, tr("Descripción de la clase"), tr("Aparece debajo de la etiqueta en la leyenda:"),
             lambda text: self.set_detail("description", text.strip()), rows[selected[0]][2]["description"], multiline=True)
 
     def set_detail(self, key, value):

@@ -42,6 +42,7 @@ from .field_list import FieldListWidget, OutsideSymbol, make_scale_widget
 from .panel_base import RendererPanel
 from .sources import NumericSource
 from .widgets import polygon_layer_filter
+from ..i18n import tr
 
 
 def _size_spin(value, maximum=500.0):
@@ -74,8 +75,9 @@ def _numeric_fields(layer):
 
 class ProportionalPanel(RendererPanel):
     renderer_id = "proportional_symbols"
-    title = "Símbolos proporcionales"
-    description = "El tamaño del símbolo crece de forma continua con el valor, sin clases."
+    has_layer_drawing = False
+    title = tr("Símbolos proporcionales")
+    description = tr("El tamaño del símbolo crece de forma continua con el valor, sin clases.")
     icon_name = "/rendererGraduatedSymbol.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -87,33 +89,33 @@ class ProportionalPanel(RendererPanel):
         self.source.rangeChanged.connect(self._on_range_changed)
 
         self.unit = self.compact(QComboBox())
-        self.unit.addItem("<Desconocido>", None)
+        self.unit.addItem(tr("<Desconocido>"), None)
         for key, (name, _) in advanced.REAL_UNITS.items():
             self.unit.addItem(name, key)
-        self.unit.setToolTip("Si el dato es una medida del terreno, el símbolo se dibuja con ese tamaño real")
+        self.unit.setToolTip(tr("Si el dato es una medida del terreno, el símbolo se dibuja con ese tamaño real"))
         self.unit.currentIndexChanged.connect(self._on_mode_changed)
-        form.addRow("Unidad", self.unit)
+        form.addRow(tr("Unidad"), self.unit)
         self.representation = self.compact(QComboBox())
         self.representation.currentIndexChanged.connect(self.emit_changed)
-        self.representation_label = QLabel("Los datos representan")
+        self.representation_label = QLabel(tr("Los datos representan"))
         form.addRow(self.representation_label, self.representation)
 
-        self.template_button = self.make_symbol_button("Plantilla de símbolo")
+        self.template_button = self.make_symbol_button(tr("Plantilla de símbolo"))
         self.template_button.changed.connect(self._on_template_changed)
-        form.addRow("Plantilla", self.template_button)
+        form.addRow(tr("Plantilla"), self.template_button)
 
         self.min_size = _size_spin(2.0)
         self.max_size = _size_spin(12.0)
         for spin in (self.min_size, self.max_size):
             spin.editingFinished.connect(self.emit_changed)
-        self.size_label = QLabel("Tamaño mínimo (mm)")
+        self.size_label = QLabel(tr("Tamaño mínimo (mm)"))
         form.addRow(self.size_label, self.min_size)
         self.unbounded = QCheckBox(self)  # lo que se guarda; en el panel es la casilla contraria, como en ArcGIS Pro
         self.unbounded.hide()
         self.unbounded.toggled.connect(self._on_mode_changed)
-        self.limit_size = QCheckBox("Tamaño máximo (mm)")
+        self.limit_size = QCheckBox(tr("Tamaño máximo (mm)"))
         self.limit_size.setChecked(True)
-        self.limit_size.setToolTip("Sin marcar, el símbolo mínimo corresponde al valor mínimo y los demás crecen en proporción, sin tope")
+        self.limit_size.setToolTip(tr("Sin marcar, el símbolo mínimo corresponde al valor mínimo y los demás crecen en proporción, sin tope"))
         self.limit_size.toggled.connect(lambda checked: self.unbounded.setChecked(not checked))
         self.unbounded.toggled.connect(lambda checked: self.limit_size.setChecked(not checked))
         form.addRow(self.limit_size, self.max_size)
@@ -121,21 +123,21 @@ class ProportionalPanel(RendererPanel):
         self.scale = self.compact(QComboBox())
         for key, name in variation.SCALE_TYPES.items():
             self.scale.addItem(name, key)
-        self.scale.setToolTip("Lineal: el diámetro es proporcional al valor. Proporcional al área: el área lo es. "
-                              "Flannery compensa la tendencia a subestimar los círculos grandes.")
+        self.scale.setToolTip(tr("Lineal: el diámetro es proporcional al valor. Proporcional al área: el área lo es. "
+                              "Flannery compensa la tendencia a subestimar los círculos grandes."))
         self.scale.currentIndexChanged.connect(self.emit_changed)
-        form.addRow("Apariencia", self.scale)
+        form.addRow(tr("Apariencia"), self.scale)
 
-        self.background_button = self.make_symbol_button("Símbolo de fondo")
+        self.background_button = self.make_symbol_button(tr("Símbolo de fondo"))
         self.background_button.changed.connect(self.emit_changed)
-        self.background_label = QLabel("Fondo")
+        self.background_label = QLabel(tr("Fondo"))
         form.addRow(self.background_label, self.background_button)
 
         self.legend_count = QSpinBox()
         self.legend_count.setRange(0, 10)
-        self.legend_count.setSpecialValueText("Automático")
+        self.legend_count.setSpecialValueText(tr("Automático"))
         self.legend_count.valueChanged.connect(self.emit_changed)
-        self.legend_label = QLabel("Recuento de leyendas")
+        self.legend_label = QLabel(tr("Recuento de leyendas"))
         classes.addRow(self.legend_label, self.legend_count)
         self.outside = OutsideSymbol()
         self.outside.changed.connect(self.emit_changed)
@@ -145,11 +147,11 @@ class ProportionalPanel(RendererPanel):
 
         self.histogram = RampHistogram(wedge=True)
         self.histogram.rangeEdited.connect(self._on_histogram_edited)
-        more = self.add_more_menu([("Refrescar valores", self._on_source_changed)], [("Mostrar valores nulos", self.outside.check)], place=False)
+        more = self.add_more_menu([(tr("Refrescar valores"), self._on_source_changed)], [(tr("Mostrar valores nulos"), self.outside.check)], place=False)
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
-        self.tabs.addTab(tab_page(classes), "Clases")
-        self.tabs.addTab(tab_page(self.histogram, more), "Histograma")
+        self.tabs.addTab(tab_page(classes), tr("Clases"))
+        self.tabs.addTab(tab_page(self.histogram, more), tr("Histograma"))
         self.tabs.setCurrentIndex(1)
         self.add_split(form, self.tabs)
 
@@ -191,8 +193,8 @@ class ProportionalPanel(RendererPanel):
         self.background_label.setVisible(is_polygon)
         self.set_symbol_type(self.background_button, "polygon")
         self.background_button.setSymbol((background or renderers.default_background()).clone())
-        self.size_label.setText("Ancho mínimo (mm)" if self.kind == "line" else "Tamaño mínimo (mm)")
-        self.limit_size.setText("Ancho máximo (mm)" if self.kind == "line" else "Tamaño máximo (mm)")
+        self.size_label.setText(tr("Ancho mínimo (mm)") if self.kind == "line" else tr("Tamaño mínimo (mm)"))
+        self.limit_size.setText(tr("Ancho máximo (mm)") if self.kind == "line" else tr("Tamaño máximo (mm)"))
         self.representation.clear()
         for key, name in advanced.REPRESENTATIONS["line" if self.kind == "line" else "point"].items():
             self.representation.addItem(name, key)
@@ -240,9 +242,9 @@ class ProportionalPanel(RendererPanel):
         stats = cls.statistics(self.source.values)
         if stats["count"]:
             fmt = lambda v: cls.format_number(v, 2, trim_zeros=True)  # noqa: E731
-            self.summary.setText(f"{stats['count']} valores · mín. {fmt(stats['minimum'])} · máx. {fmt(stats['maximum'])}")
+            self.summary.setText(tr("{v} valores · mín. {v2} · máx. {v3}").format(v=stats['count'], v2=fmt(stats['minimum']), v3=fmt(stats['maximum'])))
         else:
-            self.summary.setText("El campo no tiene valores numéricos.")
+            self.summary.setText(tr("El campo no tiene valores numéricos."))
 
     def load(self, layer, renderer, config):
         if config.get("renderer") != self.renderer_id or not isinstance(
@@ -294,10 +296,10 @@ class ProportionalPanel(RendererPanel):
     def build(self):
         expression = self.source.value_expression()
         if expression is None:
-            raise ValueError("Elige un campo numérico.")
+            raise ValueError(tr("Elige un campo numérico."))
         data_min, data_max = self.source.data_range()
         if data_max <= data_min:
-            raise ValueError("El máximo del rango de datos debe ser mayor que el mínimo.")
+            raise ValueError(tr("El máximo del rango de datos debe ser mayor que el mínimo."))
         unit = self.unit.currentData()
         unbounded = self.unbounded.isChecked()
         renderer = advanced.build_proportional(
@@ -330,8 +332,8 @@ DEFAULT_CONTINUOUS = ("#fff5d6", "#9e2a2b")
 
 class UnclassedColorsPanel(RendererPanel):
     renderer_id = "unclassed_colors"
-    title = "Colores sin clasificar"
-    description = "El color cambia de forma continua con el valor, sin clases."
+    title = tr("Colores sin clasificar")
+    description = tr("El color cambia de forma continua con el valor, sin clases.")
     icon_name = "/rendererGraduatedSymbol.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -345,42 +347,42 @@ class UnclassedColorsPanel(RendererPanel):
         self.ramp_button = self.make_ramp_button()
         self.ramp_button.setColorRamp(QgsGradientColorRamp(QColor(DEFAULT_CONTINUOUS[0]), QColor(DEFAULT_CONTINUOUS[1])))
         self.ramp_button.colorRampChanged.connect(self._on_look_changed)
-        form.addRow("Esquema de color", self.ramp_button)
+        form.addRow(tr("Esquema de color"), self.ramp_button)
 
         self.color_target = self.compact(QComboBox())
         for key, name in COLOR_TARGETS.items():
             self.color_target.addItem(name, key)
-        self.color_target.setToolTip("Parte del polígono que recibe el esquema de color")
+        self.color_target.setToolTip(tr("Parte del polígono que recibe el esquema de color"))
         self.color_target.currentIndexChanged.connect(self.emit_changed)
-        self.target_label = QLabel("Aplicar a")
+        self.target_label = QLabel(tr("Aplicar a"))
         form.addRow(self.target_label, self.color_target)
 
-        self.template_button = self.make_symbol_button("Plantilla de símbolo")
+        self.template_button = self.make_symbol_button(tr("Plantilla de símbolo"))
         self.template_button.changed.connect(self.emit_changed)
-        form.addRow("Plantilla", self.template_button)
+        form.addRow(tr("Plantilla"), self.template_button)
 
         self.outside = OutsideSymbol()
-        self.outside.setToolTip("Los valores fuera del rango toman el color del extremo, salvo que les pongas un símbolo")
+        self.outside.setToolTip(tr("Los valores fuera del rango toman el color del extremo, salvo que les pongas un símbolo"))
         self.outside.changed.connect(self.emit_changed)
-        self.section(form, "Valores nulos").addRow(self.outside)
+        self.section(form, tr("Valores nulos")).addRow(self.outside)
 
         self.stops = QSpinBox()
         self.stops.setRange(2, 10)
         self.stops.setValue(5)
         self.stops.valueChanged.connect(self.emit_changed)
-        bottom.addRow("Valores en la leyenda", self.stops)
+        bottom.addRow(tr("Valores en la leyenda"), self.stops)
         self.decimals = QSpinBox()
         self.decimals.setRange(0, 10)
         self.decimals.setValue(2)
         self.decimals.valueChanged.connect(self.emit_changed)
-        bottom.addRow("Decimales", self.decimals)
+        bottom.addRow(tr("Decimales"), self.decimals)
         self.summary = self.hint("")
         bottom.addRow(self.summary)
 
         self.histogram = RampHistogram()
         self.histogram.rangeEdited.connect(self._on_histogram_edited)
-        more = self.add_more_menu([("Invertir esquema de colores", self._reverse_ramp), ("Refrescar valores", self._on_source_changed)],
-                                  [("Mostrar valores nulos", self.outside.check)], place=False)
+        more = self.add_more_menu([(tr("Invertir esquema de colores"), self._reverse_ramp), (tr("Refrescar valores"), self._on_source_changed)],
+                                  [(tr("Mostrar valores nulos"), self.outside.check)], place=False)
         page = tab_page(self.histogram, more)
         page.layout().addLayout(bottom)
         self.add_split(form, page)
@@ -429,7 +431,7 @@ class UnclassedColorsPanel(RendererPanel):
             return
         self.source.reset_range()
         self._refresh_histogram()
-        self.summary.setText(f"{len(self.source.values)} valores numéricos")
+        self.summary.setText(tr("{values} valores numéricos").format(values=len(self.source.values)))
 
     def _on_source_changed(self):
         if self._loading:
@@ -459,7 +461,7 @@ class UnclassedColorsPanel(RendererPanel):
             self.decimals.setValue(int(config.get("decimals", 2)))
             try:
                 self.source.load_values()
-                self.summary.setText(f"{len(self.source.values)} valores numéricos")
+                self.summary.setText(tr("{values} valores numéricos").format(values=len(self.source.values)))
             except ValueError as error:
                 self.summary.setText(f"⚠ {error}")
             self._refresh_histogram()
@@ -468,11 +470,11 @@ class UnclassedColorsPanel(RendererPanel):
     def build(self):
         expression = self.source.value_expression()
         if expression is None:
-            raise ValueError("Elige un campo numérico.")
+            raise ValueError(tr("Elige un campo numérico."))
         data_min, data_max = self.source.data_range()
         ramp = self.ramp_button.colorRamp()
         if data_max < data_min or (data_max == data_min and self.outside.value()):
-            raise ValueError("El máximo del rango de datos debe ser mayor que el mínimo.")
+            raise ValueError(tr("El máximo del rango de datos debe ser mayor que el mínimo."))
         target = self.color_target.currentData() if self.kind == "polygon" else FILL
         renderer = advanced.build_unclassed(
             self.template_button.symbol(), expression, data_min, data_max, ramp, self.stops.value(), self.decimals.value(), self.kind,
@@ -508,8 +510,8 @@ class BivariateGrid(QWidget):
         self.colors = {}
         self.counts = {}
         self.count = 3
-        self.x_name = "Campo 1"
-        self.y_name = "Campo 2"
+        self.x_name = tr("Campo 1")
+        self.y_name = tr("Campo 2")
 
     def set_data(self, colors, counts, count, x_name, y_name):
         self.colors, self.counts, self.count = colors, counts, count
@@ -567,9 +569,9 @@ def parse_breaks(text):
     try:
         breaks = [float(part) for part in re.split(r"[;\s]+", text.strip()) if part]
     except ValueError as error:
-        raise ValueError(f"Cortes no válidos «{text}»: escribe números separados por punto y coma.") from error
+        raise ValueError(tr("Cortes no válidos «{text}»: escribe números separados por punto y coma.").format(text=text)) from error
     if any(b <= a for a, b in zip(breaks, breaks[1:])):
-        raise ValueError(f"Los cortes «{text}» deben ir de menor a mayor.")
+        raise ValueError(tr("Los cortes «{text}» deben ir de menor a mayor.").format(text=text))
     return breaks
 
 
@@ -587,16 +589,16 @@ def _scheme_icon(scheme, count=3, side=42):
 
 class BivariatePanel(RendererPanel):
     renderer_id = "bivariate_colors"
-    title = "Colores bivariantes"
-    description = "Combina dos campos numéricos en una cuadrícula de colores para ver cómo se relacionan."
+    title = tr("Colores bivariantes")
+    description = tr("Combina dos campos numéricos en una cuadrícula de colores para ver cómo se relacionan.")
     icon_name = "/rendererCategorizedSymbol.svg"
 
     def __init__(self, canvas=None, parent=None):
         super().__init__(canvas, parent)
         self.x_values, self.y_values, self.pairs = [], [], []
         form = self.form()
-        self.x_source = NumericSource(form, label="Campo 1", suffix=" 1", parent=self)
-        self.y_source = NumericSource(form, label="Campo 2", suffix=" 2", parent=self)
+        self.x_source = NumericSource(form, label=tr("Campo 1"), suffix=" 1", parent=self)
+        self.y_source = NumericSource(form, label=tr("Campo 2"), suffix=" 2", parent=self)
         for source in (self.x_source, self.y_source):
             source.sourceChanged.connect(self._on_source_changed)
 
@@ -604,32 +606,32 @@ class BivariatePanel(RendererPanel):
         for key in BIVARIATE_METHODS:
             self.method.addItem(cls.METHODS[key], key)
         self.method.currentIndexChanged.connect(self._refresh_and_apply)
-        form.addRow("Método", self.method)
+        form.addRow(tr("Método"), self.method)
 
         self.grid_size = self.compact(QComboBox())
         for n in (2, 3, 4):
             self.grid_size.addItem(f"{n} x {n}", n)
         self.grid_size.setCurrentIndex(1)
         self.grid_size.currentIndexChanged.connect(self._refresh_and_apply)
-        form.addRow("Tamaño de cuadrícula", self.grid_size)
+        form.addRow(tr("Tamaño de cuadrícula"), self.grid_size)
 
         self.scheme = self.compact(QComboBox())
         self.scheme.setIconSize(QSize(42, 42))
         for key, (name, _) in advanced.BIVARIATE_SCHEMES.items():
             self.scheme.addItem(_scheme_icon(key), name, key)
         self.scheme.currentIndexChanged.connect(self._on_scheme_changed)
-        form.addRow("Esquema de color", self.scheme)
+        form.addRow(tr("Esquema de color"), self.scheme)
 
-        self.template_button = self.make_symbol_button("Plantilla de símbolo")
+        self.template_button = self.make_symbol_button(tr("Plantilla de símbolo"))
         self.template_button.changed.connect(self.emit_changed)
-        form.addRow("Plantilla", self.template_button)
+        form.addRow(tr("Plantilla"), self.template_button)
 
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
         self.x_breaks, self.y_breaks = QLineEdit(), QLineEdit()
         self.histograms = []
         for index, edit in enumerate((self.x_breaks, self.y_breaks)):
-            edit.setToolTip("Límite superior de cada clase, separados por punto y coma. Al editarlos el método pasa a Manual.")
+            edit.setToolTip(tr("Límite superior de cada clase, separados por punto y coma. Al editarlos el método pasa a Manual."))
             edit.textEdited.connect(self._on_breaks_typed)
             edit.editingFinished.connect(self._on_breaks_edited)
             histogram = ClassHistogram()
@@ -637,38 +639,38 @@ class BivariatePanel(RendererPanel):
             self.histograms.append(histogram)
             page = tab_page(histogram)
             row = self.form()
-            row.addRow("Valores superiores", edit)
+            row.addRow(tr("Valores superiores"), edit)
             page.layout().addLayout(row)
-            self.tabs.addTab(page, f"Histograma {index + 1}")
-            self.tabs.setTabToolTip(index, f"Campo {index + 1} Histograma")
+            self.tabs.addTab(page, tr("Histograma {v}").format(v=index + 1))
+            self.tabs.setTabToolTip(index, tr("Campo {v} Histograma").format(v=index + 1))
         self._breaks_typed = False
 
         legend = QWidget()
         legend_layout = QVBoxLayout(legend)
         legend_layout.setContentsMargins(0, 0, 0, 0)
-        fields = self.section(legend_layout, "Campos", collapsed=False)
+        fields = self.section(legend_layout, tr("Campos"), collapsed=False)
         self.x_label, self.y_label = QLineEdit(), QLineEdit()
-        for edit, label in ((self.x_label, "Campo 1 →"), (self.y_label, "Campo 2 ↑")):
-            edit.setPlaceholderText("Nombre del campo")
-            edit.setToolTip("Nombre del campo en la leyenda")
+        for edit, label in ((self.x_label, tr("Campo 1 →")), (self.y_label, tr("Campo 2 ↑"))):
+            edit.setPlaceholderText(tr("Nombre del campo"))
+            edit.setToolTip(tr("Nombre del campo en la leyenda"))
             edit.editingFinished.connect(self._refresh_and_apply)
             fields.addRow(label, edit)
         self.custom_colors = {}
         self.grid = BivariateGrid()
-        self.grid.setToolTip("Clic en una celda para cambiar su color")
+        self.grid.setToolTip(tr("Clic en una celda para cambiar su color"))
         self.grid.cellClicked.connect(self._edit_cell)
         legend_layout.addWidget(self.grid)
         self.summary = self.hint("")
         legend_layout.addWidget(self.summary)
-        self.outside = OutsideSymbol("Mostrar entidades sin datos", "<sin datos>")
+        self.outside = OutsideSymbol(tr("Mostrar entidades sin datos"), tr("<sin datos>"))
         self.outside.changed.connect(self.emit_changed)
         legend_layout.addWidget(self.outside)
         legend_layout.addStretch(1)
         more = self.add_more_menu(
-            [("Girar los colores 90°", self.rotate_colors), ("Restablecer los colores", self.reset_colors), ("Refrescar valores", self._on_source_changed)],
-            [("Mostrar entidades sin datos", self.outside.check)], place=False,
+            [(tr("Girar los colores 90°"), self.rotate_colors), (tr("Restablecer los colores"), self.reset_colors), (tr("Refrescar valores"), self._on_source_changed)],
+            [(tr("Mostrar entidades sin datos"), self.outside.check)], place=False,
         )
-        self.tabs.addTab(tab_page(legend, more), "Leyenda")
+        self.tabs.addTab(tab_page(legend, more), tr("Leyenda"))
         self.tabs.setCurrentIndex(2)
         self.add_split(form, self.tabs)
 
@@ -772,7 +774,7 @@ class BivariatePanel(RendererPanel):
 
     def _edit_cell(self, x, y):
         current = self.grid.colors.get((x, y))
-        color = QgsColorDialog.getColor(QColor(current), self, "Color de la clase")
+        color = QgsColorDialog.getColor(QColor(current), self, tr("Color de la clase"))
         if color.isValid():
             self.set_cell_color(x, y, color.name())
 
@@ -795,7 +797,7 @@ class BivariatePanel(RendererPanel):
         if method == cls.MANUAL:
             x, y = parse_breaks(self.x_breaks.text()), parse_breaks(self.y_breaks.text())
             if len(x) != n or len(y) != n:
-                raise ValueError(f"Escribe {n} cortes en cada campo (el último es el máximo).")
+                raise ValueError(tr("Escribe {n} cortes en cada campo (el último es el máximo).").format(n=n))
             return x, y
         x = cls.classify(self.x_values, method, n).breaks
         y = cls.classify(self.y_values, method, n).breaks
@@ -804,7 +806,7 @@ class BivariatePanel(RendererPanel):
     def _names(self):
         x_source, _ = self.x_source.source()
         y_source, _ = self.y_source.source()
-        return self.x_label.text().strip() or x_source or "Campo 1", self.y_label.text().strip() or y_source or "Campo 2"
+        return self.x_label.text().strip() or x_source or tr("Campo 1"), self.y_label.text().strip() or y_source or tr("Campo 2")
 
     def _refresh_preview(self):
         n = self.grid_size.currentData()
@@ -812,7 +814,7 @@ class BivariatePanel(RendererPanel):
         colors = {(x, y): advanced.bivariate_color(scheme, x, y, n) for x in range(n) for y in range(n)}
         colors.update({key: QColor(color) for key, color in self.custom_colors.items() if key in colors})
         counts = {}
-        message = f"{len(self.pairs)} entidades con ambos valores"
+        message = tr("{pairs} entidades con ambos valores").format(pairs=len(self.pairs))
         if self.x_values and self.y_values:
             try:
                 x_breaks, y_breaks = self._breaks()
@@ -828,7 +830,7 @@ class BivariatePanel(RendererPanel):
                     counts[key] = counts.get(key, 0) + 1
                 counts = {key: counts.get(key, 0) for key in colors}
             elif not message.startswith("⚠"):
-                message = "⚠ Algún campo no tiene valores distintos suficientes para esa cuadrícula."
+                message = tr("⚠ Algún campo no tiene valores distintos suficientes para esa cuadrícula.")
         else:
             x_breaks = y_breaks = []
         self._refresh_histograms(x_breaks, y_breaks)
@@ -839,11 +841,11 @@ class BivariatePanel(RendererPanel):
     def build(self):
         x_expr, y_expr = self.x_source.value_expression(), self.y_source.value_expression()
         if not x_expr or not y_expr:
-            raise ValueError("Elige los dos campos numéricos.")
+            raise ValueError(tr("Elige los dos campos numéricos."))
         n = self.grid_size.currentData()
         x_breaks, y_breaks = self._breaks()
         if len(x_breaks) != n or len(y_breaks) != n:
-            raise ValueError("Algún campo no tiene valores distintos suficientes para esa cuadrícula. Usa una cuadrícula menor.")
+            raise ValueError(tr("Algún campo no tiene valores distintos suficientes para esa cuadrícula. Usa una cuadrícula menor."))
         x_name, y_name = self._names()
         renderer = advanced.build_bivariate(
             self.template_button.symbol(), x_expr, x_breaks, y_expr, y_breaks, self.scheme.currentData(), x_name, y_name,
@@ -873,10 +875,11 @@ DOT_COLORS = ("#d7191c", "#2c7bb6", "#1a9641", "#fdae61", "#7b3294", "#636363")
 
 class DotDensityPanel(RendererPanel):
     renderer_id = "dot_density"
-    title = "Densidad de puntos"
+    title = tr("Densidad de puntos")
     supports_variations = False
+    has_layer_drawing = False
     supports_cluster = False
-    description = "Dibuja puntos al azar dentro de cada polígono: cada punto representa una cantidad."
+    description = tr("Dibuja puntos al azar dentro de cada polígono: cada punto representa una cantidad.")
     icon_name = "/mIconPointLayer.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -887,7 +890,7 @@ class DotDensityPanel(RendererPanel):
         form = self.form()
         self.dot_size = _size_spin(0.8, 20)
         self.dot_size.editingFinished.connect(self.emit_changed)
-        form.addRow("Tamaño de puntos (mm)", self.dot_size)
+        form.addRow(tr("Tamaño de puntos (mm)"), self.dot_size)
         value_row = QHBoxLayout()
         self.dot_value = QgsDoubleSpinBox()
         self.dot_value.setDecimals(4)
@@ -897,74 +900,74 @@ class DotDensityPanel(RendererPanel):
         self.dot_value.editingFinished.connect(self._on_dot_changed)
         suggest = QToolButton()
         suggest.setIcon(theme.tool_icon("/mActionRefresh.svg"))
-        suggest.setToolTip("Sugerir un valor según los datos")
+        suggest.setToolTip(tr("Sugerir un valor según los datos"))
         suggest.clicked.connect(lambda: self._suggest_value())
         value_row.addWidget(self.dot_value, 1)
         value_row.addWidget(suggest)
-        form.addRow("Valor de puntos", value_row)
+        form.addRow(tr("Valor de puntos"), value_row)
 
         self.density = self.compact(QComboBox())
         for key, name in advanced.DENSITY_MODES.items():
             self.density.addItem(name, key)
-        self.density.setToolTip("Qué cambia al acercar o alejar el mapa para que la densidad se vea igual")
+        self.density.setToolTip(tr("Qué cambia al acercar o alejar el mapa para que la densidad se vea igual"))
         self.density.currentIndexChanged.connect(self._on_density_changed)
-        form.addRow("Mantener densidad", self.density)
+        form.addRow(tr("Mantener densidad"), self.density)
         self.reference_scale = make_scale_widget(canvas)
         self.reference_scale.scaleChanged.connect(self.emit_changed)
-        self.scale_label = QLabel("Escala de referencia")
+        self.scale_label = QLabel(tr("Escala de referencia"))
         form.addRow(self.scale_label, self.reference_scale)
 
-        self.background_button = self.make_symbol_button("Símbolo de fondo")
+        self.background_button = self.make_symbol_button(tr("Símbolo de fondo"))
         self.background_button.changed.connect(self.emit_changed)
-        form.addRow("Fondo", self.background_button)
+        form.addRow(tr("Fondo"), self.background_button)
 
         bottom = QWidget()
         layout = QVBoxLayout(bottom)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(form)
-        labels = self.section(layout, "Etiquetas", collapsed=False)
-        self.dot_name = QLineEdit("punto")
+        labels = self.section(layout, tr("Etiquetas"), collapsed=False)
+        self.dot_name = QLineEdit(tr("punto"))
         self.unit = QLineEdit()
-        self.unit.setPlaceholderText("por ejemplo: personas")
-        for edit, label in ((self.dot_name, "Símbolo"), (self.unit, "Unidad")):
-            edit.setToolTip("Texto de la leyenda: 1 punto = 100 personas")
+        self.unit.setPlaceholderText(tr("por ejemplo: personas"))
+        for edit, label in ((self.dot_name, tr("Símbolo")), (self.unit, tr("Unidad"))):
+            edit.setToolTip(tr("Texto de la leyenda: 1 punto = 100 personas"))
             edit.editingFinished.connect(self._on_dot_changed)
             labels.addRow(label, edit)
         self.preview = QLabel()
-        labels.addRow("Vista previa", self.preview)
+        labels.addRow(tr("Vista previa"), self.preview)
 
-        placement = self.section(layout, "Colocación de puntos", collapsed=False)
+        placement = self.section(layout, tr("Colocación de puntos"), collapsed=False)
         self.seed = QSpinBox()
         self.seed.setRange(1, 999999)
         self.seed.setValue(1000)
-        self.seed.setToolTip("Otro número reparte los puntos de otra manera; con el mismo, siempre igual")
+        self.seed.setToolTip(tr("Otro número reparte los puntos de otra manera; con el mismo, siempre igual"))
         self.seed.valueChanged.connect(self.emit_changed)
         again = QToolButton()
         again.setIcon(theme.tool_icon("/mActionRefresh.svg"))
-        again.setToolTip("Regenerar colocación de puntos")
+        again.setToolTip(tr("Regenerar colocación de puntos"))
         again.clicked.connect(lambda *_: self.seed.setValue(random.randint(1, 9999)))
         seed_row = QHBoxLayout()
         seed_row.addWidget(self.seed, 1)
         seed_row.addWidget(again)
-        placement.addRow("Valor de inicialización", seed_row)
+        placement.addRow(tr("Valor de inicialización"), seed_row)
 
         self.advanced_page = QWidget(self)  # el panel principal la pone en «Opciones avanzadas de simbología», como ArcGIS Pro
         self.advanced_page.hide()
         advanced_layout = QVBoxLayout(self.advanced_page)
         advanced_layout.setContentsMargins(0, 0, 0, 0)
-        masking = self.section(advanced_layout, "Enmascaramiento", collapsed=False)
+        masking = self.section(advanced_layout, tr("Enmascaramiento"), collapsed=False)
         self.mask = self.compact(QgsMapLayerComboBox())
         self.mask.setFilters(polygon_layer_filter())
         self.mask.setAllowEmptyLayer(True)
         self.mask.setLayer(None)
-        self.mask.setToolTip("Los polígonos de esta capa limitan dónde caen los puntos (p. ej. lagos o zona urbana)")
+        self.mask.setToolTip(tr("Los polígonos de esta capa limitan dónde caen los puntos (p. ej. lagos o zona urbana)"))
         self.mask.layerChanged.connect(self._on_mask_changed)
-        masking.addRow("Capa de control", self.mask)
+        masking.addRow(tr("Capa de control"), self.mask)
         self.mask_mode = self.compact(QComboBox())
         for key, name in advanced.MASK_MODES.items():
             self.mask_mode.addItem(name, key)
         self.mask_mode.currentIndexChanged.connect(self.emit_changed)
-        self.mask_label = QLabel("Puntos")
+        self.mask_label = QLabel(tr("Puntos"))
         masking.addRow(self.mask_label, self.mask_mode)
 
         self.summary = self.hint("")
@@ -977,7 +980,7 @@ class DotDensityPanel(RendererPanel):
 
     def _update_preview(self):
         value = cls.format_number(self.dot_value.value(), 4, trim_zeros=True)
-        self.preview.setText(f"1 {self.dot_name.text().strip() or 'punto'} = {value} {self.unit.text().strip()}".rstrip())
+        self.preview.setText(f"1 {self.dot_name.text().strip() or tr('punto')} = {value} {self.unit.text().strip()}".rstrip())
 
     def _on_dot_changed(self):
         self._update_preview()
@@ -997,7 +1000,7 @@ class DotDensityPanel(RendererPanel):
         self.emit_changed()
 
     def _update_summary(self):
-        self.summary.setText("" if self.fields else "Agrega al menos un campo.")
+        self.summary.setText("" if self.fields else tr("Agrega al menos un campo."))
         self._update_preview()
 
     def _on_density_changed(self, *_):
@@ -1043,7 +1046,7 @@ class DotDensityPanel(RendererPanel):
             self.field_list.set_items(config.get("fields", []))
             self.dot_value.setValue(float(config.get("dot_value", 1)))
             self.dot_size.setValue(float(config.get("dot_size", 0.8)))
-            self.dot_name.setText(config.get("dot_name") or "punto")
+            self.dot_name.setText(config.get("dot_name") or tr("punto"))
             self.unit.setText(config.get("unit") or "")
             self.seed.setValue(int(config.get("seed") or 1000))
             self.density.setCurrentIndex(max(0, self.density.findData(config.get("density"))))
@@ -1057,7 +1060,7 @@ class DotDensityPanel(RendererPanel):
             self._on_mask_changed()
             self._update_summary()
             if mask_id and mask is None:
-                self.summary.setText("⚠ La capa de máscara ya no está en el proyecto.")
+                self.summary.setText(tr("⚠ La capa de máscara ya no está en el proyecto."))
         return True
 
     def _suggest_value(self, emit=True):

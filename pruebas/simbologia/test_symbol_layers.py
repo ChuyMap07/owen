@@ -70,9 +70,57 @@ def test_every_layer_type_opens_and_every_control_writes(kind):
     assert page.minimumSizeHint().width() <= 340
 
 
+def test_nested_marker_and_gradient_fields():
+    """El marcador de una trama se edita en el mismo panel, y los dos colores del gradiente van juntos."""
+    from qgis.PyQt.QtGui import QColor
+
+    symbol = make_symbol("Fill")
+    page, _received = make_page(symbol)
+    page.layers_page.change_type(0, "PointPatternFill")
+    controls = page.layers_page.controls
+    controls["Apariencia/Tamaño"].setValue(5)
+    controls["Apariencia/Color del contorno"].setColor(QColor("#102030"))
+    controls["Ubicación de marcador/Paso X"].setValue(9)
+    controls["Ubicación de marcador/Cambiar las filas impares"].setChecked(True)
+    layer = symbol.symbolLayer(0)
+    inner = layer.subSymbol()
+    assert inner.size() == 5 and inner.symbolLayer(0).strokeColor().name() == "#102030"
+    assert (layer.distanceX(), layer.displacementX()) == (9, 4.5)
+    page.layers_page.change_type(0, "GradientFill")
+    controls = page.layers_page.controls
+    controls["Apariencia/Colores"].buttons[1].setColor(QColor("#00ff00"))
+    assert symbol.symbolLayer(0).color2().name() == "#00ff00"
+    choose = controls["Patrón/Dirección"]
+    choose.activated.emit(1)
+    page.layers_page.select(0)
+    assert page.layers_page.controls["Patrón/Dirección"].currentText() == "Circular"
+
+
+def test_ellipse_marker_uses_its_own_shapes():
+    from qgis.core import QgsEllipseSymbolLayer
+
+    page, _received = make_page(make_symbol("Marker"))
+    page.layers_page.change_type(0, "EllipseMarker")
+    combo = page.layers_page.controls["Apariencia/Forma"]
+    combo.activated.emit(combo.findText("Estrella"))
+    assert QgsEllipseSymbolLayer.encodeShape(page.symbol.symbolLayer(0).shape()) == "star"
+
+
+def test_marker_outline_in_symbol_tab():
+    from qgis.PyQt.QtGui import QColor
+    from owen.simbologia.core import class_table
+
+    symbol = make_symbol("Marker")
+    fill = symbol.color().name()
+    page, received = make_page(symbol)
+    page.tabs.setCurrentIndex(page.SYMBOL)
+    page._edit(lambda: page._paint(QColor("#ff0000"), class_table.OUTLINE))
+    assert symbol.symbolLayer(0).strokeColor().name() == "#ff0000" and symbol.color().name() == fill and received
+
+
 def test_dash_template_and_bad_text():
     page, _received = make_page(make_symbol("Line"))
-    box = page.layers_page.controls["Efecto de guiones/Plantilla de guiones"]
+    box = page.layers_page.controls["Efecto Guión/Plantilla de guiones"]
     box.setText("5, 2")
     box.editingFinished.emit()  # la coma es decimal: «5.» y «2»
     layer = page.symbol.symbolLayer(0)
@@ -104,7 +152,7 @@ def test_structure_adds_moves_and_removes_layers_and_effects():
     page.structure_page.add_native([1], "offset")
     page.structure_page.add_effect([1], next(entry for entry in EFFECTS if entry[1] == "CIMGeometricEffectWave"))
     names = [name for name, _clear in page.structure_page.blocks[1].effect_rows]
-    assert names == ["Desplazamiento", "Guiones", "Onda"]
+    assert names == ["Desplazamiento", "Guión", "Onda"]
     assert symbol.symbolLayer(1).layerType() == "GeometryGenerator"
 
     page.tabs.setCurrentIndex(page.LAYERS)

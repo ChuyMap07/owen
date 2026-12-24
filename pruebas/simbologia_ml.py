@@ -120,5 +120,10 @@ check("cada efecto tiene su nombre", {k for k, _ in symbology_rules.RECIPES} == 
 for key, said in symbology_rules._SAY.items():
     layer = "Municipios" if key == "tanaka" else "Pozos"
     check("ida y vuelta " + key, [s[1]["recipe"] for s in steps("aplica el efecto %s a la capa «%s»" % (said, layer)) if s[0] == A], [key])
+# el panel está traducido: sus pestañas se buscan por el título en el idioma en uso
+from owen.core import symbology  # noqa: E402
+for code in ("en", "pt", "fr"):
+    with open(os.path.join(os.path.dirname(symbology.__file__), "..", "simbologia", "i18n", code + ".json"), encoding="utf-8") as fh:
+        check("pestañas en " + code, sorted(set(symbology.TABS.values()) - set(json.load(fh))), [])
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

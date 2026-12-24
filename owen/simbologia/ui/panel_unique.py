@@ -41,11 +41,12 @@ from .inline import ask, open_dialog
 from .widgets import (
     all_field_filter, color_options_button, edit_symbol_inline, open_symbol_on_click, symbol_type,
 )
+from ..i18n import tr
 
 COL_SYMBOL, COL_VALUE, COL_LABEL, COL_COUNT, COL_DESCRIPTION = range(5)
 MAX_FIELDS = 3
 MAX_AUTO_CLASSES = 500
-ALL_SYMBOLS = "Todos los símbolos"
+ALL_SYMBOLS = tr("Todos los símbolos")
 INDEX_ROLE = Qt.ItemDataRole.UserRole  # posición de la clase; en los encabezados, su nombre
 
 
@@ -55,8 +56,8 @@ def value_text(key):
 
 class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
     renderer_id = "unique_values"
-    title = "Valores únicos"
-    description = "Un símbolo distinto por cada valor (o combinación de hasta 3 campos)."
+    title = tr("Valores únicos")
+    description = tr("Un símbolo distinto por cada valor (o combinación de hasta 3 campos).")
     icon_name = "/rendererCategorizedSymbol.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -69,11 +70,11 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
         self.field_widget = QgsFieldExpressionWidget()
         self.field_widget.setFilters(all_field_filter())
         self.field_widget.fieldChanged.connect(self._on_fields_changed)
-        self.add_field_button = QPushButton("Agregar campo")
-        self.add_field_button.setToolTip("Combinar los valores de otro campo (hasta 3)")
+        self.add_field_button = QPushButton(tr("Agregar campo"))
+        self.add_field_button.setToolTip(tr("Combinar los valores de otro campo (hasta 3)"))
         self.add_field_button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.add_field_button.clicked.connect(self._show_next_field)
-        form.addRow("Campo 1", self.field_widget)
+        form.addRow(tr("Campo 1"), self.field_widget)
 
         self.extra_fields = []
         self.extra_labels = []
@@ -82,7 +83,7 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
             combo = QgsFieldComboBox()
             combo.setAllowEmptyFieldName(True)
             combo.fieldChanged.connect(self._on_fields_changed)
-            label = QLabel(f"Campo {number}")
+            label = QLabel(tr("Campo {number}").format(number=number))
             form.addRow(label, combo)
             combo.setVisible(False)
             label.setVisible(False)
@@ -100,17 +101,17 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
         self.color_target.hide()
         for key, name in class_table.COLOR_TARGETS.items():
             self.color_target.addItem(name, key)
-        self.color_target.setToolTip("Parte del polígono que recibe el esquema de color")
+        self.color_target.setToolTip(tr("Parte del polígono que recibe el esquema de color"))
         self.color_target.currentIndexChanged.connect(self._on_target_changed)
         self.target_button = color_options_button(self.color_target)
         self._target = class_table.FILL
         scheme = QHBoxLayout()
         scheme.addWidget(self.ramp_button, 1)
         scheme.addWidget(self.target_button)
-        form.addRow("Esquema de color", scheme)
+        form.addRow(tr("Esquema de color"), scheme)
 
         # ArcGIS Pro no la muestra: se llega a ella con Más → Dar formato a todos los símbolos.
-        self.template_button = self.make_symbol_button("Formato de símbolo de todas las clases")
+        self.template_button = self.make_symbol_button(tr("Formato de símbolo de todas las clases"))
         self.template_button.setParent(self)
         self.template_button.hide()
         if canvas is not None:
@@ -119,12 +120,12 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
 
         # Barra de acciones sobre las clases
         tools = QHBoxLayout()
-        self.add_all_button = self._tool("/symbologyAdd.svg", "Agregar todos los valores", self._add_all_values)
-        self.remove_button = self._tool("/symbologyRemove.svg", "Quitar valores seleccionados", self._remove_selected)
-        self.group_button = self._tool("/mActionMergeFeatures.svg", "Agrupar valores seleccionados", self._group_selected)
-        self.ungroup_button = self._tool("/mActionSplitFeatures.svg", "Desagrupar", self._ungroup_selected)
-        self.up_button = self._tool("/mActionArrowUp.svg", "Subir", lambda: self._move_selected(-1))
-        self.down_button = self._tool("/mActionArrowDown.svg", "Bajar", lambda: self._move_selected(1))
+        self.add_all_button = self._tool("/symbologyAdd.svg", tr("Agregar todos los valores"), self._add_all_values)
+        self.remove_button = self._tool("/symbologyRemove.svg", tr("Quitar valores seleccionados"), self._remove_selected)
+        self.group_button = self._tool("/mActionMergeFeatures.svg", tr("Agrupar valores seleccionados"), self._group_selected)
+        self.ungroup_button = self._tool("/mActionSplitFeatures.svg", tr("Desagrupar"), self._ungroup_selected)
+        self.up_button = self._tool("/mActionArrowUp.svg", tr("Subir"), lambda: self._move_selected(-1))
+        self.down_button = self._tool("/mActionArrowDown.svg", tr("Bajar"), lambda: self._move_selected(1))
         tools.setSpacing(2)
         tools.addStretch(1)
         for button in (self.add_all_button, self.remove_button, self.group_button, self.ungroup_button, self.up_button, self.down_button):
@@ -142,7 +143,7 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
         classes_layout.addLayout(tools)
 
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Símbolo", "Valor", "Etiqueta", "Recuento", "Descripción"])
+        self.tree.setHeaderLabels([tr("Símbolo"), tr("Valor"), tr("Etiqueta"), tr("Recuento"), tr("Descripción")])
         self.tree.setRootIsDecorated(False)
         style_class_table(self.tree, COL_SYMBOL)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -169,16 +170,16 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
         self.heading_label.setContentsMargins(4, 2, 4, 2)
         classes_layout.addWidget(self.heading_label)
         classes_layout.addWidget(self.tree, 1)
-        self.tabs.addTab(classes_page, "Clases")
-        self.tabs.addTab(self.make_scales_page(), "Escalas")
+        self.tabs.addTab(classes_page, tr("Clases"))
+        self.tabs.addTab(self.make_scales_page(), tr("Escalas"))
         self.add_split(form, self.tabs)
 
-        self.other_check = QCheckBox("Incluir todos los demás valores")
+        self.other_check = QCheckBox(tr("Incluir todos los demás valores"))
         self.other_check.toggled.connect(self._on_other_toggled)
         self.other_check.setParent(self)  # se enciende en el menú Más, como en ArcGIS Pro
         self.other_check.hide()
         other_row = QHBoxLayout()
-        self.other_symbol = self.make_symbol_button("Símbolo para todos los demás valores")
+        self.other_symbol = self.make_symbol_button(tr("Símbolo para todos los demás valores"))
         self.other_symbol.setMaximumWidth(90)
         self.other_symbol.changed.connect(self.emit_changed)
         self.other_label = QLineEdit(renderers.OTHER_VALUES_LABEL)
@@ -346,41 +347,41 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
             action.triggered.connect(lambda *_: slot())
             action.setEnabled(bool(enabled))
 
-        add(menu, "Formatear símbolo", lambda: self._format(selected), selected)
+        add(menu, tr("Formatear símbolo"), lambda: self._format(selected), selected)
         self.fill_details_menu(menu)
-        headings = menu.addMenu("Mover al encabezado")
+        headings = menu.addMenu(tr("Mover al encabezado"))
         headings.setEnabled(bool(selected))
-        add(headings, "Nuevo encabezado", self._ask_heading)
+        add(headings, tr("Nuevo encabezado"), self._ask_heading)
         for name in class_table.headings_of(self.entries):
             add(headings, name.replace("&", "&&"), lambda name=name: self._set_heading(name))
-        add(headings, "Sin encabezado", lambda: self._set_heading(""))
+        add(headings, tr("Sin encabezado"), lambda: self._set_heading(""))
         if context:
-            add(menu, "Agrupar valores", self._group_selected, self.group_button.isEnabled())
-            add(menu, "Desagrupar valores", self._ungroup_selected, self.ungroup_button.isEnabled())
-            add(menu, "Quitar", self._remove_selected, selected)
-        add(menu, "Borrar selección", self.tree.clearSelection, self.tree.selectedItems())
+            add(menu, tr("Agrupar valores"), self._group_selected, self.group_button.isEnabled())
+            add(menu, tr("Desagrupar valores"), self._ungroup_selected, self.ungroup_button.isEnabled())
+            add(menu, tr("Quitar"), self._remove_selected, selected)
+        add(menu, tr("Borrar selección"), self.tree.clearSelection, self.tree.selectedItems())
         menu.addSeparator()
-        sort = menu.addMenu("Ordenar por")
-        for key, name in (("value", "Valor"), ("label", "Etiqueta"), ("count", "Recuento")):
+        sort = menu.addMenu(tr("Ordenar por"))
+        for key, name in (("value", tr("Valor")), ("label", tr("Etiqueta")), ("count", tr("Recuento"))):
             add(sort, f"{name}, ascendente", lambda key=key: self._sort(key))
             add(sort, f"{name}, descendente", lambda key=key: self._sort(key, True))
-        add(menu, "Invertir orden de símbolos", self._reverse_symbols, len(self.entries) > 1)
+        add(menu, tr("Invertir orden de símbolos"), self._reverse_symbols, len(self.entries) > 1)
         if context:
             return
         menu.addSeparator()
-        others = menu.addAction("Incluir todos los demás valores")
+        others = menu.addAction(tr("Incluir todos los demás valores"))
         others.setCheckable(True)
         others.setChecked(self.other_check.isChecked())
         others.toggled.connect(self.other_check.setChecked)
-        add(menu, "Agregar valores no registrados", lambda: self._run(self._add_unlisted))
-        count = menu.addAction("Mostrar recuento")
+        add(menu, tr("Agregar valores no registrados"), lambda: self._run(self._add_unlisted))
+        count = menu.addAction(tr("Mostrar recuento"))
         count.setCheckable(True)
         count.setChecked(not self.tree.isColumnHidden(COL_COUNT))
         count.toggled.connect(lambda shown: self.tree.setColumnHidden(COL_COUNT, not shown))
-        add(menu, "Actualizar recuento", lambda: self._run(self._refresh_counts))
-        add(menu, "Dar formato a todos los símbolos", lambda: self._format(range(len(self.entries))), self.entries)
-        add(menu, "Regenerar todos los símbolos", self._regenerate, self.entries)
-        add(menu, "Hacer coincidir la simbología con un estilo…", self._ask_match_style, self.entries)
+        add(menu, tr("Actualizar recuento"), lambda: self._run(self._refresh_counts))
+        add(menu, tr("Dar formato a todos los símbolos"), lambda: self._format(range(len(self.entries))), self.entries)
+        add(menu, tr("Regenerar todos los símbolos"), self._regenerate, self.entries)
+        add(menu, tr("Hacer coincidir la simbología con un estilo…"), self._ask_match_style, self.entries)
 
     def _show_context_menu(self, position):
         menu = QMenu(self.tree)
@@ -410,7 +411,7 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
             else:
                 self._restyle(entries, symbol)
 
-        edit_symbol_inline(entries[0]["symbol"], self.layer, self, update, label=entries[0]["label"] if len(entries) == 1 else "varios símbolos")
+        edit_symbol_inline(entries[0]["symbol"], self.layer, self, update, label=entries[0]["label"] if len(entries) == 1 else tr("varios símbolos"))
 
     def _regenerate(self):
         template = self._template()
@@ -422,8 +423,8 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
 
     def _ask_match_style(self):
         tags = sorted(QgsStyle.defaultStyle().tags(), key=lambda tag: (not tag.startswith("ArcGIS: "), tag.casefold()))
-        ask(self, "Hacer coincidir con un estilo",
-            "Cada clase toma el símbolo que se llama como su valor. Buscar en (los .stylx se importan en la Galería):",
+        ask(self, tr("Hacer coincidir con un estilo"),
+            tr("Cada clase toma el símbolo que se llama como su valor. Buscar en (los .stylx se importan en la Galería):"),
             lambda tag: self.match_to_style("" if tag == ALL_SYMBOLS else tag),
             tags[0] if tags and tags[0].startswith("ArcGIS: ") else ALL_SYMBOLS, choices=[ALL_SYMBOLS] + tags)
 
@@ -436,10 +437,10 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
         if matched:
             self._refresh_tree(select=self._selected_indexes())
             self.emit_changed()
-        text = f"{matched} de {len(self.entries)} clases tomaron su símbolo del estilo"
+        text = tr("{matched} de {entries} clases tomaron su símbolo del estilo").format(matched=matched, entries=len(self.entries))
         if missing:
             names = ", ".join(entry["label"] for entry in missing[:5]) + ("…" if len(missing) > 5 else "")
-            text += f". Sin símbolo con su nombre (quedaron como estaban): {names}"
+            text += tr(". Sin símbolo con su nombre (quedaron como estaban): {names}").format(names=names)
         self.summary.setText(text + ".")
         return missing
 
@@ -470,7 +471,7 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
     def _ask_values(self, missing, on_accept):
         """Página "Agregar valores no registrados"; ``on_accept`` recibe ``[(valor, recuento)]``."""
         dialog = QDialog()
-        dialog.setWindowTitle("Agregar valores no registrados")
+        dialog.setWindowTitle(tr("Agregar valores no registrados"))
         layout = QVBoxLayout(dialog)
         listing = QListWidget()
         for key, count in missing:
@@ -478,9 +479,9 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Unchecked)
             listing.addItem(item)
-        layout.addWidget(QLabel("Valores de la capa sin clase:" if missing else "Todos los valores de la capa ya tienen clase."))
+        layout.addWidget(QLabel(tr("Valores de la capa sin clase:") if missing else tr("Todos los valores de la capa ya tienen clase.")))
         layout.addWidget(listing)
-        layout.addWidget(QLabel("Agregar un valor que aún no está en los datos:"))
+        layout.addWidget(QLabel(tr("Agregar un valor que aún no está en los datos:")))
         typed = QLineEdit()
         layout.addWidget(typed)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -504,9 +505,9 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
             field = self.layer.fields().field(fields[0])
             value = cast_value(text, field)
             if field.isNumeric() and not isinstance(value, (int, float)):
-                raise ValueError(f"«{text}» no es un número y el campo {fields[0]} es numérico.")
+                raise ValueError(tr("«{text}» no es un número y el campo {v} es numérico.").format(text=text, v=fields[0]))
         if any(_hashable(value) == _hashable(v) for entry in self.entries for v in entry["values"]):
-            raise ValueError(f"El valor «{text}» ya tiene clase.")
+            raise ValueError(tr("El valor «{text}» ya tiene clase.").format(text=text))
         if any(_hashable(value) == _hashable(key) for key, _ in chosen):
             return []
         return [(value, next((count for key, count in missing if _hashable(key) == _hashable(value)), 0))]
@@ -514,9 +515,9 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
     # -- encabezados -------------------------------------------------------------------
     def _ask_heading(self):
         """Como en ArcGIS Pro: se crea «Encabezado» y su nombre se edita en la misma tabla."""
-        taken, name, number = class_table.headings_of(self.entries), "Encabezado", 2
+        taken, name, number = class_table.headings_of(self.entries), tr("Encabezado"), 2
         while name in taken:
-            name, number = f"Encabezado {number}", number + 1
+            name, number = tr("Encabezado {number}").format(number=number), number + 1
         self._set_heading(name)
         for index in range(self.tree.topLevelItemCount()):
             item = self.tree.topLevelItem(index)
@@ -697,7 +698,7 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
                     title = QTreeWidgetItem([entry["heading"]])
                     title.setFlags(editable)
                     title.setData(COL_SYMBOL, INDEX_ROLE, entry["heading"])
-                    title.setToolTip(COL_SYMBOL, "Encabezado: doble clic para cambiarle el nombre (vacío = quitarlo)")
+                    title.setToolTip(COL_SYMBOL, tr("Encabezado: doble clic para cambiarle el nombre (vacío = quitarlo)"))
                     font = QFont(title.font(COL_SYMBOL))
                     font.setBold(True)
                     title.setFont(COL_SYMBOL, font)
@@ -727,13 +728,13 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
         fields, expression = self._fields_and_expression()
         name = html.escape(" + ".join(fields) if fields else str(expression or ""))
         count = len(self.entries)
-        self.heading_label.setText(f"<b>{name}</b>   {count} {'clase' if count == 1 else 'clases'} de símbolos")
+        self.heading_label.setText(tr("<b>{name}</b>   {count} {v} de símbolos").format(name=name, count=count, v=tr('clase') if count == 1 else tr('clases')))
         total = sum(entry["count"] for entry in self.entries)
-        text = f"{len(self.entries)} clases · {total} entidades"
+        text = tr("{entries} clases · {total} entidades").format(entries=len(self.entries), total=total)
         if self.omitted_values:
             text += (
-                f". Hay {self.omitted_values} valores más: se agrupan en «todos los demás valores» "
-                "(usa «Agregar todos los valores» para verlos uno por uno)."
+                tr(". Hay {omitted_values} valores más: se agrupan en «todos los demás valores» (usa «Agregar todos los "
+                   "valores» para verlos uno por uno).").format(omitted_values=self.omitted_values)
             )
         self.summary.setText(text)
         self.tree.setColumnHidden(COL_DESCRIPTION, not any(entry["description"] for entry in self.entries))
@@ -854,7 +855,7 @@ class UniqueValuesPanel(ClassDetailsMixin, RendererPanel):
     def build(self):
         fields, expression = self._fields_and_expression()
         if not fields and not expression:
-            raise ValueError("Elige un campo para los valores únicos.")
+            raise ValueError(tr("Elige un campo para los valores únicos."))
         uses_nulls = self.has_nulls or any(v is None for e in self.entries for v in e["values"])
         class_expression = unique_values_expression(fields, uses_nulls, expression)
         classes = []

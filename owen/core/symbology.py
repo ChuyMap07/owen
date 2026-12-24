@@ -50,6 +50,10 @@ def start(iface):
         stop_provider()                     # QGIS pudo pedir antes sólo las herramientas de Procesos
         item = SimbologiaAvanzadaPlugin(iface)
         item.initGui()
+        from ..simbologia import simbologia_3d
+        if simbologia_3d.available():
+            from ..simbologia.simbologia_3d import scene
+            scene.OPENER = _open_scene
     except Exception as exc:  # noqa: BLE001
         _STATE["error"] = "%s: %s" % (type(exc).__name__, exc)
         _log("No se pudo encender Simbología avanzada: %s" % _STATE["error"])
@@ -116,14 +120,53 @@ def show(layer=None, tab=None):
             return False
         item.dock.open_tool(key)
     elif tab:
-        tabs = item.dock.tabs
-        i = next((i for i in range(tabs.count()) if tabs.tabToolTip(i) == TABS[tab]), None)
+        from ..simbologia.i18n import tr
+        tabs, title = item.dock.tabs, tr(TABS[tab])
+        i = next((i for i in range(tabs.count()) if tabs.tabToolTip(i) == title), None)
         if i is None or not tabs.isTabVisible(i):
             return False
         item.dock.open_tool_key = None
         item.dock.close_editors()
         tabs.setCurrentIndex(i)
     return True
+
+
+def apply_3d(layer, options):
+    """Pone en la capa las opciones 3D de este panel (las que cambian; el resto son las de fábrica)."""
+    from ..simbologia.simbologia_3d import engine
+    from .symbol3d import Symbol3DError
+    try:
+        engine.apply_to_layer(layer, {**engine.DEFAULTS, **options})
+    except ValueError as exc:
+        raise Symbol3DError(str(exc)) from exc
+
+
+def panel_3d(parent=None):
+    """La pestaña 3D de este panel, suelta, para ponerla dentro de una escena; None si está apagado o QGIS no trae 3D."""
+    if not enabled():
+        return None
+    from ..simbologia import simbologia_3d
+    if not simbologia_3d.available():
+        return None
+    from ..simbologia.simbologia_3d.panel import Symbology3DPanel
+    out = Symbology3DPanel(None, parent)
+    out.view_box.hide()                      # el terreno y la luz son de la escena
+    return out
+
+
+def _open_scene(terrain, scale, azimuth, altitude, outline):
+    """«Abrir vista 3D» del panel: la escena de Owen en su pestaña. False si aquí no se puede y debe abrir la de QGIS."""
+    from ..tools import scene_view
+    book = scene_view.book()
+    if book is None or not scene_view.ready(book.iface):
+        return False
+    sid = book.open_from_panel(terrain, scale, outline)
+    canvas = book.scenes[sid].canvas if sid else None
+    if canvas is not None:
+        from ..simbologia.simbologia_3d.scene import configure
+        settings = canvas.mapSettings()
+        configure(settings, {"azimuth": azimuth, "altitude": altitude, "outline": settings.eyeDomeLightingEnabled()})
+    return bool(sid)
 
 
 def gallery():

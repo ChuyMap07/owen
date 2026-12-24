@@ -23,11 +23,12 @@ from qgis.gui import QgsExpressionBuilderDialog, QgsFieldExpressionWidget, QgsFo
 from ..compat import dialog_accepted, exec_dialog
 from .inline import ask
 from ..core import labels
+from ..i18n import tr
 
 
 # Opciones que vienen de un .lyrx y no tienen control propio: se conservan al reaplicar.
 KEPT_OPTIONS = ("stack", "truncate", "cim_placement", "callout")
-DEFAULT_CLASS_NAME = "Clase 1"
+DEFAULT_CLASS_NAME = tr("Clase 1")
 
 
 class LabelsPanel(QWidget):
@@ -49,31 +50,31 @@ class LabelsPanel(QWidget):
         self._current = 0
         self._kept = {}
         layout = QVBoxLayout(self)
-        self.enabled = QCheckBox("Etiquetar esta capa")
+        self.enabled = QCheckBox(tr("Etiquetar esta capa"))
         layout.addWidget(self.enabled)
         layout.addWidget(self._classes_group())
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.expression = QgsFieldExpressionWidget()
-        form.addRow("Expresión", self.expression)
+        form.addRow(tr("Expresión"), self.expression)
         self.font_button = QgsFontButton()
-        self.font_button.setDialogTitle("Formato del texto")
+        self.font_button.setDialogTitle(tr("Formato del texto"))
         if canvas is not None:
             self.font_button.setMapCanvas(canvas)
         self.font_button.setTextFormat(labels.default_format())
-        form.addRow(QLabel("Texto"))
+        form.addRow(QLabel(tr("Texto")))
         form.addRow(self.font_button)
         self.min_scale = QDoubleSpinBox()
         self.max_scale = QDoubleSpinBox()
-        for spin, tip in ((self.min_scale, "1 : (más lejos). 0 = sin límite"), (self.max_scale, "1 : (más cerca). 0 = sin límite")):
+        for spin, tip in ((self.min_scale, tr("1 : (más lejos). 0 = sin límite")), (self.max_scale, tr("1 : (más cerca). 0 = sin límite"))):
             spin.setRange(0, 1e9)
             spin.setDecimals(0)
             spin.setSingleStep(1000)
             spin.setToolTip(tip)
-        form.addRow("Escala mínima 1:", self.min_scale)
-        form.addRow("Escala máxima 1:", self.max_scale)
-        self.overlap = QCheckBox("Permitir etiquetas superpuestas")
-        self.curved = QCheckBox("Etiquetas curvas (líneas)")
+        form.addRow(tr("Escala mínima 1:"), self.min_scale)
+        form.addRow(tr("Escala máxima 1:"), self.max_scale)
+        self.overlap = QCheckBox(tr("Permitir etiquetas superpuestas"))
+        self.curved = QCheckBox(tr("Etiquetas curvas (líneas)"))
         form.addRow(self.overlap)
         form.addRow(self.curved)
         layout.addLayout(form)
@@ -89,7 +90,7 @@ class LabelsPanel(QWidget):
             signal.connect(self._emit)
 
     def _classes_group(self):
-        group = QGroupBox("Clase de etiqueta")
+        group = QGroupBox(tr("Clase de etiqueta"))
         box = QVBoxLayout(group)
         line = QHBoxLayout()
         self.class_combo = QComboBox()
@@ -105,24 +106,24 @@ class LabelsPanel(QWidget):
             line.addWidget(tool)
             return tool
 
-        button("/symbologyAdd.svg", "Crear clase (copia el formato de la actual)", self.add_class)
-        button("/mActionToggleEditing.svg", "Cambiar el nombre de la clase", self._ask_name)
-        self.remove_button = button("/symbologyRemove.svg", "Quitar clase", self.remove_class)
+        button("/symbologyAdd.svg", tr("Crear clase (copia el formato de la actual)"), self.add_class)
+        button("/mActionToggleEditing.svg", tr("Cambiar el nombre de la clase"), self._ask_name)
+        self.remove_button = button("/symbologyRemove.svg", tr("Quitar clase"), self.remove_class)
         box.addLayout(line)
-        self.class_enabled = QCheckBox("Etiquetar esta clase")
+        self.class_enabled = QCheckBox(tr("Etiquetar esta clase"))
         self.class_enabled.setChecked(True)
         self.class_enabled.toggled.connect(self._emit)
         box.addWidget(self.class_enabled)
         query = QHBoxLayout()
         self.filter = QLineEdit()
-        self.filter.setPlaceholderText("Consulta: vacía = todas las entidades")
-        self.filter.setToolTip("Solo se etiquetan con esta clase las entidades que cumplen la consulta. "
-                               "ELSE = las que no cumplen la de ninguna otra clase.")
+        self.filter.setPlaceholderText(tr("Consulta: vacía = todas las entidades"))
+        self.filter.setToolTip(tr("Solo se etiquetan con esta clase las entidades que cumplen la consulta. "
+                               "ELSE = las que no cumplen la de ninguna otra clase."))
         self.filter.editingFinished.connect(self._on_filter_edited)
         query.addWidget(self.filter, 1)
         edit = QToolButton()
         edit.setIcon(QgsApplication.getThemeIcon("/mIconExpression.svg"))
-        edit.setToolTip("Editar la consulta")
+        edit.setToolTip(tr("Editar la consulta"))
         edit.clicked.connect(lambda *_: self._edit_filter())
         query.addWidget(edit)
         box.addLayout(query)
@@ -138,7 +139,7 @@ class LabelsPanel(QWidget):
         if self.layer is None:
             return
         dialog = QgsExpressionBuilderDialog(self.layer, self.filter.text(), self, "generic")
-        dialog.setWindowTitle("Consulta de la clase")
+        dialog.setWindowTitle(tr("Consulta de la clase"))
         if dialog_accepted(exec_dialog(dialog)):
             self.set_filter(dialog.expressionText())
 
@@ -167,7 +168,7 @@ class LabelsPanel(QWidget):
         previous, self._loading = self._loading, True
         try:
             self.class_combo.clear()
-            self.class_combo.addItems([item.get("name") or f"Clase {i + 1}" for i, item in enumerate(self._classes)])
+            self.class_combo.addItems([item.get("name") or tr("Clase {v}").format(v=i + 1) for i, item in enumerate(self._classes)])
             self.class_combo.setCurrentIndex(self._current)
             self.remove_button.setEnabled(len(self._classes) > 1)
         finally:
@@ -184,9 +185,9 @@ class LabelsPanel(QWidget):
             return False
         used = {item.get("name") for item in self._classes}
         number = len(self._classes) + 1
-        while f"Clase {number}" in used:
+        while tr("Clase {number}").format(number=number) in used:
             number += 1
-        self._classes.append(dict(self._classes[self._current], name=name or f"Clase {number}", filter="", enabled=True))
+        self._classes.append(dict(self._classes[self._current], name=name or tr("Clase {number}").format(number=number), filter="", enabled=True))
         self._show_class(len(self._classes) - 1)
         self._emit()
         return True
@@ -199,7 +200,7 @@ class LabelsPanel(QWidget):
         self._emit()
 
     def _ask_name(self):
-        ask(self, "Clase de etiqueta", "Nombre", lambda name: name.strip() and self.rename_class(name.strip()),
+        ask(self, tr("Clase de etiqueta"), tr("Nombre"), lambda name: name.strip() and self.rename_class(name.strip()),
             self.class_combo.currentText())
 
     def rename_class(self, name):
@@ -213,58 +214,58 @@ class LabelsPanel(QWidget):
         spin.setRange(0, maximum)
         spin.setDecimals(1)
         spin.setSuffix(" mm")
-        spin.setSpecialValueText("No")
+        spin.setSpecialValueText(tr("No"))
         spin.setToolTip(tip)
         return spin
 
     def _maplex_group(self):
         """Opciones de ubicación de Maplex con equivalente nativo en QGIS (fase 10)."""
-        group = QGroupBox("Ubicación (Maplex)")
+        group = QGroupBox(tr("Ubicación (Maplex)"))
         form = QFormLayout(group)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.priority = QSpinBox()
         self.priority.setRange(0, 10)
         self.priority.setValue(5)
-        self.priority.setToolTip("Prioridad de la clase al resolver choques (10 = la más importante).")
-        form.addRow("Prioridad", self.priority)
+        self.priority.setToolTip(tr("Prioridad de la clase al resolver choques (10 = la más importante)."))
+        form.addRow(tr("Prioridad"), self.priority)
         self.weight = QSpinBox()
         self.weight.setRange(0, 1000)
         self.weight.setSingleStep(100)
         self.weight.setValue(500)
-        self.weight.setToolTip("Peso de entidad: 0 = la etiqueta puede tapar las entidades; 1000 = evitar taparlas.")
-        form.addRow("Peso de entidad", self.weight)
+        self.weight.setToolTip(tr("Peso de entidad: 0 = la etiqueta puede tapar las entidades; 1000 = evitar taparlas."))
+        form.addRow(tr("Peso de entidad"), self.weight)
         self.label_buffer = QSpinBox()
         self.label_buffer.setRange(0, 500)
         self.label_buffer.setSuffix(" %")
-        self.label_buffer.setToolTip("Espacio libre alrededor de cada etiqueta, en % del alto del texto (QGIS 3.38+).")
-        form.addRow("Búfer de etiqueta", self.label_buffer)
-        self.duplicates = QCheckBox("Quitar etiquetas duplicadas")
-        self.duplicates_distance = self._mm_spin(500, "Distancia mínima entre etiquetas con el mismo texto (QGIS 3.38+).")
+        self.label_buffer.setToolTip(tr("Espacio libre alrededor de cada etiqueta, en % del alto del texto (QGIS 3.38+)."))
+        form.addRow(tr("Búfer de etiqueta"), self.label_buffer)
+        self.duplicates = QCheckBox(tr("Quitar etiquetas duplicadas"))
+        self.duplicates_distance = self._mm_spin(500, tr("Distancia mínima entre etiquetas con el mismo texto (QGIS 3.38+)."))
         self.duplicates_distance.setSpecialValueText("0 mm")
         form.addRow(self.duplicates)
-        form.addRow("Distancia mínima", self.duplicates_distance)
-        self.min_size = self._mm_spin(500, "No etiquetar entidades más pequeñas que esto (líneas y polígonos).")
-        form.addRow("Tamaño mínimo", self.min_size)
-        self.overrun = self._mm_spin(100, "Cuánto puede salirse la etiqueta del final de la línea.")
-        self.overrun_label = QLabel("Desbordar la línea")
+        form.addRow(tr("Distancia mínima"), self.duplicates_distance)
+        self.min_size = self._mm_spin(500, tr("No etiquetar entidades más pequeñas que esto (líneas y polígonos)."))
+        form.addRow(tr("Tamaño mínimo"), self.min_size)
+        self.overrun = self._mm_spin(100, tr("Cuánto puede salirse la etiqueta del final de la línea."))
+        self.overrun_label = QLabel(tr("Desbordar la línea"))
         form.addRow(self.overrun_label, self.overrun)
-        self.repeat = self._mm_spin(1000, "Repetir la etiqueta a lo largo de la línea cada esta distancia.")
-        self.repeat_label = QLabel("Repetir cada")
+        self.repeat = self._mm_spin(1000, tr("Repetir la etiqueta a lo largo de la línea cada esta distancia."))
+        self.repeat_label = QLabel(tr("Repetir cada"))
         form.addRow(self.repeat_label, self.repeat)
         self.abbreviations = QPlainTextEdit()
-        self.abbreviations.setPlaceholderText("Avenida=Av.\nCalle=C.\n(una por línea)")
+        self.abbreviations.setPlaceholderText(tr("Avenida=Av.\nCalle=C.\n(una por línea)"))
         self.abbreviations.setMaximumHeight(70)
-        self.abbreviations.setToolTip("Diccionario de abreviaturas. Maplex abrevia solo si no cabe; aquí se abrevia siempre.")
-        form.addRow(QLabel("Abreviaturas"))
+        self.abbreviations.setToolTip(tr("Diccionario de abreviaturas. Maplex abrevia solo si no cabe; aquí se abrevia siempre."))
+        form.addRow(QLabel(tr("Abreviaturas")))
         form.addRow(self.abbreviations)
-        self.import_abbreviations = QPushButton("Leer de un .mapx…")
-        self.import_abbreviations.setToolTip("Toma los diccionarios de abreviaturas de Maplex de un mapa exportado de ArcGIS Pro.")
+        self.import_abbreviations = QPushButton(tr("Leer de un .mapx…"))
+        self.import_abbreviations.setToolTip(tr("Toma los diccionarios de abreviaturas de Maplex de un mapa exportado de ArcGIS Pro."))
         self.import_abbreviations.clicked.connect(lambda *_: self._choose_map())
         form.addRow(self.import_abbreviations)
-        self.key_numbers = QCheckBox("Numeración de claves")
-        self.key_numbers.setToolTip("Cambia cada texto por un número (de arriba a abajo, de izquierda a derecha) "
-                                    "y crea la tabla de claves. Maplex numera solo lo que no cabe; aquí, todo.")
-        self.key_table = QPushButton("Crear tabla de claves")
+        self.key_numbers = QCheckBox(tr("Numeración de claves"))
+        self.key_numbers.setToolTip(tr("Cambia cada texto por un número (de arriba a abajo, de izquierda a derecha) "
+                                    "y crea la tabla de claves. Maplex numera solo lo que no cabe; aquí, todo."))
+        self.key_table = QPushButton(tr("Crear tabla de claves"))
         self.key_table.clicked.connect(self.keyTableRequested.emit)
         form.addRow(self.key_numbers)
         form.addRow(self.key_table)
@@ -280,7 +281,7 @@ class LabelsPanel(QWidget):
     def _choose_map(self):
         from qgis.PyQt.QtWidgets import QFileDialog
 
-        path, _ = QFileDialog.getOpenFileName(self, "Leer abreviaturas", "", "Mapas de ArcGIS Pro (*.mapx)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Leer abreviaturas"), "", tr("Mapas de ArcGIS Pro (*.mapx)"))
         if path:
             self.load_abbreviations(path)
 
@@ -308,7 +309,7 @@ class LabelsPanel(QWidget):
                 classes, notes = labels.read_label_classes(layer)
                 enabled = bool(classes) and layer.labelsEnabled()
             except labels.LabelError as error:
-                notes = [f"⚠ {error} Si activas las etiquetas aquí, se reemplazan."]
+                notes = [tr("⚠ {error} Si activas las etiquetas aquí, se reemplazan.").format(error=error)]
         self._loading = True
         try:
             self.kind = kind

@@ -18,11 +18,12 @@ from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextU
 
 from . import renderers, scale_sizes
 from .variation import for_each_symbol
+from ..i18n import tr
 
 JOINED = "joined"
 OVERLAY = "overlay"
-MODES = {JOINED: "Clave unida", OVERLAY: "Superponer un símbolo por campo"}
-MISSING_LABEL = "Sin símbolo en el diccionario"
+MODES = {JOINED: tr("Clave unida"), OVERLAY: tr("Superponer un símbolo por campo")}
+MISSING_LABEL = tr("Sin símbolo en el diccionario")
 MAX_KEYS = 2000
 
 
@@ -34,7 +35,7 @@ def key_expression(fields, separator="_", mode=JOINED):
     """Expresión de QGIS que da la clave de cada entidad (en Superponer, las claves unidas con ``;``)."""
     fields = [f for f in fields if f]
     if not fields:
-        raise ValueError("Elige al menos un campo para armar la clave del diccionario.")
+        raise ValueError(tr("Elige al menos un campo para armar la clave del diccionario."))
     glue = ";" if mode == OVERLAY else separator
     glue = glue.replace("'", "''")
     return " || '{}' || ".format(glue).join(_field_text(f) for f in fields)
@@ -44,7 +45,7 @@ def feature_keys(layer, expression):
     """Claves distintas que dan las entidades de la capa, en orden de aparición."""
     parsed = QgsExpression(expression)
     if parsed.hasParserError():
-        raise ValueError(f"Expresión de clave no válida: {parsed.parserErrorString()}")
+        raise ValueError(tr("Expresión de clave no válida: {parserErrorString}").format(parserErrorString=parsed.parserErrorString()))
     context = QgsExpressionContext()
     context.appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
     parsed.prepare(context)
@@ -54,13 +55,13 @@ def feature_keys(layer, expression):
         context.setFeature(feature)
         value = parsed.evaluate(context)
         if parsed.hasEvalError():
-            raise ValueError(f"Error al evaluar la clave: {parsed.evalErrorString()}")
+            raise ValueError(tr("Error al evaluar la clave: {evalErrorString}").format(evalErrorString=parsed.evalErrorString()))
         key = "" if value is None else str(value)
         if key not in seen:
             seen.add(key)
             keys.append(key)
             if len(keys) > MAX_KEYS:
-                raise ValueError(f"Hay más de {MAX_KEYS} claves distintas: revisa los campos elegidos.")
+                raise ValueError(tr("Hay más de {MAX_KEYS} claves distintas: revisa los campos elegidos.").format(MAX_KEYS=MAX_KEYS))
     return keys
 
 
@@ -106,8 +107,8 @@ def build_dictionary(layer, style, fields, separator="_", mode=JOINED, missing_s
         label = key.replace(";", " + ") if mode == OVERLAY else key
         classes.append({"values": [key], "symbol": symbol, "label": label})
     if not classes:
-        raise ValueError("Ninguna clave tiene un símbolo con ese nombre en el estilo. "
-                         "Importa el .stylx del diccionario en la Galería o revisa los campos y el separador.")
+        raise ValueError(tr("Ninguna clave tiene un símbolo con ese nombre en el estilo. "
+                         "Importa el .stylx del diccionario en la Galería o revisa los campos y el separador."))
     fallback = missing_symbol if missing_symbol is not None else renderers.default_symbol(layer)
     renderer = renderers.build_unique_values(expression, classes, other=(fallback, MISSING_LABEL))
     if scaling:
@@ -118,7 +119,7 @@ def build_dictionary(layer, style, fields, separator="_", mode=JOINED, missing_s
 def apply_scaling(renderer, expression):
     parsed = QgsExpression(expression)
     if parsed.hasParserError():
-        raise ValueError(f"Expresión de escala no válida: {parsed.parserErrorString()}")
+        raise ValueError(tr("Expresión de escala no válida: {parserErrorString}").format(parserErrorString=parsed.parserErrorString()))
     # Sin valor (o en la leyenda, donde no hay entidad) queda el tamaño original.
     factor = f"with_variable('sa_factor', try(({expression})), if(@sa_factor IS NULL, 1, max(0, @sa_factor)))"
     return for_each_symbol(renderer, lambda symbol: scale_sizes.multiply_symbol(symbol, factor))

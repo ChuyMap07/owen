@@ -43,6 +43,7 @@ from qgis.core import (
 
 from . import blend, drawings, line_effects, textures
 from ..compat import geometry_kind, symbol_layer_property
+from ..i18n import tr
 
 POINT, LINE, POLYGON = "point", "line", "polygon"
 _POINTS = getattr(QgsUnitTypes, "RenderPoints", None) or QgsUnitTypes.RenderUnit.Points
@@ -572,45 +573,45 @@ NEEDS_FIELD = (TANAKA, CUBES)
 
 # clave → (nombre, ayuda, color inicial, {geometría: función})
 CATALOG = {
-    FIREFLY: ("Luciérnaga", "Resplandor con núcleo blanco. Pensado para mapas base oscuros.", "#00c8ff",
+    FIREFLY: (tr("Luciérnaga"), tr("Resplandor con núcleo blanco. Pensado para mapas base oscuros."), "#00c8ff",
               {POINT: firefly_point, LINE: firefly_line, POLYGON: firefly_polygon}),
-    SHIMMER: ("Luciérnaga con destello", "Con rayos de luz. Para mapas base oscuros.", "#ffb347", {POINT: firefly_shimmer}),
-    ORB: ("Esfera de vidrio", "Siete degradados apilados.", "#c0392b", {POINT: glass_orb}),
-    SHADOW: ("Límite con sombra", "Trazo fino sobre una sombra difuminada.", "#ffffff",
+    SHIMMER: (tr("Luciérnaga con destello"), tr("Con rayos de luz. Para mapas base oscuros."), "#ffb347", {POINT: firefly_shimmer}),
+    ORB: (tr("Esfera de vidrio"), tr("Siete degradados apilados."), "#c0392b", {POINT: glass_orb}),
+    SHADOW: (tr("Límite con sombra"), tr("Trazo fino sobre una sombra difuminada."), "#ffffff",
              {LINE: boundary_shadow_line, POLYGON: boundary_shadow_polygon}),
-    CASING: ("Línea con borde", "Borde de contraste: se lee sobre cualquier fondo.", "#ffd23f", {LINE: cased_line}),
-    RIVER: ("Río que se ensancha", "Va de delgado a ancho en el sentido de la línea.", "#3f7fb5", {LINE: tapered_river}),
-    COMET: ("Cometa", "Degradado a lo largo: se nota hacia dónde va la línea.", "#ff7a1a", {LINE: comet}),
-    ILLUMINATE: ("Iluminar el mapa base", "Pone la capa en modo Superponer. Úsalo en una copia de la capa.", "#ffffff",
+    CASING: (tr("Línea con borde"), tr("Borde de contraste: se lee sobre cualquier fondo."), "#ffd23f", {LINE: cased_line}),
+    RIVER: (tr("Río que se ensancha"), tr("Va de delgado a ancho en el sentido de la línea."), "#3f7fb5", {LINE: tapered_river}),
+    COMET: (tr("Cometa"), tr("Degradado a lo largo: se nota hacia dónde va la línea."), "#ff7a1a", {LINE: comet}),
+    ILLUMINATE: (tr("Iluminar el mapa base"), tr("Pone la capa en modo Superponer. Úsalo en una copia de la capa."), "#ffffff",
                  {LINE: illuminate_line, POLYGON: illuminate_polygon}),
-    HACHURE: ("Achurado de curvas", "Trazos cuesta abajo en curvas de nivel.", "#4a3728",
+    HACHURE: (tr("Achurado de curvas"), tr("Trazos cuesta abajo en curvas de nivel."), "#4a3728",
               {LINE: hachure_line}),
-    TANAKA: ("Curvas iluminadas (Tanaka)", "Polígonos de curvas, dibujados de abajo hacia arriba según la elevación.",
+    TANAKA: (tr("Curvas iluminadas (Tanaka)"), tr("Polígonos de curvas, dibujados de abajo hacia arriba según la elevación."),
              CLOAK_GRAY, {POLYGON: tanaka}),
-    COAST: ("Agua con costa", "Playa, barranco y líneas de agua. Para polígonos de agua.", "#4f93b8", {POLYGON: coast}),
-    STIPPLE: ("Punteado costero", "Puntos alrededor de la tierra. Para polígonos de tierra.", "#2f5d7c",
+    COAST: (tr("Agua con costa"), tr("Playa, barranco y líneas de agua. Para polígonos de agua."), "#4f93b8", {POLYGON: coast}),
+    STIPPLE: (tr("Punteado costero"), tr("Puntos alrededor de la tierra. Para polígonos de tierra."), "#2f5d7c",
               {POLYGON: coastal_stipple}),
-    WATERCOLOR: ("Acuarela y lápiz", "Pigmento en el borde y contorno a mano.", "#5b9a8b",
+    WATERCOLOR: (tr("Acuarela y lápiz"), tr("Pigmento en el borde y contorno a mano."), "#5b9a8b",
                  {LINE: watercolor_line, POLYGON: watercolor}),
-    PAPER: ("Papel recortado", "Hoja con canto iluminado y sombra.", "#e8dcc0", {POLYGON: cut_paper}),
-    BAND: ("Banda interior (político)", "Relleno claro, banda del color y límite de puntos.", "#c8553d", {POLYGON: inner_band}),
-    SMOKE: ("Límites suaves", "El color se desvanece en el borde, como humo.", "#6b5b53", {POLYGON: smoke}),
-    SURF: ("Oleaje", "Franjas onduladas. Para polígonos de agua.", "#3f7fa6", {POLYGON: surf}),
-    WOODCUT: ("Grabado en madera", "Vetas entintadas.", "#2f3e46", {POLYGON: woodcut}),
-    STITCH: ("Punto de cruz", "Puntadas en cuadrícula.", "#b5294e", {POLYGON: cross_stitch}),
-    HATCH: ("Rayado con sombra", "Rayas que proyectan sombra.", "#d1495b", {POLYGON: shadowed_hatch}),
-    GENERALIZE: ("Generalizar al vuelo", "Suaviza el contorno según la escala, sin cambiar los datos.", "#7a9e7e",
+    PAPER: (tr("Papel recortado"), tr("Hoja con canto iluminado y sombra."), "#e8dcc0", {POLYGON: cut_paper}),
+    BAND: (tr("Banda interior (político)"), tr("Relleno claro, banda del color y límite de puntos."), "#c8553d", {POLYGON: inner_band}),
+    SMOKE: (tr("Límites suaves"), tr("El color se desvanece en el borde, como humo."), "#6b5b53", {POLYGON: smoke}),
+    SURF: (tr("Oleaje"), tr("Franjas onduladas. Para polígonos de agua."), "#3f7fa6", {POLYGON: surf}),
+    WOODCUT: (tr("Grabado en madera"), tr("Vetas entintadas."), "#2f3e46", {POLYGON: woodcut}),
+    STITCH: (tr("Punto de cruz"), tr("Puntadas en cuadrícula."), "#b5294e", {POLYGON: cross_stitch}),
+    HATCH: (tr("Rayado con sombra"), tr("Rayas que proyectan sombra."), "#d1495b", {POLYGON: shadowed_hatch}),
+    GENERALIZE: (tr("Generalizar al vuelo"), tr("Suaviza el contorno según la escala, sin cambiar los datos."), "#7a9e7e",
                  {POLYGON: generalized}),
-    MOUNTAINS: ("Montañas a pluma", "Dibujos de libro de fantasía.", "#efe3c4",
+    MOUNTAINS: (tr("Montañas a pluma"), tr("Dibujos de libro de fantasía."), "#efe3c4",
                 {POINT: _drawn_point(drawings.MOUNTAIN, 34), POLYGON: _drawn_area(drawings.MOUNTAIN, 34, 27, 15)}),
-    HILLS: ("Cerros a pluma", "Dibujos de libro de fantasía.", "#e6dcb0",
+    HILLS: (tr("Cerros a pluma"), tr("Dibujos de libro de fantasía."), "#e6dcb0",
             {POINT: _drawn_point(drawings.HILL, 26), POLYGON: _drawn_area(drawings.HILL, 26, 24, 12)}),
-    TREES: ("Árboles a pluma", "Dibujos de libro de fantasía.", "#a9b98a",
+    TREES: (tr("Árboles a pluma"), tr("Dibujos de libro de fantasía."), "#a9b98a",
             {POINT: _drawn_point(drawings.TREE, 16), POLYGON: _drawn_area(drawings.TREE, 16, 12, 8)}),
-    CUBES: ("Cubos por valor", "Un cubo que se llena según el campo. Con hexágonos de vértice arriba encaja exacto.", "#3b6fb6",
+    CUBES: (tr("Cubos por valor"), tr("Un cubo que se llena según el campo. Con hexágonos de vértice arriba encaja exacto."), "#3b6fb6",
             {POINT: None, POLYGON: None}),
-    PEEL: ("Borde despegado", "Sombra gradual en una esquina del área de interés.", "#ffffff", {POLYGON: peeled_edge}),
-    FADE: ("Desvanecer el exterior", "Velo fuera del área de interés.", "#ffffff", {POLYGON: fade_symbol}),
+    PEEL: (tr("Borde despegado"), tr("Sombra gradual en una esquina del área de interés."), "#ffffff", {POLYGON: peeled_edge}),
+    FADE: (tr("Desvanecer el exterior"), tr("Velo fuera del área de interés."), "#ffffff", {POLYGON: fade_symbol}),
 }
 
 #: Recetas que cambian la capa entera y no conservan las clases.
@@ -625,11 +626,11 @@ def available(layer):
 
 def build_symbol(key, kind, color, size=1.0, field=None, maximum=1.0):
     if key not in CATALOG:
-        raise RecipeError("Receta desconocida: %s" % key)
+        raise RecipeError(tr("Receta desconocida: %s") % key)
     if kind not in CATALOG[key][3]:
-        raise RecipeError("«%s» no vale para esta geometría." % CATALOG[key][0])
+        raise RecipeError(tr("«%s» no vale para esta geometría.") % CATALOG[key][0])
     if size <= 0:
-        raise RecipeError("El tamaño debe ser mayor que 0.")
+        raise RecipeError(tr("El tamaño debe ser mayor que 0."))
     if key == CUBES:
         return cube_symbol(kind, QColor(color), float(size), field, maximum)
     return CATALOG[key][3][kind](QColor(color), float(size))
@@ -646,11 +647,11 @@ def apply_recipe(layer, key, color, size=1.0, keep_classes=False, elevation_fiel
     if key in NEEDS_FIELD:
         index = layer.fields().indexOf(elevation_field) if elevation_field else -1
         if index < 0:
-            raise RecipeError("Elige un campo numérico.")
+            raise RecipeError(tr("Elige un campo numérico."))
         if key == CUBES:
             maximum = layer.maximumValue(index)
             if not isinstance(maximum, (int, float)) or maximum <= 0:
-                raise RecipeError("El campo «%s» no tiene valores mayores que 0." % elevation_field)
+                raise RecipeError(tr("El campo «%s» no tiene valores mayores que 0.") % elevation_field)
     symbol = build_symbol(key, kind, color, size, elevation_field, maximum)
     if keep_classes and key not in WHOLE_LAYER and has_classes(layer):
         renderer = layer.renderer().clone()
@@ -674,7 +675,7 @@ def apply_recipe(layer, key, color, size=1.0, keep_classes=False, elevation_fiel
         renderer.setPreprocessingEnabled(True)
     layer.setRenderer(renderer)
     if key == ILLUMINATE:
-        blend.apply_blend(layer, "Superponer")
+        blend.apply_blend(layer, tr("Superponer"))
     elif key == TANAKA and QColor(color) == QColor(CLOAK_GRAY):
-        blend.apply_blend(layer, "Luz fuerte")  # el gris 50 % desaparece y solo quedan luz y sombra
+        blend.apply_blend(layer, tr("Luz fuerte"))  # el gris 50 % desaparece y solo quedan luz y sombra
     layer.triggerRepaint()

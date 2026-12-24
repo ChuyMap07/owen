@@ -33,6 +33,7 @@ from ..compat import is_null, symbol_layer_property
 from . import class_details
 from .class_table import is_heading
 from .variation import for_each_symbol
+from ..i18n import tr
 
 CLASS_ORDER = "/*sa:orden de clases*/"  # marca del orden automático: no es un orden elegido por el usuario
 
@@ -71,7 +72,7 @@ def validate(config):
     for item in (config or {}).get("order") or []:
         expression = QgsExpression(item.get("expression") or "")
         if expression.hasParserError():
-            raise ValueError(f"Orden de dibujo '{item.get('expression', '')}': {expression.parserErrorString()}")
+            raise ValueError(tr("Orden de dibujo '{get}': {parserErrorString}").format(get=item.get('expression', ''), parserErrorString=expression.parserErrorString()))
     for item in (config or {}).get("filters", []):
         if not item.get("enabled", True):
             continue
@@ -79,11 +80,11 @@ def validate(config):
         if query:
             expression = QgsExpression(query)
             if expression.hasParserError():
-                raise ValueError(f"Filtro '{item.get('name', '')}': {expression.parserErrorString()}")
+                raise ValueError(tr("Filtro '{get}': {parserErrorString}").format(get=item.get('name', ''), parserErrorString=expression.parserErrorString()))
         low, high = float(item.get("max_scale") or 0), float(item.get("min_scale") or 0)
         if low and high and low > high:
             raise ValueError(
-                f"Filtro '{item.get('name', '')}': la escala máxima (más cercana) debe ser menor que la mínima."
+                tr("Filtro '{get}': la escala máxima (más cercana) debe ser menor que la mínima.").format(get=item.get('name', ''))
             )
 
 
@@ -170,7 +171,7 @@ def order_from_cim(sort_infos, layer, notes):
         name = info.get("fieldName") or ""
         index = layer.fields().lookupField(name)
         if index < 0:
-            notes.append(f"orden de dibujo: la capa no tiene el campo «{name}»")
+            notes.append(tr("orden de dibujo: la capa no tiene el campo «{name}»").format(name=name))
             continue
         order.append({
             "expression": QgsExpression.quotedColumnRef(layer.fields().at(index).name()),
@@ -186,10 +187,10 @@ def filters_from_cim(definition, layer, notes):
     by_scale = definition.get("displayFiltersType", "ByChoice") in ("ByScale", 1)
     result = []
     for item in definition.get("displayFilters" if by_scale else "displayFilterChoices") or []:
-        name, query = item.get("name") or "Filtro", (item.get("whereClause") or "").strip()
+        name, query = item.get("name") or tr("Filtro"), (item.get("whereClause") or "").strip()
         expression = QgsExpression(query)
         if query and (expression.hasParserError() or any(layer.fields().lookupField(c) < 0 for c in expression.referencedColumns())):
-            notes.append(f"filtro «{name}» omitido: QGIS no entiende «{query}» en esta capa")
+            notes.append(tr("filtro «{name}» omitido: QGIS no entiende «{query}» en esta capa").format(name=name, query=query))
             continue
         result.append({"name": name, "expression": query, "enabled": by_scale or name == definition.get("displayFilterName"),
                        "min_scale": float(item.get("minScale") or 0), "max_scale": float(item.get("maxScale") or 0)})
@@ -228,7 +229,7 @@ def level_classes(renderer):
 
     kind = renderer.type() if renderer is not None else ""
     if kind == "singleSymbol":
-        return [item("0", "Símbolo", renderer.symbol())]
+        return [item("0", tr("Símbolo"), renderer.symbol())]
     if kind == "categorizedSymbol":
         categories = renderer.categories()
         return [item(f"{type(c.value()).__name__}:{c.value()}", c.label() or str(c.value()), c.symbol(), is_heading(c.value())) for c in categories]

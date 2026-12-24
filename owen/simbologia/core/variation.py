@@ -29,6 +29,7 @@ from ..compat import symbol_layer_property, symbol_property
 from . import ramps
 from .class_table import FILL, OUTLINE
 from .expressions import NORMALIZE_NONE, value_expression
+from ..i18n import tr
 
 TRANSPARENCY = "transparency"
 SIZE = "size"
@@ -45,7 +46,7 @@ SCALE_AREA = "area"
 SCALE_FLANNERY = "flannery"
 #: Exponente de cada escala: tamaño = mínimo × (valor / valor mínimo) ^ exponente.
 SCALE_EXPONENTS = {SCALE_LINEAR: 1.0, SCALE_AREA: 0.5, SCALE_FLANNERY: 0.57}
-SCALE_TYPES = {SCALE_LINEAR: "Lineal", SCALE_AREA: "Proporcional al área", SCALE_FLANNERY: "Compensación de Flannery"}
+SCALE_TYPES = {SCALE_LINEAR: tr("Lineal"), SCALE_AREA: tr("Proporcional al área"), SCALE_FLANNERY: tr("Compensación de Flannery")}
 
 
 # ---------------------------------------------------------------------------
@@ -217,7 +218,7 @@ def for_each_symbol(renderer, function):
             if rule.symbol() is not None:
                 rule.setSymbol(function(rule.symbol().clone()))
     else:
-        raise ValueError("Este tipo de simbología no admite variaciones por atributo.")
+        raise ValueError(tr("Este tipo de simbología no admite variaciones por atributo."))
     return renderer
 
 

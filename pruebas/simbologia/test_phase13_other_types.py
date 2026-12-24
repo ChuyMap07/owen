@@ -387,6 +387,50 @@ def test_field_list_edit_order_and_ramp(dock):
     assert list(settings.categoryAttributes) == ['"area"', '"pob"', '("pob" / 2)']
 
 
+def test_field_list_rows_choose_and_add_fields(dock):
+    """El campo se cambia en su fila y la última, vacía, agrega otro."""
+    from qgis.PyQt.QtCore import QCoreApplication
+
+    layer = make_layer("Polygon")
+    panel = choose(dock, layer, "charts")
+    widget = panel.field_list
+    widget.set_items([{"field": "pob", "color": "#111111", "label": "Población"}])
+    assert widget.tree.topLevelItemCount() == 2 and not widget.field_widget.currentField()[0]
+    row = widget.tree.topLevelItem(0)
+    widget.tree.itemWidget(row, 1).setField("area")
+    assert widget.items == [{"field": "area", "color": "#111111", "is_expression": False}] and row.text(2) == "area"
+    widget.field_widget.setField("area")  # repetido: no se agrega
+    QCoreApplication.processEvents()
+    assert len(widget.items) == 1
+    widget.field_widget.setField("pob")
+    QCoreApplication.processEvents()
+    assert [item["field"] for item in widget.items] == ["area", "pob"] and widget.tree.topLevelItemCount() == 3
+    widget.tree.setCurrentItem(widget.tree.topLevelItem(2))
+    widget.remove_selected()  # la fila vacía no se quita
+    assert len(widget.items) == 2
+    widget.reverse()
+    assert [item["field"] for item in widget.items] == ["pob", "area"]
+
+
+def test_chart_sections_and_tabs_like_arcgis(dock):
+    from owen.simbologia.core import advanced
+
+    layer = make_layer("Polygon")
+    panel = choose(dock, layer, "charts")
+    assert not dock.tabs.isTabVisible(dock.VARY_TAB) and not dock.tabs.isTabVisible(dock.LEVELS_TAB)
+    panel.chart_type.setCurrentIndex(panel.chart_type.findData(advanced.CHART_BAR))
+    assert panel.size_mode_row.isHidden() and not panel.axis_row.isHidden() and panel.start_row.isHidden()
+    assert panel.size_row.label.text() == "Longitud máxima"
+    panel.chart_type.setCurrentIndex(panel.chart_type.findData(advanced.CHART_STACKED))
+    assert panel.size_mode_row.label.text() == "Tipo de longitud" and panel.axis_row.isHidden()
+    panel.show_outline.setChecked(False)
+    apply_now(dock)
+    settings = layer.diagramRenderer().diagramSettings()[0]
+    assert panel.outline_width.value() == 0 and settings.penColor.alpha() == 0
+    choose(dock, layer, "single_symbol")
+    assert dock.tabs.isTabVisible(dock.VARY_TAB) and dock.tabs.isTabVisible(dock.LEVELS_TAB)
+
+
 # -- gráficos -----------------------------------------------------------------------------
 
 def pie(**options):

@@ -24,9 +24,10 @@ from qgis.core import (
 
 from .model import AnimationError
 from .symbols import FRAME_RATE, animate, trail_layers
+from .i18n import tr
 
 UV, SPEED_DIRECTION = "uv", "velocidad_direccion"
-MODES = {UV: "Componentes U (este) y V (norte)", SPEED_DIRECTION: "Velocidad y dirección"}
+MODES = {UV: tr("Componentes U (este) y V (norte)"), SPEED_DIRECTION: tr("Velocidad y dirección")}
 MAX_GRID = 720
 MAX_LINES = 20000
 STEPS = 48
@@ -39,7 +40,7 @@ def components(a, b, mode=UV, comes_from=False):
     if mode == UV:
         return a, b
     if mode != SPEED_DIRECTION:
-        raise AnimationError(f"Modo desconocido: {mode}")
+        raise AnimationError(tr("Modo desconocido: {mode}").format(mode=mode))
     angle = np.radians(b + (180.0 if comes_from else 0.0))
     return a * np.sin(angle), a * np.cos(angle)
 
@@ -69,7 +70,7 @@ def trace(u, v, count, reach=0.12, steps=STEPS, aspect=None, seed=1):
     valid = speed[np.isfinite(speed)]
     top = float(np.percentile(valid, 98)) if valid.size else 0.0
     if top <= 0:
-        raise AnimationError("El ráster no tiene viento: todos los valores son cero o sin datos.")
+        raise AnimationError(tr("El ráster no tiene viento: todos los valores son cero o sin datos."))
     step = reach * max(rows, columns) / steps / top
     stretch = np.ones(rows) if aspect is None else np.asarray(aspect, dtype=float)
     random = np.random.default_rng(seed)
@@ -102,7 +103,7 @@ def trace(u, v, count, reach=0.12, steps=STEPS, aspect=None, seed=1):
 def _read(layer, band, extent, columns, rows):
     block = layer.dataProvider().block(int(band), extent, columns, rows)
     if block is None or not block.isValid():
-        raise AnimationError(f"No se pudo leer la banda {band} del ráster.")
+        raise AnimationError(tr("No se pudo leer la banda {band} del ráster.").format(band=band))
     values = [
         math.nan if block.isNoData(row, column) else block.value(row, column)
         for row in range(rows) for column in range(columns)
@@ -114,14 +115,14 @@ def streamlines(layer, band_a, band_b, mode=UV, comes_from=False, count=1500, re
                 name=None, seed=1, **style):
     """Capa de líneas de flujo ya animada. ``extent`` limita la zona (por ejemplo, la vista actual)."""
     if not 1 <= count <= MAX_LINES:
-        raise AnimationError(f"El número de líneas debe estar entre 1 y {MAX_LINES}.")
+        raise AnimationError(tr("El número de líneas debe estar entre 1 y {MAX_LINES}.").format(MAX_LINES=MAX_LINES))
     area = QgsRectangle(layer.extent())
     if extent is not None:
         if extent_crs is not None:
             extent = QgsCoordinateTransform(extent_crs, layer.crs(), QgsProject.instance()).transformBoundingBox(extent)
         area = area.intersect(extent)
         if area.isEmpty():
-            raise AnimationError("El ráster de viento no está en la vista actual.")
+            raise AnimationError(tr("El ráster de viento no está en la vista actual."))
     cell_x, cell_y = layer.rasterUnitsPerPixelX(), layer.rasterUnitsPerPixelY()
     factor = max(1.0, area.width() / cell_x / MAX_GRID, area.height() / cell_y / MAX_GRID)
     columns = max(2, int(round(area.width() / cell_x / factor)))
@@ -135,10 +136,10 @@ def streamlines(layer, band_a, band_b, mode=UV, comes_from=False, count=1500, re
         aspect = aspect / np.clip(np.cos(np.radians(latitude)), 0.1, 1.0)
     lines = trace(u, v, count, reach, aspect=aspect, seed=seed)
     if not lines:
-        raise AnimationError("No salió ninguna línea: el ráster casi no tiene datos en esta zona.")
+        raise AnimationError(tr("No salió ninguna línea: el ráster casi no tiene datos en esta zona."))
 
     columns_uri = "&".join(f"field={key}:double" for key in ("velocidad", "fase", "parte"))
-    output = QgsVectorLayer(f"LineString?{columns_uri}", name or f"{layer.name()} · viento animado", "memory")
+    output = QgsVectorLayer(f"LineString?{columns_uri}", name or tr("{name} · viento animado").format(name=layer.name()), "memory")
     output.setCrs(layer.crs())
     provider = output.dataProvider()
     phases = np.random.default_rng(seed + 1).uniform(0, 1, len(lines))

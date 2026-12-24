@@ -618,7 +618,7 @@ def register(qtools):
         if not _three_d():
             raise ToolError("Esta versión de QGIS no permite cambiar el 3D de una capa desde Owen. Actualiza QGIS a la 3.42 o más nueva.")
         target = qtools.resolve_layer(layer, vector=True)
-        keys = (symbol3d.KEY, symbol3d.ADVANCED_KEY)
+        keys = symbol3d.KEYS
         before = (target.renderer3D().clone() if target.renderer3D() is not None else None, [target.customProperty(k) for k in keys])
         try:
             kind = symbol3d._kind(target)

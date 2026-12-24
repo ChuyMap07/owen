@@ -22,8 +22,9 @@ from qgis.core import (
 from ..compat import field_type
 from .footprint import MAP_UNITS, MILLIMETERS, POINTS, to_map_units
 from .masks import BOX, EXACT, EXACT_SIMPLIFIED, HULL
+from ..i18n import tr
 
-VERIFY = "\n\nHecho a partir de la ayuda pública de ArcGIS Pro; el resultado no se ha comparado contra ArcGIS Pro."
+VERIFY = tr("\n\nHecho a partir de la ayuda pública de ArcGIS Pro; el resultado no se ha comparado contra ArcGIS Pro.")
 
 
 class Algorithm(QgsProcessingAlgorithm):
@@ -85,11 +86,11 @@ class Algorithm(QgsProcessingAlgorithm):
                  **more)
 
     def add_scale(self):
-        self.add(QgsProcessingParameterScale("SCALE", "Escala de referencia", 50000),
-                 help_text="Escala a la que se va a presentar el mapa: de ella depende el tamaño de los símbolos.")
+        self.add(QgsProcessingParameterScale("SCALE", tr("Escala de referencia"), 50000),
+                 help_text=tr("Escala a la que se va a presentar el mapa: de ella depende el tamaño de los símbolos."))
 
     def add_calculation_crs(self):
-        self.add(QgsProcessingParameterCrs("CALC_CRS", "SRC de cálculo (el del mapa)", "ProjectCrs"), advanced=True)
+        self.add(QgsProcessingParameterCrs("CALC_CRS", tr("SRC de cálculo (el del mapa)"), "ProjectCrs"), advanced=True)
 
     def calculation_crs(self, parameters, context, layer):
         crs = self.parameterAsCrs(parameters, "CALC_CRS", context)
@@ -136,8 +137,8 @@ class Algorithm(QgsProcessingAlgorithm):
 
     def warn_degrees(self, crs, feedback):
         if crs.isGeographic():
-            feedback.pushWarning("La capa está en grados: las distancias y áreas también se toman en grados. "
-                                 "Conviene reproyectarla antes a un SRC en metros.")
+            feedback.pushWarning(tr("La capa está en grados: las distancias y áreas también se toman en grados. "
+                                 "Conviene reproyectarla antes a un SRC en metros."))
 
 
 def make_fields(*definitions, base=None):
@@ -145,7 +146,7 @@ def make_fields(*definitions, base=None):
     fields = QgsFields(base) if base is not None else QgsFields()
     for name, kind in definitions:
         if not fields.append(QgsField(name, field_type(kind))):
-            raise ValueError(f"La capa ya tiene un campo «{name}»: cámbiale el nombre y vuelve a intentar.")
+            raise ValueError(tr("La capa ya tiene un campo «{name}»: cámbiale el nombre y vuelve a intentar.").format(name=name))
     return fields
 
 
@@ -155,7 +156,7 @@ def write(sink, geometry, attributes):
         feature.setGeometry(geometry)
     feature.setAttributes(list(attributes))
     if not sink.addFeature(feature, QgsFeatureSink.FastInsert):
-        raise QgsProcessingException(f"No se pudo guardar una entidad: {sink.lastError()}")
+        raise QgsProcessingException(tr("No se pudo guardar una entidad: {lastError}").format(lastError=sink.lastError()))
 
 
 def features_with_geometry(source, feedback):
@@ -167,7 +168,7 @@ def features_with_geometry(source, feedback):
         else:
             empty += 1
     if empty:
-        feedback.pushWarning(f"Se omitieron {empty} entidades sin geometría.")
+        feedback.pushWarning(tr("Se omitieron {empty} entidades sin geometría.").format(empty=empty))
     return features
 
 
@@ -177,12 +178,12 @@ def safe_name(text):
 
 # -- opciones compartidas por las máscaras ----------------------------------------------------
 
-UNITS = [(POINTS, "Puntos"), (MILLIMETERS, "Milímetros"), (MAP_UNITS, "Unidades de mapa")]
+UNITS = [(POINTS, tr("Puntos")), (MILLIMETERS, tr("Milímetros")), (MAP_UNITS, tr("Unidades de mapa"))]
 PAGE_UNITS = UNITS[:2]
-KINDS = [(BOX, "Rectángulo"), (HULL, "Envolvente convexa"),
-         (EXACT_SIMPLIFIED, "Contorno exacto simplificado"), (EXACT, "Contorno exacto")]
+KINDS = [(BOX, tr("Rectángulo")), (HULL, tr("Envolvente convexa")),
+         (EXACT_SIMPLIFIED, tr("Contorno exacto simplificado")), (EXACT, tr("Contorno exacto"))]
 ONLY_FID, NO_FID, ALL = "only_fid", "no_fid", "all"
-TRANSFER = [(ONLY_FID, "Solo el identificador"), (NO_FID, "Todos menos el identificador"), (ALL, "Todos los atributos")]
+TRANSFER = [(ONLY_FID, tr("Solo el identificador")), (NO_FID, tr("Todos menos el identificador")), (ALL, tr("Todos los atributos"))]
 
 
 def simplify_tolerance(scale, crs):

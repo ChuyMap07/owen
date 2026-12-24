@@ -17,23 +17,24 @@ from qgis.core import QgsProject, QgsVectorLayer
 from qgis.gui import QgsColorButton, QgsFieldExpressionWidget, QgsFileWidget, QgsMapLayerComboBox
 
 from . import engine, scene
+from .i18n import tr
 
 APPLY_DELAY_MS = 300
 
-ALTITUDES = (("ground", "En el suelo"), ("relative", "Relativa al suelo"), ("absolute", "Absoluta"))
-EXTRUSIONS = (("none", "Ninguna"), ("base", "Altura base"), ("min", "Altura mínima"), ("max", "Altura máxima"),
-              ("absolute", "Altura absoluta"))
-UNITS = (("m", "Metros"), ("ft", "Pies"), ("km", "Kilómetros"))
-COLORS = (("2d", "Simbología 2D"), ("single", "Color único"))
-MATERIALS = (("matte", "Mate"), ("glossy", "Brillante"), ("metal", "Metálico"), ("gooch", "Ilustrado (Gooch)"),
-             ("flat", "Sin sombreado"), ("texture", "Textura (imagen)"))
-FACES = (("both", "Muros y techo"), ("walls", "Solo muros"), ("roof", "Solo techo"))
-CULLINGS = (("none", "Ver ambas caras"), ("back", "Ocultar traseras"), ("front", "Ocultar frontales"))
-SHAPES = (("cylinder", "Cilindro"), ("sphere", "Esfera"), ("cube", "Cubo"), ("cone", "Cono"), ("plane", "Plano"),
-          ("torus", "Aro"), ("model", "Modelo 3D (glTF, OBJ)"), ("billboard", "Cartel (símbolo 2D)"))
-LINES = (("strip", "Cinta"), ("wall", "Muro"), ("square", "Cuadrado"), ("rectangle", "Rectangular"),
-         ("simple", "Línea simple (píxeles)"))
-ANCHORS = (("bottom", "Abajo"), ("center", "Centro"), ("top", "Arriba"))
+ALTITUDES = (("ground", tr("En el suelo")), ("relative", tr("Relativa al suelo")), ("absolute", tr("Absoluta")))
+EXTRUSIONS = (("none", tr("Ninguna")), ("base", tr("Altura base")), ("min", tr("Altura mínima")), ("max", tr("Altura máxima")),
+              ("absolute", tr("Altura absoluta")), ("parts", tr("Edificio de la galería")))
+UNITS = (("m", tr("Metros")), ("ft", tr("Pies")), ("km", tr("Kilómetros")))
+COLORS = (("2d", tr("Simbología 2D")), ("single", tr("Color único")))
+MATERIALS = (("matte", tr("Mate")), ("glossy", tr("Brillante")), ("metal", tr("Metálico")), ("gooch", tr("Ilustrado (Gooch)")),
+             ("flat", tr("Sin sombreado")), ("texture", tr("Textura (imagen)")))
+FACES = (("both", tr("Muros y techo")), ("walls", tr("Solo muros")), ("roof", tr("Solo techo")))
+CULLINGS = (("none", tr("Ver ambas caras")), ("back", tr("Ocultar traseras")), ("front", tr("Ocultar frontales")))
+SHAPES = (("cylinder", tr("Cilindro")), ("sphere", tr("Esfera")), ("cube", tr("Cubo")), ("cone", tr("Cono")), ("plane", tr("Plano")),
+          ("torus", tr("Aro")), ("model", tr("Modelo 3D (glTF, OBJ)")), ("billboard", tr("Cartel (símbolo 2D)")))
+LINES = (("strip", tr("Cinta")), ("wall", tr("Muro")), ("square", tr("Cuadrado")), ("rectangle", tr("Rectangular")),
+         ("simple", tr("Línea simple (píxeles)")))
+ANCHORS = (("bottom", tr("Abajo")), ("center", tr("Centro")), ("top", tr("Arriba")))
 
 
 def _combo(items):
@@ -71,68 +72,69 @@ class Symbology3DPanel(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(4, 6, 4, 4)
         self._widgets = {}  # opción → control
+        self._from_gallery = {"models": {}, "parts": []}  # opciones sin control: las pone la galería
         self._rows = []  # (formulario, opción, etiqueta, control), en orden
         self._shown_rows = None
 
-        self.box = QGroupBox("Simbología 3D de la capa")
+        self.box = QGroupBox(tr("Simbología 3D de la capa"))
         self.box.setCheckable(True)
         self.box.setChecked(False)
         self.box.toggled.connect(self._on_toggled)
         box_layout = QVBoxLayout(self.box)
         root.addWidget(self.box)
-        self.native_hint = QLabel("La capa ya tiene un estilo 3D hecho en QGIS: al activar esta casilla se reemplaza.")
+        self.native_hint = QLabel(tr("La capa ya tiene un estilo 3D hecho en QGIS: al activar esta casilla se reemplaza."))
         self.native_hint.setWordWrap(True)
         root.insertWidget(0, self.native_hint)
 
-        form = self._group("Elevación", box_layout)
-        self._add(form, "altitude", "Elevación", _combo(ALTITUDES),
-                  "En el suelo ignora la Z de la geometría; Relativa la suma al relieve; Absoluta no usa el relieve.")
-        self._add(form, "elevation", "Sumar campo", QgsFieldExpressionWidget(), "Campo o expresión con la elevación de cada entidad.")
-        self._add(form, "offset", "Desplazar", _spin(-100000, 100000, " m"))
+        form = self._group(tr("Elevación"), box_layout)
+        self._add(form, "altitude", tr("Elevación"), _combo(ALTITUDES),
+                  tr("En el suelo ignora la Z de la geometría; Relativa la suma al relieve; Absoluta no usa el relieve."))
+        self._add(form, "elevation", tr("Sumar campo"), QgsFieldExpressionWidget(), tr("Campo o expresión con la elevación de cada entidad."))
+        self._add(form, "offset", tr("Desplazar"), _spin(-100000, 100000, " m"))
 
-        form = self._group("Extrusión", box_layout)
-        self._add(form, "extrusion", "Tipo", _combo(EXTRUSIONS))
-        self._add(form, "expression", "Altura", QgsFieldExpressionWidget())
-        self._add(form, "unit", "Unidad", _combo(UNITS), "Unidad de los campos de altura y elevación.")
-        self._add(form, "exaggeration", "Exagerar", _spin(0.01, 10000, " ×"))
+        form = self._group(tr("Extrusión"), box_layout)
+        self._add(form, "extrusion", tr("Tipo"), _combo(EXTRUSIONS))
+        self._add(form, "expression", tr("Altura"), QgsFieldExpressionWidget())
+        self._add(form, "unit", tr("Unidad"), _combo(UNITS), tr("Unidad de los campos de altura y elevación."))
+        self._add(form, "exaggeration", tr("Exagerar"), _spin(0.01, 10000, " ×"))
 
-        form = self._group("Símbolo", box_layout)
-        self._add(form, "shape", "Forma", _combo(SHAPES))
-        self._add(form, "model", "Archivo", QgsFileWidget())
-        self._widgets["model"].setFilter("Modelos 3D (*.glb *.gltf *.obj *.fbx *.dae *.stl *.ply)")
-        self._add(form, "model_color", "", QCheckBox("Pintar con el color de la clase"))
-        self._add(form, "width", "Ancho", _spin(0.001, 1000000))
-        self._add(form, "height", "Alto", _spin(0.001, 1000000))
-        self._add(form, "proportional", "", QCheckBox("El ancho crece con la altura"))
-        self._add(form, "anchor_base", "", QCheckBox("Apoyar en la base"))
-        self._add(form, "heading", "Rumbo", _spin(-360, 360, " °"))
-        self._add(form, "tilt", "Inclinación", _spin(-360, 360, " °"))
-        self._add(form, "roll", "Balanceo", _spin(-360, 360, " °"))
-        self._add(form, "line_style", "Perfil", _combo(LINES))
-        self._add(form, "line_width", "Ancho", _spin(0.01, 100000))
-        self._add(form, "line_height", "Alto", _spin(0, 100000, " m"))
-        self._add(form, "line_anchor", "Anclaje", _combo(ANCHORS))
-        self._add(form, "faces", "Caras", _combo(FACES))
-        self._add(form, "culling", "Lados", _combo(CULLINGS))
-        self._add(form, "edges", "", QCheckBox("Dibujar bordes"))
-        self._add(form, "edge_color", "Color borde", QgsColorButton())
-        self._add(form, "edge_width", "Grosor", _spin(0.1, 50, " px"))
+        form = self._group(tr("Símbolo"), box_layout)
+        self._add(form, "shape", tr("Forma"), _combo(SHAPES))
+        self._add(form, "model", tr("Archivo"), QgsFileWidget())
+        self._widgets["model"].setFilter(tr("Modelos 3D (*.glb *.gltf *.obj *.fbx *.dae *.stl *.ply)"))
+        self._add(form, "model_color", "", QCheckBox(tr("Pintar con el color de la clase")))
+        self._add(form, "width", tr("Ancho"), _spin(0.001, 1000000))
+        self._add(form, "height", tr("Alto"), _spin(0.001, 1000000))
+        self._add(form, "proportional", "", QCheckBox(tr("El ancho crece con la altura")))
+        self._add(form, "anchor_base", "", QCheckBox(tr("Apoyar en la base")))
+        self._add(form, "heading", tr("Rumbo"), _spin(-360, 360, " °"))
+        self._add(form, "tilt", tr("Inclinación"), _spin(-360, 360, " °"))
+        self._add(form, "roll", tr("Balanceo"), _spin(-360, 360, " °"))
+        self._add(form, "line_style", tr("Perfil"), _combo(LINES))
+        self._add(form, "line_width", tr("Ancho"), _spin(0.01, 100000))
+        self._add(form, "line_height", tr("Alto"), _spin(0, 100000, " m"))
+        self._add(form, "line_anchor", tr("Anclaje"), _combo(ANCHORS))
+        self._add(form, "faces", tr("Caras"), _combo(FACES))
+        self._add(form, "culling", tr("Lados"), _combo(CULLINGS))
+        self._add(form, "edges", "", QCheckBox(tr("Dibujar bordes")))
+        self._add(form, "edge_color", tr("Color borde"), QgsColorButton())
+        self._add(form, "edge_width", tr("Grosor"), _spin(0.1, 50, " px"))
 
-        form = self._group("Color y material", box_layout)
-        self._add(form, "color_source", "Color", _combo(COLORS))
-        self._add(form, "color", "Color único", QgsColorButton())
+        form = self._group(tr("Color y material"), box_layout)
+        self._add(form, "color_source", tr("Color"), _combo(COLORS))
+        self._add(form, "color", tr("Color único"), QgsColorButton())
         self._widgets["color"].setAllowOpacity(True)
-        self._add(form, "material", "Material", _combo(MATERIALS))
-        self._add(form, "texture", "Imagen", QgsFileWidget())
-        self._widgets["texture"].setFilter("Imágenes (*.png *.jpg *.jpeg *.tif *.tiff *.bmp)")
-        self._add(form, "texture_size", "Tamaño", _spin(0.01, 100000, " m"), "Metros que mide la imagen sobre la superficie.")
+        self._add(form, "material", tr("Material"), _combo(MATERIALS))
+        self._add(form, "texture", tr("Imagen"), QgsFileWidget())
+        self._widgets["texture"].setFilter(tr("Imágenes (*.png *.jpg *.jpeg *.tif *.tiff *.bmp)"))
+        self._add(form, "texture_size", tr("Tamaño"), _spin(0.01, 100000, " m"), tr("Metros que mide la imagen sobre la superficie."))
 
-        self.import_button = QPushButton("Leer 3D de un .lyrx…")
-        self.import_button.setToolTip("Toma de una capa de ArcGIS Pro la extrusión, la elevación y el estilo 3D.")
+        self.import_button = QPushButton(tr("Leer 3D de un .lyrx…"))
+        self.import_button.setToolTip(tr("Toma de una capa de ArcGIS Pro la extrusión, la elevación y el estilo 3D."))
         self.import_button.clicked.connect(lambda *_: self.open_lyrx_dialog())
         root.addWidget(self.import_button)
 
-        view = QGroupBox("Vista 3D del proyecto")
+        view = self.view_box = QGroupBox(tr("Vista 3D del proyecto"))
         view_form = QFormLayout(view)
         self.terrain = QgsMapLayerComboBox()
         self.terrain.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -145,26 +147,29 @@ class Symbology3DPanel(QWidget):
         self.sun_azimuth.setValue(scene.DEFAULTS["azimuth"])
         self.sun_altitude = _spin(1, 90, " °", 0, 5)
         self.sun_altitude.setValue(scene.DEFAULTS["altitude"])
-        self.outline = QCheckBox("Realzar bordes")
+        self.outline = QCheckBox(tr("Realzar bordes"))
         self.outline.setChecked(True)
-        self.open_button = QPushButton("Abrir vista 3D")
+        self.open_button = QPushButton(tr("Abrir vista 3D"))
         self.open_button.clicked.connect(lambda *_: self.open_view())
-        view_form.addRow("Relieve (MDE)", self.terrain)
-        view_form.addRow("Exagerar", self.terrain_scale)
-        view_form.addRow("Azimut del sol", self.sun_azimuth)
-        view_form.addRow("Altura del sol", self.sun_altitude)
+        view_form.addRow(tr("Relieve (MDE)"), self.terrain)
+        view_form.addRow(tr("Exagerar"), self.terrain_scale)
+        view_form.addRow(tr("Azimut del sol"), self.sun_azimuth)
+        view_form.addRow(tr("Altura del sol"), self.sun_altitude)
         view_form.addRow(self.outline)
         view_form.addRow(self.open_button)
         root.addWidget(view)
         root.addStretch(1)
         self.open_button.setEnabled(scene.can_open_view(iface))
         if not scene.can_open_view(iface):
-            self.open_button.setToolTip("Disponible desde QGIS 3.36. En esta versión usa Ver → Vistas de mapa 3D.")
+            self.open_button.setToolTip(tr("Disponible desde QGIS 3.36. En esta versión usa Ver → Vistas de mapa 3D."))
 
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(APPLY_DELAY_MS)
         self.timer.timeout.connect(self.apply)
+        self.outside = QTimer(self)
+        self.outside.setSingleShot(True)
+        self.outside.timeout.connect(self.reload)
         self.set_options(engine.DEFAULTS)
         self.set_layer(None)
 
@@ -210,10 +215,11 @@ class Symbology3DPanel(QWidget):
                 result[key] = widget.filePath()
             else:
                 result[key] = widget.asExpression()
-        return result
+        return {**result, **self._from_gallery}
 
     def set_options(self, options):
         options = {**engine.DEFAULTS, **options}
+        self._from_gallery = {key: options[key] for key in self._from_gallery}
         previous, self._loading = self._loading, True
         try:
             for key, widget in self._widgets.items():
@@ -242,6 +248,7 @@ class Symbology3DPanel(QWidget):
         solid = point and o["shape"] != "billboard"
         model = point and o["shape"] == "model"
         extruded = o["extrusion"] != "none"
+        parts = polygon and o["extrusion"] == "parts"  # cada piso trae su aspecto
         profile = line and o["line_style"]
         visible = {
             "expression": extruded,
@@ -261,14 +268,16 @@ class Symbology3DPanel(QWidget):
             "line_width": line and profile != "wall",
             "line_height": profile in ("wall", "rectangle") and not extruded,
             "line_anchor": profile in ("square", "rectangle") and not extruded,
-            "faces": polygon and extruded,
+            "faces": polygon and extruded and not parts,
             "culling": polygon,
-            "edges": polygon,
-            "edge_color": polygon and o["edges"],
-            "edge_width": polygon and o["edges"],
-            "color": o["color_source"] == "single",
-            "texture": o["material"] == "texture",
-            "texture_size": o["material"] == "texture",
+            "edges": polygon and not parts,
+            "edge_color": polygon and o["edges"] and not parts,
+            "edge_width": polygon and o["edges"] and not parts,
+            "color_source": not parts,
+            "color": o["color_source"] == "single" and not parts,
+            "material": not parts,
+            "texture": o["material"] == "texture" and not parts,
+            "texture_size": o["material"] == "texture" and not parts,
         }
         self._show_rows([key for _, key, _, _ in self._rows if visible.get(key, True)])
         self._widgets["width"].setSuffix(" ×" if model else " m")
@@ -277,6 +286,9 @@ class Symbology3DPanel(QWidget):
         # QGIS solo aplica texturas a polígonos.
         item = self._widgets["material"].model().item(len(MATERIALS) - 1)
         item.setEnabled(polygon)
+        self._widgets["extrusion"].model().item(len(EXTRUSIONS) - 1).setEnabled(polygon and bool(o["parts"]))
+        self._widgets["expression"].setToolTip(tr("Opcional: el edificio se estira hasta esa altura. Vacío, conserva la suya.") if parts else "")
+        self._widgets["model"].lineEdit().setPlaceholderText(tr("Los de la galería de ArcGIS Pro") if o["models"] else "")
 
     def _show_rows(self, keys):
         """Deja en los formularios solo esas filas (una fila oculta seguiría ocupando su espacio en Qt 5)."""
@@ -301,7 +313,7 @@ class Symbology3DPanel(QWidget):
         if self.timer.isActive():
             self.timer.stop()
             self.apply()  # lo pendiente es de la capa anterior
-        for name, slot in (("rendererChanged", self._on_2d_changed), ("styleChanged", self.reload)):
+        for name, slot in (("rendererChanged", self._on_2d_changed), ("styleChanged", self.reload), ("renderer3DChanged", self._on_3d_changed)):
             if self.layer is not None:
                 try:
                     getattr(self.layer, name).disconnect(slot)
@@ -315,6 +327,7 @@ class Symbology3DPanel(QWidget):
         if usable:
             layer.rendererChanged.connect(self._on_2d_changed)
             layer.styleChanged.connect(self.reload)
+            layer.renderer3DChanged.connect(self._on_3d_changed)
         previous, self._loading = self._loading, True
         try:
             for key in ("elevation", "expression"):
@@ -337,6 +350,11 @@ class Symbology3DPanel(QWidget):
             self._loading = previous
         self.native_hint.setVisible(native and stored is None)
         self.set_options(stored or {})
+
+    def _on_3d_changed(self):
+        """Otro panel cambió el 3D de la capa. Se lee un momento después: las opciones se guardan luego del renderizador."""
+        if not self._applying:
+            self.outside.start()
 
     def _on_toggled(self, checked):
         if self._loading or self.layer is None:
@@ -366,15 +384,15 @@ class Symbology3DPanel(QWidget):
         """Los colores 3D siguen a la simbología 2D."""
         if self._applying or self._loading or not self.box.isChecked():
             return
-        if self._widgets["color_source"].currentData() == "2d" or self._widgets["shape"].currentData() == "billboard":
+        if self._widgets["color_source"].currentData() == "2d" or self._widgets["shape"].currentData() in ("billboard", "model"):
             self.timer.start()
 
     def _missing_input(self):
         """Falta un dato que el usuario está por elegir: todavía no es un error."""
         o = self.options()
         kind = engine.geometry_type(self.layer)
-        return ((o["extrusion"] != "none" and not o["expression"].strip())
-                or (kind == "point" and o["shape"] == "model" and not o["model"])
+        return ((o["extrusion"] not in ("none", "parts") and not o["expression"].strip())
+                or (kind == "point" and o["shape"] == "model" and not o["model"] and not o["models"])
                 or (o["material"] == "texture" and not o["texture"]))
 
     def apply(self):
@@ -382,7 +400,7 @@ class Symbology3DPanel(QWidget):
             return
         notes = self._change(lambda: engine.apply_to_layer(self.layer, self.options()))
         if notes and notes != self._shown_notes:
-            self.done.emit("Aproximaciones: " + "; ".join(notes))
+            self.done.emit(tr("Aproximaciones: ") + "; ".join(notes))
         if notes is not None:
             self._shown_notes = notes
 
@@ -401,11 +419,30 @@ class Symbology3DPanel(QWidget):
         finally:
             self._applying = False
 
+    def use_gallery(self, symbol, found):
+        """Pone en la capa el modelo o el edificio elegido en la galería. ``symbol`` es el símbolo 2D que lo acompaña."""
+        if self.layer is None:
+            return False
+        options = self.options()
+        if "parts" in found:
+            options.update(extrusion="parts", parts=found["parts"], expression="" if options["extrusion"] != "parts" else options["expression"])
+        else:
+            options["models"] = {**options["models"], engine.model_key(symbol): found["model"]}
+            if options["shape"] != "model" or options["model"]:
+                options.update(shape="model", model="", model_color=False, width=1.0, height=1.0)
+        self.timer.stop()
+        self.set_options(options)
+        previous, self._loading = self._loading, True
+        self.box.setChecked(True)
+        self._loading = previous
+        self.apply()
+        return True
+
     # -- .lyrx --------------------------------------------------------------------------------------
     def open_lyrx_dialog(self):
         from qgis.PyQt.QtWidgets import QFileDialog
 
-        path, _ = QFileDialog.getOpenFileName(self, "Capa de ArcGIS Pro", "", "Capa de ArcGIS Pro (*.lyrx)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Capa de ArcGIS Pro"), "", tr("Capa de ArcGIS Pro (*.lyrx)"))
         if path:
             self.import_lyrx(path)
 
@@ -415,7 +452,7 @@ class Symbology3DPanel(QWidget):
         try:
             options, notes = lyrx.options_from_lyrx(path)
             if options is None:
-                raise ValueError("La capa de ArcGIS no tiene extrusión, desplazamiento ni símbolos 3D.")
+                raise ValueError(tr("La capa de ArcGIS no tiene extrusión, desplazamiento ni símbolos 3D."))
             engine.build_renderer(self.layer, options)  # avisa antes de tocar el panel si algo no sirve en esta capa
         except Exception as error:  # el usuario ve el motivo en la barra de mensajes
             self.failed.emit(str(error))
@@ -427,7 +464,7 @@ class Symbology3DPanel(QWidget):
         self._loading = previous
         self.apply()
         if notes:
-            self.done.emit("3D importado. Aproximaciones: " + "; ".join(notes))
+            self.done.emit(tr("3D importado. Aproximaciones: ") + "; ".join(notes))
         return True
 
     # -- vista 3D --------------------------------------------------------------------------------------
@@ -439,6 +476,9 @@ class Symbology3DPanel(QWidget):
     def open_view(self):
         try:
             raster = self.terrain.currentLayer()
+            if scene.OPENER is not None and scene.OPENER(raster, self.terrain_scale.value(), self.sun_azimuth.value(),
+                                                         self.sun_altitude.value(), self.outline.isChecked()):
+                return
             if raster is not None:
                 scene.set_terrain(raster, self.terrain_scale.value())
             scene.open_view(self.iface, {

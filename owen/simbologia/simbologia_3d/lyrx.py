@@ -5,6 +5,7 @@ Las claves salen de la especificación pública del CIM (github.com/Esri/cim-spe
 
 import json
 import re
+from .i18n import tr
 
 #: Unidades lineales (código EPSG) → unidad del panel.
 _UNITS = {9001: "m", 9002: "ft", 9003: "ft", 9036: "km"}
@@ -23,7 +24,7 @@ def read(path):
         with open(path, encoding="utf-8-sig") as handle:
             return json.load(handle)
     except (OSError, ValueError) as error:
-        raise ValueError(f"No se pudo leer la capa de ArcGIS: {error}") from error
+        raise ValueError(tr("No se pudo leer la capa de ArcGIS: {error}").format(error=error)) from error
 
 
 def to_expression(text):
@@ -47,7 +48,7 @@ def _expression(definition, key, what, notes):
         return ""
     converted = to_expression(text)
     if converted is None:
-        notes.append(f"la expresión de {what} «{text}» no se convierte: escríbela en el panel")
+        notes.append(tr("la expresión de {what} «{text}» no se convierte: escríbela en el panel").format(what=what, text=text))
         return ""
     return converted
 
@@ -57,7 +58,7 @@ def _unit(value, notes):
     if code is None:
         return "m"
     if code not in _UNITS:
-        notes.append(f"la unidad de extrusión {code} no está en el panel: se usaron metros")
+        notes.append(tr("la unidad de extrusión {code} no está en el panel: se usaron metros").format(code=code))
     return _UNITS.get(code, "m")
 
 
@@ -80,8 +81,8 @@ def _marker(layer, real_size, options, notes):
     if kind in _SHAPES:
         options["shape"] = _SHAPES[kind]
     else:
-        notes.append("el modelo 3D del símbolo no se importa: guárdalo como glTF y elígelo en el panel"
-                     if kind == "Unknown" else f"QGIS no tiene la forma «{kind}»: elige otra o un modelo glTF")
+        notes.append(tr("el modelo 3D del símbolo no se importa: guárdalo como glTF y elígelo en el panel")
+                     if kind == "Unknown" else tr("QGIS no tiene la forma «{kind}»: elige otra o un modelo glTF").format(kind=kind))
     if "z" in (layer.get("anchorPoint") or {}):
         options["anchor_base"] = float(layer["anchorPoint"]["z"]) < 0
     size = float(layer.get("size") or 0)
@@ -89,7 +90,7 @@ def _marker(layer, real_size, options, notes):
         options["height"] = size
         options["width"] = float(layer.get("width") or size)
     elif size:
-        notes.append("el tamaño del símbolo está en puntos de pantalla y QGIS usa metros: ajústalo en el panel")
+        notes.append(tr("el tamaño del símbolo está en puntos de pantalla y QGIS usa metros: ajústalo en el panel"))
     options["tilt"], options["roll"] = float(layer.get("angleX") or 0), float(layer.get("angleY") or 0)
     rotation = float(layer.get("rotation") or 0)
     options["heading"] = rotation if layer.get("rotateClockwise") else -rotation
@@ -100,12 +101,12 @@ def _stroke(layer, real_size, options, notes):
     if style is None:
         return
     if style == "Tube":
-        notes.append("QGIS no tiene líneas de tubo redondo: se usó el perfil cuadrado")
+        notes.append(tr("QGIS no tiene líneas de tubo redondo: se usó el perfil cuadrado"))
     options["line_style"] = _LINES.get(style, "strip")
     options["line_anchor"] = _ANCHORS.get(layer.get("anchor3D"), "center")
     width = float(layer.get("width") or 0)
     if not real_size:
-        notes.append("el ancho de la línea está en puntos de pantalla y QGIS usa metros: ajústalo en el panel")
+        notes.append(tr("el ancho de la línea está en puntos de pantalla y QGIS usa metros: ajústalo en el panel"))
         return
     options["line_width"] = width or 1.0
     options["line_height"] = width if style == "Wall" else float(layer.get("height3D") or width)
@@ -116,19 +117,19 @@ def options_from_document(document):
     definitions = document.get("layerDefinitions") or [document]
     definition = next((item for item in definitions if item.get("renderer")), None)
     if definition is None:
-        raise ValueError("El archivo .lyrx no contiene una capa de entidades con simbología.")
+        raise ValueError(tr("El archivo .lyrx no contiene una capa de entidades con simbología."))
     options, notes = {}, []
 
     extrusion = definition.get("extrusion") or {}
     mode = _EXTRUSIONS.get(extrusion.get("extrusionType"))
     if mode:
-        text = _expression(extrusion, "extrusionExpression", "extrusión", notes)
+        text = _expression(extrusion, "extrusionExpression", tr("extrusión"), notes)
         if text:
             options.update(extrusion=mode, expression=text, unit=_unit(extrusion.get("extrusionUnit"), notes))
 
     for variable in (definition.get("renderer") or {}).get("visualVariables") or []:
         if variable.get("type") == "CIMSizeVisualVariable" and variable.get("axis") == "HeightAxis" and not mode:
-            text = _expression(variable, "valueExpression", "altura", notes)
+            text = _expression(variable, "valueExpression", tr("altura"), notes)
             if text and variable.get("variableType") == "Expression":
                 options.update(extrusion="base", expression=text, unit=_unit(variable.get("valueUnits"), notes))
 
@@ -145,11 +146,11 @@ def options_from_document(document):
         elif layer.get("type") == "CIMSolidStroke" and symbol.get("type") == "CIMLineSymbol" and "line_style" not in options:
             _stroke(layer, real_size, options, notes)
         elif layer.get("type") == "CIMProceduralSymbolLayer":
-            notes.append("los símbolos por reglas (CityEngine) no existen en QGIS")
+            notes.append(tr("los símbolos por reglas (CityEngine) no existen en QGIS"))
         elif layer.get("type") == "CIMWaterFill":
-            notes.append("el relleno de agua animada no existe en QGIS: se usó el color")
+            notes.append(tr("el relleno de agua animada no existe en QGIS: se usó el color"))
         elif layer.get("type") == "CIMMaterialSymbolLayer":
-            notes.append("los materiales de multiparche se toman como un color")
+            notes.append(tr("los materiales de multiparche se toman como un color"))
 
     properties = definition.get("layer3DProperties") or {}
     culling = _CULLING.get(properties.get("layerFaceCulling"))
@@ -165,7 +166,7 @@ def options_from_document(document):
         options["altitude"] = "ground"
     else:
         options["altitude"] = "relative" if elevation.get("elevationSurfaceLayerURI") else "absolute"
-        options["elevation"] = _expression(definition, "featureElevationExpression", "elevación", notes)
+        options["elevation"] = _expression(definition, "featureElevationExpression", tr("elevación"), notes)
     if culling:
         options["culling"] = culling
     if properties.get("isLayerLit") is False:
@@ -174,7 +175,7 @@ def options_from_document(document):
     if exaggeration != 1:
         options["exaggeration"] = exaggeration
     if properties.get("maxDistance") and float(properties["maxDistance"]) > 0:
-        notes.append("QGIS no oculta una capa 3D por distancia a la cámara")
+        notes.append(tr("QGIS no oculta una capa 3D por distancia a la cámara"))
     return options, notes
 
 

@@ -349,7 +349,7 @@ def test_smooth_algorithms(provider):
 def test_paek_keeps_straight_lines_and_circles(provider):
     from owen.simbologia.carto.generalize import paek
 
-    assert [tuple(round(v, 9) for v in p) for p in paek([(0, 0), (3, 0), (10, 0)], False, 4)] == [(0, 0), (10, 0)]
+    assert [c for point in paek([(0, 0), (3, 0), (10, 0)], False, 4) for c in point] == pytest.approx([0, 0, 10, 0])
     circle = [(100 * math.cos(k * math.pi / 60), 100 * math.sin(k * math.pi / 60)) for k in range(120)]
     smooth = paek(circle + circle[:1], True, 60)
     assert smooth[0] == smooth[-1]

@@ -6,6 +6,7 @@ from qgis.core import QgsGeometry, QgsPointXY
 
 from .angle import main_direction
 from .geometry import Index, line_parts
+from ..i18n import tr
 
 ROUNDS = 150
 KEEP = 0  # jerarquía que nunca se oculta
@@ -203,7 +204,7 @@ def resolve_buildings(buildings, barriers, gap, size, feedback=None):
     for turn in range(ROUNDS):
         if feedback is not None:
             if feedback.isCanceled():
-                raise ValueError("Se canceló la herramienta.")
+                raise ValueError(tr("Se canceló la herramienta."))
             feedback.setProgress(80 * turn / ROUNDS)
         moved = False
         near = Index([building.shape for building in buildings])

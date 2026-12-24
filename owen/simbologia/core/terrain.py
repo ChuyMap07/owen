@@ -27,6 +27,7 @@ from qgis.core import (
 
 from . import blend, raster as raster_core
 from ..compat import symbol_layer_property
+from ..i18n import tr
 
 
 _POINTS = getattr(QgsUnitTypes, "RenderPoints", None) or QgsUnitTypes.RenderUnit.Points
@@ -44,7 +45,7 @@ def box_blur(grid, size):
     """Media móvil de ``size`` × ``size`` píxeles (ArcGIS: Estadística → Media)."""
     size = int(size)
     if size < 1:
-        raise TerrainError("La ventana de suavizado debe ser de al menos 1 píxel.")
+        raise TerrainError(tr("La ventana de suavizado debe ser de al menos 1 píxel."))
     if size == 1:
         return grid.copy()
     before = size // 2
@@ -76,7 +77,7 @@ def _gdal():
     try:
         from osgeo import gdal
     except ImportError as error:
-        raise TerrainError("No se encontró GDAL en este QGIS: %s" % error)
+        raise TerrainError(tr("No se encontró GDAL en este QGIS: %s") % error)
     gdal.UseExceptions()
     return gdal
 
@@ -87,7 +88,7 @@ def read_dem(layer, band=1):
     source = layer.source().split("|")[0]
     dataset = gdal.Open(source)
     if dataset is None:
-        raise TerrainError("No se pudo abrir el ráster %s." % layer.name())
+        raise TerrainError(tr("No se pudo abrir el ráster %s.") % layer.name())
     data_band = dataset.GetRasterBand(int(band))
     grid = data_band.ReadAsArray().astype("float64")
     nodata = data_band.GetNoDataValue()
@@ -95,12 +96,12 @@ def read_dem(layer, band=1):
     if nodata is not None:
         mask |= grid == nodata
     if mask.all():
-        raise TerrainError("El ráster %s no tiene celdas con datos." % layer.name())
+        raise TerrainError(tr("El ráster %s no tiene celdas con datos.") % layer.name())
     grid[mask] = grid[~mask].mean()
     transform = dataset.GetGeoTransform()
     cell = abs(transform[1])
     if cell <= 0:
-        raise TerrainError("El ráster %s no tiene tamaño de celda válido." % layer.name())
+        raise TerrainError(tr("El ráster %s no tiene tamaño de celda válido.") % layer.name())
     return grid, cell, dataset
 
 
@@ -145,15 +146,15 @@ def build_graphite(dem_layer, folder, band=1, blur=6, std_factor=4.0, with_eleva
     la segunda de la mitad de tamaño) con Luz suave, y opcionalmente el MDE con Luz suave.
     """
     if not isinstance(dem_layer, QgsRasterLayer) or not dem_layer.isValid():
-        raise TerrainError("Elige una capa ráster de elevación.")
+        raise TerrainError(tr("Elige una capa ráster de elevación."))
     if not os.path.isdir(folder):
-        raise TerrainError("La carpeta de salida no existe: %s" % folder)
+        raise TerrainError(tr("La carpeta de salida no existe: %s") % folder)
     grid, cell, dataset = read_dem(dem_layer, band)
     base = os.path.splitext(os.path.basename(dem_layer.source().split("|")[0]))[0]
 
     hill = QgsRasterLayer(dem_layer.source(), "Hillshade (%s)" % dem_layer.name())
     if not hill.isValid():
-        raise TerrainError("No se pudo abrir el MDE para el hillshade.")
+        raise TerrainError(tr("No se pudo abrir el MDE para el hillshade."))
     # Con el MDE en grados la elevación (metros) se exagera ~111 000 veces y el sombreado sale negro.
     z_factor = 1.0 / 111320.0 if dem_layer.crs().isGeographic() else 1.0
     hill.setRenderer(raster_core.build_hillshade(hill, band, z_factor=z_factor))
@@ -161,20 +162,20 @@ def build_graphite(dem_layer, folder, band=1, blur=6, std_factor=4.0, with_eleva
 
     result = [(hill, "Normal")]
     for title, matrix in (
-        ("Curvatura fina", curvature(grid, cell)),
-        ("Curvatura generalizada", curvature(box_blur(box_blur(grid, blur), max(1, int(blur) // 2)), cell)),
+        (tr("Curvatura fina"), curvature(grid, cell)),
+        (tr("Curvatura generalizada"), curvature(box_blur(box_blur(grid, blur), max(1, int(blur) // 2)), cell)),
     ):
         path = os.path.join(folder, "%s_%s.tif" % (base, "fina" if "fina" in title else "general"))
         write_float_raster(path, matrix, dataset)
         layer = QgsRasterLayer(path, "%s (%s)" % (title, dem_layer.name()))
         if not layer.isValid():
-            raise TerrainError("No se pudo abrir la curvatura escrita en %s." % path)
+            raise TerrainError(tr("No se pudo abrir la curvatura escrita en %s.") % path)
         _gray_stretched(layer, std_factor)
-        result.append((layer, "Luz suave"))
+        result.append((layer, tr("Luz suave")))
     if with_elevation:
-        top = QgsRasterLayer(dem_layer.source(), "Elevación (%s)" % dem_layer.name())
+        top = QgsRasterLayer(dem_layer.source(), tr("Elevación (%s)") % dem_layer.name())
         _gray_stretched(top, std_factor)
-        result.append((top, "Luz suave"))
+        result.append((top, tr("Luz suave")))
     for layer, mode in result:
         blend.apply_blend(layer, mode)
     return result
@@ -208,7 +209,7 @@ def _color_layer(path, title, stops, low, high):
     """Ráster de una banda con rampa ``[(posición, color)]`` (admite transparencia)."""
     layer = QgsRasterLayer(path, title)
     if not layer.isValid():
-        raise TerrainError("No se pudo abrir el ráster escrito en %s." % path)
+        raise TerrainError(tr("No se pudo abrir el ráster escrito en %s.") % path)
     middle = [QgsGradientStop(position, QColor(color)) for position, color in stops[1:-1]]
     ramp = QgsGradientColorRamp(QColor(stops[0][1]), QColor(stops[-1][1]), False, middle)
     layer.setRenderer(raster_core.build_stretch(layer, 1, ramp, float(low), float(high)))
@@ -232,9 +233,9 @@ class _Workspace:
 
     def __init__(self, dem_layer, folder, band=1):
         if not isinstance(dem_layer, QgsRasterLayer) or not dem_layer.isValid():
-            raise TerrainError("Elige una capa ráster de elevación.")
+            raise TerrainError(tr("Elige una capa ráster de elevación."))
         if not os.path.isdir(folder):
-            raise TerrainError("La carpeta de salida no existe: %s" % folder)
+            raise TerrainError(tr("La carpeta de salida no existe: %s") % folder)
         self.grid, self.cell, self.dataset = read_dem(dem_layer, band)
         data_band = self.dataset.GetRasterBand(int(band))
         raw, nodata = data_band.ReadAsArray().astype("float64"), data_band.GetNoDataValue()
@@ -264,11 +265,11 @@ def build_chromatic(dem_layer, folder, band=1, azimuths=(315.0, 75.0, 195.0), al
     """Tres luces (roja, verde y azul) desde rumbos distintos, sumadas con Trama. De abajo hacia arriba."""
     work = _Workspace(dem_layer, folder, band)
     entries = []
-    for title, suffix, color, azimuth in zip(("Luz roja", "Luz verde", "Luz azul"), ("rojo", "verde", "azul"),
+    for title, suffix, color, azimuth in zip((tr("Luz roja"), tr("Luz verde"), tr("Luz azul")), ("rojo", "verde", "azul"),
                                              ("#ff0000", "#00ff00", "#0000ff"), azimuths):
         layer = work.layer("luz_" + suffix, title, hillshade_grid(work.grid, work.cell, azimuth, altitude),
                            [(0.0, "#000000"), (1.0, color)], 0, 255)
-        entries.append((layer, "Pantalla" if entries else "Normal"))
+        entries.append((layer, tr("Pantalla") if entries else "Normal"))
     return _with_blend(entries)
 
 
@@ -280,15 +281,15 @@ def build_ambient(dem_layer, folder, band=1, blurs=(1, 10, 20)):
     entries = []
     for blur, matrix in zip(blurs, smooth):
         layer = work.layer("sombra_%d" % blur, "Hillshade %d px" % blur, hillshade_grid(matrix, work.cell), gray, 0, 255)
-        entries.append((layer, "Luz suave" if entries else "Normal"))
+        entries.append((layer, tr("Luz suave") if entries else "Normal"))
     slopes = [np.degrees(slope_aspect(matrix, work.cell)[0]) for matrix in smooth]
     for blur, slope in zip(blurs, slopes):
-        entries.append((work.layer("pendiente_%d" % blur, "Pendiente %d px" % blur, slope, inverted, 0, 90), "Multiplicar"))
+        entries.append((work.layer("pendiente_%d" % blur, tr("Pendiente %d px") % blur, slope, inverted, 0, 90), tr("Multiplicar")))
     edges = hillshade_grid(slopes[0], work.cell)
     # 0 a 361: el terreno plano (180) queda en gris medio, que Luz suave no altera.
-    entries.append((work.layer("bordes", "Bordes de pendiente", edges, inverted, 0, 361), "Luz suave"))
+    entries.append((work.layer("bordes", tr("Bordes de pendiente"), edges, inverted, 0, 361), tr("Luz suave")))
     for layer, mode in entries:
-        if mode == "Multiplicar":
+        if mode == tr("Multiplicar"):
             layer.setOpacity(0.5)  # tres pendientes completas ennegrecen el relieve abrupto
     return _with_blend(entries)
 
@@ -300,9 +301,9 @@ def build_mist(dem_layer, folder, band=1):
     lights = [hillshade_grid(work.grid, work.cell, azimuth) for azimuth in (225.0, 270.0, 315.0, 0.0)]
     low, high = float(np.nanmin(work.grid)), float(np.nanmax(work.grid))
     return _with_blend([
-        (work.layer("relieve_multi", "Relieve multidireccional", np.mean(lights, axis=0), shade, 0, 255), "Normal"),
-        (work.layer("relieve", "Relieve", lights[2], shade, 0, 255), "Normal"),
-        (work.layer("bruma", "Bruma", work.grid, [(0.0, "#ccdbe9f2"), (0.35, "#59d3e4ef"), (0.7, "#00d3e4ef"), (1.0, "#00ffffff")],
+        (work.layer("relieve_multi", tr("Relieve multidireccional"), np.mean(lights, axis=0), shade, 0, 255), "Normal"),
+        (work.layer("relieve", tr("Relieve"), lights[2], shade, 0, 255), "Normal"),
+        (work.layer("bruma", tr("Bruma"), work.grid, [(0.0, "#ccdbe9f2"), (0.35, "#59d3e4ef"), (0.7, "#00d3e4ef"), (1.0, "#00ffffff")],
                     low, high), "Normal"),
     ])
 
@@ -311,8 +312,8 @@ def build_pebbles(dem_layer, folder, band=1, step=6, color_light="#fff6dc", colo
     """Relieve de guijarros: un punto de luz y uno de sombra por celda, de tamaño según el sombreado."""
     work = _Workspace(dem_layer, folder, band)
     result = []
-    for title, suffix, azimuth, color in (("Guijarros de sombra", "guijarros_sombra", 135.0, color_shade),
-                                          ("Guijarros de luz", "guijarros_luz", 315.0, color_light)):
+    for title, suffix, azimuth, color in ((tr("Guijarros de sombra"), "guijarros_sombra", 135.0, color_shade),
+                                          (tr("Guijarros de luz"), "guijarros_luz", 315.0, color_light)):
         shade = hillshade_grid(work.grid, work.cell, azimuth)
         flat = 255.0 * np.sin(np.radians(45.0))
         source = work.layer(suffix, title, np.clip(shade - flat, 0.0, None), [(0.0, "#000000"), (1.0, "#ffffff")], 0, 255)
@@ -329,13 +330,13 @@ def shear_oblique(grid, cell, angle=25.0, empty=None):
     Devuelve ``(matriz, filas añadidas al norte)``; las celdas sin terreno quedan en NaN.
     """
     if not 5 <= angle < 90:
-        raise TerrainError("El ángulo debe estar entre 5 y 90 grados.")
+        raise TerrainError(tr("El ángulo debe estar entre 5 y 90 grados."))
     rows, columns = grid.shape
     # tan(45°) no da 1 exacto en todos los equipos: sin redondear, sobraría una fila.
     lift = np.round((grid - grid.min()) / np.tan(np.radians(angle)) / cell, 9)
     extra = int(np.ceil(lift.max()))
     if extra > 4 * rows:
-        raise TerrainError("El relieve se saldría del mapa: usa un ángulo mayor.")
+        raise TerrainError(tr("El relieve se saldría del mapa: usa un ángulo mayor."))
     target = np.arange(rows)[:, None] - lift + extra  # fila de destino de cada celda
     result = np.full((rows + extra, columns), np.nan)
     if empty is not None:
@@ -367,20 +368,20 @@ def oblique_dem(dem_layer, folder, band=1, angle=25.0):
     path = os.path.join(folder, "%s_oblicuo.tif" % work.base)
     x, width, rx, y, ry, height = work.dataset.GetGeoTransform()
     if rx or ry:
-        raise TerrainError("El MDE está girado: reproyéctalo primero.")
+        raise TerrainError(tr("El MDE está girado: reproyéctalo primero."))
     out = _gdal().GetDriverByName("GTiff").Create(path, grid.shape[1], grid.shape[0], 1, _gdal().GDT_Float32,
                                                   ["COMPRESS=DEFLATE", "TILED=YES"])
     if out is None:
-        raise TerrainError("No se pudo escribir %s." % path)
+        raise TerrainError(tr("No se pudo escribir %s.") % path)
     out.SetGeoTransform((x, width, 0, y - extra * height, 0, height))
     out.SetProjection(work.dataset.GetProjection())
     out.GetRasterBand(1).SetNoDataValue(-9999)
     out.GetRasterBand(1).WriteArray(np.where(np.isnan(grid), -9999, grid).astype("float32"))
     out.FlushCache()
     out = None
-    layer = QgsRasterLayer(path, "%s oblicuo" % work.name)
+    layer = QgsRasterLayer(path, tr("%s oblicuo") % work.name)
     if not layer.isValid():
-        raise TerrainError("No se pudo abrir el resultado: %s" % path)
+        raise TerrainError(tr("No se pudo abrir el resultado: %s") % path)
     return layer
 
 
@@ -395,7 +396,7 @@ def _polygonize(raster_path, out, field):
         ogr.GetDriverByName("GPKG").DeleteDataSource(out)
     target = ogr.GetDriverByName("GPKG").CreateDataSource(out)
     if target is None:
-        raise TerrainError("No se pudo escribir %s." % out)
+        raise TerrainError(tr("No se pudo escribir %s.") % out)
     reference = osr.SpatialReference()
     reference.ImportFromWkt(source.GetProjection())
     layer = target.CreateLayer("achurado", reference, ogr.wkbPolygon)
@@ -419,9 +420,9 @@ def aspect_hachures(dem_layer, folder, band=1, blur=None, min_slope=2.0, color="
     write_float_raster(path, classes, work.dataset)
     out = os.path.join(folder, "%s_achurado.gpkg" % work.base)
     _polygonize(path, out, "clase")
-    layer = QgsVectorLayer(out, "Achurado (%s)" % work.name, "ogr")
+    layer = QgsVectorLayer(out, tr("Achurado (%s)") % work.name, "ogr")
     if not layer.isValid():
-        raise TerrainError("No se pudo abrir el resultado: %s" % out)
+        raise TerrainError(tr("No se pudo abrir el resultado: %s") % out)
     layer.setSubsetString('"clase" > 0')
     style_aspect_hachures(layer, color)
     return layer
@@ -455,7 +456,7 @@ def contour_polygons(dem_layer, folder, interval, blur=12, band=1):
     import processing
 
     if interval <= 0:
-        raise TerrainError("El intervalo de curvas debe ser mayor que 0.")
+        raise TerrainError(tr("El intervalo de curvas debe ser mayor que 0."))
     grid, _cell, dataset = read_dem(dem_layer, band)
     smooth = box_blur(box_blur(grid, blur), max(1, int(blur) // 2))
     smooth_path = os.path.join(folder, "mde_suave.tif")
@@ -480,9 +481,9 @@ def style_stack(layer, field, divisor=10.0, colors=None, shadow_size=0.0):
     dibujo, así que se resta.
     """
     if layer.fields().indexOf(field) < 0:
-        raise TerrainError("La capa no tiene el campo '%s'." % field)
+        raise TerrainError(tr("La capa no tiene el campo '%s'.") % field)
     if divisor <= 0:
-        raise TerrainError("El divisor debe ser mayor que 0.")
+        raise TerrainError(tr("El divisor debe ser mayor que 0."))
     low, high = layer.minimumAndMaximumValue(layer.fields().indexOf(field))
     colors = colors or DEFAULT_COLORS
     symbol = QgsFillSymbol.createSimple({"color": colors[0], "outline_color": "#1b1b1b", "outline_width": "0.3"})
@@ -522,7 +523,7 @@ def shadow_layer(source_layer, field, divisor=10.0, distance=6.0, width=8.0):
     """Copia de ``source_layer`` que solo aporta sombra: relleno blanco, borde negro grueso desplazado hacia abajo,
     con Multiplicar y 50 % de opacidad (la "capa de iluminación" del tutorial)."""
     clone = source_layer.clone()
-    clone.setName("Iluminación (%s)" % source_layer.name())
+    clone.setName(tr("Iluminación (%s)") % source_layer.name())
     symbol = QgsFillSymbol.createSimple({"color": "#ffffff", "outline_color": "#000000", "outline_width": str(width * 0.3528)})
     fill = symbol.symbolLayer(0)
     fill.setOffsetUnit(_POINTS)
@@ -530,5 +531,5 @@ def shadow_layer(source_layer, field, divisor=10.0, distance=6.0, width=8.0):
         _lift(field, source_layer.minimumAndMaximumValue(source_layer.fields().indexOf(field))[0], divisor, distance)))
     clone.setRenderer(QgsSingleSymbolRenderer(symbol))
     clone.setOpacity(0.5)
-    blend.apply_blend(clone, "Multiplicar")
+    blend.apply_blend(clone, tr("Multiplicar"))
     return clone

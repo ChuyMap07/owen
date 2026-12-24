@@ -5,6 +5,7 @@ elevación pueden depender de un campo: en polígonos, con las propiedades defin
 en puntos y líneas QGIS no las tiene, así que se crea una regla por valor (o por intervalo si hay muchos).
 """
 
+import hashlib
 import json
 
 from qgis._3d import (
@@ -34,12 +35,13 @@ from qgis.core import (
     QgsWkbTypes,
 )
 from qgis.PyQt import sip
-from qgis.PyQt.QtGui import QColor, QMatrix4x4, QVector3D
+from qgis.PyQt.QtGui import QColor, QImageReader, QMatrix4x4, QVector3D
 from qgis.PyQt.QtXml import QDomDocument
 
 from ...core import symbol3d
 from . import CONFIG_KEY, stored_options
 from .options import DEFAULTS, UNITS
+from .i18n import tr
 
 #: Con más valores distintos que ``EXACT`` se agrupa en ``BINS`` intervalos iguales.
 EXACT, BINS = 60, 40
@@ -110,7 +112,7 @@ def _category_classes(renderer, layer):
     # La categoría sin valor recibe los nulos y todo lo que no está en la lista.
     for category in others[:1]:
         if category.renderState():
-            result.append((_not_matching(filters), category.label() or "Todos los demás", category.symbol().clone()))
+            result.append((_not_matching(filters), category.label() or tr("Todos los demás"), category.symbol().clone()))
     return result
 
 
@@ -141,7 +143,7 @@ def _rule_classes(rule, notes, parent=""):
         own = _not_matching(active) if child.isElse() else child.filterExpression()
         text = " AND ".join(f"({part})" for part in (parent, own) if part)
         if child.minimumScale() or child.maximumScale():
-            notes.append("los rangos de escala de las reglas no existen en 3D")
+            notes.append(tr("los rangos de escala de las reglas no existen en 3D"))
         if child.symbol() is not None:
             result.append((text, child.label(), child.symbol().clone()))
         result.extend(_rule_classes(child, notes, text))
@@ -165,9 +167,9 @@ def symbol_classes(layer, notes):
         return _rule_classes(renderer.rootRule(), notes)
     embedded = getattr(renderer, "embeddedRenderer", None)
     notes.append(
-        "la simbología 2D agrupa o transforma las entidades y no tiene un color por clase para 3D: se usa el color único"
+        tr("la simbología 2D agrupa o transforma las entidades y no tiene un color por clase para 3D: se usa el color único")
         if embedded is not None and embedded() is not None
-        else "la simbología 2D de esta capa no tiene clases: se usa el color único"
+        else tr("la simbología 2D de esta capa no tiene clases: se usa el color único")
     )
     return None
 
@@ -196,7 +198,7 @@ def _color_expression(symbol, notes):
             if prop.transformer() is not None:
                 text = prop.transformer().toExpression(text)
             if "@" in text:
-                notes.append("el color por atributo usa variables del mapa 2D que no existen en 3D")
+                notes.append(tr("el color por atributo usa variables del mapa 2D que no existen en 3D"))
                 return ""
             return text
     return ""
@@ -222,11 +224,11 @@ def _as_expression(text, layer):
         return QgsExpression.quotedColumnRef(text)
     parsed = QgsExpression(text)
     if parsed.hasParserError():
-        raise Symbology3DError(f"La expresión «{text}» no es válida: {parsed.parserErrorString().strip()}")
+        raise Symbology3DError(tr("La expresión «{text}» no es válida: {strip}").format(text=text, strip=parsed.parserErrorString().strip()))
     missing = [name for name in parsed.referencedColumns()
                if name != QgsFeatureRequest.ALL_ATTRIBUTES and layer.fields().indexFromName(name) < 0]
     if missing:
-        raise Symbology3DError("La capa no tiene los campos: " + ", ".join(sorted(missing)))
+        raise Symbology3DError(tr("La capa no tiene los campos: ") + ", ".join(sorted(missing)))
     return text
 
 
@@ -244,19 +246,21 @@ def extrusion_expression(options, layer, notes):
     if mode == "none":
         return ""
     text = _as_expression(options["expression"], layer)
+    if mode == "parts" and not text:
+        return ""  # cada parte tiene su altura
     if not text:
-        raise Symbology3DError("Elige un campo o escribe una expresión para la extrusión.")
+        raise Symbology3DError(tr("Elige un campo o escribe una expresión para la extrusión."))
     value = f"{_number(text)} * {UNITS[options['unit']]!r}"
     uses_z = QgsWkbTypes.hasZ(layer.wkbType()) and options["altitude"] != "ground"
     if mode == "absolute":
         base = elevation_expression(options, layer) or repr(_metres(options, "offset"))
         if options["altitude"] != "absolute":
-            notes.append("la extrusión absoluta solo llega a la altura exacta con la elevación «Absoluta»")
+            notes.append(tr("la extrusión absoluta solo llega a la altura exacta con la elevación «Absoluta»"))
         value = f"{value} - ({base})" + (" - coalesce(z_min($geometry), 0)" if uses_z else "")
     elif mode == "max" and uses_z:
         value = f"{value} + coalesce(z_max($geometry) - z_min($geometry), 0)"
     if uses_z and mode in ("min", "max", "absolute"):
-        notes.append("en geometrías inclinadas QGIS sube cada vértice por igual y el techo no queda plano")
+        notes.append(tr("en geometrías inclinadas QGIS sube cada vértice por igual y el techo no queda plano"))
     exaggeration = float(options["exaggeration"])
     return value if exaggeration == 1 else f"({value}) * {exaggeration!r}"
 
@@ -274,7 +278,7 @@ def _evaluate(layer, expression):
         context.setFeature(feature)
         value = parsed.evaluate(context)
         if parsed.hasEvalError():
-            raise Symbology3DError(f"No se pudo calcular la altura: {parsed.evalErrorString().strip()}")
+            raise Symbology3DError(tr("No se pudo calcular la altura: {strip}").format(strip=parsed.evalErrorString().strip()))
         values.append(float(value or 0))
     return values
 
@@ -323,7 +327,7 @@ def height_groups(layer, extrusion, elevation, notes):
     count = len(height_positions if height_positions is not None else base_positions)
     used = sorted({(height_positions[i] if height_positions else 0, base_positions[i] if base_positions else 0) for i in range(count)})
     if grouped:
-        notes.append(f"QGIS no varía la altura de puntos ni líneas por entidad: los valores se agruparon en {limits[1]} intervalos")
+        notes.append(tr("QGIS no varía la altura de puntos ni líneas por entidad: los valores se agruparon en {v} intervalos").format(v=limits[1]))
     result = []
     for first, second in used:
         text = " AND ".join(item for item in (heights[first][0], bases[second][0]) if item)
@@ -362,7 +366,10 @@ def build_material(options, color, notes, color_expression=""):
     black = QColor(0, 0, 0)
     if kind == "texture":
         if not options["texture"]:
-            raise Symbology3DError("Elige la imagen de la textura.")
+            raise Symbology3DError(tr("Elige la imagen de la textura."))
+        size = QImageReader(options["texture"]).size()
+        if (size.width(), size.height()) == (256, 256):
+            notes.append(tr("QGIS 4.0 deja gris una textura de 256 × 256 píxeles: guarda la imagen con otro tamaño"))
         material = QgsPhongTexturedMaterialSettings()
         material.setDiffuseTexturePath(options["texture"])
         material.setTextureScale(1.0 / max(float(options["texture_size"]), 1e-6))
@@ -376,7 +383,7 @@ def build_material(options, color, notes, color_expression=""):
         material.setWarm(solid.lighter(130))
         material.setCool(solid.darker(180))
         if opacity < 1:
-            notes.append("el material Ilustrado de QGIS no admite transparencia")
+            notes.append(tr("el material Ilustrado de QGIS no admite transparencia"))
         return material
     # «Metálico» también usa Phong: el material físico de QGIS 4 sale casi negro sin un cielo que reflejar.
     material = QgsPhongMaterialSettings()
@@ -509,6 +516,17 @@ def point_matrix(z, heading, tilt, roll, size, model=False, version=None):
     return matrix
 
 
+def model_key(symbol):
+    """Lo que identifica un símbolo 2D hecho con la imagen de un modelo, o ``""``: así cada clase encuentra el suyo."""
+    if symbol is None:
+        return ""
+    for index in range(symbol.symbolLayerCount()):
+        layer = symbol.symbolLayer(index)
+        if layer.layerType() == "RasterMarker":
+            return hashlib.sha1(layer.path().encode()).hexdigest()[:16]  # nosec B324
+    return ""
+
+
 def _shape(name):
     enum = getattr(Qgis, "Point3DShape", None)
     return getattr(enum if enum is not None else QgsPoint3DSymbol, name.capitalize())
@@ -516,6 +534,9 @@ def _shape(name):
 
 def point_symbol(options, material, symbol_2d, extrusion, elevation):
     shape = options["shape"]
+    entry = options["models"].get(model_key(symbol_2d)) if shape == "model" and options["models"] else None
+    if shape == "model" and entry is None and not options["model"] and options["models"]:
+        shape = "billboard"  # esta clase no tiene modelo: queda su imagen
     width = float(options["width"])
     height = float(options["height"]) if extrusion is None else extrusion
     base = _metres(options, "offset") if elevation is None else elevation
@@ -528,7 +549,7 @@ def point_symbol(options, material, symbol_2d, extrusion, elevation):
     symbol.setShape(_shape(shape))
     if shape == "billboard":
         if symbol_2d is None:
-            raise Symbology3DError("El cartel usa el símbolo 2D: elige «Colores de la simbología 2D».")
+            raise Symbology3DError(tr("El cartel usa el símbolo 2D: elige «Colores de la simbología 2D»."))
         marker = symbol_2d.clone()
         symbol.setBillboardSymbol(marker)
         # QGIS se queda con el símbolo pero su API no lo declara: sin esto Python lo borra y QGIS se cierra.
@@ -554,15 +575,22 @@ def point_symbol(options, material, symbol_2d, extrusion, elevation):
         # El aro de Qt queda de pie sobre el plano XY de la forma (Y arriba); mide 1 de alto y 0.25 de fondo.
         properties = {"radius": 0.375, "minorRadius": 0.125}
     elif shape == "model":
-        if not options["model"]:
-            raise Symbology3DError("Elige el archivo del modelo 3D.")
-        properties, half = {"model": options["model"], "overwriteMaterial": bool(options["model_color"])}, 0.0
+        path = entry["model"] if entry else options["model"]
+        if not path:
+            raise Symbology3DError(tr("Elige el archivo del modelo 3D."))
+        painted = bool(options["model_color"])
+        properties, half = {"model": path, "overwriteMaterial": painted}, 0.0
+        if entry:
+            scale = entry.get("scale") or [1.0, 1.0]
+            size = (width * scale[0], width * scale[-1 if len(scale) > 2 else 0], height * scale[1])  # este, norte, arriba
         # Un modelo ya tiene sus medidas: ancho y altura son factores de escala.
     symbol.setShapeProperties(properties)
     lift = half * height if options["anchor_base"] else 0.0
-    symbol.setTransform(point_matrix(base + lift, float(options["heading"]), float(options["tilt"]),
-                                     float(options["roll"]), size, model=shape == "model"))
-    if shape == "model" and not options["model_color"]:
+    matrix = point_matrix(base + lift, float(options["heading"]), float(options["tilt"]), float(options["roll"]), size, model=shape == "model")
+    if entry and entry.get("origin"):  # el punto del modelo que queda sobre la entidad
+        matrix.translate(QVector3D(*[-value for value in entry["origin"]]))
+    symbol.setTransform(matrix)
+    if shape == "model" and not painted:
         from qgis._3d import QgsNullMaterialSettings
 
         material = QgsNullMaterialSettings()  # conserva los materiales del archivo
@@ -581,7 +609,7 @@ def _colored_classes(options, layer, notes):
         color.setAlphaF(color.alphaF() * layer.opacity())
         return [("", "", color, None, "")]
     if not classes:
-        raise Symbology3DError("La simbología 2D no tiene clases visibles.")
+        raise Symbology3DError(tr("La simbología 2D no tiene clases visibles."))
     kind = geometry_type(layer)
     result = []
     for text, label, symbol in classes:
@@ -589,7 +617,7 @@ def _colored_classes(options, layer, notes):
         color.setAlphaF(color.alphaF() * layer.opacity())
         by_data = _color_expression(symbol, notes)
         if by_data and (kind != "polygon" or options["material"] not in ("matte", "glossy", "flat")):
-            notes.append("QGIS solo varía el color por atributo en polígonos con material Mate, Brillante o Sin sombreado")
+            notes.append(tr("QGIS solo varía el color por atributo en polígonos con material Mate, Brillante o Sin sombreado"))
             by_data = ""
         result.append((text, label, color, symbol, by_data))
     return result
@@ -601,7 +629,7 @@ def build_renderer(layer, options):
     notes = []
     kind = geometry_type(layer)
     if kind is None:
-        raise Symbology3DError("La simbología 3D necesita una capa de puntos, líneas o polígonos.")
+        raise Symbology3DError(tr("La simbología 3D necesita una capa de puntos, líneas o polígonos."))
     extrusion = extrusion_expression(options, layer, notes)
     elevation = elevation_expression(options, layer)
     classes = _colored_classes(options, layer, notes)
@@ -610,14 +638,18 @@ def build_renderer(layer, options):
     else:
         groups = height_groups(layer, extrusion, elevation, notes) or [("", None, None)]
 
+    parts = options["parts"] if kind == "polygon" and options["extrusion"] == "parts" else []
+    if options["extrusion"] == "parts" and not parts:
+        raise Symbology3DError(tr("La extrusión por partes viene de un edificio de la galería: elige uno o cambia el tipo."))
+
     def symbol_for(color, symbol_2d, by_data, height, base):
         if kind == "point" and options["shape"] in ("billboard", "model") and options["material"] == "texture":
-            raise Symbology3DError("La textura no se aplica a modelos ni carteles.")
+            raise Symbology3DError(tr("La textura no se aplica a modelos ni carteles."))
         if options["material"] == "texture" and kind != "polygon":
-            raise Symbology3DError("QGIS solo aplica texturas a polígonos.")
+            raise Symbology3DError(tr("QGIS solo aplica texturas a polígonos."))
         material = build_material(options, color, notes, by_data)
         if kind == "point" and options["shape"] not in ("billboard", "model") and not _works_on_points(material):
-            notes.append("esta versión de QGIS no dibuja el material Ilustrado en puntos: se usó Mate")
+            notes.append(tr("esta versión de QGIS no dibuja el material Ilustrado en puntos: se usó Mate"))
             material = build_material({**options, "material": "matte"}, color, notes)
         if kind == "polygon":
             return polygon_symbol(options, material, height, base)
@@ -625,7 +657,14 @@ def build_renderer(layer, options):
             return line_symbol(options, material, color, height, base)
         return point_symbol(options, material, symbol_2d, height, base)
 
-    if len(classes) == 1 and not classes[0][0] and len(groups) == 1:
+    if parts:
+        root = QgsRuleBased3DRenderer.Rule(None)
+        for text, label, *_ in classes:
+            for number, part in enumerate(parts, 1):
+                symbol = _part_symbol(options, part, parts, extrusion, elevation, notes)
+                root.appendChild(QgsRuleBased3DRenderer.Rule(symbol, text, tr("{label} parte {number}").format(label=label, number=number).strip()))
+        renderer = QgsRuleBased3DRenderer(root)
+    elif len(classes) == 1 and not classes[0][0] and len(groups) == 1:
         # Un solo símbolo: queda como renderizador simple, que también se edita en las propiedades de QGIS.
         _, _, color, symbol_2d, by_data = classes[0]
         renderer = QgsVectorLayer3DRenderer(symbol_for(color, symbol_2d, by_data, *groups[0][1:]))
@@ -645,16 +684,30 @@ def build_renderer(layer, options):
                 parent.appendChild(QgsRuleBased3DRenderer.Rule(symbol, group_text, _group_label(height, base)))
         renderer = QgsRuleBased3DRenderer(root)
     if layer.crs().isGeographic():
-        notes.append("la capa está en grados: usa un proyecto con coordenadas proyectadas, o el mapa 3D saldrá deformado")
+        notes.append(tr("la capa está en grados: usa un proyecto con coordenadas proyectadas, o el mapa 3D saldrá deformado"))
     return renderer, sorted(set(notes))
+
+
+def _part_symbol(options, part, parts, total, elevation, notes):
+    """Símbolo de un piso. Con ``total`` (expresión de la altura), los pisos se estiran para llegar a ella."""
+    whole = max(p["base"] + p["height"] for p in parts)
+    own = {**options, "faces": "both", "edges": False, "texture": "", "material": "matte", **{k: v for k, v in part.items() if k in DEFAULTS and k != "height"}}
+    color = QColor(part.get("color") or options["color"])
+    color.setAlphaF(float(part.get("opacity", 1.0)))
+    ground = elevation or repr(_metres(options, "offset"))
+    base, height = float(part["base"]), float(part["height"])
+    if total:
+        return polygon_symbol(own, build_material(own, color, notes), f"({total}) * {height / whole!r}", f"{ground} + ({total}) * {base / whole!r}")
+    exaggeration = float(options["exaggeration"])
+    return polygon_symbol(own, build_material(own, color, notes), repr(height * exaggeration), f"{ground} + {base * exaggeration!r}")
 
 
 def _group_label(height, base):
     parts = []
     if height is not None:
-        parts.append(f"altura {height:g}")
+        parts.append(tr("altura {height:g}").format(height=height))
     if base is not None:
-        parts.append(f"elevación {base:g}")
+        parts.append(tr("elevación {base:g}").format(base=base))
     return ", ".join(parts)
 
 
@@ -665,13 +718,14 @@ def apply_to_layer(layer, options):
     layer.setRenderer3D(renderer)
     clean = {key: options[key] for key in DEFAULTS if key in options and options[key] != DEFAULTS[key]}
     layer.setCustomProperty(CONFIG_KEY, json.dumps(clean, ensure_ascii=False))
-    layer.removeCustomProperty(symbol3d.KEY)  # la de la escena de Owen: ya no describe a esta capa
+    for key in (symbol3d.KEY, symbol3d.PAUSED_KEY):  # las de la escena de Owen: ya no describen a esta capa
+        layer.removeCustomProperty(key)
     layer.trigger3DUpdate()
     return notes
 
 
 def remove_from_layer(layer):
     layer.setRenderer3D(None)
-    layer.removeCustomProperty(CONFIG_KEY)
-    layer.removeCustomProperty(symbol3d.KEY)
+    for key in symbol3d.KEYS:
+        layer.removeCustomProperty(key)
     layer.trigger3DUpdate()

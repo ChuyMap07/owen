@@ -19,6 +19,7 @@ from qgis.core import (
     QgsTextFormat,
     QgsVectorLayerSimpleLabeling,
 )
+from ..i18n import tr
 
 ARCGIS_FONT = "Tahoma"
 ARCGIS_SIZE = 10.0
@@ -42,7 +43,7 @@ def _enum(owner, scoped, name):
     if legacy is None:                      # QGIS 3.28: las banderas de colocación viven en QgsLabeling
         legacy = getattr(QgsLabeling, name, None)
     if legacy is None:
-        raise LabelError(f"QGIS no tiene {scoped}.{name}")
+        raise LabelError(tr("QGIS no tiene {scoped}.{name}").format(scoped=scoped, name=name))
     return legacy
 
 
@@ -88,7 +89,7 @@ def build_settings(config, kind, notes=None):
     notes = notes if notes is not None else []
     expression = (config.get("expression") or "").strip()
     if not expression:
-        raise LabelError("Elige un campo o escribe una expresión para las etiquetas")
+        raise LabelError(tr("Elige un campo o escribe una expresión para las etiquetas"))
     settings = QgsPalLayerSettings()
     is_expression = bool(config.get("is_expression", False))
     key_numbers = config.get("key_numbers")
@@ -163,7 +164,7 @@ def _placement_from_cim(props, kind, notes):
     if kind == "line" and props.get("constrainOffset"):
         result["constrain"] = str(props["constrainOffset"]).split(".")[-1]
     if props.get("primaryOffset"):
-        offset = _distance_mm(props, "primaryOffset", "primaryOffsetUnit", "desplazamiento de la etiqueta", notes)
+        offset = _distance_mm(props, "primaryOffset", "primaryOffsetUnit", tr("desplazamiento de la etiqueta"), notes)
         if offset:
             result["offset"] = offset
     if kind == "polygon" and props.get("canPlaceLabelOutsidePolygon"):
@@ -207,7 +208,7 @@ def _apply_placement(settings, placement, kind, notes):
         elif "Curved" in method:
             settings.placement = _enum(Qgis, "LabelPlacement", "Curved")
         elif "Perpendicular" in method:
-            notes.append("etiqueta perpendicular a la línea aproximada a paralela")
+            notes.append(tr("etiqueta perpendicular a la línea aproximada a paralela"))
         constrain = placement.get("constrain", "NoConstraint")
         flags = {"AboveLine": ("AboveLine", "MapOrientation"), "BelowLine": ("BelowLine", "MapOrientation"),
                  "LeftOfLine": ("AboveLine",), "RightOfLine": ("BelowLine",)}.get(constrain, ("AboveLine", "BelowLine", "MapOrientation"))
@@ -220,7 +221,7 @@ def _apply_placement(settings, placement, kind, notes):
         if method in _POLYGON_METHODS:
             settings.placement = _enum(Qgis, "LabelPlacement", _POLYGON_METHODS[method])
         if method == "CurvedInPolygon":
-            notes.append("etiqueta curva dentro del polígono aproximada a recta en ángulo libre")
+            notes.append(tr("etiqueta curva dentro del polígono aproximada a recta en ángulo libre"))
         if placement.get("outside") and method not in ("HorizontalAroundPolygon", "RepeatAlongBoundary", "CurvedAroundPolygon"):
             settings.setPolygonPlacementFlags(
                 settings.polygonPlacementFlags() | _enum(Qgis, "LabelPolygonPlacementFlag", "AllowPlacementOutsideOfPolygon"))
@@ -228,7 +229,7 @@ def _apply_placement(settings, placement, kind, notes):
         if hasattr(settings, "labelPerPart"):
             settings.labelPerPart = True
         else:
-            notes.append("una etiqueta por parte: esta versión de QGIS no tiene la opción")
+            notes.append(tr("una etiqueta por parte: esta versión de QGIS no tiene la opción"))
     if offset:
         settings.dist = offset
         settings.distUnits = _millimeters()
@@ -264,7 +265,7 @@ def _apply_maplex(settings, config, kind, notes):
             thinning.setLabelMarginDistance(size_mm * buffer_pct / 100.0)
             thinning.setLabelMarginDistanceUnit(mm)
         else:
-            notes.append("búfer de etiqueta: requiere QGIS 3.38 o posterior")
+            notes.append(tr("búfer de etiqueta: requiere QGIS 3.38 o posterior"))
     duplicates = config.get("remove_duplicates")
     if duplicates is not None and duplicates is not False:
         if hasattr(thinning, "setAllowDuplicateRemoval"):
@@ -272,7 +273,7 @@ def _apply_maplex(settings, config, kind, notes):
             thinning.setMinimumDistanceToDuplicate(float(duplicates))
             thinning.setMinimumDistanceToDuplicateUnit(mm)
         else:
-            notes.append("quitar etiquetas duplicadas: requiere QGIS 3.38 o posterior")
+            notes.append(tr("quitar etiquetas duplicadas: requiere QGIS 3.38 o posterior"))
     if config.get("min_feature_size"):
         thinning.setMinimumFeatureSize(float(config["min_feature_size"]))
     settings.setThinningSettings(thinning)
@@ -308,10 +309,10 @@ def parse_abbreviations(text):
         if not line or line.startswith("#"):
             continue
         if "=" not in line:
-            raise LabelError(f"Abreviaturas, línea {number}: escribe palabra=abreviatura")
+            raise LabelError(tr("Abreviaturas, línea {number}: escribe palabra=abreviatura").format(number=number))
         word, short = (part.strip() for part in line.split("=", 1))
         if not word:
-            raise LabelError(f"Abreviaturas, línea {number}: falta la palabra")
+            raise LabelError(tr("Abreviaturas, línea {number}: falta la palabra").format(number=number))
         pairs.append([word, short])
     return pairs
 
@@ -322,7 +323,7 @@ def dictionaries_from_map(path):
         with open(path, encoding="utf-8-sig") as handle:
             document = json.load(handle)
     except (OSError, ValueError) as error:
-        raise LabelError(f"No se pudo leer el mapa de ArcGIS: {error}") from error
+        raise LabelError(tr("No se pudo leer el mapa de ArcGIS: {error}").format(error=error)) from error
     found, pending = {}, [document]
     while pending:
         item = pending.pop()
@@ -332,11 +333,11 @@ def dictionaries_from_map(path):
             if isinstance(item.get("maplexDictionary"), list):
                 pairs = [[e["text"], e.get("abbreviation") or ""] for e in item["maplexDictionary"] if e.get("text")]
                 if pairs:
-                    found[item.get("name") or f"Diccionario {len(found) + 1}"] = pairs
+                    found[item.get("name") or tr("Diccionario {v}").format(v=len(found) + 1)] = pairs
             else:
                 pending.extend(item.values())
     if not found:
-        raise LabelError("El mapa no tiene diccionarios de abreviaturas de Maplex.")
+        raise LabelError(tr("El mapa no tiene diccionarios de abreviaturas de Maplex."))
     return found
 
 
@@ -364,7 +365,7 @@ def key_numbers_for(layer, expression, is_expression, limit=1000, filter_express
 
     parsed = QgsExpression(_quoted(expression, is_expression))
     if parsed.hasParserError():
-        raise LabelError(f"Expresión no válida: {parsed.parserErrorString()}")
+        raise LabelError(tr("Expresión no válida: {parserErrorString}").format(parserErrorString=parsed.parserErrorString()))
     context = QgsExpressionContext()
     context.appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
     parsed.prepare(context)
@@ -386,7 +387,7 @@ def key_numbers_for(layer, expression, is_expression, limit=1000, filter_express
         if text not in found or position < found[text]:
             found[text] = position
         if len(found) > limit:
-            raise LabelError(f"Hay más de {limit} textos distintos: la numeración de claves es para pocas etiquetas.")
+            raise LabelError(tr("Hay más de {limit} textos distintos: la numeración de claves es para pocas etiquetas.").format(limit=limit))
     ordered = sorted(found, key=lambda text: found[text])
     return [[index + start, text] for index, text in enumerate(ordered)]
 
@@ -397,7 +398,7 @@ def key_number_expression(expression, is_expression, pairs):
     return "coalesce(map_get(map({}), {}), {})".format(entries, base, base)
 
 
-def key_table_layer(pairs, name="Tabla de claves"):
+def key_table_layer(pairs, name=tr("Tabla de claves")):
     """Capa sin geometría con ``numero`` y ``texto``: la tabla que acompaña a la numeración de claves."""
     from qgis.core import QgsFeature, QgsVectorLayer
 
@@ -468,7 +469,7 @@ def _check_filter(item, notes):
     if text and not is_else(text):
         parsed = QgsExpression(text)
         if parsed.hasParserError():
-            notes.append(f"la consulta de la clase «{item['name']}» no es válida en QGIS: {parsed.parserErrorString()}")
+            notes.append(tr("la consulta de la clase «{v}» no es válida en QGIS: {parserErrorString}").format(v=item['name'], parserErrorString=parsed.parserErrorString()))
     return text
 
 
@@ -490,11 +491,11 @@ def apply_labels(layer, config):
             root = QgsRuleBasedLabeling.Rule(None)
             extras = []
             for index, (original, item) in enumerate(zip(config, _with_key_numbers(layer, config))):
-                item = dict(item, name=item.get("name") or f"Clase {index + 1}")
+                item = dict(item, name=item.get("name") or tr("Clase {v}").format(v=index + 1))
                 try:
                     settings = build_settings(item, kind, notes)
                 except LabelError as error:
-                    raise LabelError(f"Clase «{item['name']}»: {error}") from error
+                    raise LabelError(tr("Clase «{v}»: {error}").format(v=item['name'], error=error)) from error
                 extras.append(_extras(item, original, settings))
                 rule = QgsRuleBasedLabeling.Rule(settings)
                 rule.setFilterExpression(_check_filter(item, notes))
@@ -549,21 +550,21 @@ def read_label_classes(layer):
         settings = labeling.settings()
         return ([_read_settings(settings, extras)] if settings.fieldName else []), []
     if labeling.type() != "rule-based":
-        raise LabelError(f"La capa usa un etiquetado de QGIS «{labeling.type()}» que este panel no edita.")
+        raise LabelError(tr("La capa usa un etiquetado de QGIS «{type}» que este panel no edita.").format(type=labeling.type()))
     root = labeling.rootRule()
     rules = root.children()
     if any(rule.children() or rule.settings() is None for rule in rules):
-        raise LabelError("La capa tiene reglas de etiquetado anidadas de QGIS que este panel no edita.")
+        raise LabelError(tr("La capa tiene reglas de etiquetado anidadas de QGIS que este panel no edita."))
     notes = []
     if not isinstance(extras, list) and rules:
-        notes.append("Reglas creadas en QGIS: si editas algo aquí, se rehacen con las opciones de este panel.")
+        notes.append(tr("Reglas creadas en QGIS: si editas algo aquí, se rehacen con las opciones de este panel."))
     stored = extras if isinstance(extras, list) and len(extras) == len(rules) else [None] * len(rules)
     classes = []
     for index, (rule, extra) in enumerate(zip(rules, stored)):
         config = _read_settings(rule.settings(), extra)
         config["min_scale"] = config["min_scale"] or rule.minimumScale()
         config["max_scale"] = config["max_scale"] or rule.maximumScale()
-        config["name"] = rule.description() or f"Clase {index + 1}"
+        config["name"] = rule.description() or tr("Clase {v}").format(v=index + 1)
         config["filter"] = rule.filterExpression()
         config["enabled"] = rule.active()
         classes.append(config)
@@ -612,7 +613,7 @@ def from_cim_label_class(label_class, kind, maplex=False):
     notes = []
     expression, converted = arcade_to_qgis(label_class.get("expression", ""))
     if not converted and label_class.get("expressionEngine") in ("Arcade", "JScript", "Python", "VBScript"):
-        notes.append(f"expresión {label_class.get('expressionEngine')} copiada tal cual: puede no ser válida en QGIS")
+        notes.append(tr("expresión {get} copiada tal cual: puede no ser válida en QGIS").format(get=label_class.get('expressionEngine')))
     text = default_format(kind)
     symbol = (label_class.get("textSymbol") or {}).get("symbol") or {}
     if symbol.get("fontFamilyName"):
@@ -666,7 +667,7 @@ def from_cim_label_class(label_class, kind, maplex=False):
     if maplex and maplex_props.get("canTruncateLabel"):
         config["truncate"] = {"max": max(int(maplex_props.get("truncationMinimumLength") or 1), DEFAULT_TRUNCATE_LENGTH),
                               "marker": maplex_props.get("truncationMarkerCharacter") or "."}
-        notes.append("truncado de etiquetas (Maplex) aproximado: se recorta a %d caracteres (ArcGIS recorta solo si no cabe)"
+        notes.append(tr("truncado de etiquetas (Maplex) aproximado: se recorta a %d caracteres (ArcGIS recorta solo si no cabe)")
                      % config["truncate"]["max"])
     if maplex:
         _maplex_from_cim(maplex_props, config, kind, notes)
@@ -677,7 +678,7 @@ def from_cim_label_class(label_class, kind, maplex=False):
             config["callout"] = {"type": "line"}
         else:
             config["callout"] = {"type": "line"}
-            notes.append(f"llamada {kind_name} aproximada con una línea guía")
+            notes.append(tr("llamada {kind_name} aproximada con una línea guía").format(kind_name=kind_name))
     return config, notes
 
 
@@ -689,10 +690,10 @@ def _distance_mm(props, value_key, unit_key, what, notes):
     value = float(props.get(value_key) or 0)
     unit = str(props.get(unit_key) or "Point")
     if unit in ("Map", "MapUnits", "Meter", "Meters", "Kilometer", "Foot", "Feet", "Mile"):
-        notes.append(f"{what} en unidades de mapa ({value} {unit}) no se convierte: se usa el valor de QGIS")
+        notes.append(tr("{what} en unidades de mapa ({value} {unit}) no se convierte: se usa el valor de QGIS").format(what=what, value=value, unit=unit))
         return None
     if unit == "Percentage":
-        notes.append(f"{what} en porcentaje ({value} %) no se convierte: se usa el valor de QGIS")
+        notes.append(tr("{what} en porcentaje ({value} %) no se convierte: se usa el valor de QGIS").format(what=what, value=value))
         return None
     if unit in ("MM", "Millimeter", "Millimeters"):
         return value
@@ -708,10 +709,10 @@ def _maplex_from_cim(props, config, kind, notes):
     if props.get("labelBuffer"):
         config["label_buffer"] = float(props["labelBuffer"])
     if props.get("thinDuplicateLabels"):
-        distance = _distance_mm(props, "thinningDistance", "thinningDistanceUnit", "distancia entre duplicados", notes)
+        distance = _distance_mm(props, "thinningDistance", "thinningDistanceUnit", tr("distancia entre duplicados"), notes)
         config["remove_duplicates"] = distance if distance is not None else 0.0
     if props.get("minimumSizeForLabeling"):
-        size = _distance_mm(props, "minimumSizeForLabeling", "minimumFeatureSizeUnit", "tamaño mínimo de entidad", notes)
+        size = _distance_mm(props, "minimumSizeForLabeling", "minimumFeatureSizeUnit", tr("tamaño mínimo de entidad"), notes)
         if size:
             config["min_feature_size"] = size
     if kind == "line" and props.get("canOverrunFeature"):
@@ -719,7 +720,7 @@ def _maplex_from_cim(props, config, kind, notes):
         if overrun:
             config["overrun"] = overrun
     if kind == "line" and props.get("repeatLabel") and props.get("minimumRepetitionInterval"):
-        repeat = _distance_mm(props, "minimumRepetitionInterval", "repetitionIntervalUnit", "intervalo de repetición", notes)
+        repeat = _distance_mm(props, "minimumRepetitionInterval", "repetitionIntervalUnit", tr("intervalo de repetición"), notes)
         if repeat:
             config["repeat"] = repeat
     if props.get("neverRemoveLabel"):
@@ -728,10 +729,10 @@ def _maplex_from_cim(props, config, kind, notes):
     if placement:
         config["cim_placement"] = placement
     if props.get("canAbbreviateLabel"):
-        notes.append("abreviaturas (Maplex): el diccionario '%s' está en el mapa, no en el .lyrx; "
-                     "léelo de un .mapx o escríbelo en la pestaña Etiquetas" % (props.get("dictionaryName") or "sin nombre"))
+        notes.append(tr("abreviaturas (Maplex): el diccionario '%s' está en el mapa, no en el .lyrx; "
+                     "léelo de un .mapx o escríbelo en la pestaña Etiquetas") % (props.get("dictionaryName") or tr("sin nombre")))
     if props.get("canKeyNumberLabel"):
         config["key_numbers"] = True
-        notes.append("numeración de claves aproximada: se numeran todas las etiquetas (ArcGIS solo las que no caben)")
+        notes.append(tr("numeración de claves aproximada: se numeran todas las etiquetas (ArcGIS solo las que no caben)"))
     if props.get("canReduceFontSize"):
-        notes.append("reducir tamaño de fuente (Maplex) no tiene equivalente en QGIS: se omite")
+        notes.append(tr("reducir tamaño de fuente (Maplex) no tiene equivalente en QGIS: se omite"))

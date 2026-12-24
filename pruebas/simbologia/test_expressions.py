@@ -1,14 +1,10 @@
 """Pruebas de construcción de expresiones (no necesitan QGIS)."""
 
-import importlib.util
-import os
 
 import pytest
 
-_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "owen", "simbologia", "core", "expressions.py")
-_spec = importlib.util.spec_from_file_location("expressions", _PATH)
-e = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(e)
+# Solo este módulo: el motor de cálculo se prueba también sin QGIS.
+from owen.simbologia.core import expressions as e
 
 
 def test_quote_field_escapes_double_quotes():

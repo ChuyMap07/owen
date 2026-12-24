@@ -9,6 +9,7 @@ import math
 from qgis.core import QgsGeometry, QgsPointXY
 
 from .geometry import Index, as_multi, boundary, delaunay, line_parts, polygon_parts, polyline
+from ..i18n import tr
 
 
 #: A partir de aquí ya no se afina más el muestreo del contorno.
@@ -308,7 +309,7 @@ def dual_centerlines(lines, max_width, min_width=0.0):
     ``lines``: geometrías de una sola parte. Devuelve ``([(línea, izquierda, derecha)], [(tramo, posición)])``.
     """
     if max_width <= 0 or not 0 <= min_width < max_width:
-        raise ValueError("El ancho máximo debe ser mayor que cero y mayor que el mínimo.")
+        raise ValueError(tr("El ancho máximo debe ser mayor que cero y mayor que el mínimo."))
     spacing = max_width / 10.0
     owner = {}
     for number, line in enumerate(lines):

@@ -21,6 +21,7 @@ from ..core import classification as cls
 from ..core import masking, scale_sizes
 from .class_view import FoldBox
 from .panel_base import RendererPanel
+from ..i18n import tr
 
 
 def _number(text):
@@ -75,9 +76,9 @@ class ScaleSizePanel(_Group):
 
     def __init__(self, canvas=None):
         super().__init__(
-            "Tamaño por escala",
-            "El tamaño cambia entre paradas según el logaritmo de la escala, como en ArcGIS Pro. Puntos: tamaño; líneas: ancho; polígonos: "
-            "contorno. Doble clic en una celda para editarla.",
+            tr("Tamaño por escala"),
+            tr("El tamaño cambia entre paradas según el logaritmo de la escala, como en ArcGIS Pro. Puntos: tamaño; líneas: ancho; polígonos: "
+            "contorno. Doble clic en una celda para editarla."),
         )
         self.canvas = canvas
         self.mode = RendererPanel.compact(QComboBox(), 14)
@@ -85,23 +86,23 @@ class ScaleSizePanel(_Group):
             self.mode.addItem(title, key)
         self.mode.currentIndexChanged.connect(self._emit)
         form = RendererPanel.form()
-        form.addRow("Valores", self.mode)
+        form.addRow(tr("Valores"), self.mode)
         self.inner.addLayout(form)
-        self.tree = self._tree(["Escala 1:", "Tamaño"], 110)
+        self.tree = self._tree([tr("Escala 1:"), tr("Tamaño")], 110)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.tree.itemChanged.connect(self._on_item_changed)
         self.inner.addWidget(self.tree)
         row = QHBoxLayout()
         self.add_button = QToolButton()
         self.add_button.setIcon(QgsApplication.getThemeIcon("/symbologyAdd.svg"))
-        self.add_button.setToolTip("Agregar una parada (en la escala actual del mapa, si no hay otra ahí)")
+        self.add_button.setToolTip(tr("Agregar una parada (en la escala actual del mapa, si no hay otra ahí)"))
         self.add_button.clicked.connect(lambda *_: self.add_stop())
         self.remove_button = QToolButton()
         self.remove_button.setIcon(QgsApplication.getThemeIcon("/symbologyRemove.svg"))
-        self.remove_button.setToolTip("Quitar la parada seleccionada (mínimo dos)")
+        self.remove_button.setToolTip(tr("Quitar la parada seleccionada (mínimo dos)"))
         self.remove_button.clicked.connect(lambda *_: self.remove_stop())
-        self.current_button = QPushButton("Escala actual")
-        self.current_button.setToolTip("Pone la escala actual del mapa en la parada seleccionada")
+        self.current_button = QPushButton(tr("Escala actual"))
+        self.current_button.setToolTip(tr("Pone la escala actual del mapa en la parada seleccionada"))
         self.current_button.clicked.connect(lambda *_: self._use_current_scale())
         self.current_button.setEnabled(canvas is not None)
         for widget in (self.add_button, self.remove_button, self.current_button):
@@ -199,22 +200,22 @@ class MaskingPanel(_Group):
 
     def __init__(self):
         super().__init__(
-            "Enmascaramiento",
-            "Oculta el símbolo donde hay polígonos de las capas de máscara. Puedes apagar esas capas, "
-            "pero deben seguir en el proyecto. Un punto se oculta entero si su centro cae en la máscara.",
+            tr("Enmascaramiento"),
+            tr("Oculta el símbolo donde hay polígonos de las capas de máscara. Puedes apagar esas capas, "
+            "pero deben seguir en el proyecto. Un punto se oculta entero si su centro cae en la máscara."),
         )
         self.layer = None
-        self.sources = self._tree(["Capas de máscara"], 80)
+        self.sources = self._tree([tr("Capas de máscara")], 80)
         self.sources.itemChanged.connect(self._on_sources_changed)
         self.inner.addWidget(self.sources)
 
         self.form = RendererPanel.form()
         self.relation = RendererPanel.compact(QComboBox(), 14)
-        self.relation.addItem("Todas las entidades", self.ALL)
-        self.relation.addItem("Por entidad: campo en común", masking.BY_FIELD)
-        self.relation.addItem("Por entidad: tabla de relación", masking.BY_TABLE)
+        self.relation.addItem(tr("Todas las entidades"), self.ALL)
+        self.relation.addItem(tr("Por entidad: campo en común"), masking.BY_FIELD)
+        self.relation.addItem(tr("Por entidad: tabla de relación"), masking.BY_TABLE)
         self.relation.currentIndexChanged.connect(self._on_relation_changed)
-        self.form.addRow("Aplicar a", self.relation)
+        self.form.addRow(tr("Aplicar a"), self.relation)
         self.field = RendererPanel.compact(QgsFieldComboBox())
         self.mask_field = RendererPanel.compact(QgsFieldComboBox())
         self.table = RendererPanel.compact(QgsMapLayerComboBox())
@@ -224,11 +225,11 @@ class MaskingPanel(_Group):
         self.table_mask_field = RendererPanel.compact(QgsFieldComboBox())
         self.rows = {}
         for key, title, widget in (
-            ("field", "Clave de esta capa", self.field),
-            ("mask_field", "Clave de la máscara", self.mask_field),
-            ("table", "Tabla de relación", self.table),
-            ("table_field", "Clave de la capa en la tabla", self.table_field),
-            ("table_mask_field", "Clave de la máscara en la tabla", self.table_mask_field),
+            ("field", tr("Clave de esta capa"), self.field),
+            ("mask_field", tr("Clave de la máscara"), self.mask_field),
+            ("table", tr("Tabla de relación"), self.table),
+            ("table_field", tr("Clave de la capa en la tabla"), self.table_field),
+            ("table_mask_field", tr("Clave de la máscara en la tabla"), self.table_mask_field),
         ):
             label = QLabel(title)
             self.form.addRow(label, widget)
@@ -238,7 +239,7 @@ class MaskingPanel(_Group):
             widget.fieldChanged.connect(self._emit)
         self.inner.addLayout(self.form)
 
-        self.symbol_layers = self._tree(["Capas de símbolo que se ocultan"], 70)
+        self.symbol_layers = self._tree([tr("Capas de símbolo que se ocultan")], 70)
         self.symbol_layers.itemChanged.connect(self._emit)
         self.inner.addWidget(self.symbol_layers)
         self._on_table_changed()
@@ -326,7 +327,7 @@ class MaskingPanel(_Group):
             # Una máscara que ya no está se conserva marcada: al aplicar se avisa, no se pierde en silencio.
             for layer_id in checked:
                 if project.mapLayer(layer_id) is None:
-                    self._add(self.sources, "(capa que ya no está en el proyecto)", layer_id, True)
+                    self._add(self.sources, tr("(capa que ya no está en el proyecto)"), layer_id, True)
             self._update_mask_fields()
         finally:
             self._loading = previous
@@ -334,7 +335,7 @@ class MaskingPanel(_Group):
     def _fill_symbol_layers(self, count, checked):
         self.symbol_layers.clear()
         for index in range(max(1, count)):
-            name = f"Capa de símbolo {index + 1}" + (" (la de abajo)" if index == 0 and count > 1 else "")
+            name = tr("Capa de símbolo {v}").format(v=index + 1) + (tr(" (la de abajo)") if index == 0 and count > 1 else "")
             self._add(self.symbol_layers, name, index, checked is None or index in checked)
         self.symbol_layers.setVisible(count > 1)
 

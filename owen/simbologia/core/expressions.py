@@ -4,6 +4,9 @@ Nunca se concatena un nombre de campo sin protegerlo: un campo llamado
 ``Población "2020"`` o ``nombre's`` no debe romper la expresión.
 """
 
+from ..i18n import tr
+
+#: Va dentro de las expresiones guardadas en los proyectos: es el mismo en todos los idiomas, no se traduce.
 NULL_LABEL = "<Nulo>"
 #: Valores que la expresión de los graduados devuelve para las clases especiales (ningún dato real los alcanza).
 EXCLUDED_VALUE = -2e30
@@ -16,9 +19,9 @@ NORMALIZE_PERCENT = "percent_of_total"
 NORMALIZE_LOG = "log"
 
 NORMALIZATIONS = {
-    NORMALIZE_NONE: "<Ninguno>",
-    NORMALIZE_PERCENT: "Porcentaje del total",
-    NORMALIZE_LOG: "Logaritmo",
+    NORMALIZE_NONE: tr("<Ninguno>"),
+    NORMALIZE_PERCENT: tr("Porcentaje del total"),
+    NORMALIZE_LOG: tr("Logaritmo"),
 }
 
 
@@ -46,13 +49,13 @@ def normalized_expression(source, is_expression=False, mode=NORMALIZE_NONE, norm
         return source if not is_expression else value
     if mode == NORMALIZE_FIELD:
         if not normalization_field:
-            raise ValueError("Elige el campo de normalización.")
+            raise ValueError(tr("Elige el campo de normalización."))
         return f"{value} / nullif({quote_field(normalization_field)}, 0)"
     if mode == NORMALIZE_PERCENT:
         return f"{value} / nullif(sum({value}), 0) * 100"
     if mode == NORMALIZE_LOG:
         return f"CASE WHEN {value} > 0 THEN log10({value}) END"
-    raise ValueError(f"Normalización desconocida: {mode}")
+    raise ValueError(tr("Normalización desconocida: {mode}").format(mode=mode))
 
 
 def value_expression(source, is_expression=False, mode=NORMALIZE_NONE, normalization_field=None):
@@ -93,7 +96,7 @@ def unique_values_expression(fields, has_nulls=False, expression=None):
         return f"coalesce(({expression}), {null})" if has_nulls else expression
     fields = [f for f in (fields or []) if f]
     if not fields:
-        raise ValueError("Elige al menos un campo.")
+        raise ValueError(tr("Elige al menos un campo."))
     if len(fields) == 1:
         if not has_nulls:
             return fields[0]

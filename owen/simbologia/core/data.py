@@ -8,6 +8,7 @@ from qgis.core import (
 )
 
 from ..compat import is_null, no_geometry_flag, python_value
+from ..i18n import tr
 
 
 def _context(layer):
@@ -19,7 +20,7 @@ def _context(layer):
 def _prepared(layer, expression_text):
     expression = QgsExpression(expression_text)
     if expression.hasParserError():
-        raise ValueError(f"Expresión no válida: {expression.parserErrorString()}")
+        raise ValueError(tr("Expresión no válida: {parserErrorString}").format(parserErrorString=expression.parserErrorString()))
     context = _context(layer)
     expression.prepare(context)
     return expression, context
@@ -49,7 +50,7 @@ def numeric_values(layer, expression_text):
         context.setFeature(feature)
         value = expression.evaluate(context)
         if expression.hasEvalError():
-            raise ValueError(f"Error al evaluar la expresión: {expression.evalErrorString()}")
+            raise ValueError(tr("Error al evaluar la expresión: {evalErrorString}").format(evalErrorString=expression.evalErrorString()))
         if is_null(value):
             continue
         try:
@@ -73,13 +74,13 @@ def graduated_values(layer, expression_text, exclusion=""):
         if condition is not None:
             matches = condition.evaluate(context)
             if condition.hasEvalError():
-                raise ValueError(f"Error en la exclusión de datos: {condition.evalErrorString()}")
+                raise ValueError(tr("Error en la exclusión de datos: {evalErrorString}").format(evalErrorString=condition.evalErrorString()))
             if not is_null(matches) and bool(python_value(matches)):
                 excluded += 1
                 continue
         value = expression.evaluate(context)
         if expression.hasEvalError():
-            raise ValueError(f"Error al evaluar la expresión: {expression.evalErrorString()}")
+            raise ValueError(tr("Error al evaluar la expresión: {evalErrorString}").format(evalErrorString=expression.evalErrorString()))
         try:
             values.append(float(python_value(value)))
         except (TypeError, ValueError):
@@ -104,13 +105,13 @@ def unique_value_counts(layer, fields=None, expression=None):
     if not expression and len(fields) == 1:
         single_index = layer.fields().indexFromName(fields[0])
         if single_index < 0:
-            raise ValueError(f"La capa no tiene el campo '{fields[0]}'.")
+            raise ValueError(tr("La capa no tiene el campo '{v}'.").format(v=fields[0]))
         request = QgsFeatureRequest().setSubsetOfAttributes([single_index])
         request.setFlags(no_geometry_flag())
     else:
         for name in fields:
             if layer.fields().indexFromName(name) < 0:
-                raise ValueError(f"La capa no tiene el campo '{name}'.")
+                raise ValueError(tr("La capa no tiene el campo '{name}'.").format(name=name))
         compiled, context = _prepared(layer, unique_values_expression(fields, expression=expression))
         request = _request(layer, [compiled])
 
@@ -122,7 +123,7 @@ def unique_value_counts(layer, fields=None, expression=None):
             context.setFeature(feature)
             key = python_value(compiled.evaluate(context))
             if compiled.hasEvalError():
-                raise ValueError(f"Error al evaluar la expresión: {compiled.evalErrorString()}")
+                raise ValueError(tr("Error al evaluar la expresión: {evalErrorString}").format(evalErrorString=compiled.evalErrorString()))
         counts[key] = counts.get(key, 0) + 1
 
     items = sorted(counts.items(), key=lambda pair: sort_key(pair[0]))

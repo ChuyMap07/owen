@@ -6,25 +6,26 @@ from qgis.core import QgsSingleSymbolRenderer
 from ..core import class_details, renderers
 from . import theme
 from .panel_base import RendererPanel
+from ..i18n import tr
 
 
 class SingleSymbolPanel(RendererPanel):
     renderer_id = "single_symbol"
-    title = "Símbolo único"
-    description = "Dibuja todas las entidades con el mismo símbolo."
+    title = tr("Símbolo único")
+    description = tr("Dibuja todas las entidades con el mismo símbolo.")
     icon_name = "/rendererSingleSymbol.svg"
 
     def __init__(self, canvas=None, parent=None):
         super().__init__(canvas, parent)
         form = self.form()
-        self.symbol_button = self.make_symbol_button("Dar formato al símbolo")
+        self.symbol_button = self.make_symbol_button(tr("Dar formato al símbolo"))
         if canvas is not None:
             self.symbol_button.setMapCanvas(canvas)
         self.symbol_button.changed.connect(self.emit_changed)
-        form.addRow("Símbolo", self.symbol_button)
+        form.addRow(tr("Símbolo"), self.symbol_button)
         self.label, self.description_text = QLineEdit(), theme.TextBox()
-        for title, widget, tip in (("Etiqueta", self.label, "Texto del símbolo en la leyenda"),
-                                   ("Descripción", self.description_text, "Va debajo de la etiqueta en la leyenda")):
+        for title, widget, tip in ((tr("Etiqueta"), self.label, tr("Texto del símbolo en la leyenda")),
+                                   (tr("Descripción"), self.description_text, tr("Va debajo de la etiqueta en la leyenda"))):
             widget.setToolTip(tip)
             widget.editingFinished.connect(self.emit_changed)
             form.addRow(title, widget)

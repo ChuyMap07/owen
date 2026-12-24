@@ -19,6 +19,7 @@ from qgis.gui import QgsColorButton
 
 from ..core import recipes
 from .panel_base import RendererPanel
+from ..i18n import tr
 
 
 class RecipesPanel(QWidget):
@@ -31,7 +32,7 @@ class RecipesPanel(QWidget):
         self._previous = {}  # id de capa → (renderizador, modo de mezcla) antes de la primera receta
         root = QVBoxLayout(self)
         root.setContentsMargins(4, 4, 4, 4)
-        self.group = QGroupBox("Recetas cartográficas")
+        self.group = QGroupBox(tr("Recetas cartográficas"))
         form = QFormLayout(self.group)
         self.recipe = RendererPanel.compact(QComboBox())
         self.recipe.currentIndexChanged.connect(self._recipe_changed)
@@ -44,19 +45,19 @@ class RecipesPanel(QWidget):
         self.size.setValue(1)
         self.size.setPrefix("× ")
         self.elevation = RendererPanel.compact(QComboBox())
-        self.elevation_label = QLabel("Elevación")
-        self.keep = QCheckBox("Conservar clases y colores")
-        self.keep.setToolTip("Aplica la receta a cada clase con su propio color.")
+        self.elevation_label = QLabel(tr("Elevación"))
+        self.keep = QCheckBox(tr("Conservar clases y colores"))
+        self.keep.setToolTip(tr("Aplica la receta a cada clase con su propio color."))
         self.keep.setChecked(True)
-        self.apply_button = QPushButton("Aplicar receta")
+        self.apply_button = QPushButton(tr("Aplicar receta"))
         self.apply_button.clicked.connect(self.apply_recipe)
-        self.restore_button = QPushButton("Restaurar")
-        self.restore_button.setToolTip("Vuelve a la simbología anterior a las recetas.")
+        self.restore_button = QPushButton(tr("Restaurar"))
+        self.restore_button.setToolTip(tr("Vuelve a la simbología anterior a las recetas."))
         self.restore_button.clicked.connect(self.restore)
-        form.addRow("Receta", self.recipe)
+        form.addRow(tr("Receta"), self.recipe)
         form.addRow(self.help)
-        form.addRow("Color", self.color)
-        form.addRow("Tamaño", self.size)
+        form.addRow(tr("Color"), self.color)
+        form.addRow(tr("Tamaño"), self.size)
         form.addRow(self.elevation_label, self.elevation)
         form.addRow(self.keep)
         buttons = QHBoxLayout()
@@ -93,7 +94,7 @@ class RecipesPanel(QWidget):
             return
         self.help.setText(recipes.CATALOG[key][1])
         self.color.setColor(QColor(recipes.CATALOG[key][2]))
-        self.elevation_label.setText("Valor" if key == recipes.CUBES else "Elevación")
+        self.elevation_label.setText(tr("Valor") if key == recipes.CUBES else tr("Elevación"))
         for widget in (self.elevation, self.elevation_label):
             widget.setVisible(key in recipes.NEEDS_FIELD)
         self.keep.setVisible(key not in recipes.WHOLE_LAYER and recipes.has_classes(self.layer))
@@ -101,7 +102,7 @@ class RecipesPanel(QWidget):
     def apply_recipe(self):
         key = self.recipe.currentData()
         if self.layer is None or key is None:
-            self.failed.emit("Elige una capa vectorial.")
+            self.failed.emit(tr("Elige una capa vectorial."))
             return
         previous = (self.layer.renderer().clone(), self.layer.blendMode())
         try:
@@ -112,11 +113,11 @@ class RecipesPanel(QWidget):
             self.failed.emit(str(error))
             return
         except Exception as error:
-            self.failed.emit("Error inesperado: %s" % error)
+            self.failed.emit(tr("Error inesperado: %s") % error)
             return
         self._previous.setdefault(self.layer.id(), previous)
         self.restore_button.setEnabled(True)
-        self.done.emit("Receta aplicada: %s." % recipes.CATALOG[key][0])
+        self.done.emit(tr("Receta aplicada: %s.") % recipes.CATALOG[key][0])
 
     def restore(self):
         if self.layer is None or self.layer.id() not in self._previous:
@@ -126,4 +127,4 @@ class RecipesPanel(QWidget):
         self.layer.setBlendMode(mode)
         self.layer.triggerRepaint()
         self.restore_button.setEnabled(False)
-        self.done.emit("Simbología anterior restaurada.")
+        self.done.emit(tr("Simbología anterior restaurada."))

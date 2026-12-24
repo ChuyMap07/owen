@@ -33,6 +33,7 @@ from qgis.PyQt.QtGui import QImage, QPainter
 
 from ..compat import POINT, POLYGON, symbol_layer_property
 from .geometry import boundary
+from ..i18n import tr
 
 DPI = 300.0
 SEGMENTS = 8
@@ -58,7 +59,7 @@ _MM = {POINTS: 25.4 / 72.0, MILLIMETERS: 1.0}
 def map_units_per_mm(scale, crs):
     """Cuántas unidades de mapa mide un milímetro de papel a la escala ``1:scale``."""
     if scale <= 0:
-        raise ValueError("La escala de referencia debe ser mayor que cero.")
+        raise ValueError(tr("La escala de referencia debe ser mayor que cero."))
     meters = QgsUnitTypes.fromUnitToUnitFactor(crs.mapUnits(), _METERS)
     return scale / 1000.0 / meters
 
@@ -78,7 +79,7 @@ class Footprints:
 
     def __init__(self, layer, scale, crs, project):
         if layer.renderer() is None:
-            raise ValueError(f"La capa «{layer.name()}» no tiene simbología.")
+            raise ValueError(tr("La capa «{name}» no tiene simbología.").format(name=layer.name()))
         self.scale = scale
         self.crs = crs
         self.pixel = map_units_per_mm(scale, crs) * 25.4 / DPI
@@ -166,7 +167,7 @@ class Footprints:
         expression = QgsExpression(layer.geometryExpression())
         geometry = expression.evaluate(self._context.expressionContext())
         if expression.hasEvalError():
-            raise ValueError(f"Generador de geometría del símbolo: {expression.evalErrorString()}")
+            raise ValueError(tr("Generador de geometría del símbolo: {evalErrorString}").format(evalErrorString=expression.evalErrorString()))
         sub = layer.subSymbol()
         if not isinstance(geometry, QgsGeometry) or geometry.isEmpty() or sub is None:
             return None
@@ -256,8 +257,8 @@ class Footprints:
         pad = 3 + int(0.25 * max(box.width(), box.height()))
         columns, rows = int(box.width()) + 2 * pad + 1, int(box.height()) + 2 * pad + 1
         if max(columns, rows) > MAX_PIXELS:
-            raise ValueError("Un símbolo mide más de medio metro a la escala de referencia: revisa la escala "
-                             "o las unidades del tamaño.")
+            raise ValueError(tr("Un símbolo mide más de medio metro a la escala de referencia: revisa la escala "
+                             "o las unidades del tamaño."))
         origin = QPointF(pad - box.left(), pad - box.top())
         image = QImage(columns, rows, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(0)
@@ -272,7 +273,7 @@ class Footprints:
         bits = image.constBits()
         bits.setsize(image.bytesPerLine() * rows)
         alpha = np.frombuffer(bits, dtype=np.uint32).reshape(rows, image.bytesPerLine() // 4) >> 24
-        key = hashlib.sha1(alpha.tobytes() + repr((columns, origin.x(), origin.y())).encode()).hexdigest()
+        key = hashlib.sha1(alpha.tobytes() + repr((columns, origin.x(), origin.y())).encode()).hexdigest()  # nosec B324
         if key not in self._silhouettes:
             self._silhouettes[key] = _trace(alpha, origin, self.pixel)
         return self._silhouettes[key]

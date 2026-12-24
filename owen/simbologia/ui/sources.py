@@ -8,6 +8,7 @@ from ..core import classification as cls
 from ..core import data, expressions
 from . import theme
 from .widgets import numeric_field_filter
+from ..i18n import tr
 
 
 def normalization_key(mode, field=None):
@@ -27,7 +28,7 @@ class NumericSource(QWidget):
     sourceChanged = pyqtSignal()
     rangeChanged = pyqtSignal()
 
-    def __init__(self, form, label="Campo", normalization=True, data_range=False, allow_empty=False, suffix="", range_form=None, parent=None):
+    def __init__(self, form, label=tr("Campo"), normalization=True, data_range=False, allow_empty=False, suffix="", range_form=None, parent=None):
         super().__init__(parent)
         self.hide()  # solo agrupa controles que van en ``form``; con padre para que se borre con el panel
         self.layer = None
@@ -46,7 +47,7 @@ class NumericSource(QWidget):
             self.normalization.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             self.normalization.setMinimumContentsLength(8)
             self.normalization.currentIndexChanged.connect(self._on_source_changed)
-            form.addRow("Normalización" + suffix, self.normalization)
+            form.addRow(tr("Normalización") + suffix, self.normalization)
 
         self.minimum = self.maximum = None
         if data_range:
@@ -55,13 +56,13 @@ class NumericSource(QWidget):
             self.maximum = self._spin()
             reset = QToolButton()
             reset.setIcon(theme.tool_icon("/mActionRefresh.svg"))
-            reset.setToolTip("Usar el mínimo y el máximo de los datos")
+            reset.setToolTip(tr("Usar el mínimo y el máximo de los datos"))
             reset.clicked.connect(self.reset_range)
             row.addWidget(self.minimum, 1)
             row.addWidget(QLabel("a"))
             row.addWidget(self.maximum, 1)
             row.addWidget(reset)
-            (form if range_form is None else range_form).addRow("Rango de datos", row)
+            (form if range_form is None else range_form).addRow(tr("Rango de datos"), row)
 
     def _spin(self):
         spin = QgsDoubleSpinBox()

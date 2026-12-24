@@ -11,10 +11,11 @@ from . import cim_ramps, ramps
 from . import classification as cls
 from . import raster as rr
 from .cim import cim_color
+from ..i18n import tr
 
 CURVES = {"SquareRoot": rr.SQUARE_ROOT, "Logarithm": rr.LOGARITHM, "ESRI": rr.ESRI}
 NAMES = {
-    "CIMRasterCMYKColorizer": "Compuesto CMYK", "CIMRasterFlowColorizer": "Flujo",
+    "CIMRasterCMYKColorizer": tr("Compuesto CMYK"), "CIMRasterFlowColorizer": tr("Flujo"),
 }
 
 
@@ -23,7 +24,7 @@ def raster_definition(document):
     for definition in document.get("layerDefinitions") or [document]:
         if definition.get("colorizer"):
             return definition
-    raise ValueError("El archivo .lyrx no contiene una capa ráster con simbología.")
+    raise ValueError(tr("El archivo .lyrx no contiene una capa ráster con simbología."))
 
 
 def renderer_from_colorizer(data, layer):
@@ -32,10 +33,9 @@ def renderer_from_colorizer(data, layer):
     notes = []
     builder = _BUILDERS.get(kind)
     if kind == "CIMRasterVectorFieldColorizer":
-        raise ValueError("El Campo vectorial crea una capa de flechas nueva: usa la opción «Campo vectorial» del panel "
-                         f"({_vector_field_hint(data)}).")
+        raise ValueError(tr("El Campo vectorial crea una capa de flechas nueva: usa la opción «Campo vectorial» del panel ({data}).").format(data=_vector_field_hint(data)))
     if builder is None:
-        raise ValueError(f"La simbología ráster {NAMES.get(kind, kind)} no tiene equivalente en QGIS.")
+        raise ValueError(tr("La simbología ráster {get} no tiene equivalente en QGIS.").format(get=NAMES.get(kind, kind)))
     renderer, config = builder(data, layer, notes)
     color = cim_color(data["noDataColor"]) if data.get("noDataColor") else None
     if color is not None and color.isValid() and color.alpha():
@@ -46,7 +46,7 @@ def renderer_from_colorizer(data, layer):
 def _band(layer, index, notes):
     band = int(index or 0) + 1
     if band > layer.bandCount():
-        notes.append(f"la capa no tiene la banda {band}: se usa la 1")
+        notes.append(tr("la capa no tiene la banda {band}: se usa la 1").format(band=band))
         return 1
     return band
 
@@ -75,20 +75,20 @@ def _stretch_settings(data, values, notes, deviations="standardDeviationParam"):
     elif kind in CURVES and deviations == "standardDeviationParam":
         method = CURVES[kind]
         if method == rr.LOGARITHM:
-            notes.append("estiramiento Logarítmico: la fórmula exacta de ArcGIS no es pública")
+            notes.append(tr("estiramiento Logarítmico: la fórmula exacta de ArcGIS no es pública"))
     elif kind == "HistogramSpecification" and deviations == "standardDeviationParam":
         histogram = (data.get("specificationHistogram") or {}).get("histogram")
         try:
             quantiles = rr.quantiles_from_histogram(histogram)
         except ValueError:
-            notes.append("especificación de histograma sin histograma de referencia: se usa mínimo-máximo")
+            notes.append(tr("especificación de histograma sin histograma de referencia: se usa mínimo-máximo"))
         else:
             method = rr.SPECIFICATION
-            settings["specification"] = {"reference": quantiles, "name": "histograma del .lyrx"}
+            settings["specification"] = {"reference": quantiles, "name": tr("histograma del .lyrx")}
         if (data.get("histogramEditInfo") or {}).get("breakPointsX"):
-            notes.append("los puntos de quiebre del histograma se omiten: escríbelos en el panel")
+            notes.append(tr("los puntos de quiebre del histograma se omiten: escríbelos en el panel"))
     elif kind not in ("MinimumMaximum", "Custom"):
-        notes.append(f"estiramiento {kind} aproximado a mínimo-máximo")
+        notes.append(tr("estiramiento {kind} aproximado a mínimo-máximo").format(kind=kind))
     low, high = rr.stretch_range(values, method, settings.get("std_factor", 2.0),
                                  settings.get("clip_low", 0.5), settings.get("clip_high", 0.5))
     return method, settings, low, high
@@ -100,7 +100,7 @@ def _custom_range(data, notes):
     low, high = float(data.get("customStretchMin") or 0), float(data.get("customStretchMax") or 0)
     if high > low:
         return low, high
-    notes.append("el mínimo y máximo personalizados no son válidos: se calculan de los datos")
+    notes.append(tr("el mínimo y máximo personalizados no son válidos: se calculan de los datos"))
     return None
 
 
@@ -145,7 +145,7 @@ def _stretch(data, layer, notes):
             rr.follow_view(renderer, method, settings.get("std_factor", 2.0), settings.get("clip_low", 0.5),
                            settings.get("clip_high", 0.5), ramp, gamma, invert)
         else:
-            notes.append("las estadísticas de la vista no siguen al mapa con este estirado: recalcúlalas desde el panel")
+            notes.append(tr("las estadísticas de la vista no siguen al mapa con este estirado: recalcúlalas desde el panel"))
     return renderer, config
 
 
@@ -153,10 +153,10 @@ def _classify(data, layer, notes):
     band = _band(layer, data.get("bandIndex"), notes)
     items = data.get("classBreaks") or []
     if not items:
-        raise ValueError("La capa ráster de ArcGIS no tiene clases.")
+        raise ValueError(tr("La capa ráster de ArcGIS no tiene clases."))
     field = data.get("field")
     if field and field not in ("Value", "VALUE"):
-        notes.append(f"la clasificación usa el campo «{field}» de la tabla del ráster: se aplica al valor del píxel")
+        notes.append(tr("la clasificación usa el campo «{field}» de la tabla del ráster: se aplica al valor del píxel").format(field=field))
     breaks = [float(item.get("upperBound") or 0) for item in items]
     colors = [cim_color(item.get("color"), notes) or QColor("gray") for item in items]
     classification = cls.Classification(float(data.get("minimumBreak") or 0), breaks)
@@ -174,7 +174,7 @@ def _classify(data, layer, notes):
 def _unique(data, layer, notes):
     field = data.get("fieldName")
     if field and field.lower() != "value":
-        raise ValueError(f"Los valores únicos usan el campo «{field}» de la tabla del ráster; QGIS solo lee el valor del píxel.")
+        raise ValueError(tr("Los valores únicos usan el campo «{field}» de la tabla del ráster; QGIS solo lee el valor del píxel.").format(field=field))
     entries, hidden = [], 0
     for group in data.get("groups") or []:
         for item in group.get("classes") or []:
@@ -186,22 +186,22 @@ def _unique(data, layer, notes):
                 try:
                     number = float(value)
                 except (TypeError, ValueError):
-                    notes.append(f"valor «{value}» no numérico omitido")
+                    notes.append(tr("valor «{value}» no numérico omitido").format(value=value))
                     continue
                 entries.append({"value": number, "color": color.name(), "label": item.get("label") or str(value)})
     if not entries:
-        raise ValueError("La capa ráster de ArcGIS no tiene valores únicos visibles.")
+        raise ValueError(tr("La capa ráster de ArcGIS no tiene valores únicos visibles."))
     if hidden:
-        notes.append(f"{hidden} clase(s) ocultas en ArcGIS no se dibujan")
+        notes.append(tr("{hidden} clase(s) ocultas en ArcGIS no se dibujan").format(hidden=hidden))
     if data.get("useDefaultColor"):
-        notes.append("color de «todos los demás valores» del ráster omitido")
+        notes.append(tr("color de «todos los demás valores» del ráster omitido"))
     return rr.build_unique(layer, _band(layer, 0, notes), entries), {"renderer": "raster_unique"}
 
 
 def _colormap(data, layer, notes):
     colors, values, labels = data.get("colors") or [], data.get("values") or [], data.get("labels") or []
     if not colors:
-        raise ValueError("El mapa de colores de ArcGIS está vacío.")
+        raise ValueError(tr("El mapa de colores de ArcGIS está vacío."))
     entries = []
     for index, item in enumerate(colors):
         value = float(values[index]) if index < len(values) else float(index)
@@ -220,11 +220,11 @@ def _discrete(data, layer, notes):
     count = int(data.get("numColors") or 8)
     limit = max(2, min(rr.MAX_DISCRETE_COLORS, count))
     if limit != count:
-        notes.append(f"{count} colores discretos ajustados a {limit}")
+        notes.append(tr("{count} colores discretos ajustados a {limit}").format(count=count, limit=limit))
     ramp = _ramp(data, notes)
     repeat = high - low < rr.MAX_REPEATED_VALUES - 1
     if not repeat:
-        notes.append("Discreto: el rango es demasiado amplio para repetir los colores valor por valor como ArcGIS; se reparten en intervalos")
+        notes.append(tr("Discreto: el rango es demasiado amplio para repetir los colores valor por valor como ArcGIS; se reparten en intervalos"))
     renderer = rr.build_discrete(layer, band, ramp, low, high, limit, repeat=repeat)
     return renderer, {"renderer": "raster_discrete", "stretch": rr.MIN_MAX, "colors": limit, "decimals": 2, "repeat": repeat,
                       "minimum": low, "maximum": high, "ramp": ramps.ramp_to_config(ramp)}
@@ -234,14 +234,14 @@ def _rgb(data, layer, notes):
     bands, ranges, method, settings, custom_used = [], [], rr.MIN_MAX, {}, False
     for color in ("Red", "Green", "Blue"):
         if data.get(f"use{color}Band") is False:
-            notes.append(f"canal {color} apagado en ArcGIS: aquí se dibuja")
+            notes.append(tr("canal {color} apagado en ArcGIS: aquí se dibuja").format(color=color))
         band = _band(layer, data.get(f"{color.lower()}BandIndex"), notes)
         local = []
         values = rr.sample_values(layer, band)
         method, settings, low, high = _stretch_settings(data, values, local, "standardDeviationsParam")
         if method == rr.EQUALIZE:
             method = rr.MIN_MAX
-            local.append("la ecualización del compuesto RGB se aproxima a mínimo-máximo")
+            local.append(tr("la ecualización del compuesto RGB se aproxima a mínimo-máximo"))
         elif method == rr.NONE:
             low, high = rr.unstretched_range(layer, band, values)
         notes.extend(note for note in local if note not in notes)
@@ -253,13 +253,13 @@ def _rgb(data, layer, notes):
         bands.append(band)
         ranges.append((low, high))
     if data.get("useGammaStretch") and any(abs(float(data.get(f"gamma{c}") or 1) - 1) > 1e-6 for c in "RGB"):
-        notes.append("gamma del compuesto RGB omitida")
+        notes.append(tr("gamma del compuesto RGB omitida"))
     if data.get("invert"):
-        notes.append("compuesto RGB invertido: usa «Invertir» en la pestaña de la capa")
+        notes.append(tr("compuesto RGB invertido: usa «Invertir» en la pestaña de la capa"))
     if data.get("useAlphaBand"):
-        notes.append("banda alfa omitida")
+        notes.append(tr("banda alfa omitida"))
     if data.get("saturation"):
-        notes.append(f"saturación {data['saturation']} omitida: ponla en «Saturación» del panel")
+        notes.append(tr("saturación {v} omitida: ponla en «Saturación» del panel").format(v=data['saturation']))
     renderer = rr.build_rgb(layer, bands, ranges)
     statistics = _statistics(data.get("stretchStatsType"), custom_used)
     config = {"renderer": "raster_rgb", "stretch": method, "statistics": statistics, **settings}
@@ -268,30 +268,30 @@ def _rgb(data, layer, notes):
     if data.get("displayBackgroundValue"):
         config["background"] = [float(data.get(f"backgroundValue{color}") or 0) for color in ("Red", "Green", "Blue")]
         rr.set_rgb_background(renderer, config["background"])
-        notes.append("el fondo del compuesto RGB queda transparente (QGIS no lo pinta de un color)")
+        notes.append(tr("el fondo del compuesto RGB queda transparente (QGIS no lo pinta de un color)"))
     return renderer, config
 
 
 def _hillshade(data, layer, notes):
     multidirectional = data.get("hillShadeType") == "Multidirectional"
     if data.get("colorRamp"):
-        notes.append("el relieve sombreado se dibuja en grises: la rampa de color de ArcGIS se omite "
-                     "(la pestaña Terreno combina relieve y color)")
+        notes.append(tr("el relieve sombreado se dibuja en grises: la rampa de color de ArcGIS se omite "
+                     "(la pestaña Terreno combina relieve y color)"))
     renderer = rr.build_hillshade(layer, 1, float(data.get("azimuth") or 315), float(data.get("altitude") or 45),
                                   float(data.get("ZFactor") or data.get("zFactor") or 1), multidirectional)
     return renderer, {"renderer": "raster_hillshade"}
 
 
 def _vector_field_hint(data):
-    kind = "U-V" if data.get("isUVComponents") else "Magnitud y dirección"
+    kind = "U-V" if data.get("isUVComponents") else tr("Magnitud y dirección")
     first, second = int(data.get("magnitudeBandIndex") or 0) + 1, int(data.get("directionBandIndex") or 0) + 1
-    reference = "aritmética" if data.get("referenceSystem") == "Arithmetic" else "geográfica"
+    reference = tr("aritmética") if data.get("referenceSystem") == "Arithmetic" else tr("geográfica")
     symbols = {"Scalar": rr.SCALAR, "SingleArrow": rr.ARROW, "WindBarbs": rr.WIND_BARBS, "ClassifiedArrow": rr.CLASSIFIED_ARROW,
                "OceanCurrentKnots": rr.OCEAN, "OceanCurrentMetersPerSecond": rr.OCEAN}
     name = str(data.get("symbolizationType") or "SingleArrow")
     symbol = rr.BEAUFORT if name.startswith("BeaufortWind") else symbols.get(name)
-    text = rr.VECTOR_SYMBOLS[symbol] if symbol else f"{name}, sin equivalente"
-    return f"{kind}, bandas {first} y {second}, referencia {reference}, símbolo: {text}"
+    text = rr.VECTOR_SYMBOLS[symbol] if symbol else tr("{name}, sin equivalente").format(name=name)
+    return tr("{kind}, bandas {first} y {second}, referencia {reference}, símbolo: {text}").format(kind=kind, first=first, second=second, reference=reference, text=text)
 
 
 _BUILDERS = {

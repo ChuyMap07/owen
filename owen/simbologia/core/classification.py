@@ -13,6 +13,7 @@ Todas las funciones devuelven un :class:`Classification` con:
 import bisect
 import math
 from dataclasses import dataclass, field
+from ..i18n import tr
 
 try:  # numpy acelera Jenks, pero no es obligatorio.
     import numpy as _np
@@ -29,13 +30,13 @@ STANDARD_DEVIATION = "standard_deviation"
 MANUAL = "manual"
 
 METHODS = {
-    NATURAL_BREAKS: "Rupturas naturales (Jenks)",
-    EQUAL_INTERVAL: "Intervalos iguales",
-    DEFINED_INTERVAL: "Intervalo definido",
-    QUANTILE: "Cuantil",
-    GEOMETRIC_INTERVAL: "Intervalo geométrico",
-    STANDARD_DEVIATION: "Desviación Típica",
-    MANUAL: "Intervalo manual",
+    NATURAL_BREAKS: tr("Rupturas naturales (Jenks)"),
+    EQUAL_INTERVAL: tr("Intervalos iguales"),
+    DEFINED_INTERVAL: tr("Intervalo definido"),
+    QUANTILE: tr("Cuantil"),
+    GEOMETRIC_INTERVAL: tr("Intervalo geométrico"),
+    STANDARD_DEVIATION: tr("Desviación Típica"),
+    MANUAL: tr("Intervalo manual"),
 }
 
 #: Fracciones de desviación estándar que ofrece ArcGIS Pro.
@@ -46,10 +47,10 @@ CIM_METHODS = {
 }
 
 STD_DEV_FRACTIONS = {
-    1.0: "1 desv. est.",
-    0.5: "1/2 desv. est.",
-    1.0 / 3.0: "1/3 desv. est.",
-    0.25: "1/4 desv. est.",
+    1.0: tr("1 desv. est."),
+    0.5: tr("1/2 desv. est."),
+    1.0 / 3.0: tr("1/3 desv. est."),
+    0.25: tr("1/4 desv. est."),
 }
 
 MAX_CLASSES = 32
@@ -230,14 +231,14 @@ def defined_interval(values, interval):
     minimum, maximum = data[0], data[-1]
     interval = float(interval or 0)
     if interval <= 0:
-        raise ValueError("El tamaño del intervalo debe ser mayor que cero.")
+        raise ValueError(tr("El tamaño del intervalo debe ser mayor que cero."))
     if maximum == minimum:
         return Classification(minimum, [maximum])
     start = math.floor(minimum / interval) * interval
     count = math.ceil((maximum - start) / interval - 1e-9)
     if count > MAX_DEFINED_CLASSES:
         raise ValueError(
-            f"Ese intervalo produciría {count} clases (máximo {MAX_DEFINED_CLASSES}). Usa un intervalo mayor."
+            tr("Ese intervalo produciría {count} clases (máximo {MAX_DEFINED_CLASSES}). Usa un intervalo mayor.").format(count=count, MAX_DEFINED_CLASSES=MAX_DEFINED_CLASSES)
         )
     breaks = [start + interval * (i + 1) for i in range(max(1, count))]
     # Los límites son múltiplos exactos del intervalo, como en ArcGIS Pro.
@@ -349,7 +350,7 @@ def standard_deviation(values, fraction=1.0):
 
     fraction = float(fraction)
     if fraction <= 0:
-        raise ValueError("La fracción de desviación estándar debe ser mayor que cero.")
+        raise ValueError(tr("La fracción de desviación estándar debe ser mayor que cero."))
     offset = fraction / 2.0 if math.isclose(fraction, 1.0) else 0.0
     positions = []
     k = 0
@@ -380,12 +381,12 @@ def _sd_label(lower, upper):
         return "0" if text in ("-0", "") else text
 
     if lower is None and upper is None:
-        return "Media"
+        return tr("Media")
     if lower is None:
-        return f"< {fmt(upper)} desv. est."
+        return tr("< {upper} desv. est.").format(upper=fmt(upper))
     if upper is None:
-        return f"> {fmt(lower)} desv. est."
-    return f"{fmt(lower)} – {fmt(upper)} desv. est."
+        return tr("> {lower} desv. est.").format(lower=fmt(lower))
+    return tr("{lower} – {upper} desv. est.").format(lower=fmt(lower), upper=fmt(upper))
 
 
 def manual(values, breaks):
@@ -402,10 +403,10 @@ def custom_breaks(minimum, breaks):
     """Cortes escritos por el usuario, sin extenderlos a los datos (lo que sobra queda fuera de rango)."""
     ordered = sorted(float(b) for b in breaks)
     if not ordered:
-        raise ValueError("Se necesita al menos una clase.")
+        raise ValueError(tr("Se necesita al menos una clase."))
     minimum = float(minimum)
     if ordered[0] < minimum:
-        raise ValueError("El límite superior de la primera clase no puede ser menor que el valor mínimo.")
+        raise ValueError(tr("El límite superior de la primera clase no puede ser menor que el valor mínimo."))
     return _finish(minimum, ordered[-1], ordered)
 
 
@@ -414,19 +415,19 @@ def insert_break(classification, value):
     value = float(value)
     breaks = classification.breaks
     if not breaks or not classification.minimum < value < breaks[-1]:
-        raise ValueError("El corte nuevo debe quedar entre el valor mínimo y el máximo de las clases.")
+        raise ValueError(tr("El corte nuevo debe quedar entre el valor mínimo y el máximo de las clases."))
     if len(breaks) >= MAX_DEFINED_CLASSES:
-        raise ValueError(f"No se admiten más de {MAX_DEFINED_CLASSES} clases.")
+        raise ValueError(tr("No se admiten más de {MAX_DEFINED_CLASSES} clases.").format(MAX_DEFINED_CLASSES=MAX_DEFINED_CLASSES))
     result = custom_breaks(classification.minimum, [*breaks, value])
     if len(result.breaks) == len(breaks):
-        raise ValueError("Ya existe un corte en ese valor.")
+        raise ValueError(tr("Ya existe un corte en ese valor."))
     return result, class_index(value, breaks)
 
 
 def merge_classes(classification, first, last):
     """Combina las clases contiguas ``first``…``last`` (quita los cortes que las separan)."""
     if not 0 <= first < last < classification.class_count:
-        raise ValueError("Elige dos o más clases contiguas para combinarlas.")
+        raise ValueError(tr("Elige dos o más clases contiguas para combinarlas."))
     breaks = classification.breaks[:first] + classification.breaks[last:]
     return Classification(classification.minimum, breaks)
 
@@ -461,7 +462,7 @@ def classify(values, method, classes=5, interval=None, std_fraction=1.0, manual_
         return standard_deviation(values, std_fraction)
     if method == MANUAL:
         return manual(values, manual_breaks or [])
-    raise ValueError(f"Método de clasificación desconocido: {method}")
+    raise ValueError(tr("Método de clasificación desconocido: {method}").format(method=method))
 
 
 def suggested_interval(values, classes=5):

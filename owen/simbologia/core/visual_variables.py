@@ -18,6 +18,7 @@ from . import variation as var
 from .class_table import FILL
 from .expressions import NORMALIZE_FIELD, NORMALIZE_LOG, NORMALIZE_NONE, NORMALIZE_PERCENT, value_expression
 from .labels import arcade_to_qgis
+from ..i18n import tr
 
 NORMALIZATIONS = {
     # Nombres de la especificación del CIM (enumeration DataNormalizationMethod).
@@ -52,7 +53,7 @@ def _random_info(variable):
 
 def _has_field(layer, name):
     if layer.fields().indexFromName(name) < 0:
-        raise ValueError(f"la capa no tiene el campo «{name}»")
+        raise ValueError(tr("la capa no tiene el campo «{name}»").format(name=name))
     return name
 
 
@@ -62,7 +63,7 @@ def _source(variable, layer, notes, label):
     if not raw and variable.get("field"):
         return _has_field(layer, variable["field"]), False
     if not raw:
-        raise ValueError("no indica el campo")
+        raise ValueError(tr("no indica el campo"))
     expression, converted = arcade_to_qgis(raw)
     if converted:
         return _has_field(layer, expression[1:-1].replace('""', '"')), False
@@ -70,9 +71,9 @@ def _source(variable, layer, notes, label):
     substituted = re.sub(r"\$feature\.([A-Za-z_]\w*)", lambda m: '"' + m.group(1) + '"', raw)
     substituted = re.sub(r"\$feature\[\s*[\"']([^\"']+)[\"']\s*\]", lambda m: '"' + m.group(1) + '"', substituted)
     if re.fullmatch(r"[\w\s\"+\-*/().,%<>=]*", substituted):
-        notes.append(f"{label}: la expresión Arcade «{raw}» se convirtió a «{substituted}»; revísala")
+        notes.append(tr("{label}: la expresión Arcade «{raw}» se convirtió a «{substituted}»; revísala").format(label=label, raw=raw, substituted=substituted))
         return substituted, True
-    notes.append(f"{label}: la expresión Arcade «{raw}» se copió tal cual y puede no ser válida en QGIS")
+    notes.append(tr("{label}: la expresión Arcade «{raw}» se copió tal cual y puede no ser válida en QGIS").format(label=label, raw=raw))
     return expression, True
 
 
@@ -82,7 +83,7 @@ def _normalization(variable, layer, notes, label):
     mode = NORMALIZATIONS.get(name, NORMALIZE_NONE)
     if mode == NORMALIZE_NONE:
         if name != "Nothing":
-            notes.append(f"{label}: normalización {name} no reconocida, omitida")
+            notes.append(tr("{label}: normalización {name} no reconocida, omitida").format(label=label, name=name))
         return [NORMALIZE_NONE, None]
     return [mode, _has_field(layer, variable.get("normalizationField") or "") if mode == NORMALIZE_FIELD else None]
 
@@ -100,7 +101,7 @@ def _range(variable, layer, base):
     if low is None or high is None or float(high) <= float(low):
         values = data.numeric_values(layer, value_expression(base["source"], base["is_expression"], *base["normalization"]))
         if not values:
-            raise ValueError("el campo no tiene valores numéricos")
+            raise ValueError(tr("el campo no tiene valores numéricos"))
         low, high = min(values), max(values)
     return float(low), float(high)
 
@@ -111,7 +112,7 @@ def _steps(variable, outputs, notes, label):
     if len(values) != len(results) or len(values) < 2 or float(values[-1]) <= float(values[0]):
         return None
     if len(values) > 2 and notes is not None:
-        notes.append(f"{label}: {len(values)} valores de control reducidos al primero y al último")
+        notes.append(tr("{label}: {values} valores de control reducidos al primero y al último").format(label=label, values=len(values)))
     return float(values[0]), float(values[-1]), float(results[0]), float(results[-1])
 
 
@@ -137,13 +138,13 @@ def _size(variable, layer, kind, notes):
         # El tamaño es el propio número al azar (con el id de la entidad como semilla: siempre sale igual).
         low, high = random
         if high <= low:
-            raise ValueError("el rango aleatorio no es válido")
+            raise ValueError(tr("el rango aleatorio no es válido"))
         base = {"enabled": True, "source": f"randf({low!r}, {high!r}, $id)", "is_expression": True, "normalization": [NORMALIZE_NONE, None]}
         out_min, out_max = low, high
     else:
-        base = _base(variable, layer, notes, "tamaño")
+        base = _base(variable, layer, notes, tr("tamaño"))
         scale = size_scale(variable)
-        steps = _steps(variable, "sizeValues", None if scale else notes, "tamaño")
+        steps = _steps(variable, "sizeValues", None if scale else notes, tr("tamaño"))
         if steps:
             low, high, out_min, out_max = steps
         else:
@@ -162,12 +163,12 @@ def _color(variable, layer, kind, notes):
 
 def _rotation(variable, layer, kind, notes):
     if kind != "point":
-        raise ValueError("la rotación solo aplica a puntos")
+        raise ValueError(tr("la rotación solo aplica a puntos"))
     random = _random_info(variable)
     if random:
         source, is_expression = f"randf({random[0]!r}, {random[1]!r}, $id)", True
     else:
-        source, is_expression = _source(variable, layer, notes, "rotación")
+        source, is_expression = _source(variable, layer, notes, tr("rotación"))
     kind_name = variable.get("rotationTypeZ") or variable.get("rotationType") or "Geographic"
     style = var.ARITHMETIC if str(kind_name).startswith("Arith") else var.GEOGRAPHIC
     return {"enabled": True, "source": source, "is_expression": is_expression, "style": style}
@@ -177,8 +178,8 @@ def _transparency(variable, layer, kind, notes):
     """En ArcGIS la variable de transparencia no suele guardar un rango: su expresión devuelve **directamente**
     el porcentaje de transparencia (verificado en el CIM de ArcGIS Pro 3.x), y entonces es la identidad 0–100.
     Si trae ``dataValues`` y ``transparencyValues``, se usan."""
-    base = _base(variable, layer, notes, "transparencia")
-    low, high, out_min, out_max = _steps(variable, "transparencyValues", notes, "transparencia") or (0.0, 100.0, 0, 100)
+    base = _base(variable, layer, notes, tr("transparencia"))
+    low, high, out_min, out_max = _steps(variable, "transparencyValues", notes, tr("transparencia")) or (0.0, 100.0, 0, 100)
     return dict(base, data_min=low, data_max=high, out_min=out_min, out_max=out_max)
 
 
@@ -197,11 +198,11 @@ def variations_from_cim(variables, layer, kind, notes):
         name = variable.get("type")
         entry = _CONVERTERS.get(name)
         if entry is None:
-            notes.append(f"variable visual {name} no soportada")
+            notes.append(tr("variable visual {name} no soportada").format(name=name))
             continue
         key, convert = entry
         try:
             result[key] = convert(variable, layer, kind, notes)
         except ValueError as error:
-            notes.append(f"variable visual de {key}: {error}")
+            notes.append(tr("variable visual de {key}: {error}").format(key=key, error=error))
     return result

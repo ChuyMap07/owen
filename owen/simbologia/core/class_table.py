@@ -9,11 +9,12 @@ con el símbolo apagado: así la leyenda de QGIS muestra el título aunque el pl
 
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
+from ..i18n import tr
 
 HEADING_PREFIX = "\u2063simbologia_avanzada:encabezado:"
 
 FILL, OUTLINE, FILL_OUTLINE = "Fill", "Outline", "FillOutline"  # nombres de PolygonSymbolColorTarget (CIM)
-COLOR_TARGETS = {FILL: "Relleno", OUTLINE: "Contorno", FILL_OUTLINE: "Relleno y contorno"}
+COLOR_TARGETS = {FILL: tr("Relleno"), OUTLINE: tr("Contorno"), FILL_OUTLINE: tr("Relleno y contorno")}
 
 
 # -- encabezados -------------------------------------------------------------------

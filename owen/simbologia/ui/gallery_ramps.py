@@ -4,6 +4,7 @@ from qgis.PyQt.QtCore import QSize
 from qgis.core import QgsSymbolLayerUtils
 
 from ..core import arcgis_gallery
+from ..i18n import tr
 
 ICON = QSize(90, 14)
 
@@ -20,9 +21,9 @@ def _extend(button, menu):
     if library is None:
         return
     menu.addSeparator()
-    root = menu.addMenu("Esquemas de ArcGIS Pro")
+    root = menu.addMenu(tr("Esquemas de ArcGIS Pro"))
     for category in library.categories(arcgis_gallery.RAMP):
-        submenu = root.addMenu(category or "Otros")
+        submenu = root.addMenu(category or tr("Otros"))
         submenu.aboutToShow.connect(lambda submenu=submenu, category=category: _fill(button, submenu, library, category))
 
 

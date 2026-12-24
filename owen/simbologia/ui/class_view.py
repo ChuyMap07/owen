@@ -10,6 +10,7 @@ from qgis.core import QgsMarkerSymbol, QgsUnitTypes
 from . import theme
 from .theme import ACCENT
 from .widgets import HistogramWidget, event_y, symbol_icon
+from ..i18n import tr
 
 ROW_HEIGHT = 27
 CHECK_WIDTH = 26
@@ -153,7 +154,7 @@ def add_header_check(tree, on_toggled):
     header = tree.header()
     tree.headerItem().setText(0, " " * 7 + tree.headerItem().text(0) + "   ")  # hueco para la casilla
     check = QCheckBox(header)
-    check.setToolTip("Mostrar u ocultar todas las clases")
+    check.setToolTip(tr("Mostrar u ocultar todas las clases"))
     check.setGeometry(3, 0, 20, max(20, header.sizeHint().height()))
     check.clicked.connect(lambda *_: on_toggled(check.checkState() != Qt.CheckState.Unchecked))
     return check
@@ -215,7 +216,7 @@ class DotSplitter(QSplitter):
         self.addWidget(bottom)
         self.setStretchFactor(0, 0)
         self.setStretchFactor(1, 1)
-        self.handle(1).setToolTip("Arrastra para dar más espacio a una parte")
+        self.handle(1).setToolTip(tr("Arrastra para dar más espacio a una parte"))
 
     def createHandle(self):  # noqa: N802
         return _DotHandle(self.orientation(), self)
@@ -370,7 +371,7 @@ class FoldBox(Section):
 
 def flat_more_button(button):
     """«Más ▾» sin marco, a la derecha de las herramientas de la tabla."""
-    button.setText("Más")
+    button.setText(tr("Más"))
     button.setAutoRaise(True)
     button.setStyleSheet(
         f'QToolButton {{ padding: 3px 18px 3px 4px; }} QToolButton::menu-indicator {{ image: url("{theme.ICONS.replace(chr(92), "/")}/'
@@ -448,7 +449,7 @@ class ClassHistogram(HistogramWidget):
         text = self.palette().color(QPalette.ColorRole.WindowText)
         painter.setPen(text)
         if not self._counts:
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Sin valores numéricos")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("Sin valores numéricos"))
             return
         left = self._bar_left()
         low, high = self._range()

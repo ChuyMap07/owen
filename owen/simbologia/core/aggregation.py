@@ -28,10 +28,11 @@ from qgis.core import (
 from ..compat import field_type, is_null, python_value, symbol_layer_property
 from . import classification as cls
 from . import renderers
+from ..i18n import tr
 
 HEXAGON = "hexagon"
 SQUARE = "square"
-SHAPES = {HEXAGON: "Hexágonos", SQUARE: "Cuadrados"}
+SHAPES = {HEXAGON: tr("Hexágonos"), SQUARE: tr("Cuadrados")}
 
 
 # ---------------------------------------------------------------------------
@@ -144,16 +145,16 @@ def create_bins(layer, shape=HEXAGON, cell_size=None, stat_field=None, name=None
     from ..compat import geometry_kind
 
     if geometry_kind(layer) != "point":
-        raise ValueError("Los bins solo están disponibles para capas de puntos.")
+        raise ValueError(tr("Los bins solo están disponibles para capas de puntos."))
     cell_size = float(cell_size or suggested_cell_size(layer))
     if cell_size <= 0:
-        raise ValueError("El tamaño de celda debe ser mayor que cero.")
+        raise ValueError(tr("El tamaño de celda debe ser mayor que cero."))
     cell_of = hex_cell if shape == HEXAGON else square_cell
     polygon_of = hex_polygon if shape == HEXAGON else square_polygon
 
     stat_index = layer.fields().indexFromName(stat_field) if stat_field else -1
     if stat_field and stat_index < 0:
-        raise ValueError(f"La capa no tiene el campo '{stat_field}'.")
+        raise ValueError(tr("La capa no tiene el campo '{stat_field}'.").format(stat_field=stat_field))
 
     cells = {}
     for feature in layer.getFeatures():
@@ -173,7 +174,7 @@ def create_bins(layer, shape=HEXAGON, cell_size=None, stat_field=None, name=None
                 except (TypeError, ValueError):
                     pass
     if len(cells) > 200000:
-        raise ValueError("Saldrían demasiadas celdas. Usa un tamaño de celda mayor.")
+        raise ValueError(tr("Saldrían demasiadas celdas. Usa un tamaño de celda mayor."))
 
     fields = QgsFields()
     fields.append(QgsField("conteo", field_type("Int")))
@@ -183,7 +184,7 @@ def create_bins(layer, shape=HEXAGON, cell_size=None, stat_field=None, name=None
 
     uri = f"Polygon?crs={layer.crs().authid()}" if layer.crs().authid() else "Polygon"
     shape_name = SHAPES.get(shape, shape).lower()
-    output = QgsVectorLayer(uri, name or f"{layer.name()} · bins ({shape_name})", "memory")
+    output = QgsVectorLayer(uri, name or tr("{name} · bins ({shape_name})").format(name=layer.name(), shape_name=shape_name), "memory")
     if not layer.crs().authid():
         output.setCrs(layer.crs())
     provider = output.dataProvider()

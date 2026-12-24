@@ -13,6 +13,7 @@ from qgis.core import (
 )
 
 from . import line_effects
+from ..i18n import tr
 
 STACK_MARK = "/*sa_efectos="
 #: Efectos que parten de una línea: en un polígono se aplican a su contorno.
@@ -97,14 +98,14 @@ def effects_for(layer, catalog):
 
 #: Nombres de ArcGIS Pro para los tipos que tienen equivalente; los demás llevan el de QGIS.
 TYPE_NAMES = {
-    "SimpleLine": "Trazo sólido", "Lineburst": "Trazo degradado", "RasterLine": "Trazo de imagen", "MarkerLine": "Marcador en la línea",
-    "HashLine": "Trazos cruzados", "ArrowLine": "Flecha", "InterpolatedLine": "Línea interpolada",
-    "SimpleFill": "Relleno sólido", "GradientFill": "Relleno degradado", "LinePatternFill": "Relleno rayado",
-    "RasterFill": "Relleno de imagen", "SVGFill": "Relleno de imagen SVG", "PointPatternFill": "Marcador en trama",
-    "RandomMarkerFill": "Marcador al azar", "CentroidFill": "Marcador en el centro", "ShapeburstFill": "Degradado desde el borde",
-    "SimpleMarker": "Marcador de forma", "FilledMarker": "Marcador con relleno", "SvgMarker": "Marcador de imagen SVG",
-    "RasterMarker": "Marcador de imagen", "FontMarker": "Marcador de carácter", "EllipseMarker": "Marcador elíptico",
-    "GeometryGenerator": "Geometría por expresión",
+    "SimpleLine": tr("Trazo sólido"), "Lineburst": tr("Trazo de gradiente"), "RasterLine": tr("Trazo de imagen"), "MarkerLine": tr("Marcador en la línea"),
+    "HashLine": tr("Trazos cruzados"), "ArrowLine": tr("Flecha"), "InterpolatedLine": tr("Línea interpolada"),
+    "SimpleFill": tr("Relleno sólido"), "GradientFill": tr("Relleno en gradiente"), "LinePatternFill": tr("Relleno tramado"),
+    "RasterFill": tr("Relleno de imagen"), "SVGFill": tr("Relleno de imagen SVG"), "PointPatternFill": tr("Marcador en trama"),
+    "RandomMarkerFill": tr("Marcador al azar"), "CentroidFill": tr("Marcador en el centro"), "ShapeburstFill": tr("Gradiente desde el borde"),
+    "SimpleMarker": tr("Marcador de forma"), "FilledMarker": tr("Marcador con relleno"), "SvgMarker": tr("Marcador de imagen SVG"),
+    "RasterMarker": tr("Marcador de imagen"), "FontMarker": tr("Marcador de carácter"), "EllipseMarker": tr("Marcador elíptico"),
+    "GeometryGenerator": tr("Geometría por expresión"), "LinearReferencing": tr("Referencia lineal"),
 }
 #: No se ofrecen al agregar: necesitan datos que aquí no se piden.
 _HIDDEN = {"MaskMarker", "VectorField", "AnimatedMarker", "InterpolatedLine", "GeometryGenerator"}
@@ -125,11 +126,11 @@ def layer_types(symbol):
     """``[(grupo, [tipo])]`` que admite el símbolo; un polígono también admite trazos."""
     registry = QgsApplication.symbolLayerRegistry()
     if isinstance(symbol, QgsMarkerSymbol):
-        families = [("Marcador", "Marker")]
+        families = [(tr("Marcador"), "Marker")]
     elif isinstance(symbol, QgsLineSymbol):
-        families = [("Trazo", "Line")]
+        families = [(tr("Trazo"), "Line")]
     else:
-        families = [("Trazo", "Line"), ("Relleno", "Fill")]
+        families = [(tr("Trazo"), "Line"), (tr("Relleno"), "Fill")]
     order = list(TYPE_NAMES)
     found = []
     for title, family in families:
@@ -142,10 +143,10 @@ def new_layer(kind, like=None):
     """Capa nueva del tipo dado, con el color (y el ancho, en trazos) de ``like``."""
     metadata = QgsApplication.symbolLayerRegistry().symbolLayerMetadata(kind)
     if metadata is None:
-        raise ValueError(f"QGIS no tiene el tipo de capa «{kind}».")
+        raise ValueError(tr("QGIS no tiene el tipo de capa «{kind}».").format(kind=kind))
     layer = metadata.createSymbolLayer({})
     if layer is None:
-        raise ValueError(f"QGIS no pudo crear una capa «{type_name(kind)}».")
+        raise ValueError(tr("QGIS no pudo crear una capa «{kind}».").format(kind=type_name(kind)))
     if isinstance(like, QgsSymbolLayer):
         if like.color().isValid():
             layer.setColor(like.color())

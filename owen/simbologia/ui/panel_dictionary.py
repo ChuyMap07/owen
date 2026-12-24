@@ -8,15 +8,16 @@ from ..core import dictionary, renderers
 from ..core.expressions import source_expression
 from .panel_base import RendererPanel
 from .widgets import numeric_field_filter
+from ..i18n import tr
 
 FIELD_SLOTS = 3
 
 
 class DictionaryPanel(RendererPanel):
     renderer_id = "dictionary"
-    title = "Diccionario"
-    description = ("Símbolos de un estilo elegidos por clave: los valores de los campos dan el nombre del símbolo. "
-                   "Importa primero el .stylx del diccionario en la Galería.")
+    title = tr("Diccionario")
+    description = (tr("Símbolos de un estilo elegidos por clave: los valores de los campos dan el nombre del símbolo. "
+                   "Importa primero el .stylx del diccionario en la Galería."))
     icon_name = "/rendererCategorizedSymbol.svg"
     supports_variations = False
 
@@ -30,27 +31,27 @@ class DictionaryPanel(RendererPanel):
             combo = QgsFieldComboBox()
             combo.setAllowEmptyFieldName(index > 0)
             combo.fieldChanged.connect(self._on_changed)
-            form.addRow(f"Campo {index + 1}", combo)
+            form.addRow(tr("Campo {v}").format(v=index + 1), combo)
             self.fields.append(combo)
         self.mode = self.compact(QComboBox(), 16)
         for key, name in dictionary.MODES.items():
             self.mode.addItem(name, key)
         self.mode.currentIndexChanged.connect(self._on_changed)
-        form.addRow("Composición", self.mode)
+        form.addRow(tr("Composición"), self.mode)
         self.separator = QLineEdit("_")
         self.separator.setMaximumWidth(60)
-        self.separator.setToolTip("Texto entre los valores de los campos al armar la clave unida (p. ej. Tuberia_PVC).")
+        self.separator.setToolTip(tr("Texto entre los valores de los campos al armar la clave unida (p. ej. Tuberia_PVC)."))
         self.separator.editingFinished.connect(self._on_changed)
-        form.addRow("Separador", self.separator)
+        form.addRow(tr("Separador"), self.separator)
         self.scaling = QgsFieldExpressionWidget()
         self.scaling.setFilters(numeric_field_filter())
         self.scaling.setAllowEmptyFieldName(True)
-        self.scaling.setToolTip("Campo o expresión que multiplica el tamaño del símbolo: 1 = original, 2 = doble. Vacío = sin cambio.")
+        self.scaling.setToolTip(tr("Campo o expresión que multiplica el tamaño del símbolo: 1 = original, 2 = doble. Vacío = sin cambio."))
         self.scaling.fieldChanged.connect(self._on_changed)
-        form.addRow("Escalar por", self.scaling)
-        self.missing_symbol = self.make_symbol_button("Símbolo para claves sin símbolo")
+        form.addRow(tr("Escalar por"), self.scaling)
+        self.missing_symbol = self.make_symbol_button(tr("Símbolo para claves sin símbolo"))
         self.missing_symbol.changed.connect(self.emit_changed)
-        form.addRow("Sin símbolo", self.missing_symbol)
+        form.addRow(tr("Sin símbolo"), self.missing_symbol)
         self.main_layout.addLayout(form)
         self.summary = self.hint(self.description)
         self.main_layout.addWidget(self.summary)
@@ -106,16 +107,16 @@ class DictionaryPanel(RendererPanel):
         fields = self.chosen_fields()
         scaling, scaling_is_expression, valid = self.scaling.currentField()
         if scaling and not valid:
-            raise ValueError("La expresión de «Escalar por» no es válida.")
+            raise ValueError(tr("La expresión de «Escalar por» no es válida."))
         renderer, self.report = dictionary.build_dictionary(
             self.layer, self.style, fields, self.separator.text(), self.mode.currentData(), self.missing_symbol.symbol(),
             source_expression(scaling, scaling_is_expression) if scaling else None,
         )
         missing = self.report["missing"]
-        text = f"{len(self.report['found'])} claves con símbolo"
+        text = tr("{v} claves con símbolo").format(v=len(self.report['found']))
         if missing:
             sample = ", ".join(sorted(missing)[:5]) + ("…" if len(missing) > 5 else "")
-            text += f" · {len(missing)} sin símbolo: {sample}"
+            text += tr(" · {missing} sin símbolo: {sample}").format(missing=len(missing), sample=sample)
         self.summary.setText(text)
         config = {
             "renderer": self.renderer_id,

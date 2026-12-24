@@ -10,6 +10,7 @@ from qgis.gui import QgsSymbolButton, QgsSymbolSelectorDialog
 from . import theme
 from ..compat import dialog_accepted, exec_dialog
 from ..core import classification as cls
+from ..i18n import tr
 
 ICON_SIZE = QSize(18, 18)
 
@@ -42,7 +43,7 @@ def symbol_layer_names(symbol):
         if layer.layerType() == "GeometryGenerator" and layer.subSymbol() is not None and layer.subSymbol().symbolLayerCount():
             layer = layer.subSymbol().symbolLayer(0)  # la capa a la que ya se le aplicó un efecto
         metadata = QgsApplication.symbolLayerRegistry().symbolLayerMetadata(layer.layerType())
-        names.append(f"Capa {index + 1}: {metadata.visibleName() if metadata is not None else layer.layerType()}")
+        names.append(tr("Capa {v}: {v2}").format(v=index + 1, v2=metadata.visibleName() if metadata is not None else layer.layerType()))
     return names
 
 
@@ -74,7 +75,7 @@ def all_field_filter():
     return QgsFieldProxyModel.AllTypes
 
 
-def edit_symbol(symbol, layer, parent, title="Dar formato al símbolo"):
+def edit_symbol(symbol, layer, parent, title=tr("Dar formato al símbolo")):
     """Abre el editor de símbolos nativo. Devuelve el símbolo editado o ``None`` si se cancela."""
     working = symbol.clone()
     dialog = QgsSymbolSelectorDialog(working, QgsStyle.defaultStyle(), layer, parent)
@@ -137,14 +138,14 @@ def color_options_button(combo):
     """Botón de opciones del esquema de color (*Aplicar a relleno / contorno / ambos*) que maneja ``combo``."""
     button = QToolButton()
     button.setIcon(theme.icon("engrane"))
-    button.setToolTip("Opciones de esquema de color")
+    button.setToolTip(tr("Opciones de esquema de color"))
     button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
     menu = QMenu(button)
 
     def fill():
         menu.clear()
         for index in range(combo.count()):
-            action = menu.addAction("Aplicar a " + combo.itemText(index).lower())
+            action = menu.addAction(tr("Aplicar a ") + combo.itemText(index).lower())
             action.setCheckable(True)
             action.setChecked(index == combo.currentIndex())
             action.triggered.connect(lambda *_, index=index: combo.setCurrentIndex(index))
@@ -268,7 +269,7 @@ class HistogramWidget(QWidget):
 
         if not self._counts:
             painter.setPen(text_color)
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Sin valores numéricos")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("Sin valores numéricos"))
             return
 
         top = max(self._counts) or 1
@@ -312,7 +313,7 @@ class HistogramWidget(QWidget):
             painter.drawText(
                 QRectF(rect.left(), rect.bottom() + 18, rect.width(), 16),
                 Qt.AlignmentFlag.AlignHCenter,
-                f"Media: {self._format(self._mean)}   ·   n = {len(self._values)}",
+                tr("Media: {format}   ·   n = {values}").format(format=self._format(self._mean), values=len(self._values)),
             )
 
     # -- arrastre ------------------------------------------------------------

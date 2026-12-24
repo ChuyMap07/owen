@@ -14,6 +14,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..core import transfer
 from .panel_base import RendererPanel
+from ..i18n import tr
 
 
 class TransferDialog(QDialog):
@@ -21,7 +22,7 @@ class TransferDialog(QDialog):
 
     def __init__(self, target, candidates, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Importar simbología de otra capa")
+        self.setWindowTitle(tr("Importar simbología de otra capa"))
         self.target = target
         self.candidates = candidates
         self.mapping_combos = {}
@@ -30,7 +31,7 @@ class TransferDialog(QDialog):
         self.source_combo = QComboBox()
         for layer in candidates:
             self.source_combo.addItem(layer.name(), layer.id())
-        form.addRow("Copiar la simbología de", self.source_combo)
+        form.addRow(tr("Copiar la simbología de"), self.source_combo)
         layout.addLayout(form)
         self.mapping_box = QFormLayout()
         self.mapping_title = QLabel("")
@@ -57,21 +58,21 @@ class TransferDialog(QDialog):
         source = self.source_layer()
         ok = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
         if source is None:
-            self.mapping_title.setText("No hay otra capa compatible en el proyecto.")
+            self.mapping_title.setText(tr("No hay otra capa compatible en el proyecto."))
             ok.setEnabled(False)
             return
         ok.setEnabled(True)
         missing = transfer.missing_fields(source, self.target)
         if not missing:
             self.mapping_title.setText("")
-            self.note.setText("Se copian los símbolos, las etiquetas y los gráficos de la capa elegida.")
+            self.note.setText(tr("Se copian los símbolos, las etiquetas y los gráficos de la capa elegida."))
             return
-        self.mapping_title.setText("La capa de destino no tiene estos campos. Elige con cuál se reemplaza cada uno:")
+        self.mapping_title.setText(tr("La capa de destino no tiene estos campos. Elige con cuál se reemplaza cada uno:"))
         self.note.setText("")
         target_fields = [field.name() for field in self.target.fields()]
         for name in missing:
             combo = QComboBox()
-            combo.addItem("— elegir —", "")
+            combo.addItem(tr("— elegir —"), "")
             for field_name in target_fields:
                 combo.addItem(field_name, field_name)
             self.mapping_box.addRow(name, combo)
@@ -92,10 +93,10 @@ class MultiTransferDialog(QDialog):
 
     def __init__(self, source, candidates, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Aplicar esta simbología a otras capas")
+        self.setWindowTitle(tr("Aplicar esta simbología a otras capas"))
         self.candidates = candidates
         layout = QVBoxLayout(self)
-        title = QLabel(f"Copiar los símbolos, las etiquetas y los gráficos de «{source.name()}» a:")
+        title = QLabel(tr("Copiar los símbolos, las etiquetas y los gráficos de «{name}» a:").format(name=source.name()))
         title.setWordWrap(True)
         layout.addWidget(title)
         self.list = QListWidget()
@@ -103,8 +104,8 @@ class MultiTransferDialog(QDialog):
             _, missing = transfer.automatic_mapping(source, layer)
             item = QListWidgetItem(layer.name())
             if missing:
-                item.setText(f"{layer.name()} (le falta: {', '.join(missing)})")
-                item.setToolTip("Para elegir otro campo, abre esa capa y usa «Importar simbología de otra capa».")
+                item.setText(tr("{name} (le falta: {join})").format(name=layer.name(), join=', '.join(missing)))
+                item.setToolTip(tr("Para elegir otro campo, abre esa capa y usa «Importar simbología de otra capa»."))
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
             else:
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
@@ -112,7 +113,7 @@ class MultiTransferDialog(QDialog):
             self.list.addItem(item)
         self.list.itemChanged.connect(self._validate)
         layout.addWidget(self.list)
-        layout.addWidget(RendererPanel.hint("Reemplaza su simbología actual. Cada capa se puede deshacer desde su propio menú."))
+        layout.addWidget(RendererPanel.hint(tr("Reemplaza su simbología actual. Cada capa se puede deshacer desde su propio menú.")))
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)

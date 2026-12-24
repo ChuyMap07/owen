@@ -44,12 +44,13 @@ from qgis.core import (
     QgsSvgMarkerSymbolLayer,
 )
 
-from . import line_effects
+from . import halo, line_effects, north_arrows
+from ..i18n import tr
 
 POINT = "point"
 LINE = "line"
 POLYGON = "polygon"
-MODEL_NOTE = "modelo 3D: en el mapa se dibuja su miniatura"
+MODEL_NOTE = tr("modelo 3D: en el mapa se dibuja su miniatura")
 
 SYMBOL_TYPES = {"CIMPointSymbol": POINT, "CIMLineSymbol": LINE, "CIMPolygonSymbol": POLYGON}
 
@@ -105,7 +106,7 @@ def cim_color(color, notes=None):
         result.setAlphaF(max(0.0, min(1.0, result.alphaF() * alpha(1))))
         return result
     if notes is not None:
-        notes.append(f"color {kind} aproximado a gris")
+        notes.append(tr("color {kind} aproximado a gris").format(kind=kind))
     return QColor(128, 128, 128)
 
 
@@ -213,7 +214,7 @@ def _stroke(layer_json, notes):
         return _offset_hatch(dict(layer_json, effects=rest), hatch[0], offset, notes)
     expression, skipped = line_effects.build_expression(_effects(layer_json))
     for kind in skipped:
-        notes.append(f"efecto {kind} omitido")
+        notes.append(tr("efecto {kind} omitido").format(kind=kind))
     if expression:
         if line_effects.makes_polygon(_effects(layer_json)):
             # Un trazo cuyo efecto deja un polígono dibuja su contorno (el relleno es de las capas de relleno).
@@ -288,9 +289,9 @@ def _gradient_stroke(layer_json, notes):
     _use_full_ramp(layer, layer_json.get("colorRamp"))
     layer.setWidth(float(layer_json.get("width", 4)))
     if layer_json.get("gradientMethod", "AcrossLine") != "AcrossLine":
-        notes.append("degradado a lo largo de la línea aproximado a degradado a lo ancho")
+        notes.append(tr("degradado a lo largo de la línea aproximado a degradado a lo ancho"))
     if layer_json.get("gradientType") == "Discrete":
-        notes.append("degradado discreto del trazo aproximado a continuo")
+        notes.append(tr("degradado discreto del trazo aproximado a continuo"))
     return layer
 
 
@@ -371,7 +372,7 @@ def _gradient_fill(layer_json, notes):
         return _buffered_gradient(layer_json, start, end)
     size, absolute = layer_json.get("gradientSize"), layer_json.get("gradientSizeUnits") == "Absolute"
     if size and (absolute or float(size) != 100):
-        notes.append(f"tamaño del degradado ({float(size):g} {'pt' if absolute else '%'}) sin aplicar: QGIS lo reparte en todo el polígono")
+        notes.append(tr("tamaño del degradado ({size:g} {v}) sin aplicar: QGIS lo reparte en todo el polígono").format(size=float(size), v='pt' if absolute else '%'))
 
     gradient_enum = getattr(Qgis, "GradientType", None)
     names = {"Linear": "Linear", "Circular": "Radial", "Rectangular": "Radial"}
@@ -382,7 +383,7 @@ def _gradient_fill(layer_json, notes):
         layer.setGradientType(getattr(QgsGradientFillSymbolLayer, name))
     if method in ("Circular", "Rectangular"):  # medido en ArcGIS Pro 3.4: del borde (esquinas) al centro, sin importar el ángulo
         if method == "Rectangular":
-            notes.append("degradado rectangular aproximado a radial")
+            notes.append(tr("degradado rectangular aproximado a radial"))
         layer.setReferencePoint1(QPointF(0.5, 0.5))
         layer.setReferencePoint2(QPointF(1, 1))
         layer.setColor(end)
@@ -422,17 +423,17 @@ def download_image(url):
 
     extension = os.path.splitext(url.split("?", 1)[0])[1].lower()
     extension = extension if extension in (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp") else ".png"
-    target = os.path.join(image_cache_dir(), hashlib.sha1(url.encode("utf-8")).hexdigest() + extension)
+    target = os.path.join(image_cache_dir(), hashlib.sha1(url.encode("utf-8")).hexdigest() + extension)  # nosec B324
     if os.path.exists(target):
         return target
     request = QgsBlockingNetworkRequest()
     result = request.get(QNetworkRequest(QUrl(url)))
     no_error = getattr(getattr(QgsBlockingNetworkRequest, "ErrorCode", QgsBlockingNetworkRequest), "NoError")
     if result != no_error:
-        raise OSError(request.errorMessage() or "error de red")
+        raise OSError(request.errorMessage() or tr("error de red"))
     content = request.reply().content()
     if not content:
-        raise OSError("la respuesta llegó vacía")
+        raise OSError(tr("la respuesta llegó vacía"))
     with open(target, "wb") as handle:
         handle.write(bytes(content))
     return target
@@ -465,7 +466,7 @@ def _recolored(path, tint, substitutions, notes):
         return path
     image = _load_image(path)
     if image.isNull() or path.lower().endswith(".svg"):
-        notes.append("cambio de color de la imagen omitido (no se pudo leer la imagen)")
+        notes.append(tr("cambio de color de la imagen omitido (no se pudo leer la imagen)"))
         return path
     image = image.convertToFormat(QImage.Format.Format_ARGB32)
     for y in range(image.height()):
@@ -482,13 +483,13 @@ def _recolored(path, tint, substitutions, notes):
             image.setPixel(x, y, pixel.rgba())
     recipe = [path, color.name() if color is not None else ""] + [f"{old}>{new.name()}{new.alpha()}" for old, new in sorted(
         pairs.items(), key=lambda pair: pair[0])]
-    key = hashlib.sha1("|".join(recipe).encode("utf-8")).hexdigest()
+    key = hashlib.sha1("|".join(recipe).encode("utf-8")).hexdigest()  # nosec B324
     target = os.path.join(image_cache_dir(), key + ".png")
     if not image.save(target, "PNG"):
-        notes.append("cambio de color de la imagen omitido (no se pudo guardar la copia)")
+        notes.append(tr("cambio de color de la imagen omitido (no se pudo guardar la copia)"))
         return path
     if color is not None:
-        notes.append("tinte de imagen aproximado (multiplicación de color)")
+        notes.append(tr("tinte de imagen aproximado (multiplicación de color)"))
     return target
 
 
@@ -517,11 +518,12 @@ def _first_frame(path):
     return "base64:" + base64.b64encode(bytes(target.data())).decode("ascii")
 
 
-def image_source(layer_json, notes, what="imagen"):
+def image_source(layer_json, notes, what=None):
     """Ruta de la imagen de un símbolo CIM para QGIS: incrustada (``base64:``), archivo local o URL descargada.
 
     Devuelve ``None`` (con aviso en ``notes``) si no se puede obtener. Aplica ``tintColor`` y ``colorSubstitutions``.
     """
+    what = what or tr("imagen")
     url = (layer_json.get("url") or "").strip()
     path = _data_url(url)
     if path is None and url:
@@ -534,21 +536,21 @@ def image_source(layer_json, notes, what="imagen"):
             try:
                 path = download_image(url)
             except OSError as error:
-                notes.append(f"{what}: no se pudo descargar {url} ({error})")
+                notes.append(tr("{what}: no se pudo descargar {url} ({error})").format(what=what, url=url, error=error))
                 return None
     if path is None:
-        notes.append(f"{what}: no se encontró el archivo {url or '(sin ruta)'}")
+        notes.append(tr("{what}: no se encontró el archivo {v}").format(what=what, v=url or tr('(sin ruta)')))
         return None
     if url.startswith("data:image/gif"):
         path = _first_frame(path) or path  # QGIS no dibuja un GIF incrustado
-        notes.append("imagen animada: queda fija en un cuadro")
+        notes.append(tr("imagen animada: queda fija en un cuadro"))
     return _recolored(path, layer_json.get("tintColor"), layer_json.get("colorSubstitutions"), notes)
 
 
 def _picture_fill(layer_json, notes):
-    path = image_source(layer_json, notes, "relleno de imagen")
+    path = image_source(layer_json, notes, tr("relleno de imagen"))
     if path is None:
-        notes.append("relleno de imagen reemplazado por gris")
+        notes.append(tr("relleno de imagen reemplazado por gris"))
         return QgsSimpleFillSymbolLayer(QColor(200, 200, 200))
     layer = QgsRasterFillSymbolLayer(path)
     height = float(layer_json.get("height") or 0)
@@ -557,7 +559,7 @@ def _picture_fill(layer_json, notes):
         layer.setWidth(height * image.width() / image.height() if not image.isNull() and image.height() else height)
     scale_x = float(layer_json.get("scaleX") or 1)
     if abs(scale_x - 1) > 1e-6:
-        notes.append("escala X del relleno de imagen omitida")
+        notes.append(tr("escala X del relleno de imagen omitida"))
     if layer_json.get("rotation"):
         layer.setAngle(-float(layer_json["rotation"]))
     if layer_json.get("offsetX") or layer_json.get("offsetY"):
@@ -589,9 +591,9 @@ def _place(layer, layer_json, width, height):
 
 
 def _picture_marker(layer_json, notes):
-    path = image_source(layer_json, notes, "marcador de imagen")
+    path = image_source(layer_json, notes, tr("marcador de imagen"))
     if path is None:
-        notes.append("marcador de imagen reemplazado por círculo")
+        notes.append(tr("marcador de imagen reemplazado por círculo"))
         return None
     size = float(layer_json.get("size", 6))
     image = _load_image(path)  # ArcGIS da el alto del marcador y QGIS pide el ancho
@@ -602,7 +604,7 @@ def _picture_marker(layer_json, notes):
 def _model_thumbnail(layer_json, notes):
     """Modelo 3D en un mapa 2D: la miniatura que el propio símbolo trae."""
     if not layer_json.get("thumbnail"):
-        notes.append("capa 3D CIMglTFMarker3D sin miniatura: omitida")
+        notes.append(tr("capa 3D CIMglTFMarker3D sin miniatura: omitida"))
         return None
     notes.append(MODEL_NOTE)
     return _picture_marker(dict(layer_json, url=layer_json["thumbnail"], tintColor=None), notes)
@@ -646,7 +648,7 @@ def _character_marker(layer_json, notes):
 
     families = font_families()
     if families and font not in families:
-        notes.append(f"la fuente «{font}» no está instalada: el carácter puede verse distinto")
+        notes.append(tr("la fuente «{font}» no está instalada: el carácter puede verse distinto").format(font=font))
     _place(layer, layer_json, layer.size(), layer.size())
     dx, dy = _glyph_shift(font, layer_json.get("fontStyleName"), character, layer.size())
     layer.setOffset(QPointF(layer.offset().x() + dx, layer.offset().y() + dy))
@@ -696,22 +698,33 @@ def _text_path(graphic, notes):
     font.setPixelSize(200)
     path = QPainterPath()
     path.addText(0, 0, font, text)
+    from ..compat import font_families
+
+    if (symbol.get("fontFamilyName") or "Arial") not in font_families():
+        notes.append(tr("la fuente «{v}» no está instalada: el texto puede verse distinto").format(v=symbol.get('fontFamilyName') or 'Arial'))
     if path.isEmpty():
         return "", None, None
     box, scale = path.boundingRect(), float(symbol.get("height") or 10) / 200.0
     across = {"Left": box.left(), "Right": box.right()}.get(symbol.get("horizontalAlignment"), box.center().x())
     down = {"Top": box.top(), "Bottom": box.bottom(), "Baseline": 0.0}.get(symbol.get("verticalAlignment"), box.center().y())
     x0, y0 = float(point.get("x") or 0), float(point.get("y") or 0)
+    turn = math.radians(float(symbol.get("angle") or 0))
+    cos, sin = math.cos(turn), math.sin(turn)
+
+    def place(x, y):  # del dibujo de la letra al marco, girado alrededor del punto
+        x, y = (x - across) * scale, -(y - down) * scale
+        return x0 + x * cos - y * sin, y0 + x * sin + y * cos
+
     commands, index = [], 0
     while index < path.elementCount():
         element = path.elementAt(index)
         kind = int(getattr(element.type, "value", element.type))
         points = [path.elementAt(index + i) for i in range(3 if kind == 2 else 1)]
-        where = " ".join(f"{x0 + (p.x - across) * scale:.4f} {y0 - (p.y - down) * scale:.4f}" for p in points)
+        where = " ".join("{:.4f} {:.4f}".format(*place(p.x, p.y)) for p in points)
         commands.append("MLC"[kind] + where)
         index += len(points)
-    extent = (x0 + (box.left() - across) * scale, y0 - (box.bottom() - down) * scale,
-              x0 + (box.right() - across) * scale, y0 - (box.top() - down) * scale)
+    corners = [place(x, y) for x in (box.left(), box.right()) for y in (box.top(), box.bottom())]
+    extent = (min(c[0] for c in corners), min(c[1] for c in corners), max(c[0] for c in corners), max(c[1] for c in corners))
     return " ".join(commands), _first_fill_color(symbol.get("symbol"), notes) or QColor("black"), extent
 
 
@@ -756,7 +769,7 @@ def _svg_path_from_geometry(geometry, notes):
             if commands:
                 parts.append(" ".join(commands) + (" Z" if closed else ""))
     if "x" in geometry and "y" in geometry and not parts:
-        notes.append("gráfico de punto dentro de un marcador omitido")
+        notes.append(tr("gráfico de punto dentro de un marcador omitido"))
     return " ".join(parts)
 
 
@@ -799,7 +812,7 @@ def vector_marker_svg(marker_json, notes):
                     stroke = None
                 ends = (str(layer.get("joinStyle") or "Round").lower(), str(layer.get("capStyle") or "Round").lower())
             else:
-                notes.append(f"capa {layer.get('type')} dentro de un marcador simplificada")
+                notes.append(tr("capa {get} dentro de un marcador simplificada").format(get=layer.get('type')))
         closed = bool(geometry.get("rings") or geometry.get("curveRings"))
         attributes = [f'd="{d}"', 'fill-rule="evenodd"']
         if closed and fill:
@@ -818,7 +831,7 @@ def vector_marker_svg(marker_json, notes):
             ]
         elements.append("<path " + " ".join(attributes) + "/>")
     if not elements:
-        raise CimError("el marcador vectorial no tiene gráficos que se puedan dibujar")
+        raise CimError(tr("el marcador vectorial no tiene gráficos que se puedan dibujar"))
     if overflow > 0:  # el trazo que sale del marco se dibuja completo: el lienzo crece lo mismo por cada lado
         xmin, ymin, xmax, ymax = xmin - overflow, ymin - overflow, xmax + overflow, ymax + overflow
         width, height = xmax - xmin, ymax - ymin
@@ -894,7 +907,7 @@ def _placed_marker(layer_json, context, notes):
         if isinstance(layer, QgsMarkerLineSymbolLayer):
             layer.setOffset(layer.offset() - offset)
     expression, skipped = line_effects.build_expression(_effects(layer_json))
-    notes.extend(f"efecto {kind} omitido" for kind in skipped)
+    notes.extend(tr("efecto {kind} omitido").format(kind=kind) for kind in skipped)
     if not expression or not layers or any(not isinstance(layer, QgsMarkerLineSymbolLayer) for layer in layers):
         return layers
     line = QgsLineSymbol()
@@ -911,10 +924,10 @@ def _point_geometry(layer_json, kind, notes):
     effects = _effects(layer_json)
     if not effects or effects[0].get("type") not in line_effects.FROM_POINT:
         if kind == "CIMSolidStroke":
-            notes.append("trazo sin efecto que lo dibuje en un símbolo de punto: omitido")
+            notes.append(tr("trazo sin efecto que lo dibuje en un símbolo de punto: omitido"))
         return None
     expression, skipped = line_effects.build_expression(effects)
-    notes.extend(f"efecto {k} omitido" for k in skipped)
+    notes.extend(tr("efecto {kind} omitido").format(kind=k) for k in skipped)
     expression = f"{IMPORT_MARK} {expression}"
     polygon = line_effects.makes_polygon(effects)
     if kind == "CIMSolidFill":
@@ -951,13 +964,13 @@ def _convert_layer(layer_json, context, notes):
             and line_effects.makes_polygon(_effects(layer_json)):
         # Relleno en un símbolo de línea: el efecto (cónico, buffer, envolvente…) crea el polígono que se rellena.
         expression, skipped = line_effects.build_expression(_effects(layer_json))
-        notes.extend(f"efecto {k} omitido" for k in skipped)
+        notes.extend(tr("efecto {kind} omitido").format(kind=k) for k in skipped)
         inner = _convert_layer(dict(layer_json, effects=[]), POLYGON, notes)
         return _imported_fill(inner, expression, layer_json) if inner is not None else None
     if kind in ("CIMSolidFill", "CIMHatchFill", "CIMGradientFill", "CIMPictureFill") and context == POLYGON             and _polygon_effects(layer_json):
         plain = dict(layer_json, effects=[])
         expression, skipped = line_effects.build_expression(_polygon_effects(layer_json))
-        notes.extend(f"efecto {k} omitido" for k in skipped)
+        notes.extend(tr("efecto {kind} omitido").format(kind=k) for k in skipped)
         inner = _convert_layer(plain, context, notes)
         return _imported_fill(inner, expression, {"effects": _polygon_effects(layer_json)}) if inner is not None and expression else inner
     if kind == "CIMSolidFill":
@@ -973,7 +986,7 @@ def _convert_layer(layer_json, context, notes):
     if kind == "CIMPictureFill":
         return _picture_fill(layer_json, notes)
     if kind in ("CIMWaterFill",):
-        notes.append("relleno de agua animado convertido a relleno sólido")
+        notes.append(tr("relleno de agua animado convertido a relleno sólido"))
         color = layer_json.get("color") or {"type": "CIMRGBColor", "values": [86, 160, 211, 100]}
         return _solid_fill({"color": color}, notes)
     if kind in ("CIMVectorMarker", "CIMCharacterMarker", "CIMPictureMarker", "CIMglTFMarker3D"):
@@ -981,17 +994,17 @@ def _convert_layer(layer_json, context, notes):
     if kind == "CIMGradientStroke":
         return _gradient_stroke(layer_json, notes)
     if kind == "CIMPictureStroke":
-        path = image_source(layer_json, notes, "trazo de imagen")
+        path = image_source(layer_json, notes, tr("trazo de imagen"))
         if path is not None:
             line = QgsRasterLineSymbolLayer(path)
             line.setWidth(float(layer_json.get("width", 4)))
             return line
-        notes.append("trazo de imagen convertido a línea sólida")
+        notes.append(tr("trazo de imagen convertido a línea sólida"))
         return _stroke({"color": layer_json.get("color"), "width": layer_json.get("width", 1)}, notes)
     if kind in ("CIMMaterialSymbolLayer", "CIMObjectMarker3D", "CIMProceduralSymbolLayer"):
-        notes.append(f"capa 3D {kind} omitida")
+        notes.append(tr("capa 3D {kind} omitida").format(kind=kind))
         return None
-    notes.append(f"capa {kind} no soportada")
+    notes.append(tr("capa {kind} no soportada").format(kind=kind))
     return None
 
 
@@ -1009,12 +1022,14 @@ def convert_symbol(cim, notes=None):
     """CIM (``CIMPointSymbol``, ``CIMLineSymbol``, ``CIMPolygonSymbol`` o referencia) → ``QgsSymbol``."""
     notes = notes if notes is not None else []
     if not isinstance(cim, dict):
-        raise CimError("el símbolo no es un objeto CIM")
+        raise CimError(tr("el símbolo no es un objeto CIM"))
     if cim.get("type") == "CIMSymbolReference":
         cim = cim.get("symbol") or {}
+    if cim.get("type") in north_arrows.TYPES:  # flecha de norte con declinación: se arma con las piezas que trae
+        cim = north_arrows.symbol(cim)
     context = SYMBOL_TYPES.get(cim.get("type"))
     if context is None:
-        raise CimError(f"tipo de símbolo {cim.get('type')} no soportado")
+        raise CimError(tr("tipo de símbolo {get} no soportado").format(get=cim.get('type')))
     symbol = {POINT: QgsMarkerSymbol, LINE: QgsLineSymbol, POLYGON: QgsFillSymbol}[context]()
     converted = []
     layer_notes = []
@@ -1032,7 +1047,7 @@ def convert_symbol(cim, notes=None):
     notes.extend(layer_notes)
     if not converted:
         reason = "; ".join(sorted(set(layer_notes)))
-        raise CimError("ninguna capa del símbolo se pudo convertir" + (f" ({reason})" if reason else ""))
+        raise CimError(tr("ninguna capa del símbolo se pudo convertir") + (f" ({reason})" if reason else ""))
     for layer in converted:
         symbol.appendSymbolLayer(layer)
     symbol.deleteSymbolLayer(0)  # la capa por defecto que crea QGIS
@@ -1042,6 +1057,11 @@ def convert_symbol(cim, notes=None):
             layer.setIntervalUnit(layer.sa_map_interval)
     if context == POINT and cim.get("angle"):
         symbol.setAngle(-float(cim["angle"]))
+    if context == POINT and cim.get("haloSymbol") and cim.get("haloSize"):
+        if halo.available():
+            halo.write(symbol, convert_symbol(cim["haloSymbol"], notes), float(cim["haloSize"]), points_unit())
+        else:
+            notes.append(tr("halo del símbolo de punto omitido: {lower}{v}").format(lower=halo.NEEDS[0].lower(), v=halo.NEEDS[1:]))
     return symbol
 
 
@@ -1076,7 +1096,7 @@ def _apply_to_layer(symbol, index, effects):
     if not expression:
         return skipped
     if isinstance(layer, QgsGeometryGeneratorSymbolLayer):
-        return skipped + ["la capa ya tiene un generador de geometría"]
+        return skipped + [tr("la capa ya tiene un generador de geometría")]
     polygon = line_effects.makes_polygon(effects)
     if isinstance(layer, QgsLineSymbolLayer):
         if isinstance(symbol, QgsFillSymbol) and not polygon:

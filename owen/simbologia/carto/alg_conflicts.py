@@ -12,12 +12,13 @@ from .displacement import AUTO, ELASTIC, SOLID, Field, Road, propagate, resolve_
 from .footprint import Footprints, map_units_per_mm, to_map_units
 from .geometry import as_multi
 from .graphic_conflicts import detect
+from ..i18n import tr
 
-COPY = ("\n\nArcGIS cambia la capa original; aquí se crea una capa nueva con la misma simbología y la original no se toca.")
+COPY = (tr("\n\nArcGIS cambia la capa original; aquí se crea una capa nueva con la misma simbología y la original no se toca."))
 
 
 class _Conflicts(Algorithm):
-    GROUP_ID, GROUP = "conflictos", "Conflictos gráficos"
+    GROUP_ID, GROUP = "conflictos", tr("Conflictos gráficos")
     USES_SYMBOLS = True
 
     def postProcessAlgorithm(self, context, _feedback):  # noqa: N802
@@ -32,7 +33,7 @@ class _Conflicts(Algorithm):
     def _project(self, parameters, context, feedback, layer):
         crs = self.calculation_crs(parameters, context, layer)
         if crs.isGeographic():
-            raise ValueError("El sistema de cálculo está en grados: usa un proyecto en metros o elige otro SRC de cálculo.")
+            raise ValueError(tr("El sistema de cálculo está en grados: usa un proyecto en metros o elige otro SRC de cálculo."))
         return crs, context.project() or QgsProject.instance()
 
 
@@ -40,37 +41,37 @@ def _hierarchy(value, required=False):
     """Jerarquía entera, o ``None`` si está vacía."""
     if is_null(value):
         if required:
-            raise ValueError("Hay caminos sin jerarquía: llena el campo (1 = más importante, 0 = no se mueve).")
+            raise ValueError(tr("Hay caminos sin jerarquía: llena el campo (1 = más importante, 0 = no se mueve)."))
         return None
     try:
         number = int(value)
     except (TypeError, ValueError):
-        raise ValueError(f"La jerarquía «{value}» no es un número entero.") from None
+        raise ValueError(tr("La jerarquía «{value}» no es un número entero.").format(value=value)) from None
     if number < 0:
-        raise ValueError("La jerarquía no puede ser negativa.")
+        raise ValueError(tr("La jerarquía no puede ser negativa."))
     return number
 
 
 class DetectGraphicConflict(_Conflicts):
-    ID, TITLE = "detectar_conflictos", "Detectar conflictos gráficos"
-    TAGS = ("detect graphic conflict", "conflicto", "encimar", "traslape", "símbolos")
-    HELP = ("Marca con polígonos los lugares donde se enciman los símbolos de dos capas, o de una capa consigo misma, a la "
+    ID, TITLE = "detectar_conflictos", tr("Detectar conflictos gráficos")
+    TAGS = ("detect graphic conflict", "conflicto", "encimar", "traslape", tr("símbolos"))
+    HELP = (tr("Marca con polígonos los lugares donde se enciman los símbolos de dos capas, o de una capa consigo misma, a la "
             "escala de referencia. Compara lo que se dibuja, no la geometría: corre la herramienta cuando la simbología "
             "ya esté terminada.\n\nCon una distancia mayor que cero también marca los símbolos que quedan demasiado cerca. "
             "La tolerancia de unión evita marcar las líneas de una misma capa donde se conectan; conviene que sea al "
-            "menos la mitad del ancho de la línea.\n\nCada polígono guarda el identificador de las dos entidades.")
+            "menos la mitad del ancho de la línea.\n\nCada polígono guarda el identificador de las dos entidades."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
         kinds = [QgsProcessing.TypeVectorAnyGeometry]
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Capa", kinds))
-        self.add(QgsProcessingParameterVectorLayer("CONFLICT", "Capa con la que puede haber conflicto (vacío = la misma)", kinds, None, True))
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Capa"), kinds))
+        self.add(QgsProcessingParameterVectorLayer("CONFLICT", tr("Capa con la que puede haber conflicto (vacío = la misma)"), kinds, None, True))
         self.add_scale()
-        self.add_number("DISTANCE", "Distancia mínima entre símbolos", 0.0)
-        self.add_options("DISTANCE_UNITS", "Unidades de la distancia", UNITS)
-        self.add_number("ALLOWANCE", "Tolerancia de unión de líneas", 1.0)
-        self.add_options("ALLOWANCE_UNITS", "Unidades de la tolerancia", UNITS)
+        self.add_number("DISTANCE", tr("Distancia mínima entre símbolos"), 0.0)
+        self.add_options("DISTANCE_UNITS", tr("Unidades de la distancia"), UNITS)
+        self.add_number("ALLOWANCE", tr("Tolerancia de unión de líneas"), 1.0)
+        self.add_options("ALLOWANCE_UNITS", tr("Unidades de la tolerancia"), UNITS)
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Conflictos", QgsProcessing.TypeVectorPolygon)
+        self.add_sink("OUTPUT", tr("Conflictos"), QgsProcessing.TypeVectorPolygon)
 
     def run_tool(self, parameters, context, feedback):
         layer = self.layer(parameters, "INPUT", context)
@@ -89,28 +90,28 @@ class DetectGraphicConflict(_Conflicts):
         sink, output = self.sink(parameters, "OUTPUT", context, fields, QgsWkbTypes.MultiPolygon, crs)
         for fid, other_id, geometry in found:
             write(sink, geometry, [fid, other_id])
-        feedback.pushInfo(f"{len(found)} conflictos a 1:{scale:g}.")
+        feedback.pushInfo(tr("{found} conflictos a 1:{scale:g}.").format(found=len(found), scale=scale))
         return {"OUTPUT": output}
 
 
 class ResolveRoadConflicts(_Conflicts):
-    ID, TITLE = "resolver_caminos", "Resolver conflictos de caminos"
+    ID, TITLE = "resolver_caminos", tr("Resolver conflictos de caminos")
     TAGS = ("resolve road conflicts", "caminos", "carreteras", "separar", "desplazar")
-    HELP = ("Separa los caminos casi paralelos cuyos símbolos se enciman a la escala de referencia. Se mueve el menos "
+    HELP = (tr("Separa los caminos casi paralelos cuyos símbolos se enciman a la escala de referencia. Se mueve el menos "
             "importante hasta dejar 0.3 mm libres; si los dos tienen la misma jerarquía, se mueven ambos hasta quedar "
             "orilla con orilla. Un extremo suelto que casi toca otro camino se recorta para dejar 0.5 mm. Los cruces "
             "siguen conectados.\n\nJerarquía: 1 es el más importante; 0 no se mueve. Las capas fijas (por ejemplo, vías "
             "de tren) tampoco se mueven, pero apartan a los caminos.\n\nLa capa de desplazamiento sirve para «Propagar "
-            "desplazamiento».\n\nSin hacer: agrandar las glorietas y separar un camino de sí mismo." + COPY)
+            "desplazamiento».\n\nSin hacer: agrandar las glorietas y separar un camino de sí mismo.") + COPY)
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Caminos", [QgsProcessing.TypeVectorLine]))
-        self.add(QgsProcessingParameterField("HIERARCHY", "Campo de jerarquía", None, "INPUT", QgsProcessingParameterField.Numeric))
-        self.add(QgsProcessingParameterMultipleLayers("FIXED", "Capas fijas", QgsProcessing.TypeVectorLine, None, True))
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Caminos"), [QgsProcessing.TypeVectorLine]))
+        self.add(QgsProcessingParameterField("HIERARCHY", tr("Campo de jerarquía"), None, "INPUT", QgsProcessingParameterField.Numeric))
+        self.add(QgsProcessingParameterMultipleLayers("FIXED", tr("Capas fijas"), QgsProcessing.TypeVectorLine, None, True))
         self.add_scale()
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Caminos separados", QgsProcessing.TypeVectorLine)
-        self.add_sink("DISPLACEMENT", "Desplazamiento", QgsProcessing.TypeVectorPolygon, optional=True)
+        self.add_sink("OUTPUT", tr("Caminos separados"), QgsProcessing.TypeVectorLine)
+        self.add_sink("DISPLACEMENT", tr("Desplazamiento"), QgsProcessing.TypeVectorPolygon, optional=True)
 
     def run_tool(self, parameters, context, feedback):
         layer = self.layer(parameters, "INPUT", context)
@@ -158,42 +159,42 @@ class ResolveRoadConflicts(_Conflicts):
             for number, shape, dx, dy in result.moves:
                 write(sink, shape, [sources[owners[number]].id(), dx, dy, (dx * dx + dy * dy) ** 0.5])
             results["DISPLACEMENT"] = moves
-        feedback.pushInfo(f"{changed} caminos modificados.")
+        feedback.pushInfo(tr("{changed} caminos modificados.").format(changed=changed))
         left = sorted({sources[owners[number]].id() for number in result.remaining if owners[number] is not None})
         if left:
             shown = ", ".join(map(str, left[:20])) + ("…" if len(left) > 20 else "")
-            feedback.pushWarning(f"No hubo lugar para separar del todo {len(left)} caminos (FID {shown}). Quita caminos "
-                                 "menores o usa símbolos más angostos.")
+            feedback.pushWarning(tr("No hubo lugar para separar del todo {left} caminos (FID {shown}). Quita caminos menores o usa "
+                                    "símbolos más angostos.").format(left=len(left), shown=shown))
         self.keep_style(layer)
         self._output = output
         return results
 
 
-STYLES = [(AUTO, "Automático"), (SOLID, "Sólido (se mueve sin deformarse)"), (ELASTIC, "Elástico (cada vértice se ajusta)")]
+STYLES = [(AUTO, tr("Automático")), (SOLID, tr("Sólido (se mueve sin deformarse)")), (ELASTIC, tr("Elástico (cada vértice se ajusta)"))]
 
 
 class PropagateDisplacement(_Conflicts):
-    ID, TITLE = "propagar_desplazamiento", "Propagar desplazamiento"
+    ID, TITLE = "propagar_desplazamiento", tr("Propagar desplazamiento")
     TAGS = ("propagate displacement", "desplazar", "edificios", "caminos")
-    HELP = ("Mueve lo que está junto a los caminos igual que se movieron ellos, para conservar su relación. Usa la capa de "
+    HELP = (tr("Mueve lo que está junto a los caminos igual que se movieron ellos, para conservar su relación. Usa la capa de "
             "desplazamiento de «Resolver conflictos de caminos». El efecto se apaga con la distancia.\n\nEn automático, "
             "los puntos y las formas de ángulos rectos se mueven sin deformarse, y lo demás se ajusta vértice por vértice."
             "\n\nNo resuelve conflictos y puede crear otros: revisa con «Detectar conflictos gráficos». El alcance del "
-            "efecto en ArcGIS no está publicado; aquí son diez veces el mayor desplazamiento." + COPY)
+            "efecto en ArcGIS no está publicado; aquí son diez veces el mayor desplazamiento.") + COPY)
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Capa que se va a ajustar", [QgsProcessing.TypeVectorAnyGeometry]))
-        self.add(QgsProcessingParameterVectorLayer("DISPLACEMENT", "Capa de desplazamiento", [QgsProcessing.TypeVectorPolygon]))
-        self.add_options("STYLE", "Tipo de ajuste", STYLES)
-        self.add_number("REACH", "Alcance, en unidades de la capa de desplazamiento (0 = automático)", 0.0, advanced=True)
-        self.add_sink("OUTPUT", "Capa ajustada")
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Capa que se va a ajustar"), [QgsProcessing.TypeVectorAnyGeometry]))
+        self.add(QgsProcessingParameterVectorLayer("DISPLACEMENT", tr("Capa de desplazamiento"), [QgsProcessing.TypeVectorPolygon]))
+        self.add_options("STYLE", tr("Tipo de ajuste"), STYLES)
+        self.add_number("REACH", tr("Alcance, en unidades de la capa de desplazamiento (0 = automático)"), 0.0, advanced=True)
+        self.add_sink("OUTPUT", tr("Capa ajustada"))
 
     def run_tool(self, parameters, context, feedback):
         layer, moves = self.layer(parameters, "INPUT", context), self.layer(parameters, "DISPLACEMENT", context)
         columns = [moves.fields().lookupField(name) for name in ("dx", "dy")]
         if min(columns) < 0:
-            raise ValueError("La capa de desplazamiento no tiene los campos «dx» y «dy»: usa la que crea «Resolver "
-                             "conflictos de caminos».")
+            raise ValueError(tr("La capa de desplazamiento no tiene los campos «dx» y «dy»: usa la que crea «Resolver "
+                             "conflictos de caminos»."))
         field = Field([(QgsGeometry(f.geometry()), float(f[columns[0]]), float(f[columns[1]]))
                        for f in moves.getFeatures() if f.hasGeometry()],
                       self.parameterAsDouble(parameters, "REACH", context))
@@ -216,36 +217,36 @@ class PropagateDisplacement(_Conflicts):
                     after.transform(back)
                     geometry = after
             write(sink, geometry, source.attributes())
-        feedback.pushInfo(f"{count} entidades ajustadas.")
+        feedback.pushInfo(tr("{count} entidades ajustadas.").format(count=count))
         self.keep_style(layer)
         self._output = output
         return {"OUTPUT": output}
 
 
 class ResolveBuildingConflicts(_Conflicts):
-    ID, TITLE = "resolver_edificios", "Resolver conflictos de edificios"
+    ID, TITLE = "resolver_edificios", tr("Resolver conflictos de edificios")
     TAGS = ("resolve building conflicts", "edificios", "construcciones", "ocultar", "separar")
-    HELP = ("Acomoda edificios (polígonos o puntos) para que sus símbolos no se encimen a la escala de referencia: agranda "
+    HELP = (tr("Acomoda edificios (polígonos o puntos) para que sus símbolos no se encimen a la escala de referencia: agranda "
             "los polígonos más pequeños que el mínimo, los separa entre sí y de las barreras, y marca los que no caben con "
             "oculto = 1. La capa de salida solo dibuja los visibles; no se borra ninguno.\n\nSeparación de la barrera: vacía, "
             "solo se corrigen los encimados; 0, los cercanos se pegan a su orilla; mayor que 0, se apartan esa distancia."
             "\n\nJerarquía opcional: 1 es el más importante, los números mayores se mueven y ocultan primero, y 0 siempre "
             "queda visible. Sin ella, manda el tamaño.\n\nEn capas de puntos el giro queda en el campo «angulo», y la salida "
-            "lo usa para rotar el símbolo. Los edificios que ya están encima de una barrera no se sacan de ella." + COPY)
+            "lo usa para rotar el símbolo. Los edificios que ya están encima de una barrera no se sacan de ella.") + COPY)
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Edificios", [QgsProcessing.TypeVectorPoint, QgsProcessing.TypeVectorPolygon]))
-        self.add(QgsProcessingParameterMultipleLayers("BARRIERS", "Barreras (caminos, ríos…)", QgsProcessing.TypeVectorAnyGeometry))
-        self.add_options("ORIENT", "Alinear los edificios pequeños con la barrera", [(False, "No"), (True, "Sí")])
-        self.add_number("BARRIER_GAP", "Separación de la barrera (vacío = no aplicar)", None, optional=True)
-        self.add_number("BUILDING_GAP", "Separación entre edificios", 0.2)
-        self.add_number("MIN_SIZE", "Tamaño mínimo del edificio", 0.0)
-        self.add_options("SIZE_UNITS", "Unidades de las separaciones y del tamaño", UNITS, 1)
-        self.add(QgsProcessingParameterField("HIERARCHY", "Campo de jerarquía", None, "INPUT",
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Edificios"), [QgsProcessing.TypeVectorPoint, QgsProcessing.TypeVectorPolygon]))
+        self.add(QgsProcessingParameterMultipleLayers("BARRIERS", tr("Barreras (caminos, ríos…)"), QgsProcessing.TypeVectorAnyGeometry))
+        self.add_options("ORIENT", tr("Alinear los edificios pequeños con la barrera"), [(False, tr("No")), (True, tr("Sí"))])
+        self.add_number("BARRIER_GAP", tr("Separación de la barrera (vacío = no aplicar)"), None, optional=True)
+        self.add_number("BUILDING_GAP", tr("Separación entre edificios"), 0.2)
+        self.add_number("MIN_SIZE", tr("Tamaño mínimo del edificio"), 0.0)
+        self.add_options("SIZE_UNITS", tr("Unidades de las separaciones y del tamaño"), UNITS, 1)
+        self.add(QgsProcessingParameterField("HIERARCHY", tr("Campo de jerarquía"), None, "INPUT",
                                              QgsProcessingParameterField.Numeric, False, True))
         self.add_scale()
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Edificios acomodados")
+        self.add_sink("OUTPUT", tr("Edificios acomodados"))
 
     def run_tool(self, parameters, context, feedback):
         layer = self.layer(parameters, "INPUT", context)
@@ -262,7 +263,7 @@ class ResolveBuildingConflicts(_Conflicts):
         for other in self.parameterAsLayerList(parameters, "BARRIERS", context) or []:
             kind = geometry_kind(other) if isinstance(other, QgsVectorLayer) else None
             if kind not in ("line", "polygon"):
-                raise ValueError(f"La barrera «{other.name()}» debe ser de líneas o polígonos.")
+                raise ValueError(tr("La barrera «{name}» debe ser de líneas o polígonos.").format(name=other.name()))
             with Footprints(other, scale, crs, project) as symbols:
                 for source in other.getFeatures():
                     feature = symbols.project(source)
@@ -277,7 +278,7 @@ class ResolveBuildingConflicts(_Conflicts):
                     if half is not None:
                         barriers.append(Barrier(feature.geometry(), half, orient, barrier_gap))
         if not barriers:
-            raise ValueError("Las barreras no tienen entidades visibles.")
+            raise ValueError(tr("Las barreras no tienen entidades visibles."))
 
         name = self.parameterAsString(parameters, "HIERARCHY", context)
         column = layer.fields().lookupField(name) if name else -1
@@ -292,7 +293,7 @@ class ResolveBuildingConflicts(_Conflicts):
                 geometry = QgsGeometry(feature.geometry())
                 if is_point and geometry.isMultipart():
                     if geometry.constGet().numGeometries() > 1:
-                        raise ValueError("La capa tiene multipuntos: conviértela antes a partes sencillas.")
+                        raise ValueError(tr("La capa tiene multipuntos: conviértela antes a partes sencillas."))
                     geometry.convertToSingleType()
                 rank = _hierarchy(source[column]) if column >= 0 else None
                 buildings[number] = Building(geometry, shape, rank, is_point)
@@ -313,9 +314,9 @@ class ResolveBuildingConflicts(_Conflicts):
                 hidden, angle = int(building.hidden), round(-building.angle % 360, 2)
             write(sink, geometry, source.attributes() + [hidden, angle])
         hidden = sum(building.hidden for building in buildings.values())
-        feedback.pushInfo(f"{hidden} de {len(sources)} edificios quedaron ocultos.")
+        feedback.pushInfo(tr("{hidden} de {sources} edificios quedaron ocultos.").format(hidden=hidden, sources=len(sources)))
         if left:
-            feedback.pushWarning(f"{left} edificios con jerarquía 0 siguen en conflicto: no caben y no se pueden ocultar.")
+            feedback.pushWarning(tr("{left} edificios con jerarquía 0 siguen en conflicto: no caben y no se pueden ocultar.").format(left=left))
         self.keep_style(layer)
         self._is_point, self._output = is_point, output
         return {"OUTPUT": output}

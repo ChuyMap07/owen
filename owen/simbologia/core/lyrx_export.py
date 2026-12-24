@@ -26,6 +26,7 @@ from .expressions import (
 from .state import load_config
 from ..simbologia_3d import lyrx_export as simbologia_3d_export
 from ..compat import geometry_kind, is_null, is_raster, python_value
+from ..i18n import tr
 
 NATIVE = {
     "single_symbol": ("singleSymbol",), "unique_values": ("categorizedSymbol",), "graduated_colors": ("graduatedSymbol",),
@@ -35,7 +36,7 @@ NATIVE = {
 }
 DEFAULT_KIND = {"singleSymbol": "single_symbol", "categorizedSymbol": "unique_values", "graduatedSymbol": "graduated_colors",
                 "heatmapRenderer": "heatmap"}
-UNSUPPORTED = {"RuleRenderer": "Basado en reglas", "nullSymbol": "Sin símbolos"}
+UNSUPPORTED = {"RuleRenderer": tr("Basado en reglas"), "nullSymbol": tr("Sin símbolos")}
 METHODS = {
     classification.NATURAL_BREAKS: "NaturalBreaks", classification.EQUAL_INTERVAL: "EqualInterval",
     classification.DEFINED_INTERVAL: "DefinedInterval", classification.QUANTILE: "Quantile",
@@ -92,7 +93,7 @@ def to_arcade(source, is_expression, layer):
             result = []
             break
     if not result:
-        raise ValueError(f"la expresión «{source}» no se puede pasar a Arcade")
+        raise ValueError(tr("la expresión «{source}» no se puede pasar a Arcade").format(source=source))
     return " ".join(result)
 
 
@@ -102,7 +103,7 @@ def to_sql(expression, layer, what, notes):
     simple = tokens and all(token[0].isdigit() or token[0] in "'(),=<>!+-*/" or token.upper() in _SQL_WORDS or _field_of(token, layer) is not None
                             for token in tokens)
     if not simple:
-        notes.append(f"{what} copiada tal cual ({expression}): revisa que ArcGIS la entienda")
+        notes.append(tr("{what} copiada tal cual ({expression}): revisa que ArcGIS la entienda").format(what=what, expression=expression))
         return expression
     return re.sub(r"!=(?=(?:[^']*'[^']*')*[^']*$)", "<>", expression)
 
@@ -172,7 +173,7 @@ class _Exporter:
         if details["description"]:
             item["description"] = details["description"]
         if patch.startswith(class_details.CUSTOM):
-            self.notes.append(f"{label}: forma personalizada del parche de leyenda omitida")
+            self.notes.append(tr("{label}: forma personalizada del parche de leyenda omitida").format(label=label))
         elif patch:
             item["patch"] = patch
         if details["alternates"]:
@@ -203,7 +204,7 @@ def _value_text(value, notes):
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     if hasattr(value, "toString"):
-        notes.append("valores de fecha escritos como AAAA-MM-DD: ArcGIS puede no reconocerlos")
+        notes.append(tr("valores de fecha escritos como AAAA-MM-DD: ArcGIS puede no reconocerlos"))
         return value.toString("yyyy-MM-dd")
     return str(value)
 
@@ -239,7 +240,7 @@ def _unique_values(renderer, exporter):
         result["fields"] = fields
     else:
         result["valueExpressionInfo"] = _expression_info(attribute, True, layer, "String")
-        notes.append("los valores únicos usan una expresión: al volver a importar el archivo en QGIS hay que elegir el campo a mano")
+        notes.append(tr("los valores únicos usan una expresión: al volver a importar el archivo en QGIS hay que elegir el campo a mano"))
     joined = None
 
     def split(value):
@@ -251,7 +252,7 @@ def _unique_values(renderer, exporter):
         if len(parts) != len(fields):
             joined = _joined_values(layer, fields) if joined is None else joined
             if text not in joined:
-                raise ValueError(f"No se pudo separar el valor «{text}» en los campos {', '.join(fields)}.")
+                raise ValueError(tr("No se pudo separar el valor «{text}» en los campos {join}.").format(text=text, join=', '.join(fields)))
             parts = joined[text]
         return [ARCGIS_NULL if part == NULL_LABEL else part for part in parts]
 
@@ -280,7 +281,7 @@ def _unique_values(renderer, exporter):
             })
     groups = [group for group in groups if group["classes"]]
     if not groups:
-        raise ValueError("La capa no tiene clases de valores únicos que exportar.")
+        raise ValueError(tr("La capa no tiene clases de valores únicos que exportar."))
     if groups[0]["heading"] is None:  # como ArcGIS: sin encabezados, el del grupo es el nombre del campo
         groups[0]["heading"] = "" if len(groups) > 1 else (fields or [""])[0]
     result["groups"] = groups
@@ -309,13 +310,13 @@ def _graduated(renderer, exporter):
     ranges = renderer.ranges()
     normal, excluded, outside = renderers.split_special_ranges(ranges)
     if not normal:
-        raise ValueError("La capa no tiene clases que exportar.")
+        raise ValueError(tr("La capa no tiene clases que exportar."))
     patches = exporter.patches(len(normal))
     rows = sorted(zip(normal, patches, range(len(normal))), key=lambda row: row[0].upperValue())
     if any(abs(a[0].upperValue() - b[0].lowerValue()) > 1e-9 * max(1.0, abs(b[0].lowerValue())) for a, b in zip(rows, rows[1:])):
-        notes.append("las clases dejan huecos o se enciman: en ArcGIS cada clase empieza donde termina la anterior")
+        notes.append(tr("las clases dejan huecos o se enciman: en ArcGIS cada clase empieza donde termina la anterior"))
     if not all(item.renderState() for item in normal):
-        notes.append("clases apagadas: ArcGIS no permite ocultar clases de graduados, así que se verán")
+        notes.append(tr("clases apagadas: ArcGIS no permite ocultar clases de graduados, así que se verán"))
     size_mode = exporter.config.get("renderer") == "graduated_symbols" or _is_size_mode(renderer)
     result = {
         "type": "CIMClassBreaksRenderer", "classBreakType": "GraduatedSymbol" if size_mode else "GraduatedColor", **_numeric_source(config, layer),
@@ -325,11 +326,11 @@ def _graduated(renderer, exporter):
         "polygonSymbolColorTarget": config.get("color_target") or FILL, "useDefaultSymbol": False,
     }
     if _is_expression(config):
-        notes.append("los graduados usan una expresión: el importador del complemento todavía no la lee de vuelta")
+        notes.append(tr("los graduados usan una expresión: el importador del complemento todavía no la lee de vuelta"))
     markers = [_marker_of(row[0].symbol()) for row in rows] if size_mode and exporter.kind == "polygon" else []
     if markers and all(marker is not None for marker in markers):  # en ArcGIS: marcadores sobre un relleno de fondo común
         background, _, _ = class_details.read(rows[0][0].symbol(), "")
-        result["backgroundSymbol"] = exporter.reference(renderers.background_from(background), "fondo")
+        result["backgroundSymbol"] = exporter.reference(renderers.background_from(background), tr("fondo"))
     else:
         markers = [None] * len(rows)
     result["breaks"] = [
@@ -337,7 +338,7 @@ def _graduated(renderer, exporter):
          **({"criticalBreak": True} if config.get("critical") == index else {})}
         for (item, patch, index), marker in zip(rows, markers)]
     if config.get("exclusion"):
-        result["exclusionClause"] = to_sql(config["exclusion"], layer, "exclusión de datos", notes)
+        result["exclusionClause"] = to_sql(config["exclusion"], layer, tr("exclusión de datos"), notes)
     if excluded is not None:
         symbol, label, _ = class_details.read(excluded.symbol(), excluded.label())
         result.update(useExclusionSymbol=True, exclusionLabel=label, exclusionSymbol=exporter.reference(symbol, label), exclusionSymbolPatch="Default")
@@ -400,29 +401,29 @@ def _proportional(renderer, exporter):
     variables = []
     if not real:
         if not bounded and low <= 0:
-            raise ValueError("Para exportar símbolos proporcionales sin tamaño máximo, el mínimo del rango de datos debe ser mayor que cero.")
+            raise ValueError(tr("Para exportar símbolos proporcionales sin tamaño máximo, el mínimo del rango de datos debe ser mayor que cero."))
         biggest = config["max_size"] if bounded else advanced.unbounded_max_size(low, high, config["min_size"], scale)
         size = {**config, "out_min": config["min_size"], "out_max": biggest, "from_zero": not bounded}
         variables = [_size_variable(size, unit, exporter)]
     if low <= 0 and not real and exporter.kind != "polygon":
         # Los proporcionales de ArcGIS piden un mínimo mayor que cero; el símbolo único con la misma variable dibuja igual.
-        notes.append("proporcionales desde cero: exportados como símbolo único que varía de tamaño por el mismo campo")
+        notes.append(tr("proporcionales desde cero: exportados como símbolo único que varía de tamaño por el mismo campo"))
         if outside is not None:
-            notes.append("símbolo de los valores fuera de rango omitido")
+            notes.append(tr("símbolo de los valores fuera de rango omitido"))
         return {"type": "CIMSimpleRenderer", "patch": "Default", "symbol": exporter.reference(symbol), "visualVariables": variables}
     if low <= 0 and not real:
-        raise ValueError("Para exportar símbolos proporcionales a ArcGIS, el mínimo del rango de datos debe ser mayor que cero.")
+        raise ValueError(tr("Para exportar símbolos proporcionales a ArcGIS, el mínimo del rango de datos debe ser mayor que cero."))
     result = {
         "type": "CIMProportionalRenderer", **_numeric_source(config, exporter.layer), "minDataValue": config["data_min"], "maxDataValue": config["data_max"],
         "flanneryCompensation": scale == variation.SCALE_FLANNERY, "legendSymbolCount": int(config.get("legend_count") or 0),
         "minSymbol": exporter.reference(symbol), "useDefaultSymbol": False, **({"visualVariables": variables} if variables else {}),
     }
     if background is not None:
-        result["backgroundSymbol"] = exporter.reference(background, "fondo")
+        result["backgroundSymbol"] = exporter.reference(background, tr("fondo"))
     if real:
         codes = {"m": 9001, "km": 9036, "ft": 9002, "mi": 9093}
         if real not in codes:
-            raise ValueError(f"La unidad «{real}» de los símbolos proporcionales no se puede exportar.")
+            raise ValueError(tr("La unidad «{real}» de los símbolos proporcionales no se puede exportar.").format(real=real))
         result["unitSymbolization"] = {"type": "CIMUnitSymbolization", "valueUnit": {"uwkid": codes[real]},
                                        "valueRepresentation": config.get("representation") or advanced.RADIUS, "symbolShape": "Circle"}
     if outside is not None:
@@ -456,7 +457,7 @@ def _heatmap(renderer, exporter):
         radius = points(renderer.radius(), renderer.radiusUnit(), exporter.notes)
     ramp = ramp_to_cim(renderer.colorRamp())
     if ramp is None:
-        raise ValueError("El esquema de color del mapa de calor no se puede exportar.")
+        raise ValueError(tr("El esquema de color del mapa de calor no se puede exportar."))
     labels = config.get("labels") or ["", ""]
     result = {"type": "CIMHeatMapRenderer", "colorScheme": ramp, "radius": round(radius),
               "minLabel": labels[0], "maxLabel": labels[1], "referenceScale": reference, "autoAdjustPixelIntensity": True}
@@ -464,10 +465,10 @@ def _heatmap(renderer, exporter):
     if weight:
         field = next((f.name() for f in layer.fields() if weight in (f.name(), quote_field(f.name()))), None)
         if field is None:
-            exporter.notes.append(f"peso del mapa de calor omitido: ArcGIS solo admite un campo, no «{weight}»")
+            exporter.notes.append(tr("peso del mapa de calor omitido: ArcGIS solo admite un campo, no «{weight}»").format(weight=weight))
         else:
             result["field"] = field
-    exporter.notes.append("la intensidad del mapa de calor la recalcula ArcGIS (su escala de densidad es distinta)")
+    exporter.notes.append(tr("la intensidad del mapa de calor la recalcula ArcGIS (su escala de densidad es distinta)"))
     return result
 
 
@@ -520,7 +521,7 @@ def _color_variable(config, exporter):
 
     ramp = ramp_to_cim(ramps.ramp_from_config(config.get("ramp")))
     if ramp is None:
-        raise ValueError("el esquema de color no se puede exportar")
+        raise ValueError(tr("el esquema de color no se puede exportar"))
     return {"type": "CIMColorVisualVariable", **_variable_base(config, exporter), "minValue": float(config["data_min"]),
             "maxValue": float(config["data_max"]), "colorRamp": ramp, "polygonSymbolColorTarget": config.get("target") or FILL}
 
@@ -537,19 +538,19 @@ def _rotation_variable(config, exporter):
 
 
 def _variables(variations, unit, exporter):
-    names = {variation.SIZE: "tamaño", variation.COLOR: "color", variation.TRANSPARENCY: "transparencia", variation.ROTATION: "rotación",
-             variation.OFFSET: "desplazamiento"}
+    names = {variation.SIZE: tr("tamaño"), variation.COLOR: tr("color"), variation.TRANSPARENCY: tr("transparencia"), variation.ROTATION: tr("rotación"),
+             variation.OFFSET: tr("desplazamiento")}
     builders = {variation.SIZE: lambda c: _size_variable(c, unit, exporter), variation.COLOR: lambda c: _color_variable(c, exporter),
                 variation.TRANSPARENCY: lambda c: _transparency_variable(c, exporter), variation.ROTATION: lambda c: _rotation_variable(c, exporter)}
     result = []
     for kind in variation.active_kinds(variations):
         if kind not in builders:
-            exporter.notes.append("desplazamiento por atributo omitido: ArcGIS no tiene esa variable")
+            exporter.notes.append(tr("desplazamiento por atributo omitido: ArcGIS no tiene esa variable"))
             continue
         try:
             result.append(builders[kind](variations[kind]))
         except ValueError as error:
-            exporter.notes.append(f"variar {names[kind]} por atributo omitido: {error}")
+            exporter.notes.append(tr("variar {v} por atributo omitido: {error}").format(v=names[kind], error=error))
     return result
 
 
@@ -560,7 +561,7 @@ def _clean_renderer(layer, config, ours, notes):
     renderer, clustered = aggregation.unwrap(layer.renderer())
     renderer = renderer.clone()
     if clustered:
-        notes.append("agrupamiento de puntos omitido: se exporta la simbología de cada punto")
+        notes.append(tr("agrupamiento de puntos omitido: se exporta la simbología de cada punto"))
     if renderer.type() == "heatmapRenderer":
         return renderer
     composite.apply_color_transform(layer, False, 0.0, renderer)
@@ -584,7 +585,7 @@ def _sort_infos(layer, notes):
     for item in drawing.read_order(layer.renderer()):
         name = next((f.name() for f in layer.fields() if item["expression"] in (f.name(), quote_field(f.name()))), None)
         if name is None:
-            notes.append(f"orden de dibujo por «{item['expression']}» omitido: ArcGIS solo ordena por campos")
+            notes.append(tr("orden de dibujo por «{v}» omitido: ArcGIS solo ordena por campos").format(v=item['expression']))
         else:
             result.append({"type": "CIMFeatureSortInfo", "fieldName": name, "sortDirection": "Ascending" if item["ascending"] else "Descending"})
     return result
@@ -594,8 +595,8 @@ def _filters(filters, layer, notes):
     """Filtros de visualización del panel → claves de la capa. ArcGIS usa uno a la vez: por elección o por escala."""
     def item(data, clause=None):
         clause = clause if clause is not None else (data.get("expression") or "").strip()
-        name = data.get("name") or "Filtro"
-        return {"type": "CIMDisplayFilter", "name": name, "whereClause": to_sql(clause, layer, f"filtro «{name}»", notes) if clause else "",
+        name = data.get("name") or tr("Filtro")
+        return {"type": "CIMDisplayFilter", "name": name, "whereClause": to_sql(clause, layer, tr("filtro «{name}»").format(name=name), notes) if clause else "",
                 "minScale": float(data.get("min_scale") or 0), "maxScale": float(data.get("max_scale") or 0)}
 
     active = [f for f in filters or [] if f.get("enabled", True)]
@@ -604,12 +605,12 @@ def _filters(filters, layer, notes):
     if any(f.get("min_scale") or f.get("max_scale") for f in active):
         ranges = sorted((float(f.get("max_scale") or 0), float(f.get("min_scale") or 0) or float("inf")) for f in active)
         if any(b[0] < a[1] for a, b in zip(ranges, ranges[1:])):
-            notes.append("filtros con rangos de escala encimados: ArcGIS usa uno solo en cada escala")
+            notes.append(tr("filtros con rangos de escala encimados: ArcGIS usa uno solo en cada escala"))
         return {"enableDisplayFilters": True, "displayFiltersType": "ByScale", "displayFilters": [item(f) for f in active]}
     chosen = item(active[0])
     if len(active) > 1:  # QGIS muestra lo que cumple cualquiera; en ArcGIS solo hay uno activo
         clauses = [(f.get("expression") or "").strip() for f in active]
-        chosen = item({"name": " o ".join(f.get("name") or "Filtro" for f in active)}, " OR ".join(f"({c})" for c in clauses) if all(clauses) else "")
+        chosen = item({"name": " o ".join(f.get("name") or tr("Filtro") for f in active)}, " OR ".join(f"({c})" for c in clauses) if all(clauses) else "")
     choices = [chosen] + [item(f) for f in filters if not f.get("enabled", True)]
     return {"enableDisplayFilters": True, "displayFiltersType": "ByChoice", "displayFilterName": chosen["name"], "displayFilterChoices": choices}
 
@@ -624,7 +625,7 @@ def _raster_connection(layer, notes):
             "datasetType": "esriDTRasterDataset"}
 
 
-NOT_LINKED = "los datos de la capa no van enlazados: en ArcGIS Pro usa el archivo para importar la simbología a una capa que ya tengas"
+NOT_LINKED = tr("los datos de la capa no van enlazados: en ArcGIS Pro usa el archivo para importar la simbología a una capa que ya tengas")
 
 
 def _data_connection(layer, notes):
@@ -648,7 +649,7 @@ def _data_connection(layer, notes):
 def _omitted(layer, config, notes):
     """Avisa de lo que tiene la capa y no va en el archivo."""
     for present, note in (
-        (masking.is_active(config.get("masking")), "enmascaramiento omitido"),
+        (masking.is_active(config.get("masking")), tr("enmascaramiento omitido")),
     ):
         if present:
             notes.append(note)
@@ -662,13 +663,13 @@ def _raster_definition(layer, notes):
 
 def _feature_definition(layer, notes):
     if geometry_kind(layer) is None or layer.renderer() is None:
-        raise ValueError("Solo se puede exportar a .lyrx la simbología de rásteres y de capas vectoriales con geometría.")
+        raise ValueError(tr("Solo se puede exportar a .lyrx la simbología de rásteres y de capas vectoriales con geometría."))
     config = load_config(layer)
     native = aggregation.unwrap(layer.renderer())[0].type()
     ours = native in NATIVE.get(config.get("renderer"), ())
     kind = config["renderer"] if ours else DEFAULT_KIND.get(native)
     if kind not in _BUILDERS:
-        raise ValueError(f"La simbología «{UNSUPPORTED.get(kind or native, kind or native)}» todavía no se puede exportar a .lyrx.")
+        raise ValueError(tr("La simbología «{get}» todavía no se puede exportar a .lyrx.").format(get=UNSUPPORTED.get(kind or native, kind or native)))
     if not ours:
         config = {}
     renderer = _clean_renderer(layer, config, ours, notes)
@@ -684,10 +685,10 @@ def _feature_definition(layer, notes):
     table = {"type": "CIMFeatureTable", "displayField": layer.displayField(), "editable": True}
     query = layer.subsetString().strip()
     if query.upper().startswith("SELECT"):
-        notes.append("filtro de la capa omitido: es una consulta SELECT completa")
+        notes.append(tr("filtro de la capa omitido: es una consulta SELECT completa"))
     elif query:
         table["definitionExpression"] = query
-        notes.append(f"filtro de la capa copiado como consulta de definición ({query}): revisa que ArcGIS lo entienda")
+        notes.append(tr("filtro de la capa copiado como consulta de definición ({query}): revisa que ArcGIS lo entienda").format(query=query))
     connection = _data_connection(layer, notes)
     if connection:
         table["dataConnection"] = connection
@@ -709,7 +710,7 @@ def _feature_definition(layer, notes):
 def document_from_layer(layer):
     """``(documento CIM, notas)``. Lanza ``ValueError`` si la simbología no se puede exportar."""
     notes = []
-    name = layer.name() or "Capa"
+    name = layer.name() or tr("Capa")
     uri = "CIMPATH=map/" + (re.sub(r"\W+", "_", name, flags=re.ASCII).strip("_").lower() or "capa") + ".json"
     definition = {**(_raster_definition if is_raster(layer) else _feature_definition)(layer, notes), "name": name, "uRI": uri, "visibility": True, **blend.to_cim(layer, notes),
                   "expanded": True, "showLegends": True, "transparency": round((1 - layer.opacity()) * 100, 2)}
@@ -727,5 +728,5 @@ def export_lyrx(layer, path):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
     except OSError as error:
-        raise ValueError(f"No se pudo guardar {path}: {error}") from error
+        raise ValueError(tr("No se pudo guardar {path}: {error}").format(path=path, error=error)) from error
     return notes

@@ -7,13 +7,14 @@ from qgis.core import QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsSpatia
 
 from ..compat import geometry_kind
 from .footprint import POINTS, Footprints, to_map_units
+from ..i18n import tr
 
 UNSUPPORTED = {
-    "heatmapRenderer": "mapa de calor",
+    "heatmapRenderer": tr("mapa de calor"),
     "pointCluster": "agrupamiento",
-    "pointDisplacement": "desplazamiento de puntos",
-    "nullSymbol": "sin símbolos",
-    "invertedPolygonRenderer": "polígonos invertidos",
+    "pointDisplacement": tr("desplazamiento de puntos"),
+    "nullSymbol": tr("sin símbolos"),
+    "invertedPolygonRenderer": tr("polígonos invertidos"),
 }
 
 
@@ -25,11 +26,11 @@ def footprints(layer, crs, scale, project):
     """``[(id, geometría del terreno, huella)]`` en el sistema ``crs``."""
     kind = geometry_kind(layer)
     if kind is None or layer.renderer() is None:
-        raise ConflictError(f"La capa «{layer.name()}» no tiene geometría con símbolos.")
+        raise ConflictError(tr("La capa «{name}» no tiene geometría con símbolos.").format(name=layer.name()))
     if layer.renderer().type() in UNSUPPORTED:
-        raise ConflictError(f"La capa «{layer.name()}» usa {UNSUPPORTED[layer.renderer().type()]}, que no se puede evaluar.")
+        raise ConflictError(tr("La capa «{name}» usa {v}, que no se puede evaluar.").format(name=layer.name(), v=UNSUPPORTED[layer.renderer().type()]))
     if layer.hasScaleBasedVisibility() and not layer.isInScaleRange(scale):
-        raise ConflictError(f"La capa «{layer.name()}» no se ve a la escala 1:{scale:g}.")
+        raise ConflictError(tr("La capa «{name}» no se ve a la escala 1:{scale:g}.").format(name=layer.name(), scale=scale))
     result = []
     with Footprints(layer, scale, crs, project) as shapes:
         for source in layer.getFeatures():
@@ -58,7 +59,7 @@ def detect(layer, other, crs, scale, distance=0.0, allowance=1.0, project=None, 
     radio, en unidades del mapa, alrededor de la unión de dos líneas de la misma capa donde encimarse es normal.
     """
     if distance < 0 or allowance < 0:
-        raise ConflictError("Las distancias no pueden ser negativas.")
+        raise ConflictError(tr("Las distancias no pueden ser negativas."))
     tiny = to_map_units(1e-3, POINTS, scale, crs)
     project = project or QgsProject.instance()
     same = layer.id() == other.id()

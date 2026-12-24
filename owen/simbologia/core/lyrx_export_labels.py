@@ -8,6 +8,7 @@ from qgis.PyQt.QtGui import QColor
 
 from . import labels
 from .cim_export import color_to_cim, points
+from ..i18n import tr
 
 MM = 72 / 25.4
 LINE_METHODS = {"Line": "Straight", "Curved": "Curved", "Horizontal": "Horizontal"}
@@ -31,9 +32,9 @@ def _text_symbol(text, notes):
     if buffer.enabled():
         symbol["haloSize"] = points(buffer.size(), buffer.sizeUnit(), notes)
         symbol["haloSymbol"] = _fill(buffer.color(), buffer.opacity())
-    for present, name in ((text.background().enabled(), "fondo"), (text.shadow().enabled(), "sombra")):
+    for present, name in ((text.background().enabled(), tr("fondo")), (text.shadow().enabled(), tr("sombra"))):
         if present:
-            notes.append(f"{name} de las etiquetas omitido")
+            notes.append(tr("{name} de las etiquetas omitido").format(name=name))
     return symbol
 
 
@@ -113,7 +114,7 @@ def _maplex(config, settings, kind, notes):
     if config.get("key_numbers"):
         result["canKeyNumberLabel"] = True
     if config.get("abbreviations"):
-        notes.append("abreviaturas de las etiquetas omitidas: en ArcGIS el diccionario va en el mapa, no en la capa")
+        notes.append(tr("abreviaturas de las etiquetas omitidas: en ArcGIS el diccionario va en el mapa, no en la capa"))
     return result
 
 
@@ -132,7 +133,7 @@ def label_classes(layer, kind, to_arcade, to_sql, notes):
     try:
         configs, _ = labels.read_label_classes(layer)
     except labels.LabelError as error:
-        notes.append(f"etiquetas omitidas: {error}")
+        notes.append(tr("etiquetas omitidas: {error}").format(error=error))
         return []
     labeling = layer.labeling()
     if labeling.type() == "simple":
@@ -142,11 +143,11 @@ def label_classes(layer, kind, to_arcade, to_sql, notes):
         settings = [rule.settings() for rule in root.children()]
     result = []
     for index, (config, native) in enumerate(zip(configs, settings)):
-        name = config.get("name") or f"Clase {index + 1}"
+        name = config.get("name") or tr("Clase {v}").format(v=index + 1)
         try:
             expression = to_arcade(config["expression"], config["is_expression"], layer)
         except ValueError as error:
-            notes.append(f"etiquetas «{name}» omitidas: {error}")
+            notes.append(tr("etiquetas «{name}» omitidas: {error}").format(name=name, error=error))
             continue
         local = []
         item = {
@@ -161,11 +162,11 @@ def label_classes(layer, kind, to_arcade, to_sql, notes):
             others = [c["filter"].strip() for c in configs if c.get("enabled", True) and (c.get("filter") or "").strip() and not labels.is_else(c["filter"])]
             clause = " AND ".join(f"NOT ({other})" for other in others)
         if clause:
-            item["whereClause"] = to_sql(clause, layer, f"consulta de la clase de etiqueta «{name}»", local)
+            item["whereClause"] = to_sql(clause, layer, tr("consulta de la clase de etiqueta «{name}»").format(name=name), local)
         if config.get("callout"):
-            local.append("línea guía de las etiquetas omitida")
+            local.append(tr("línea guía de las etiquetas omitida"))
         if native.dataDefinedProperties().hasActiveProperties():
-            local.append("propiedades definidas por datos de las etiquetas omitidas")
+            local.append(tr("propiedades definidas por datos de las etiquetas omitidas"))
         notes.extend(local)
         result.append(item)
     return result

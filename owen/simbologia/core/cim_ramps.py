@@ -5,6 +5,7 @@ Nombres de tipos y propiedades según la especificación pública del CIM (githu
 
 from qgis.PyQt.QtGui import QColor
 from qgis.core import QgsGradientColorRamp, QgsGradientStop, QgsLimitedRandomColorRamp
+from ..i18n import tr
 
 POLAR_STEPS = 8
 # Separación entre dos colores que cambian de golpe (partes de una rampa que no empalman).
@@ -41,7 +42,7 @@ def color_stops(ramp, notes):
         return [(i / (len(colors) - 1), c) for i, c in enumerate(colors)]
     if kind == "CIMMultipartColorRamp":
         return _multipart(ramp, notes)
-    notes.append(f"rampa {kind} aproximada")
+    notes.append(tr("rampa {kind} aproximada").format(kind=kind))
     return None
 
 
@@ -119,10 +120,10 @@ def random_ramp_from_cim(ramp, notes):
     """``CIMRandomHSVColorRamp`` → rampa aleatoria de QGIS con los mismos límites de tono, saturación y valor."""
     low_h, high_h = float(ramp.get("minH", 0)), float(ramp.get("maxH", 360))
     if low_h > high_h:
-        notes.append("rampa aleatoria: el rango de tonos que pasa por el rojo se tomó completo")
+        notes.append(tr("rampa aleatoria: el rango de tonos que pasa por el rojo se tomó completo"))
         low_h, high_h = 0.0, 360.0
     if min(float(ramp.get("minAlpha", 100)), float(ramp.get("maxAlpha", 100))) < 100:
-        notes.append("rampa aleatoria: sin transparencia")
+        notes.append(tr("rampa aleatoria: sin transparencia"))
 
     def scaled(key, default):
         return round(float(ramp.get(key, default)) * 255 / 100)
@@ -138,7 +139,7 @@ def style_ramp(ramp, notes):
     if ramp.get("type") == "CIMRandomHSVColorRamp":
         return random_ramp_from_cim(ramp, notes)
     if ramp.get("arrangement") in ("Bivariate", 2):
-        notes.append("esquema bivariado: quedó como una rampa con sus colores en fila")
+        notes.append(tr("esquema bivariado: quedó como una rampa con sus colores en fila"))
     return ramp_from_cim(ramp, notes)
 
 

@@ -6,6 +6,7 @@ Arcade, para no depender del resto del complemento. Las claves salen de la espec
 
 from . import stored_options
 from .options import DEFAULTS, UNITS
+from .i18n import tr
 
 _UNIT_CODES = {"m": 9001, "ft": 9002, "km": 9036}
 _EXTRUSIONS = {"base": "Base", "min": "MinZ", "max": "MaxZ", "absolute": "Absolute"}
@@ -30,7 +31,7 @@ def _arcade(source, layer, to_arcade, what, notes):
     try:
         return to_arcade(source, is_expression, layer)
     except ValueError as error:
-        notes.append(f"{what} omitida: {error}")
+        notes.append(tr("{what} omitida: {error}").format(what=what, error=error))
         return ""
 
 
@@ -76,8 +77,8 @@ def _marker(symbol, options, color, notes):
             layer["billboardMode3D"] = "FaceNearPlane"
         return
     if shape not in _SHAPES:
-        notes.append("el modelo 3D no va en el archivo: elígelo en ArcGIS" if shape == "model"
-                     else "ArcGIS no tiene las formas Plano ni Aro: se dejó el símbolo 2D")
+        notes.append(tr("el modelo 3D no va en el archivo: elígelo en ArcGIS") if shape == "model"
+                     else tr("ArcGIS no tiene las formas Plano ni Aro: se dejó el símbolo 2D"))
         return
     marker = {
         "type": "CIMglTFMarker3D", "enable": True, "primitiveShapeType": _SHAPES[shape],
@@ -90,7 +91,7 @@ def _marker(symbol, options, color, notes):
     if color is not None:
         marker["tintColor"] = color
     symbol.update(symbolLayers=[marker], useRealWorldSymbolSizes=True)
-    notes.append(f"la forma 3D «{_SHAPES[shape]}» va sin comprobar en ArcGIS Pro: si no aparece, elígela en la galería de símbolos 3D")
+    notes.append(tr("la forma 3D «{v}» va sin comprobar en ArcGIS Pro: si no aparece, elígela en la galería de símbolos 3D").format(v=_SHAPES[shape]))
 
 
 def _line(symbol, options, color):
@@ -114,7 +115,7 @@ def _height_variable(definition, options, text, notes):
     renderer = definition["renderer"]
     variables = renderer.get("visualVariables") or []
     if any(item.get("type") == "CIMSizeVisualVariable" for item in variables) or renderer.get("type") == "CIMProportionalRenderer":
-        notes.append("alto 3D por atributo omitido: la simbología ya varía el tamaño por otro campo")
+        notes.append(tr("alto 3D por atributo omitido: la simbología ya varía el tamaño por otro campo"))
         return
     renderer["visualVariables"] = variables + [{
         "type": "CIMSizeVisualVariable", "variableType": "Expression", "axis": "AllAxes" if options["proportional"] else "HeightAxis",
@@ -130,13 +131,13 @@ def _elevation(definition, options, layer, to_arcade, notes):
         definition["featureElevationExpression"] = "0"
         return
     if options["altitude"] != "absolute":
-        notes.append("la superficie de la escena no va en el archivo: en ArcGIS elige Elevación → Relativa al suelo")
-    text = _arcade(options["elevation"], layer, to_arcade, "elevación por campo", notes) if options["elevation"] else ""
+        notes.append(tr("la superficie de la escena no va en el archivo: en ArcGIS elige Elevación → Relativa al suelo"))
+    text = _arcade(options["elevation"], layer, to_arcade, tr("elevación por campo"), notes) if options["elevation"] else ""
     if not text:
         definition["featureElevationExpression"] = "Shape.Z"
         return
     if QgsWkbTypes.hasZ(layer.wkbType()) and options["altitude"] != "ground":
-        notes.append("la elevación por campo reemplaza en ArcGIS a la Z de la geometría; en QGIS se suman")
+        notes.append(tr("la elevación por campo reemplaza en ArcGIS a la Z de la geometría; en QGIS se suman"))
     definition["featureElevationExpressionInfo"] = _info(_scaled(text, UNITS[options["unit"]]))
 
 
@@ -153,8 +154,10 @@ def add_3d(definition, layer, kind, to_arcade, notes):
     }
 
     text = ""
-    if options["extrusion"] != "none":
-        text = _arcade(options["expression"], layer, to_arcade, "extrusión", notes)
+    if options["extrusion"] == "parts":
+        notes.append(tr("los edificios de la galería no van en el archivo: elígelos en la galería de ArcGIS"))
+    elif options["extrusion"] != "none":
+        text = _arcade(options["expression"], layer, to_arcade, tr("extrusión"), notes)
     if text:
         text = _scaled(text, options["exaggeration"])
         if kind == "point" and options["shape"] in _SHAPES:
@@ -176,9 +179,9 @@ def add_3d(definition, layer, kind, to_arcade, notes):
                 if item.get("type") == "CIMSolidFill":
                     item["color"] = color
     if options["material"] not in ("matte", "flat"):
-        notes.append("material 3D (brillo, metal, ilustrado o textura) omitido: ArcGIS usa el color")
-    if kind == "polygon" and options["extrusion"] != "none" and options["faces"] != "both":
-        notes.append("ArcGIS dibuja siempre muros y techo de la extrusión")
+        notes.append(tr("material 3D (brillo, metal, ilustrado o textura) omitido: ArcGIS usa el color"))
+    if kind == "polygon" and options["extrusion"] not in ("none", "parts") and options["faces"] != "both":
+        notes.append(tr("ArcGIS dibuja siempre muros y techo de la extrusión"))
     if options["edges"] and kind == "polygon":
-        notes.append("bordes 3D omitidos: en ArcGIS los da el contorno del símbolo")
+        notes.append(tr("bordes 3D omitidos: en ArcGIS los da el contorno del símbolo"))
     return True

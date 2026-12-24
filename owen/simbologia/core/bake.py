@@ -20,14 +20,15 @@ from qgis.core import (
     QgsSingleSymbolRenderer,
     QgsVectorLayer,
 )
+from ..i18n import tr
 
 LUMINOSITY, COLOR, HUE, SATURATION, CUT = "luminosidad", "color", "tono", "saturacion", "recorte"
 MODES = {
-    LUMINOSITY: ("Luminosidad", "Luz de la capa activa con los colores de la de abajo."),
-    COLOR: ("Color", "Colores de la capa activa con la luz de la de abajo."),
-    HUE: ("Tono", "Solo el tono de la capa activa."),
-    SATURATION: ("Saturación", "Solo la saturación de la capa activa."),
-    CUT: ("Recortar (Destination Out)", "La capa activa borra a la de abajo."),
+    LUMINOSITY: (tr("Luminosidad"), tr("Luz de la capa activa con los colores de la de abajo.")),
+    COLOR: (tr("Color"), tr("Colores de la capa activa con la luz de la de abajo.")),
+    HUE: (tr("Tono"), tr("Solo el tono de la capa activa.")),
+    SATURATION: (tr("Saturación"), tr("Solo la saturación de la capa activa.")),
+    CUT: (tr("Recortar (Destination Out)"), tr("La capa activa borra a la de abajo.")),
 }
 MAX_PIXELS = 6000
 
@@ -75,7 +76,7 @@ def mix(bottom, top, mode):
     elif mode == SATURATION:
         blended = _set_lum(_set_sat(back, _sat(front)), _lum(back))
     else:
-        raise BakeError("Modo de mezcla desconocido: %s" % mode)
+        raise BakeError(tr("Modo de mezcla desconocido: %s") % mode)
     alpha = alpha_front + alpha_back * (1 - alpha_front)
     color = (alpha_front * (1 - alpha_back) * front + alpha_front * alpha_back * blended
              + (1 - alpha_front) * alpha_back * back)
@@ -96,7 +97,7 @@ def render_layer(layer, extent, crs, width, height):
     job.start()
     job.waitForFinished()
     if job.errors():
-        raise BakeError("No se pudo dibujar «%s»: %s" % (layer.name(), job.errors()[0].message))
+        raise BakeError(tr("No se pudo dibujar «%s»: %s") % (layer.name(), job.errors()[0].message))
     image = job.renderedImage().convertToFormat(QImage.Format.Format_RGBA8888)
     bits = image.constBits()
     bits.setsize(image.bytesPerLine() * image.height())
@@ -109,11 +110,11 @@ def bake(top, bottom, mode, extent, crs, width, height, path):
     from osgeo import gdal
 
     if mode not in MODES:
-        raise BakeError("Modo de mezcla desconocido: %s" % mode)
+        raise BakeError(tr("Modo de mezcla desconocido: %s") % mode)
     if top is None or bottom is None or top.id() == bottom.id():
-        raise BakeError("Elige como fondo una capa distinta de la activa.")
+        raise BakeError(tr("Elige como fondo una capa distinta de la activa."))
     if extent.isEmpty() or width < 1 or height < 1:
-        raise BakeError("La extensión del mapa está vacía.")
+        raise BakeError(tr("La extensión del mapa está vacía."))
     if not str(path).lower().endswith((".tif", ".tiff")):
         path = str(path) + ".tif"
     scale = min(1.0, MAX_PIXELS / max(width, height))
@@ -123,16 +124,16 @@ def bake(top, bottom, mode, extent, crs, width, height, path):
     dataset = gdal.GetDriverByName("GTiff").Create(str(path), width, height, 4, gdal.GDT_Byte,
                                                    ["COMPRESS=DEFLATE", "TILED=YES", "PHOTOMETRIC=RGB", "ALPHA=YES"])
     if dataset is None:
-        raise BakeError("No se pudo escribir %s." % path)
+        raise BakeError(tr("No se pudo escribir %s.") % path)
     dataset.SetGeoTransform((extent.xMinimum(), extent.width() / width, 0, extent.yMaximum(), 0, -extent.height() / height))
     dataset.SetProjection(crs.toWkt())
     for index in range(4):
         dataset.GetRasterBand(index + 1).WriteArray(pixels[..., index])
     dataset.FlushCache()
     dataset = None
-    layer = QgsRasterLayer(str(path), "%s: %s sobre %s" % (MODES[mode][0], top.name(), bottom.name()))
+    layer = QgsRasterLayer(str(path), tr("%s: %s sobre %s") % (MODES[mode][0], top.name(), bottom.name()))
     if not layer.isValid():
-        raise BakeError("No se pudo abrir el resultado: %s" % path)
+        raise BakeError(tr("No se pudo abrir el resultado: %s") % path)
     return layer
 
 
@@ -141,7 +142,7 @@ def vignette_layer(crs, color="#000000", strength=0.6):
 
     Es una capa vacía de polígonos con el renderizador invertido: siempre cubre la extensión visible.
     """
-    layer = QgsVectorLayer("Polygon?crs=%s" % crs.authid() if crs.authid() else "Polygon", "Viñeta", "memory")
+    layer = QgsVectorLayer("Polygon?crs=%s" % crs.authid() if crs.authid() else "Polygon", tr("Viñeta"), "memory")
     if not crs.authid():
         layer.setCrs(crs)
     clear, edge = QColor(color), QColor(color)

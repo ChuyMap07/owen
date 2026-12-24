@@ -29,7 +29,7 @@ def style(t):
 
 def is_3d(layer):
     """¿Esta capa se levanta? Los ráster siempre van tendidos sobre el terreno."""
-    if not hasattr(layer, "renderer3D"):
+    if not symbol3d.can_rise(layer):
         return False
     config = symbol3d.saved(layer)
     return bool(config["enabled"]) if config else layer.renderer3D() is not None
@@ -145,7 +145,7 @@ class Contents(QWidget):
             flat = self._node(root, tr("Capas 2D"), "g2", bold=True, flags=("ItemIsDropEnabled",))
             for layer, on in state["layers"]:
                 item = self._node(up if is_3d(layer) else flat, layer.name(), "layer:" + layer.id(), QgsIconUtils.iconForLayer(layer), check=on,
-                                  flags=("ItemIsDragEnabled",) if hasattr(layer, "renderer3D") else ())
+                                  flags=("ItemIsDragEnabled",) if symbol3d.can_rise(layer) else ())
                 if layer.id() == keep:
                     self.tree.setCurrentItem(item)
             ground = self._node(self._node(root, tr("Superficies de elevación"), "ge", bold=True), tr("Suelo"), "ground", "suelo")
@@ -203,7 +203,7 @@ class Contents(QWidget):
             layer = page.layer(lid)
             if layer is None:
                 return
-            vector = hasattr(layer, "renderer3D")
+            vector = symbol3d.can_rise(layer)
             menu.addAction(tr("Acercar a la capa")).triggered.connect(lambda *_: page.zoom_layer(lid))
             if vector:
                 up = is_3d(layer)

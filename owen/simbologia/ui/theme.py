@@ -10,6 +10,7 @@ from qgis.PyQt.QtCore import QSize, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QCursor, QIcon, QPalette
 from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QPlainTextEdit, QToolButton, QToolTip, QWidget
 from qgis.core import QgsApplication
+from ..i18n import tr
 
 ICONS = os.path.join(os.path.dirname(__file__), "iconos")
 #: Azul de lo que está activo.
@@ -213,8 +214,8 @@ class TitleBar(QWidget):
         self.label.setFont(font)
         self.label.setMinimumWidth(40)
         layout.addWidget(self.label, 1)
-        for text, tip, action in (("❐", "Desacoplar o acoplar el panel", lambda: dock.setFloating(not dock.isFloating())),
-                                  ("✕", "Cerrar", dock.close)):
+        for text, tip, action in (("❐", tr("Desacoplar o acoplar el panel"), lambda: dock.setFloating(not dock.isFloating())),
+                                  ("✕", tr("Cerrar"), dock.close)):
             button = QToolButton()
             button.setText(text)
             button.setToolTip(tip)

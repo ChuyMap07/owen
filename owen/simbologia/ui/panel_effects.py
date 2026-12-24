@@ -5,30 +5,31 @@ from qgis.PyQt.QtWidgets import (
     QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QPushButton, QToolButton, QVBoxLayout,
     QWidget,
 )
+from ..i18n import tr
 
 # nombre, tipo CIM, [(clave, etiqueta, valor inicial, mínimo, máximo)]
 EFFECTS = [
-    ("Onda", "CIMGeometricEffectWave", [("amplitude", "Amplitud (pt)", 2, 0, 100), ("period", "Periodo (pt)", 3, 0.1, 500)]),
-    ("Onda aleatoria (trazo a mano)", "CIMGeometricEffectWave", [("amplitude", "Amplitud (pt)", 1, 0, 100), ("period", "Periodo (pt)", 8, 0.1, 500), ("seed", "Semilla", 1, 0, 100000)]),
-    ("Recorte", "CIMGeometricEffectCut", [("beginCut", "Inicio (pt)", 1, 0, 500), ("endCut", "Final (pt)", 1, 0, 500)]),
-    ("Extensión", "CIMGeometricEffectExtension", [("length", "Longitud (pt)", 5, 0, 500)]),
-    ("Mover", "CIMGeometricEffectMove", [("offsetX", "X (pt)", 1, -500, 500), ("offsetY", "Y (pt)", -1, -500, 500)]),
-    ("Rotar", "CIMGeometricEffectRotate", [("angle", "Ángulo (°)", 15, -360, 360)]),
-    ("Invertir", "CIMGeometricEffectReverse", []),
-    ("Zigzag (aprox.)", "CIMGeometricEffectJog", [("angle", "Ángulo (°)", 225, 0, 360), ("length", "Longitud (pt)", 20, 0, 500), ("position", "Posición (%)", 50, 0, 100)]),
-    ("Escala", "CIMGeometricEffectScale", [("XScaleFactor", "Factor X", 1.15, 0.01, 50), ("YScaleFactor", "Factor Y", 1.15, 0.01, 50)]),
-    ("Buffer", "CIMGeometricEffectBuffer", [("size", "Tamaño (pt)", 1, 0, 500)]),
-    ("Cónico", "CIMGeometricEffectTaperedPolygon", [("fromWidth", "Ancho inicial (pt)", 0, 0, 500), ("toWidth", "Ancho final (pt)", 1, 0, 500)]),
-    ("Donut (polígonos)", "CIMGeometricEffectDonut", [("width", "Ancho (pt)", 2, 0, 500)]),
-    ("Mover tangente (inicio)", "CIMGeometricEffectOffsetTangent", [("offset", "Distancia (pt)", 5, -500, 500)]),
-    ("Flecha (líneas)", "CIMGeometricEffectArrow", [("width", "Ancho (pt)", 5, 0.1, 500)]),
-    ("Envolvente cerrada (líneas)", "CIMGeometricEffectEnclosingPolygon", []),
-    ("Suprimir", "CIMGeometricEffectSuppress", []),
+    (tr("Onda"), "CIMGeometricEffectWave", [("amplitude", tr("Amplitud (pt)"), 2, 0, 100), ("period", tr("Periodo (pt)"), 3, 0.1, 500)]),
+    (tr("Onda aleatoria (trazo a mano)"), "CIMGeometricEffectWave", [("amplitude", tr("Amplitud (pt)"), 1, 0, 100), ("period", tr("Periodo (pt)"), 8, 0.1, 500), ("seed", tr("Semilla"), 1, 0, 100000)]),
+    (tr("Cortar"), "CIMGeometricEffectCut", [("beginCut", tr("Inicio (pt)"), 1, 0, 500), ("endCut", tr("Final (pt)"), 1, 0, 500)]),
+    (tr("Extensión"), "CIMGeometricEffectExtension", [("length", tr("Longitud (pt)"), 5, 0, 500)]),
+    (tr("Mover"), "CIMGeometricEffectMove", [("offsetX", "X (pt)", 1, -500, 500), ("offsetY", tr("Y (pt)"), -1, -500, 500)]),
+    (tr("Rotar"), "CIMGeometricEffectRotate", [("angle", tr("Ángulo (°)"), 15, -360, 360)]),
+    (tr("Invertir"), "CIMGeometricEffectReverse", []),
+    (tr("Zigzag (aprox.)"), "CIMGeometricEffectJog", [("angle", tr("Ángulo (°)"), 225, 0, 360), ("length", tr("Longitud (pt)"), 20, 0, 500), ("position", tr("Posición (%)"), 50, 0, 100)]),
+    (tr("Escala"), "CIMGeometricEffectScale", [("XScaleFactor", tr("Factor X"), 1.15, 0.01, 50), ("YScaleFactor", tr("Factor Y"), 1.15, 0.01, 50)]),
+    (tr("Zona de influencia"), "CIMGeometricEffectBuffer", [("size", tr("Tamaño (pt)"), 1, 0, 500)]),
+    (tr("Polígono estrechado"), "CIMGeometricEffectTaperedPolygon", [("fromWidth", tr("Ancho inicial (pt)"), 0, 0, 500), ("toWidth", tr("Ancho final (pt)"), 1, 0, 500)]),
+    (tr("Donut (polígonos)"), "CIMGeometricEffectDonut", [("width", tr("Ancho (pt)"), 2, 0, 500)]),
+    (tr("Tangente de desplazamiento (inicio)"), "CIMGeometricEffectOffsetTangent", [("offset", tr("Distancia (pt)"), 5, -500, 500)]),
+    (tr("Flecha (líneas)"), "CIMGeometricEffectArrow", [("width", tr("Ancho (pt)"), 5, 0.1, 500)]),
+    (tr("Polígono de encuadre (líneas)"), "CIMGeometricEffectEnclosingPolygon", []),
+    (tr("Suprimir"), "CIMGeometricEffectSuppress", []),
 ]
 
 
 # Valores fijos que no se editan en el panel (el CIM los guarda como texto).
-FIXED = {"Onda aleatoria (trazo a mano)": {"waveform": "Random"}}
+FIXED = {tr("Onda aleatoria (trazo a mano)"): {"waveform": "Random"}}
 LAYER_KEY = "symbolLayer"  # no es del CIM: capa del símbolo que recibe el efecto
 
 
@@ -38,7 +39,7 @@ class EffectsPanel(QWidget):
     applyRequested = pyqtSignal(list)
     clearRequested = pyqtSignal()
 
-    def __init__(self, catalog=None, hint="Para capas de líneas y polígonos.", parent=None):
+    def __init__(self, catalog=None, hint=tr("Para capas de líneas y polígonos."), parent=None):
         super().__init__(parent)
         self.catalog = catalog if catalog is not None else EFFECTS
         layout = QVBoxLayout(self)
@@ -51,20 +52,20 @@ class EffectsPanel(QWidget):
         layout.addWidget(self.combo)
         self.target = QComboBox()
         self.target.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.target.setToolTip("Capa del símbolo que recibe el efecto")
+        self.target.setToolTip(tr("Capa del símbolo que recibe el efecto"))
         self.target.setVisible(False)
         layout.addWidget(self.target)
         self.form = QFormLayout()
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         layout.addLayout(self.form)
         self.spins = {}
-        add = QPushButton("Añadir")
-        add.setToolTip("Añadir el efecto al final de la lista")
+        add = QPushButton(tr("Añadir"))
+        add.setToolTip(tr("Añadir el efecto al final de la lista"))
         add.clicked.connect(self.add_effect)
-        self.change_button = QPushButton("Cambiar")
-        self.change_button.setToolTip("Guardar estos valores en el efecto seleccionado")
+        self.change_button = QPushButton(tr("Cambiar"))
+        self.change_button.setToolTip(tr("Guardar estos valores en el efecto seleccionado"))
         self.change_button.clicked.connect(self.change_selected)
-        remove = QPushButton("Quitar")
+        remove = QPushButton(tr("Quitar"))
         remove.clicked.connect(self.remove_selected)
         edit_row = QHBoxLayout()
         edit_row.addWidget(add)
@@ -75,11 +76,11 @@ class EffectsPanel(QWidget):
         self.list.currentRowChanged.connect(self._show_effect)
         layout.addWidget(self.list)
         row = QHBoxLayout()
-        for text, slot in (("Aplicar", self._apply), ("Quitar todos", self.clearRequested.emit)):
+        for text, slot in ((tr("Aplicar"), self._apply), (tr("Quitar todos"), self.clearRequested.emit)):
             button = QPushButton(text)
             button.clicked.connect(slot)
             row.addWidget(button)
-        for text, tip, step in (("↑", "Subir: se aplica antes", -1), ("↓", "Bajar: se aplica después", 1)):
+        for text, tip, step in (("↑", tr("Subir: se aplica antes"), -1), ("↓", tr("Bajar: se aplica después"), 1)):
             button = QToolButton()
             button.setText(text)
             button.setToolTip(tip)
@@ -108,7 +109,7 @@ class EffectsPanel(QWidget):
         """Capas del símbolo, de abajo hacia arriba. Con una sola no hace falta elegir."""
         current = self.target.currentData()
         self.target.clear()
-        self.target.addItem("Todas las capas del símbolo", None)
+        self.target.addItem(tr("Todas las capas del símbolo"), None)
         for index in reversed(range(len(names))):  # la de arriba primero, como en ArcGIS Pro
             self.target.addItem(names[index], index)
         self.target.setCurrentIndex(max(0, self.target.findData(current)) if current is not None else 0)
@@ -132,7 +133,7 @@ class EffectsPanel(QWidget):
         numbers = ", ".join(f"{k}={v:g}" for k, v in effect.items()
                             if k != LAYER_KEY and isinstance(v, (int, float)) and not isinstance(v, bool))
         layer = effect.get(LAYER_KEY)
-        return ((f"[Capa {layer + 1}] " if layer is not None else "") + name + " " + numbers).strip()
+        return ((tr("[Capa {number}]").format(number=layer + 1) + " " if layer is not None else "") + name + " " + numbers).strip()
 
     def _put(self, row, effect):
         self.list.item(row).setText(self._text(effect))
@@ -145,7 +146,7 @@ class EffectsPanel(QWidget):
     def change_selected(self):
         row = self.list.currentRow()
         if row < 0:
-            self.show_message("Selecciona en la lista el efecto que quieres cambiar.")
+            self.show_message(tr("Selecciona en la lista el efecto que quieres cambiar."))
             return
         old = self.list.item(row).data(Qt.ItemDataRole.UserRole)
         new = self._form_effect()

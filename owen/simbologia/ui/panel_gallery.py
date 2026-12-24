@@ -25,12 +25,13 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qgis.core import QgsApplication, QgsStyle, QgsSymbolLayerUtils
+from qgis.core import QgsApplication, QgsCsException, QgsStyle, QgsSymbolLayerUtils
 
 from .inline import ask
 from .class_view import ACCENT
-from ..core import arcgis_gallery
+from ..core import arcgis_3d, arcgis_gallery, north_arrows
 from .panel_base import RendererPanel
+from ..i18n import tr
 
 ALL = "__all__"
 FAVORITES = "__favorites__"
@@ -96,6 +97,8 @@ class GalleryPanel(QWidget):
         self.library_path = library_path  # None = la del perfil
         self.style = style or QgsStyle.defaultStyle()
         self.target = None  # QgsSymbolButton al que se aplica el símbolo
+        self.apply_3d = None  # función (símbolo, resultado de Library.symbol_3d) que lo pone en la vista 3D de la capa
+        self.map_center = None  # función que da (punto, sistema de coordenadas) del centro del mapa, para las flechas de norte
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.notice = RendererPanel.hint("")
@@ -103,7 +106,7 @@ class GalleryPanel(QWidget):
 
         row = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Buscar símbolos…")
+        self.search.setPlaceholderText(tr("Buscar símbolos…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.refresh)
         self.group = RendererPanel.compact(QComboBox())
@@ -129,29 +132,29 @@ class GalleryPanel(QWidget):
         layout.addWidget(self.list, 1)
 
         buttons = QHBoxLayout()
-        self.apply_button = QPushButton(QgsApplication.getThemeIcon("/symbologyEdit.svg"), "Aplicar")
+        self.apply_button = QPushButton(QgsApplication.getThemeIcon("/symbologyEdit.svg"), tr("Aplicar"))
         self.apply_button.clicked.connect(self.apply_selected)
         self.favorite_button = QToolButton()
         self.favorite_button.setIcon(QgsApplication.getThemeIcon("/mIconFavorites.svg"))
-        self.favorite_button.setToolTip("Marcar o quitar de favoritos")
+        self.favorite_button.setToolTip(tr("Marcar o quitar de favoritos"))
         self.favorite_button.clicked.connect(self.toggle_favorite)
-        self.save_button = QPushButton(QgsApplication.getThemeIcon("/mActionFileSave.svg"), "Guardar el actual…")
-        self.save_button.setToolTip("Guardar el símbolo actual en tu galería de QGIS")
+        self.save_button = QPushButton(QgsApplication.getThemeIcon("/mActionFileSave.svg"), tr("Guardar el actual…"))
+        self.save_button.setToolTip(tr("Guardar el símbolo actual en tu galería de QGIS"))
         self.save_button.clicked.connect(self._ask_save)
         buttons.addWidget(self.apply_button)
         buttons.addWidget(self.favorite_button)
         buttons.addStretch(1)
         buttons.addWidget(self.save_button)
         layout.addLayout(buttons)
-        self.hint = RendererPanel.hint("Doble clic en un símbolo para aplicarlo. La galería usa los estilos de QGIS (Configuración → Gestor de estilos).")
+        self.hint = RendererPanel.hint(tr("Doble clic en un símbolo para aplicarlo. La galería usa los estilos de QGIS (Configuración → Gestor de estilos)."))
         layout.addWidget(self.hint)
 
         arcgis = QHBoxLayout()
-        self.import_stylx_button = QPushButton(QgsApplication.getThemeIcon("/mActionFileOpen.svg"), "Importar .stylx…")
-        self.import_stylx_button.setToolTip("Agregar los símbolos, esquemas de color y colores de un estilo de ArcGIS Pro")
+        self.import_stylx_button = QPushButton(QgsApplication.getThemeIcon("/mActionFileOpen.svg"), tr("Importar .stylx…"))
+        self.import_stylx_button.setToolTip(tr("Agregar los símbolos, esquemas de color y colores de un estilo de ArcGIS Pro"))
         self.import_stylx_button.clicked.connect(self._ask_import_stylx)
-        self.lyrx_button = QPushButton(QgsApplication.getThemeIcon("/mActionAddLayer.svg"), "Aplicar .lyrx…")
-        self.lyrx_button.setToolTip("Aplicar a la capa activa la simbología de una capa de ArcGIS Pro")
+        self.lyrx_button = QPushButton(QgsApplication.getThemeIcon("/mActionAddLayer.svg"), tr("Aplicar .lyrx…"))
+        self.lyrx_button.setToolTip(tr("Aplicar a la capa activa la simbología de una capa de ArcGIS Pro"))
         self.lyrx_button.clicked.connect(self._ask_lyrx)
         arcgis.addWidget(self.import_stylx_button)
         arcgis.addWidget(self.lyrx_button)
@@ -169,14 +172,14 @@ class GalleryPanel(QWidget):
             first_time = self.shown_kind is None
             self._populate_groups()
             self.group.blockSignals(True)
-            if not (first_time and chosen == "Todos los estilos") and self.group.findText(chosen) >= 0:
+            if not (first_time and chosen == tr("Todos los estilos")) and self.group.findText(chosen) >= 0:
                 self.group.setCurrentIndex(self.group.findText(chosen))
             self.group.blockSignals(False)
         enabled = button is not None
         for widget in (self.list, self.search, self.group, self.apply_button, self.save_button, self.favorite_button):
             widget.setEnabled(enabled)
         self.notice.setText(
-            f"Se aplica a: {description}." if enabled else "Esta simbología no usa un símbolo editable desde la galería."
+            tr("Se aplica a: {description}.").format(description=description) if enabled else tr("Esta simbología no usa un símbolo editable desde la galería.")
         )
         self.refresh()
 
@@ -188,17 +191,17 @@ class GalleryPanel(QWidget):
         self.shown_kind = self._kind()
         self.group.blockSignals(True)
         self.group.clear()
-        self.group.addItem("Todos los estilos", ALL)
-        self.group.addItem("Favoritos", FAVORITES)
+        self.group.addItem(tr("Todos los estilos"), ALL)
+        self.group.addItem(tr("Favoritos"), FAVORITES)
         for tag in sorted(self.style.tags(), key=str.lower):
             self.group.addItem(tag, tag)
         library, start = self.library(), 0
         if library is not None and self._kind() is not None:
             self.group.insertSeparator(self.group.count())
-            self.group.addItem("ArcGIS Pro: todos", ARCGIS_ALL)
+            self.group.addItem(tr("ArcGIS Pro: todos"), ARCGIS_ALL)
             start = self.group.count() - 1  # con la galería traída, es lo primero que se ve
             for category in library.categories(self._kind()):
-                self.group.addItem(f"ArcGIS Pro: {category or 'Otros'}", f"{ARCGIS_ALL}/{category}")
+                self.group.addItem(f"ArcGIS Pro: {category or tr('Otros')}", f"{ARCGIS_ALL}/{category}")
         self.group.setCurrentIndex(start)
         self.group.blockSignals(False)
 
@@ -278,9 +281,9 @@ class GalleryPanel(QWidget):
             item = QListWidgetItem(label)
             item.setData(NAME, name)
             item.setData(SOURCE, "arcgis")
-            item.setToolTip(f"{label}\nArcGIS Pro: {category or 'Otros'}")
+            item.setToolTip(f"{label}\nArcGIS Pro: {category or tr('Otros')}")
             self.list.addItem(item)
-        self.found.setText(f"Símbolos encontrados: {self.list.count()}")
+        self.found.setText(tr("Símbolos encontrados: {count}").format(count=self.list.count()))
         self._update_buttons()
 
     def _update_buttons(self, *_):
@@ -300,11 +303,48 @@ class GalleryPanel(QWidget):
     def apply_selected(self):
         if self.selected_name() is None or self.target is None:
             return
-        symbol = self.selected_symbol()
+        symbol, text = self._located_arrow()
+        symbol = symbol or self.selected_symbol()
         if symbol is None:
             return
         self.target.setSymbol(symbol.clone())  # el botón emite "changed": el panel se actualiza
         self.symbolChosen.emit(symbol.clone())
+        text = text or self._apply_3d(symbol)
+        if text:
+            self.notice.setText(text)
+
+    def _apply_3d(self, symbol):
+        """Si lo elegido es un modelo o un edificio, lo pone también en 3D. Devuelve el aviso."""
+        item = self.list.currentItem()
+        library = self.library() if item is not None and item.data(SOURCE) == "arcgis" else None
+        if library is None:
+            return ""
+        try:
+            found = library.symbol_3d(item.data(NAME))
+        except arcgis_3d.Gallery3DError as error:
+            return f"⚠ {item.text()}: {error}."
+        if found is None:
+            return ""
+        if self.apply_3d is None or not self.apply_3d(symbol, found):
+            return tr("⚠ Este QGIS no tiene vista 3D: queda solo el símbolo del mapa.")
+        return tr("{text} quedó también en 3D: se ve en Simbología 3D → Abrir vista 3D. ").format(text=item.text()) + " ".join(f"⚠ {note[:1].upper()}{note[1:]}." for note in found["notes"])
+
+    def _located_arrow(self):
+        """``(símbolo, aviso)`` si lo elegido es una flecha con declinación: se arma para el centro del mapa y la fecha de hoy."""
+        item = self.list.currentItem()
+        library = self.library() if item is not None and item.data(SOURCE) == "arcgis" else None
+        if library is None or not library.is_north_arrow(item.data(NAME)):
+            return None, ""
+        frozen = tr("⚠ La flecha tiene la declinación de ejemplo de ArcGIS Pro, no la de tu mapa")
+        if self.map_center is None:
+            return None, frozen + "."
+        try:
+            place = north_arrows.Place.at(*self.map_center())
+            symbol = library.north_arrow(item.data(NAME), place)
+        except (ValueError, QgsCsException) as error:
+            return None, f"{frozen}: {error}."
+        text = tr("Flecha para el centro del mapa: {text}. Si cambias de zona, vuelve a aplicarla.").format(text=place.text())
+        return symbol, text if place.in_range() else text + tr(" ⚠ La fecha está fuera de los años del modelo magnético (2025 a 2030).")
 
     def toggle_favorite(self):
         name = self.selected_name()
@@ -315,7 +355,7 @@ class GalleryPanel(QWidget):
             if name not in self.style.symbolNames():
                 self.style.addSymbol(name, self.selected_symbol(), True)
             self.style.addFavorite(entity, name)
-            self.notice.setText(f"«{name}» quedó en tus favoritos y en tus estilos de QGIS.")
+            self.notice.setText(tr("«{name}» quedó en tus favoritos y en tus estilos de QGIS.").format(name=name))
             self.refresh()
             self._select(name)
             return
@@ -329,14 +369,14 @@ class GalleryPanel(QWidget):
     def save_current(self, name, favorite=False):
         """Guarda el símbolo del destino en el estilo. Devuelve el nombre usado."""
         if self.target is None or self.target.symbol() is None:
-            raise ValueError("No hay símbolo que guardar.")
+            raise ValueError(tr("No hay símbolo que guardar."))
         name = (name or "").strip()
         if not name:
-            raise ValueError("Escribe un nombre para el símbolo.")
+            raise ValueError(tr("Escribe un nombre para el símbolo."))
         if name in self.style.symbolNames():
-            raise ValueError(f"Ya existe un símbolo llamado «{name}».")
+            raise ValueError(tr("Ya existe un símbolo llamado «{name}».").format(name=name))
         if not self.style.addSymbol(name, self.target.symbol().clone(), True):
-            raise ValueError("QGIS no pudo guardar el símbolo.")
+            raise ValueError(tr("QGIS no pudo guardar el símbolo."))
         if favorite:
             self.style.addFavorite(symbol_entity(), name)
         self.refresh()
@@ -350,7 +390,7 @@ class GalleryPanel(QWidget):
             except ValueError as error:
                 self.notice.setText(f"⚠ {error}")
 
-        ask(self, "Guardar símbolo", "Nombre del símbolo:", save)
+        ask(self, tr("Guardar símbolo"), tr("Nombre del símbolo:"), save)
 
     # -- Galería de ArcGIS Pro ----------------------------------------------------------
     def library(self):
@@ -358,14 +398,14 @@ class GalleryPanel(QWidget):
         try:
             return arcgis_gallery.library(self.library_path)
         except (OSError, sqlite3.Error) as error:
-            self.notice.setText(f"⚠ No se pudo abrir la galería de ArcGIS Pro: {error}")
+            self.notice.setText(tr("⚠ No se pudo abrir la galería de ArcGIS Pro: {error}").format(error=error))
             return None
 
     def _add_arcgis_gallery(self, layout):
         """Botón para traer la galería del ArcGIS Pro instalado aquí; sin ArcGIS Pro no aparece."""
         self.builder, self.failures = None, []
         self.gallery_button = QPushButton()
-        self.gallery_button.setToolTip("Lee los estilos del ArcGIS Pro instalado en esta computadora y los convierte para tu QGIS")
+        self.gallery_button.setToolTip(tr("Lee los estilos del ArcGIS Pro instalado en esta computadora y los convierte para tu QGIS"))
         self.gallery_button.clicked.connect(self._toggle_build)
         self.progress = QProgressBar()
         self.progress.hide()
@@ -378,18 +418,18 @@ class GalleryPanel(QWidget):
     def _update_gallery_button(self):
         source, library = arcgis_gallery.installed_style(), self.library()
         self.gallery_button.setVisible(bool(source) and (library is None or library.outdated(source)))
-        self.gallery_button.setText("Traer la galería de ArcGIS Pro" if library is None else "Actualizar la galería de ArcGIS Pro")
+        self.gallery_button.setText(tr("Traer la galería de ArcGIS Pro") if library is None else tr("Actualizar la galería de ArcGIS Pro"))
 
     def _toggle_build(self):
         if self.builder is not None:
-            self._stop_build("Se canceló: no se cambió nada.")
+            self._stop_build(tr("Se canceló: no se cambió nada."))
             return
         self.start_build(arcgis_gallery.installed_style())
 
     def start_build(self, source):
         """Empieza a traer la galería, por partes para no congelar QGIS."""
         self.builder = arcgis_gallery.build(source, self.library_path)
-        self.gallery_button.setText("Cancelar")
+        self.gallery_button.setText(tr("Cancelar"))
         self.progress.setValue(0)
         self.progress.show()
         self.timer.start(0)
@@ -416,7 +456,7 @@ class GalleryPanel(QWidget):
                 self.progress.setMaximum(step[1])
                 self.progress.setValue(step[0])
         except Exception as error:  # se detiene y se dice; queda la galería anterior
-            self._stop_build(f"⚠ No se pudo traer la galería: {error}")
+            self._stop_build(tr("⚠ No se pudo traer la galería: {error}").format(error=error))
 
     def _finish_build(self, report):
         report["failed"] += arcgis_gallery.install_extras(report)
@@ -437,7 +477,7 @@ class GalleryPanel(QWidget):
             try:
                 arcgis_import.save_palette(report["tag"], report["colors"])
             except (OSError, ValueError) as error:
-                report["failed"].append(("Colores", str(error)))
+                report["failed"].append((tr("Colores"), str(error)))
                 report["colors"] = []
         self._populate_groups()
         index = self.group.findData(report["tag"])
@@ -450,16 +490,16 @@ class GalleryPanel(QWidget):
     def _ask_import_stylx(self):
         from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
 
-        path, _ = QFileDialog.getOpenFileName(self, "Importar estilo de ArcGIS Pro", "", "Estilos de ArcGIS Pro (*.stylx)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Importar estilo de ArcGIS Pro"), "", tr("Estilos de ArcGIS Pro (*.stylx)"))
         if not path:
             return
         try:
             report = self.import_stylx(path)
         except ValueError as error:
-            QMessageBox.warning(self, "No se pudo importar", str(error))
+            QMessageBox.warning(self, tr("No se pudo importar"), str(error))
             return
         box = QMessageBox(self)
-        box.setWindowTitle("Estilo importado")
+        box.setWindowTitle(tr("Estilo importado"))
         box.setText(stylx_summary(report))
         details = stylx_details(report)
         if details:
@@ -469,7 +509,7 @@ class GalleryPanel(QWidget):
     def _ask_lyrx(self):
         from qgis.PyQt.QtWidgets import QFileDialog
 
-        path, _ = QFileDialog.getOpenFileName(self, "Aplicar capa de ArcGIS Pro", "", "Capas de ArcGIS Pro (*.lyrx)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Aplicar capa de ArcGIS Pro"), "", tr("Capas de ArcGIS Pro (*.lyrx)"))
         if path:
             self.lyrxRequested.emit(path)
 
@@ -491,36 +531,36 @@ def gallery_summary(report):
     counts = report["counts"]
     symbols = sum(counts.get(kind, 0) for kind in ("point", "line", "polygon"))
     colors = sum(len(group) for group in report["colors"].values())
-    text = (f"Galería de ArcGIS Pro: {symbols} símbolos, {counts.get('ramp', 0)} esquemas de color (en el menú de cada rampa), "
-            f"{colors} colores (paletas del selector de color), {len(report['texts'])} estilos de texto y {len(report['labels'])} de colocación.")
+    text = (tr("Galería de ArcGIS Pro: {symbols} símbolos, {get} esquemas de color (en el menú de cada rampa), "
+               "{colors} colores (paletas del selector de color), {v} estilos de texto y {v2} de colocación.").format(symbols=symbols, get=counts.get('ramp', 0), colors=colors, v=len(report['texts']), v2=len(report['labels'])))
     if report["failed"]:
-        text += f" {len(report['failed'])} no se pudieron convertir."
+        text += tr(" {v} no se pudieron convertir.").format(v=len(report['failed']))
     if report["skipped"]:
-        text += f" {sum(report['skipped'].values())} son elementos de composición o de otro tipo sin equivalente."
+        text += tr(" {values} son elementos de composición o de otro tipo sin equivalente.").format(values=sum(report['skipped'].values()))
     return text
 
 
 def stylx_summary(report):
-    parts = [f"{len(report['imported'])} símbolos importados en la etiqueta «{report['tag']}»"]
+    parts = [tr("{v} símbolos importados en la etiqueta «{v2}»").format(v=len(report['imported']), v2=report['tag'])]
     if report["ramps"]:
-        parts.append(f"{len(report['ramps'])} esquemas de color, en las rampas con esa etiqueta")
+        parts.append(tr("{v} esquemas de color, en las rampas con esa etiqueta").format(v=len(report['ramps'])))
     if report["colors"]:
-        parts.append(f"{len(report['colors'])} colores, en la paleta «{report['tag']}» del selector de color")
+        parts.append(tr("{v} colores, en la paleta «{v2}» del selector de color").format(v=len(report['colors']), v2=report['tag']))
     if report["approximated"]:
-        parts.append(f"{len(report['approximated'])} con aproximaciones")
+        parts.append(tr("{v} con aproximaciones").format(v=len(report['approximated'])))
     if report["failed"]:
-        parts.append(f"{len(report['failed'])} no se pudieron convertir")
+        parts.append(tr("{v} no se pudieron convertir").format(v=len(report['failed'])))
     if report["skipped"]:
-        parts.append(f"{report['skipped']} elementos de otro tipo (etiquetas, leyendas…) se omitieron")
+        parts.append(tr("{v} elementos de otro tipo (etiquetas, leyendas…) se omitieron").format(v=report['skipped']))
     return ". ".join(parts) + "."
 
 
 def stylx_details(report):
     lines = []
     if report["approximated"]:
-        lines.append("Aproximaciones:")
+        lines.append(tr("Aproximaciones:"))
         lines += [f"  • {name}: {', '.join(notes)}" for name, notes in report["approximated"]]
     if report["failed"]:
-        lines.append("No convertidos:")
+        lines.append(tr("No convertidos:"))
         lines += [f"  • {name}: {reason}" for name, reason in report["failed"]]
     return "\n".join(lines)

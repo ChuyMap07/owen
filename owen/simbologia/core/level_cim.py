@@ -7,6 +7,7 @@ capas con el mismo nombre se dibujan juntas.
 from ..compat import is_null
 from . import drawing
 from .class_table import is_heading
+from ..i18n import tr
 
 
 def _class_references(data, renderer):
@@ -49,7 +50,7 @@ def to_cim(data, renderer, config, notes):
     classes = drawing.level_classes(renderer)
     references = _class_references(data, renderer)
     if len(references) != len(classes) or not classes:
-        notes.append("dibujo de capa de símbolos omitido: esta simbología no lo admite")
+        notes.append(tr("dibujo de capa de símbolos omitido: esta simbología no lo admite"))
         return {}
     levels = config.get("levels")
     if levels is None:  # todas fusionadas
@@ -80,7 +81,7 @@ def from_cim(definition, renderer, notes):
     classes = drawing.level_classes(renderer)
     references = _class_references(definition.get("renderer") or {}, renderer)
     if len(references) != len(classes) or not classes:
-        notes.append("dibujo de capa de símbolos omitido: esta simbología no lo admite")
+        notes.append(tr("dibujo de capa de símbolos omitido: esta simbología no lo admite"))
         return None
     placed = []
     for item, refs in zip(classes, references):
@@ -88,7 +89,7 @@ def from_cim(definition, renderer, notes):
             continue
         ranks = [rank.get(layer.get("name"), len(rank)) for layer in _layers(refs[0])] or [len(rank)]
         if len(ranks) > 1 and len(set(ranks)) == 1 and ranks[0] < len(rank):
-            notes.append(f"{item['label']}: «No unir» quedó como «Unir» (QGIS dibuja por capas y no puede dejarla suelta)")
+            notes.append(tr("{v}: «No unir» quedó como «Unir» (QGIS dibuja por capas y no puede dejarla suelta)").format(v=item['label']))
         placed.append((min(ranks), max(ranks), item["key"]))
     placed.sort(key=lambda entry: entry[0])
     levels, lowest = [], None

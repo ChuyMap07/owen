@@ -7,6 +7,7 @@ error claro** si no encuentran ninguno, en vez de ignorar el problema en silenci
 """
 
 from qgis.core import Qgis, QgsSymbol, QgsSymbolLayer, QgsWkbTypes
+from .i18n import tr
 
 try:  # Qt6 movió QAction a QtGui
     from qgis.PyQt.QtGui import QAction  # noqa: F401
@@ -21,7 +22,7 @@ def _resolve(owner, scoped_enum, name, legacy_prefix=""):
     legacy = getattr(owner, legacy_prefix + name, None)
     if legacy is not None:
         return legacy
-    raise AttributeError(f"{owner.__name__}: no existe la propiedad '{name}' en esta versión de QGIS")
+    raise AttributeError(tr("{name}: no existe la propiedad '{name2}' en esta versión de QGIS").format(name=owner.__name__, name2=name))
 
 
 def symbol_layer_property(name):

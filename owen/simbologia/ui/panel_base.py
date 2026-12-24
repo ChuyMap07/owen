@@ -5,6 +5,7 @@ from qgis.PyQt.QtWidgets import QFormLayout, QLabel, QMenu, QToolButton, QVBoxLa
 
 from ..compat import geometry_kind
 from .class_view import DotSplitter, FitHeight, Section, flat_more_button
+from ..i18n import tr
 
 
 class RendererPanel(QWidget):
@@ -31,6 +32,7 @@ class RendererPanel(QWidget):
     applies_to_layer = True
     supports_variations = True
     supports_drawing = True
+    has_layer_drawing = True  # ArcGIS Pro no muestra «Dibujo de capa de símbolos» en algunos tipos
     supports_cluster = True
     #: Controles que van en la pestaña «Opciones avanzadas de simbología».
     advanced_page = None
@@ -61,9 +63,9 @@ class RendererPanel(QWidget):
     def gallery_target(self):
         """``(botón de símbolo, descripción)`` que recibe los símbolos de la galería, o ``(None, "")``."""
         for attribute, description in (
-            ("symbol_button", "el símbolo"),
-            ("template_button", "la plantilla de símbolo"),
-            ("background_button", "el símbolo de fondo"),
+            ("symbol_button", tr("el símbolo")),
+            ("template_button", tr("la plantilla de símbolo")),
+            ("background_button", tr("el símbolo de fondo")),
         ):
             button = getattr(self, attribute, None)
             if button is not None:

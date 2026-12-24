@@ -68,7 +68,7 @@ También puedes pedirlo en el chat. Con la escena abierta, di sólo el cambio: *
 
 - `Levanta municipios con el campo POBTOT en 3D`
 
-Elige la capa en el Contenido y usa la pestaña **Capa 3D**, o pulsa **Simbología** para ver todas las opciones:
+Elige la capa en el Contenido y usa la pestaña **Capa 3D**, o pulsa **Simbología** para ver las más usadas. El botón **Todas las opciones** de ese panel abre el completo de Simbología avanzada:
 
 1. **Elevación:** pegada al suelo, a cierta altura sobre el suelo o a una altitud fija.
 2. **Extrusión:** un campo, una expresión o una altura fija, en metros, pisos, kilómetros o pies.

@@ -23,6 +23,7 @@ from qgis.core import (
 
 from . import blend, line_effects
 from ..compat import symbol_layer_property
+from ..i18n import tr
 
 _POINTS = getattr(QgsUnitTypes, "RenderPoints", None) or QgsUnitTypes.RenderUnit.Points
 CLOAK_GRAY = "#808080"  # gris 50 %: neutro para Luz fuerte ("capa de invisibilidad")
@@ -39,7 +40,7 @@ class CompositeError(Exception):
 def group_layer(project, name, layers, mode="Normal", opacity=1.0):
     """Agrupa ``layers`` (de arriba hacia abajo) en una capa de grupo con modo de mezcla propio."""
     if not layers:
-        raise CompositeError("No hay capas que agrupar.")
+        raise CompositeError(tr("No hay capas que agrupar."))
     group = QgsGroupLayer(name, QgsGroupLayer.LayerOptions(project.transformContext()))
     for layer in layers:
         project.addMapLayer(layer, False)  # solo dentro del grupo, no dibujadas aparte
@@ -112,18 +113,18 @@ def cloak_symbol():
 def sunken_area(project, aoi_layer, elevated=False):
     """Crea la capa de grupo con Luz fuerte. Devuelve la capa de grupo."""
     if aoi_layer is None or not hasattr(aoi_layer, "geometryType") or aoi_layer.geometryType() != 2:
-        raise CompositeError("Elige una capa de polígonos como área de interés.")
+        raise CompositeError(tr("Elige una capa de polígonos como área de interés."))
     area = aoi_layer.clone()
-    area.setName("Área de interés (%s)" % aoi_layer.name())
+    area.setName(tr("Área de interés (%s)") % aoi_layer.name())
     area.setRenderer(QgsSingleSymbolRenderer(sunken_symbol(elevated)))
     layers = [area]
     if not elevated:
         cloak = aoi_layer.clone()
-        cloak.setName("Máscara gris (%s)" % aoi_layer.name())
+        cloak.setName(tr("Máscara gris (%s)") % aoi_layer.name())
         cloak.setRenderer(QgsSingleSymbolRenderer(cloak_symbol()))
         layers = [cloak, area]  # el gris queda arriba y tapa lo que se sale del perímetro
-    return group_layer(project, "%s (%s)" % ("Elevada" if elevated else "Hundida", aoi_layer.name()),
-                       layers, mode="Luz fuerte")
+    return group_layer(project, "%s (%s)" % (tr("Elevada") if elevated else tr("Hundida"), aoi_layer.name()),
+                       layers, mode=tr("Luz fuerte"))
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +181,7 @@ def apply_color_transform(layer, invert=False, hue=0.0, renderer=None):
                 layer.setRenderer(rr.rotate_hue(current, delta))
                 layer.setCustomProperty(RASTER_HUE_PROPERTY, float(hue or 0.0))
             except ValueError as error:
-                notes.append(f"rotar tono no aplicado: {error}")
+                notes.append(tr("rotar tono no aplicado: {error}").format(error=error))
         layer.triggerRepaint()
         return notes
     renderer = renderer if renderer is not None else layer.renderer()

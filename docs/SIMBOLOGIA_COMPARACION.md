@@ -708,7 +708,7 @@ Rehechos contra capturas del panel de ArcGIS Pro 3.4 con una capa de prueba por 
   solo se activan si QGIS lo muestra en la leyenda.
 - **.lyrx de gráficos**: ArcGIS Pro lo dibujaba, pero su panel decía "Requested operation could not be completed" y no mostraba los campos. Se
   agregaron `fieldTotals`, `drawChartSymbolsAboveAllLayers`, colores de la leyenda de tamaños, `display3D` y `value` de cada parte (claves de
-  cim-spec). **POR VERIFICAR** que el panel ya lo abra. Sin comparar por lo mismo: el panel *Gráficos*. Tampoco se capturaron
+  cim-spec). Verificado en la 0.51.0: el panel ya lo abre. Sin comparar por lo mismo: el panel *Gráficos*. Tampoco se capturaron
   Mapa de color, RGB, Campo vectorial ni Diccionario.
 - **Pruebas en GitHub**: desde la 0.43.0 a veces se quedaban sin memoria, porque los paneles cerrados no se borraban entre pruebas. Ahora se borran
   y el estilo de las pestañas ya no se recalcula en todos los controles.
@@ -726,8 +726,7 @@ su perfil de QGIS (`simbologia_avanzada/galeria_arcgis_pro.db`). Nada de Esri va
 | Colores | 156, y 12,267 tintas Pantone por su equivalente Lab | Paletas del selector de color |
 | Estilos de texto / colocación de etiquetas | 85 / 27 | Gestor de estilos de QGIS |
 
-**No se convierte:** 5 polígonos de edificios por reglas (`CIMProceduralSymbolLayer`), 17 materiales de malla 3D, 12 flechas de norte
-topográficas y de aviación, barras de escala, cuadrículas, leyendas, marcos de tabla, cotas y parches de leyenda: QGIS no tiene un estilo
+**No se convierte** (los edificios, los modelos y las flechas de norte, desde la 0.50.0 sí): 17 materiales de malla 3D, barras de escala, cuadrículas, leyendas, marcos de tabla, cotas y parches de leyenda: QGIS no tiene un estilo
 equivalente. **Aproximado:** 593 modelos 3D se ven con su miniatura (igual que ArcGIS en un mapa 2D); 15 imágenes animadas quedan en un
 cuadro fijo; 54 esquemas bivariados quedan como rampa con sus colores en fila; los globos de texto, como recuadro. Los estilos de
 diccionario (militares, náuticos) no son de la galería: van con *Importar .stylx…*.
@@ -785,3 +784,75 @@ Chuy: "Todavía siento que los paneles no se parecen de todo". Se midieron color
 - Discreto y Relieve con sombra no muestran la banda si solo hay una. *Transparencia y tono* del ráster va plegado: ArcGIS Pro lo tiene en la cinta.
 - **Siguen distintas**: *Propiedades > Capas* y *Estructura* usan los editores de QGIS; las tablas de campos no llevan el combo dentro de la fila;
   los textos son en español y su ArcGIS Pro está en inglés; los tamaños van en mm.
+
+## 0.50.0 — flechas de norte, modelos y edificios 3D de la galería
+
+**Flechas de norte (12):** topográficas (TLM, ICM, US Topo), rosa de los vientos y de aviación. ArcGIS las calcula para el centro del marco; aquí se
+arman al aplicarlas para el centro del mapa y la fecha de hoy, y la Galería dice qué declinación usó. Declinación: WMM2025 (dominio público, vale
+de fines de 2024 a 2030), igual a otra implementación en 5 lugares y 2 fechas. Convergencia: la de la proyección del mapa, o la de su zona UTM.
+Comparado con 45 flechas exportadas a SVG por ArcGIS Pro en 4 lugares: 436 textos, diferencia mediana de 0.30 pt y máxima de 2.1 pt. ArcGIS separa
+un poco las líneas casi encimadas; aquí no. Los meses van en español y lo demás en inglés, como en el estilo. No cambian solas al mover el mapa.
+
+**Modelos 3D (593):** 469 pasan a la vista 3D; 124 llevan `isRestricted` en el CIM y no se copian: queda su imagen y se avisa. El modelo se saca del
+`Styles.stylx` instalado al aplicarlo y se guarda en el perfil (`simbologia_avanzada/modelos`). Medido en QGIS 4.0.2:
+
+- QGIS carga los `.glb` de ArcGIS pero no se ven: se convierten a `.obj` con sus imágenes.
+- QGIS no recorta lo transparente de una imagen: las hojas se recortan en la geometría (borde algo dentado de cerca).
+- Los colores del modelo ya están en sRGB (10 modelos lisos contra su miniatura); `tintColor` multiplica o reemplaza según `ESRI_externalColorMixMode`.
+- Tamaño, ancho, fondo y ancla salen del CIM. No se aplica el giro propio de 2 modelos ni se animan los animados.
+
+**Edificios (5):** sus reglas (`.rpk`) solo las ejecuta ArcGIS, así que se repiten las medidas de un polígono exportado con cada símbolo, con la nueva
+extrusión *Edificio de la galería* (pisos con su propio aspecto): Stacked Blocks 20 + 20 m; Extruded Building Shape 20 m con ladrillo y teja;
+International Building 5 + 10 m; Parcel Cage 5 × 10 m; Region Cage 5 × 500 m. **Diferencias**: International Building sortea en ArcGIS fachada y
+techo por edificio y remata con un piso retranqueado, aquí todos llevan la misma fachada y techo liso; las jaulas son líneas de 3 píxeles; las
+imágenes se alinean con el mapa y la altitud 0, no con cada esquina. El campo *Altura* es opcional y estira el edificio. En el mapa 2D va su huella.
+
+**De QGIS 4.0.2:** una textura de exactamente 256 × 256 píxeles sale gris (el panel avisa), y las de los muros salen de cabeza (aquí se corrige en las de la galería).
+
+## 0.51.0 — Gráficos y Propiedades del símbolo, con capturas del panel real
+
+Capturado en ArcGIS Pro 3.4 el 24-dic-2026 con capas de prueba exportadas por el complemento. El `.lyrx` de *Gráficos*
+**ya abre en el panel de ArcGIS Pro** (barras, circular y apilado); deja de estar por verificar.
+
+| ArcGIS Pro | Aquí |
+|---|---|
+| Gráficos: pestañas Simbología principal, Filtros y Opciones avanzadas | Igual; también Densidad de puntos, Proporcionales (esta con *Variar*) y Mapa de calor |
+| Tabla Campos, Símbolo, Etiqueta con el campo en la fila y una última fila vacía | Igual; quitar, subir, bajar y expresión en *Más* |
+| Fondo; Apariencia; Líneas directrices; Opciones de visualización, según el tipo de gráfico | Igual; el umbral de división y los valores no válidos pasan a *Opciones avanzadas* |
+| Marcador de forma en polígono: Apariencia, Posición, Rotación, Distancia de desplazamiento, Ubicación de marcador | Igual, en un solo panel (antes el marcador se abría aparte) |
+| Relleno tramado: símbolo, color, ancho de línea; Patrón: ángulo, separación, desplazamiento | Igual |
+| Relleno en gradiente: colores; Patrón: dirección, ángulo, tipo, intervalo, extensión, tamaño | Colores, dirección y ángulo. *Zona de influencia* es el tipo «Gradiente desde el borde». El gradiente en franjas no existe en QGIS |
+| Símbolo de punto: color, contorno, ancho, tamaño, ángulo | Igual |
+
+**Sin equivalente en QGIS, no se muestran:** Salida → Sobreimpreso (es para imprenta), líneas directrices de los gráficos, gráficos
+en 3D, *Respetar marco*, *Escalar proporcionalmente*, símbolo de relleno de la forma, símbolo de los ejes.
+**Falta:** *Dibujar símbolos de gráfico sobre todas las capas* (lo demás de esta lista, en la 0.52.0). El tamaño por escala sigue en el menú ≡, no dentro del símbolo. Sin capturar: las opciones de visualización de las barras.
+Los nombres en español salen de los textos de ArcGIS Pro 3.4, salvo los topes («Botón» es una mala traducción de *Butt*; aquí «Recto») y dos
+nombres de barras acortados para que quepan.
+En QGIS 4 cambiar la ubicación de un marcador en línea cerraba el programa (API retirada); se usa `Qgis.MarkerLinePlacement`.
+- 0.51.1: la forma del marcador elíptico sale de su propia lista (`QgsEllipseSymbolLayer`); antes ponía otra y en QGIS 4 daba error.
+
+## 0.52.0 — halo, normalización y leyenda de tamaño de los gráficos
+
+| ArcGIS Pro | Aquí |
+|---|---|
+| Símbolo de punto → Halo: símbolo, color, color y ancho del contorno, tamaño (1 pt); apagado sin símbolo | Igual, con el halo propio de QGIS (3.40 o posterior; antes, la sección dice qué falta y el `.lyrx` avisa) |
+| Gráficos de barras y apilados → Normalización, sobre Fondo; el circular no la tiene | Igual: divide cada campo por el elegido; donde el divisor es 0 no hay barra |
+| Mostrar leyenda, color de contorno y de línea directriz; marcada en barras, sin marcar en el circular; no sale con tamaño fijo | Igual |
+
+Claves: `haloSize`, `haloSymbol`; `showSizeLegend`, `sizeLegendHeading`, `sizeLegendOutlineColor`, `sizeLegendLeaderlineColor`.
+`CIMChartRenderer` **no tiene** claves de normalización en la especificación: se exporta como expresión
+`IIf($feature.n == 0, null, $feature.x / $feature.n)`, y al importar, si todos los campos se dividen por el mismo, vuelve a *Normalización*.
+**POR VERIFICAR** en ArcGIS Pro: cómo guarda su panel la normalización, qué valores pone en la leyenda de tamaño (aquí, hasta tres
+redondos: el mayor, su mitad y su quinta parte) y si el dibujo del halo coincide.
+Probado en QGIS 3.34, 3.40 y 4.4. En Qt 6.11 los marcadores poligonales se exportaban como imagen; corregido.
+
+## 0.53.0 — cuatro idiomas
+
+El panel, las herramientas de cartografía, el 3D, la animación y los mensajes salen en español, inglés, portugués (de Brasil) o francés,
+según el idioma de QGIS; con cualquier otro, en inglés. El español sigue siendo el de ArcGIS Pro 3.4. Los otros tres **no** se han comparado
+con los textos de ArcGIS Pro en esos idiomas ni los ha revisado un hablante nativo.
+
+- Con la interfaz en otro idioma, lo que se guarda en el proyecto no cambia, salvo los nombres y etiquetas que se crean (leyendas, capas nuevas).
+- El valor de los nulos sigue siendo `<Nulo>` en los cuatro idiomas: va dentro de las expresiones guardadas.
+- Probado en QGIS 3.34 y 4.4: todas las pruebas en español; en los otros idiomas, todos los tipos y herramientas abren y caben en 360 px.

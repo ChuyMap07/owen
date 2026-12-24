@@ -19,12 +19,13 @@ from .alg_base import Algorithm, features_with_geometry, make_fields, write
 from .generalize import bends, bezier, douglas_peucker, paek, visvalingam, weighted_area
 from .geometry import Groups, Index, line_parts, polygon_parts
 from .topology import FLAG, NO_CHECK, RESOLVE, generalize
+from ..i18n import tr
 
-ERRORS = [(NO_CHECK, "No revisar"), (FLAG, "Marcar"), (RESOLVE, "Corregir")]
+ERRORS = [(NO_CHECK, tr("No revisar")), (FLAG, tr("Marcar")), (RESOLVE, tr("Corregir"))]
 
 
 class _Generalization(Algorithm):
-    GROUP, GROUP_ID = "Generalización", "generalizacion"
+    GROUP, GROUP_ID = tr("Generalización"), "generalizacion"
 
     def add_input(self, label, kinds):
         self.add(QgsProcessingParameterFeatureSource("INPUT", label, kinds))
@@ -33,7 +34,7 @@ class _Generalization(Algorithm):
         self.add(QgsProcessingParameterDistance(name, label, default, "INPUT", optional, 0.0), **more)
 
     def add_barriers(self):
-        self.add(QgsProcessingParameterMultipleLayers("BARRIERS", "Capas de barrera",
+        self.add(QgsProcessingParameterMultipleLayers("BARRIERS", tr("Capas de barrera"),
                                                        QgsProcessing.TypeVectorAnyGeometry, None, True))
 
     def barriers(self, parameters, context, crs):
@@ -50,7 +51,7 @@ class _Generalization(Algorithm):
     def positive(self, parameters, name, context):
         value = self.parameterAsDouble(parameters, name, context)
         if value <= 0:
-            raise ValueError(f"«{self.parameterDefinition(name).description()}» debe ser mayor que cero.")
+            raise ValueError(tr("«{description}» debe ser mayor que cero.").format(description=self.parameterDefinition(name).description()))
         return value
 
 
@@ -58,11 +59,11 @@ class _LineOrPolygon(_Generalization):
     """Simplificar y suavizar comparten todo menos el algoritmo."""
 
     def add_common(self):
-        self.add_options("ERRORS", "Errores topológicos", ERRORS,
-                         help_text="Cruces consigo misma, con otras entidades o con las barreras que no había antes. "
-                                   "Corregir baja la tolerancia solo donde hace falta.")
+        self.add_options("ERRORS", tr("Errores topológicos"), ERRORS,
+                         help_text=tr("Cruces consigo misma, con otras entidades o con las barreras que no había antes. "
+                                   "Corregir baja la tolerancia solo donde hace falta."))
         self.add_barriers()
-        self.add_sink("OUTPUT", "Resultado")
+        self.add_sink("OUTPUT", tr("Resultado"))
 
     def generalize(self, parameters, context, feedback, function, tolerance, tolerance_fields):
         source = self.source(parameters, "INPUT", context)
@@ -70,9 +71,9 @@ class _LineOrPolygon(_Generalization):
         handling = self.option(parameters, "ERRORS", ERRORS, context)
         barriers = self.barriers(parameters, context, source.sourceCrs())
         if barriers and handling == NO_CHECK:
-            feedback.pushWarning("Las capas de barrera solo se usan al marcar o corregir errores.")
+            feedback.pushWarning(tr("Las capas de barrera solo se usan al marcar o corregir errores."))
         if QgsWkbTypes.hasZ(source.wkbType()) or QgsWkbTypes.hasM(source.wkbType()):
-            feedback.pushWarning("El resultado no conserva los valores Z y M.")
+            feedback.pushWarning(tr("El resultado no conserva los valores Z y M."))
         features = features_with_geometry(source, feedback)
         geometries = []
         for feature in features:
@@ -93,35 +94,35 @@ class _LineOrPolygon(_Generalization):
             before += original.constGet().nCoordinates()
             after += geometry.constGet().nCoordinates()
             wrong += error
-        feedback.pushInfo(f"Vértices: {before} → {after}.")
+        feedback.pushInfo(tr("Vértices: {before} → {after}.").format(before=before, after=after))
         if wrong:
-            feedback.pushWarning(f"{wrong} entidades tienen errores topológicos (campo {self.FLAG_FIELD} = 1).")
+            feedback.pushWarning(tr("{wrong} entidades tienen errores topológicos (campo {FLAG_FIELD} = 1).").format(wrong=wrong, FLAG_FIELD=self.FLAG_FIELD))
         return {"OUTPUT": output}
 
 
 SIMPLIFY = [
-    (douglas_peucker, "Conservar puntos críticos (Douglas-Peucker)"),
-    (bends, "Conservar curvas críticas (Wang-Müller, aproximado)"),
-    (weighted_area, "Conservar áreas efectivas ponderadas (Zhou-Jones, aproximado)"),
-    (visvalingam, "Conservar áreas efectivas (Visvalingam-Whyatt)"),
+    (douglas_peucker, tr("Conservar puntos críticos (Douglas-Peucker)")),
+    (bends, tr("Conservar curvas críticas (Wang-Müller, aproximado)")),
+    (weighted_area, tr("Conservar áreas efectivas ponderadas (Zhou-Jones, aproximado)")),
+    (visvalingam, tr("Conservar áreas efectivas (Visvalingam-Whyatt)")),
 ]
 LINES_AND_POLYGONS = [QgsProcessing.TypeVectorLine, QgsProcessing.TypeVectorPolygon]
 
 
 class Simplify(_LineOrPolygon):
-    ID, TITLE, FLAG_FIELD = "simplificar", "Simplificar líneas o polígonos", "error_simplificar"
-    TAGS = ("simplify line", "simplify polygon", "generalizar", "vértices")
-    HELP = ("Quita vértices sin perder la forma. Equivale a Simplify Line y Simplify Polygon.\n\nA diferencia de "
+    ID, TITLE, FLAG_FIELD = "simplificar", tr("Simplificar líneas o polígonos"), "error_simplificar"
+    TAGS = ("simplify line", "simplify polygon", "generalizar", tr("vértices"))
+    HELP = (tr("Quita vértices sin perder la forma. Equivale a Simplify Line y Simplify Polygon.\n\nA diferencia de "
             "«Simplificar» de QGIS, los bordes compartidos entre polígonos vecinos siguen coincidiendo, y puede "
             "marcar o corregir errores topológicos.\n\nLa tolerancia es una distancia en Douglas-Peucker, el diámetro "
             "de la curva en Wang-Müller y el lado de un área (tolerancia al cuadrado) en los otros dos. Zhou-Jones y "
             "Wang-Müller siguen la idea publicada, no el código de Esri: los vértices pueden diferir.\n\nNinguna "
-            "entidad desaparece: lo que se colapsaría se simplifica menos (tol_min y tol_max dicen cuánto).")
+            "entidad desaparece: lo que se colapsaría se simplifica menos (tol_min y tol_max dicen cuánto)."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add_input("Líneas o polígonos", LINES_AND_POLYGONS)
-        self.add_options("ALGORITHM", "Algoritmo", SIMPLIFY)
-        self.add_distance("TOLERANCE", "Tolerancia", 10.0)
+        self.add_input(tr("Líneas o polígonos"), LINES_AND_POLYGONS)
+        self.add_options("ALGORITHM", tr("Algoritmo"), SIMPLIFY)
+        self.add_distance("TOLERANCE", tr("Tolerancia"), 10.0)
         self.add_common()
 
     def run_tool(self, parameters, context, feedback):
@@ -131,21 +132,21 @@ class Simplify(_LineOrPolygon):
 
 
 PAEK, BEZIER = "paek", "bezier"
-SMOOTH = [(PAEK, "Aproximación polinómica con núcleo exponencial (PAEK)"), (BEZIER, "Interpolación de Bézier")]
+SMOOTH = [(PAEK, tr("Aproximación polinómica con núcleo exponencial (PAEK)")), (BEZIER, tr("Interpolación de Bézier"))]
 
 
 class Smooth(_LineOrPolygon):
-    ID, TITLE, FLAG_FIELD = "suavizar", "Suavizar líneas o polígonos", "error_suavizar"
+    ID, TITLE, FLAG_FIELD = "suavizar", tr("Suavizar líneas o polígonos"), "error_suavizar"
     TAGS = ("smooth line", "smooth polygon", "paek", "bezier", "curvas")
-    HELP = ("Suaviza las esquinas. Equivale a Smooth Line y Smooth Polygon.\n\nPAEK no pasa por los vértices originales "
+    HELP = (tr("Suaviza las esquinas. Equivale a Smooth Line y Smooth Polygon.\n\nPAEK no pasa por los vértices originales "
             "y suaviza más cuanto mayor es la tolerancia (largo de la ventana). Bézier pasa por todos los vértices y "
             "no usa tolerancia; como QGIS no guarda curvas de Bézier, salen en segmentos cortos.\n\nLos bordes "
-            "compartidos entre polígonos vecinos siguen coincidiendo.")
+            "compartidos entre polígonos vecinos siguen coincidiendo."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add_input("Líneas o polígonos", LINES_AND_POLYGONS)
-        self.add_options("ALGORITHM", "Algoritmo", SMOOTH)
-        self.add_distance("TOLERANCE", "Tolerancia (solo PAEK)", 100.0, optional=True)
+        self.add_input(tr("Líneas o polígonos"), LINES_AND_POLYGONS)
+        self.add_options("ALGORITHM", tr("Algoritmo"), SMOOTH)
+        self.add_distance("TOLERANCE", tr("Tolerancia (solo PAEK)"), 100.0, optional=True)
         self.add_common()
 
     def run_tool(self, parameters, context, feedback):
@@ -157,22 +158,22 @@ class Smooth(_LineOrPolygon):
 
 
 class AggregatePolygons(_Generalization):
-    ID, TITLE = "agregar_poligonos", "Agregar polígonos"
+    ID, TITLE = "agregar_poligonos", tr("Agregar polígonos")
     TAGS = ("aggregate polygons", "unir", "edificios", "generalizar")
-    HELP = ("Une los polígonos que están a la distancia indicada o menos, rellenando el espacio entre ellos. Equivale a "
+    HELP = (tr("Une los polígonos que están a la distancia indicada o menos, rellenando el espacio entre ellos. Equivale a "
             "Aggregate Polygons.\n\nLas partes de una misma entidad no se unen entre sí. La tabla relaciona cada "
-            "polígono nuevo con los de origen.")
+            "polígono nuevo con los de origen."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add_input("Polígonos", [QgsProcessing.TypeVectorPolygon])
-        self.add_distance("DISTANCE", "Distancia de agregación", 10.0)
-        self.add_number("MIN_AREA", "Área mínima (unidades de la capa al cuadrado)", 0.0)
-        self.add_number("MIN_HOLE", "Tamaño mínimo de hueco (unidades de la capa al cuadrado)", 0.0)
-        self.add(QgsProcessingParameterBoolean("ORTHOGONAL", "Conservar forma ortogonal (edificios)", False))
-        self.add(QgsProcessingParameterField("FIELD", "Unir solo si coincide el campo", None, "INPUT", optional=True))
+        self.add_input(tr("Polígonos"), [QgsProcessing.TypeVectorPolygon])
+        self.add_distance("DISTANCE", tr("Distancia de agregación"), 10.0)
+        self.add_number("MIN_AREA", tr("Área mínima (unidades de la capa al cuadrado)"), 0.0)
+        self.add_number("MIN_HOLE", tr("Tamaño mínimo de hueco (unidades de la capa al cuadrado)"), 0.0)
+        self.add(QgsProcessingParameterBoolean("ORTHOGONAL", tr("Conservar forma ortogonal (edificios)"), False))
+        self.add(QgsProcessingParameterField("FIELD", tr("Unir solo si coincide el campo"), None, "INPUT", optional=True))
         self.add_barriers()
-        self.add_sink("OUTPUT", "Polígonos agregados", QgsProcessing.TypeVectorPolygon)
-        self.add_sink("TABLE", "Tabla de origen", QgsProcessing.TypeVector, optional=True, by_default=False)
+        self.add_sink("OUTPUT", tr("Polígonos agregados"), QgsProcessing.TypeVectorPolygon)
+        self.add_sink("TABLE", tr("Tabla de origen"), QgsProcessing.TypeVector, optional=True, by_default=False)
 
     def run_tool(self, parameters, context, feedback):
         source = self.source(parameters, "INPUT", context)
@@ -216,16 +217,16 @@ def _outputs(output, table, table_output):
 
 
 class AggregatePoints(_Generalization):
-    ID, TITLE = "agregar_puntos", "Agregar puntos en polígonos"
-    TAGS = ("aggregate points", "agrupar", "cúmulos")
-    HELP = ("Crea polígonos alrededor de los grupos de tres o más puntos que están a la distancia indicada o menos. "
-            "Equivale a Aggregate Points. Puede haber huecos y polígonos que se tocan en un vértice.")
+    ID, TITLE = "agregar_puntos", tr("Agregar puntos en polígonos")
+    TAGS = ("aggregate points", "agrupar", tr("cúmulos"))
+    HELP = (tr("Crea polígonos alrededor de los grupos de tres o más puntos que están a la distancia indicada o menos. "
+            "Equivale a Aggregate Points. Puede haber huecos y polígonos que se tocan en un vértice."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add_input("Puntos", [QgsProcessing.TypeVectorPoint])
-        self.add_distance("DISTANCE", "Distancia de agregación", 100.0)
-        self.add_sink("OUTPUT", "Polígonos", QgsProcessing.TypeVectorPolygon)
-        self.add_sink("TABLE", "Tabla de origen", QgsProcessing.TypeVector, optional=True, by_default=False)
+        self.add_input(tr("Puntos"), [QgsProcessing.TypeVectorPoint])
+        self.add_distance("DISTANCE", tr("Distancia de agregación"), 100.0)
+        self.add_sink("OUTPUT", tr("Polígonos"), QgsProcessing.TypeVectorPolygon)
+        self.add_sink("TABLE", tr("Tabla de origen"), QgsProcessing.TypeVector, optional=True, by_default=False)
 
     def run_tool(self, parameters, context, feedback):
         source = self.source(parameters, "INPUT", context)
@@ -249,23 +250,23 @@ class AggregatePoints(_Generalization):
 
 
 class CollapseHydroPolygon(_Generalization):
-    ID, TITLE = "colapsar_poligono_agua", "Colapsar polígonos de agua a línea central"
-    TAGS = ("collapse hydro polygon", "río", "línea central", "eje", "centerline")
-    HELP = ("Convierte ríos y canales dibujados como polígono en su línea central. Equivale a Collapse Hydro Polygon.\n\n"
+    ID, TITLE = "colapsar_poligono_agua", tr("Colapsar polígonos de agua a línea central")
+    TAGS = ("collapse hydro polygon", tr("río"), tr("línea central"), "eje", "centerline")
+    HELP = (tr("Convierte ríos y canales dibujados como polígono en su línea central. Equivale a Collapse Hydro Polygon.\n\n"
             "Con un ancho de colapso mayor que cero solo se colapsan los tramos más angostos; los anchos se conservan en "
             "la capa de polígonos (y la línea lleva colapsado = 0). Los huecos (islas) dividen la línea en ramales.\n\n"
-            "No se afila la punta del polígono donde empieza la línea (Taper Length de ArcGIS).")
+            "No se afila la punta del polígono donde empieza la línea (Taper Length de ArcGIS)."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add_input("Polígonos de agua", [QgsProcessing.TypeVectorPolygon])
-        self.add(QgsProcessingParameterBoolean("MERGE", "Unir antes los polígonos contiguos", True))
-        self.add(QgsProcessingParameterFeatureSource("CONNECTING", "Líneas de agua que se conectan",
+        self.add_input(tr("Polígonos de agua"), [QgsProcessing.TypeVectorPolygon])
+        self.add(QgsProcessingParameterBoolean("MERGE", tr("Unir antes los polígonos contiguos"), True))
+        self.add(QgsProcessingParameterFeatureSource("CONNECTING", tr("Líneas de agua que se conectan"),
                                                      [QgsProcessing.TypeVectorLine], None, True))
-        self.add_distance("WIDTH", "Ancho de colapso (0 = todo)", 0.0, True)
-        self.add_number("WIDTH_TOLERANCE", "Tolerancia del ancho (%)", 20.0, advanced=True)
-        self.add_distance("MIN_LENGTH", "Largo mínimo de un polígono que se conserva", 0.0, True, advanced=True)
-        self.add_sink("OUTPUT", "Líneas centrales", QgsProcessing.TypeVectorLine)
-        self.add_sink("POLYGONS", "Polígonos sin colapsar", QgsProcessing.TypeVectorPolygon, True, False)
+        self.add_distance("WIDTH", tr("Ancho de colapso (0 = todo)"), 0.0, True)
+        self.add_number("WIDTH_TOLERANCE", tr("Tolerancia del ancho (%)"), 20.0, advanced=True)
+        self.add_distance("MIN_LENGTH", tr("Largo mínimo de un polígono que se conserva"), 0.0, True, advanced=True)
+        self.add_sink("OUTPUT", tr("Líneas centrales"), QgsProcessing.TypeVectorLine)
+        self.add_sink("POLYGONS", tr("Polígonos sin colapsar"), QgsProcessing.TypeVectorPolygon, True, False)
 
     def run_tool(self, parameters, context, feedback):
         source = self.source(parameters, "INPUT", context)
@@ -274,7 +275,7 @@ class CollapseHydroPolygon(_Generalization):
         width = self.parameterAsDouble(parameters, "WIDTH", context)
         percent = self.parameterAsDouble(parameters, "WIDTH_TOLERANCE", context)
         if percent >= 100:
-            raise ValueError("La tolerancia del ancho debe ser menor que 100 %.")
+            raise ValueError(tr("La tolerancia del ancho debe ser menor que 100 %."))
         min_length = self.parameterAsDouble(parameters, "MIN_LENGTH", context)
         ends = self._line_ends(parameters, context, crs)
         polygons = [(part, feature.id()) for feature in features_with_geometry(source, feedback)
@@ -287,7 +288,7 @@ class CollapseHydroPolygon(_Generalization):
         keep, keep_output = self.sink(parameters, "POLYGONS", context, make_fields(("FID_origen", "Int")),
                                       QgsWkbTypes.Polygon, crs, True)
         if width > 0 and keep is None:
-            feedback.pushWarning("Con ancho de colapso conviene pedir también la capa de polígonos sin colapsar.")
+            feedback.pushWarning(tr("Con ancho de colapso conviene pedir también la capa de polígonos sin colapsar."))
         index = Index([QgsGeometry.fromPointXY(point) for point in ends])
         lost = 0
         for number, (polygon, owner) in enumerate(polygons):
@@ -307,7 +308,7 @@ class CollapseHydroPolygon(_Generalization):
             for part in kept if keep is not None else []:
                 write(keep, part, [owner])
         if lost:
-            feedback.pushWarning(f"No se obtuvo línea central de {lost} polígonos (demasiado simples o pequeños).")
+            feedback.pushWarning(tr("No se obtuvo línea central de {lost} polígonos (demasiado simples o pequeños).").format(lost=lost))
         return {"OUTPUT": output, "POLYGONS": keep_output} if keep is not None else {"OUTPUT": output}
 
     def _line_ends(self, parameters, context, crs):
@@ -342,18 +343,18 @@ def _merge_adjacent(polygons):
 
 
 class CollapseDualLines(_Generalization):
-    ID, TITLE = "colapsar_lineas_dobles", "Colapsar líneas dobles a línea central"
-    TAGS = ("collapse dual lines to centerline", "calles", "guarniciones", "eje", "línea central")
-    HELP = ("Obtiene el eje de calles dibujadas con dos líneas casi paralelas. Equivale a Collapse Dual Lines To "
+    ID, TITLE = "colapsar_lineas_dobles", tr("Colapsar líneas dobles a línea central")
+    TAGS = ("collapse dual lines to centerline", "calles", "guarniciones", "eje", tr("línea central"))
+    HELP = (tr("Obtiene el eje de calles dibujadas con dos líneas casi paralelas. Equivale a Collapse Dual Lines To "
             "Centerline.\n\ntipo = 1: línea central. tipo = 2: tramos de entrada que no encontraron pareja en el "
             "intervalo de anchos (FID 0). El tipo 3 de ArcGIS (origen dudoso en cruces) no se distingue.\n\nNo es para "
-            "autopistas con enlaces ni vías múltiples.")
+            "autopistas con enlaces ni vías múltiples."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add_input("Líneas dobles", [QgsProcessing.TypeVectorLine])
-        self.add_distance("MAX_WIDTH", "Ancho máximo", 20.0)
-        self.add_distance("MIN_WIDTH", "Ancho mínimo", 0.0, True)
-        self.add_sink("OUTPUT", "Líneas centrales", QgsProcessing.TypeVectorLine)
+        self.add_input(tr("Líneas dobles"), [QgsProcessing.TypeVectorLine])
+        self.add_distance("MAX_WIDTH", tr("Ancho máximo"), 20.0)
+        self.add_distance("MIN_WIDTH", tr("Ancho mínimo"), 0.0, True)
+        self.add_sink("OUTPUT", tr("Líneas centrales"), QgsProcessing.TypeVectorLine)
 
     def run_tool(self, parameters, context, feedback):
         source = self.source(parameters, "INPUT", context)

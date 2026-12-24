@@ -5,6 +5,7 @@ import math
 from qgis.core import QgsGeometry, QgsPointXY
 
 from .geometry import line_parts, polygon_parts
+from ..i18n import tr
 
 ANGLED, PARALLEL, NONE = "angled", "parallel", "none"
 
@@ -52,7 +53,7 @@ def bridge(above, below, point, above_half, below_half, along, across, wing=ANGL
     """
     width, length = above_half + across, below_half + along
     if width <= 0 or length <= 0:
-        raise ValueError("Las líneas o los márgenes no tienen ancho: el puente quedaría vacío.")
+        raise ValueError(tr("Las líneas o los márgenes no tienen ancho: el puente quedaría vacío."))
     # Solo hace falta el tramo cercano; así dos cruces próximos no se mezclan. En cruces muy
     # oblicuos el puente se alarga, por eso el tramo es amplio.
     zone = QgsGeometry.fromPointXY(point).buffer(12.0 * (width + length), 16)

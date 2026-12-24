@@ -9,6 +9,7 @@ from functools import lru_cache
 import numpy as np
 from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice
 from qgis.PyQt.QtGui import QColor, QImage
+from ..i18n import tr
 
 SIZE = 192
 
@@ -39,7 +40,7 @@ def _encode(red, green, blue, alpha):
     buffer = QBuffer(content)
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     if not image.save(buffer, "PNG"):
-        raise RuntimeError("No se pudo crear la textura.")
+        raise RuntimeError(tr("No se pudo crear la textura."))
     buffer.close()
     return "base64:" + bytes(content.toBase64()).decode("ascii")
 

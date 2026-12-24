@@ -9,6 +9,7 @@ así la leyenda muestra los colores correctos y el mapa se pinta con la rampa co
 from qgis.PyQt.QtGui import QColor
 
 from .expressions import quote_string
+from ..i18n import tr
 
 SAMPLES = 10
 
@@ -16,9 +17,9 @@ SAMPLES = 10
 def ramp_stops(ramp):
     """Paradas ``[(posición 0-1, QColor)]`` de una rampa de QGIS."""
     if ramp is None:
-        raise ValueError("Elige un esquema de color.")
+        raise ValueError(tr("Elige un esquema de color."))
     if ramp.type() in ("randomcolors", "random"):
-        raise ValueError("Elige una rampa continua: los colores aleatorios no sirven para una escala.")
+        raise ValueError(tr("Elige una rampa continua: los colores aleatorios no sirven para una escala."))
     color1 = getattr(ramp, "color1", None)
     stops_method = getattr(ramp, "stops", None)
     if callable(color1) and callable(stops_method):

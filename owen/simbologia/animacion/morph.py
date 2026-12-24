@@ -21,6 +21,7 @@ from qgis.core import (
 from .model import AnimationError
 from .render import SECONDS_VARIABLE
 from .symbols import EASINGS, FRAME_RATE, animate, kind_of, symbol_type
+from .i18n import tr
 
 SAMPLES = 400
 MAX_STEPS = 600
@@ -31,7 +32,7 @@ def _outline(geometry, kind):
     """Vértices de la parte principal: el anillo exterior más grande o la línea más larga."""
     parts = geometry.asGeometryCollection() if geometry.isMultipart() else [geometry]
     if not parts or geometry.isEmpty():
-        raise AnimationError("Una de las entidades no tiene geometría.")
+        raise AnimationError(tr("Una de las entidades no tiene geometría."))
     if kind == "point":
         return np.array([[parts[0].asPoint().x(), parts[0].asPoint().y()]])
     main = max(parts, key=lambda part: part.area() if kind == "polygon" else part.length())
@@ -43,7 +44,7 @@ def _resample(points, count):
     """Puntos a la misma distancia a lo largo del trazo."""
     distance = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(points, axis=0).T))])
     if distance[-1] <= 0:
-        raise AnimationError("Una de las geometrías no tiene longitud.")
+        raise AnimationError(tr("Una de las geometrías no tiene longitud."))
     target = np.linspace(0, distance[-1], count)
     return np.column_stack([np.interp(target, distance, points[:, axis]) for axis in (0, 1)])
 
@@ -97,15 +98,15 @@ def morph_layer(layer, features, start=0.0, duration=3.0, easing="EaseInOut", fp
     """Capa animada que pasa por las geometrías de ``features`` en ese orden, con el símbolo de la primera."""
     kind = kind_of(layer)
     if kind is None or len(features) < 2:
-        raise AnimationError("Selecciona al menos dos entidades de una capa vectorial.")
+        raise AnimationError(tr("Selecciona al menos dos entidades de una capa vectorial."))
     if duration <= 0:
-        raise AnimationError("La duración debe ser mayor que cero.")
+        raise AnimationError(tr("La duración debe ser mayor que cero."))
     pairs = len(features) - 1
     steps = max(pairs, min(MAX_STEPS, int(round(duration * 24))))
     steps = -(-steps // pairs) * pairs  # cada geometría original cae justo en un paso
     shapes = intermediate([feature.geometry() for feature in features], kind, steps)
 
-    output = QgsVectorLayer(f"Multi{TYPES[kind]}?field=paso:integer", name or f"{layer.name()} · transformación", "memory")
+    output = QgsVectorLayer(f"Multi{TYPES[kind]}?field=paso:integer", name or tr("{name} · transformación").format(name=layer.name()), "memory")
     output.setCrs(layer.crs())
     rows = []
     for step, shape in enumerate(shapes):
@@ -124,7 +125,7 @@ def morph_layer(layer, features, start=0.0, duration=3.0, easing="EaseInOut", fp
     symbol = found.clone() if found is not None else None
     renderer.stopRender(context)
     if symbol is None:
-        raise AnimationError("La primera entidad no tiene símbolo en la simbología de la capa.")
+        raise AnimationError(tr("La primera entidad no tiene símbolo en la simbología de la capa."))
     progress = (f"if(@{SECONDS_VARIABLE} IS NULL, (coalesce(@symbol_frame, 0) / {fps * duration:g}) % 1, "
                 f"max(0, min(1, (@{SECONDS_VARIABLE} - {start:g}) / {duration:g})))")
     eased = EASINGS[easing][1].format("@p")

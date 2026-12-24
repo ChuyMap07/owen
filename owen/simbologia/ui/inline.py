@@ -11,6 +11,7 @@ from qgis.core import QgsFillSymbol, QgsLineSymbol, QgsMarkerSymbol
 from qgis.gui import QgsPanelWidget
 
 from ..compat import dialog_accepted, exec_dialog
+from ..i18n import tr
 
 #: Con más símbolos, la galería abre en Favoritos: dibujarlos todos tarda.
 MANY_SYMBOLS = 600
@@ -141,7 +142,7 @@ class _GalleryTarget:
 def format_title(symbol, label=""):
     from .symbol_properties import symbol_kind
 
-    title = f"Formato de símbolo de {symbol_kind(symbol)}"
+    title = tr("Formato de símbolo de {symbol}").format(symbol=symbol_kind(symbol))
     return f"{title} - {label if len(label) <= 24 else label[:23] + '…'}" if label else title
 
 
@@ -165,7 +166,7 @@ class FormatSymbolPanel(QgsPanelWidget):
         style_tabs(self.tabs, TEXT_TABS)
         layout.addWidget(self.tabs)
         self.pages = [QScrollArea(), QScrollArea()]
-        for page, name in zip(self.pages, ("Galería", "Propiedades")):
+        for page, name in zip(self.pages, (tr("Galería"), tr("Propiedades"))):
             page.setWidgetResizable(True)
             self.tabs.addTab(page, name)
         self._edit(symbol.clone())
@@ -207,7 +208,7 @@ class FormatSymbolPanel(QgsPanelWidget):
                 self.gallery.group.blockSignals(True)
                 self.gallery.group.setCurrentIndex(self.gallery.group.findData(FAVORITES))
                 self.gallery.group.blockSignals(False)
-            self.gallery.set_target(_GalleryTarget(self), "este símbolo")
+            self.gallery.set_target(_GalleryTarget(self), tr("este símbolo"))
             self.gallery.list.itemClicked.connect(lambda *_: self.gallery.apply_selected())
             self.pages[self.GALLERY].setWidget(self.gallery)
 
@@ -224,4 +225,4 @@ def default_for(symbol_type):
         symbol = kind.createSimple({})
         if symbol.type() == symbol_type:
             return symbol
-    raise ValueError("Este botón no tiene un símbolo que editar.")
+    raise ValueError(tr("Este botón no tiene un símbolo que editar."))

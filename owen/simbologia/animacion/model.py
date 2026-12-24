@@ -7,22 +7,23 @@ la transición pertenece al fotograma **de llegada**: describe cómo se va del a
 import json
 import math
 from dataclasses import asdict, dataclass, field, fields
+from .i18n import tr
 
 LINEAR, STEPPED, HOP = "Linear", "Stepped", "Hop"
 FIXED, ADJUSTABLE, HOLD = "FixedArc", "AdjustableArc", "Hold"
 ARROW, ELLIPSE, RECTANGLE, POINT = "arrow", "ellipse", "rectangle", "point"
-SHAPES = {ARROW: "Flecha", ELLIPSE: "Elipse", RECTANGLE: "Rectángulo", POINT: "Punto"}
+SHAPES = {ARROW: tr("Flecha"), ELLIPSE: tr("Elipse"), RECTANGLE: tr("Rectángulo"), POINT: tr("Punto")}
 #: Lado por el que se recorta la capa (``SwipeDirection`` del CIM).
-SIDES = {"Left": "Izquierda", "Right": "Derecha", "Top": "Arriba", "Bottom": "Abajo"}
+SIDES = {"Left": tr("Izquierda"), "Right": tr("Derecha"), "Top": tr("Arriba"), "Bottom": tr("Abajo")}
 CAMERA_TRANSITIONS = {
-    FIXED: "Fija (curva suave)",
-    ADJUSTABLE: "Ajustable (curva amplia)",
-    LINEAR: "Lineal",
-    HOP: "Salto (aleja y acerca)",
-    STEPPED: "Escalonada (corte)",
-    HOLD: "Pausa",
+    FIXED: tr("Fija (curva suave)"),
+    ADJUSTABLE: tr("Ajustable (curva amplia)"),
+    LINEAR: tr("Lineal"),
+    HOP: tr("Salto (aleja y acerca)"),
+    STEPPED: tr("Escalonada (corte)"),
+    HOLD: tr("Pausa"),
 }
-VALUE_TRANSITIONS = {LINEAR: "Lineal", STEPPED: "Escalonada (corte)", HOLD: "Pausa"}
+VALUE_TRANSITIONS = {LINEAR: tr("Lineal"), STEPPED: tr("Escalonada (corte)"), HOLD: tr("Pausa")}
 
 APPEND_TIME = 3.0  # segundos entre fotogramas (valor de ArcGIS Pro)
 HOLD_TIME = 2.0  # duración de una pausa (valor de ArcGIS Pro)
@@ -140,10 +141,10 @@ class Animation:
     def append_hold(self, seconds=HOLD_TIME):
         """Repite el último fotograma para que la vista quede quieta."""
         if not self.keyframes:
-            raise AnimationError("Agrega un fotograma antes de una pausa.")
+            raise AnimationError(tr("Agrega un fotograma antes de una pausa."))
         copy = Keyframe(**asdict(self.keyframes[-1]))
         copy.camera = copy.time_transition = copy.layer_transition = HOLD
-        copy.name = "Pausa"
+        copy.name = tr("Pausa")
         return self.append(copy, seconds)
 
     def remove(self, index):
@@ -184,7 +185,7 @@ class Animation:
     def scale_to(self, duration):
         """Estira o encoge toda la animación."""
         if self.duration <= 0:
-            raise AnimationError("Se necesitan al menos dos fotogramas para cambiar la duración.")
+            raise AnimationError(tr("Se necesitan al menos dos fotogramas para cambiar la duración."))
         factor = duration / self.duration
         for keyframe in self.keyframes:
             keyframe.time *= factor
@@ -192,7 +193,7 @@ class Animation:
     # -- interpolación -----------------------------------------------------------------
     def view_at(self, time):
         if not self.keyframes:
-            raise AnimationError("La animación no tiene fotogramas clave.")
+            raise AnimationError(tr("La animación no tiene fotogramas clave."))
         keys = self.keyframes
         time = max(0.0, min(self.duration, time))
         index = next((i for i in range(1, len(keys)) if time < keys[i].time), len(keys) - 1)
@@ -221,7 +222,7 @@ class Animation:
             x, y, width, rotation = (a + (b - a) * eased for a, b in zip(start, stop))
             return x, y, width + math.log(1 + max(0.0, after.hop)) * 4 * u * (1 - u), rotation
         if kind not in (FIXED, ADJUSTABLE):
-            raise AnimationError(f"Transición desconocida: {kind}")
+            raise AnimationError(tr("Transición desconocida: {kind}").format(kind=kind))
         span = after.time - before.time
         return tuple(
             _hermite(a, b, self._slope(index - 1, axis, after) * span, self._slope(index, axis, after) * span, u)
@@ -275,9 +276,9 @@ class Animation:
             keyframes = [Keyframe(**_known(Keyframe, item)) for item in data["keyframes"]]
             overlays = [Overlay(**_known(Overlay, item)) for item in data.get("overlays", [])]
         except (ValueError, KeyError, TypeError) as error:
-            raise AnimationError(f"La animación guardada no se puede leer: {error}") from error
+            raise AnimationError(tr("La animación guardada no se puede leer: {error}").format(error=error)) from error
         if any(b.time <= a.time for a, b in zip(keyframes, keyframes[1:])) or any(k.width <= 0 for k in keyframes):
-            raise AnimationError("La animación guardada tiene tiempos o anchos no válidos.")
+            raise AnimationError(tr("La animación guardada tiene tiempos o anchos no válidos."))
         return cls(data.get("crs", ""), keyframes, overlays, data.get("range"), data.get("swipe"))
 
 
@@ -317,5 +318,5 @@ def _layers(before, after, u):
 def frame_times(duration, fps):
     """Instante de cada cuadro, incluidos el primero y el último."""
     if fps <= 0:
-        raise AnimationError("Los cuadros por segundo deben ser mayores que cero.")
+        raise AnimationError(tr("Los cuadros por segundo deben ser mayores que cero."))
     return [min(duration, i / fps) for i in range(int(round(duration * fps)) + 1)]

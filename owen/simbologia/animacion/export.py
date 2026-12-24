@@ -14,22 +14,23 @@ from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice, QSettings
 from qgis.PyQt.QtGui import QImage
 
 from .model import AnimationError, frame_times
+from .i18n import tr
 
 PNG, JPG, AVI, MP4, GIF = "png", "jpg", "avi", "mp4", "gif"
 FORMATS = {
-    MP4: "Video MP4 (necesita ffmpeg)",
-    AVI: "Video AVI (sin programas externos)",
-    GIF: "GIF animado (necesita ffmpeg)",
-    PNG: "Imágenes PNG numeradas",
-    JPG: "Imágenes JPG numeradas",
+    MP4: tr("Video MP4 (necesita ffmpeg)"),
+    AVI: tr("Video AVI (sin programas externos)"),
+    GIF: tr("GIF animado (necesita ffmpeg)"),
+    PNG: tr("Imágenes PNG numeradas"),
+    JPG: tr("Imágenes JPG numeradas"),
 }
 #: Tamaños habituales de video; ArcGIS Pro ofrece ajustes con estos nombres.
 SIZES = {
-    "Borrador · 640 × 360": (640, 360),
+    tr("Borrador · 640 × 360"): (640, 360),
     "HD 720 · 1280 × 720": (1280, 720),
     "HD 1080 · 1920 × 1080": (1920, 1080),
-    "Cuadrado · 1080 × 1080": (1080, 1080),
-    "Vertical · 1080 × 1920": (1080, 1920),
+    tr("Cuadrado · 1080 × 1080"): (1080, 1080),
+    tr("Vertical · 1080 × 1920"): (1080, 1920),
 }
 FFMPEG_KEY = "simbologia_avanzada/ffmpeg"
 AVI_LIMIT = 1_900_000_000  # el índice de AVI usa enteros de 32 bits
@@ -52,7 +53,7 @@ def jpeg_bytes(image, quality):
     buffer = QBuffer(data)
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     if not image.convertToFormat(QImage.Format.Format_RGB32).save(buffer, "JPG", quality):
-        raise AnimationError("No se pudo comprimir un cuadro en JPG.")
+        raise AnimationError(tr("No se pudo comprimir un cuadro en JPG."))
     buffer.close()
     return bytes(data)
 
@@ -88,7 +89,7 @@ class AviWriter:
     def add(self, data):
         offset = self.file.tell() - self.start
         if offset + len(data) > AVI_LIMIT:
-            raise AnimationError("El AVI pasaría de 2 GB. Baja la calidad o el tamaño, o usa MP4 o imágenes.")
+            raise AnimationError(tr("El AVI pasaría de 2 GB. Baja la calidad o el tamaño, o usa MP4 o imágenes."))
         self.file.write(_chunk(b"00dc", data))
         self.index.append((offset, len(data)))
         self.largest = max(self.largest, len(data))
@@ -125,9 +126,9 @@ def _run_ffmpeg(command):
     try:
         result = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL, check=False, **options)
     except OSError as error:
-        raise AnimationError(f"No se pudo ejecutar ffmpeg: {error}") from error
+        raise AnimationError(tr("No se pudo ejecutar ffmpeg: {error}").format(error=error)) from error
     if result.returncode:
-        raise AnimationError("ffmpeg falló: " + result.stderr.decode("utf-8", "replace").strip()[-400:])
+        raise AnimationError(tr("ffmpeg falló: ") + result.stderr.decode("utf-8", "replace").strip()[-400:])
 
 
 def export(renderer, path, kind, quality=85, progress=None):
@@ -137,11 +138,11 @@ def export(renderer, path, kind, quality=85, progress=None):
     en una secuencia se conservan las imágenes ya escritas.
     """
     if kind not in FORMATS:
-        raise AnimationError(f"Formato desconocido: {kind}")
+        raise AnimationError(tr("Formato desconocido: {kind}").format(kind=kind))
     times = frame_times(renderer.animation.duration, renderer.fps)
     program = find_ffmpeg() if kind in (MP4, GIF) else None
     if kind in (MP4, GIF) and not program:
-        raise AnimationError("No se encontró ffmpeg. Instálalo o indica dónde está, o exporta AVI o imágenes.")
+        raise AnimationError(tr("No se encontró ffmpeg. Instálalo o indica dónde está, o exporta AVI o imágenes."))
 
     def frames():
         for index, time in enumerate(times):
@@ -155,7 +156,7 @@ def export(renderer, path, kind, quality=85, progress=None):
         for index, image in frames():
             name = f"{stem}_{index + 1:05d}.{kind}"
             if not image.save(name, kind.upper(), quality if kind == JPG else -1):
-                raise AnimationError(f"No se pudo escribir {name}.")
+                raise AnimationError(tr("No se pudo escribir {name}.").format(name=name))
             first, done = first or name, done + 1
         return first if done == len(times) else None
 
@@ -174,7 +175,7 @@ def export(renderer, path, kind, quality=85, progress=None):
         else:
             for index, image in frames():
                 if not image.save(os.path.join(folder, f"{index + 1:05d}.png"), "PNG", 90):
-                    raise AnimationError("No se pudo escribir un cuadro temporal. ¿Hay espacio en el disco?")
+                    raise AnimationError(tr("No se pudo escribir un cuadro temporal. ¿Hay espacio en el disco?"))
                 done += 1
         if done < len(times):
             return None

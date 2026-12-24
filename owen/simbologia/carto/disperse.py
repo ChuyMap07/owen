@@ -6,6 +6,7 @@ import random
 from qgis.core import QgsGeometry, QgsRectangle
 
 from .geometry import Groups, Index
+from ..i18n import tr
 
 EXPANDED, RANDOM, SQUARES, RINGS = "expanded", "random", "squares", "rings"
 SQUARE, RING, CROSS, X_CROSS, COLUMN, ROW = "square", "ring", "cross", "x_cross", "column", "row"
@@ -199,7 +200,7 @@ def disperse(points, sizes, spacing, pattern=EXPANDED, seed=0):
         # Los anillos y cruces de ArcGIS Pro pueden dejar esquinas de símbolos cuadrados algo encimadas.
         result = _assign(local, _slots(pattern, count, max(max(size) for size in sizes), spacing))
     else:
-        raise ValueError(f"Patrón de dispersión desconocido: {pattern!r}")
+        raise ValueError(tr("Patrón de dispersión desconocido: {pattern!r}").format(pattern=pattern))
     if pattern in (EXPANDED, RANDOM):
         mx, my = sum(p[0] for p in result) / count, sum(p[1] for p in result) / count
         result = [(x - mx, y - my) for x, y in result]

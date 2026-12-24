@@ -18,6 +18,7 @@ from qgis.core import (
 )
 
 from .model import APPEND_TIME, FIXED, HOP, LINEAR, STEPPED, AnimationError, Keyframe
+from .i18n import tr
 
 MAX_KEYFRAMES = 500
 
@@ -64,7 +65,7 @@ def capture(canvas, crs=""):
     settings = canvas.mapSettings()
     extent = settings.extent()
     if extent.isEmpty() or not extent.isFinite():
-        raise AnimationError("El mapa está vacío: agrega una capa y acércate a la zona de interés.")
+        raise AnimationError(tr("El mapa está vacío: agrega una capa y acércate a la zona de interés."))
     center = extent.center()
     x, y, width = center.x(), center.y(), extent.width()
     if crs:
@@ -99,14 +100,14 @@ def bookmarks(project=None):
 def from_bookmarks(animation, items, layers=None, tour=False, gap=APPEND_TIME):
     """Recorrido por marcadores. ``tour``: con salto y dos segundos de pausa en cada uno, como en ArcGIS Pro."""
     if not items:
-        raise AnimationError("No hay marcadores espaciales. Créalos en Ver → Nuevo marcador espacial.")
+        raise AnimationError(tr("No hay marcadores espaciales. Créalos en Ver → Nuevo marcador espacial."))
     target = QgsCoordinateReferenceSystem(animation.crs)
     for item in items:
         rectangle = item.extent()
         transform = QgsCoordinateTransform(rectangle.crs(), target, QgsProject.instance())
         extent = transform.transformBoundingBox(rectangle)
         if extent.width() <= 0:
-            raise AnimationError(f"El marcador «{item.name()}» no tiene extensión.")
+            raise AnimationError(tr("El marcador «{name}» no tiene extensión.").format(name=item.name()))
         center = extent.center()
         rotation = float(item.rotation()) if hasattr(item, "rotation") else 0.0
         animation.append(
@@ -132,9 +133,9 @@ def from_line(animation, geometry, crs, width, layers=None, duration=10.0, follo
         if not points or (point.x(), point.y()) != points[-1]:
             points.append((point.x(), point.y()))
     if len(points) < 2:
-        raise AnimationError("La línea necesita al menos dos vértices distintos.")
+        raise AnimationError(tr("La línea necesita al menos dos vértices distintos."))
     if len(points) > MAX_KEYFRAMES:
-        raise AnimationError(f"La línea tiene {len(points)} vértices (máximo {MAX_KEYFRAMES}). Simplifícala antes.")
+        raise AnimationError(tr("La línea tiene {points} vértices (máximo {MAX_KEYFRAMES}). Simplifícala antes.").format(points=len(points), MAX_KEYFRAMES=MAX_KEYFRAMES))
     lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
     total = sum(lengths)
     for index, (x, y) in enumerate(points):
@@ -144,7 +145,7 @@ def from_line(animation, geometry, crs, width, layers=None, duration=10.0, follo
             rotation = -math.degrees(math.atan2(x1 - x0, y1 - y0)) % 360.0
         gap = duration * lengths[index - 1] / total if index else APPEND_TIME
         animation.append(
-            Keyframe(0.0, x, y, width, rotation, layers=dict(layers or {}), name=f"Vértice {index + 1}", camera=LINEAR),
+            Keyframe(0.0, x, y, width, rotation, layers=dict(layers or {}), name=tr("Vértice {v}").format(v=index + 1), camera=LINEAR),
             gap,
         )
 
@@ -154,9 +155,9 @@ def from_temporal_controller(animation, controller, base, step=0.5):
     count = controller.totalFrameCount()
     extents = controller.temporalExtents()
     if count < 1 or not extents.begin().isValid():
-        raise AnimationError("Configura antes el rango y el paso en el panel Controlador temporal de QGIS.")
+        raise AnimationError(tr("Configura antes el rango y el paso en el panel Controlador temporal de QGIS."))
     if count > MAX_KEYFRAMES:
-        raise AnimationError(f"El controlador temporal tiene {count} pasos (máximo {MAX_KEYFRAMES}). Usa un paso mayor.")
+        raise AnimationError(tr("El controlador temporal tiene {count} pasos (máximo {MAX_KEYFRAMES}). Usa un paso mayor.").format(count=count, MAX_KEYFRAMES=MAX_KEYFRAMES))
     for index in range(count):
         moment = controller.dateTimeRangeForFrameNumber(index)
         animation.append(
@@ -176,10 +177,10 @@ def from_range(animation, layer, field, base, count=10, step=0.5, cumulative=Fal
     """
     low, high = _limits(layer, field)
     if not 2 <= count <= MAX_KEYFRAMES:
-        raise AnimationError(f"Los pasos deben estar entre 2 y {MAX_KEYFRAMES}.")
+        raise AnimationError(tr("Los pasos deben estar entre 2 y {MAX_KEYFRAMES}.").format(MAX_KEYFRAMES=MAX_KEYFRAMES))
     current = {"layer": layer.id(), "field": field}
     if animation.range and animation.range != current and any(k.low is not None for k in animation.keyframes):
-        raise AnimationError("La animación ya usa el intervalo de otro campo. Quítalo antes de crear uno nuevo.")
+        raise AnimationError(tr("La animación ya usa el intervalo de otro campo. Quítalo antes de crear uno nuevo."))
     animation.range = current
     for keyframe in animation.keyframes:  # las vistas anteriores muestran todo
         if keyframe.low is None:
@@ -200,7 +201,7 @@ def from_range(animation, layer, field, base, count=10, step=0.5, cumulative=Fal
 def _limits(layer, field):
     expression = QgsExpression(field)
     if expression.hasParserError():
-        raise AnimationError(f"La expresión no es válida: {expression.parserErrorString()}")
+        raise AnimationError(tr("La expresión no es válida: {parserErrorString}").format(parserErrorString=expression.parserErrorString()))
     context = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
     expression.prepare(context)
     values = []
@@ -213,7 +214,7 @@ def _limits(layer, field):
             continue
     values = [value for value in values if math.isfinite(value)]
     if not values or min(values) == max(values):
-        raise AnimationError("El campo necesita al menos dos valores numéricos distintos.")
+        raise AnimationError(tr("El campo necesita al menos dos valores numéricos distintos."))
     return min(values), max(values)
 
 
@@ -224,7 +225,7 @@ def ordered(layer, expression=""):
         return features
     parsed = QgsExpression(expression)
     if parsed.hasParserError():
-        raise AnimationError(f"La expresión no es válida: {parsed.parserErrorString()}")
+        raise AnimationError(tr("La expresión no es válida: {parserErrorString}").format(parserErrorString=parsed.parserErrorString()))
     context = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
     keys = {}
     for feature in features:
@@ -233,4 +234,4 @@ def ordered(layer, expression=""):
     try:
         return sorted(features, key=lambda feature: keys[feature.id()])
     except TypeError as error:
-        raise AnimationError("No se puede ordenar: el campo tiene valores vacíos o de distinto tipo.") from error
+        raise AnimationError(tr("No se puede ordenar: el campo tiene valores vacíos o de distinto tipo.")) from error

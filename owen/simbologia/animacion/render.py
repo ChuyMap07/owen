@@ -19,6 +19,7 @@ from qgis.core import (
 
 from .model import ARROW, ELLIPSE, RECTANGLE, AnimationError
 from .sources import layer_states, time_range
+from .i18n import tr
 
 SECONDS_VARIABLE = "animacion_segundos"
 
@@ -55,12 +56,12 @@ class FrameRenderer:
         self.size = QSize(int(size[0]), int(size[1]))
         self.images = {}
         if self.size.width() < 16 or self.size.height() < 16:
-            raise AnimationError("El tamaño del video es demasiado pequeño.")
+            raise AnimationError(tr("El tamaño del video es demasiado pequeño."))
         for overlay in animation.overlays:
             if overlay.image and overlay.image not in self.images:
                 picture = QImage(overlay.image)
                 if picture.isNull():
-                    raise AnimationError(f"No se pudo abrir la imagen {os.path.basename(overlay.image)}.")
+                    raise AnimationError(tr("No se pudo abrir la imagen {basename}.").format(basename=os.path.basename(overlay.image)))
                 self.images[overlay.image] = picture
         states = [k.layers for k in animation.keyframes]
         # Si las capas no cambian respecto al mapa se usan las suyas (incluye grupos dibujados como una sola capa)
@@ -87,7 +88,7 @@ class FrameRenderer:
         context.appendScope(QgsExpressionContextUtils.globalScope())
         context.appendScope(QgsExpressionContextUtils.projectScope(self.project))
         context.appendScope(QgsExpressionContextUtils.mapSettingsScope(settings))
-        scope = QgsExpressionContextScope("Animación")
+        scope = QgsExpressionContextScope(tr("Animación"))
         scope.setVariable(SECONDS_VARIABLE, float(time))
         if view.low is not None and view.high is not None:
             scope.setVariable("animacion_desde", view.low)

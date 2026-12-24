@@ -10,6 +10,7 @@ from qgis.core import QgsStyle, QgsSymbolLayerUtils
 from qgis.gui import QgsColorDialog
 
 from ..core import color_schemes as cs
+from ..i18n import tr
 
 PREVIEW = QSize(360, 26)
 
@@ -19,7 +20,7 @@ class ColorSchemeDialog(QDialog):
 
     def __init__(self, ramp=None, can_apply=True, style=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Editor de esquemas de color")
+        self.setWindowTitle(tr("Editor de esquemas de color"))
         self.can_apply = can_apply
         self.symbol_style = style or QgsStyle.defaultStyle()
         self.saved_name = ""
@@ -36,7 +37,7 @@ class ColorSchemeDialog(QDialog):
         self.preview.setMinimumWidth(1)
         self.preview.setScaledContents(True)
         layout.addWidget(self.preview)
-        layout.addWidget(QLabel("Partes, en orden:"))
+        layout.addWidget(QLabel(tr("Partes, en orden:")))
         self.part_list = QListWidget()
         self.part_list.setIconSize(QSize(120, 16))
         self.part_list.setMaximumHeight(130)
@@ -44,8 +45,8 @@ class ColorSchemeDialog(QDialog):
         self.part_list.currentRowChanged.connect(self._show_part)
         layout.addWidget(self.part_list)
         layout.addLayout(self._row(
-            ("Agregar", self.add_part), ("Quitar", self.remove_part), ("↑", lambda: self.move_part(-1)),
-            ("↓", lambda: self.move_part(1)), ("Pesos iguales", self.even_weights), ("Invertir", self.reverse),
+            (tr("Agregar"), self.add_part), (tr("Quitar"), self.remove_part), ("↑", lambda: self.move_part(-1)),
+            ("↓", lambda: self.move_part(1)), (tr("Pesos iguales"), self.even_weights), (tr("Invertir"), self.reverse),
         ))
         form = QFormLayout()
         self.kind = QComboBox()
@@ -56,13 +57,13 @@ class ColorSchemeDialog(QDialog):
             self.space.addItem(name, key)
         self.weight = QDoubleSpinBox()
         self.weight.setRange(0.01, 100000)
-        form.addRow("Tipo", self.kind)
-        form.addRow("Mezcla", self.space)
-        form.addRow("Peso", self.weight)
+        form.addRow(tr("Tipo"), self.kind)
+        form.addRow(tr("Mezcla"), self.space)
+        form.addRow(tr("Peso"), self.weight)
         layout.addLayout(form)
         for signal in (self.kind.currentIndexChanged, self.space.currentIndexChanged, self.weight.valueChanged):
             signal.connect(self._store_options)
-        layout.addWidget(QLabel("Colores de la parte (doble clic para cambiar, arrastra para ordenar):"))
+        layout.addWidget(QLabel(tr("Colores de la parte (doble clic para cambiar, arrastra para ordenar):")))
         self.color_list = QListWidget()
         self.color_list.setFlow(QListView.Flow.LeftToRight)
         self.color_list.setWrapping(True)
@@ -73,22 +74,22 @@ class ColorSchemeDialog(QDialog):
         self.color_list.model().rowsMoved.connect(lambda *_: self._store_colors())
         layout.addWidget(self.color_list)
         self.color_list.currentRowChanged.connect(self._show_position)
-        layout.addLayout(self._row(("Agregar color…", self._ask_color), ("Quitar color", self.remove_color),
-                                   ("Repartir", self.even_colors)))
+        layout.addLayout(self._row((tr("Agregar color…"), self._ask_color), (tr("Quitar color"), self.remove_color),
+                                   (tr("Repartir"), self.even_colors)))
         self.position = QDoubleSpinBox()
         self.position.setRange(0, 100)
         self.position.setDecimals(1)
         self.position.setSuffix(" %")
-        self.position.setToolTip("Lugar del color dentro de su parte. El primero va en 0 % y el último en 100 %.")
+        self.position.setToolTip(tr("Lugar del color dentro de su parte. El primero va en 0 % y el último en 100 %."))
         self.position.valueChanged.connect(self._store_position)
         position_form = QFormLayout()
-        position_form.addRow("Posición del color", self.position)
+        position_form.addRow(tr("Posición del color"), self.position)
         layout.addLayout(position_form)
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("Opcional" if can_apply else "Necesario")
+        self.name_edit.setPlaceholderText(tr("Opcional") if can_apply else tr("Necesario"))
         save_form = QFormLayout()
         save_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        save_form.addRow("Guardar en el estilo como", self.name_edit)
+        save_form.addRow(tr("Guardar en el estilo como"), self.name_edit)
         layout.addLayout(save_form)
         self.notice = QLabel("")
         self.notice.setWordWrap(True)
@@ -114,7 +115,7 @@ class ColorSchemeDialog(QDialog):
 
     # -- partes ----------------------------------------------------------------------
     def _part_text(self, part):
-        return f"{cs.KINDS[part['kind']]} · {len(part['colors'])} colores · peso {part['weight']:g}"
+        return tr("{v} · {v2} colores · peso {v3:g}").format(v=cs.KINDS[part['kind']], v2=len(part['colors']), v3=part['weight'])
 
     def _refresh(self, row=None):
         row = self.part_list.currentRow() if row is None else row
@@ -225,13 +226,13 @@ class ColorSchemeDialog(QDialog):
         self._refresh()
 
     def _edit_color(self, item):
-        color = QgsColorDialog.getColor(item.data(Qt.ItemDataRole.UserRole), self, "Color", True)
+        color = QgsColorDialog.getColor(item.data(Qt.ItemDataRole.UserRole), self, tr("Color"), True)
         if color.isValid():
             self._paint_item(item, color)
             self._store_colors()
 
     def _ask_color(self):
-        color = QgsColorDialog.getColor(self._current()["colors"][max(0, self.color_list.currentRow())], self, "Color nuevo", True)
+        color = QgsColorDialog.getColor(self._current()["colors"][max(0, self.color_list.currentRow())], self, tr("Color nuevo"), True)
         if color.isValid():
             self.add_color(color)
 
@@ -250,14 +251,14 @@ class ColorSchemeDialog(QDialog):
     def accept(self):
         name = self.name_edit.text().strip()
         if not name and not self.can_apply:
-            self.notice.setText("⚠ Esta simbología no usa un esquema de color: escribe un nombre para guardarlo.")
+            self.notice.setText(tr("⚠ Esta simbología no usa un esquema de color: escribe un nombre para guardarlo."))
             return
         if name:
             if name in self.symbol_style.colorRampNames():
-                self.notice.setText(f"⚠ Ya existe un esquema llamado «{name}». Escribe otro nombre.")
+                self.notice.setText(tr("⚠ Ya existe un esquema llamado «{name}». Escribe otro nombre.").format(name=name))
                 return
             if not self.symbol_style.addColorRamp(name, self.ramp(), True):
-                self.notice.setText("⚠ QGIS no pudo guardar el esquema.")
+                self.notice.setText(tr("⚠ QGIS no pudo guardar el esquema."))
                 return
             self.saved_name = name
         super().accept()

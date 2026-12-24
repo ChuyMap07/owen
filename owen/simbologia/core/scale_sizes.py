@@ -29,10 +29,11 @@ from qgis.core import (
 
 from ..compat import symbol_layer_property
 from .variation import for_each_symbol
+from ..i18n import tr
 
 PERCENT = "percent"
 SIZE = "size"
-MODES = {PERCENT: "Porcentaje del tamaño del símbolo", SIZE: "Tamaño (unidades del símbolo)"}
+MODES = {PERCENT: tr("Porcentaje del tamaño del símbolo"), SIZE: tr("Tamaño (unidades del símbolo)")}
 
 #: La expresión original (si la había) queda entre estas marcas para poder restaurarla.
 MARK_FIXED = "/*simbologia_avanzada:escala fijo*/"
@@ -54,16 +55,16 @@ def validate(config):
     if not is_active(config):
         return
     if config.get("mode", PERCENT) not in MODES:
-        raise ValueError(f"Tamaño por escala: modo desconocido {config.get('mode')!r}.")
+        raise ValueError(tr("Tamaño por escala: modo desconocido {get!r}.").format(get=config.get('mode')))
     stops = sorted_stops(config)
     if len(stops) < 2:
-        raise ValueError("Tamaño por escala: se necesitan al menos dos paradas.")
+        raise ValueError(tr("Tamaño por escala: se necesitan al menos dos paradas."))
     if any(scale <= 0 for scale, _ in stops):
-        raise ValueError("Tamaño por escala: las escalas deben ser mayores que cero.")
+        raise ValueError(tr("Tamaño por escala: las escalas deben ser mayores que cero."))
     if any(value < 0 for _, value in stops):
-        raise ValueError("Tamaño por escala: los tamaños no pueden ser negativos.")
+        raise ValueError(tr("Tamaño por escala: los tamaños no pueden ser negativos."))
     if len({scale for scale, _ in stops}) != len(stops):
-        raise ValueError("Tamaño por escala: hay dos paradas con la misma escala.")
+        raise ValueError(tr("Tamaño por escala: hay dos paradas con la misma escala."))
 
 
 def value_at(config, scale):
@@ -146,8 +147,8 @@ def multiply_symbol(symbol, factor, absolute=False):
             current = _property(layer, name)
             if current.isActive():
                 if absolute:
-                    raise ValueError("Tamaño por escala: el símbolo ya varía su tamaño por atributo; "
-                                     "usa el modo de porcentaje para combinar los dos.")
+                    raise ValueError(tr("Tamaño por escala: el símbolo ya varía su tamaño por atributo; "
+                                     "usa el modo de porcentaje para combinar los dos."))
                 text = f"{MARK_DATA}{current.asExpression()}{MARK_END}"
                 text = f"coalesce(({text}), {fixed!r}) * ({factor})"
             else:
@@ -196,8 +197,8 @@ def apply_to_renderer(renderer, config):
     try:
         return for_each_symbol(renderer, lambda symbol: scale_symbol(symbol, config))
     except ValueError as error:
-        if "variaciones por atributo" in str(error):
-            raise ValueError("Este tipo de simbología no admite tamaño por escala.") from error
+        if tr("variaciones por atributo") in str(error):
+            raise ValueError(tr("Este tipo de simbología no admite tamaño por escala.")) from error
         raise
 
 
@@ -234,5 +235,5 @@ def config_from_cim(references):
         return None, []
     notes = []
     if any(item != usable[0] for item in found):
-        notes.append("tamaño por escala: las clases tenían paradas distintas y se usan las de la primera para todas")
+        notes.append(tr("tamaño por escala: las clases tenían paradas distintas y se usan las de la primera para todas"))
     return {"enabled": True, "mode": PERCENT, "stops": usable[0]}, notes

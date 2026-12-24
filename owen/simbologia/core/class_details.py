@@ -19,6 +19,7 @@ from qgis.core import QgsGeometry, QgsPointXY, QgsProperty
 from qgis.PyQt.QtGui import QTransform
 
 from ..compat import LINE, POLYGON, symbol_layer_property
+from ..i18n import tr
 
 
 
@@ -68,11 +69,11 @@ def validate(item):
     for part in [item, *(item.get("alternates") or [])]:
         low, high = part["max_scale"], part["min_scale"] or math.inf
         if low >= high:
-            raise ValueError(f"Clase «{label}»: la escala máxima (más cercana) debe ser menor que la mínima.")
+            raise ValueError(tr("Clase «{label}»: la escala máxima (más cercana) debe ser menor que la mínima.").format(label=label))
         ranges.append((low, high))
     ranges.sort()
     if any(following[0] < previous[1] for previous, following in zip(ranges, ranges[1:])):
-        raise ValueError(f"Clase «{label}»: los rangos de escala de sus símbolos se enciman.")
+        raise ValueError(tr("Clase «{label}»: los rangos de escala de sus símbolos se enciman.").format(label=label))
 
 
 def _match(layer):
@@ -205,28 +206,28 @@ def split_label(text):
 # Claves: enumeration PatchShape de la especificación del CIM (sin las 3D).
 PATCHES = {
     "line": {
-        "LineHorizontal": "Horizontal",
-        "LineZigZag": "Zigzag",
-        "LineAngles": "Ángulos",
-        "LineArc": "Arco",
-        "LineCurve": "Curva",
-        "LineTrail": "Sendero",
-        "LineHydro": "Río",
+        "LineHorizontal": tr("Horizontal"),
+        "LineZigZag": tr("Zigzag"),
+        "LineAngles": tr("Ángulos"),
+        "LineArc": tr("Arco"),
+        "LineCurve": tr("Curva"),
+        "LineTrail": tr("Sendero"),
+        "LineHydro": tr("Río"),
     },
     "polygon": {
-        "AreaRectangle": "Rectángulo",
-        "AreaRoundedRectangle": "Rectángulo redondeado",
-        "AreaSquare": "Cuadrado",
-        "AreaPolygon": "Polígono",
-        "AreaCircle": "Círculo",
-        "AreaEllipse": "Elipse",
-        "AreaTrapezium": "Trapecio",
-        "AreaHexagonFlat": "Hexágono plano",
-        "AreaHexagonPointy": "Hexágono en punta",
-        "AreaFootprint": "Huella de edificio",
-        "AreaBoundary": "Límite",
-        "AreaHydroPoly": "Cuerpo de agua",
-        "AreaNaturalPoly": "Área natural",
+        "AreaRectangle": tr("Rectángulo"),
+        "AreaRoundedRectangle": tr("Rectángulo redondeado"),
+        "AreaSquare": tr("Cuadrado"),
+        "AreaPolygon": tr("Polígono"),
+        "AreaCircle": tr("Círculo"),
+        "AreaEllipse": tr("Elipse"),
+        "AreaTrapezium": tr("Trapecio"),
+        "AreaHexagonFlat": tr("Hexágono plano"),
+        "AreaHexagonPointy": tr("Hexágono en punta"),
+        "AreaFootprint": tr("Huella de edificio"),
+        "AreaBoundary": tr("Límite"),
+        "AreaHydroPoly": tr("Cuerpo de agua"),
+        "AreaNaturalPoly": tr("Área natural"),
     },
 }
 PROPORTIONAL = {"AreaSquare", "AreaCircle", "AreaHexagonFlat", "AreaHexagonPointy"}  # no se estiran
@@ -295,12 +296,12 @@ def patch_shape(key):
 def custom_patch(geometry, kind):
     """Clave de un parche con la forma de ``geometry`` (centrada en 0 y con lado mayor 100)."""
     if geometry.isEmpty() or geometry.type() != {"line": LINE, "polygon": POLYGON}.get(kind):
-        raise ValueError("La forma del parche debe ser una línea o un polígono, igual que la capa.")
+        raise ValueError(tr("La forma del parche debe ser una línea o un polígono, igual que la capa."))
     shape = QgsGeometry(geometry)
     box = shape.boundingBox()
     size = max(box.width(), box.height())
     if not size > 0:
-        raise ValueError("La forma del parche no tiene tamaño.")
+        raise ValueError(tr("La forma del parche no tiene tamaño."))
     center = box.center()
     shape.translate(-center.x(), -center.y())
     # Una costa con miles de vértices no se distingue en un parche de milímetros.
@@ -415,10 +416,10 @@ def from_cim(item, kind, notes, convert, binaries=()):
     if patch == "Custom" or item.get("customPatch"):
         patch = _custom_from_cim(item.get("customPatch") or {}, binaries, kind)
         if not patch:
-            notes.append("parche de leyenda personalizado: no se pudo leer; créalo desde una entidad seleccionada")
+            notes.append(tr("parche de leyenda personalizado: no se pudo leer; créalo desde una entidad seleccionada"))
     elif patch not in PATCHES.get(kind, {}):
         if patch and patch not in ("Default", "Point"):
-            notes.append(f"parche de leyenda {patch} sin equivalente")
+            notes.append(tr("parche de leyenda {patch} sin equivalente").format(patch=patch))
         patch = ""
     return {
         "min_scale": float(reference.get("minScale") or 0),

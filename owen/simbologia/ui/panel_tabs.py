@@ -31,6 +31,7 @@ from . import theme
 from .class_view import FoldBox, Switch, class_icon, style_class_table
 from .panel_base import RendererPanel
 from .widgets import numeric_field_filter
+from ..i18n import tr
 
 COL_NAME, COL_QUERY, COL_MIN, COL_MAX = range(4)
 
@@ -73,7 +74,7 @@ class DrawingPanel(QWidget):
             page_layout.addWidget(notice)
             own_layout.addWidget(page)
 
-        self.filters_box = Switch("Habilitar filtros de visualización")
+        self.filters_box = Switch(tr("Habilitar filtros de visualización"))
         self.filters_box.toggled.connect(self._emit)
         self.filters_page.layout().addWidget(self.filters_box)
         self.filters_body = QWidget()
@@ -81,11 +82,11 @@ class DrawingPanel(QWidget):
         self.filters_box.toggled.connect(self.filters_body.setEnabled)
         inner = QVBoxLayout(self.filters_body)
         inner.setContentsMargins(0, 0, 0, 0)
-        self.filters_page.setProperty("info", (
+        self.filters_page.setProperty("info", tr(
             "Solo se dibujan las entidades que cumplen algún filtro activo. La escala mínima es la más "
             "alejada y la máxima la más cercana (vacío = sin límite). Doble clic en la consulta para editarla."))
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Filtro", "Consulta", "Mín. 1:", "Máx. 1:"])
+        self.tree.setHeaderLabels([tr("Filtro"), tr("Consulta"), tr("Mín. 1:"), tr("Máx. 1:")])
         self.tree.setRootIsDecorated(False)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -96,28 +97,28 @@ class DrawingPanel(QWidget):
         self.tree.itemDoubleClicked.connect(self._on_double_click)
 
         active_row = QHBoxLayout()
-        active_row.addWidget(QLabel("Filtro activo:"))
+        active_row.addWidget(QLabel(tr("Filtro activo:")))
         self.active_filter = RendererPanel.compact(QComboBox())
-        self.active_filter.setToolTip("Por escala: cada filtro encendido actúa en su rango. Un nombre: solo ese filtro, los demás se apagan.")
-        self.active_filter.addItem("Por escala")
+        self.active_filter.setToolTip(tr("Por escala: cada filtro encendido actúa en su rango. Un nombre: solo ese filtro, los demás se apagan."))
+        self.active_filter.addItem(tr("Por escala"))
         self.active_filter.currentIndexChanged.connect(self._choose_active)
         active_row.addWidget(self.active_filter, 1)
         inner.addLayout(active_row)
         self.tree.itemChanged.connect(lambda *_: self._refresh_active())
 
         buttons = QHBoxLayout()
-        add = QPushButton(theme.tool_icon("/mActionFilter2.svg"), "Nuevo filtro")
-        add.setToolTip("Agregar un filtro de visualización")
+        add = QPushButton(theme.tool_icon("/mActionFilter2.svg"), tr("Nuevo filtro"))
+        add.setToolTip(tr("Agregar un filtro de visualización"))
         add.clicked.connect(lambda: self.add_filter())
         remove = QToolButton()
         remove.setIcon(theme.tool_icon("/symbologyRemove.svg"))
-        remove.setToolTip("Quitar filtro")
+        remove.setToolTip(tr("Quitar filtro"))
         remove.clicked.connect(self._remove_selected)
-        self.current_min = QPushButton("Mín.")
-        self.current_min.setToolTip("Usar la escala actual del mapa como escala mínima del filtro seleccionado")
+        self.current_min = QPushButton(tr("Mín."))
+        self.current_min.setToolTip(tr("Usar la escala actual del mapa como escala mínima del filtro seleccionado"))
         self.current_min.clicked.connect(lambda: self._use_current_scale(COL_MIN))
-        self.current_max = QPushButton("Máx.")
-        self.current_max.setToolTip("Usar la escala actual del mapa como escala máxima del filtro seleccionado")
+        self.current_max = QPushButton(tr("Máx."))
+        self.current_max.setToolTip(tr("Usar la escala actual del mapa como escala máxima del filtro seleccionado"))
         self.current_max.clicked.connect(lambda: self._use_current_scale(COL_MAX))
         for widget in (add, remove, self.current_min, self.current_max):
             buttons.addWidget(widget)
@@ -128,23 +129,23 @@ class DrawingPanel(QWidget):
         self.current_max.setEnabled(canvas is not None)
         self.filters_page.layout().addWidget(self.filters_body, 1)
 
-        self.order_box = FoldBox("Orden de dibujo de entidades")
+        self.order_box = FoldBox(tr("Orden de dibujo de entidades"))
         order_layout = QVBoxLayout(self.order_box.body)
         order_layout.addWidget(
             RendererPanel.hint(
-                "Qué entidad queda encima cuando se tapan. Los campos siguientes solo desempatan. "
-                "Los nulos cuentan como el valor más bajo."
+                tr("Qué entidad queda encima cuando se tapan. Los campos siguientes solo desempatan. "
+                "Los nulos cuentan como el valor más bajo.")
             )
         )
         self.order_rows = []
         self.order_layout = QVBoxLayout()
         order_layout.addLayout(self.order_layout)
-        self.add_order_button = QPushButton("Agregar campo")
+        self.add_order_button = QPushButton(tr("Agregar campo"))
         self.add_order_button.clicked.connect(lambda *_: self.add_order())
         order_layout.addWidget(self.add_order_button)
         self.order_page.layout().addWidget(self.order_box)
 
-        self.symbol_levels = Switch("Habilitar dibujo de capa de símbolos")
+        self.symbol_levels = Switch(tr("Habilitar dibujo de capa de símbolos"))
         self.symbol_levels.toggled.connect(self._emit)
         levels_layout = self.levels_page.layout()
         levels_layout.addWidget(self.symbol_levels)
@@ -153,12 +154,12 @@ class DrawingPanel(QWidget):
         self.symbol_levels.toggled.connect(self.levels_body.setEnabled)
         body = QVBoxLayout(self.levels_body)
         body.setContentsMargins(0, 4, 0, 0)
-        title = QLabel("Orden de dibujo")
+        title = QLabel(tr("Orden de dibujo"))
         title.setStyleSheet("font-weight: bold;")
         tools = QHBoxLayout()
         tools.addWidget(title, 1)
         self.level_buttons = []
-        for icon, tip, step in (("/mActionArrowUp.svg", "Subir: se dibuja encima", -1), ("/mActionArrowDown.svg", "Bajar: se dibuja debajo", 1)):
+        for icon, tip, step in (("/mActionArrowUp.svg", tr("Subir: se dibuja encima"), -1), ("/mActionArrowDown.svg", tr("Bajar: se dibuja debajo"), 1)):
             button = QToolButton()
             button.setAutoRaise(True)
             button.setIcon(theme.tool_icon(icon))
@@ -178,11 +179,11 @@ class DrawingPanel(QWidget):
             header.setSectionResizeMode(column, mode)
         header.resizeSection(2, 126)
         body.addWidget(self.levels_tree, 1)
-        self.levels_page.setProperty("info", (
+        self.levels_page.setProperty("info", tr(
             "Unir conecta los rellenos de una misma clase: en los cruces, el borde queda debajo. Unir y fusionar la conecta también con la clase "
             "de arriba. Con un «Orden de dibujo de entidades» elegido, QGIS no hace caso de esta lista."))
-        self.reset_levels = QPushButton("Restablecer")
-        self.reset_levels.setToolTip("Volver al orden de las clases, con Unir en todas")
+        self.reset_levels = QPushButton(tr("Restablecer"))
+        self.reset_levels.setToolTip(tr("Volver al orden de las clases, con Unir en todas"))
         self.reset_levels.clicked.connect(self._reset_levels)
         body.addWidget(self.reset_levels, 0, Qt.AlignmentFlag.AlignRight)
         levels_layout.addWidget(self.levels_body, 1)
@@ -197,7 +198,7 @@ class DrawingPanel(QWidget):
     def add_filter(self, name=None, expression="", min_scale=0, max_scale=0, enabled=True, emit=True):
         self._loading = True
         try:
-            item = QTreeWidgetItem([name or f"Filtro {self.tree.topLevelItemCount() + 1}", expression, _scale_text(min_scale), _scale_text(max_scale)])
+            item = QTreeWidgetItem([name or tr("Filtro {v}").format(v=self.tree.topLevelItemCount() + 1), expression, _scale_text(min_scale), _scale_text(max_scale)])
             item.setFlags(Qt.ItemFlag.ItemIsEditable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(COL_NAME, Qt.CheckState.Checked if enabled else Qt.CheckState.Unchecked)
             self.tree.addTopLevelItem(item)
@@ -220,7 +221,7 @@ class DrawingPanel(QWidget):
         if column != COL_QUERY or self.layer is None:
             return
         dialog = QgsExpressionBuilderDialog(self.layer, item.text(COL_QUERY), self, "generic")
-        dialog.setWindowTitle("Consulta del filtro")
+        dialog.setWindowTitle(tr("Consulta del filtro"))
         if dialog_accepted(exec_dialog(dialog)):
             item.setText(COL_QUERY, dialog.expressionText())
 
@@ -239,13 +240,13 @@ class DrawingPanel(QWidget):
         row.field.setLayer(self.layer)
         row.field.setField(expression)
         row.direction = QComboBox()
-        row.direction.addItem("Mayor encima", True)
-        row.direction.addItem("Menor encima", False)
+        row.direction.addItem(tr("Mayor encima"), True)
+        row.direction.addItem(tr("Menor encima"), False)
         row.direction.setCurrentIndex(0 if ascending else 1)
-        row.direction.setToolTip("Mayor: Z, 9 o la fecha más reciente. Menor: A, 0 o la fecha más antigua.")
+        row.direction.setToolTip(tr("Mayor: Z, 9 o la fecha más reciente. Menor: A, 0 o la fecha más antigua."))
         remove = QToolButton()
         remove.setIcon(theme.tool_icon("/symbologyRemove.svg"))
-        remove.setToolTip("Quitar campo")
+        remove.setToolTip(tr("Quitar campo"))
         remove.clicked.connect(lambda *_: self.remove_order(row))
         line.addWidget(row.field, 1)
         line.addWidget(row.direction)
@@ -299,9 +300,9 @@ class DrawingPanel(QWidget):
             row.setToolTip(1, item["label"])
             self.levels_tree.addTopLevelItem(row)
             combo = QComboBox()
-            combo.addItem("Unir", drawing.JOIN)
+            combo.addItem(tr("Unir"), drawing.JOIN)
             if position:
-                combo.addItem("Unir y fusionar", drawing.MERGE)
+                combo.addItem(tr("Unir y fusionar"), drawing.MERGE)
             combo.setCurrentIndex(max(0, combo.findData(level["join"])))
             combo.setEnabled(item["symbol"].symbolLayerCount() > 1)
             combo.currentIndexChanged.connect(lambda _index, combo=combo, key=level["key"]: self._set_join(key, combo.currentData()))
@@ -343,7 +344,7 @@ class DrawingPanel(QWidget):
         on = [i for i, item in enumerate(items) if item.checkState(COL_NAME) == Qt.CheckState.Checked]
         blocked = self.active_filter.blockSignals(True)
         self.active_filter.clear()
-        self.active_filter.addItem("Por escala")
+        self.active_filter.addItem(tr("Por escala"))
         self.active_filter.addItems([item.text(COL_NAME) for item in items])
         self.active_filter.setCurrentIndex(on[0] + 1 if len(on) == 1 and len(items) > 1 else 0)
         self.active_filter.blockSignals(blocked)
@@ -431,40 +432,40 @@ class AggregationPanel(QWidget):
         layout.addWidget(self.notice)
 
         # Agrupamiento
-        self.cluster_box = FoldBox("Agrupamiento (clustering)")
+        self.cluster_box = FoldBox(tr("Agrupamiento (clustering)"))
         self.cluster_box.setCheckable(True)
         self.cluster_box.setChecked(False)
         self.cluster_box.toggled.connect(self._emit)
         form = RendererPanel.form()
         self.cluster_box.body.setLayout(form)
         self.tolerance = self._spin(6.0)
-        form.addRow("Distancia (mm)", self.tolerance)
+        form.addRow(tr("Distancia (mm)"), self.tolerance)
         sizes = QHBoxLayout()
         self.min_size = self._spin(5.0)
         self.max_size = self._spin(12.0)
         sizes.addWidget(self.min_size, 1)
         sizes.addWidget(QLabel("a"))
         sizes.addWidget(self.max_size, 1)
-        form.addRow("Tamaño del grupo (mm)", sizes)
+        form.addRow(tr("Tamaño del grupo (mm)"), sizes)
         self.color = QgsColorButton()
         self.color.setColor(QColor("#3a6ea5"))
         self.color.colorChanged.connect(self._emit)
-        form.addRow("Color", self.color)
-        self.show_count = QCheckBox("Mostrar el número de puntos")
+        form.addRow(tr("Color"), self.color)
+        self.show_count = QCheckBox(tr("Mostrar el número de puntos"))
         self.show_count.setChecked(True)
         self.show_count.toggled.connect(self._emit)
         form.addRow(self.show_count)
-        form.addRow(RendererPanel.hint("Los puntos cercanos se dibujan como un solo símbolo; al acercarte se separan."))
+        form.addRow(RendererPanel.hint(tr("Los puntos cercanos se dibujan como un solo símbolo; al acercarte se separan.")))
         layout.addWidget(self.cluster_box)
 
         # Bins
-        self.bins_box = FoldBox("Bins")
+        self.bins_box = FoldBox(tr("Bins"))
         form = RendererPanel.form()
         self.bins_box.body.setLayout(form)
         self.shape = RendererPanel.compact(QComboBox())
         for key, name in aggregation.SHAPES.items():
             self.shape.addItem(name, key)
-        form.addRow("Forma", self.shape)
+        form.addRow(tr("Forma"), self.shape)
         cell_row = QHBoxLayout()
         self.cell_size = QgsDoubleSpinBox()
         self.cell_size.setDecimals(4)
@@ -472,23 +473,23 @@ class AggregationPanel(QWidget):
         self.cell_size.setShowClearButton(False)
         suggest = QToolButton()
         suggest.setIcon(theme.tool_icon("/mActionRefresh.svg"))
-        suggest.setToolTip("Sugerir según la extensión de la capa")
+        suggest.setToolTip(tr("Sugerir según la extensión de la capa"))
         suggest.clicked.connect(self._suggest_cell)
         cell_row.addWidget(self.cell_size, 1)
         cell_row.addWidget(suggest)
-        self.cell_label = QLabel("Tamaño de celda")
+        self.cell_label = QLabel(tr("Tamaño de celda"))
         form.addRow(self.cell_label, cell_row)
         self.stat_field = QgsFieldComboBox()
         self.stat_field.setFilters(numeric_field_filter())
         self.stat_field.setAllowEmptyFieldName(True)
-        form.addRow("Sumar y promediar", self.stat_field)
-        create = QPushButton(theme.tool_icon("/mActionNewVectorLayer.svg"), "Crear capa de bins")
+        form.addRow(tr("Sumar y promediar"), self.stat_field)
+        create = QPushButton(theme.tool_icon("/mActionNewVectorLayer.svg"), tr("Crear capa de bins"))
         create.clicked.connect(self._request_bins)
         form.addRow(create)
         form.addRow(
             RendererPanel.hint(
-                "Crea una capa nueva con el número de puntos de cada celda, ya simbolizada. "
-                "Si cambian los puntos, vuelve a crearla."
+                tr("Crea una capa nueva con el número de puntos de cada celda, ya simbolizada. "
+                "Si cambian los puntos, vuelve a crearla.")
             )
         )
         layout.addWidget(self.bins_box)
@@ -529,19 +530,19 @@ class AggregationPanel(QWidget):
         units = layer.crs().mapUnits() if layer.crs().isValid() else None
         from qgis.core import QgsUnitTypes
 
-        unit_name = QgsUnitTypes.toString(units) if units is not None else "unidades del mapa"
-        self.cell_label.setText(f"Tamaño de celda ({unit_name})")
+        unit_name = QgsUnitTypes.toString(units) if units is not None else tr("unidades del mapa")
+        self.cell_label.setText(tr("Tamaño de celda ({unit_name})").format(unit_name=unit_name))
         self.set_cluster_supported(cluster_supported and is_point, is_point)
         self.bins_box.setEnabled(is_point)
 
     def set_cluster_supported(self, supported, is_point=True):
         self.cluster_box.setEnabled(supported)
         if not is_point:
-            self.notice.setText("La agregación solo está disponible para capas de puntos.")
+            self.notice.setText(tr("La agregación solo está disponible para capas de puntos."))
         elif not supported:
-            self.notice.setText("Esta simbología primaria no admite agrupamiento.")
+            self.notice.setText(tr("Esta simbología primaria no admite agrupamiento."))
         else:
-            self.notice.setText("Reduce el número de símbolos cuando hay muchos puntos.")
+            self.notice.setText(tr("Reduce el número de símbolos cuando hay muchos puntos."))
 
     def config(self):
         if not (self.cluster_box.isChecked() and self.cluster_box.isEnabled()):

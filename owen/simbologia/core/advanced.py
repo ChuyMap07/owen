@@ -7,6 +7,8 @@
 * Densidad de puntos      → basado en reglas: una regla de puntos aleatorios por campo.
 """
 
+import math
+
 from qgis.PyQt.QtGui import QColor
 from qgis.core import (
     QgsCentroidFillSymbolLayer,
@@ -27,8 +29,9 @@ from ..compat import symbol_layer_property
 from . import classification as cls
 from . import ramps
 from .class_table import FILL, paint
-from .expressions import OUT_OF_RANGE_VALUE, guarded_expression, quote_field, source_expression
+from .expressions import NORMALIZE_NONE, OUT_OF_RANGE_VALUE, guarded_expression, quote_field, source_expression, value_expression
 from .variation import SCALE_AREA, SCALE_EXPONENTS, SCALE_FLANNERY, SCALE_LINEAR, color_targets, size_scale_type
+from ..i18n import tr
 
 UNBOUNDED = 1e300
 
@@ -53,20 +56,20 @@ MAX_SYMBOL_SIZE = 500.0
 
 #: Unidades reales de los símbolos proporcionales: clave → (nombre, metros por unidad).
 REAL_UNITS = {
-    "m": ("Metros", 1.0), "km": ("Kilómetros", 1000.0), "ft": ("Pies", 0.3048), "mi": ("Millas", 1609.344),
+    "m": (tr("Metros"), 1.0), "km": (tr("Kilómetros"), 1000.0), "ft": (tr("Pies"), 0.3048), "mi": (tr("Millas"), 1609.344),
 }
 #: Qué representa el dato (nombres de ``ValueRepresentations`` del CIM).
 RADIUS, AREA, DISTANCE, WIDTH = "Radius", "Area", "Distance", "Width"
 REPRESENTATIONS = {
-    "line": {WIDTH: "Ancho", DISTANCE: "Distancia desde el centro"},
-    "point": {RADIUS: "Radio", AREA: "Área"},
+    "line": {WIDTH: tr("Ancho"), DISTANCE: tr("Distancia desde el centro")},
+    "point": {RADIUS: tr("Radio"), AREA: tr("Área")},
 }
 
 
 def unbounded_max_size(data_min, data_max, min_size, scale=SCALE_LINEAR):
     """Tamaño del valor máximo cuando no hay tope: el mínimo crece en proporción al valor, como en ArcGIS Pro."""
     if float(data_min) <= 0:
-        raise ValueError("Sin tamaño máximo, el mínimo del rango de datos debe ser mayor que cero.")
+        raise ValueError(tr("Sin tamaño máximo, el mínimo del rango de datos debe ser mayor que cero."))
     return float(min_size) * (float(data_max) / float(data_min)) ** SCALE_EXPONENTS[scale]
 
 
@@ -104,7 +107,7 @@ def build_proportional(kind, template, expression, data_min, data_max, min_size,
     elif max_size is None:
         top = unbounded_max_size(data_min, data_max, min_size, scale)
         if top > MAX_SYMBOL_SIZE:
-            raise ValueError(f"Sin tamaño máximo, el símbolo mayor mediría {top:.0f}: baja el tamaño mínimo o fija un máximo.")
+            raise ValueError(tr("Sin tamaño máximo, el símbolo mayor mediría {top:.0f}: baja el tamaño mínimo o fija un máximo.").format(top=top))
         prop = proportional_size_property(expression, 0.0, data_max, 0.0, top, scale)
     else:
         prop = proportional_size_property(expression, data_min, data_max, min_size, max_size, scale)
@@ -121,7 +124,7 @@ def build_proportional(kind, template, expression, data_min, data_max, min_size,
         marker.setDataDefinedSize(prop)
         symbol = background.clone() if background is not None else QgsFillSymbol()
     else:
-        raise ValueError("Tipo de geometría no compatible.")
+        raise ValueError(tr("Tipo de geometría no compatible."))
     if real_unit and kind != "line":
         marker.setSizeUnit(_render_meters())
     if kind == "polygon":
@@ -135,7 +138,7 @@ def build_proportional(kind, template, expression, data_min, data_max, min_size,
         value = f"({expression})"
         inside = f"{value} > 0" if real_unit else f"{value} >= {float(data_min)!r} AND {value} <= {float(data_max)!r}"
         renderer = QgsCategorizedSymbolRenderer(f"CASE WHEN {inside} THEN 1 ELSE 0 END", [
-            QgsRendererCategory(1, symbol, "Dentro del rango"),
+            QgsRendererCategory(1, symbol, tr("Dentro del rango")),
             QgsRendererCategory("", outside[0].clone(), outside[1]),
         ])
     else:
@@ -182,7 +185,7 @@ def build_unclassed(template, expression, data_min, data_max, ramp, legend_stops
     y los nulos no se dibujan).
     """
     if float(data_max) < float(data_min):
-        raise ValueError("El valor máximo debe ser mayor que el mínimo.")
+        raise ValueError(tr("El valor máximo debe ser mayor que el mínimo."))
     color_expression = ramps.ramp_expression(expression, data_min, data_max, ramp)
     stops = max(2, int(legend_stops))
     values = [float(data_min) + (float(data_max) - float(data_min)) * i / (stops - 1) for i in range(stops)]
@@ -213,16 +216,16 @@ def build_unclassed(template, expression, data_min, data_max, ramp, legend_stops
 
 #: Esquemas de 4 esquinas: (bajo-bajo, x alto, y alto, alto-alto).
 BIVARIATE_SCHEMES = {
-    "turquesa_magenta": ("Turquesa / magenta", ("#e8e8e8", "#5ac8c8", "#be64ac", "#3b4994")),
-    "rojo_azul": ("Rojo / azul", ("#e8e8e8", "#c85a5a", "#64acbe", "#574249")),
-    "azul_verde": ("Azul / verde", ("#e8e8e8", "#6c83b5", "#73ae80", "#2a5a5b")),
-    "ocre_morado": ("Ocre / morado", ("#e8e8e8", "#c8b35a", "#9972af", "#804d36")),
+    "turquesa_magenta": (tr("Turquesa / magenta"), ("#e8e8e8", "#5ac8c8", "#be64ac", "#3b4994")),
+    "rojo_azul": (tr("Rojo / azul"), ("#e8e8e8", "#c85a5a", "#64acbe", "#574249")),
+    "azul_verde": (tr("Azul / verde"), ("#e8e8e8", "#6c83b5", "#73ae80", "#2a5a5b")),
+    "ocre_morado": (tr("Ocre / morado"), ("#e8e8e8", "#c8b35a", "#9972af", "#804d36")),
 }
 
 LEVEL_NAMES = {
-    2: ("bajo", "alto"),
-    3: ("bajo", "medio", "alto"),
-    4: ("bajo", "medio-bajo", "medio-alto", "alto"),
+    2: (tr("bajo"), tr("alto")),
+    3: (tr("bajo"), tr("medio"), tr("alto")),
+    4: (tr("bajo"), tr("medio-bajo"), tr("medio-alto"), tr("alto")),
 }
 
 
@@ -269,7 +272,7 @@ def build_bivariate(template, x_expression, x_breaks, y_expression, y_breaks, sc
     """
     count = len(x_breaks)
     if count != len(y_breaks) or count < 2:
-        raise ValueError("Los dos campos deben tener el mismo número de clases (al menos 2).")
+        raise ValueError(tr("Los dos campos deben tener el mismo número de clases (al menos 2)."))
     names = LEVEL_NAMES.get(count) or tuple(str(i + 1) for i in range(count))
     categories = []
     # Orden: de alto-alto a bajo-bajo por filas, como se lee la cuadrícula de ArcGIS Pro.
@@ -303,10 +306,10 @@ DENSITY_SIZE = "size"
 DENSITY_VALUE = "value"
 DENSITY_BOTH = "both"
 DENSITY_MODES = {
-    DENSITY_FIXED: "No (tamaño y valor fijos)",
-    DENSITY_SIZE: "Cambiar el tamaño del punto",
-    DENSITY_VALUE: "Cambiar el valor del punto",
-    DENSITY_BOTH: "Cambiar tamaño y valor",
+    DENSITY_FIXED: tr("No (tamaño y valor fijos)"),
+    DENSITY_SIZE: tr("Cambiar el tamaño del punto"),
+    DENSITY_VALUE: tr("Cambiar el valor del punto"),
+    DENSITY_BOTH: tr("Cambiar tamaño y valor"),
 }
 #: Tope de puntos por entidad y campo: al acercarse mucho, "cambiar el valor" pediría millones.
 MAX_DOTS = 50000
@@ -321,6 +324,15 @@ def item_label(item):
     return item.get("label") or item["field"]
 
 
+def normalized_items(items, normalization=None):
+    """Las mismas filas con cada valor dividido por el campo de ``normalization`` (``[modo, campo]``); conservan etiqueta y color."""
+    mode, field = normalization or (NORMALIZE_NONE, None)
+    if mode in (None, NORMALIZE_NONE):
+        return items
+    return [{**item, "field": value_expression(item["field"], item.get("is_expression", False), mode, field), "is_expression": True,
+             "label": item_label(item)} for item in items]
+
+
 def density_factors(mode, reference_scale):
     """Expresiones ``(factor de tamaño, factor de cantidad)`` que mantienen la proporción de tinta al cambiar de escala.
 
@@ -329,14 +341,14 @@ def density_factors(mode, reference_scale):
     if mode == DENSITY_FIXED:
         return None, None
     if float(reference_scale or 0) <= 0:
-        raise ValueError("Indica la escala de referencia para mantener la densidad.")
+        raise ValueError(tr("Indica la escala de referencia para mantener la densidad."))
     ratio = f"({float(reference_scale)!r} / coalesce(nullif(@map_scale, 0), {float(reference_scale)!r}))"
     return {DENSITY_SIZE: (ratio, None), DENSITY_VALUE: (None, f"{ratio} ^ 2"), DENSITY_BOTH: (f"sqrt({ratio})", ratio)}[mode]
 
 
 MASK_OUTSIDE = "outside"
 MASK_INSIDE = "inside"
-MASK_MODES = {MASK_OUTSIDE: "Fuera de la máscara", MASK_INSIDE: "Solo dentro de la máscara"}
+MASK_MODES = {MASK_OUTSIDE: tr("Fuera de la máscara"), MASK_INSIDE: tr("Solo dentro de la máscara")}
 
 
 def dot_mask_expression(layer, mask_id, mode=MASK_OUTSIDE):
@@ -382,7 +394,7 @@ def dot_layer(field, color, dot_value, dot_size, seed, is_expression=False, dens
     return _confined(layer, confine) if confine else layer
 
 
-def build_dot_density(fields, dot_value, dot_size, background, dot_name="punto", unit="", seed=1000,
+def build_dot_density(fields, dot_value, dot_size, background, dot_name="", unit="", seed=1000,
                       density=DENSITY_FIXED, reference_scale=0, confine=None):
     """``fields``: lista de ``{"field", "color", "label", "is_expression"}``. Un punto representa ``dot_value`` unidades.
 
@@ -391,11 +403,11 @@ def build_dot_density(fields, dot_value, dot_size, background, dot_name="punto",
     ("1 punto = 100 personas"); ``density`` y ``reference_scale``, ver :func:`density_factors`; ``confine``, :func:`dot_mask_expression`.
     """
     if float(dot_value) <= 0:
-        raise ValueError("El valor de cada punto debe ser mayor que cero.")
+        raise ValueError(tr("El valor de cada punto debe ser mayor que cero."))
     if not fields:
-        raise ValueError("Agrega al menos un campo.")
+        raise ValueError(tr("Agrega al menos un campo."))
     root = QgsRuleBasedRenderer.Rule(None)
-    background_rule = QgsRuleBasedRenderer.Rule(background.clone(), 0, 0, "", "Fondo")
+    background_rule = QgsRuleBasedRenderer.Rule(background.clone(), 0, 0, "", tr("Fondo"))
     root.appendChild(background_rule)
     value_text = f"{cls.format_number(float(dot_value), 2, trim_zeros=True)} {unit or ''}".strip()
     for index, item in enumerate(fields):
@@ -403,7 +415,7 @@ def build_dot_density(fields, dot_value, dot_size, background, dot_name="punto",
         symbol.deleteSymbolLayer(0)
         symbol.appendSymbolLayer(dot_layer(item["field"], item["color"], dot_value, dot_size, int(seed) + index,
                                            item.get("is_expression", False), density, reference_scale, confine))
-        label = f"{item_label(item)} (1 {dot_name or 'punto'} = {value_text})"
+        label = f"{item_label(item)} (1 {dot_name or tr('punto')} = {value_text})"
         root.appendChild(QgsRuleBasedRenderer.Rule(symbol, 0, 0, "", label))
     return QgsRuleBasedRenderer(root)
 
@@ -434,7 +446,7 @@ def build_heatmap(ramp, radius=10.0, weight_expression=None, maximum=0.0, qualit
     from .aggregation import render_unit_millimeters
 
     if ramp is None:
-        raise ValueError("Elige un esquema de color.")
+        raise ValueError(tr("Elige un esquema de color."))
     renderer = QgsHeatmapRenderer()
     renderer.setColorRamp(ramp.clone())
     if float(reference_scale or 0) > 0:
@@ -471,10 +483,11 @@ def heatmap_has_legend():
 CHART_PIE = "pie"
 CHART_BAR = "bar"
 CHART_STACKED = "stacked"
-CHART_TYPES = {CHART_PIE: "Pastel", CHART_BAR: "Barras", CHART_STACKED: "Barras apiladas"}
+CHART_TYPES = {CHART_BAR: tr("Gráfico de barras"), CHART_PIE: tr("Gráfico circular"), CHART_STACKED: tr("Gráfico apilado")}
 
 
-OTHER_SLICES_LABEL, INVALID_PIE_LABEL = "Otros valores", "<Invalid>"  # textos de ArcGIS Pro
+OTHER_SLICES_LABEL, INVALID_PIE_LABEL = tr("Otros valores"), "<Invalid>"  # textos de ArcGIS Pro
+LEGEND_COLOR = "#6e6e6e"  # contorno y línea de la leyenda de tamaño
 OTHER_SLICES_COLOR, INVALID_PIE_COLOR = "#b2b2b2", "#ffffff"
 
 
@@ -485,7 +498,7 @@ def pie_slices(slices, threshold=None, other=None, invalid=None):
     result = list(slices)
     if threshold is not None:
         if not 0 <= float(threshold) <= 100:
-            raise ValueError("El umbral de las porciones va de 0 a 100 %.")
+            raise ValueError(tr("El umbral de las porciones va de 0 a 100 %."))
         limit = f"({total}) * {float(threshold) / 100!r}"
         result = [(f"CASE WHEN {value} < {limit} THEN 0 ELSE {value} END", color, label)
                   for value, (_, color, label) in zip(values, slices)]
@@ -503,7 +516,7 @@ def _diagram(chart_type):
     names = {CHART_PIE: "QgsPieDiagram", CHART_BAR: "QgsHistogramDiagram", CHART_STACKED: "QgsStackedBarDiagram"}
     klass = getattr(core, names.get(chart_type, ""), None)
     if klass is None:
-        raise ValueError("Esta versión de QGIS no tiene ese tipo de gráfico.")
+        raise ValueError(tr("Esta versión de QGIS no tiene ese tipo de gráfico."))
     return klass()
 
 
@@ -512,7 +525,8 @@ def build_diagram_renderer(chart_type, fields, size=8.0, scaled=False, min_size=
                            min_total=0.0, flannery=False, outline_width=0.2, start_angle=0, clockwise=False,
                            horizontal=False, bar_width=0.0, spacing=0.0, show_axis=False, slice_threshold=None,
                            threshold_color=OTHER_SLICES_COLOR, threshold_label=OTHER_SLICES_LABEL, show_invalid=False,
-                           invalid_color=INVALID_PIE_COLOR, invalid_label=INVALID_PIE_LABEL):
+                           invalid_color=INVALID_PIE_COLOR, invalid_label=INVALID_PIE_LABEL, normalization=None,
+                           size_legend=False, legend_outline=LEGEND_COLOR, legend_leader=LEGEND_COLOR, legend_title=""):
     """Diagramas de QGIS configurados como los gráficos de ArcGIS Pro.
 
     ``fields``: lista de ``{"field", "color", "label", "is_expression"}``. Con ``scaled`` el tamaño crece con
@@ -527,6 +541,9 @@ def build_diagram_renderer(chart_type, fields, size=8.0, scaled=False, min_size=
 
     Solo pasteles: las porciones menores que ``slice_threshold`` (% del total) se juntan en una, y con
     ``show_invalid`` se dibuja un pastel liso donde ningún campo es mayor que cero.
+
+    ``normalization``: ``[modo, campo]``, ver :func:`normalized_items`; ``max_value`` y ``size_expression`` ya deben
+    venir normalizados. ``size_legend``: grupo de la leyenda con el tamaño de tres valores (nada si el tamaño es fijo).
     """
     from qgis.PyQt.QtCore import QSizeF
     from qgis.core import QgsDiagramSettings, QgsLinearlyInterpolatedDiagramRenderer, QgsSingleCategoryDiagramRenderer
@@ -534,7 +551,8 @@ def build_diagram_renderer(chart_type, fields, size=8.0, scaled=False, min_size=
     from .aggregation import render_unit_millimeters
 
     if not fields:
-        raise ValueError("Agrega al menos un campo al gráfico.")
+        raise ValueError(tr("Agrega al menos un campo al gráfico."))
+    fields = normalized_items(fields, normalization)
     settings = QgsDiagramSettings()
     settings.enabled = True
     slices = [(item_expression(item), item["color"], item_label(item)) for item in fields]
@@ -586,22 +604,27 @@ def build_diagram_renderer(chart_type, fields, size=8.0, scaled=False, min_size=
         renderer.setUpperValue(float(max_value or 1.0))
         renderer.setLowerSize(QSizeF(0.0, 0.0))
         renderer.setUpperSize(QSizeF(longest, longest))
+        legend_values = legend_steps(0.0, float(max_value or 1.0))
+        legend_shape = (settings.barWidth, longest)
     elif scaled:
         total = size_expression or sum_expression(fields)
         low, high = float(min_total or 0), float(max_total or 1.0)
+        legend_values = legend_steps(low, high)
+        legend_shape = (settings.barWidth, float(max_size or min_size)) if chart_type == CHART_STACKED else None
         lower_size, upper_size = float(min_size), max_size
         if max_size is None:
             scale = (SCALE_FLANNERY if flannery else SCALE_AREA) if is_pie else SCALE_LINEAR
             upper_size = unbounded_max_size(low, high, min_size, scale)
             if upper_size > MAX_SYMBOL_SIZE:
-                raise ValueError(f"Sin tamaño máximo, el gráfico mayor mediría {upper_size:.0f} mm: baja el tamaño mínimo o fija un máximo.")
+                raise ValueError(tr("Sin tamaño máximo, el gráfico mayor mediría {upper_size:.0f} mm: baja el tamaño mínimo o fija un máximo.").format(upper_size=upper_size))
             low, lower_size = 0.0, 0.0
         if high <= low:
-            raise ValueError("Tamaño de los gráficos: el valor máximo debe ser mayor que el mínimo.")
+            raise ValueError(tr("Tamaño de los gráficos: el valor máximo debe ser mayor que el mínimo."))
         if is_pie and flannery and max_size is None:
             exponent = SCALE_EXPONENTS[SCALE_FLANNERY]
             total = f"max(0, {total}) ^ {exponent!r}"
             low, high = max(0.0, low) ** exponent, high ** exponent
+            legend_values = [(value ** exponent, text) for value, text in legend_values]
         renderer = QgsLinearlyInterpolatedDiagramRenderer()
         renderer.setDiagram(diagram)
         renderer.setDiagramSettings(settings)
@@ -615,7 +638,40 @@ def build_diagram_renderer(chart_type, fields, size=8.0, scaled=False, min_size=
         renderer = QgsSingleCategoryDiagramRenderer()
         renderer.setDiagram(diagram)
         renderer.setDiagramSettings(settings)
+        size_legend = False
+    if size_legend:
+        renderer.setDataDefinedSizeLegend(chart_size_legend(legend_values, legend_shape, legend_outline, legend_leader, legend_title))
     return renderer
+
+
+def legend_steps(low, high):
+    """``[(valor, texto)]`` de la leyenda de tamaño: hasta tres valores redondos entre ``low`` y ``high``."""
+    if high <= 0:
+        return []
+    unit = 10.0 ** (math.floor(math.log10(high)) - 1)
+    top = math.floor(high / unit + 1e-9) * unit
+    values = [v for v in (top, top / 2, top / 5) if v >= low] or [high]
+    return [(v, f"{round(v, 10):,.10g}") for v in values]
+
+
+def chart_size_legend(values, bar, outline, leader, title=""):
+    """Leyenda de tamaño: círculos (``bar=None``) o barras ``(ancho, largo)`` encimados, con una línea hasta su valor."""
+    from qgis.core import QgsEllipseSymbolLayer, QgsLineSymbol, QgsMarkerSymbol
+
+    if bar is None:
+        symbol = QgsMarkerSymbol.createSimple({"color": "0,0,0,0", "outline_color": QColor(outline).name(), "outline_width": "0.2"})
+    else:
+        width, length = bar
+        symbol = QgsMarkerSymbol([QgsEllipseSymbolLayer.create({
+            "symbol_name": "rectangle", "symbol_width": str(width), "symbol_height": str(length), "size": str(length), "color": "0,0,0,0",
+            "outline_color": QColor(outline).name(), "outline_width": "0.2"})])
+    legend = QgsDataDefinedSizeLegend()
+    legend.setLegendType(getattr(QgsDataDefinedSizeLegend, "LegendType", QgsDataDefinedSizeLegend).LegendCollapsed)
+    legend.setSymbol(symbol)
+    legend.setLineSymbol(QgsLineSymbol.createSimple({"color": QColor(leader).name(), "width": "0.2"}))
+    legend.setTitle(title or "")
+    legend.setClasses([QgsDataDefinedSizeLegend.SizeClass(value, text) for value, text in values])
+    return legend
 
 
 def sum_expression(fields):

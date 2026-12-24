@@ -4,8 +4,9 @@ import math
 
 from qgis._3d import QgsDirectionalLightSettings
 from qgis.core import Qgis, QgsProject, QgsRasterDemTerrainProvider, QgsVector3D
+from .i18n import tr
 
-VIEW_NAME = "Escena 3D"
+VIEW_NAME = tr("Escena 3D")
 
 DEFAULTS = {
     "scale": 1.0,  # exageración vertical del relieve
@@ -13,6 +14,10 @@ DEFAULTS = {
     "altitude": 45.0,  # altura del sol sobre el horizonte
     "outline": True,  # realce de bordes (eye dome lighting)
 }
+
+
+#: Owen pone aquí la función que abre su escena en una pestaña; ``None`` = la vista 3D de QGIS.
+OPENER = None
 
 
 def set_terrain(raster, scale=1.0, offset=0.0, project=None):
@@ -61,6 +66,6 @@ def open_view(iface, options):
         name, number = f"{VIEW_NAME} {number}", number + 1
     canvas = iface.createNewMapCanvas3D(name)
     if canvas is None:
-        raise RuntimeError("QGIS no pudo abrir la vista 3D. Revisa que el proyecto use coordenadas proyectadas.")
+        raise RuntimeError(tr("QGIS no pudo abrir la vista 3D. Revisa que el proyecto use coordenadas proyectadas."))
     configure(canvas.mapSettings(), options)
     return canvas

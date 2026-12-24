@@ -10,8 +10,8 @@ from qgis.PyQt.QtWidgets import (
     QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QCheckBox, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 from qgis.core import (
-    QgsFillSymbol, QgsLineSymbolLayer, QgsMarkerSymbolLayer, QgsSimpleFillSymbolLayer, QgsSimpleLineSymbolLayer,
-    QgsSymbolLayerUtils, QgsTemplatedLineSymbolLayerBase, QgsUnitTypes,
+    Qgis, QgsEllipseSymbolLayer, QgsFillSymbol, QgsLineSymbolLayer, QgsMarkerSymbolLayer, QgsSimpleFillSymbolLayer, QgsSimpleLineSymbolLayer,
+    QgsSimpleMarkerSymbolLayerBase, QgsSymbolLayerUtils, QgsTemplatedLineSymbolLayerBase, QgsUnitTypes,
 )
 from qgis.gui import QgsColorButton, QgsDoubleSpinBox
 
@@ -19,6 +19,7 @@ from ..core import layer_edit
 from . import theme
 from .class_view import Section
 from .panel_effects import EFFECTS
+from ..i18n import tr
 
 CONTROL_WIDTH = 96
 SWATCH = QSize(58, 28)
@@ -40,21 +41,25 @@ def choice(label, options, read, write):
     return Field(label, "choice", read, write, options)
 
 
-CAPS = [("Recto", Qt.PenCapStyle.FlatCap), ("Redondo", Qt.PenCapStyle.RoundCap), ("Cuadrado", Qt.PenCapStyle.SquareCap)]
-JOINS = [("Inglete", Qt.PenJoinStyle.MiterJoin), ("Redonda", Qt.PenJoinStyle.RoundJoin), ("Bisel", Qt.PenJoinStyle.BevelJoin)]
-PENS = [("Continuo", Qt.PenStyle.SolidLine), ("Guiones", Qt.PenStyle.DashLine), ("Puntos", Qt.PenStyle.DotLine),
-        ("Guion y punto", Qt.PenStyle.DashDotLine), ("Guion y 2 puntos", Qt.PenStyle.DashDotDotLine), ("Sin línea", Qt.PenStyle.NoPen)]
-BRUSHES = [("Sólido", Qt.BrushStyle.SolidPattern), ("Horizontal", Qt.BrushStyle.HorPattern), ("Vertical", Qt.BrushStyle.VerPattern),
-           ("Cruzado", Qt.BrushStyle.CrossPattern), ("Diagonal /", Qt.BrushStyle.BDiagPattern), ("Diagonal \\", Qt.BrushStyle.FDiagPattern),
-           ("Diagonal cruzado", Qt.BrushStyle.DiagCrossPattern), ("Puntos densos", Qt.BrushStyle.Dense2Pattern),
-           ("Puntos medios", Qt.BrushStyle.Dense4Pattern), ("Puntos ralos", Qt.BrushStyle.Dense6Pattern), ("Sin relleno", Qt.BrushStyle.NoBrush)]
-SHAPES = {"circle": "Círculo", "square": "Cuadrado", "diamond": "Rombo", "triangle": "Triángulo", "equilateral_triangle": "Triángulo equilátero",
-          "pentagon": "Pentágono", "hexagon": "Hexágono", "octagon": "Octágono", "star": "Estrella", "regular_star": "Estrella regular",
-          "cross": "Cruz", "cross_fill": "Cruz gruesa", "cross2": "Equis", "arrow": "Flecha", "line": "Línea", "rectangle": "Rectángulo",
-          "filled_arrowhead": "Punta de flecha", "arrowhead": "Punta abierta", "semi_circle": "Semicírculo", "quarter_circle": "Cuarto de círculo",
-          "third_circle": "Tercio de círculo", "diagonal_half_square": "Medio cuadrado diagonal", "half_square": "Medio cuadrado"}
-PLACEMENTS = [("A lo largo", "Interval"), ("En los vértices", "Vertex"), ("Al inicio", "FirstVertex"), ("Al final", "LastVertex"),
-              ("En el centro", "CentralPoint"), ("En cada tramo", "SegmentCenter")]
+CAPS = [(tr("Recto"), Qt.PenCapStyle.FlatCap), (tr("Redondeado"), Qt.PenCapStyle.RoundCap), (tr("Cuadrado"), Qt.PenCapStyle.SquareCap)]
+JOINS = [(tr("Ángulo"), Qt.PenJoinStyle.MiterJoin), (tr("Redondeado"), Qt.PenJoinStyle.RoundJoin), (tr("Biselado"), Qt.PenJoinStyle.BevelJoin)]
+PENS = [(tr("Continuo"), Qt.PenStyle.SolidLine), (tr("Guiones"), Qt.PenStyle.DashLine), (tr("Puntos"), Qt.PenStyle.DotLine),
+        (tr("Guion y punto"), Qt.PenStyle.DashDotLine), (tr("Guion y 2 puntos"), Qt.PenStyle.DashDotDotLine), (tr("Sin línea"), Qt.PenStyle.NoPen)]
+BRUSHES = [(tr("Sólido"), Qt.BrushStyle.SolidPattern), (tr("Horizontal"), Qt.BrushStyle.HorPattern), (tr("Vertical"), Qt.BrushStyle.VerPattern),
+           (tr("Cruzado"), Qt.BrushStyle.CrossPattern), (tr("Diagonal /"), Qt.BrushStyle.BDiagPattern), (tr("Diagonal \\"), Qt.BrushStyle.FDiagPattern),
+           (tr("Diagonal cruzado"), Qt.BrushStyle.DiagCrossPattern), (tr("Puntos densos"), Qt.BrushStyle.Dense2Pattern),
+           (tr("Puntos medios"), Qt.BrushStyle.Dense4Pattern), (tr("Puntos ralos"), Qt.BrushStyle.Dense6Pattern), (tr("Sin relleno"), Qt.BrushStyle.NoBrush)]
+SHAPES = {"circle": tr("Círculo"), "square": tr("Cuadrado"), "diamond": tr("Rombo"), "triangle": tr("Triángulo"), "equilateral_triangle": tr("Triángulo equilátero"),
+          "pentagon": tr("Pentágono"), "hexagon": tr("Hexágono"), "octagon": tr("Octágono"), "star": tr("Estrella"), "regular_star": tr("Estrella regular"),
+          "cross": tr("Cruz"), "cross_fill": tr("Cruz gruesa"), "cross2": tr("Equis"), "arrow": tr("Flecha"), "line": tr("Línea"), "rectangle": tr("Rectángulo"),
+          "filled_arrowhead": tr("Punta de flecha"), "arrowhead": tr("Punta abierta"), "semi_circle": tr("Semicírculo"), "quarter_circle": tr("Cuarto de círculo"),
+          "third_circle": tr("Tercio de círculo"), "right_half_triangle": tr("Medio triángulo derecho"), "left_half_triangle": tr("Medio triángulo izquierdo"), "diagonal_half_square": tr("Medio cuadrado diagonal"), "half_square": tr("Medio cuadrado")}
+PLACEMENTS = [(tr("A lo largo de la línea"), "Interval"), (tr("En los vértices"), "Vertex"), (tr("Al inicio"), "FirstVertex"), (tr("Al final"), "LastVertex"),
+              (tr("En el centro"), "CentralPoint"), (tr("En cada tramo"), "SegmentCenter")]
+
+
+#: Partes de un símbolo: van con sangría debajo de él.
+INDENTED = {tr("Color del contorno"), tr("Ancho del contorno"), tr("Ancho de línea")}
 
 
 def dash_text(layer):
@@ -65,7 +70,7 @@ def set_dash(layer, text):
     """Plantilla «guion hueco guion hueco…»; vacía, línea continua. Lanza ``ValueError`` si no son números."""
     values = [float(part) for part in text.replace(",", ".").replace(";", " ").split()]
     if any(value < 0 for value in values) or (values and not any(values)):
-        raise ValueError("los largos deben ser positivos")
+        raise ValueError(tr("los largos deben ser positivos"))
     if len(values) % 2:
         values.append(values[-1])
     if values:
@@ -73,121 +78,214 @@ def set_dash(layer, text):
     layer.setUseCustomDashPattern(bool(values))
 
 
-def _shapes(layer):
-    """Formas del tipo de marcador: la elipse tiene su propia lista y no acepta las del marcador simple."""
-    found = [(name, title, type(layer).decodeShape(name)) for name, title in SHAPES.items()]
-    # Una forma que no conoce la elipse vuelve como círculo sin avisar: se comprueba de ida y vuelta.
-    return sorted(((title, shape) for name, title, (shape, known) in found if known and type(layer).encodeShape(shape) == name),
-                  key=lambda pair: pair[0])
+def _shapes(owner=QgsSimpleMarkerSymbolLayerBase):
+    """``owner``: la clase que lee los nombres; el marcador elíptico tiene su propia lista de formas."""
+    found = [(title, owner.decodeShape(name)) for name, title in SHAPES.items()]
+    return sorted(((title, shape) for title, (shape, known) in found if known), key=lambda pair: pair[0])
 
 
 def _placements():
-    return [(title, getattr(QgsTemplatedLineSymbolLayerBase, name)) for title, name in PLACEMENTS
-            if hasattr(QgsTemplatedLineSymbolLayerBase, name)]
+    return [(title, getattr(Qgis.MarkerLinePlacement, name)) for title, name in PLACEMENTS]
+
+
+def _placement(layer):
+    """La primera colocación activa (QGIS admite varias a la vez)."""
+    active = layer.placements()
+    return next((value for _title, value in _placements() if active & value), None)
+
+
+def _marker_enum(family, name):
+    """``VerticalAnchorPoint`` y ``HorizontalAnchorPoint`` pasaron a ``Qgis`` en las versiones nuevas."""
+    container = getattr(Qgis, family, None) or getattr(QgsMarkerSymbolLayer, family)
+    return getattr(container, name) if hasattr(container, name) else getattr(QgsMarkerSymbolLayer, name)
+
+
+def _anchors():
+    rows = (("Top", tr("Superior")), ("VCenter", tr("Centro")), ("Bottom", tr("Inferior")))
+    columns = (("Left", "izquierda"), ("HCenter", ""), ("Right", "derecha"))
+    return [(f"{row} {column}".strip(), (_marker_enum("VerticalAnchorPoint", vertical), _marker_enum("HorizontalAnchorPoint", horizontal)))
+            for vertical, row in rows for horizontal, column in columns]
+
+
+def _set_anchor(layer, value):
+    layer.setVerticalAnchorPoint(value[0])
+    layer.setHorizontalAnchorPoint(value[1])
+
+
+def _nested_layer(layer):
+    """La única capa del símbolo de adentro (marcador en trama o en la línea); ``None`` si hay que editarlo aparte."""
+    symbol = layer.subSymbol()
+    if symbol is None or symbol.symbolLayerCount() != 1:
+        return None
+    inner = symbol.symbolLayer(0).clone()
+    return inner if isinstance(inner, QgsMarkerSymbolLayer) and sections_for(inner) else None
+
+
+def _inside(field, unit):
+    """El mismo control, pero sobre la capa del símbolo de adentro."""
+    def read(layer):
+        symbol = layer.subSymbol()
+        return field.read(symbol.symbolLayer(0))
+
+    def write(layer, value):
+        symbol = layer.subSymbol().clone()
+        inner = symbol.symbolLayer(0).clone()
+        field.write(inner, value)
+        symbol.changeSymbolLayer(0, inner)
+        layer.setSubSymbol(symbol)
+
+    options = (field.options[0] or unit, *field.options[1:]) if field.kind == "number" and field.options[0] is None else field.options
+    return Field(field.label, field.kind, read, write, options)
+
+
+def _with_marker(layer, placement):
+    """ArcGIS Pro muestra juntas las secciones del marcador y, al final, su ubicación en la línea o en el polígono."""
+    place = (tr("Ubicación de marcador"), True, placement)
+    whole = Field(tr("Símbolo"), "symbol", None, None, None)
+    inner = _nested_layer(layer)
+    if inner is None:
+        return [(tr("Apariencia"), True, [whole, color(tr("Color"), lambda x: x.color(), lambda x, v: x.setColor(v))]), place]
+    unit = QgsUnitTypes.toAbbreviatedString(inner.outputUnit())
+    sections = [(title, opened, [_inside(field, unit) for field in fields]) for title, opened, fields in _marker_sections(inner)]
+    sections[0][2].insert(0, whole)
+    return [*sections, place]
 
 
 def _arrow_sections():
-    return [("Apariencia", True, [
-        color("Color", lambda x: x.color(), lambda x, v: x.setColor(v)),
-        number("Ancho", lambda x: x.arrowWidth(), lambda x, v: x.setArrowWidth(v)),
-        number("Ancho inicial", lambda x: x.arrowStartWidth(), lambda x, v: x.setArrowStartWidth(v)),
-        number("Largo de la punta", lambda x: x.headLength(), lambda x, v: x.setHeadLength(v)),
-        number("Ancho de la punta", lambda x: x.headThickness(), lambda x, v: x.setHeadThickness(v))])]
+    return [(tr("Apariencia"), True, [
+        color(tr("Color"), lambda x: x.color(), lambda x, v: x.setColor(v)),
+        number(tr("Ancho"), lambda x: x.arrowWidth(), lambda x, v: x.setArrowWidth(v)),
+        number(tr("Ancho inicial"), lambda x: x.arrowStartWidth(), lambda x, v: x.setArrowStartWidth(v)),
+        number(tr("Largo de la punta"), lambda x: x.headLength(), lambda x, v: x.setHeadLength(v)),
+        number(tr("Ancho de la punta"), lambda x: x.headThickness(), lambda x, v: x.setHeadThickness(v))])]
 
 
 def _line_sections(layer):
     if layer.layerType() == "ArrowLine":
         return _arrow_sections()
-    if layer.layerType() == "LinearReferencing":  # sólo escribe distancias: no tiene ancho ni color de línea
-        return [("Apariencia", True, [number("Separación", lambda x: x.interval(), lambda x, v: x.setInterval(v), low=0.01)])]
-    appearance = [color("Color", lambda x: x.color(), lambda x, v: x.setColor(v))]
-    nested = isinstance(layer, QgsTemplatedLineSymbolLayerBase)
-    if not nested:
-        appearance.append(number("Ancho", lambda x: x.width(), lambda x, v: x.setWidth(v)))
-    sections = [("Apariencia", True, appearance)]
-    if nested:
-        appearance.insert(0, Field("Símbolo", "symbol", None, None, None))
-        sections.append(("Colocación del marcador", True, [
-            choice("Posición", _placements(), lambda x: x.placement(), lambda x, v: x.setPlacement(v)),
-            number("Separación", lambda x: x.interval(), lambda x, v: x.setInterval(v), low=0.01),
-            number("Inicio en la línea", lambda x: x.offsetAlongLine(), lambda x, v: x.setOffsetAlongLine(v)),
-            Field("Girar con la línea", "check", lambda x: x.rotateSymbols(), lambda x, v: x.setRotateSymbols(v), None),
-        ]))
     # En ArcGIS Pro el desplazamiento positivo va a la izquierda de la línea; en QGIS, a la derecha.
-    sections.append(("Efecto de desplazamiento", False, [
-        number("Desplazamiento", lambda x: -x.offset(), lambda x, v: x.setOffset(-v), low=-1000.0)]))
+    offset = number(tr("Desplazamiento"), lambda x: -x.offset(), lambda x, v: x.setOffset(-v), low=-1000.0)
+    if isinstance(layer, QgsTemplatedLineSymbolLayerBase):
+        placement = [
+            choice(tr("Ubicación"), _placements(), _placement, lambda x, v: x.setPlacements(v)),
+            number(tr("Separación"), lambda x: x.interval(), lambda x, v: x.setInterval(v), low=0.01),
+            number(tr("Desplazar a lo largo de la línea"), lambda x: x.offsetAlongLine(), lambda x, v: x.setOffsetAlongLine(v)),
+            number(tr("Desplazamiento perpendicular"), offset.read, offset.write, low=-1000.0),
+            Field(tr("Ángulo a la línea"), "check", lambda x: x.rotateSymbols(), lambda x, v: x.setRotateSymbols(v), None)]
+        if layer.layerType() == "MarkerLine":
+            return _with_marker(layer, placement)
+        return [(tr("Apariencia"), True, [Field(tr("Símbolo"), "symbol", None, None, None),
+                                      color(tr("Color"), lambda x: x.color(), lambda x, v: x.setColor(v))]),
+                (tr("Ubicación"), True, placement)]
+    sections = [(tr("Apariencia"), True, [color(tr("Color"), lambda x: x.color(), lambda x, v: x.setColor(v)),
+                                      number(tr("Ancho"), lambda x: x.width(), lambda x, v: x.setWidth(v))]),
+                (tr("Efecto Desplazamiento"), False, [offset])]
     if isinstance(layer, QgsSimpleLineSymbolLayer):
-        dashes = [Field("Plantilla de guiones", "text", dash_text, set_dash, "Largo del guion y del hueco, separados por espacios: 5 2"),
-                  choice("Estilo sin plantilla", PENS, lambda x: x.penStyle(), lambda x, v: x.setPenStyle(v))]
+        dashes = [choice(tr("Tipo de guión"), PENS, lambda x: x.penStyle(), lambda x, v: x.setPenStyle(v)),
+                  Field(tr("Plantilla de guiones"), "text", dash_text, set_dash, tr("Largo del guion y del hueco, separados por espacios: 5 2"))]
         if hasattr(layer, "setDashPatternOffset"):
-            dashes += [number("Inicio en la línea", lambda x: x.dashPatternOffset(), lambda x, v: x.setDashPatternOffset(v), low=-1000.0),
-                       Field("Ajustar a los extremos", "check", lambda x: x.alignDashPattern(), lambda x, v: x.setAlignDashPattern(v), None)]
-        sections.append(("Efecto de guiones", False, dashes))
-        sections.append(("Extremos y unión", False, [
-            choice("Tipo de extremo", CAPS, lambda x: x.penCapStyle(), lambda x, v: x.setPenCapStyle(v)),
-            choice("Tipo de unión", JOINS, lambda x: x.penJoinStyle(), lambda x, v: x.setPenJoinStyle(v))]))
+            dashes += [number(tr("Desplazar a lo largo de la línea"), lambda x: x.dashPatternOffset(), lambda x, v: x.setDashPatternOffset(v), low=-1000.0),
+                       Field(tr("Ajustar en los finales de la línea"), "check", lambda x: x.alignDashPattern(), lambda x, v: x.setAlignDashPattern(v), None)]
+        sections.append((tr("Efecto Guión"), False, dashes))
+        sections.append((tr("Tope y uniones"), False, [
+            choice(tr("Tipo de tope"), CAPS, lambda x: x.penCapStyle(), lambda x, v: x.setPenCapStyle(v)),
+            choice(tr("Tipo de unión"), JOINS, lambda x: x.penJoinStyle(), lambda x, v: x.setPenJoinStyle(v))]))
     return sections
 
 
 def _marker_sections(layer):
     appearance, sections = [], []
     if hasattr(layer, "setShape") and hasattr(layer, "shape"):
-        appearance.append(choice("Forma", _shapes(layer), lambda x: x.shape(), lambda x, v: x.setShape(v)))
-    appearance.append(color("Color", lambda x: x.color(), lambda x, v: x.setColor(v)))
+        appearance.append(choice(tr("Forma"), _shapes(QgsEllipseSymbolLayer if layer.layerType() == "EllipseMarker" else QgsSimpleMarkerSymbolLayerBase),
+                                  lambda x: x.shape(), lambda x, v: x.setShape(v)))
+    appearance.append(color(tr("Color"), lambda x: x.color(), lambda x, v: x.setColor(v)))
     if layer.layerType() in ("SimpleMarker", "SvgMarker", "EllipseMarker", "FontMarker"):
-        appearance.append(color("Color de contorno", lambda x: x.strokeColor(), lambda x, v: x.setStrokeColor(v)))
-        appearance.append(number("Ancho de contorno", lambda x: x.strokeWidth(), lambda x, v: x.setStrokeWidth(v)))
-    appearance.append(number("Tamaño", lambda x: x.size(), lambda x, v: x.setSize(v)))
-    sections.append(("Apariencia", True, appearance))
+        appearance.append(color(tr("Color del contorno"), lambda x: x.strokeColor(), lambda x, v: x.setStrokeColor(v)))
+        appearance.append(number(tr("Ancho del contorno"), lambda x: x.strokeWidth(), lambda x, v: x.setStrokeWidth(v)))
+    appearance.append(number(tr("Tamaño"), lambda x: x.size(), lambda x, v: x.setSize(v)))
+    sections.append((tr("Apariencia"), True, appearance))
+    sections.append((tr("Posición"), False, [
+        choice(tr("Punto de anclaje"), _anchors(), lambda x: (x.verticalAnchorPoint(), x.horizontalAnchorPoint()), _set_anchor)]))
     # Los ángulos de ArcGIS Pro van en sentido antihorario; los de QGIS, horario.
-    sections.append(("Rotación", False, [number("Ángulo", lambda x: -x.angle(), lambda x, v: x.setAngle(-v), "°", -360, 360, 1)]))
-    sections.append(("Posición", False, [
-        number("Desplazamiento X", lambda x: x.offset().x(), lambda x, v: x.setOffset(QPointF(v, x.offset().y())), low=-1000.0),
-        number("Desplazamiento Y", lambda x: -x.offset().y(), lambda x, v: x.setOffset(QPointF(x.offset().x(), -v)), low=-1000.0)]))
+    sections.append((tr("Rotación"), False, [number(tr("Ángulo"), lambda x: -x.angle(), lambda x, v: x.setAngle(-v), "°", -360, 360, 1)]))
+    sections.append((tr("Distancia de desplazamiento"), False, [
+        number(tr("Desplazamiento X"), lambda x: x.offset().x(), lambda x, v: x.setOffset(QPointF(v, x.offset().y())), low=-1000.0),
+        number(tr("Desplazamiento Y"), lambda x: -x.offset().y(), lambda x, v: x.setOffset(QPointF(x.offset().x(), -v)), low=-1000.0)]))
     return sections
+
+
+def _hatch_width(layer, value):
+    symbol = layer.subSymbol().clone()
+    symbol.setWidth(value)
+    layer.setSubSymbol(symbol)
+
+
+def _pattern_sections(layer):
+    """Marcador que rellena el polígono."""
+    placement = [
+        number(tr("Paso X"), lambda x: x.distanceX(), lambda x, v: x.setDistanceX(v), low=0.01),
+        number(tr("Paso Y"), lambda x: x.distanceY(), lambda x, v: x.setDistanceY(v), low=0.01),
+        number(tr("Ángulo de cuadrícula"), lambda x: -x.angle(), lambda x, v: x.setAngle(-v), "°", -360, 360, 1),
+        Field(tr("Cambiar las filas impares"), "check", lambda x: x.displacementX() != 0,
+              lambda x, v: x.setDisplacementX(x.distanceX() / 2 if v else 0), None),
+        number(tr("Desplazamiento X"), lambda x: x.offsetX(), lambda x, v: x.setOffsetX(v), low=-1000.0),
+        number(tr("Desplazamiento Y"), lambda x: x.offsetY(), lambda x, v: x.setOffsetY(v), low=-1000.0)]
+    modes = getattr(Qgis, "MarkerClipMode", None)
+    if modes is not None:
+        placement.insert(0, choice(tr("Recorte"), [
+            (tr("Recortar en el límite"), modes.Shape), (tr("Con el centro adentro"), modes.CentroidWithin),
+            (tr("Solo marcadores enteros"), modes.CompletelyWithin), (tr("Sin recorte"), modes.NoClipping)],
+            lambda x: x.clipMode(), lambda x, v: x.setClipMode(v)))
+    return _with_marker(layer, placement)
 
 
 def _fill_sections(layer):
     kind = layer.layerType()
-    plain = color("Color", lambda x: x.color(), lambda x, v: x.setColor(v))
-    nested = Field("Símbolo", "symbol", None, None, None)
+    plain = color(tr("Color"), lambda x: x.color(), lambda x, v: x.setColor(v))
     if isinstance(layer, QgsSimpleFillSymbolLayer):
-        return [("Apariencia", True, [plain, choice("Trama", BRUSHES, lambda x: x.brushStyle(), lambda x, v: x.setBrushStyle(v))]),
-                ("Contorno", True, [
-                    color("Color", lambda x: x.strokeColor(), lambda x, v: x.setStrokeColor(v)),
-                    number("Ancho", lambda x: x.strokeWidth(), lambda x, v: x.setStrokeWidth(v)),
-                    choice("Estilo", PENS, lambda x: x.strokeStyle(), lambda x, v: x.setStrokeStyle(v)),
-                    choice("Unión", JOINS, lambda x: x.penJoinStyle(), lambda x, v: x.setPenJoinStyle(v))])]
+        outlined = layer.strokeStyle() != Qt.PenStyle.NoPen
+        return [(tr("Apariencia"), True, [plain, choice(tr("Patrón"), BRUSHES, lambda x: x.brushStyle(), lambda x, v: x.setBrushStyle(v))]),
+                (tr("Contorno"), outlined, [
+                    color(tr("Color"), lambda x: x.strokeColor(), lambda x, v: x.setStrokeColor(v)),
+                    number(tr("Ancho"), lambda x: x.strokeWidth(), lambda x, v: x.setStrokeWidth(v)),
+                    choice(tr("Tipo de guión"), PENS, lambda x: x.strokeStyle(), lambda x, v: x.setStrokeStyle(v)),
+                    choice(tr("Tipo de unión"), JOINS, lambda x: x.penJoinStyle(), lambda x, v: x.setPenJoinStyle(v))])]
+    colors = Field(tr("Colores"), "colors", lambda x: (x.color(), x.color2()), lambda x, v: (x.setColor(v[0]), x.setColor2(v[1])), None)
     if kind == "GradientFill":
-        return [("Apariencia", True, [
-            color("Color 1", lambda x: x.color(), lambda x, v: x.setColor(v)),
-            color("Color 2", lambda x: x.color2(), lambda x, v: x.setColor2(v)),
-            number("Ángulo", lambda x: -x.angle(), lambda x, v: x.setAngle(-v), "°", -360, 360, 1)])]
-    if kind == "LinePatternFill":
-        return [("Apariencia", True, [nested, plain]), ("Trama", True, [
-            number("Ángulo", lambda x: x.lineAngle(), lambda x, v: x.setLineAngle(v), "°", -360, 360, 1),
-            number("Separación", lambda x: x.distance(), lambda x, v: x.setDistance(v), low=0.01),
-            number("Desplazamiento", lambda x: x.offset(), lambda x, v: x.setOffset(v), low=-1000.0)])]
-    if kind == "PointPatternFill":
-        return [("Apariencia", True, [nested, plain]), ("Colocación del marcador", True, [
-            number("Separación X", lambda x: x.distanceX(), lambda x, v: x.setDistanceX(v), low=0.01),
-            number("Separación Y", lambda x: x.distanceY(), lambda x, v: x.setDistanceY(v), low=0.01),
-            number("Corrimiento X", lambda x: x.displacementX(), lambda x, v: x.setDisplacementX(v), low=-1000.0),
-            number("Corrimiento Y", lambda x: x.displacementY(), lambda x, v: x.setDisplacementY(v), low=-1000.0)])]
-    if kind == "RandomMarkerFill":
-        return [("Apariencia", True, [nested, plain]), ("Colocación del marcador", True, [
-            number("Marcadores", lambda x: x.pointCount(), lambda x, v: x.setPointCount(int(v)), "", 0, 100000, 0),
-            number("Semilla", lambda x: x.seed(), lambda x, v: x.setSeed(int(v)), "", 0, 100000, 0)])]
-    if kind == "CentroidFill":
-        return [("Apariencia", True, [nested, plain])]
+        types = Qgis.GradientType
+        return [(tr("Apariencia"), True, [colors]), (tr("Patrón"), True, [
+            choice(tr("Dirección"), [(tr("Lineal"), types.Linear), (tr("Circular"), types.Radial), (tr("Cónica"), types.Conical)],
+                   lambda x: x.gradientType(), lambda x, v: x.setGradientType(v)),
+            number(tr("Ángulo"), lambda x: -x.angle(), lambda x, v: x.setAngle(-v), "°", -360, 360, 1)])]
     if kind == "ShapeburstFill":
-        return [("Apariencia", True, [plain, color("Color 2", lambda x: x.color2(), lambda x, v: x.setColor2(v))])]
+        return [(tr("Apariencia"), True, [colors]), (tr("Patrón"), True, [
+            choice(tr("Extensión"), [(tr("Toda la forma"), True), (tr("Absoluto"), False)], lambda x: x.useWholeShape(), lambda x, v: x.setUseWholeShape(v)),
+            number(tr("Tamaño"), lambda x: x.maxDistance(), lambda x, v: x.setMaxDistance(v))])]
+    if kind == "LinePatternFill":
+        line = layer.subSymbol()
+        unit = QgsUnitTypes.toAbbreviatedString(line.outputUnit())
+        return [(tr("Apariencia"), True, [Field(tr("Símbolo de línea tramada"), "symbol", None, None, None), plain,
+                                      number(tr("Ancho de línea"), lambda x: x.subSymbol().width(), _hatch_width, unit)]),
+                (tr("Patrón"), True, [
+                    number(tr("Ángulo"), lambda x: x.lineAngle(), lambda x, v: x.setLineAngle(v), "°", -360, 360, 1),
+                    number(tr("Separación"), lambda x: x.distance(), lambda x, v: x.setDistance(v), low=0.01),
+                    number(tr("Desplazamiento"), lambda x: x.offset(), lambda x, v: x.setOffset(v), low=-1000.0)])]
+    if kind == "PointPatternFill":
+        return _pattern_sections(layer)
+    if kind == "RandomMarkerFill":
+        return _with_marker(layer, [
+            number(tr("Marcadores"), lambda x: x.pointCount(), lambda x, v: x.setPointCount(int(v)), "", 0, 100000, 0),
+            number(tr("Valor de inicialización"), lambda x: x.seed(), lambda x, v: x.setSeed(int(v)), "", 0, 100000, 0)])
+    if kind == "CentroidFill":
+        return _with_marker(layer, [
+            Field(tr("Dentro del polígono"), "check", lambda x: x.pointOnSurface(), lambda x, v: x.setPointOnSurface(v), None),
+            Field(tr("En cada parte"), "check", lambda x: x.pointOnAllParts(), lambda x, v: x.setPointOnAllParts(v), None)])
     return []
 
 
 def sections_for(layer):
     """``[(título, abierta, [Field])]`` de una capa; vacío si solo la puede editar QGIS."""
-    if layer.layerType() in ("GeometryGenerator", "VectorField", "MaskMarker"):
+    if layer.layerType() in ("GeometryGenerator", "VectorField", "MaskMarker", "LinearReferencing"):
         return []
     if isinstance(layer, QgsLineSymbolLayer):
         return _line_sections(layer)
@@ -207,9 +305,9 @@ def native_effects(layer):
     """``[(nombre, quitar)]`` de los efectos que QGIS guarda como propiedades de la línea."""
     found = []
     if isinstance(layer, QgsLineSymbolLayer) and layer.offset():
-        found.append(("Desplazamiento", lambda x: x.setOffset(0)))
+        found.append((tr("Desplazamiento"), lambda x: x.setOffset(0)))
     if isinstance(layer, QgsSimpleLineSymbolLayer) and layer.useCustomDashPattern():
-        found.append(("Guiones", lambda x: x.setUseCustomDashPattern(False)))
+        found.append((tr("Guión"), lambda x: x.setUseCustomDashPattern(False)))
     return found
 
 
@@ -236,10 +334,14 @@ def color_button(value, on_change):
     return button
 
 
-def form_row(form, label, control):
-    """Nombre a la izquierda y control pegado a la derecha, como en ArcGIS Pro."""
+def form_row(form, label, control, indented=False):
+    """Nombre a la izquierda y control pegado a la derecha, como en ArcGIS Pro; una casilla lleva su propio nombre."""
+    if isinstance(control, QCheckBox):
+        control.setText(label)
+        form.addRow(control)
+        return control
     row = QHBoxLayout()
-    row.setContentsMargins(0, 1, 0, 1)
+    row.setContentsMargins(8 if indented else 0, 1, 0, 1)
     text = QLabel(label)
     text.setWordWrap(True)
     row.addWidget(text, 1)
@@ -292,7 +394,7 @@ class LayerRow(QFrame):
         row.setSpacing(6)
         self.check = QCheckBox()
         self.check.setChecked(layer.enabled())
-        self.check.setToolTip("Dibujar esta capa")
+        self.check.setToolTip(tr("Dibujar esta capa"))
         self.check.toggled.connect(lambda on: page.edit(index, lambda x, _e: x.setEnabled(on)))
         row.addWidget(self.check)
         self.sample = swatch(layer, page.symbol.type())
@@ -308,7 +410,7 @@ class LayerRow(QFrame):
         if self.kind.findData(layer.layerType()) < 0:
             self.kind.addItem(layer_edit.type_name(layer.layerType()), layer.layerType())
         self.kind.setCurrentIndex(self.kind.findData(layer.layerType()))
-        self.kind.setToolTip("Tipo de capa")
+        self.kind.setToolTip(tr("Tipo de capa"))
         self.kind.activated.connect(lambda _i: page.change_type(index, self.kind.currentData()))
         row.addWidget(self.kind, 1)
         self.lock = flat_button("candado_abierto", "", None)
@@ -321,7 +423,7 @@ class LayerRow(QFrame):
 
     def _show_lock(self, locked):
         self.lock.setIcon(theme.icon("candado_cerrado" if locked else "candado_abierto"))
-        self.lock.setToolTip("Color bloqueado: no cambia con la clase ni con la rampa" if locked else "Bloquear el color de esta capa")
+        self.lock.setToolTip(tr("Color bloqueado: no cambia con la clase ni con la rampa") if locked else tr("Bloquear el color de esta capa"))
 
     def _on_lock(self, locked):
         self._show_lock(locked)
@@ -410,15 +512,16 @@ class LayersPage(QWidget):
         for title, opened, fields in sections:
             _box, form = section(layout, title, opened)
             for field in fields:
-                self.controls[f"{title}/{field.label}"] = form_row(form, field.label, self._control(index, layer, field))
+                control = form_row(form, field.label, self._control(index, layer, field), field.label in INDENTED)
+                self.controls[f"{title}/{field.label}"] = control
         for position, effect in enumerate(effects):
             self._effect_section(layout, index, position, effect)
         if not sections:
-            note = QLabel("Este tipo de capa se edita con las opciones de QGIS.")
+            note = QLabel(tr("Este tipo de capa se edita con las opciones de QGIS."))
             note.setWordWrap(True)
             layout.addWidget(note)
-        box, _form = section(layout, "Opciones de QGIS", False)
-        box.header.setToolTip("Todas las opciones de la capa en QGIS, con valores definidos por datos y efectos de dibujo")
+        box, _form = section(layout, tr("Opciones de QGIS"), False)
+        box.header.setToolTip(tr("Todas las opciones de la capa en QGIS, con valores definidos por datos y efectos de dibujo"))
         box.header.toggled.connect(lambda opened: opened and self.open_native(index, box))
         self.native_box = box
         if not sections:
@@ -427,7 +530,7 @@ class LayersPage(QWidget):
 
     def _control(self, index, layer, field):
         def write(value):
-            self.edit(index, lambda x, _effects: field.write(x, value))
+            self.edit(index, lambda x, _effects: field.write(x, value) and None)
 
         if field.kind == "number":
             unit, low, high, decimals = field.options
@@ -436,6 +539,13 @@ class LayersPage(QWidget):
             control.valueChanged.connect(write)
         elif field.kind == "color":
             control = color_button(field.read(layer), write)
+        elif field.kind == "colors":
+            control = QWidget()
+            row = QHBoxLayout(control)
+            row.setContentsMargins(0, 0, 0, 0)
+            control.buttons = [color_button(value, lambda *_: write([button.color() for button in control.buttons])) for value in field.read(layer)]
+            for button in control.buttons:
+                row.addWidget(button)
         elif field.kind == "choice":
             control = QComboBox()
             current = field.read(layer)
@@ -466,7 +576,7 @@ class LayersPage(QWidget):
             write(control.text())
         except ValueError:
             control.setStyleSheet("border: 1px solid #d9534f;")
-            control.setToolTip("Escribe solo números separados por espacios, por ejemplo: 5 2")
+            control.setToolTip(tr("Escribe solo números separados por espacios, por ejemplo: 5 2"))
         else:
             control.setStyleSheet("")
 
@@ -474,7 +584,7 @@ class LayersPage(QWidget):
         from .panel_base import RendererPanel
 
         kind = "line" if layer.layerType() in ("LinePatternFill", "HashLine") else "point"
-        button = RendererPanel.make_symbol_button("Símbolo de la capa")
+        button = RendererPanel.make_symbol_button(tr("Símbolo de la capa"))
         RendererPanel.set_symbol_type(button, kind)
         button.setLayer(self.owner.layer)
         button.setSymbol(layer.subSymbol())
@@ -483,7 +593,7 @@ class LayersPage(QWidget):
 
     def _effect_section(self, layout, index, position, effect):
         name = effect_name(effect)
-        _box, form = section(layout, f"Efecto: {name}")
+        _box, form = section(layout, tr("Efecto {name}").format(name=name))
         params = next((entry[2] for entry in EFFECTS if entry[1] == effect.get("type")
                        and {p[0] for p in entry[2]} >= {k for k in effect if k in ("seed",)}), [])
 
@@ -496,16 +606,16 @@ class LayersPage(QWidget):
             spin.valueChanged.connect(lambda value, key=key: write(key, value))
             self.controls[f"{name}/{text}"] = form_row(form, text, spin)
         if effect.get("type") == "CIMGeometricEffectWave":
-            waves = [("Senoidal", "Sinus"), ("Cuadrada", "Square"), ("Triangular", "Triangle"), ("Aleatoria", "Random")]
+            waves = [(tr("Senoidal"), "Sinus"), (tr("Cuadrada"), "Square"), (tr("Triangular"), "Triangle"), (tr("Aleatoria"), "Random")]
             combo = QComboBox()
             for title, value in waves:
                 combo.addItem(title, value)
             combo.setFixedWidth(CONTROL_WIDTH)
             combo.setCurrentIndex(max(0, combo.findData(str(effect.get("waveform", "Sinus")).split(".")[-1])))
             combo.activated.connect(lambda i: write("waveform", waves[i][1]))
-            self.controls[f"{name}/Forma"] = form_row(form, "Forma de onda", combo)
+            self.controls[f"{name}/Forma"] = form_row(form, tr("Forma de onda"), combo)
         if not form.rowCount():
-            form.addRow(QLabel("Sin opciones."))
+            form.addRow(QLabel(tr("Sin opciones.")))
 
     def open_native(self, index, box):
         """El editor de QGIS para la capa sin sus efectos geométricos."""
@@ -538,7 +648,7 @@ class DragHandle(QLabel):
         self.page, self.index = page, index
         self.setPixmap(theme.icon("mover").pixmap(QSize(14, 18)))
         self.setCursor(Qt.CursorShape.SizeVerCursor)
-        self.setToolTip("Arrastra para cambiar el orden")
+        self.setToolTip(tr("Arrastra para cambiar el orden"))
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
     def mousePressEvent(self, event):  # noqa: N802
@@ -566,15 +676,15 @@ class StructurePage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(2)
-        _box, form = section(layout, "Símbolo")
-        form.addRow(QLabel("Efectos globales"))
+        _box, form = section(layout, tr("Símbolo"))
+        form.addRow(QLabel(tr("Efectos globales")))
         everything = [index for index in range(self.symbol.symbolLayerCount())
                       if layer_edit.accepts_effects(layer_edit.unwrap(self.symbol.symbolLayer(index))[0])]
         self.global_button = self._effect_button(everything)
-        self.global_button.setToolTip("Agrega el efecto a todas las capas" if everything else "Los marcadores no llevan efectos geométricos")
+        self.global_button.setToolTip(tr("Agrega el efecto a todas las capas") if everything else tr("Los marcadores no llevan efectos geométricos"))
         form.addRow(self.global_button)
-        _box, form = section(layout, "Capas")
-        self.add_button = QPushButton("Agregar capa de símbolo")
+        _box, form = section(layout, tr("Capas"))
+        self.add_button = QPushButton(tr("Agregar capa de símbolo"))
         menu = QMenu(self.add_button)
         for group, kinds in layer_edit.layer_types(self.symbol):
             target = menu.addMenu(group) if isinstance(self.symbol, QgsFillSymbol) else menu
@@ -587,8 +697,8 @@ class StructurePage(QWidget):
         form.addRow(self.block_area)
         self.blocks = {}
         self.refresh_blocks()
-        self.native_box, _form = section(layout, "Editor de QGIS", False)
-        self.native_box.header.setToolTip("El editor de símbolos de QGIS, con símbolos dentro de símbolos")
+        self.native_box, _form = section(layout, tr("Editor de QGIS"), False)
+        self.native_box.header.setToolTip(tr("El editor de símbolos de QGIS, con símbolos dentro de símbolos"))
         self.native_box.header.toggled.connect(lambda opened: opened and owner.editor)
         layout.addStretch(1)
 
@@ -615,15 +725,15 @@ class StructurePage(QWidget):
         return row
 
     def _effect_button(self, indexes):
-        button = QPushButton("Agregar efecto")
+        button = QPushButton(tr("Agregar efecto"))
         button.setEnabled(bool(indexes))
         button.setMaximumWidth(130)
         layers = [layer_edit.unwrap(self.symbol.symbolLayer(index))[0] for index in indexes]
         menu = QMenu(button)
         if layers and all(isinstance(layer, QgsLineSymbolLayer) for layer in layers):
-            menu.addAction("Desplazamiento").triggered.connect(lambda *_: self.add_native(indexes, "offset"))
+            menu.addAction(tr("Desplazamiento")).triggered.connect(lambda *_: self.add_native(indexes, "offset"))
             if all(isinstance(layer, QgsSimpleLineSymbolLayer) for layer in layers):
-                menu.addAction("Guiones").triggered.connect(lambda *_: self.add_native(indexes, "dashes"))
+                menu.addAction(tr("Guión")).triggered.connect(lambda *_: self.add_native(indexes, "dashes"))
         shared = [entry for entry in EFFECTS if layers and all(entry in layer_edit.effects_for(layer, EFFECTS) for layer in layers)]
         for entry in shared:
             menu.addAction(entry[0].split(" (")[0] if entry[0] != shared[0][0] else entry[0]).triggered.connect(
@@ -642,14 +752,14 @@ class StructurePage(QWidget):
         head.setSpacing(4)
         head.addWidget(DragHandle(self, index))
         tone = theme.colors()["tone"]
-        fold = flat_button(f"abajo_{tone}", "Mostrar u ocultar los efectos", None)
+        fold = flat_button(f"abajo_{tone}", tr("Mostrar u ocultar los efectos"), None)
         fold.setIconSize(QSize(10, 10))
         head.addWidget(fold)
         sample = swatch(layer, self.symbol.type())
         sample.setToolTip(layer_edit.type_name(layer.layerType()))
         head.addWidget(sample)
-        head.addWidget(flat_button("copiar", "Duplicar la capa", lambda: self.duplicate(index)))
-        block.remove = flat_button(f"quitar_{tone}", "Quitar la capa", lambda: self.remove(index))
+        head.addWidget(flat_button("copiar", tr("Duplicar la capa"), lambda: self.duplicate(index)))
+        block.remove = flat_button(f"quitar_{tone}", tr("Quitar la capa"), lambda: self.remove(index))
         block.remove.setEnabled(self.symbol.symbolLayerCount() > 1)
         head.addWidget(block.remove)
         head.addStretch(1)
@@ -659,7 +769,7 @@ class StructurePage(QWidget):
         rows = QVBoxLayout(body)
         rows.setContentsMargins(40, 0, 0, 2)
         rows.setSpacing(0)
-        rows.addWidget(QLabel("Efectos de la capa"))
+        rows.addWidget(QLabel(tr("Efectos de capa")))
         block.effect_rows = []
         listed = [(name, lambda clear=clear: self._change(index, lambda x, _e: clear(x))) for name, clear in native_effects(layer)]
         listed += [(effect_name(effect), lambda i=i: self._change(index, lambda _x, e: e.pop(i) and None)) for i, effect in enumerate(effects)]
@@ -669,7 +779,7 @@ class StructurePage(QWidget):
             label = QLabel(name)
             label.setMinimumWidth(84)
             row.addWidget(label)
-            row.addWidget(flat_button(f"quitar_{tone}", f"Quitar el efecto {name}", clear))
+            row.addWidget(flat_button(f"quitar_{tone}", tr("Quitar el efecto {name}").format(name=name), clear))
             row.addStretch(1)
             rows.addLayout(row)
             block.effect_rows.append((name, clear))

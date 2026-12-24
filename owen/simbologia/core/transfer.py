@@ -14,6 +14,7 @@ from qgis.core import QgsRenderContext
 
 from .. import simbologia_3d
 from ..compat import geometry_kind, is_raster, style_categories
+from ..i18n import tr
 
 CATEGORIES = ("Symbology", "Symbology3D", "Labeling", "Diagrams", "CustomProperties")
 
@@ -24,7 +25,7 @@ def export_style(layer):
     document.appendChild(document.createElement("qgis"))
     error = layer.exportNamedStyle(document, categories=style_categories(*CATEGORIES))
     if error:
-        raise ValueError(f"No se pudo leer la simbología de la capa: {error}")
+        raise ValueError(tr("No se pudo leer la simbología de la capa: {error}").format(error=error))
     return document.toString()
 
 
@@ -32,11 +33,11 @@ def import_style(layer, xml):
     """Aplica un estilo XML a la capa."""
     document = QDomDocument()
     if not document.setContent(xml):
-        raise ValueError("El estilo guardado no es válido.")
+        raise ValueError(tr("El estilo guardado no es válido."))
     result = layer.importNamedStyle(document, categories=style_categories(*CATEGORIES))
     ok, message = (result if isinstance(result, tuple) else (result, ""))
     if not ok:
-        raise ValueError(f"QGIS no pudo aplicar la simbología: {message}")
+        raise ValueError(tr("QGIS no pudo aplicar la simbología: {message}").format(message=message))
     layer.triggerRepaint()
 
 
@@ -113,18 +114,18 @@ def compatible_layers(target, project_layers):
 def transfer_symbology(source, target, mapping=None):
     """Copia la simbología de ``source`` a ``target``. Devuelve los campos que faltaban y se corrigieron."""
     if is_raster(source) != is_raster(target):
-        raise ValueError("No se puede copiar simbología entre una capa vectorial y un ráster.")
+        raise ValueError(tr("No se puede copiar simbología entre una capa vectorial y un ráster."))
     if is_raster(target):
         needed = source.renderer().usesBands() if source.renderer() is not None else []
         if needed and max(needed) > target.bandCount():
-            raise ValueError(f"La capa de destino tiene {target.bandCount()} banda(s) y la simbología usa la banda {max(needed)}.")
+            raise ValueError(tr("La capa de destino tiene {bandCount} banda(s) y la simbología usa la banda {needed}.").format(bandCount=target.bandCount(), needed=max(needed)))
     elif geometry_kind(source) != geometry_kind(target):
-        raise ValueError("Las capas tienen distinto tipo de geometría (punto, línea o polígono).")
+        raise ValueError(tr("Las capas tienen distinto tipo de geometría (punto, línea o polígono)."))
     mapping = {old: new for old, new in (mapping or {}).items() if new}
     present = set() if is_raster(target) else {field.name() for field in target.fields()}
     unresolved = [name for name in missing_fields(source, target) if mapping.get(name) not in present]
     if unresolved:
-        raise ValueError("Falta elegir un campo equivalente para: " + ", ".join(unresolved))
+        raise ValueError(tr("Falta elegir un campo equivalente para: ") + ", ".join(unresolved))
     xml = remap_fields(export_style(source), mapping)
     import_style(target, xml)
     return sorted(mapping)
@@ -190,11 +191,11 @@ class StyleHistory:
     def undo(self, layer):
         stack = self._stack.get(layer.id()) or []
         if not stack:
-            raise ValueError("No hay cambios que deshacer.")
+            raise ValueError(tr("No hay cambios que deshacer."))
         import_style(layer, stack.pop())
 
     def reset(self, layer):
         if layer.id() not in self._baseline:
-            raise ValueError("No hay un estilo original guardado para esta capa.")
+            raise ValueError(tr("No hay un estilo original guardado para esta capa."))
         self._stack[layer.id()] = []
         import_style(layer, self._baseline[layer.id()])

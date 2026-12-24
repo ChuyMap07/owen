@@ -48,13 +48,14 @@ from .model import (
     Overlay,
 )
 from .render import FrameRenderer
+from .i18n import tr
 
 PROJECT_SCOPE, PROJECT_KEY = "SimbologiaAvanzada", "animacion"
 PREVIEW_FPS = 15
 ANCHORS = {
-    "Arriba al centro": (0, 1), "Arriba a la izquierda": (0, 0), "Arriba a la derecha": (0, 2),
-    "Centro": (1, 1),
-    "Abajo al centro": (2, 1), "Abajo a la izquierda": (2, 0), "Abajo a la derecha": (2, 2),
+    tr("Arriba al centro"): (0, 1), tr("Arriba a la izquierda"): (0, 0), tr("Arriba a la derecha"): (0, 2),
+    tr("Centro"): (1, 1),
+    tr("Abajo al centro"): (2, 1), tr("Abajo a la izquierda"): (2, 0), tr("Abajo a la derecha"): (2, 2),
 }
 
 
@@ -153,7 +154,7 @@ class PreviewLabel(QLabel):
 
 class AnimationDock(QDockWidget):
     def __init__(self, iface, parent=None):
-        super().__init__("Animación de mapas", parent)
+        super().__init__(tr("Animación de mapas"), parent)
         self.setObjectName("SimbologiaAvanzadaAnimacion")
         self.iface = iface
         self.canvas = iface.mapCanvas()
@@ -177,9 +178,9 @@ class AnimationDock(QDockWidget):
         font = self.tabs.tabBar().font()  # las cinco pestañas caben en 380 px
         font.setPointSizeF(font.pointSizeF() * 0.88)
         self.tabs.tabBar().setFont(font)
-        for title, page in (("Vistas", self._build_keyframes()), ("Texto", self._build_overlays()),
-                            ("Símbolos", self._build_symbols()), ("Viento", self._build_wind()),
-                            ("Video", self._build_export())):
+        for title, page in ((tr("Vistas"), self._build_keyframes()), (tr("Texto"), self._build_overlays()),
+                            (tr("Símbolos"), self._build_symbols()), (tr("Viento"), self._build_wind()),
+                            (tr("Video"), self._build_export())):
             page.layout().setContentsMargins(4, 6, 4, 4)
             area = QScrollArea()
             area.setWidgetResizable(True)
@@ -200,14 +201,14 @@ class AnimationDock(QDockWidget):
         box = QWidget()
         layout = QVBoxLayout(box)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.preview = PreviewLabel("Agrega vistas para ver aquí la animación.")
+        self.preview = PreviewLabel(tr("Agrega vistas para ver aquí la animación."))
         self.preview.clicked.connect(self._place_overlay)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(160, 150)
         self.preview.setStyleSheet("background: palette(dark);")
         self.play_button = QToolButton()
         self.play_button.setText("▶")
-        self.play_button.setToolTip("Reproducir en la vista previa")
+        self.play_button.setToolTip(tr("Reproducir en la vista previa"))
         self.play_button.clicked.connect(lambda *_: self.toggle_play())
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(0, 0)
@@ -224,29 +225,29 @@ class AnimationDock(QDockWidget):
     def _build_keyframes(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        add = _button("Agregar vista", self.add_view, "Guarda la cámara, el tiempo y las capas del mapa actual")
-        pause = _button("Pausa", self.add_hold, "Deja quieta la última vista 2 segundos")
+        add = _button(tr("Agregar vista"), self.add_view, tr("Guarda la cámara, el tiempo y las capas del mapa actual"))
+        pause = _button(tr("Pausa"), self.add_hold, tr("Deja quieta la última vista 2 segundos"))
         self.create_button = QToolButton()
-        self.create_button.setText("Crear ▾")
+        self.create_button.setText(tr("Crear ▾"))
         self.create_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.create_button)
         for text, slot in (
-            ("Vuelo por los marcadores", lambda: self.create_from_bookmarks(False)),
-            ("Recorrido por los marcadores (con pausas)", lambda: self.create_from_bookmarks(True)),
-            ("Seguir la línea seleccionada", lambda: self.create_from_line(False)),
-            ("Seguir la línea girando el mapa", lambda: self.create_from_line(True)),
-            ("Pasos del controlador temporal", self.create_from_controller),
-            ("Avanzar por los valores de un campo…", self.ask_range),
-            ("Barrer la capa activa…", self.ask_swipe),
-            ("Transformar las entidades seleccionadas…", self.ask_morph),
+            (tr("Vuelo por los marcadores"), lambda: self.create_from_bookmarks(False)),
+            (tr("Recorrido por los marcadores (con pausas)"), lambda: self.create_from_bookmarks(True)),
+            (tr("Seguir la línea seleccionada"), lambda: self.create_from_line(False)),
+            (tr("Seguir la línea girando el mapa"), lambda: self.create_from_line(True)),
+            (tr("Pasos del controlador temporal"), self.create_from_controller),
+            (tr("Avanzar por los valores de un campo…"), self.ask_range),
+            (tr("Barrer la capa activa…"), self.ask_swipe),
+            (tr("Transformar las entidades seleccionadas…"), self.ask_morph),
         ):
             menu.addAction(text).triggered.connect(lambda *_, slot=slot: slot())
         menu.addSeparator()
-        self.no_range = menu.addAction("Quitar el intervalo")
+        self.no_range = menu.addAction(tr("Quitar el intervalo"))
         self.no_range.triggered.connect(lambda *_: self.remove_range())
-        self.no_swipe = menu.addAction("Quitar el barrido")
+        self.no_swipe = menu.addAction(tr("Quitar el barrido"))
         self.no_swipe.triggered.connect(lambda *_: self.remove_swipe())
-        menu.addAction("Borrar todas las vistas").triggered.connect(lambda *_: self.clear_views())
+        menu.addAction(tr("Borrar todas las vistas")).triggered.connect(lambda *_: self.clear_views())
         self.create_button.setMenu(menu)
         layout.addLayout(_row(add, pause, self.create_button))
         self.list = QListWidget()
@@ -254,11 +255,11 @@ class AnimationDock(QDockWidget):
         self.list.currentRowChanged.connect(self._selected)
         layout.addWidget(self.list, 1)
         self.key_buttons = [
-            _button("Ver", self.go_to_view, "Lleva el mapa a esta vista"),
-            _button("Cambiar", self.update_view, "Reemplaza esta vista con el mapa actual"),
-            _button("▲", lambda: self.move_view(-1), "Pasar antes"),
-            _button("▼", lambda: self.move_view(1), "Pasar después"),
-            _button("Quitar", self.remove_view),
+            _button(tr("Ver"), self.go_to_view, tr("Lleva el mapa a esta vista")),
+            _button(tr("Cambiar"), self.update_view, tr("Reemplaza esta vista con el mapa actual")),
+            _button("▲", lambda: self.move_view(-1), tr("Pasar antes")),
+            _button("▼", lambda: self.move_view(1), tr("Pasar después")),
+            _button(tr("Quitar"), self.remove_view),
         ]
         for button in self.key_buttons[2:4]:
             button.setMaximumWidth(26)
@@ -269,31 +270,31 @@ class AnimationDock(QDockWidget):
         self.name = QLineEdit()
         self.name.editingFinished.connect(self._edited)
         self.gap = _spin(0.05, 3600, 3, suffix=" s")
-        self.gap.setToolTip("Tiempo que tarda en llegar desde la vista anterior")
+        self.gap.setToolTip(tr("Tiempo que tarda en llegar desde la vista anterior"))
         self.camera = _combo(CAMERA_TRANSITIONS.items())
         self.time_transition = _combo(VALUE_TRANSITIONS.items())
         self.layer_transition = _combo(VALUE_TRANSITIONS.items())
         self.curve = _spin(0, 1, 0.5, 0.1)
-        self.curve.setToolTip("Curva: 0 es más cerrada, 1 más amplia")
+        self.curve.setToolTip(tr("Curva: 0 es más cerrada, 1 más amplia"))
         self.hop = _spin(0, 50, 1, 0.5, " ×")
-        self.hop.setToolTip("Cuánto se aleja a medio camino: 1 muestra el doble de ancho")
-        form.addRow("Nombre", self.name)
-        form.addRow("Tarda", self.gap)
-        form.addRow("Cámara", self.camera)
-        form.addRow("Curva", self.curve)
-        form.addRow("Salto", self.hop)
-        form.addRow("Tiempo", self.time_transition)
-        form.addRow("Capas", self.layer_transition)
+        self.hop.setToolTip(tr("Cuánto se aleja a medio camino: 1 muestra el doble de ancho"))
+        form.addRow(tr("Nombre"), self.name)
+        form.addRow(tr("Tarda"), self.gap)
+        form.addRow(tr("Cámara"), self.camera)
+        form.addRow(tr("Curva"), self.curve)
+        form.addRow(tr("Salto"), self.hop)
+        form.addRow(tr("Tiempo"), self.time_transition)
+        form.addRow(tr("Capas"), self.layer_transition)
         self.low, self.high = _spin(-1e12, 1e12, 0, 1), _spin(-1e12, 1e12, 0, 1)
         for spin in (self.low, self.high):
             spin.setMinimumWidth(90)  # sin esto reserva sitio para un billón
         self.range_transition = _combo(VALUE_TRANSITIONS.items())
         self.swipe = _spin(0, 100, 0, 10, " %", 0)
-        self.swipe.setToolTip("Parte de la vista donde la capa ya no se ve")
-        form.addRow("Valor desde", self.low)
-        form.addRow("Valor hasta", self.high)
-        form.addRow("Intervalo", self.range_transition)
-        form.addRow("Barrido", self.swipe)
+        self.swipe.setToolTip(tr("Parte de la vista donde la capa ya no se ve"))
+        form.addRow(tr("Valor desde"), self.low)
+        form.addRow(tr("Valor hasta"), self.high)
+        form.addRow(tr("Intervalo"), self.range_transition)
+        form.addRow(tr("Barrido"), self.swipe)
         self.range_transition.currentIndexChanged.connect(self._edited)
         for spin in (self.gap, self.curve, self.hop, self.low, self.high, self.swipe):
             spin.valueChanged.connect(self._edited)
@@ -306,16 +307,16 @@ class AnimationDock(QDockWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         self.add_button = QToolButton()
-        self.add_button.setText("Agregar ▾")
+        self.add_button.setText(tr("Agregar ▾"))
         self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.add_button)
-        menu.addAction("Texto").triggered.connect(lambda *_: self.add_text())
-        menu.addAction("Imagen…").triggered.connect(lambda *_: self.add_image())
+        menu.addAction(tr("Texto")).triggered.connect(lambda *_: self.add_text())
+        menu.addAction(tr("Imagen…")).triggered.connect(lambda *_: self.add_image())
         menu.addSeparator()
         for shape, text in SHAPES.items():
             menu.addAction(text).triggered.connect(lambda *_, shape=shape: self.add_shape(shape))
         self.add_button.setMenu(menu)
-        layout.addLayout(_row(self.add_button, _button("Quitar", self.remove_overlay)))
+        layout.addLayout(_row(self.add_button, _button(tr("Quitar"), self.remove_overlay)))
         self.overlay_list = QListWidget()
         self.overlay_list.setMaximumHeight(90)
         self.overlay_list.currentRowChanged.connect(self._overlay_selected)
@@ -327,9 +328,9 @@ class AnimationDock(QDockWidget):
         self.text.setMaximumHeight(60)
         self.text.textChanged.connect(self._overlay_edited)
         self.anchor = _combo((value, key) for key, value in ANCHORS.items())
-        self.anchor.addItem("Punto señalado", None)
+        self.anchor.addItem(tr("Punto señalado"), None)
         self.shape_width = _spin(0.5, 300, 20, 1, " %")
-        self.shape_width.setToolTip("Ancho respecto al alto del video")
+        self.shape_width.setToolTip(tr("Ancho respecto al alto del video"))
         self.shape_line = _spin(0.1, 20, 0.8, 0.1, " %")
         self.shape_rotation = _spin(-360, 360, 0, 15, "°", 0)
         self.shape_fill = QgsColorButton()
@@ -339,32 +340,32 @@ class AnimationDock(QDockWidget):
             spin.valueChanged.connect(self._overlay_edited)
         self.anchor.currentIndexChanged.connect(self._overlay_edited)
         self.text_size = _spin(1, 100, 6, 1, " %")
-        self.text_size.setToolTip("Alto del texto o de la imagen respecto al alto del video")
+        self.text_size.setToolTip(tr("Alto del texto o de la imagen respecto al alto del video"))
         self.text_color, self.text_halo = QgsColorButton(), QgsColorButton()
         for button in (self.text_color, self.text_halo):
             button.colorChanged.connect(self._overlay_edited)
         self.text_start = _spin(0, 36000, 0, suffix=" s")
         self.text_end = _spin(0, 36000, 0, suffix=" s")
-        self.text_end.setSpecialValueText("Hasta el final")
+        self.text_end.setSpecialValueText(tr("Hasta el final"))
         self.text_fade = _spin(0, 60, 0.5, 0.1, " s")
         for spin in (self.text_size, self.text_start, self.text_end, self.text_fade):
             spin.valueChanged.connect(self._overlay_edited)
-        form.addRow("Texto", self.text)
-        form.addRow("Posición", self.anchor)
-        form.addRow("Tamaño", self.text_size)
-        form.addRow("Color", self.text_color)
-        form.addRow("Halo", self.text_halo)
-        form.addRow("Relleno", self.shape_fill)
-        form.addRow("Ancho", self.shape_width)
-        form.addRow("Grosor", self.shape_line)
-        form.addRow("Rotación", self.shape_rotation)
-        form.addRow("Aparece", self.text_start)
-        form.addRow("Desaparece", self.text_end)
-        form.addRow("Desvanecer", self.text_fade)
+        form.addRow(tr("Texto"), self.text)
+        form.addRow(tr("Posición"), self.anchor)
+        form.addRow(tr("Tamaño"), self.text_size)
+        form.addRow(tr("Color"), self.text_color)
+        form.addRow(tr("Halo"), self.text_halo)
+        form.addRow(tr("Relleno"), self.shape_fill)
+        form.addRow(tr("Ancho"), self.shape_width)
+        form.addRow(tr("Grosor"), self.shape_line)
+        form.addRow(tr("Rotación"), self.shape_rotation)
+        form.addRow(tr("Aparece"), self.text_start)
+        form.addRow(tr("Desaparece"), self.text_end)
+        form.addRow(tr("Desvanecer"), self.text_fade)
         layout.addWidget(self.overlay_form)
-        layout.addWidget(_hint("Haz clic en la vista previa para poner ahí lo seleccionado; la flecha señala ese punto."))
-        layout.addWidget(_hint("Texto dinámico: [% format_date(@map_start_time, 'yyyy') %] pone el año y "
-                               "[% round(@map_scale) %] la escala."))
+        layout.addWidget(_hint(tr("Haz clic en la vista previa para poner ahí lo seleccionado; la flecha señala ese punto.")))
+        layout.addWidget(_hint(tr("Texto dinámico: [% format_date(@map_start_time, 'yyyy') %] pone el año y "
+                               "[% round(@map_scale) %] la escala.")))
         layout.addStretch(1)
         return page
 
@@ -379,24 +380,24 @@ class AnimationDock(QDockWidget):
         self.amount = _spin(0, 100, 40, 5, " %", 0)
         self.effect_color = QgsColorButton()
         self.effect_color.setColor(QColor("#ffffff"))
-        self.effect_color.setToolTip("Para la onda y el flujo")
+        self.effect_color.setToolTip(tr("Para la onda y el flujo"))
         self.repeat = _combo(symbols.REPEATS.items())
         self.easing = _combo((key, value[0]) for key, value in symbols.EASINGS.items())
-        self.random_start = QCheckBox("Inicio al azar por entidad")
+        self.random_start = QCheckBox(tr("Inicio al azar por entidad"))
         self.random_start.setChecked(True)
-        self.reverse = QCheckBox("En reversa")
-        form.addRow("Capa", self.symbol_layer)
-        form.addRow("Efecto", self.effect)
-        form.addRow("Duración", self.cycle)
-        form.addRow("Intensidad", self.amount)
-        form.addRow("Color", self.effect_color)
-        form.addRow("Repetición", self.repeat)
-        form.addRow("Ritmo", self.easing)
+        self.reverse = QCheckBox(tr("En reversa"))
+        form.addRow(tr("Capa"), self.symbol_layer)
+        form.addRow(tr("Efecto"), self.effect)
+        form.addRow(tr("Duración"), self.cycle)
+        form.addRow(tr("Intensidad"), self.amount)
+        form.addRow(tr("Color"), self.effect_color)
+        form.addRow(tr("Repetición"), self.repeat)
+        form.addRow(tr("Ritmo"), self.easing)
         form.addRow(self.random_start)
         form.addRow(self.reverse)
-        form.addRow(_row(_button("Animar", self.animate_layer), _button("Quitar animación", self.stop_layer)))
-        form.addRow(_hint("Se mueve en el mapa de QGIS y en el video. Si después cambias la simbología de la capa, "
-                          "vuelve a animarla."))
+        form.addRow(_row(_button(tr("Animar"), self.animate_layer), _button(tr("Quitar animación"), self.stop_layer)))
+        form.addRow(_hint(tr("Se mueve en el mapa de QGIS y en el video. Si después cambias la simbología de la capa, "
+                          "vuelve a animarla.")))
         self._fill_effects()
         return page
 
@@ -408,39 +409,39 @@ class AnimationDock(QDockWidget):
         self.wind_mode = _combo(wind.MODES.items())
         self.band_a, self.band_b = _shrink(QgsRasterBandComboBox()), _shrink(QgsRasterBandComboBox())
         self.wind_layer.layerChanged.connect(self._wind_layer_changed)
-        self.wind_from = QCheckBox("La dirección es de dónde viene")
+        self.wind_from = QCheckBox(tr("La dirección es de dónde viene"))
         self.wind_from.setChecked(True)
-        self.wind_from.setToolTip("Convención meteorológica: 0° es viento del norte")
-        self.wind_view = QCheckBox("Solo la vista actual")
+        self.wind_from.setToolTip(tr("Convención meteorológica: 0° es viento del norte"))
+        self.wind_view = QCheckBox(tr("Solo la vista actual"))
         self.wind_count = QSpinBox()
         self.wind_count.setRange(10, wind.MAX_LINES)
         self.wind_count.setSingleStep(500)
         self.wind_count.setValue(2000)
         self.wind_reach = _spin(1, 100, 12, 1, " %", 0)
-        self.wind_reach.setToolTip("Recorrido del viento más rápido respecto al lado mayor de la zona")
+        self.wind_reach.setToolTip(tr("Recorrido del viento más rápido respecto al lado mayor de la zona"))
         self.wind_tail = _spin(5, 100, 45, 5, " %", 0)
         self.wind_width = _spin(0.05, 5, 0.35, 0.05, " mm")
         self.wind_cycle = _spin(0.5, 60, 6, 0.5, " s")
-        self.wind_cycle.setToolTip("Duración del ciclo. Si el video dura un múltiplo de este tiempo, se repite sin corte.")
-        self.wind_glow = QCheckBox("Resplandor")
+        self.wind_cycle.setToolTip(tr("Duración del ciclo. Si el video dura un múltiplo de este tiempo, se repite sin corte."))
+        self.wind_glow = QCheckBox(tr("Resplandor"))
         self.wind_glow.setChecked(True)
         self.wind_mode.currentIndexChanged.connect(self._wind_mode_changed)
         self.band_a_label, self.band_b_label = QLabel(), QLabel()
-        form.addRow("Ráster", self.wind_layer)
-        form.addRow("Datos", self.wind_mode)
+        form.addRow(tr("Ráster"), self.wind_layer)
+        form.addRow(tr("Datos"), self.wind_mode)
         form.addRow(self.band_a_label, self.band_a)
         form.addRow(self.band_b_label, self.band_b)
         form.addRow(self.wind_from)
-        form.addRow("Líneas", self.wind_count)
-        form.addRow("Recorrido", self.wind_reach)
-        form.addRow("Estela", self.wind_tail)
-        form.addRow("Ancho", self.wind_width)
-        form.addRow("Ciclo", self.wind_cycle)
+        form.addRow(tr("Líneas"), self.wind_count)
+        form.addRow(tr("Recorrido"), self.wind_reach)
+        form.addRow(tr("Estela"), self.wind_tail)
+        form.addRow(tr("Ancho"), self.wind_width)
+        form.addRow(tr("Ciclo"), self.wind_cycle)
         form.addRow(self.wind_glow)
         form.addRow(self.wind_view)
-        form.addRow(_button("Crear viento animado", self.create_wind))
-        form.addRow(_hint("Crea una capa temporal: guárdala para conservarla con el proyecto. Luce mejor sobre un fondo "
-                          "oscuro. Para el efecto de seda, crea una capa por mes y déjalas todas encendidas."))
+        form.addRow(_button(tr("Crear viento animado"), self.create_wind))
+        form.addRow(_hint(tr("Crea una capa temporal: guárdala para conservarla con el proyecto. Luce mejor sobre un fondo "
+                          "oscuro. Para el efecto de seda, crea una capa por mes y déjalas todas encendidas.")))
         self._wind_layer_changed(self.wind_layer.currentLayer())
         self._wind_mode_changed()
         return page
@@ -451,7 +452,7 @@ class AnimationDock(QDockWidget):
         self.format = _combo(export.FORMATS.items())
         self.format.setCurrentIndex(self.format.findData(export.MP4 if export.find_ffmpeg() else export.AVI))
         self.size = _combo((value, key) for key, value in export.SIZES.items())
-        self.size.addItem("Personalizado", None)
+        self.size.addItem(tr("Personalizado"), None)
         self.size.setCurrentIndex(1)
         self.size.currentIndexChanged.connect(self._size_changed)
         self.width_box, self.height_box = QSpinBox(), QSpinBox()
@@ -467,23 +468,23 @@ class AnimationDock(QDockWidget):
         self.total = _spin(0.1, 36000, 10, 1, " s")
         self.ffmpeg_label = QLabel()
         self.ffmpeg_label.setWordWrap(True)
-        form.addRow("Formato", self.format)
-        form.addRow("Tamaño", self.size)
-        form.addRow("Píxeles", _row(self.width_box, self.height_box))
-        form.addRow("Cuadros/s", self.fps)
-        form.addRow("Calidad", self.quality)
-        form.addRow("Duración", _row(self.total, _button("Ajustar", self.fit_duration,
-                                                               "Estira o encoge toda la animación")))
-        form.addRow(_button("Exportar…", self.export))
+        form.addRow(tr("Formato"), self.format)
+        form.addRow(tr("Tamaño"), self.size)
+        form.addRow(tr("Píxeles"), _row(self.width_box, self.height_box))
+        form.addRow(tr("Cuadros/s"), self.fps)
+        form.addRow(tr("Calidad"), self.quality)
+        form.addRow(tr("Duración"), _row(self.total, _button(tr("Ajustar"), self.fit_duration,
+                                                               tr("Estira o encoge toda la animación"))))
+        form.addRow(_button(tr("Exportar…"), self.export))
         form.addRow(self.ffmpeg_label)
-        form.addRow(_button("Buscar ffmpeg…", self.choose_ffmpeg))
+        form.addRow(_button(tr("Buscar ffmpeg…"), self.choose_ffmpeg))
         self._show_ffmpeg()
         return page
 
     # -- mensajes y guardado -------------------------------------------------------------
     def _message(self, text, level="Info", duration=6):
         enum = getattr(Qgis, "MessageLevel", Qgis)
-        self.message_bar.pushMessage("Animación", text, level=getattr(enum, level), duration=duration)
+        self.message_bar.pushMessage(tr("Animación"), text, level=getattr(enum, level), duration=duration)
 
     def _guard(self, action):
         """Ejecuta una acción y muestra los errores de datos. Devuelve si salió bien."""
@@ -529,7 +530,7 @@ class AnimationDock(QDockWidget):
         self.no_swipe.setVisible(bool(self.animation.swipe))
         self.list.clear()
         for index, key in enumerate(self.animation.keyframes):
-            self.list.addItem(f"{index + 1}. {key.time:.1f} s · {key.name or 'Vista'}")
+            self.list.addItem(f"{index + 1}. {key.time:.1f} s · {key.name or tr('Vista')}")
         count = len(self.animation.keyframes)
         row = max(0, min(count - 1, row)) if count else -1
         self.list.setCurrentRow(row)
@@ -654,7 +655,7 @@ class AnimationDock(QDockWidget):
         def action():
             layer = self.iface.activeLayer()
             if symbols.kind_of(layer) != "line" or layer.selectedFeatureCount() != 1:
-                raise AnimationError("Activa una capa de líneas y selecciona una sola línea.")
+                raise AnimationError(tr("Activa una capa de líneas y selecciona una sola línea."))
             view = self._capture()
             sources.from_line(self.animation, layer.selectedFeatures()[0].geometry(), layer.crs(), view.width,
                               view.layers, follow_heading=follow_heading)
@@ -668,7 +669,7 @@ class AnimationDock(QDockWidget):
     def ask_range(self):
         layer = self.iface.activeLayer()
         if symbols.kind_of(layer) is None:
-            self._message("Activa la capa vectorial que quieres recorrer.", "Warning")
+            self._message(tr("Activa la capa vectorial que quieres recorrer."), "Warning")
             return
         field = QgsFieldExpressionWidget()
         field.setLayer(layer)
@@ -676,10 +677,10 @@ class AnimationDock(QDockWidget):
         steps.setRange(2, sources.MAX_KEYFRAMES)
         steps.setValue(10)
         seconds = _spin(0.05, 60, 0.5, 0.1, " s")
-        cumulative, smooth = QCheckBox("Conservar lo ya mostrado"), QCheckBox("Avanzar sin saltos")
+        cumulative, smooth = QCheckBox(tr("Conservar lo ya mostrado")), QCheckBox(tr("Avanzar sin saltos"))
         cumulative.setChecked(True)
-        rows = (("Campo", field), ("Pasos", steps), ("Cada paso", seconds), ("", cumulative), ("", smooth))
-        if _ask(self, f"Avanzar por los valores · {layer.name()}", rows):
+        rows = ((tr("Campo"), field), (tr("Pasos"), steps), (tr("Cada paso"), seconds), ("", cumulative), ("", smooth))
+        if _ask(self, tr("Avanzar por los valores · {name}").format(name=layer.name()), rows):
             self.create_from_range(layer, field.asExpression(), steps.value(), seconds.value(), cumulative.isChecked(),
                                    smooth.isChecked())
 
@@ -698,10 +699,10 @@ class AnimationDock(QDockWidget):
     def ask_swipe(self):
         layer = self.iface.activeLayer()
         if layer is None:
-            self._message("Activa la capa que quieres barrer.", "Warning")
+            self._message(tr("Activa la capa que quieres barrer."), "Warning")
             return
         side = _combo(SIDES.items())
-        if _ask(self, f"Barrer · {layer.name()}", (("Empieza por", side),)):
+        if _ask(self, tr("Barrer · {name}").format(name=layer.name()), ((tr("Empieza por"), side),)):
             self.create_swipe(layer, side.currentData())
 
     def create_swipe(self, layer, side):
@@ -728,21 +729,21 @@ class AnimationDock(QDockWidget):
     def ask_morph(self):
         layer = self.iface.activeLayer()
         if symbols.kind_of(layer) is None or layer.selectedFeatureCount() < 2:
-            self._message("Activa una capa vectorial y selecciona al menos dos entidades.", "Warning")
+            self._message(tr("Activa una capa vectorial y selecciona al menos dos entidades."), "Warning")
             return
         order = QgsFieldExpressionWidget()
         order.setLayer(layer)
-        order.setToolTip("Las geometrías se recorren de menor a mayor")
+        order.setToolTip(tr("Las geometrías se recorren de menor a mayor"))
         start = _spin(0, 36000, self.slider.value() / 100, suffix=" s")
         seconds = _spin(0.1, 3600, 3, suffix=" s")
-        if _ask(self, f"Transformar · {layer.name()}", (("Ordenar por", order), ("Empieza", start), ("Dura", seconds))):
+        if _ask(self, tr("Transformar · {name}").format(name=layer.name()), ((tr("Ordenar por"), order), (tr("Empieza"), start), (tr("Dura"), seconds))):
             self.create_morph(layer, order.asExpression(), start.value(), seconds.value())
 
     def create_morph(self, layer, order, start, seconds):
         def action():
             result = morph.morph_layer(layer, sources.ordered(layer, order), start, seconds)
             QgsProject.instance().addMapLayer(result)
-            self._message(f"Se creó «{result.name()}». Es una capa temporal: guárdala para conservarla.", "Success")
+            self._message(tr("Se creó «{name}». Es una capa temporal: guárdala para conservarla.").format(name=result.name()), "Success")
 
         self._guard(action)
 
@@ -762,7 +763,7 @@ class AnimationDock(QDockWidget):
         self.clock_label.setText(f"{time:.1f} / {self.animation.duration:.1f} s")
         if not self.animation.keyframes:
             self.preview.setPixmap(QPixmap())
-            self.preview.setText("Agrega vistas para ver aquí la animación.")
+            self.preview.setText(tr("Agrega vistas para ver aquí la animación."))
             return
 
         def action():
@@ -781,7 +782,7 @@ class AnimationDock(QDockWidget):
             self.pause()
             return
         if self.animation.duration <= 0:
-            self._message("Agrega al menos dos vistas.")
+            self._message(tr("Agrega al menos dos vistas."))
             return
         if not self._guard(lambda: setattr(self, "_renderer", self._make_renderer(self._preview_size(), PREVIEW_FPS))):
             return
@@ -827,7 +828,7 @@ class AnimationDock(QDockWidget):
     @staticmethod
     def _overlay_name(overlay):
         return (SHAPES.get(overlay.shape) or os.path.basename(overlay.image) or overlay.text.split("\n")[0]
-                or "(vacío)")
+                or tr("(vacío)"))
 
     def _overlay_selected(self, row):
         if self._loading:
@@ -896,7 +897,7 @@ class AnimationDock(QDockWidget):
         self._show(self.slider.value() / 100)
 
     def add_text(self):
-        self._add_overlay(Overlay(text="Título"))
+        self._add_overlay(Overlay(text=tr("Título")))
 
     def add_shape(self, shape):
         size = {ARROW: 20, POINT: 4}.get(shape, 20)
@@ -914,7 +915,7 @@ class AnimationDock(QDockWidget):
         self._show(self.slider.value() / 100)
 
     def add_image(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Imagen", "", "Imágenes (*.png *.jpg *.jpeg *.svg *.webp)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Imagen"), "", tr("Imágenes (*.png *.jpg *.jpeg *.svg *.webp)"))
         if path:
             self._add_overlay(Overlay(image=path, size=12, anchor=(2, 2)))
 
@@ -949,20 +950,20 @@ class AnimationDock(QDockWidget):
 
         def action():
             if layer is None or self.effect.currentData() is None:
-                raise AnimationError("Elige una capa vectorial.")
+                raise AnimationError(tr("Elige una capa vectorial."))
             symbols.apply(layer, self.effect.currentData(), amount=self.amount.value() / 100,
                           color=self.effect_color.color().name(), duration=self.cycle.value(),
                           random_start=self.random_start.isChecked(), reverse=self.reverse.isChecked(),
                           repeat=self.repeat.currentData(), easing=self.easing.currentData())
 
         if self._guard(action):
-            self._message(f"«{layer.name()}» quedó animada.", "Success")
+            self._message(tr("«{name}» quedó animada.").format(name=layer.name()), "Success")
 
     def stop_layer(self):
         layer = self.symbol_layer.currentLayer()
         result = []
         if layer is not None and self._guard(lambda: result.append(symbols.remove(layer))):
-            self._message("Animación quitada." if result[0] else "Esa capa no tenía animación de este panel.")
+            self._message(tr("Animación quitada.") if result[0] else tr("Esa capa no tenía animación de este panel."))
 
     # -- viento --------------------------------------------------------------------------
     def _wind_layer_changed(self, layer):
@@ -974,17 +975,17 @@ class AnimationDock(QDockWidget):
 
     def _wind_mode_changed(self, *_):
         uv = self.wind_mode.currentData() == wind.UV
-        self.band_a_label.setText("Banda U" if uv else "Velocidad")
-        self.band_b_label.setText("Banda V" if uv else "Dirección")
+        self.band_a_label.setText(tr("Banda U") if uv else tr("Velocidad"))
+        self.band_b_label.setText(tr("Banda V") if uv else tr("Dirección"))
         self.wind_from.setEnabled(not uv)
 
     def create_wind(self):
         def action():
             layer = self.wind_layer.currentLayer()
             if layer is None:
-                raise AnimationError("Agrega un ráster con el viento: dos bandas, U y V o velocidad y dirección.")
+                raise AnimationError(tr("Agrega un ráster con el viento: dos bandas, U y V o velocidad y dirección."))
             if self.band_a.currentBand() == self.band_b.currentBand():
-                raise AnimationError("Elige dos bandas distintas.")
+                raise AnimationError(tr("Elige dos bandas distintas."))
             settings = self.canvas.mapSettings()
             view = self.wind_view.isChecked()
             result = wind.streamlines(
@@ -995,7 +996,7 @@ class AnimationDock(QDockWidget):
                 glow=self.wind_glow.isChecked(),
             )
             QgsProject.instance().addMapLayer(result)
-            self._message(f"«{result.name()}»: {result.featureCount()} líneas.", "Success")
+            self._message(tr("«{name}»: {featureCount} líneas.").format(name=result.name(), featureCount=result.featureCount()), "Success")
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -1016,11 +1017,11 @@ class AnimationDock(QDockWidget):
         program = export.find_ffmpeg()
         self.ffmpeg_label.setText(
             f"ffmpeg: {program}" if program else
-            "Para MP4 y GIF instala ffmpeg (gratuito, ffmpeg.org) e indica dónde está ffmpeg.exe. "
-            "El AVI y las imágenes no lo necesitan.")
+            tr("Para MP4 y GIF instala ffmpeg (gratuito, ffmpeg.org) e indica dónde está ffmpeg.exe. "
+            "El AVI y las imágenes no lo necesitan."))
 
     def choose_ffmpeg(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Ubicación de ffmpeg", "", "ffmpeg (ffmpeg.exe ffmpeg);;Todos (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Ubicación de ffmpeg"), "", tr("ffmpeg (ffmpeg.exe ffmpeg);;Todos (*)"))
         if path:
             export.set_ffmpeg(path)
             self._show_ffmpeg()
@@ -1028,11 +1029,11 @@ class AnimationDock(QDockWidget):
     def export(self):
         self.pause()
         if self.animation.duration <= 0:
-            self._message("Agrega al menos dos vistas antes de exportar.", "Warning")
+            self._message(tr("Agrega al menos dos vistas antes de exportar."), "Warning")
             return
         kind = self.format.currentData()
         folder = QgsProject.instance().homePath() or os.path.expanduser("~")
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar animación", os.path.join(folder, "animacion." + kind),
+        path, _ = QFileDialog.getSaveFileName(self, tr("Exportar animación"), os.path.join(folder, "animacion." + kind),
                                               f"{export.FORMATS[kind]} (*.{kind})")
         if not path:
             return
@@ -1041,15 +1042,15 @@ class AnimationDock(QDockWidget):
         self.run_export(path, kind)
 
     def run_export(self, path, kind):
-        dialog = QProgressDialog("Dibujando cuadros…", "Cancelar", 0, 100, self)
-        dialog.setWindowTitle("Exportar animación")
+        dialog = QProgressDialog(tr("Dibujando cuadros…"), tr("Cancelar"), 0, 100, self)
+        dialog.setWindowTitle(tr("Exportar animación"))
         dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
         dialog.setMinimumDuration(0)
 
         def progress(done, total):
             dialog.setMaximum(total)
             dialog.setValue(done)
-            dialog.setLabelText(f"Cuadro {done + 1} de {total}")
+            dialog.setLabelText(tr("Cuadro {v} de {total}").format(v=done + 1, total=total))
             QApplication.processEvents()
             return not dialog.wasCanceled()
 
@@ -1061,7 +1062,7 @@ class AnimationDock(QDockWidget):
                 renderer = self._make_renderer(size, self.fps.value())
                 result.append(export.export(renderer, path, kind, self.quality.value(), progress))
             except OSError as error:
-                raise AnimationError(f"No se pudo escribir el archivo: {error}") from error
+                raise AnimationError(tr("No se pudo escribir el archivo: {error}").format(error=error)) from error
 
         try:
             good = self._guard(action)
@@ -1069,7 +1070,7 @@ class AnimationDock(QDockWidget):
             dialog.close()
             dialog.deleteLater()
         if good:
-            self._message(f"Listo: {result[0]}" if result[0] else "Exportación cancelada.",
+            self._message(tr("Listo: {v}").format(v=result[0]) if result[0] else tr("Exportación cancelada."),
                           "Success" if result[0] else "Info", 0 if result[0] else 6)
 
     def sizeHint(self):  # noqa: N802 - API de Qt

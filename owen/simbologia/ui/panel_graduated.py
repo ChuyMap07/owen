@@ -30,6 +30,7 @@ from .panel_base import RendererPanel
 from .sources import normalization_key
 from .inline import ask
 from .widgets import color_options_button, edit_symbol_inline, open_symbol_on_click, numeric_field_filter
+from ..i18n import tr
 
 COL_SYMBOL, COL_UPPER, COL_LABEL, COL_COUNT, COL_DESCRIPTION = range(5)
 
@@ -60,24 +61,24 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         self.field_widget = QgsFieldExpressionWidget()
         self.field_widget.setFilters(numeric_field_filter())
         self.field_widget.fieldChanged.connect(self._on_source_changed)
-        form.addRow("Campo", self.field_widget)
+        form.addRow(tr("Campo"), self.field_widget)
 
         self.normalization = self.compact(QComboBox())
         self.normalization.currentIndexChanged.connect(self._on_source_changed)
-        form.addRow("Normalización", self.normalization)
+        form.addRow(tr("Normalización"), self.normalization)
 
         self.method = self.compact(QComboBox())
         for key, name in cls.METHODS.items():
             self.method.addItem(name, key)
         self.method.setCurrentIndex(self.method.findData(cls.NATURAL_BREAKS))
         self.method.currentIndexChanged.connect(self._on_method_changed)
-        form.addRow("Método", self.method)
+        form.addRow(tr("Método"), self.method)
 
         self.classes = QSpinBox()
         self.classes.setRange(1, cls.MAX_CLASSES)
         self.classes.setValue(5)
         self.classes.valueChanged.connect(self._reclassify_and_apply)
-        self.classes_label = QLabel("Clases")
+        self.classes_label = QLabel(tr("Clases"))
         form.addRow(self.classes_label, self.classes)
 
         self.interval = QgsDoubleSpinBox()
@@ -85,14 +86,14 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         self.interval.setRange(1e-9, 1e15)
         self.interval.setShowClearButton(False)
         self.interval.editingFinished.connect(self._reclassify_and_apply)
-        self.interval_label = QLabel("Tamaño del intervalo")
+        self.interval_label = QLabel(tr("Tamaño del intervalo"))
         form.addRow(self.interval_label, self.interval)
 
         self.std_fraction = self.compact(QComboBox())
         for value, name in cls.STD_DEV_FRACTIONS.items():
             self.std_fraction.addItem(name, value)
         self.std_fraction.currentIndexChanged.connect(self._reclassify_and_apply)
-        self.std_label = QLabel("Tamaño del intervalo")
+        self.std_label = QLabel(tr("Tamaño del intervalo"))
         form.addRow(self.std_label, self.std_fraction)
 
         self._build_appearance_rows(form)
@@ -108,7 +109,7 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         classes_layout = QVBoxLayout(classes_page)
         classes_layout.setContentsMargins(0, 4, 0, 0)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Símbolo", "Valor superior", "Etiqueta", "Recuento", "Descripción"])
+        self.tree.setHeaderLabels([tr("Símbolo"), tr("Valor superior"), tr("Etiqueta"), tr("Recuento"), tr("Descripción")])
         self.tree.setRootIsDecorated(False)
         style_class_table(self.tree, COL_SYMBOL, COL_UPPER)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -130,14 +131,14 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         self.class_menu = QMenu(self)
         self._build_class_menu()
         self.more_button = QToolButton()
-        self.more_button.setToolTip("Cortes, símbolos y columnas de la tabla (los cortes, también con clic derecho)")
+        self.more_button.setToolTip(tr("Cortes, símbolos y columnas de la tabla (los cortes, también con clic derecho)"))
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         flat_more_button(self.more_button)
         classes_layout.addWidget(self.more_button, 0, Qt.AlignmentFlag.AlignRight)
         classes_layout.addWidget(self.tree, 1)
         self.more_menu = QMenu(self.more_button)
         self.more_button.setMenu(self.more_menu)
-        self.tabs.addTab(classes_page, "Clases")
+        self.tabs.addTab(classes_page, tr("Clases"))
 
         self.histogram = ClassHistogram()
         self.histogram.breaksEdited.connect(self._on_histogram_edited)
@@ -149,8 +150,8 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         histogram_more.setMenu(self.more_menu)
         histogram_layout.addWidget(histogram_more, 0, Qt.AlignmentFlag.AlignRight)
         histogram_layout.addWidget(self.histogram, 1)
-        self.tabs.addTab(histogram_page, "Histograma")
-        self.tabs.addTab(self.make_scales_page(), "Escalas")
+        self.tabs.addTab(histogram_page, tr("Histograma"))
+        self.tabs.addTab(self.make_scales_page(), tr("Escalas"))
         self.advanced_page = self._build_options_page()  # el panel principal la pone en «Opciones avanzadas de simbología»
         self.advanced_page.setParent(self)
         self.advanced_page.hide()
@@ -166,38 +167,38 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         page = QWidget()
         sections = QVBoxLayout(page)
         sections.setContentsMargins(0, 0, 0, 0)
-        labels, sample, form = (self.section(sections, title) for title in ("Formato de etiquetas", "Tamaño de muestra", "Exclusión de datos"))
-        labels.addRow("Decimales", self.decimals)
+        labels, sample, form = (self.section(sections, title) for title in (tr("Formato de etiquetas"), tr("Tamaño de muestra"), tr("Exclusión de datos")))
+        labels.addRow(tr("Decimales"), self.decimals)
 
         row = QHBoxLayout()
         self.exclusion = QLineEdit()
         self.exclusion.setPlaceholderText('p. ej. "pob" = 0')
-        self.exclusion.setToolTip("Las entidades que cumplen esta condición no se clasifican ni entran en las estadísticas")
+        self.exclusion.setToolTip(tr("Las entidades que cumplen esta condición no se clasifican ni entran en las estadísticas"))
         self.exclusion.editingFinished.connect(self._on_exclusion_edited)
         builder = QToolButton()
         builder.setText("ε")
-        builder.setToolTip("Construir la condición")
+        builder.setToolTip(tr("Construir la condición"))
         builder.clicked.connect(self._open_exclusion_builder)
         row.addWidget(self.exclusion, 1)
         row.addWidget(builder)
-        form.addRow("Condición", row)
+        form.addRow(tr("Condición"), row)
         sections.addStretch(1)
         self._last_exclusion = ""
 
-        self.show_excluded, self.excluded_symbol, self.excluded_label = self._special_row(form, "Mostrar valores excluidos")
-        self.show_outside, self.outside_symbol, self.outside_label = self._special_row(form, "Mostrar valores fuera de rango")
-        self.show_outside.setToolTip("Dibuja los nulos y los valores que no caen en ninguna clase")
+        self.show_excluded, self.excluded_symbol, self.excluded_label = self._special_row(form, tr("Mostrar valores excluidos"))
+        self.show_outside, self.outside_symbol, self.outside_label = self._special_row(form, tr("Mostrar valores fuera de rango"))
+        self.show_outside.setToolTip(tr("Dibuja los nulos y los valores que no caen en ninguna clase"))
         self._special_visible = {"excluded": True, "outside": True}
 
         self.sample_size = QSpinBox()
         self.sample_size.setRange(0, MANY_VALUES)
         self.sample_size.setSingleStep(1000)
-        self.sample_size.setSpecialValueText("Todos los valores")
+        self.sample_size.setSpecialValueText(tr("Todos los valores"))
         self.sample_size.setValue(cls.DEFAULT_SAMPLE_SIZE)
         self.sample_size.setKeyboardTracking(False)
-        self.sample_size.setToolTip("Máximo de valores para calcular cortes y estadísticas (0 = todos)")
+        self.sample_size.setToolTip(tr("Máximo de valores para calcular cortes y estadísticas (0 = todos)"))
         self.sample_size.valueChanged.connect(self._on_data_options_changed)
-        sample.addRow("Tamaño máximo", self.sample_size)
+        sample.addRow(tr("Tamaño máximo"), self.sample_size)
         return page
 
     def _special_row(self, form, title):
@@ -243,20 +244,20 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
             return ""
         expression = QgsExpression(text)
         if expression.hasParserError():
-            raise ValueError(f"Exclusión de datos no válida: {expression.parserErrorString()}")
+            raise ValueError(tr("Exclusión de datos no válida: {parserErrorString}").format(parserErrorString=expression.parserErrorString()))
         missing = [
             name for name in expression.referencedColumns()
             if name != getattr(QgsFeatureRequest, "ALL_ATTRIBUTES", "#!allattributes!#") and self.layer.fields().lookupField(name) < 0
         ]
         if missing:
-            raise ValueError("Exclusión de datos: la capa no tiene los campos " + ", ".join(sorted(missing)))
+            raise ValueError(tr("Exclusión de datos: la capa no tiene los campos ") + ", ".join(sorted(missing)))
         return text
 
     def _open_exclusion_builder(self):
         if self.layer is None:
             return
         dialog = QgsExpressionBuilderDialog(self.layer, self.exclusion.text(), self, "generic")
-        dialog.setWindowTitle("Excluir datos")
+        dialog.setWindowTitle(tr("Excluir datos"))
         if dialog_accepted(exec_dialog(dialog)):
             self.exclusion.setText(dialog.expressionText())
             self._on_exclusion_edited()
@@ -281,13 +282,13 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
     # -- edición de clases -----------------------------------------------------------
     def _build_class_menu(self):
         menu = self.class_menu
-        self.insert_above_action = menu.addAction("Insertar corte encima", lambda: self._insert_beside(0))
-        self.insert_below_action = menu.addAction("Insertar corte debajo", lambda: self._insert_beside(1))
-        self.insert_action = menu.addAction("Insertar corte en un valor…", self._ask_insert)
-        self.merge_action = menu.addAction("Combinar cortes", self._merge_selected)
-        self.minimum_action = menu.addAction("Cambiar valor mínimo…", self._ask_minimum)
+        self.insert_above_action = menu.addAction(tr("Insertar corte encima"), lambda: self._insert_beside(0))
+        self.insert_below_action = menu.addAction(tr("Insertar corte debajo"), lambda: self._insert_beside(1))
+        self.insert_action = menu.addAction(tr("Insertar corte en un valor…"), self._ask_insert)
+        self.merge_action = menu.addAction(tr("Combinar cortes"), self._merge_selected)
+        self.minimum_action = menu.addAction(tr("Cambiar valor mínimo…"), self._ask_minimum)
         menu.addSeparator()
-        self.critical_action = menu.addAction("Establecer como ruptura crítica", self._toggle_critical)
+        self.critical_action = menu.addAction(tr("Establecer como ruptura crítica"), self._toggle_critical)
         self.critical_action.setVisible(not self.size_mode)  # solo cambia el reparto de la rampa
         self.fixed_actions = menu.actions()
         menu.aboutToShow.connect(self._update_class_menu)
@@ -295,35 +296,35 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
     def _build_more_menu(self):
         """Menú «Más», con los comandos y el orden de ArcGIS Pro."""
         menu = self.more_menu
-        for text, check in (("Mostrar valores fuera de rango", self.show_outside), ("Mostrar valores excluidos", self.show_excluded)):
+        for text, check in ((tr("Mostrar valores fuera de rango"), self.show_outside), (tr("Mostrar valores excluidos"), self.show_excluded)):
             action = menu.addAction(text)
             action.setCheckable(True)
             action.toggled.connect(check.setChecked)
             check.toggled.connect(action.setChecked)
         menu.addSeparator()
-        self._add_column_action(menu, "Mostrar recuento", COL_COUNT)
-        menu.addAction("Refrescar recuento", lambda: self._refresh_views())
-        self.statistics_action = menu.addAction("Mostrar estadísticas")
+        self._add_column_action(menu, tr("Mostrar recuento"), COL_COUNT)
+        menu.addAction(tr("Refrescar recuento"), lambda: self._refresh_views())
+        self.statistics_action = menu.addAction(tr("Mostrar estadísticas"))
         self.statistics_action.setCheckable(True)  # apagadas al abrir, como en ArcGIS Pro
         self.statistics_action.toggled.connect(lambda *_: self._refresh_views())
-        menu.addAction("Refrescar valores", lambda: self._run(self._reload_data))
+        menu.addAction(tr("Refrescar valores"), lambda: self._run(self._reload_data))
         menu.addSeparator()
-        self.feature_labels = menu.addAction("Utilizar valores de entidades en etiquetas")
-        self.feature_labels.setToolTip("Las etiquetas muestran el menor y el mayor valor que hay en cada clase, no los cortes")
-        self.always_labels = menu.addAction("Actualizar siempre las etiquetas de clase")
-        self.always_labels.setToolTip("Al cambiar los cortes también se reescriben las etiquetas editadas a mano")
+        self.feature_labels = menu.addAction(tr("Utilizar valores de entidades en etiquetas"))
+        self.feature_labels.setToolTip(tr("Las etiquetas muestran el menor y el mayor valor que hay en cada clase, no los cortes"))
+        self.always_labels = menu.addAction(tr("Actualizar siempre las etiquetas de clase"))
+        self.always_labels.setToolTip(tr("Al cambiar los cortes también se reescriben las etiquetas editadas a mano"))
         for action in (self.always_labels, self.feature_labels):
             action.setCheckable(True)
             action.toggled.connect(self._on_decimals_changed)
         menu.addSeparator()
-        self._add_column_action(menu, "Mostrar descripción", COL_DESCRIPTION)
+        self._add_column_action(menu, tr("Mostrar descripción"), COL_DESCRIPTION)
         menu.addSeparator()
-        menu.addAction("Dar formato a todos los símbolos", self.template_button.click)
-        menu.addAction("Regenerar todos los símbolos", self._regenerate_and_apply)
+        menu.addAction(tr("Dar formato a todos los símbolos"), self.template_button.click)
+        menu.addAction(tr("Regenerar todos los símbolos"), self._regenerate_and_apply)
         menu.addSeparator()
-        menu.addAction("Invertir orden de símbolos", self.reverse_symbols)
+        menu.addAction(tr("Invertir orden de símbolos"), self.reverse_symbols)
         menu.addSeparator()
-        cuts = menu.addMenu("Clase seleccionada")
+        cuts = menu.addMenu(tr("Clase seleccionada"))
         cuts.aboutToShow.connect(lambda: (self._update_class_menu(), cuts.clear(), cuts.addActions(self.class_menu.actions())))
 
     def _add_column_action(self, menu, text, column):
@@ -355,24 +356,24 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         single = len(selected) == 1
         for action in (self.insert_action, self.insert_above_action, self.insert_below_action):
             action.setEnabled(single)
-        self.merge_action.setText("Combinar corte con el siguiente" if single else "Combinar cortes")
+        self.merge_action.setText(tr("Combinar corte con el siguiente") if single else tr("Combinar cortes"))
         self.merge_action.setEnabled(self._merge_span() is not None)
         self.minimum_action.setEnabled(bool(self.classification.breaks))
         is_critical = single and selected[0] == self.critical
-        self.critical_action.setText("Quitar corte crítico" if is_critical else "Establecer como ruptura crítica")
+        self.critical_action.setText(tr("Quitar corte crítico") if is_critical else tr("Establecer como ruptura crítica"))
         self.critical_action.setEnabled(single and selected[0] < self.classification.class_count - 1)
 
     def _show_context_menu(self, position):
         self.class_menu.popup(self.tree.viewport().mapToGlobal(position))
 
     def _ask_number(self, title, value, on_accept):
-        return ask(self, title, "Valor", on_accept, value, decimals=max(6, self.decimals.value()))
+        return ask(self, title, tr("Valor"), on_accept, value, decimals=max(6, self.decimals.value()))
 
     def _ask_insert(self):
         selected = self._selected_indexes()
         if len(selected) == 1:
             lower, upper = self.classification.ranges()[selected[0]]
-            self._ask_number("Insertar corte", (lower + upper) / 2, self.insert_break)
+            self._ask_number(tr("Insertar corte"), (lower + upper) / 2, self.insert_break)
 
     def _insert_beside(self, offset):
         """Parte a la mitad la clase seleccionada (0) o la siguiente (1); la última siempre se parte a sí misma."""
@@ -382,7 +383,7 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
             self.insert_break((lower + upper) / 2)
 
     def _ask_minimum(self):
-        self._ask_number("Valor mínimo", self.classification.minimum, self.set_minimum)
+        self._ask_number(tr("Valor mínimo"), self.classification.minimum, self.set_minimum)
 
     def _merge_selected(self):
         span = self._merge_span()
@@ -467,7 +468,7 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
 
     # -- apariencia (cambia entre colores y símbolos) ---------------------------
     def _build_appearance_rows(self, form):
-        self.template_button = self.make_symbol_button("Formato de símbolo de todas las clases")
+        self.template_button = self.make_symbol_button(tr("Formato de símbolo de todas las clases"))
         if self.canvas is not None:
             self.template_button.setMapCanvas(self.canvas)
         self.template_button.changed.connect(self._regenerate_and_apply)
@@ -482,13 +483,13 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         self.color_target.hide()
         for key, name in class_table.COLOR_TARGETS.items():
             self.color_target.addItem(name, key)
-        self.color_target.setToolTip("Parte del polígono que recibe el esquema de color")
+        self.color_target.setToolTip(tr("Parte del polígono que recibe el esquema de color"))
         self.color_target.currentIndexChanged.connect(self._regenerate_and_apply)
         self.target_button = color_options_button(self.color_target)
         scheme = QHBoxLayout()
         scheme.addWidget(self.ramp_button, 1)
         scheme.addWidget(self.target_button)
-        form.addRow("Esquema de color", scheme)
+        form.addRow(tr("Esquema de color"), scheme)
 
     def _set_target(self, target):
         """Solo los polígonos eligen entre relleno y contorno."""
@@ -770,7 +771,7 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
                     font = item.font(COL_UPPER)
                     font.setBold(True)
                     item.setFont(COL_UPPER, font)
-                    item.setToolTip(COL_UPPER, "Corte crítico: centro de la rampa de colores")
+                    item.setToolTip(COL_UPPER, tr("Corte crítico: centro de la rampa de colores"))
                 self.tree.addTopLevelItem(item)
         self.tree.setColumnHidden(COL_DESCRIPTION, not any(detail["description"] for detail in self.details))
         self.update_scales()
@@ -783,21 +784,19 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
         stats = cls.statistics(self.values)
         if stats["count"]:
             sampled = len(self.all_values) > stats["count"]
-            count = f"muestra de {stats['count']} de {len(self.all_values)}" if sampled else str(stats["count"])
+            count = tr("muestra de {v} de {all_values}").format(v=stats['count'], all_values=len(self.all_values)) if sampled else str(stats["count"])
             notes = [
                 f"{number} {name}"
                 for number, name in (
-                    (self.null_count, "nulos"), (self.excluded_count, "excluidos"), (outside, "fuera de rango"),
+                    (self.null_count, tr("nulos")), (self.excluded_count, tr("excluidos")), (outside, tr("fuera de rango")),
                 )
                 if number
             ]
-            self.summary.setText(" · ".join(([f"{count} valores"] if sampled else []) + notes) if not self.statistics_action.isChecked() else
-                f"{count} valores · mín. {self._format(stats['minimum'])} · "
-                f"máx. {self._format(stats['maximum'])} · media {self._format(stats['mean'])} · "
-                f"desv. est. {self._format(stats['std_dev'])}" + "".join(f" · {note}" for note in notes)
+            self.summary.setText(" · ".join(([tr("{count} valores").format(count=count)] if sampled else []) + notes) if not self.statistics_action.isChecked() else
+                tr("{count} valores · mín. {format} · máx. {format2} · media {format3} · desv. est. {format4}").format(count=count, format=self._format(stats['minimum']), format2=self._format(stats['maximum']), format3=self._format(stats['mean']), format4=self._format(stats['std_dev'])) + "".join(f" · {note}" for note in notes)
             )
         else:
-            self.summary.setText("El campo no tiene valores numéricos.")
+            self.summary.setText(tr("El campo no tiene valores numéricos."))
 
     def _visible_flags(self):
         """Clases encendidas; las filas sin casilla lo están."""
@@ -906,9 +905,9 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
     def build(self):
         expression = self.expression()
         if expression is None:
-            raise ValueError("Elige un campo numérico.")
+            raise ValueError(tr("Elige un campo numérico."))
         if not self.classification.breaks:
-            raise ValueError("El campo no tiene valores numéricos para clasificar.")
+            raise ValueError(tr("El campo no tiene valores numéricos para clasificar."))
         visible = self._visible_flags()
         for label, detail in zip(self.labels, self.details):
             class_details.validate({**detail, "label": label})
@@ -970,15 +969,15 @@ class GraduatedPanel(ClassDetailsMixin, RendererPanel):
 
 class GraduatedColorsPanel(GraduatedPanel):
     renderer_id = "graduated_colors"
-    title = "Colores graduados"
-    description = "Clasifica un campo numérico y asigna a cada clase un color de la rampa."
+    title = tr("Colores graduados")
+    description = tr("Clasifica un campo numérico y asigna a cada clase un color de la rampa.")
     icon_name = "/rendererGraduatedSymbol.svg"
 
 
 class GraduatedSymbolsPanel(GraduatedPanel):
     renderer_id = "graduated_symbols"
-    title = "Símbolos graduados"
-    description = "Clasifica un campo numérico y asigna a cada clase un tamaño de símbolo."
+    title = tr("Símbolos graduados")
+    description = tr("Clasifica un campo numérico y asigna a cada clase un tamaño de símbolo.")
     icon_name = "/rendererGraduatedSymbol.svg"
     size_mode = True
 
@@ -995,21 +994,21 @@ class GraduatedSymbolsPanel(GraduatedPanel):
             spin.editingFinished.connect(self._regenerate_and_apply)
             form.addRow(label, spin)
 
-        self.template_button = self.make_symbol_button("Plantilla de símbolo")
+        self.template_button = self.make_symbol_button(tr("Plantilla de símbolo"))
         if self.canvas is not None:
             self.template_button.setMapCanvas(self.canvas)
         self.template_button.changed.connect(self._regenerate_and_apply)
         self.template_button.changed.connect(self._show_unit)
-        self.background_button = self.make_symbol_button("Símbolo de fondo")
+        self.background_button = self.make_symbol_button(tr("Símbolo de fondo"))
         self.set_symbol_type(self.background_button, "polygon")
         self.background_button.setSymbol(renderers.default_background())
         self.background_button.changed.connect(self._regenerate_and_apply)
-        self.background_label = QLabel("Fondo")
+        self.background_label = QLabel(tr("Fondo"))
         row = QHBoxLayout()
         row.addWidget(self.template_button, 1)
         row.addWidget(self.background_label)
         row.addWidget(self.background_button, 1)
-        form.addRow("Plantilla", row)
+        form.addRow(tr("Plantilla"), row)
 
     def _show_unit(self):
         """El tamaño está en la unidad del símbolo: puntos en lo que viene de ArcGIS Pro, milímetros en QGIS."""
@@ -1058,8 +1057,8 @@ class GraduatedSymbolsPanel(GraduatedPanel):
         self.background_button.setVisible(is_polygon)
         self.background_label.setVisible(is_polygon)
         self.background_button.setLayer(layer)
-        for label, limit in zip(self.size_labels, ("mínimo", "máximo")):
-            label.setText(f"{'Ancho' if self.kind == 'line' else 'Tamaño'} {limit}")
+        for label, limit in zip(self.size_labels, (tr("mínimo"), tr("máximo"))):
+            label.setText(f"{tr('Ancho') if self.kind == 'line' else tr('Tamaño')} {limit}")
         self._show_unit()
         low, high = (0.5, 3.0) if self.kind == "line" else (2.0, 8.0)
         self.min_size.setValue(low)

@@ -13,6 +13,7 @@ from qgis.core import (
     QgsMapRendererCustomPainterJob, QgsMapSettings, QgsPalLayerSettings, QgsPoint, QgsPointXY, QgsProject,
     QgsRenderContext, QgsTextRenderer,
 )
+from ..i18n import tr
 
 try:
     from qgis.core import QgsAnnotationLineTextItem
@@ -30,7 +31,7 @@ class AnnotationError(ValueError):
 def map_settings(layers, extent, crs, scale):
     """Mapa con ``extent`` a la escala pedida."""
     if scale <= 0:
-        raise AnnotationError("La escala de conversión debe ser mayor que cero.")
+        raise AnnotationError(tr("La escala de conversión debe ser mayor que cero."))
     settings = QgsMapSettings()
     settings.setDestinationCrs(crs)
     settings.setTransformContext(QgsProject.instance().transformContext())
@@ -42,7 +43,7 @@ def map_settings(layers, extent, crs, scale):
     width, height = extent.width(), extent.height()
     size = QSize(max(1, math.ceil(1000 * factor)), max(1, math.ceil(1000 * factor * height / width)))
     if max(size.width(), size.height()) > MAX_PIXELS:
-        raise AnnotationError("La extensión es demasiado grande para esa escala: acerca el mapa o usa una escala menor.")
+        raise AnnotationError(tr("La extensión es demasiado grande para esa escala: acerca el mapa o usa una escala menor."))
     settings.setOutputSize(size)
     settings.setExtent(extent)
     return settings
@@ -101,9 +102,9 @@ class _Formats:
             if valid:
                 text_format.setColor(color)
         if any(key not in followed and not _is_placement(key) for key in active):
-            self.notes.add(f"«{self.layer.name()}»: solo se conservan el tamaño y el color que dependen de un campo")
+            self.notes.add(tr("«{name}»: solo se conservan el tamaño y el color que dependen de un campo").format(name=self.layer.name()))
         if rules.callout() is not None and rules.callout().enabled():
-            self.notes.add(f"«{self.layer.name()}»: las líneas guía no se convierten")
+            self.notes.add(tr("«{name}»: las líneas guía no se convierten").format(name=self.layer.name()))
         return text_format, rules
 
 
@@ -200,7 +201,7 @@ def convert_labels(layers, extent, crs, scale, convert=None, unplaced=False):
     wanted = [layer for layer in (convert or layers) if getattr(layer, "labelsEnabled", None) and layer.labelsEnabled()
               and layer.labeling() is not None]
     if not wanted:
-        raise AnnotationError("Ninguna de las capas elegidas tiene etiquetas activas.")
+        raise AnnotationError(tr("Ninguna de las capas elegidas tiene etiquetas activas."))
     settings = map_settings(list(layers), extent, crs, scale)
     context = QgsRenderContext.fromMapSettings(settings)
     labels = {}
@@ -213,7 +214,7 @@ def convert_labels(layers, extent, crs, scale, convert=None, unplaced=False):
             group = labels.get((layer.id(), missing), [])
             if not group:
                 continue
-            title = f"{layer.name()} anotación" + (" (sin colocar)" if missing else "")
+            title = tr("{name} anotación").format(name=layer.name()) + (tr(" (sin colocar)") if missing else "")
             target = QgsAnnotationLayer(title, QgsAnnotationLayer.LayerOptions(settings.transformContext()))
             target.setCrs(crs)
             for pieces in _grouped(group):
@@ -222,7 +223,7 @@ def convert_labels(layers, extent, crs, scale, convert=None, unplaced=False):
                     item = _curved_item(pieces, text_format, context)
                 else:
                     if len(pieces) > 1:
-                        notes.add(f"«{layer.name()}»: las etiquetas curvas quedaron rectas (tu QGIS no admite texto curvo en anotaciones)")
+                        notes.add(tr("«{name}»: las etiquetas curvas quedaron rectas (tu QGIS no admite texto curvo en anotaciones)").format(name=layer.name()))
                     item = _straight_item(pieces[len(pieces) // 2], text_format, rules, context)
                 item.setFormat(text_format)
                 item.setUseSymbologyReferenceScale(True)
@@ -230,7 +231,7 @@ def convert_labels(layers, extent, crs, scale, convert=None, unplaced=False):
                 target.addItem(item)
             result.append(target)
     if not result:
-        raise AnnotationError(f"A la escala 1:{scale:g} no se colocó ninguna etiqueta en esa extensión.")
+        raise AnnotationError(tr("A la escala 1:{scale:g} no se colocó ninguna etiqueta en esa extensión.").format(scale=scale))
     return result, sorted(notes)
 
 

@@ -12,6 +12,7 @@ from qgis.core import QgsGeometry, QgsPointXY
 
 from .angle import main_direction, orientations
 from .geometry import Index, line_parts
+from ..i18n import tr
 
 #: Separaciones que publica la ayuda de Esri, en milímetros de papel.
 GAP_MM, DEAD_END_MM = 0.3, 0.5
@@ -82,7 +83,7 @@ def resolve_roads(roads, millimeter, feedback=None):
     """Separa los caminos. ``millimeter``: unidades de mapa que mide un milímetro de papel."""
     gap, tiny = GAP_MM * millimeter, 1e-3 * millimeter
     if any(road.half <= 0 for road in roads):
-        raise ValueError("Hay caminos con símbolo de ancho cero: fíltralos o dales un ancho.")
+        raise ValueError(tr("Hay caminos con símbolo de ancho cero: fíltralos o dales un ancho."))
     if not roads:
         return Result([], [], [])
     step = max(min(road.half for road in roads), 0.25 * millimeter)
@@ -144,7 +145,7 @@ def resolve_roads(roads, millimeter, feedback=None):
     for turn in range(ROUNDS):
         if feedback is not None:
             if feedback.isCanceled():
-                raise ValueError("Se canceló la herramienta.")
+                raise ValueError(tr("Se canceló la herramienta."))
             feedback.setProgress(100 * turn / ROUNDS)
         push, count = np.zeros_like(position), np.zeros(len(position))
         trouble, worst = set(), 0.0
@@ -308,7 +309,7 @@ class Field:
     def __init__(self, moves, reach=0.0):
         """``moves``: ``[(polígono, dx, dy)]``. ``reach`` = 0: diez veces el mayor desplazamiento."""
         if not moves:
-            raise ValueError("La capa de desplazamiento está vacía: no hay nada que propagar.")
+            raise ValueError(tr("La capa de desplazamiento está vacía: no hay nada que propagar."))
         sizes = [math.hypot(dx, dy) for _shape, dx, dy in moves]
         largest = max(sizes)
         self.reach = reach or 10 * largest

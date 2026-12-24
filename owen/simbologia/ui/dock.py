@@ -55,6 +55,7 @@ from .panel_scale_mask import MaskingPanel, ScaleSizePanel
 from .panel_single import SingleSymbolPanel
 from .panel_unique import UniqueValuesPanel
 from .panel_vary import VaryPanel
+from ..i18n import tr
 
 APPLY_DELAY_MS = 250
 
@@ -95,7 +96,7 @@ PANEL_NATIVE = {
 }
 
 
-TITLE = "Simbología"
+TITLE = tr("Simbología")
 
 
 class _IconTabBar(QTabBar):
@@ -124,6 +125,8 @@ def _message_level(name):
 
 
 class SymbologyDock(QgsDockWidget):
+    VARY_TAB, LEVELS_TAB = 1, 2
+
     def __init__(self, iface=None, parent=None):
         super().__init__(TITLE, parent)
         self.setObjectName("SimbologiaAvanzadaDock")
@@ -145,25 +148,25 @@ class SymbologyDock(QgsDockWidget):
         self.more_button = QToolButton()
         self.more_button.setText("☰")
         self.more_button.setStyleSheet("QToolButton { border: none; font-size: 17px; } QToolButton::menu-indicator { image: none; }")
-        self.more_button.setToolTip("Menú: importar simbología, etiquetas, efectos y demás herramientas")
+        self.more_button.setToolTip(tr("Menú: importar simbología, etiquetas, efectos y demás herramientas"))
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.more_menu = QMenu(self.more_button)
-        self.import_action = self.more_menu.addAction("Importar simbología de otra capa…")
+        self.import_action = self.more_menu.addAction(tr("Importar simbología de otra capa…"))
         self.import_action.triggered.connect(self.open_transfer_dialog)
-        self.multi_action = self.more_menu.addAction("Aplicar esta simbología a otras capas…")
+        self.multi_action = self.more_menu.addAction(tr("Aplicar esta simbología a otras capas…"))
         self.multi_action.triggered.connect(lambda *_: self.open_multi_transfer_dialog())
-        self.scheme_action = self.more_menu.addAction("Editor de esquemas de color…")
+        self.scheme_action = self.more_menu.addAction(tr("Editor de esquemas de color…"))
         self.scheme_action.triggered.connect(lambda *_: self.open_color_scheme_editor())
-        self.lyrx_action = self.more_menu.addAction("Aplicar capa de ArcGIS Pro (.lyrx)…")
+        self.lyrx_action = self.more_menu.addAction(tr("Aplicar capa de ArcGIS Pro (.lyrx)…"))
         self.lyrx_action.triggered.connect(lambda *_: self.open_lyrx_dialog())
-        self.export_lyrx_action = self.more_menu.addAction("Exportar simbología a ArcGIS Pro (.lyrx)…")
+        self.export_lyrx_action = self.more_menu.addAction(tr("Exportar simbología a ArcGIS Pro (.lyrx)…"))
         self.export_lyrx_action.triggered.connect(lambda *_: self.open_export_lyrx_dialog())
         self.more_menu.addSeparator()
         # Lo que el panel Simbología de ArcGIS Pro no tiene en sus cinco pestañas se abre como página, con flecha para volver.
         self.tool_menu_end = self.more_menu.addSeparator()
-        self.undo_action = self.more_menu.addAction("Deshacer el último cambio")
+        self.undo_action = self.more_menu.addAction(tr("Deshacer el último cambio"))
         self.undo_action.triggered.connect(self.undo)
-        self.reset_action = self.more_menu.addAction("Restablecer al estilo original")
+        self.reset_action = self.more_menu.addAction(tr("Restablecer al estilo original"))
         self.reset_action.triggered.connect(self.reset_style)
         self.more_menu.aboutToShow.connect(self._update_more_menu)
         self.more_button.setMenu(self.more_menu)
@@ -214,24 +217,24 @@ class SymbologyDock(QgsDockWidget):
 
         # Transparencia del ráster (como en ArcGIS Pro); solo se ve con rásteres.
         # ArcGIS Pro las tiene en la cinta, no en este panel: por eso va plegada al final.
-        self.raster_opacity_row = Section("Transparencia y tono")
+        self.raster_opacity_row = Section(tr("Transparencia y tono"))
         opacity_layout = QFormLayout(self.raster_opacity_row.body)
         opacity_layout.setContentsMargins(16, 0, 0, 0)
         self.raster_transparency = QSpinBox()
         self.raster_transparency.setRange(0, 100)
         self.raster_transparency.setSuffix(" %")
         self.raster_transparency.valueChanged.connect(self.schedule_apply)
-        opacity_layout.addRow("Transparencia del ráster", self.raster_transparency)
+        opacity_layout.addRow(tr("Transparencia del ráster"), self.raster_transparency)
         self.raster_hue = QSpinBox()
         self.raster_hue.setRange(-360, 360)
         self.raster_hue.setSuffix(" °")
-        self.raster_hue.setToolTip("Gira el tono de los colores (efecto Rotar tono de ArcGIS Pro). "
-                                   "Solo en rásteres con colores: rampa, clases, valores únicos o mapa de colores.")
+        self.raster_hue.setToolTip(tr("Gira el tono de los colores (efecto Rotar tono de ArcGIS Pro). "
+                                   "Solo en rásteres con colores: rampa, clases, valores únicos o mapa de colores."))
         self.raster_hue.valueChanged.connect(self.schedule_apply)
-        opacity_layout.addRow("Rotar tono", self.raster_hue)
+        opacity_layout.addRow(tr("Rotar tono"), self.raster_hue)
         primary_layout.addWidget(self.raster_opacity_row)
         self.raster_opacity_row.setVisible(False)
-        self._add_tab(primary_page, "simbologia", "Simbología principal")
+        self._add_tab(primary_page, "simbologia", tr("Simbología principal"))
 
         # -- Pestaña "Variar por atributo"
         self.vary_panel = VaryPanel(canvas)
@@ -243,8 +246,8 @@ class SymbologyDock(QgsDockWidget):
         self.scale_panel = ScaleSizePanel(canvas)
         self.scale_panel.changed.connect(self.schedule_apply)
         vary_layout.addWidget(self.scale_panel)
-        self._add_tab(vary_page, "variar", "Variar la simbología por atributo", stretch=True,
-                      info="Ajusta los símbolos según los valores de un campo, además de la simbología principal.")
+        self._add_tab(vary_page, "variar", tr("Variar la simbología por atributo"), stretch=True,
+                      info=tr("Ajusta los símbolos según los valores de un campo, además de la simbología principal."))
 
         # -- Pestañas "Filtros de visualización", "Dibujo de capa de símbolos" y "Opciones avanzadas"
         self.drawing_panel = DrawingPanel(canvas)
@@ -253,9 +256,9 @@ class SymbologyDock(QgsDockWidget):
         self.drawing_panel.changed.connect(self.schedule_apply)
         self.masking_panel = MaskingPanel()
         self.masking_panel.changed.connect(self.schedule_apply)
-        self._add_tab(self._page(self.drawing_panel.levels_page), "capas", "Dibujo de capa de símbolos",
+        self._add_tab(self._page(self.drawing_panel.levels_page), "capas", tr("Dibujo de capa de símbolos"),
                       info=self.drawing_panel.levels_page.property("info"))
-        self._add_tab(self._page(self.drawing_panel.filters_page), "filtro", "Filtros de visualización",
+        self._add_tab(self._page(self.drawing_panel.filters_page), "filtro", tr("Filtros de visualización"),
                       info=self.drawing_panel.filters_page.property("info"))
         # Cada tipo de simbología aporta sus opciones (formato de etiquetas, exclusión, muestra…).
         self.advanced_stack = QStackedWidget()
@@ -264,53 +267,55 @@ class SymbologyDock(QgsDockWidget):
         self.advanced_stack.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self.stack.currentChanged.connect(self._show_advanced_options)
         self._add_tab(self._page(self.advanced_stack, self.masking_panel, self.drawing_panel.order_page), "avanzado",
-                      "Opciones avanzadas de simbología", stretch=True)
+                      tr("Opciones avanzadas de simbología"), stretch=True)
 
         # -- Herramientas del menú ≡
         self.tools, self.tool_actions, self.open_tool_key = {}, {}, None
         self.aggregation_panel = AggregationPanel(canvas)
         self.aggregation_panel.changed.connect(self.schedule_apply)
         self.aggregation_panel.binsRequested.connect(self.create_bins)
-        self._add_tool("aggregation", self._page(self.aggregation_panel), "/mIconPointLayer.svg", "Agrupamiento y bins")
+        self._add_tool("aggregation", self._page(self.aggregation_panel), "/mIconPointLayer.svg", tr("Agrupamiento y bins"))
 
         self.labels_panel = LabelsPanel(canvas)
         self.labels_panel.changed.connect(self.apply_labels)
         self.labels_panel.keyTableRequested.connect(self.create_key_table)
-        self._add_tool("labels", self._page(self.labels_panel), "/mActionLabeling.svg", "Etiquetas")
+        self._add_tool("labels", self._page(self.labels_panel), "/mActionLabeling.svg", tr("Etiquetas"))
 
         self.effects_panel = EffectsPanel()
         self.effects_panel.applyRequested.connect(self.apply_effects)
         self.effects_panel.clearRequested.connect(self.clear_effects)
-        self.layer_effects_panel = EffectsPanel(layer_effects.CATALOG, "Efectos de capa: sombra, desenfoque, brillo…")
+        self.layer_effects_panel = EffectsPanel(layer_effects.CATALOG, tr("Efectos de capa: sombra, desenfoque, brillo…"))
         self.layer_effects_panel.applyRequested.connect(lambda _effects: self.apply())
         self.layer_effects_panel.clearRequested.connect(self.clear_layer_effects)
         effects_page = QWidget()
         effects_layout = QVBoxLayout(effects_page)
         effects_layout.setContentsMargins(4, 6, 4, 4)
-        self.geometry_group = QGroupBox("Efectos geométricos")
+        self.geometry_group = QGroupBox(tr("Efectos geométricos"))
         QVBoxLayout(self.geometry_group).addWidget(self.effects_panel)
-        layer_group = QGroupBox("Efectos de capa")
+        layer_group = QGroupBox(tr("Efectos de capa"))
         QVBoxLayout(layer_group).addWidget(self.layer_effects_panel)
         effects_layout.addWidget(self.geometry_group)
         effects_layout.addWidget(layer_group)
         effects_layout.addStretch(1)
-        self._add_tool("effects", effects_page, "/mActionEditNodesItem.svg", "Efectos geométricos y de capa")
+        self._add_tool("effects", effects_page, "/mActionEditNodesItem.svg", tr("Efectos geométricos y de capa"))
 
         # Terreno (mezcla de capas y recetas de terreno; vale para rásteres y vectores)
         self.terrain_panel = TerrainPanel()
         self.terrain_panel.canvas = canvas
         self.terrain_panel.failed.connect(self._report_text)
         self.terrain_panel.done.connect(lambda text: self.message_bar.pushMessage(
-            "Terreno y mezcla", text, level=_message_level("Info"), duration=6))
-        self._add_tool("terrain", self._page(self.terrain_panel), "/mActionAddRasterLayer.svg", "Terreno y modos de mezcla")
+            tr("Terreno y mezcla"), text, level=_message_level("Info"), duration=6))
+        self._add_tool("terrain", self._page(self.terrain_panel), "/mActionAddRasterLayer.svg", tr("Terreno y modos de mezcla"))
 
         self.gallery_panel = GalleryPanel()
         self.gallery_panel.lyrxRequested.connect(self.apply_lyrx)
+        if canvas is not None:
+            self.gallery_panel.map_center = lambda: (canvas.center(), canvas.mapSettings().destinationCrs())
         self.recipes_panel = RecipesPanel()
         self.recipes_panel.failed.connect(self._report_text)
         self.recipes_panel.done.connect(lambda text: self.message_bar.pushMessage(
-            "Recetas", text, level=_message_level("Info"), duration=6))
-        self._add_tool("gallery", self._page(self.recipes_panel, self.gallery_panel), "/mActionStyleManager.svg", "Galería de símbolos y recetas")
+            tr("Recetas"), text, level=_message_level("Info"), duration=6))
+        self._add_tool("gallery", self._page(self.recipes_panel, self.gallery_panel), "/mActionStyleManager.svg", tr("Galería de símbolos y recetas"))
 
         # Simbología 3D (paquete aparte; hay instalaciones de QGIS sin el módulo 3D)
         self.panel_3d = None
@@ -321,10 +326,11 @@ class SymbologyDock(QgsDockWidget):
             self.panel_3d.aboutToChange.connect(self._remember)
             self.panel_3d.failed.connect(self._report_text)
             self.panel_3d.done.connect(lambda text: self.message_bar.pushMessage(
-                "Simbología 3D", text, level=_message_level("Info"), duration=8))
-            self._add_tool("3d", self._page(self.panel_3d), "/mActionNew3DMap.svg", "Simbología 3D")
+                tr("Simbología 3D"), text, level=_message_level("Info"), duration=8))
+            self.gallery_panel.apply_3d = self.panel_3d.use_gallery
+            self._add_tool("3d", self._page(self.panel_3d), "/mActionNew3DMap.svg", tr("Simbología 3D"))
 
-        self.empty_label = QLabel("Selecciona una capa vectorial con geometría en el panel de capas.")
+        self.empty_label = QLabel(tr("Selecciona una capa vectorial con geometría en el panel de capas."))
         self.empty_label.setWordWrap(True)
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.empty_label)
@@ -337,7 +343,7 @@ class SymbologyDock(QgsDockWidget):
         # Panel acoplado con pila, como el de estilo de capas de QGIS: los botones de símbolo, color, rampa y
         # texto abren su editor aquí mismo (con flecha para volver) en vez de una ventana aparte.
         self.main_panel = QgsPanelWidget()
-        self.main_panel.setPanelTitle("Simbología avanzada")
+        self.main_panel.setPanelTitle(tr("Simbología avanzada"))
         self.main_panel.setDockMode(True)
         main_layout = QVBoxLayout(self.main_panel)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -560,9 +566,9 @@ class SymbologyDock(QgsDockWidget):
                 # Renderizador que el plugin aún no edita (reglas, mapa de calor…): no se toca la capa.
                 native = renderer.type() if renderer is not None else "?"
                 self.message_bar.pushMessage(
-                    "Aviso",
-                    f"La capa usa un renderizador '{native}' que este panel todavía no edita. "
-                    "Elige un tipo de simbología para reemplazarlo.",
+                    tr("Aviso"),
+                    tr("La capa usa un renderizador '{native}' que este panel todavía no edita. Elige un tipo de simbología "
+                       "para reemplazarlo.").format(native=native),
                     level=_message_level("Info"),
                     duration=8,
                 )
@@ -650,8 +656,11 @@ class SymbologyDock(QgsDockWidget):
     def _update_tab_support(self, panel):
         if is_raster(self.layer):
             return
+        # Como en ArcGIS Pro, cada tipo de simbología muestra solo las pestañas que usa.
+        self.tabs.setTabVisible(self.VARY_TAB, panel.supports_variations)
+        self.tabs.setTabVisible(self.LEVELS_TAB, panel.has_layer_drawing)
         self.vary_panel.set_primary(panel.renderer_id)
-        self.drawing_panel.set_supported(panel.supports_drawing, f"{panel.title} no admite filtros ni niveles de símbolo.")
+        self.drawing_panel.set_supported(panel.supports_drawing, tr("{title} no admite filtros ni niveles de símbolo.").format(title=panel.title))
         self.aggregation_panel.set_cluster_supported(
             panel.supports_cluster and geometry_kind(self.layer) == "point", geometry_kind(self.layer) == "point"
         )
@@ -668,7 +677,7 @@ class SymbologyDock(QgsDockWidget):
             return
         panel = self.panel_for(self.renderer_combo.itemData(index))
         if panel is None:
-            self._report(ValueError(f"Tipo de simbología desconocido: {self.renderer_combo.itemData(index)!r}"))
+            self._report(ValueError(tr("Tipo de simbología desconocido: {itemData!r}").format(itemData=self.renderer_combo.itemData(index))))
             return
         self.stack.setEnabled(True)
         self.stack.setCurrentWidget(panel)
@@ -747,7 +756,7 @@ class SymbologyDock(QgsDockWidget):
                 return
             if skipped:
                 self.message_bar.pushMessage(
-                    "Efectos", "Omitidos: " + ", ".join(sorted(skipped)), level=_message_level("Info"), duration=8
+                    tr("Efectos"), tr("Omitidos: ") + ", ".join(sorted(skipped)), level=_message_level("Info"), duration=8
                 )
         if kind != "point":
             try:  # después de los efectos geométricos: se recorta la geometría y luego se aplica el efecto
@@ -768,7 +777,7 @@ class SymbologyDock(QgsDockWidget):
             self._report(error)
             return
         if layer_notes:
-            self.message_bar.pushMessage("Efectos de capa", "; ".join(sorted(set(layer_notes))), level=_message_level("Info"), duration=8)
+            self.message_bar.pushMessage(tr("Efectos de capa"), "; ".join(sorted(set(layer_notes))), level=_message_level("Info"), duration=8)
         config["layer_effects"] = layer_effects_config
         config["line_effects"] = line_effects_config
         config["variations"] = variations
@@ -830,7 +839,7 @@ class SymbologyDock(QgsDockWidget):
     def _line_symbols(self):
         layer = self.layer
         if layer is None or is_raster(layer) or geometry_kind(layer) not in ("line", "polygon") or layer.renderer() is None:
-            raise ValueError("Los efectos solo se aplican a capas de líneas y polígonos.")
+            raise ValueError(tr("Los efectos solo se aplican a capas de líneas y polígonos."))
         return layer.renderer().symbols(QgsRenderContext())
 
     def apply_labels(self):
@@ -844,7 +853,7 @@ class SymbologyDock(QgsDockWidget):
             self._report(error)
             return
         if notes:
-            self.message_bar.pushMessage("Etiquetas", "; ".join(sorted(set(notes))), level=_message_level("Info"), duration=8)
+            self.message_bar.pushMessage(tr("Etiquetas"), "; ".join(sorted(set(notes))), level=_message_level("Info"), duration=8)
 
     def create_key_table(self):
         """Agrega al proyecto la tabla de claves (número → texto) de la numeración de claves de Maplex."""
@@ -855,14 +864,14 @@ class SymbologyDock(QgsDockWidget):
         try:
             config = self.labels_panel.config()
             if config is None:
-                raise ValueError("Activa las etiquetas para crear la tabla de claves.")
+                raise ValueError(tr("Activa las etiquetas para crear la tabla de claves."))
             pairs = labels.key_pairs(self.layer, config)
-            table = labels.key_table_layer(pairs, f"Tabla de claves - {self.layer.name()}")
+            table = labels.key_table_layer(pairs, tr("Tabla de claves - {name}").format(name=self.layer.name()))
             QgsProject.instance().addMapLayer(table)
         except Exception as error:
             self._report(error)
             return None
-        self.message_bar.pushMessage("Etiquetas", f"Tabla de claves creada con {len(pairs)} textos.",
+        self.message_bar.pushMessage(tr("Etiquetas"), tr("Tabla de claves creada con {pairs} textos.").format(pairs=len(pairs)),
                                      level=_message_level("Info"), duration=5)
         return table
 
@@ -871,7 +880,7 @@ class SymbologyDock(QgsDockWidget):
         is_line = self.layer is not None and not is_raster(self.layer) and geometry_kind(self.layer) in ("line", "polygon")
         self.geometry_group.setEnabled(is_line)
         self.effects_panel.show_message(
-            "Efectos de línea de ArcGIS Pro." if is_line else "Los efectos solo están disponibles en capas de líneas y polígonos."
+            tr("Efectos de línea de ArcGIS Pro.") if is_line else tr("Los efectos solo están disponibles en capas de líneas y polígonos.")
         )
 
     def _update_symbol_layers(self, renderer, kind):
@@ -906,7 +915,7 @@ class SymbologyDock(QgsDockWidget):
         from ..core import arcgis_import
 
         if self.layer is None:
-            self._report(ValueError("Selecciona una capa para aplicar un .lyrx."))
+            self._report(ValueError(tr("Selecciona una capa para aplicar un .lyrx.")))
             return False
         if is_raster(self.layer):
             return self._apply_raster_lyrx(path)
@@ -928,7 +937,7 @@ class SymbologyDock(QgsDockWidget):
         self.layer.emitStyleChanged()
         if self.iface is not None:
             self.iface.layerTreeView().refreshLayerSymbology(self.layer.id())
-        message = "Simbología de ArcGIS aplicada."
+        message = tr("Simbología de ArcGIS aplicada.")
         try:
             imported = arcgis_import.labels_from_lyrx(path, self.layer)
             if imported is not None:
@@ -937,7 +946,7 @@ class SymbologyDock(QgsDockWidget):
                 notes = list(notes) + labels.apply_labels(self.layer, imported[0])
                 self.labels_panel.set_layer(self.layer, geometry_kind(self.layer))
                 notes = list(notes) + imported[1]
-                message += " Etiquetas importadas."
+                message += tr(" Etiquetas importadas.")
         except Exception as error:
             self._report(error)
         try:
@@ -949,12 +958,12 @@ class SymbologyDock(QgsDockWidget):
             if imported_effects:
                 self.layer_effects_panel.set_effects(imported_effects)
                 self.apply()  # guarda los efectos de capa en la configuración y los pone en el renderizador
-                message += " Efectos de capa importados."
+                message += tr(" Efectos de capa importados.")
         except Exception as error:
             self._report(error)
         if notes:
-            message += " Aproximaciones: " + "; ".join(sorted(set(notes))[:5])
-        self.message_bar.pushMessage("Importado", message, level=_message_level("Success" if not notes else "Info"), duration=10)
+            message += " " + tr("Aproximaciones:") + " " + "; ".join(sorted(set(notes))[:5])
+        self.message_bar.pushMessage(tr("Importado"), message, level=_message_level("Success" if not notes else "Info"), duration=10)
         return True
 
     def _apply_raster_lyrx(self, path):
@@ -974,16 +983,16 @@ class SymbologyDock(QgsDockWidget):
         except Exception as error:
             self._report(error)
             return False
-        message = "Simbología ráster de ArcGIS aplicada."
+        message = tr("Simbología ráster de ArcGIS aplicada.")
         if notes:
-            message += " Aproximaciones: " + "; ".join(sorted(set(notes))[:5])
-        self.message_bar.pushMessage("Importado", message, level=_message_level("Success" if not notes else "Info"), duration=10)
+            message += " " + tr("Aproximaciones:") + " " + "; ".join(sorted(set(notes))[:5])
+        self.message_bar.pushMessage(tr("Importado"), message, level=_message_level("Success" if not notes else "Info"), duration=10)
         return True
 
     def open_lyrx_dialog(self):
         from qgis.PyQt.QtWidgets import QFileDialog
 
-        path, _ = QFileDialog.getOpenFileName(self, "Aplicar capa de ArcGIS Pro", "", "Capas de ArcGIS Pro (*.lyrx)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Aplicar capa de ArcGIS Pro"), "", tr("Capas de ArcGIS Pro (*.lyrx)"))
         if path:
             self.apply_lyrx(path)
 
@@ -992,17 +1001,17 @@ class SymbologyDock(QgsDockWidget):
         from ..core import lyrx_export
 
         if self.layer is None:
-            self._report(ValueError("Selecciona una capa para exportar su simbología."))
+            self._report(ValueError(tr("Selecciona una capa para exportar su simbología.")))
             return False
         try:
             notes = lyrx_export.export_lyrx(self.layer, path)
         except Exception as error:
             self._report(error)
             return False
-        message = f"Simbología guardada en {path}."
+        message = tr("Simbología guardada en {path}.").format(path=path)
         if notes:
-            message += f" No se conservó igual ({len(notes)}): " + "; ".join(notes)
-        self.message_bar.pushMessage("Exportado", message, level=_message_level("Warning" if notes else "Success"), duration=0 if notes else 8)
+            message += tr(" No se conservó igual ({notes}): ").format(notes=len(notes)) + "; ".join(notes)
+        self.message_bar.pushMessage(tr("Exportado"), message, level=_message_level("Warning" if notes else "Success"), duration=0 if notes else 8)
         return True
 
     def open_export_lyrx_dialog(self):
@@ -1011,7 +1020,7 @@ class SymbologyDock(QgsDockWidget):
         if self.apply_timer.isActive():  # hay un cambio del panel sin aplicar
             self.apply_timer.stop()
             self.apply()
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar a ArcGIS Pro", f"{self.layer.name()}.lyrx", "Capas de ArcGIS Pro (*.lyrx)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Exportar a ArcGIS Pro"), f"{self.layer.name()}.lyrx", tr("Capas de ArcGIS Pro (*.lyrx)"))
         if path:
             self.export_lyrx(path if path.lower().endswith(".lyrx") else path + ".lyrx")
 
@@ -1047,14 +1056,14 @@ class SymbologyDock(QgsDockWidget):
             self._report(error)
             return False
         self._after_style_change()
-        self.message_bar.pushMessage("Listo", message, level=_message_level("Success"), duration=4)
+        self.message_bar.pushMessage(tr("Listo"), message, level=_message_level("Success"), duration=4)
         return True
 
     def undo(self):
-        return self._restore(self.history.undo, "Se deshizo el último cambio.")
+        return self._restore(self.history.undo, tr("Se deshizo el último cambio."))
 
     def reset_style(self):
-        return self._restore(self.history.reset, "Se restableció el estilo que tenía la capa al abrirla.")
+        return self._restore(self.history.reset, tr("Se restableció el estilo que tenía la capa al abrirla."))
 
     def open_transfer_dialog(self):
         from .dialog_transfer import TransferDialog
@@ -1063,7 +1072,7 @@ class SymbologyDock(QgsDockWidget):
             return
         candidates = transfer.compatible_layers(self.layer, QgsProject.instance().mapLayers().values())
         if not candidates:
-            self._report(ValueError("No hay otra capa del mismo tipo en el proyecto de la que copiar la simbología."))
+            self._report(ValueError(tr("No hay otra capa del mismo tipo en el proyecto de la que copiar la simbología.")))
             return
         dialog = TransferDialog(self.layer, candidates)
 
@@ -1092,7 +1101,7 @@ class SymbologyDock(QgsDockWidget):
             return False
         self._after_style_change()
         self.message_bar.pushMessage(
-            "Importado", f"Simbología copiada de «{source.name()}».", level=_message_level("Success"), duration=5
+            tr("Importado"), tr("Simbología copiada de «{name}».").format(name=source.name()), level=_message_level("Success"), duration=5
         )
         return True
 
@@ -1107,7 +1116,7 @@ class SymbologyDock(QgsDockWidget):
             if button is not None:
                 button.setColorRamp(dialog.ramp())  # el botón avisa del cambio y el panel lo aplica
             if dialog.saved_name:
-                self.message_bar.pushMessage("Listo", f"Esquema «{dialog.saved_name}» guardado en el estilo de QGIS.",
+                self.message_bar.pushMessage(tr("Listo"), tr("Esquema «{saved_name}» guardado en el estilo de QGIS.").format(saved_name=dialog.saved_name),
                                              level=_message_level("Success"), duration=5)
 
         self._open_dialog(dialog, accept)
@@ -1120,7 +1129,7 @@ class SymbologyDock(QgsDockWidget):
             return
         candidates = transfer.compatible_layers(self.layer, QgsProject.instance().mapLayers().values())
         if not candidates:
-            self._report(ValueError("No hay otra capa del mismo tipo en el proyecto."))
+            self._report(ValueError(tr("No hay otra capa del mismo tipo en el proyecto.")))
             return
         dialog = MultiTransferDialog(self.layer, candidates)
         self._open_dialog(dialog, lambda: self.apply_to_layers(dialog.selected_layers()))
@@ -1138,9 +1147,9 @@ class SymbologyDock(QgsDockWidget):
             if self.iface is not None:
                 self.iface.layerTreeView().refreshLayerSymbology(layer.id())
         if failed:
-            self._report(ValueError("; ".join(f"«{layer.name()}»: {reason}" for layer, reason in failed)))
+            self._report(ValueError("; ".join(f"{layer.name()}: {reason}" for layer, reason in failed)))
         if done:
-            self.message_bar.pushMessage("Listo", f"Simbología aplicada a {len(done)} capas.", level=_message_level("Success"), duration=5)
+            self.message_bar.pushMessage(tr("Listo"), tr("Simbología aplicada a {done} capas.").format(done=len(done)), level=_message_level("Success"), duration=5)
         return done
 
     def create_vector_field(self, options):
@@ -1159,7 +1168,7 @@ class SymbologyDock(QgsDockWidget):
             return None
         QgsProject.instance().addMapLayer(arrows)
         self.message_bar.pushMessage(
-            "Flechas creadas", f"{arrows.featureCount()} flechas en la capa «{arrows.name()}».", level=_message_level("Success"), duration=6
+            tr("Flechas creadas"), tr("{featureCount} flechas en la capa «{name}».").format(featureCount=arrows.featureCount(), name=arrows.name()), level=_message_level("Success"), duration=6
         )
         if self.iface is not None:
             self.iface.setActiveLayer(arrows)
@@ -1176,17 +1185,17 @@ class SymbologyDock(QgsDockWidget):
             return
         QgsProject.instance().addMapLayer(bins)
         self.message_bar.pushMessage(
-            "Bins creados", f"{bins.featureCount()} celdas en la capa «{bins.name()}».", level=_message_level("Success"), duration=6
+            tr("Bins creados"), tr("{featureCount} celdas en la capa «{name}».").format(featureCount=bins.featureCount(), name=bins.name()), level=_message_level("Success"), duration=6
         )
         if self.iface is not None:
             self.iface.setActiveLayer(bins)
         return bins
 
     def _report_text(self, text):
-        self.message_bar.pushMessage("Terreno y mezcla", text, level=_message_level("Warning"), duration=10)
+        self.message_bar.pushMessage(tr("Terreno y mezcla"), text, level=_message_level("Warning"), duration=10)
 
     def _report(self, error):
-        self.message_bar.pushMessage("No se pudo aplicar", str(error), level=_message_level("Warning"), duration=10)
+        self.message_bar.pushMessage(tr("No se pudo aplicar"), str(error), level=_message_level("Warning"), duration=10)
 
 
 def _fit_to_current(pages):

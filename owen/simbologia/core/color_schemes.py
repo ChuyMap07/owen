@@ -9,16 +9,17 @@ from qgis.PyQt.QtGui import QColor
 from .cim import lab_to_rgb
 from .cim_ramps import JUMP, gradient_from_stops, join_parts, polar_stops
 from .ramps import ramp_stops
+from ..i18n import tr
 
 CONTINUOUS, DISCRETE = "continuous", "discrete"
 RGB, HSV, HSV_CW, HSV_CCW, LAB = "rgb", "hsv", "hsv_cw", "hsv_ccw", "lab"
-KINDS = {CONTINUOUS: "Continua", DISCRETE: "Discreta"}
+KINDS = {CONTINUOUS: tr("Continua"), DISCRETE: tr("Discreta")}
 SPACES = {
     RGB: "RGB",
     LAB: "CIE Lab",
-    HSV: "HSV, camino corto",
-    HSV_CW: "HSV, sentido horario",
-    HSV_CCW: "HSV, sentido antihorario",
+    HSV: tr("HSV, camino corto"),
+    HSV_CW: tr("HSV, sentido horario"),
+    HSV_CCW: tr("HSV, sentido antihorario"),
 }
 _DIRECTIONS = {HSV: None, HSV_CW: "Clockwise", HSV_CCW: "Counterclockwise"}
 LAB_STEPS = 8
@@ -59,7 +60,7 @@ def part_stops(part):
     """Paradas (0 a 1) de una parte."""
     colors = part["colors"]
     if not colors:
-        raise ValueError("Cada parte necesita al menos un color.")
+        raise ValueError(tr("Cada parte necesita al menos un color."))
     if part["kind"] == DISCRETE or len(colors) == 1:
         blocks = [[(0.0, c), (1.0, c)] for c in colors]
         return join_parts(blocks, [1.0] * len(blocks))
@@ -80,7 +81,7 @@ def build_ramp(parts):
     """Rampa de QGIS con todas las partes; cada una ocupa lo que diga su peso."""
     parts = [part for part in parts if part["weight"] > 0]
     if not parts:
-        raise ValueError("Agrega al menos una parte con peso mayor que cero.")
+        raise ValueError(tr("Agrega al menos una parte con peso mayor que cero."))
     return gradient_from_stops(join_parts([part_stops(p) for p in parts], [p["weight"] for p in parts]))
 
 
@@ -95,7 +96,7 @@ def move_color(part, index, position):
     """Cambia la posición de un color sin pasar a sus vecinos. Los extremos se quedan en 0 y 1."""
     places = positions(part)
     if not 0 < index < len(places) - 1:
-        raise ValueError("El primer color va siempre en 0 % y el último en 100 %.")
+        raise ValueError(tr("El primer color va siempre en 0 % y el último en 100 %."))
     places[index] = max(places[index - 1] + 2 * JUMP, min(places[index + 1] - 2 * JUMP, float(position)))
     part["positions"] = places
 

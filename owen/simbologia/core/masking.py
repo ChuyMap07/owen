@@ -43,6 +43,7 @@ from qgis.PyQt.QtCore import Qt
 from ..compat import geometry_kind, symbol_layer_property
 from .class_details import layer_positions
 from .variation import for_each_symbol
+from ..i18n import tr
 
 MARK = "/*simbologia_avanzada:mascara*/"
 MARK_STROKE = "/*simbologia_avanzada:mascara contorno*/"
@@ -59,35 +60,35 @@ def is_active(config):
 def _layer(layer_id, what):
     layer = QgsProject.instance().mapLayer(layer_id or "")
     if layer is None:
-        raise ValueError(f"Enmascaramiento: {what} ya no está en el proyecto.")
+        raise ValueError(tr("Enmascaramiento: {what} ya no está en el proyecto.").format(what=what))
     return layer
 
 
 def _check_field(layer, name):
     if not name or layer.fields().lookupField(name) < 0:
-        raise ValueError(f"Enmascaramiento: la capa «{layer.name()}» no tiene el campo {name!r}.")
+        raise ValueError(tr("Enmascaramiento: la capa «{name}» no tiene el campo {name2!r}.").format(name=layer.name(), name2=name))
 
 
 def validate(layer, config):
     if not (config or {}).get("enabled"):
         return
     if not config.get("sources"):
-        raise ValueError("Enmascaramiento: elige al menos una capa de máscaras.")
+        raise ValueError(tr("Enmascaramiento: elige al menos una capa de máscaras."))
     if config.get("symbol_layers") is not None and not config["symbol_layers"]:
-        raise ValueError("Enmascaramiento: marca al menos una capa de símbolo.")
+        raise ValueError(tr("Enmascaramiento: marca al menos una capa de símbolo."))
     relation = config.get("relation")
     for layer_id in config["sources"]:
-        mask = _layer(layer_id, "la capa de máscaras")
+        mask = _layer(layer_id, tr("la capa de máscaras"))
         if geometry_kind(mask) != "polygon":
-            raise ValueError(f"Enmascaramiento: «{mask.name()}» no es una capa de polígonos.")
+            raise ValueError(tr("Enmascaramiento: «{name}» no es una capa de polígonos.").format(name=mask.name()))
         if mask.id() == layer.id():
-            raise ValueError("Enmascaramiento: una capa no puede ser su propia máscara.")
+            raise ValueError(tr("Enmascaramiento: una capa no puede ser su propia máscara."))
         if relation:
             _check_field(mask, relation.get("mask_field"))
     if relation:
         _check_field(layer, relation.get("field"))
         if relation.get("type") == BY_TABLE:
-            table = _layer(relation.get("table"), "la tabla de relación")
+            table = _layer(relation.get("table"), tr("la tabla de relación"))
             _check_field(table, relation.get("table_field"))
             _check_field(table, relation.get("table_mask_field"))
 
@@ -223,7 +224,7 @@ def apply_to_renderer(renderer, layer, config):
     try:
         return for_each_symbol(renderer, lambda symbol: mask_symbol(symbol, mask, only))
     except ValueError as error:
-        raise ValueError("Este tipo de simbología no admite enmascaramiento.") from error
+        raise ValueError(tr("Este tipo de simbología no admite enmascaramiento.")) from error
 
 
 def strip_renderer(renderer):

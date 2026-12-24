@@ -14,6 +14,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("SIMBOLOGIA_IDIOMA", "es")  # las pruebas comparan los textos en español
 
 try:
     import qgis.core  # noqa: F401
@@ -43,6 +44,17 @@ def qgis_app():
         except ImportError:
             pass
     return _APP
+
+
+@pytest.fixture(autouse=True)
+def slot_errors(monkeypatch):
+    """Un error dentro de una señal de Qt cerraba Python sin decir cuál era; así falla solo esa prueba, con el error a la vista."""
+    import traceback
+
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *error: errors.append("".join(traceback.format_exception(*error))))
+    yield
+    assert not errors, "Error en una señal de Qt:\n" + "\n".join(errors)
 
 
 @pytest.fixture(autouse=True)

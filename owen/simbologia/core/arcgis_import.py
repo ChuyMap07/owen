@@ -16,12 +16,13 @@ import sqlite3
 import zlib
 
 from ..compat import geometry_kind
-from . import cim, cim_ramps, class_details, class_table, renderers
+from . import cim, cim_ramps, class_details, class_table, north_arrows, renderers
 from .expressions import NULL_LABEL, NORMALIZE_FIELD, NORMALIZE_LOG, NORMALIZE_NONE, NORMALIZE_PERCENT
 from . import classification as cls
 from .classification import DEFAULT_SAMPLE_SIZE
 from .expressions import EXCLUDED_VALUE, OUT_OF_RANGE_VALUE
 from .expressions import guarded_expression, normalized_expression, unique_values_expression, value_expression
+from ..i18n import tr
 
 #: Clases de elemento de un .stylx que son símbolos.
 SYMBOL_CLASSES = {3: cim.POINT, 4: cim.LINE, 5: cim.POLYGON}
@@ -35,7 +36,7 @@ COLOR_TYPES = ("CIMSpotColor", "CIMRGBColor", "CIMCMYKColor", "CIMHSVColor", "CI
 # .stylx
 # ---------------------------------------------------------------------------
 
-def _decode(content):
+def decode(content):
     if content is None:
         return None
     if isinstance(content, (bytes, memoryview)):
@@ -54,23 +55,23 @@ def _decode(content):
 def iter_stylx(path):
     """Recorre un ``.stylx`` sin cargarlo entero (el de ArcGIS Pro pesa cientos de MB): da ``(número, total, elemento)``.
 
-    ``elemento`` es ``{"name", "category", "kind", "type", "cim"}``; ``kind`` es ``None`` si es de un tipo que no se convierte.
+    ``elemento`` es ``{"name", "category", "kind", "type", "cim", "key"}``; ``kind`` es ``None`` si es de un tipo que no se convierte.
     """
     if not os.path.isfile(path):
-        raise ValueError(f"No existe el archivo {path}")
+        raise ValueError(tr("No existe el archivo {path}").format(path=path))
     uri = "file:" + os.path.abspath(path).replace("\\", "/").replace("?", "%3f").replace("#", "%23") + "?mode=ro"
     try:
         connection = sqlite3.connect(uri, uri=True)
     except sqlite3.Error as error:
-        raise ValueError(f"No se pudo abrir el estilo: {error}") from error
+        raise ValueError(tr("No se pudo abrir el estilo: {error}").format(error=error)) from error
     try:
         tables = {row[0].upper() for row in connection.execute("select name from sqlite_master where type='table'")}
         table = "ITEMS" if "ITEMS" in tables else "DATA"
         if table not in tables:
-            raise ValueError("El archivo no parece un estilo de ArcGIS Pro (.stylx).")
-        total = connection.execute(f"select count(*) from {table}").fetchone()[0]
+            raise ValueError(tr("El archivo no parece un estilo de ArcGIS Pro (.stylx)."))
+        total = connection.execute(f"select count(*) from {table}").fetchone()[0]  # nosec B608
         columns = "NAME, CATEGORY, CLASS, CONTENT" if table == "ITEMS" else "KEY, CONTENT"
-        for number, row in enumerate(connection.execute(f"select {columns} from {table}"), 1):
+        for number, row in enumerate(connection.execute(f"select {columns} from {table}"), 1):  # nosec B608
             if table == "ITEMS":
                 name, category, klass, content = str(row[0]), row[1] or "", int(row[2] or 0), row[3]
             else:
@@ -80,16 +81,17 @@ def iter_stylx(path):
                 else:
                     name, category, klass = str(row[0]), "", 0
             try:
-                data = _decode(content)
+                data = decode(content)
             except (ValueError, TypeError):
                 yield number, total, {"name": name, "category": category, "kind": None, "type": "ilegible", "cim": None}
                 continue
             kind, type_name = _other_kind(data), str(data.get("type", "")) if isinstance(data, dict) else ""
             if type_name == "CIMMarkerNorthArrow":  # flecha de norte de una composición: por dentro es un símbolo de punto
                 data = (data.get("pointSymbol") or {}).get("symbol") or {}
-            yield number, total, {"name": name, "category": category, "kind": SYMBOL_CLASSES.get(klass) or kind, "type": type_name, "cim": data}
+            yield number, total, {"name": name, "category": category, "kind": SYMBOL_CLASSES.get(klass) or kind, "type": type_name, "cim": data,
+                                 "key": str(row[0])}
     except sqlite3.Error as error:
-        raise ValueError(f"No se pudo leer el estilo: {error}") from error
+        raise ValueError(tr("No se pudo leer el estilo: {error}").format(error=error)) from error
     finally:
         connection.close()
 
@@ -115,7 +117,7 @@ def _other_kind(data):
         return RAMP
     if kind in cim.SYMBOL_TYPES:  # hay símbolos guardados sin número de clase
         return cim.SYMBOL_TYPES[kind]
-    if kind == "CIMMarkerNorthArrow":
+    if kind == "CIMMarkerNorthArrow" or kind in north_arrows.TYPES:
         return cim.POINT
     if kind == "CIMTextSymbol":
         return TEXT
@@ -154,9 +156,9 @@ def _text_background(callout, text, notes):
         background.setType(shapes.ShapeRectangle)
         background.setFillSymbol(cim.convert_symbol(callout["backgroundSymbol"], notes))
         if callout.get("type") == "CIMBalloonCallout":
-            notes.append("globo de texto aproximado a un recuadro")
+            notes.append(tr("globo de texto aproximado a un recuadro"))
     else:
-        notes.append(f"llamada {callout.get('type')} omitida")
+        notes.append(tr("llamada {kind} omitida").format(kind=callout.get('type')))
         return background
     background.setEnabled(True)
     background.setSizeType(getattr(QgsTextBackgroundSettings, "SizeType", QgsTextBackgroundSettings).SizeBuffer)
@@ -214,7 +216,7 @@ def import_stylx(path, style):
             if item["kind"] == RAMP:
                 converted = cim_ramps.style_ramp(item["cim"], notes)
                 if converted is None:
-                    report["failed"].append((item["name"], "el esquema de color no define colores"))
+                    report["failed"].append((item["name"], tr("el esquema de color no define colores")))
                     continue
             else:
                 converted = cim.convert_symbol(item["cim"], notes)
@@ -222,7 +224,7 @@ def import_stylx(path, style):
             report["failed"].append((item["name"], str(error)))
             continue
         except Exception as error:  # un símbolo raro no debe detener la importación; queda en el reporte
-            report["failed"].append((item["name"], f"error inesperado: {type(error).__name__}: {error}"))
+            report["failed"].append((item["name"], tr("error inesperado: {name}: {error}").format(name=type(error).__name__, error=error)))
             continue
         if item["kind"] == RAMP:
             name, entity, imported = _unique_name(set(style.colorRampNames()), item["name"]), ramp_entity, report["ramps"]
@@ -231,7 +233,7 @@ def import_stylx(path, style):
             name, entity, imported = _unique_name(set(style.symbolNames()), item["name"]), symbol_entity, report["imported"]
             saved = style.addSymbol(name, converted, True)
         if not saved:
-            report["failed"].append((item["name"], "QGIS no pudo guardarlo"))
+            report["failed"].append((item["name"], tr("QGIS no pudo guardarlo")))
             continue
         tags = [file_tag] + ([item["category"]] if item["category"] else [])
         style.tagSymbol(entity, name, tags)
@@ -256,7 +258,7 @@ def save_palette(title, colors, folder=None, registry=None, in_menu=True):
     scheme = QgsUserColorScheme(path)
     scheme.setName(title)
     if not scheme.setColors(colors):
-        raise ValueError(f"No se pudo guardar la paleta en {path}")
+        raise ValueError(tr("No se pudo guardar la paleta en {path}").format(path=path))
     for old in [s for s in registry.schemes() if s.schemeName() == title]:
         registry.removeColorScheme(old)
     scheme.setShowSchemeInMenu(in_menu)
@@ -273,7 +275,7 @@ def read_lyrx(path):
         with open(path, encoding="utf-8-sig") as handle:
             return json.load(handle)
     except (OSError, ValueError) as error:
-        raise ValueError(f"No se pudo leer la capa de ArcGIS: {error}") from error
+        raise ValueError(tr("No se pudo leer la capa de ArcGIS: {error}").format(error=error)) from error
 
 
 def _feature_layer_definition(document):
@@ -281,12 +283,12 @@ def _feature_layer_definition(document):
     for definition in definitions:
         if definition.get("renderer"):
             return definition
-    raise ValueError("El archivo .lyrx no contiene una capa de entidades con simbología.")
+    raise ValueError(tr("El archivo .lyrx no contiene una capa de entidades con simbología."))
 
 
 def _symbol(reference, notes, label=""):
     if not reference:
-        raise ValueError(f"La clase «{label}» no tiene símbolo.")
+        raise ValueError(tr("La clase «{label}» no tiene símbolo.").format(label=label))
     local = []
     symbol = cim.convert_symbol(reference, local)
     notes.extend(f"{label}: {note}" if label else note for note in local)
@@ -309,7 +311,7 @@ def cast_value(value, field):
 def _check_fields(layer, names):
     missing = [name for name in names if layer.fields().indexFromName(name) < 0]
     if missing:
-        raise ValueError("La capa no tiene los campos de la capa de ArcGIS: " + ", ".join(missing))
+        raise ValueError(tr("La capa no tiene los campos de la capa de ArcGIS: ") + ", ".join(missing))
 
 
 def renderer_from_lyrx(path, layer):
@@ -339,7 +341,7 @@ def renderer_from_lyrx(path, layer):
     elif kind == "CIMDictionaryRenderer":
         raise ValueError(_dictionary_hint(data))
     else:
-        raise ValueError(f"El renderizador {kind} todavía no se puede importar.")
+        raise ValueError(tr("El renderizador {kind} todavía no se puede importar.").format(kind=kind))
 
     variations = visual_variables.variations_from_cim(data.get("visualVariables"), layer, geometry_kind(layer), notes)
     if variations:
@@ -351,11 +353,11 @@ def renderer_from_lyrx(path, layer):
         scale_sizes.apply_to_renderer(renderer, scale_config)
         config["scale_sizes"] = scale_config
     if definition.get("layerMasks") or definition.get("featureMasks"):
-        notes.append("enmascaramiento: elige las capas de máscara en la pestaña Dibujo")
+        notes.append(tr("enmascaramiento: elige las capas de máscara en la pestaña Dibujo"))
     order = drawing.order_from_cim(definition.get("featureSortInfos"), layer, notes)
     filters = drawing.filters_from_cim(definition, layer, notes)
     if filters and kind in ("CIMHeatMapRenderer", "CIMDotDensityRenderer"):
-        notes.append("filtros de visualización omitidos: esta simbología no los admite")
+        notes.append(tr("filtros de visualización omitidos: esta simbología no los admite"))
         filters = []
     levels = level_cim.from_cim(definition, renderer, notes)
     if order or filters or levels:
@@ -387,14 +389,14 @@ def _dictionary_hint(data):
     """El estilo del diccionario no viene en el .lyrx: se dice qué estilo y qué campos elegir en el panel."""
     fields = [f"{item.get('key')} = {item.get('value')}" for item in data.get("fieldMap") or [] if item.get("value")]
     scaling = (data.get("scalingExpressionInfo") or {}).get("expression")
-    extra = f". Escalar por: {scaling}" if scaling else ""
-    return (f"El .lyrx usa el diccionario «{data.get('dictionaryName') or 'sin nombre'}», que no va dentro del archivo: importa su "
-            ".stylx en la Galería y elige «Diccionario» con estos campos: " + (", ".join(fields) or "(no los indica)") + extra)
+    extra = tr(". Escalar por: {scaling}").format(scaling=scaling) if scaling else ""
+    return (tr("El .lyrx usa el diccionario «{v}», que no va dentro del archivo: importa su .stylx en la Galería y "
+               "elige «Diccionario» con estos campos: ").format(v=data.get('dictionaryName') or tr('sin nombre')) + (", ".join(fields) or tr("(no los indica)")) + extra)
 
 
 def _check_kind(symbol, layer):
     if not renderers.is_compatible(symbol, layer):
-        raise ValueError("Los símbolos de la capa de ArcGIS no corresponden a la geometría de esta capa.")
+        raise ValueError(tr("Los símbolos de la capa de ArcGIS no corresponden a la geometría de esta capa."))
 
 
 def _class_details(item, layer, notes, binaries):
@@ -409,7 +411,7 @@ def _class_details(item, layer, notes, binaries):
 def _unique_values(data, layer, notes, binaries=()):
     fields = [name for name in data.get("fields") or [] if name]
     if not fields:
-        raise ValueError("La capa de ArcGIS no indica los campos de los valores únicos.")
+        raise ValueError(tr("La capa de ArcGIS no indica los campos de los valores únicos."))
     _check_fields(layer, fields)
     qgis_fields = [layer.fields().field(name) for name in fields]
     classes = []
@@ -439,10 +441,10 @@ def _unique_values(data, layer, notes, binaries=()):
                  **_class_details(item, layer, notes, binaries)}
             )
     if not classes:
-        raise ValueError("La capa de ArcGIS no tiene clases de valores únicos.")
+        raise ValueError(tr("La capa de ArcGIS no tiene clases de valores únicos."))
     other = None
     if data.get("useDefaultSymbol") and data.get("defaultSymbol"):
-        other = (_symbol(data.get("defaultSymbol"), notes, "otros"), data.get("defaultLabel") or renderers.OTHER_VALUES_LABEL)
+        other = (_symbol(data.get("defaultSymbol"), notes, tr("otros")), data.get("defaultLabel") or renderers.OTHER_VALUES_LABEL)
     expression = unique_values_expression(fields, has_nulls)
     classes = [class_details.native(item) for item in class_table.arrange(classes)]
     renderer = renderers.build_unique_values(expression, class_table.with_headings(classes), other)
@@ -470,7 +472,7 @@ NORMALIZATIONS = {
 def _class_breaks(data, layer, notes, binaries=()):
     field = data.get("field")
     if not field:
-        raise ValueError("La capa de ArcGIS no indica el campo de clasificación.")
+        raise ValueError(tr("La capa de ArcGIS no indica el campo de clasificación."))
     _check_fields(layer, [field])
     mode = NORMALIZATIONS.get(data.get("normalizationType", "Nothing"), NORMALIZE_NONE)
     normalization_field = data.get("normalizationField") if mode == NORMALIZE_FIELD else None
@@ -482,7 +484,7 @@ def _class_breaks(data, layer, notes, binaries=()):
     critical = None
     background = None
     if data.get("classBreakType") == "GraduatedSymbol" and data.get("backgroundSymbol") and geometry_kind(layer) == "polygon":
-        background = _symbol(data["backgroundSymbol"], notes, "fondo")
+        background = _symbol(data["backgroundSymbol"], notes, tr("fondo"))
     lower = float(data.get("minimumBreak", 0) or 0)
     for item in data.get("breaks") or []:
         upper = float(item.get("upperBound"))
@@ -499,7 +501,7 @@ def _class_breaks(data, layer, notes, binaries=()):
         )
         lower = upper
     if not ranges:
-        raise ValueError("La capa de ArcGIS no tiene clases.")
+        raise ValueError(tr("La capa de ArcGIS no tiene clases."))
     limits = (ranges[0]["lower"], ranges[-1]["upper"])
     show_excluded = bool(exclusion and data.get("useExclusionSymbol") and data.get("exclusionSymbol"))
     show_outside = bool(data.get("useDefaultSymbol") and data.get("defaultSymbol"))
@@ -550,7 +552,7 @@ def _exclusion(data, layer, notes):
         return ""
     expression = QgsExpression(clause)
     if expression.hasParserError():
-        notes.append(f"exclusión de datos no convertida ({clause}): {expression.parserErrorString()}")
+        notes.append(tr("exclusión de datos no convertida ({clause}): {parserErrorString}").format(clause=clause, parserErrorString=expression.parserErrorString()))
         return ""
     _check_fields(layer, sorted(expression.referencedColumns()))
     return clause

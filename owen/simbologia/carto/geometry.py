@@ -3,6 +3,7 @@
 from qgis.core import QgsFeature, QgsGeometry, QgsPointXY, QgsSpatialIndex
 
 from ..compat import LINE, POLYGON
+from ..i18n import tr
 
 
 def _parts_of_type(geometry, wanted):
@@ -90,6 +91,6 @@ def delaunay(points):
         ring = triangle.asPolygon()[0][:3]
         corners = [position.get((corner.x(), corner.y())) for corner in ring]
         if None in corners:
-            raise ValueError("La triangulación devolvió un vértice que no estaba en los datos.")
+            raise ValueError(tr("La triangulación devolvió un vértice que no estaba en los datos."))
         triangles.append(tuple(corners))
     return triangles

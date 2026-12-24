@@ -23,23 +23,24 @@ from qgis.core import (
 
 from .model import AnimationError
 from .render import SECONDS_VARIABLE
+from .i18n import tr
 
 PULSE, SPIN, BLINK, RADAR, FLOW, GROW = "pulso", "giro", "parpadeo", "onda", "flujo", "crecer"
 EFFECTS = {
-    PULSE: ("Pulso (cambia de tamaño)", ("point",)),
-    SPIN: ("Giro", ("point",)),
-    RADAR: ("Onda que se expande", ("point",)),
-    BLINK: ("Parpadeo", ("point", "line", "polygon")),
-    FLOW: ("Flujo a lo largo de la línea", ("line",)),
-    GROW: ("Crecimiento de la línea (al exportar)", ("line",)),
+    PULSE: (tr("Pulso (cambia de tamaño)"), ("point",)),
+    SPIN: (tr("Giro"), ("point",)),
+    RADAR: (tr("Onda que se expande"), ("point",)),
+    BLINK: (tr("Parpadeo"), ("point", "line", "polygon")),
+    FLOW: (tr("Flujo a lo largo de la línea"), ("line",)),
+    GROW: (tr("Crecimiento de la línea (al exportar)"), ("line",)),
 }
 LOOP, OSCILLATE = "Loop", "Oscillate"
-REPEATS = {LOOP: "Repetir", OSCILLATE: "Ida y vuelta"}
+REPEATS = {LOOP: tr("Repetir"), OSCILLATE: tr("Ida y vuelta")}
 EASINGS = {
-    "Linear": ("Constante", "{0}"),
-    "EaseIn": ("Acelera", "({0})^2"),
-    "EaseOut": ("Frena", "(1 - (1 - {0})^2)"),
-    "EaseInOut": ("Acelera y frena", "(({0})^2 * (3 - 2 * {0}))"),
+    "Linear": (tr("Constante"), "{0}"),
+    "EaseIn": (tr("Acelera"), "({0})^2"),
+    "EaseOut": (tr("Frena"), "(1 - (1 - {0})^2)"),
+    "EaseInOut": (tr("Acelera y frena"), "(({0})^2 * (3 - 2 * {0}))"),
 }
 ORIGINAL_KEY = "simbologia_avanzada/animacion_original"
 FRAME_RATE = 15
@@ -92,9 +93,9 @@ def generator(expression, sub_symbol):
 def phase(duration=2.0, random_start=False, reverse=False, repeat=LOOP, easing="Linear", fps=FRAME_RATE):
     """Expresión de 0 a 1 que recorre el ciclo. Con inicio al azar, cada entidad empieza en otro momento."""
     if duration <= 0:
-        raise AnimationError("La duración debe ser mayor que cero.")
+        raise AnimationError(tr("La duración debe ser mayor que cero."))
     if repeat not in REPEATS or easing not in EASINGS:
-        raise AnimationError(f"Repetición o ritmo desconocido: {repeat} / {easing}")
+        raise AnimationError(tr("Repetición o ritmo desconocido: {repeat} / {easing}").format(repeat=repeat, easing=easing))
     offset = " + $id * 0.618034" if random_start else ""
     cycle = f"((coalesce(@symbol_frame, 0) / {fps * duration:.6g}{offset}) % 1)"
     if repeat == OSCILLATE:
@@ -135,7 +136,7 @@ def animate_symbol(symbol, effect, amount=0.4, color="#ffffff", **timing):
     elif effect == GROW:
         _grow(symbol, timing.get("duration", 2.0), timing.get("easing", "Linear"))
     else:
-        raise AnimationError(f"Efecto desconocido: {effect}")
+        raise AnimationError(tr("Efecto desconocido: {effect}").format(effect=effect))
     animate(symbol, timing.get("fps", FRAME_RATE))
     return symbol
 
@@ -214,7 +215,7 @@ def _map_symbols(renderer, change):
             if rule.symbol() is not None:
                 rule.setSymbol(change(rule.symbol().clone()))
     else:
-        raise AnimationError("Los símbolos animados funcionan con símbolo único, valores únicos, graduados y reglas.")
+        raise AnimationError(tr("Los símbolos animados funcionan con símbolo único, valores únicos, graduados y reglas."))
 
 
 def is_animated(layer):
@@ -226,7 +227,7 @@ def apply(layer, effect, **options):
     """Anima la capa. Siempre parte de la simbología sin animar, así que no se acumulan efectos."""
     kind = kind_of(layer)
     if effect not in EFFECTS or kind not in EFFECTS[effect][1]:
-        raise AnimationError("Ese efecto no sirve para el tipo de geometría de la capa.")
+        raise AnimationError(tr("Ese efecto no sirve para el tipo de geometría de la capa."))
     remove(layer)
     original = _to_xml(layer.renderer())
     renderer = layer.renderer().clone()
@@ -261,7 +262,7 @@ def _from_xml(text):
     document.setContent(text)
     renderer = QgsFeatureRenderer.load(document.documentElement(), QgsReadWriteContext())
     if renderer is None:
-        raise AnimationError("No se pudo recuperar la simbología anterior a la animación.")
+        raise AnimationError(tr("No se pudo recuperar la simbología anterior a la animación."))
     return renderer
 
 

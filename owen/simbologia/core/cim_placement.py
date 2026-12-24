@@ -11,6 +11,7 @@ from qgis.core import (
     QgsPointPatternFillSymbolLayer,
     QgsRandomMarkerFillSymbolLayer,
 )
+from ..i18n import tr
 
 PREFIX = "CIMMarkerPlacement"
 #: Colocaciones que siguen una línea (en un polígono, su contorno).
@@ -44,8 +45,8 @@ def along_line(marker, placement, notes, polygon=False):
         if placement.get("placeAtExtremities"):
             layer.setPlacements(_flags(places.Interval, places.FirstVertex, places.LastVertex))
         if placement.get("skipMarkerRate"):
-            notes.append("marcadores por medida: no se omite uno de cada %s" % placement["skipMarkerRate"])
-        notes.append("marcadores por medida (M) aproximados a un intervalo en unidades del mapa")
+            notes.append(tr("marcadores por medida: no se omite uno de cada %s") % placement["skipMarkerRate"])
+        notes.append(tr("marcadores por medida (M) aproximados a un intervalo en unidades del mapa"))
     elif kind == "OnVertices":
         flags = []
         if placement.get("placeOnEndPoints"):
@@ -53,7 +54,7 @@ def along_line(marker, placement, notes, polygon=False):
         if placement.get("placeOnRegularVertices"):
             flags.append(places.InnerVertices)
         if not flags:
-            notes.append("marcadores solo en puntos de control: QGIS no los tiene, se omiten")
+            notes.append(tr("marcadores solo en puntos de control: QGIS no los tiene, se omiten"))
             return []
         layer.setPlacements(_flags(*flags))
     else:  # OnLine o sin colocación
@@ -67,7 +68,7 @@ def along_line(marker, placement, notes, polygon=False):
         elif start:
             _shift_along(marker_of(layer), start)
         if kind and kind != "OnLine":
-            notes.append(f"colocación {kind} aproximada al punto central de la línea")
+            notes.append(tr("colocación {kind} aproximada al punto central de la línea").format(kind=kind))
     return [layer]
 
 
@@ -137,7 +138,7 @@ def _interval(marker, placement, kind, notes):
     if start is None:
         start = -float(placement.get("offsetAlongLine") or 0)
     if kind == "AlongLineRandomSize" or placement.get("maxRandomOffset") or int(placement.get("numberOfSizes") or 1) > 1:
-        notes.append("tamaño o separación aleatorios de los marcadores aproximados a un patrón regular")
+        notes.append(tr("tamaño o separación aleatorios de los marcadores aproximados a un patrón regular"))
     layers = []
     for index in range(len(template)):
         layer = _marker_line(marker.clone(), placement)
@@ -169,7 +170,7 @@ def _ratio_positions(marker, placement, notes, polygon=False):
     begin = round(float(placement.get("beginPosition") or 0), 4)
     end = round(float(placement.get("endPosition") or 0), 4)
     if placement.get("flipFirst"):
-        notes.append("voltear el primer marcador: omitido")
+        notes.append(tr("voltear el primer marcador: omitido"))
     layer = _marker_line(marker, placement)
     layer.setPlacements(Qgis.MarkerLinePlacement.FirstVertex)
     line = QgsLineSymbol()
@@ -200,7 +201,7 @@ def in_polygon(marker, placement, notes):
         layer.setPointOnSurface(on_polygon)
         layer.setClipPoints(bool(placement.get("clipAtBoundary")))
     elif kind:
-        notes.append(f"colocación {kind} aproximada al centro del polígono")
+        notes.append(tr("colocación {kind} aproximada al centro del polígono").format(kind=kind))
     return layer
 
 
@@ -218,7 +219,7 @@ def _inside(marker, placement, notes):
         layer.setSeed(int(placement.get("seed") or 1))
         layer.setClipPoints(clip == "ClipAtBoundary")
         if grid == "RandomFixedQuantity":
-            notes.append("cantidad fija de marcadores al azar aproximada por densidad")
+            notes.append(tr("cantidad fija de marcadores al azar aproximada por densidad"))
         return layer
     layer = QgsPointPatternFillSymbolLayer()
     layer.setSubSymbol(marker)

@@ -42,9 +42,10 @@ from . import theme
 from .panel_base import RendererPanel
 from .class_view import INNER_TABS, ClassHistogram, color_swatch, style_class_table, style_tabs, tab_page
 from .widgets import HistogramWidget
+from ..i18n import tr
 
-NOT_FOLLOWING = ("Con Histograma de nivelación, Especificación, Esri, Ninguno o un valor de fondo, la extensión no sigue al mapa: "
-                 "usa el botón de recalcular después de moverlo.")
+NOT_FOLLOWING = (tr("Con Histograma de nivelación, Especificación, Esri, Ninguno o un valor de fondo, la extensión no sigue al mapa: "
+                 "usa el botón de recalcular después de moverlo."))
 #: Marca de que la saturación de la capa la puso el plugin.
 SATURATION_PROPERTY = "simbologia_avanzada/raster_saturation"
 
@@ -75,7 +76,7 @@ class RasterPanel(RendererPanel):
         for widget in getattr(self, "optional_band", ()):
             widget.setVisible(layer.bandCount() > 1)
 
-    def band_combo(self, form, label="Banda", only_if_many=False):
+    def band_combo(self, form, label=tr("Banda"), only_if_many=False):
         """``only_if_many``: con una sola banda no se muestra, como en Discreto y Relieve con sombra de ArcGIS Pro."""
         combo = self.compact(QgsRasterBandComboBox())  # el nombre de la banda ensanchaba el panel
         combo.bandChanged.connect(self._on_band_changed)
@@ -100,8 +101,8 @@ class RasterPanel(RendererPanel):
 
     def add_nodata_row(self, form):
         row = QHBoxLayout()
-        self.nodata_check = QCheckBox("Color")
-        self.nodata_color = _color_button("Color de NoData", "#ffffff")
+        self.nodata_check = QCheckBox(tr("Color"))
+        self.nodata_color = _color_button(tr("Color de NoData"), "#ffffff")
         self.nodata_check.toggled.connect(self.nodata_color.setEnabled)
         self.nodata_check.toggled.connect(self.emit_changed)
         self.nodata_color.colorChanged.connect(self.emit_changed)
@@ -146,11 +147,11 @@ class StretchedRasterPanel(RasterPanel):
             self.stretch.addItem(rr.STRETCHES[key], key)
         self.stretch.setCurrentIndex(self.stretch.findData(rr.PERCENT_CLIP))  # ArcGIS Pro: PercentMinimumMaximum
         self.stretch.currentIndexChanged.connect(self._on_stretch_changed)
-        form.addRow("Tipo de extensión", self.stretch)
+        form.addRow(tr("Tipo de extensión"), self.stretch)
 
         self.std_factor = _number(2.0, 2, 0.1, 10)
         self.std_factor.editingFinished.connect(self._recompute_and_apply)
-        self.std_label = QLabel("Número de desviaciones")
+        self.std_label = QLabel(tr("Número de desviaciones"))
         form.addRow(self.std_label, self.std_factor)
 
         clip = QHBoxLayout()
@@ -163,7 +164,7 @@ class StretchedRasterPanel(RasterPanel):
         clip.addWidget(self.clip_texts[0])
         clip.addWidget(self.clip_high, 1)
         clip.addWidget(self.clip_texts[1])
-        self.clip_label = QLabel("Recortar abajo / arriba")
+        self.clip_label = QLabel(tr("Recortar abajo / arriba"))
         form.addRow(self.clip_label, clip)
 
         row = QHBoxLayout()
@@ -171,17 +172,17 @@ class StretchedRasterPanel(RasterPanel):
         for key, name in rr.STATISTICS.items():
             self.statistics.addItem(name, key)
         self.statistics.setToolTip(
-            "Dataset: todo el ráster. Extensión actual de la vista: solo lo visible, se recalcula al mover el mapa. "
-            "Personalizado: el mínimo y el máximo que escribas."
+            tr("Dataset: todo el ráster. Extensión actual de la vista: solo lo visible, se recalcula al mover el mapa. "
+            "Personalizado: el mínimo y el máximo que escribas.")
         )
         self.statistics.currentIndexChanged.connect(self._on_statistics_changed)
         self.recalculate = QToolButton()
         self.recalculate.setIcon(theme.tool_icon("/mActionRefresh.svg"))
-        self.recalculate.setToolTip("Recalcular con la vista actual")
+        self.recalculate.setToolTip(tr("Recalcular con la vista actual"))
         self.recalculate.clicked.connect(self._on_statistics_changed)
         row.addWidget(self.statistics, 1)
         row.addWidget(self.recalculate)
-        statistics_form.addRow("Estadísticas", row)
+        statistics_form.addRow(tr("Estadísticas"), row)
 
     def _update_widgets(self):
         method = self.stretch.currentData()
@@ -200,7 +201,7 @@ class StretchedRasterPanel(RasterPanel):
         extent = rr.view_extent(self.canvas, self.layer) if self.statistics.currentData() == rr.VIEW else None
         values = rr.sample_values(self.layer, band, extent=extent)
         if extent is not None and not values:
-            raise ValueError("La vista actual solo tiene píxeles sin datos.")
+            raise ValueError(tr("La vista actual solo tiene píxeles sin datos."))
         return values
 
     def _range(self, band, values):
@@ -298,8 +299,8 @@ class SpecificationWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.source = RendererPanel.compact(QComboBox())
-        self.source.addItem("Puntos (entrada → salida)", self.POINTS)
-        self.source.addItem("Histograma de otro ráster", self.REFERENCE)
+        self.source.addItem(tr("Puntos (entrada → salida)"), self.POINTS)
+        self.source.addItem(tr("Histograma de otro ráster"), self.REFERENCE)
         self.source.currentIndexChanged.connect(self._on_source_changed)
         layout.addWidget(self.source)
 
@@ -307,7 +308,7 @@ class SpecificationWidget(QWidget):
         box = QVBoxLayout(self.points_box)
         box.setContentsMargins(0, 0, 0, 0)
         self.table = QTreeWidget()
-        self.table.setHeaderLabels(["Valor de entrada", "Salida (0 a 255)"])
+        self.table.setHeaderLabels([tr("Valor de entrada"), tr("Salida (0 a 255)")])
         self.table.setRootIsDecorated(False)
         self.table.setMaximumHeight(130)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -316,12 +317,12 @@ class SpecificationWidget(QWidget):
         row = QHBoxLayout()
         self.add_button, self.remove_button = QToolButton(), QToolButton()
         self.add_button.setIcon(theme.tool_icon("/symbologyAdd.svg"))
-        self.add_button.setToolTip("Agregar un punto en el tramo más ancho")
+        self.add_button.setToolTip(tr("Agregar un punto en el tramo más ancho"))
         self.add_button.clicked.connect(self.add_point)
         self.remove_button.setIcon(theme.tool_icon("/symbologyRemove.svg"))
-        self.remove_button.setToolTip("Quitar el punto elegido")
+        self.remove_button.setToolTip(tr("Quitar el punto elegido"))
         self.remove_button.clicked.connect(self.remove_point)
-        self.smooth = QCheckBox("Curva suave")
+        self.smooth = QCheckBox(tr("Curva suave"))
         self.smooth.toggled.connect(self._emit)
         for widget in (self.add_button, self.remove_button, self.smooth):
             row.addWidget(widget)
@@ -354,7 +355,7 @@ class SpecificationWidget(QWidget):
         points = self.source.currentData() == self.POINTS
         self.points_box.setVisible(points)
         self.reference_box.setVisible(not points)
-        self.reference_label.setText(f"Referencia: {self.name}" if self.quantiles else "Elige el ráster de referencia.")
+        self.reference_label.setText(tr("Referencia: {name}").format(name=self.name) if self.quantiles else tr("Elige el ráster de referencia."))
 
     def _on_source_changed(self, *_):
         self._show_source()
@@ -370,7 +371,7 @@ class SpecificationWidget(QWidget):
         try:
             return [tuple(float(root.child(i).text(c).replace(",", ".")) for c in (0, 1)) for i in range(root.childCount())]
         except ValueError:
-            raise ValueError("Los puntos de la especificación deben ser números.") from None
+            raise ValueError(tr("Los puntos de la especificación deben ser números.")) from None
 
     def set_points(self, points):
         self.table.blockSignals(True)
@@ -403,7 +404,7 @@ class SpecificationWidget(QWidget):
     def remove_point(self, *_):
         index = self.table.indexOfTopLevelItem(self.table.currentItem()) if self.table.currentItem() else -1
         if index < 0 or self.table.topLevelItemCount() <= 2:
-            self.failed.emit("Elige un punto; siempre deben quedar al menos dos.")
+            self.failed.emit(tr("Elige un punto; siempre deben quedar al menos dos."))
             return
         self.table.takeTopLevelItem(index)
         self._emit()
@@ -428,7 +429,7 @@ class SpecificationWidget(QWidget):
         except ValueError as error:
             self.failed.emit(str(error))
             return
-        self.name = f"{layer.name()}, banda {band}"
+        self.name = tr("{layer}, banda {band}").format(layer=layer.name(), band=band)
         self._show_source()
         self._emit()
 
@@ -437,7 +438,7 @@ class SpecificationWidget(QWidget):
         if self.source.currentData() == self.POINTS:
             return {"points": [list(point) for point in rr.clean_points(self.points())], "smooth": self.smooth.isChecked()}
         if not self.quantiles:
-            raise ValueError("Elige el ráster de referencia de la especificación de histograma.")
+            raise ValueError(tr("Elige el ráster de referencia de la especificación de histograma."))
         return {"reference": self.quantiles, "name": self.name}
 
     def load(self, config):
@@ -469,8 +470,8 @@ class SpecificationWidget(QWidget):
 
 class RasterStretchPanel(StretchedRasterPanel):
     renderer_id = "raster_stretch"
-    title = "Extender"
-    description = "Colorea los valores de forma continua con una rampa, estirada entre un mínimo y un máximo."
+    title = tr("Extender")
+    description = tr("Colorea los valores de forma continua con una rampa, estirada entre un mínimo y un máximo.")
     icon_name = "/mIconRaster.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -481,9 +482,9 @@ class RasterStretchPanel(StretchedRasterPanel):
         self.ramp_button = self.make_ramp_button()
         self.ramp_button.setColorRamp(QgsGradientColorRamp(QColor("#000000"), QColor("#ffffff")))
         self.ramp_button.colorRampChanged.connect(self.emit_changed)
-        form.addRow("Esquema de color", self.ramp_button)
-        self.invert = QCheckBox("Invertir")
-        self.invert.setToolTip("Invertir esquema de colores")
+        form.addRow(tr("Esquema de color"), self.ramp_button)
+        self.invert = QCheckBox(tr("Invertir"))
+        self.invert.setToolTip(tr("Invertir esquema de colores"))
         self.invert.toggled.connect(self.emit_changed)
         form.addRow("", self.invert)
 
@@ -496,17 +497,17 @@ class RasterStretchPanel(StretchedRasterPanel):
         self.gamma = _number(1.0, 2, 0.1, 5)
         self.gamma.setSingleStep(0.1)
         self.gamma.editingFinished.connect(self.emit_changed)
-        self.gamma_label = QLabel("Gamma")
+        self.gamma_label = QLabel(tr("Gamma"))
         form.addRow(self.gamma_label, self.gamma)
 
         # Los valores que reciben el primer y el último color; escribirlos pasa a estadísticas personalizadas.
         self.minimum = _number()
         self.maximum = _number()
-        for label, spin in (("Mínimo del color", self.minimum), ("Máximo del color", self.maximum)):
+        for label, spin in ((tr("Mínimo del color"), self.minimum), (tr("Máximo del color"), self.maximum)):
             spin.editingFinished.connect(self._on_range_edited)
             statistics.addRow(label, spin)
         self.statistic_values = {}
-        for key, label in (("minimum", "Mínimo"), ("maximum", "Máximo"), ("mean", "Media"), ("std_dev", "Desviación estándar")):
+        for key, label in (("minimum", tr("Mínimo")), ("maximum", tr("Máximo")), ("mean", tr("Media")), ("std_dev", tr("Desviación estándar"))):
             edit = QLineEdit()
             edit.setReadOnly(True)
             edit.setEnabled(False)
@@ -516,26 +517,26 @@ class RasterStretchPanel(StretchedRasterPanel):
         statistics.addRow(self.summary)
 
         background = QHBoxLayout()
-        self.background_check = QCheckBox("Valor")
-        self.background_check.setToolTip("Mostrar valor del fondo")
+        self.background_check = QCheckBox(tr("Valor"))
+        self.background_check.setToolTip(tr("Mostrar valor del fondo"))
         self.background_value = _number(0.0)
-        self.background_color = _color_button("Color de fondo", "#ffffff")
+        self.background_color = _color_button(tr("Color de fondo"), "#ffffff")
         self.background_check.toggled.connect(self._on_background_toggled)
         self.background_value.editingFinished.connect(self.emit_changed)
         self.background_color.colorChanged.connect(self.emit_changed)
         for widget, factor in ((self.background_check, 0), (self.background_value, 1), (self.background_color, 1)):
             background.addWidget(widget, factor)
         mask = self.form()
-        mask.addRow("Fondo", background)
+        mask.addRow(tr("Fondo"), background)
         self.add_nodata_row(mask)
         self._enable_background()
 
         self.histogram = HistogramWidget()
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
-        self.tabs.addTab(tab_page(statistics), "Estadísticas")
-        self.tabs.addTab(tab_page(mask), "Máscara")
-        self.tabs.addTab(tab_page(self.histogram), "Histograma")
+        self.tabs.addTab(tab_page(statistics), tr("Estadísticas"))
+        self.tabs.addTab(tab_page(mask), tr("Máscara"))
+        self.tabs.addTab(tab_page(self.histogram), tr("Histograma"))
         self.add_split(form, self.tabs)
         self._update_widgets()
 
@@ -560,8 +561,8 @@ class RasterStretchPanel(StretchedRasterPanel):
         self.values = self._sample(self.band.currentBand())
         stats = cls.statistics(self.values)
         if stats["count"]:
-            place = "Vista actual: muestra de" if self.statistics.currentData() == rr.VIEW else "Muestra de"
-            self.summary.setText(f"{place} {stats['count']} píxeles")
+            place = tr("Vista actual: muestra de") if self.statistics.currentData() == rr.VIEW else tr("Muestra de")
+            self.summary.setText(tr("{place} {v} píxeles").format(place=place, v=stats['count']))
         for key, edit in self.statistic_values.items():
             edit.setText(cls.format_number(stats[key], 4, trim_zeros=True) if stats["count"] else "")
 
@@ -669,8 +670,8 @@ COL_COLOR, COL_UPPER, COL_LABEL = range(3)
 
 class RasterClassifyPanel(RasterPanel):
     renderer_id = "raster_classify"
-    title = "Clasificar"
-    description = "Agrupa los valores en clases con los mismos métodos que las capas vectoriales."
+    title = tr("Clasificar")
+    description = tr("Agrupa los valores en clases con los mismos métodos que las capas vectoriales.")
     icon_name = "/rendererGraduatedSymbol.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -686,27 +687,27 @@ class RasterClassifyPanel(RasterPanel):
             self.method.addItem(name, key)
         self.method.setCurrentIndex(self.method.findData(cls.NATURAL_BREAKS))
         self.method.currentIndexChanged.connect(self._reclassify)
-        form.addRow("Método", self.method)
+        form.addRow(tr("Método"), self.method)
         self.classes = QSpinBox()
         self.classes.setRange(1, cls.MAX_CLASSES)
         self.classes.setValue(5)
         self.classes.valueChanged.connect(self._reclassify)
-        self.classes_label = QLabel("Clases")
+        self.classes_label = QLabel(tr("Clases"))
         form.addRow(self.classes_label, self.classes)
         self.interval = _number(10.0, 4, 1e-9, 1e15)
         self.interval.editingFinished.connect(self._reclassify)
-        self.interval_label = QLabel("Tamaño del intervalo")
+        self.interval_label = QLabel(tr("Tamaño del intervalo"))
         form.addRow(self.interval_label, self.interval)
         self.std_fraction = self.compact(QComboBox())
         for value, name in cls.STD_DEV_FRACTIONS.items():
             self.std_fraction.addItem(name, value)
         self.std_fraction.currentIndexChanged.connect(self._reclassify)
-        self.std_label = QLabel("Tamaño del intervalo")
+        self.std_label = QLabel(tr("Tamaño del intervalo"))
         form.addRow(self.std_label, self.std_fraction)
         self.ramp_button = self.make_ramp_button()
         self.ramp_button.setColorRamp(QgsGradientColorRamp(QColor("#f7fcb9"), QColor("#006837")))
         self.ramp_button.colorRampChanged.connect(self._regenerate_and_apply)
-        form.addRow("Esquema de color", self.ramp_button)
+        form.addRow(tr("Esquema de color"), self.ramp_button)
         self.decimals = QSpinBox()
         self.decimals.setRange(0, 10)
         self.decimals.setValue(3)
@@ -715,7 +716,7 @@ class RasterClassifyPanel(RasterPanel):
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Color", "Valor superior", "Etiqueta"])
+        self.tree.setHeaderLabels([tr("Color"), tr("Valor superior"), tr("Etiqueta")])
         style_class_table(self.tree, COL_COLOR, COL_UPPER)
         self.tree.setRootIsDecorated(False)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -724,7 +725,7 @@ class RasterClassifyPanel(RasterPanel):
         classes_page = tab_page(self.tree)
         tools = QHBoxLayout()
         tools.addStretch(1)
-        for text, tip, step in (("+ 0.0", "Más decimales en las etiquetas", 1), ("− 0.0", "Menos decimales en las etiquetas", -1)):
+        for text, tip, step in (("+ 0.0", tr("Más decimales en las etiquetas"), 1), ("− 0.0", tr("Menos decimales en las etiquetas"), -1)):
             button = QPushButton(text)
             button.setToolTip(tip)
             button.clicked.connect(lambda *_, step=step: self.decimals.stepBy(step))
@@ -732,11 +733,11 @@ class RasterClassifyPanel(RasterPanel):
         classes_page.layout().insertLayout(0, tools)
         self.decimals.setParent(classes_page)  # el número lo cambian los dos botones, como en ArcGIS Pro
         self.decimals.hide()
-        self.tabs.addTab(classes_page, "Clases")
-        self.tabs.addTab(tab_page(self.mask_form()), "Máscara")
+        self.tabs.addTab(classes_page, tr("Clases"))
+        self.tabs.addTab(tab_page(self.mask_form()), tr("Máscara"))
         self.histogram = ClassHistogram()
         self.histogram.breaksEdited.connect(self._to_manual)
-        self.tabs.addTab(self.histogram, "Histograma")
+        self.tabs.addTab(self.histogram, tr("Histograma"))
         self.add_split(form, self.tabs)
         self.summary = self.hint("")
         self.main_layout.addWidget(self.summary)
@@ -783,7 +784,7 @@ class RasterClassifyPanel(RasterPanel):
                 item.setIcon(COL_COLOR, color_swatch(color))
                 self.tree.addTopLevelItem(item)
         self.histogram.set_data(self.values, self.classification, colors)
-        self.summary.setText(f"{self.classification.class_count} clases · muestra de {len(self.values)} píxeles")
+        self.summary.setText(tr("{class_count} clases · muestra de {values} píxeles").format(class_count=self.classification.class_count, values=len(self.values)))
 
     def _reclassify(self, *_):
         self._update_widgets()
@@ -897,8 +898,8 @@ class RasterClassifyPanel(RasterPanel):
 
 class RasterUniquePanel(RasterPanel):
     renderer_id = "raster_unique"
-    title = "Valores únicos"
-    description = "Un color por cada valor de la banda (para rásteres de categorías, como usos de suelo)."
+    title = tr("Valores únicos")
+    description = tr("Un color por cada valor de la banda (para rásteres de categorías, como usos de suelo).")
     icon_name = "/mIconColorBox.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -910,16 +911,16 @@ class RasterUniquePanel(RasterPanel):
         self.ramp_button.setShowRandomColorRamp(True)
         self.ramp_button.setRandomColorRamp()
         self.ramp_button.colorRampChanged.connect(self._recolor)
-        form.addRow("Esquema de color", self.ramp_button)
+        form.addRow(tr("Esquema de color"), self.ramp_button)
 
         reload = QToolButton()
         reload.setIcon(theme.tool_icon("/mActionRefresh.svg"))
-        reload.setText("Volver a leer los valores")
+        reload.setText(tr("Volver a leer los valores"))
         reload.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         reload.clicked.connect(self.on_band_changed)
 
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Color", "Valor", "Etiqueta"])
+        self.tree.setHeaderLabels([tr("Color"), tr("Valor"), tr("Etiqueta")])
         style_class_table(self.tree, 0, arrow=False)
         self.tree.setRootIsDecorated(False)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
@@ -928,10 +929,10 @@ class RasterUniquePanel(RasterPanel):
         self.tree.itemDoubleClicked.connect(self._on_double_click)
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
-        self.tabs.addTab(tab_page(self.tree, reload), "Valores")
-        self.tabs.addTab(tab_page(self.mask_form()), "Máscara")
+        self.tabs.addTab(tab_page(self.tree, reload), tr("Valores"))
+        self.tabs.addTab(tab_page(self.mask_form()), tr("Máscara"))
         self.add_split(form, self.tabs)
-        self.summary = self.hint("Doble clic en un color para cambiarlo y en una etiqueta para editarla.")
+        self.summary = self.hint(tr("Doble clic en un color para cambiarlo y en una etiqueta para editarla."))
         self.main_layout.addWidget(self.summary)
 
     def _read(self):
@@ -940,7 +941,7 @@ class RasterUniquePanel(RasterPanel):
         self.entries = [
             {"value": v, "color": c.name(), "label": rr._value_label(v)} for v, c in zip(values, colors)
         ]
-        self.summary.setText(f"{len(values)} valores · doble clic en un color para cambiarlo y en una etiqueta para editarla.")
+        self.summary.setText(tr("{values} valores · doble clic en un color para cambiarlo y en una etiqueta para editarla.").format(values=len(values)))
         self._refresh()
 
     def _refresh(self):
@@ -971,7 +972,7 @@ class RasterUniquePanel(RasterPanel):
         if column != 0:
             return
         entry = self.entries[self.tree.indexOfTopLevelItem(item)]
-        color = QgsColorDialog.getColor(QColor(entry["color"]), self, "Color del valor")
+        color = QgsColorDialog.getColor(QColor(entry["color"]), self, tr("Color del valor"))
         if color.isValid():
             entry["color"] = color.name()
             self._refresh()
@@ -1009,9 +1010,9 @@ class RasterUniquePanel(RasterPanel):
             self._refresh()
             if len(self.entries) > 1 and len({entry["color"] for entry in self.entries}) == 1:
                 # QGIS lo hace con las tablas .vat.dbf de ArcGIS, que solo traen Value y Count
-                self.summary.setText("⚠ Todos los valores tienen el mismo color. Pulsa «Volver a leer los valores» para darles colores y etiquetas.")
+                self.summary.setText(tr("⚠ Todos los valores tienen el mismo color. Pulsa «Volver a leer los valores» para darles colores y etiquetas."))
             else:
-                self.summary.setText("Doble clic en un color para cambiarlo y en una etiqueta para editarla.")
+                self.summary.setText(tr("Doble clic en un color para cambiarlo y en una etiqueta para editarla."))
         return True
 
     def build(self):
@@ -1022,23 +1023,23 @@ class RasterColormapPanel(RasterUniquePanel):
     """Mapa de colores de ArcGIS Pro: colores fijos por valor, de la tabla de la banda o de un archivo ``.clr``."""
 
     renderer_id = "raster_colormap"
-    title = "Mapa de color"
-    description = "Colores fijos por valor: la tabla de colores del ráster o un archivo .clr de ArcGIS."
+    title = tr("Mapa de color")
+    description = tr("Colores fijos por valor: la tabla de colores del ráster o un archivo .clr de ArcGIS.")
     icon_name = "/mIconColorBox.svg"
 
     def __init__(self, canvas=None, parent=None):
         super().__init__(canvas, parent)
         self.source_path = ""
         self.ramp_button.setEnabled(False)
-        self.ramp_button.setToolTip("Los colores vienen del mapa de colores; doble clic en uno para cambiarlo.")
+        self.ramp_button.setToolTip(tr("Los colores vienen del mapa de colores; doble clic en uno para cambiarlo."))
         rows = QVBoxLayout()
-        from_band = QPushButton("Tabla de la banda")
-        from_band.setToolTip("Usa la tabla de colores guardada en el ráster (GeoTIFF paletado).")
+        from_band = QPushButton(tr("Tabla de la banda"))
+        from_band.setToolTip(tr("Usa la tabla de colores guardada en el ráster (GeoTIFF paletado)."))
         from_band.clicked.connect(self._use_band_table)
-        from_file = QPushButton("Cargar .clr…")
-        from_file.setToolTip("Archivo de mapa de colores de ArcGIS (valor R G B por línea) o de QGIS (.txt).")
+        from_file = QPushButton(tr("Cargar .clr…"))
+        from_file.setToolTip(tr("Archivo de mapa de colores de ArcGIS (valor R G B por línea) o de QGIS (.txt)."))
         from_file.clicked.connect(self._choose_file)
-        save = QPushButton("Guardar .clr…")
+        save = QPushButton(tr("Guardar .clr…"))
         save.clicked.connect(self._save_file)
         files = QHBoxLayout()
         files.addWidget(from_file)
@@ -1053,8 +1054,8 @@ class RasterColormapPanel(RasterUniquePanel):
             origin = os.path.basename(self.source_path)
         else:
             self.entries = rr.colormap_from_band(self.layer, self.band.currentBand())
-            origin = "tabla de la banda"
-        self.summary.setText(f"{len(self.entries)} colores ({origin}) · doble clic en un color para cambiarlo.")
+            origin = tr("tabla de la banda")
+        self.summary.setText(tr("{entries} colores ({origin}) · doble clic en un color para cambiarlo.").format(entries=len(self.entries), origin=origin))
         self._refresh()
 
     def _recolor(self):
@@ -1065,7 +1066,7 @@ class RasterColormapPanel(RasterUniquePanel):
         self.on_band_changed()
 
     def _choose_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Mapa de color", "", "Mapa de color (*.clr *.txt);;Todos (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Mapa de color"), "", tr("Mapa de color (*.clr *.txt);;Todos (*)"))
         if path:
             self.load_file(path)
 
@@ -1083,14 +1084,14 @@ class RasterColormapPanel(RasterUniquePanel):
 
     def _save_file(self):
         if not self.entries:
-            self.summary.setText("⚠ No hay colores que guardar.")
+            self.summary.setText(tr("⚠ No hay colores que guardar."))
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar mapa de color", "", "Mapa de color de ArcGIS (*.clr)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Exportar mapa de color"), "", tr("Mapa de color de ArcGIS (*.clr)"))
         if path:
             try:
                 rr.write_clr(path if path.lower().endswith(".clr") else path + ".clr", self.entries)
             except OSError as error:
-                self.summary.setText(f"⚠ No se pudo guardar: {error}")
+                self.summary.setText(tr("⚠ No se pudo guardar: {error}").format(error=error))
 
     def initialize(self, layer, template_symbol):
         self.source_path = ""
@@ -1115,14 +1116,14 @@ class RasterColormapPanel(RasterUniquePanel):
 class RasterRgbPanel(StretchedRasterPanel):
     renderer_id = "raster_rgb"
     title = "RGB"
-    description = "Combina tres bandas como rojo, verde y azul (por ejemplo, color natural o falso color)."
+    description = tr("Combina tres bandas como rojo, verde y azul (por ejemplo, color natural o falso color).")
     icon_name = "/mIconRasterLayer.svg"
 
     def __init__(self, canvas=None, parent=None):
         super().__init__(canvas, parent)
         self.values = []
         form = self.form()
-        channels = ("Rojo", "Verde", "Azul")
+        channels = (tr("Rojo"), tr("Verde"), tr("Azul"))
         self.bands = [self.band_combo(form, name) for name in channels]
         statistics = self.form()
         self.add_stretch_rows(form, rr.RGB_STRETCHES, statistics)
@@ -1136,7 +1137,7 @@ class RasterRgbPanel(StretchedRasterPanel):
             row.addWidget(pair[0], 1)
             row.addWidget(QLabel("a"))
             row.addWidget(pair[1], 1)
-            statistics.addRow(f"{name}: mín. / máx.", row)
+            statistics.addRow(tr("{name}: mín. / máx.").format(name=name), row)
             self.ranges.append(pair)
 
         row = QHBoxLayout()
@@ -1149,11 +1150,11 @@ class RasterRgbPanel(StretchedRasterPanel):
         self.saturation_value.valueChanged.connect(self.emit_changed)
         row.addWidget(self.saturation, 1)
         row.addWidget(self.saturation_value)
-        form.addRow("Saturación", row)
+        form.addRow(tr("Saturación"), row)
 
         background = QHBoxLayout()
         self.background_check = QCheckBox()
-        self.background_check.setToolTip("Hace transparentes los píxeles con estos valores de rojo, verde y azul.")
+        self.background_check.setToolTip(tr("Hace transparentes los píxeles con estos valores de rojo, verde y azul."))
         self.background_check.toggled.connect(self._on_background_toggled)
         background.addWidget(self.background_check)
         self.background_values = [_number(0.0, 2) for _ in channels]
@@ -1162,19 +1163,19 @@ class RasterRgbPanel(StretchedRasterPanel):
             spin.editingFinished.connect(self.emit_changed)
             background.addWidget(spin, 1)
         mask = self.form()
-        mask.addRow("Fondo transparente", background)
+        mask.addRow(tr("Fondo transparente"), background)
         self.add_nodata_row(mask)
         self._enable_background()
         self.summary = self.hint("")
         statistics.addRow(self.summary)
         mask.addRow(
-            self.hint("QGIS solo estira de forma lineal las tres bandas y no puede pintar el fondo de un color: lo deja "
-                      "transparente, junto con los píxeles que acaben con ese mismo color.")
+            self.hint(tr("QGIS solo estira de forma lineal las tres bandas y no puede pintar el fondo de un color: lo deja "
+                      "transparente, junto con los píxeles que acaben con ese mismo color."))
         )
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
-        self.tabs.addTab(tab_page(statistics), "Estadísticas")
-        self.tabs.addTab(tab_page(mask), "Máscara")
+        self.tabs.addTab(tab_page(statistics), tr("Estadísticas"))
+        self.tabs.addTab(tab_page(mask), tr("Máscara"))
         self.add_split(form, self.tabs)
         self._update_widgets()
 
@@ -1281,8 +1282,8 @@ class RasterRgbPanel(StretchedRasterPanel):
 
 class RasterHillshadePanel(RasterPanel):
     renderer_id = "raster_hillshade"
-    title = "Relieve con sombra"
-    description = "Simula la luz del sol sobre un modelo de elevación para resaltar el relieve."
+    title = tr("Relieve con sombra")
+    description = tr("Simula la luz del sol sobre un modelo de elevación para resaltar el relieve.")
     icon_name = "/mIconRaster.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -1298,20 +1299,20 @@ class RasterHillshadePanel(RasterPanel):
         self.multi.hide()
         self.multi.toggled.connect(self.emit_changed)
         self.hillshade_type = self.compact(QComboBox())
-        self.hillshade_type.addItem("Tradicional", False)
-        self.hillshade_type.addItem("Multidireccional", True)
+        self.hillshade_type.addItem(tr("Tradicional"), False)
+        self.hillshade_type.addItem(tr("Multidireccional"), True)
         self.hillshade_type.currentIndexChanged.connect(lambda index: self.multi.setChecked(index == 1))
         self.multi.toggled.connect(lambda checked: self.hillshade_type.setCurrentIndex(int(checked)))
         shade = self.form()
-        shade.addRow("Tipo sombreado", self.hillshade_type)
-        shade.addRow("Acimut", self.azimuth)
-        shade.addRow("Altitud", self.altitude)
-        shade.addRow("Factor Z", self.z_factor)
-        self.z_factor.setToolTip("Si las coordenadas están en grados y la elevación en metros, usa un factor Z cercano a 0.00001.")
+        shade.addRow(tr("Tipo sombreado"), self.hillshade_type)
+        shade.addRow(tr("Acimut"), self.azimuth)
+        shade.addRow(tr("Altitud"), self.altitude)
+        shade.addRow(tr("Factor Z"), self.z_factor)
+        self.z_factor.setToolTip(tr("Si las coordenadas están en grados y la elevación en metros, usa un factor Z cercano a 0.00001."))
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
-        self.tabs.addTab(tab_page(shade), "Sombreado")
-        self.tabs.addTab(tab_page(self.mask_form()), "Máscara")
+        self.tabs.addTab(tab_page(shade), tr("Sombreado"))
+        self.tabs.addTab(tab_page(self.mask_form()), tr("Máscara"))
         self.main_layout.addLayout(form)
         self.main_layout.addWidget(self.tabs, 1)
 
@@ -1350,8 +1351,8 @@ class RasterHillshadePanel(RasterPanel):
 
 class RasterDiscretePanel(RasterPanel):
     renderer_id = "raster_discrete"
-    title = "Discreto"
-    description = "Da a cada valor entero un color de la rampa y repite los colores, como ArcGIS Pro."
+    title = tr("Discreto")
+    description = tr("Da a cada valor entero un color de la rampa y repite los colores, como ArcGIS Pro.")
     icon_name = "/mIconRaster.svg"
 
     def __init__(self, canvas=None, parent=None):
@@ -1364,15 +1365,15 @@ class RasterDiscretePanel(RasterPanel):
         self.ramp_button = self.make_ramp_button()
         self.ramp_button.setColorRamp(QgsGradientColorRamp(QColor("#2b83ba"), QColor("#d7191c")))
         self.ramp_button.colorRampChanged.connect(self.emit_changed)
-        colors.addRow("Esquema de color", self.ramp_button)
+        colors.addRow(tr("Esquema de color"), self.ramp_button)
         self.colors = QSpinBox()
         self.colors.setRange(2, rr.MAX_DISCRETE_COLORS)
         self.colors.setValue(8)
         self.colors.valueChanged.connect(self.emit_changed)
-        colors.addRow("Número de colores", self.colors)
-        self.repeat = QCheckBox("Repetir los colores")
-        self.repeat.setToolTip("Como ArcGIS Pro: el color es el resto de dividir el valor entre el número de colores.\n"
-                               "Sin marcar, el rango se parte en intervalos iguales, uno por color.")
+        colors.addRow(tr("Número de colores"), self.colors)
+        self.repeat = QCheckBox(tr("Repetir los colores"))
+        self.repeat.setToolTip(tr("Como ArcGIS Pro: el color es el resto de dividir el valor entre el número de colores.\n"
+                               "Sin marcar, el rango se parte en intervalos iguales, uno por color."))
         self.repeat.setChecked(True)
         self.repeat.toggled.connect(self.emit_changed)
         colors.addRow("", self.repeat)
@@ -1380,7 +1381,7 @@ class RasterDiscretePanel(RasterPanel):
         for key in (rr.MIN_MAX, rr.STD_DEV, rr.PERCENT_CLIP):
             self.stretch.addItem(rr.STRETCHES[key], key)
         self.stretch.currentIndexChanged.connect(self._recompute_and_apply)
-        colors.addRow("Rango de valores", self.stretch)
+        colors.addRow(tr("Rango de valores"), self.stretch)
         values_row = QHBoxLayout()
         self.minimum, self.maximum = _number(), _number()
         for spin in (self.minimum, self.maximum):
@@ -1388,18 +1389,18 @@ class RasterDiscretePanel(RasterPanel):
         values_row.addWidget(self.minimum, 1)
         values_row.addWidget(QLabel("a"))
         values_row.addWidget(self.maximum, 1)
-        colors.addRow("Mínimo / máximo", values_row)
+        colors.addRow(tr("Mínimo / máximo"), values_row)
         self.decimals = QSpinBox()
         self.decimals.setRange(0, 10)
         self.decimals.setValue(2)
         self.decimals.valueChanged.connect(self.emit_changed)
-        colors.addRow("Decimales", self.decimals)
+        colors.addRow(tr("Decimales"), self.decimals)
         self.summary = self.hint("")
         colors.addRow(self.summary)
         self.tabs = QTabWidget()
         style_tabs(self.tabs, INNER_TABS)
-        self.tabs.addTab(tab_page(colors), "Colores")
-        self.tabs.addTab(tab_page(self.mask_form()), "Máscara")
+        self.tabs.addTab(tab_page(colors), tr("Colores"))
+        self.tabs.addTab(tab_page(self.mask_form()), tr("Máscara"))
         self.main_layout.addWidget(self.tabs, 1)
 
     def _load_values(self):
@@ -1410,7 +1411,7 @@ class RasterDiscretePanel(RasterPanel):
         with self.loading():
             self.minimum.setValue(low)
             self.maximum.setValue(high)
-        self.summary.setText(f"Muestra de {len(self.values)} píxeles · de {cls.format_number(low, 2)} a {cls.format_number(high, 2)}")
+        self.summary.setText(tr("Muestra de {values} píxeles · de {format_number} a {format_number2}").format(values=len(self.values), format_number=cls.format_number(low, 2), format_number2=cls.format_number(high, 2)))
 
     def _recompute_and_apply(self, *_):
         if self._loading:
@@ -1459,7 +1460,7 @@ class RasterDiscretePanel(RasterPanel):
             self._load_values()
             self.minimum.setValue(float(config.get("minimum", renderer.classificationMin())))
             self.maximum.setValue(float(config.get("maximum", renderer.classificationMax())))
-            self.summary.setText(f"Muestra de {len(self.values)} píxeles")
+            self.summary.setText(tr("Muestra de {values} píxeles").format(values=len(self.values)))
         return True
 
     def build(self):
@@ -1488,8 +1489,8 @@ class RasterVectorFieldPanel(RasterPanel):
     """Genera una capa de flechas; no cambia la simbología del ráster."""
 
     renderer_id = "raster_vector_field"
-    title = "Campo vectorial"
-    description = "Dibuja flechas según la magnitud y la dirección (o las componentes U y V) de dos bandas."
+    title = tr("Campo vectorial")
+    description = tr("Dibuja flechas según la magnitud y la dirección (o las componentes U y V) de dos bandas.")
     icon_name = "/mIconRaster.svg"
     applies_to_layer = False
 
@@ -1500,56 +1501,56 @@ class RasterVectorFieldPanel(RasterPanel):
         super().__init__(canvas, parent)
         form = self.form()
         self.mode = self.compact(QComboBox())
-        self.mode.addItem("Magnitud y dirección", rr.MAGNITUDE_DIRECTION)
-        self.mode.addItem("Componentes U (este) y V (norte)", rr.U_V)
+        self.mode.addItem(tr("Magnitud y dirección"), rr.MAGNITUDE_DIRECTION)
+        self.mode.addItem(tr("Componentes U (este) y V (norte)"), rr.U_V)
         self.mode.currentIndexChanged.connect(self._update_labels)
-        form.addRow("Datos de las bandas", self.mode)
+        form.addRow(tr("Datos de las bandas"), self.mode)
         self.band_a = QgsRasterBandComboBox()
         self.band_b = QgsRasterBandComboBox()
-        self.label_a, self.label_b = QLabel("Magnitud"), QLabel("Dirección")
+        self.label_a, self.label_b = QLabel(tr("Magnitud")), QLabel(tr("Dirección"))
         form.addRow(self.label_a, self.band_a)
         form.addRow(self.label_b, self.band_b)
         self.style = self.compact(QComboBox())
-        self.style.addItem("Geográfica (desde el norte, horario)", rr.GEOGRAPHIC)
-        self.style.addItem("Aritmética (desde el este, antihorario)", rr.ARITHMETIC)
-        self.style_label = QLabel("Sistema de referencia angular")
+        self.style.addItem(tr("Geográfica (desde el norte, horario)"), rr.GEOGRAPHIC)
+        self.style.addItem(tr("Aritmética (desde el este, antihorario)"), rr.ARITHMETIC)
+        self.style_label = QLabel(tr("Sistema de referencia angular"))
         form.addRow(self.style_label, self.style)
-        self.comes_from = QCheckBox("Invertir símbolos")
-        self.comes_from.setToolTip("Actívalo si la dirección indica de dónde sopla (como el viento meteorológico) y no hacia dónde va.")
+        self.comes_from = QCheckBox(tr("Invertir símbolos"))
+        self.comes_from.setToolTip(tr("Actívalo si la dirección indica de dónde sopla (como el viento meteorológico) y no hacia dónde va."))
         form.addRow(self.comes_from)
         self.step = QSpinBox()
         self.step.setRange(1, 5000)
         self.step.setValue(10)
-        form.addRow("Una flecha cada (píxeles)", self.step)
+        form.addRow(tr("Una flecha cada (píxeles)"), self.step)
         self.symbol = self.compact(QComboBox())
         for key, name in rr.VECTOR_SYMBOLS.items():
             self.symbol.addItem(name, key)
         self.symbol.currentIndexChanged.connect(self._update_labels)
-        form.addRow("Tipo de símbolo", self.symbol)
+        form.addRow(tr("Tipo de símbolo"), self.symbol)
         self.unit, self.legend_unit = self.compact(QComboBox()), self.compact(QComboBox())
         for key, (name, _factor) in rr.SPEED_UNITS.items():
             self.unit.addItem(name, key)
             self.legend_unit.addItem(name, key)
-        self.unit_label, self.legend_unit_label = QLabel("Unidad de los datos"), QLabel("Unidad de la leyenda")
+        self.unit_label, self.legend_unit_label = QLabel(tr("Unidad de los datos")), QLabel(tr("Unidad de la leyenda"))
         form.addRow(self.unit_label, self.unit)
         form.addRow(self.legend_unit_label, self.legend_unit)
         self.limits = QLineEdit()
-        self.limits_label = QLabel("Límites de velocidad")
-        self.limits.setToolTip("Velocidades que separan las clases, en la unidad de la leyenda y separadas por punto y coma.")
+        self.limits_label = QLabel(tr("Límites de velocidad"))
+        self.limits.setToolTip(tr("Velocidades que separan las clases, en la unidad de la leyenda y separadas por punto y coma."))
         form.addRow(self.limits_label, self.limits)
-        self.limits_hint = self.hint("Estos límites son una propuesta del plugin, no los de ArcGIS Pro, que no encontramos publicados. Cámbialos si los conoces.")
+        self.limits_hint = self.hint(tr("Estos límites son una propuesta del plugin, no los de ArcGIS Pro, que no encontramos publicados. Cámbialos si los conoces."))
         form.addRow(self.limits_hint)
         self._limits_unit = self.legend_unit.currentData()
         self._set_limits([v * rr.SPEED_UNITS["m/s"][1] / rr.SPEED_UNITS[self._limits_unit][1] for v in rr.OCEAN_LIMITS])
         self.legend_unit.currentIndexChanged.connect(self._convert_limits)
         self.main_layout.addLayout(form)
-        create = QPushButton(theme.tool_icon("/mActionNewVectorLayer.svg"), "Crear capa de flechas")
+        create = QPushButton(theme.tool_icon("/mActionNewVectorLayer.svg"), tr("Crear capa de flechas"))
         create.clicked.connect(self._request)
         self.main_layout.addWidget(create)
         self.main_layout.addWidget(
             self.hint(
-                "QGIS no dibuja campos vectoriales sobre rásteres, así que se crea una capa de puntos con una flecha por "
-                "celda, girada según la dirección. Las barbas marcan 5, 10 y 50 nudos (hemisferio norte). No cambia la simbología del ráster."
+                tr("QGIS no dibuja campos vectoriales sobre rásteres, así que se crea una capa de puntos con una flecha por "
+                "celda, girada según la dirección. Las barbas marcan 5, 10 y 50 nudos (hemisferio norte). No cambia la simbología del ráster.")
             )
         )
         self.main_layout.addStretch(1)
@@ -1562,7 +1563,7 @@ class RasterVectorFieldPanel(RasterPanel):
         try:
             limits = [float(text.replace(",", ".")) for text in self.limits.text().split(";") if text.strip()]
         except ValueError:
-            raise ValueError("Escribe los límites de velocidad como números separados por punto y coma.") from None
+            raise ValueError(tr("Escribe los límites de velocidad como números separados por punto y coma.")) from None
         return rr.clean_limits(limits)
 
     def _convert_limits(self, *_):
@@ -1578,8 +1579,8 @@ class RasterVectorFieldPanel(RasterPanel):
 
     def _update_labels(self, *_):
         uv = self.mode.currentData() == rr.U_V
-        self.label_a.setText("U (este)" if uv else "Magnitud")
-        self.label_b.setText("V (norte)" if uv else "Dirección")
+        self.label_a.setText(tr("U (este)") if uv else tr("Magnitud"))
+        self.label_b.setText(tr("V (norte)") if uv else tr("Dirección"))
         for widget in (self.style, self.style_label):
             widget.setVisible(not uv)
         symbol = self.symbol.currentData()
@@ -1611,10 +1612,10 @@ class RasterVectorFieldPanel(RasterPanel):
         try:
             options = self.options()
         except ValueError as error:
-            QMessageBox.warning(self, "Campo vectorial", str(error))
+            QMessageBox.warning(self, tr("Campo vectorial"), str(error))
             return
         if options["band_a"] == options["band_b"]:
-            QMessageBox.warning(self, "Campo vectorial", "Elige dos bandas distintas.")
+            QMessageBox.warning(self, tr("Campo vectorial"), tr("Elige dos bandas distintas."))
             return
         self.createRequested.emit(options)
 
@@ -1634,4 +1635,4 @@ class RasterVectorFieldPanel(RasterPanel):
         return False
 
     def build(self):
-        raise ValueError("El campo vectorial crea una capa nueva: usa «Crear capa de flechas».")
+        raise ValueError(tr("El campo vectorial crea una capa nueva: usa «Crear capa de flechas»."))

@@ -1,6 +1,7 @@
 """Conexión con QGIS: una acción en el menú y el panel, que se crea la primera vez que se abre."""
 
 from qgis.PyQt.QtCore import Qt
+from .i18n import tr
 
 try:  # Qt6 movió QAction a QtGui
     from qgis.PyQt.QtGui import QAction
@@ -18,7 +19,7 @@ class AnimationTool:
     def install(self, menu, icon):
         """``menu``: nombre del menú del complemento dentro de Vectorial."""
         self.menu = menu
-        self.action = QAction(icon, "Animación de mapas…", self.iface.mainWindow())
+        self.action = QAction(icon, tr("Animación de mapas…"), self.iface.mainWindow())
         self.action.setObjectName("mActionAnimacionMapas")
         self.action.triggered.connect(lambda *_: self.show())
         self.iface.addPluginToVectorMenu(menu, self.action)

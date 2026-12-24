@@ -23,9 +23,10 @@ from .carto.provider import CartographyProvider, fill_menu
 from .animacion import AnimationTool
 from .compat import QAction
 from .ui.dock import SymbologyDock
+from .i18n import tr
 
-MENU = "&Simbología avanzada"
-TITLE = "Simbología avanzada"
+MENU = tr("&Simbología avanzada")
+TITLE = tr("Simbología avanzada")
 #: objectName del panel de capas y de la acción "Abrir el panel de estilo de capas" en QGIS.
 LAYERS_DOCK = "Layers"
 STYLE_DOCK_ACTION = "mActionStyleDock"
@@ -63,7 +64,7 @@ class SimbologiaAvanzadaPlugin:
         self.action = QAction(plugin_icon(), TITLE, main)
         self.action.setObjectName("mActionSimbologiaAvanzada")
         self.action.setCheckable(True)
-        self.action.setToolTip("Simbología avanzada (al estilo ArcGIS Pro)")
+        self.action.setToolTip(tr("Simbología avanzada (al estilo ArcGIS Pro)"))
         self.action.toggled.connect(self._toggle)
 
         if not self._install_in_layers_panel():
@@ -86,7 +87,7 @@ class SimbologiaAvanzadaPlugin:
 
     def _install_tools(self, main):
         self.initProcessing()
-        self.tools_menu = fill_menu(QMenu("Herramientas de cartografía", main), self._run_tool)
+        self.tools_menu = fill_menu(QMenu(tr("Herramientas de cartografía"), main), self._run_tool)
         self.tools_action = self.tools_menu.menuAction()
         self.iface.addPluginToVectorMenu(MENU, self.tools_action)
 
@@ -95,7 +96,7 @@ class SimbologiaAvanzadaPlugin:
             import processing
         except ImportError:
             self.iface.messageBar().pushWarning(
-                TITLE, "Activa el complemento «Procesos» de QGIS para usar las herramientas de cartografía.")
+                TITLE, tr("Activa el complemento «Procesos» de QGIS para usar las herramientas de cartografía."))
             return
         processing.execAlgorithmDialog(algorithm_id, {})
 

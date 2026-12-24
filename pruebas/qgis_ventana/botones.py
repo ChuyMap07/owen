@@ -105,7 +105,7 @@ def run():
     iface, prj, win = qgis.utils.iface, QgsProject.instance(), qgis.utils.iface.mainWindow()
     try:
         win.showMaximized(); win.resize(1590, 960); ayuda.encender(); pump(1)
-        from owen.core import maps, settings, symbol3d
+        from owen.core import maps, settings, symbol3d, symbology
         from owen.tools import scene_view
         settings.set_("download_dir", WORK)
         plugin = qgis.utils.plugins["owen"]
@@ -357,6 +357,30 @@ def run():
             obj = os.path.join(WORK, "m.obj")
             open(obj, "w").write("v 0 0 0\nv 100 0 0\nv 0 100 0\nv 0 0 300\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 1 4 3\n")
             f["model"].setFilePath(obj); pump(1.5); ck("Panel: modelo 3D", (symbol3d.saved(pozos) or {}).get("model") == obj, page.panel.note.text())
+            from qgis.PyQt.QtWidgets import QPushButton
+            from owen.simbologia.simbologia_3d import engine
+            page.panel.pick.setCurrentIndex(page.panel.pick.findText("Casas")); pump(.4)
+            a = view(); page.panel.more.click(); pump(.4); full = page.panel.full
+            ck("Todas las opciones: sale el panel completo", full is not None and full.isVisible() and full.layer is casas and not page.panel.g1.isVisible())
+            for key, w in (("extrusion", "min"), ("faces", "walls"), ("material", "glossy"), ("color_source", "single")):
+                full._widgets[key].setCurrentIndex(full._widgets[key].findData(w))
+            full._widgets["expression"].setExpression("600"); full.box.setChecked(True); pump(1.5)
+            now = engine.load_options(casas) or {}
+            ck("y cambia la capa", (now.get("faces"), now.get("material"), now.get("expression")) == ("walls", "glossy", "600"), now)
+            ck("y se ve en la escena", changed(a, view("panel_completo")) > 0)
+            page.panel.more.click(); pump(.4)
+            ck("El sencillo lee lo del completo", page.panel.g1.isVisible() and "600" in f["height"].currentField()[0], f["height"].currentField())
+            f["offset"].setValue(45); pump(.8); now = engine.load_options(casas) or {}
+            ck("El sencillo no borra lo fino", (now.get("offset"), now.get("faces"), now.get("material")) == (45, "walls", "glossy"), now)
+            symbology.show(casas, "3d"); pump(.5); dock3d = symbology.panel().dock.panel_3d
+            if dock3d.layer is not casas:
+                dock3d.set_layer(casas)
+            f["offset"].setValue(60); pump(1); ck("El panel de Capas se entera al momento", dock3d._widgets["offset"].value() == 60, dock3d._widgets["offset"].value())
+            dock3d._widgets["offset"].setValue(5); pump(1); ck("y al revés", f["offset"].value() == 5, f["offset"].value())
+            n = len(book.items()); m.activate(m.maps[0]["id"]) if hasattr(m, "activate") else None; pump(.8)
+            dock3d.terrain.setCurrentIndex(0); dock3d.terrain.setLayer(None); dock3d.sun_azimuth.setValue(90); dock3d.open_button.click(); pump(1.5)
+            ck("«Abrir vista 3D» abre la Escena", len(book.items()) == n and page.isVisible() and m.active_view_key == "scene:" + sid, (book.items(), m.active_view_key))
+            symbology.panel().dock.hide()
             page.show_panel(False)
 
         def contenido():
@@ -378,7 +402,7 @@ def run():
             row("Casas").setCheckState(0, Qt.CheckState.Checked); pump(.8); ck("Casilla enciende", prj.layerTreeRoot().findLayer(casas.id()).isVisible())
             row("Paredes").setCheckState(0, Qt.CheckState.Unchecked); pump(1); ck("Casilla de paredes", not scene.data["walls"]); row("Paredes").setCheckState(0, Qt.CheckState.Checked); pump(1)
             page.contents.find.setText("poz"); pump(.3); ck("Buscar capa", row("Casas").isHidden() and not row("Pozos").isHidden()); page.contents.find.clear(); pump(.3)
-            a = cam(); menu("Casas", "Acercar a la capa"); ck("Menú: acercar a la capa", cam()[3] < a[3], (a, cam()))
+            book.zoom(sid, distance=20000); pump(.3); a = cam(); menu("Casas", "Acercar a la capa"); ck("Menú: acercar a la capa", cam()[3] < a[3], (a, cam()))
             menu("Casas", "Pasar a Capas 2D"); pump(.5); ck("Menú: a 2D", row("Casas").parent().text(0) == "Capas 2D"); menu("Casas", "Pasar a Capas 3D"); pump(.5); ck("Menú: a 3D", row("Casas").parent().text(0) == "Capas 3D")
             menu("Casas", "Simbología 3D"); pump(.5); ck("Menú: simbología", page.panel.isVisible() and page.panel.layer is casas); page.show_panel(False)
             had = {id(w) for w in QApplication.allWidgets() if w.isVisible() and "AttributeTable" in w.metaObject().className()}

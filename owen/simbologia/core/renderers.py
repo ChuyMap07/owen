@@ -24,16 +24,17 @@ from ..compat import geometry_kind
 from .classification import ramp_positions
 from .expressions import EXCLUDED_VALUE, OUT_OF_RANGE_VALUE
 from .class_table import is_heading
+from ..i18n import tr
 
-OTHER_VALUES_LABEL = "<todos los demás valores>"
-EXCLUDED_LABEL = "<excluidos>"
-OUT_OF_RANGE_LABEL = "<fuera de rango>"
+OTHER_VALUES_LABEL = tr("<todos los demás valores>")
+EXCLUDED_LABEL = tr("<excluidos>")
+OUT_OF_RANGE_LABEL = tr("<fuera de rango>")
 
 
 def default_symbol(layer):
     symbol = QgsSymbol.defaultSymbol(layer.geometryType())
     if symbol is None:
-        raise ValueError("Esta capa no tiene geometría que simbolizar.")
+        raise ValueError(tr("Esta capa no tiene geometría que simbolizar."))
     return symbol
 
 
@@ -201,7 +202,7 @@ def sized_symbol(template, kind, size, background=None):
             centroid.setPointOnSurface(True)
         fill.appendSymbolLayer(centroid)
         return fill
-    raise ValueError("Tipo de geometría no compatible.")
+    raise ValueError(tr("Tipo de geometría no compatible."))
 
 
 def default_marker():

@@ -2,7 +2,9 @@
 import json
 import os
 
-T = [row.split("|") for row in """Símbolo de ArcGIS Pro|ArcGIS Pro symbol|Símbolo do ArcGIS Pro|Symbole d'ArcGIS Pro
+T = [row.split("|") for row in """Todas las opciones|All options|Todas as opções|Toutes les options
+Las de Simbología avanzada: texturas, giro, modelos de tu galería, caras y más.|Those of Advanced symbology: textures, rotation, models from your gallery, faces and more.|As da Simbologia avançada: texturas, giro, modelos da sua galeria, faces e mais.|Celles de la Symbologie avancée : textures, rotation, modèles de votre galerie, faces et plus.
+Símbolo de ArcGIS Pro|ArcGIS Pro symbol|Símbolo do ArcGIS Pro|Symbole d'ArcGIS Pro
 No encontré ArcGIS Pro en esta computadora. Owen no trae símbolos de Esri: los lee del ArcGIS Pro que tengas instalado.|I didn't find ArcGIS Pro on this computer. Owen doesn't include Esri symbols: it reads them from the ArcGIS Pro you have installed.|Não encontrei o ArcGIS Pro neste computador. O Owen não traz símbolos da Esri: ele os lê do ArcGIS Pro que você tiver instalado.|Je n'ai pas trouvé ArcGIS Pro sur cet ordinateur. Owen n'inclut pas les symboles d'Esri : il les lit dans l'ArcGIS Pro que vous avez installé.
 El panel Simbología avanzada está apagado. Enciéndelo en Configuración › General › Simbología avanzada.|The Advanced symbology panel is off. Turn it on in Settings › General › Advanced symbology.|O painel Simbologia avançada está desligado. Ligue-o em Configurações › Geral › Simbologia avançada.|Le panneau Symbologie avancée est désactivé. Activez-le dans Paramètres › Général › Symbologie avancée.
 Estoy trayendo la galería de tu ArcGIS Pro. El avance se ve en Simbología avanzada; cuando termine, pídeme el símbolo.|I'm bringing in the gallery from your ArcGIS Pro. You can follow the progress in Advanced symbology; when it finishes, ask me for the symbol.|Estou trazendo a galeria do seu ArcGIS Pro. O avanço aparece na Simbologia avançada; quando terminar, peça-me o símbolo.|J'importe la galerie de votre ArcGIS Pro. La progression s'affiche dans la Symbologie avancée ; quand ce sera fini, demandez-moi le symbole.

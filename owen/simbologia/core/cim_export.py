@@ -18,7 +18,8 @@ from qgis.core import Qgis, QgsFillSymbol, QgsLineSymbol, QgsMarkerSymbol, QgsRe
 from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice, QPointF, Qt
 from qgis.PyQt.QtGui import QColor, QImage, QPainter
 
-from . import line_effects
+from . import halo, line_effects
+from ..i18n import tr
 
 PT_PER_PX = 72.0 / 96.0
 PX_PER_MM = 96.0 / 25.4
@@ -35,7 +36,7 @@ def points(value, unit, notes):
         if unit == (getattr(owner, name) if owner is not None else getattr(QgsUnitTypes, "Render" + name)):
             return round(float(value) * factor, 6)
     if value:
-        notes.append("medidas en unidades del mapa: quedan con el mismo número, pero en puntos; ajústalas en ArcGIS Pro")
+        notes.append(tr("medidas en unidades del mapa: quedan con el mismo número, pero en puntos; ajústalas en ArcGIS Pro"))
     return float(value)
 
 
@@ -67,7 +68,7 @@ def _png(image):
     buffer = QBuffer(data)
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     if not image.save(buffer, "PNG"):
-        raise ValueError("no se pudo guardar una imagen del símbolo")
+        raise ValueError(tr("no se pudo guardar una imagen del símbolo"))
     buffer.close()
     return "data:image/png;base64," + base64.b64encode(bytes(data)).decode("ascii")
 
@@ -138,7 +139,7 @@ def _simple_line(layer, ctx):
     else:
         dashes = [width * v for v in _PEN_DASHES.get(layer.penStyle(), [])]
     if getattr(layer, "trimDistanceStart", lambda: 0)() or getattr(layer, "trimDistanceEnd", lambda: 0)():
-        ctx.notes.append("recorte de los extremos de la línea omitido")
+        ctx.notes.append(tr("recorte de los extremos de la línea omitido"))
     return [_stroke(layer.color(), width, ctx.opacity, layer.penJoinStyle(), _CAPS.get(layer.penCapStyle(), "Butt"), dashes,
                     points(layer.offset(), layer.offsetUnit(), ctx.notes), ctx.effects if ctx.kind == "line" else ())]
 
@@ -157,14 +158,14 @@ def _simple_fill(layer, ctx):
         Qt.BrushStyle.BDiagPattern: [45], Qt.BrushStyle.FDiagPattern: [135], Qt.BrushStyle.DiagCrossPattern: [45, 135],
     }
     if style in hatches:
-        ctx.notes.append("trama del relleno simple aproximada con líneas cada 6 pt")
+        ctx.notes.append(tr("trama del relleno simple aproximada con líneas cada 6 pt"))
         line = {"type": "CIMLineSymbol", "symbolLayers": [_stroke(layer.fillColor(), HAIRLINE, ctx.opacity)]}
         return result + [ctx.with_effects({"type": "CIMHatchFill", "enable": True, "lineSymbol": line, "rotation": angle, "separation": 6})
                          for angle in hatches[style]]
     if style != Qt.BrushStyle.SolidPattern:
-        ctx.notes.append("trama de puntos del relleno simple exportada como relleno sólido")
+        ctx.notes.append(tr("trama de puntos del relleno simple exportada como relleno sólido"))
     if not layer.offset().isNull():
-        ctx.notes.append("desplazamiento del relleno omitido")
+        ctx.notes.append(tr("desplazamiento del relleno omitido"))
     return result + [ctx.with_effects({"type": "CIMSolidFill", "enable": True, "color": color_to_cim(layer.fillColor(), ctx.opacity)})]
 
 
@@ -205,7 +206,7 @@ def _gradient_fill(layer, ctx):
 
     name = str(getattr(layer.gradientType(), "name", "")) or {0: "Linear", 1: "Radial"}.get(int(layer.gradientType()), "Conical")
     if name not in ("Linear", "Radial"):
-        ctx.notes.append("degradado cónico aproximado a circular")
+        ctx.notes.append(tr("degradado cónico aproximado a circular"))
     ramp = _full_ramp(layer, Qgis.GradientColorSource)
     if name != "Linear":  # ArcGIS va del borde al centro; QGIS, del centro al borde
         colors = QgsGradientColorRamp(layer.color(), layer.color2())
@@ -223,7 +224,7 @@ def _gradient_fill(layer, ctx):
 def _raster_fill(layer, ctx):
     picture = _picture(layer.imageFilePath(), layer.opacity() * ctx.opacity)
     if picture is None:
-        ctx.notes.append(f"relleno de imagen omitido: no se pudo leer {layer.imageFilePath()}")
+        ctx.notes.append(tr("relleno de imagen omitido: no se pudo leer {imageFilePath}").format(imageFilePath=layer.imageFilePath()))
         return []
     url, aspect = picture
     width = points(layer.width(), layer.widthUnit(), ctx.notes)
@@ -290,7 +291,7 @@ def _svg_graphics(svg):
         style = {**style, **node.attrib}
         if tag in ("title", "desc", "defs"):
             if len(node):
-                raise _NotVector("degradado")
+                raise _NotVector(tr("degradado"))
             return
         if tag in ("svg", "g"):
             for child in node:
@@ -300,6 +301,8 @@ def _svg_graphics(svg):
             data = style.get("d", "")
         elif tag in ("polyline", "polygon"):          # desde Qt 6.11 las figuras cerradas llegan como «polygon»
             data = "M" + " L".join(style.get("points", "").split())
+        elif tag == "polygon":  # Qt 6.11 ya no los escribe como trazado
+            data = "M" + " L".join(style.get("points", "").split()) + " Z"
         else:
             raise _NotVector(tag)
         numbers = re.findall(r"-?[\d.]+(?:e[-+]?\d+)?", style.get("transform", ""))
@@ -316,7 +319,7 @@ def _svg_graphics(svg):
             layers.append(_stroke(color, round(float(style.get("stroke-width", 1)) * scale * PT_PER_PX, 5), 1.0,
                                   cap=style.get("stroke-linecap", "butt").capitalize()))
             layers[-1]["joinStyle"] = style.get("stroke-linejoin", "miter").capitalize()
-        filled = style.get("fill", "none") != "none" and tag in ("path", "polygon")
+        filled = style.get("fill", "none") != "none" and tag != "polyline"
         if filled:
             layers.append({"type": "CIMSolidFill", "enable": True, "color": color_to_cim(_svg_color(style["fill"], style.get("fill-opacity", 1)))})
         if not layers:
@@ -330,13 +333,13 @@ def _svg_graphics(svg):
         graphics.append({"type": "CIMMarkerGraphic", "geometry": {key: parts},
                          "symbol": {"type": "CIMPolygonSymbol" if closed else "CIMLineSymbol", "symbolLayers": layers}})
 
-    visit(ElementTree.fromstring(svg), {})
+    visit(ElementTree.fromstring(svg), {})  # nosec B314
     return graphics
 
 
 def _svg_color(name, opacity):
     if name.startswith("url"):
-        raise _NotVector("degradado")
+        raise _NotVector(tr("degradado"))
     color = QColor(name)
     color.setAlphaF(max(0.0, min(1.0, float(opacity))))
     return color
@@ -408,12 +411,12 @@ def _base_marker(layer, ctx):
                 "symbol": {"type": "CIMPolygonSymbol", "symbolLayers": inner}}
     width, height = _marker_box(layer, notes)
     if width <= 0 or height <= 0:
-        notes.append("marcador de tamaño cero omitido")
+        notes.append(tr("marcador de tamaño cero omitido"))
         return None
     if kind == "RasterMarker":
         picture = _picture(layer.path(), layer.opacity() * ctx.opacity)
         if picture is None:
-            notes.append(f"marcador de imagen omitido: no se pudo leer {layer.path()}")
+            notes.append(tr("marcador de imagen omitido: no se pudo leer {path}").format(path=layer.path()))
             return None
         return {"type": "CIMPictureMarker", **base, "size": height, "scaleX": 1, "url": picture[0]}
     plain = layer.clone()
@@ -422,10 +425,10 @@ def _base_marker(layer, ctx):
     try:
         graphics = _marker_graphics(plain, ctx.opacity)
     except _NotVector:
-        notes.append("marcador con degradados, imágenes o texto exportado como imagen")
+        notes.append(tr("marcador con degradados, imágenes o texto exportado como imagen"))
         return {"type": "CIMPictureMarker", **base, "size": height, "scaleX": 1, "url": _marker_image(plain, ctx.opacity, width, height)}
     if not graphics:
-        notes.append(f"marcador {kind} sin nada que dibujar: omitido")
+        notes.append(tr("marcador {kind} sin nada que dibujar: omitido").format(kind=kind))
         return None
     return {"type": "CIMVectorMarker", **base, "size": height, "respectFrame": True, "scaleSymbolsProportionally": False,
             "frame": {"xmin": -width / 2, "ymin": -height / 2, "xmax": width / 2, "ymax": height / 2}, "markerGraphics": graphics}
@@ -462,7 +465,7 @@ def _marker_line(layer, ctx):
         if has[name]:
             result.append({"type": PLACEMENT + "OnLine", "relativeTo": relative, "startPointOffset": 0})
     if has["CurvePoint"]:
-        ctx.notes.append("marcadores en los puntos de curva omitidos")
+        ctx.notes.append(tr("marcadores en los puntos de curva omitidos"))
     return [item for placement in result for item in _placed(layer.subSymbol(), {**placement, **common}, ctx)]
 
 
@@ -470,7 +473,7 @@ def _point_pattern(layer, ctx):
     step_x = points(layer.distanceX(), layer.distanceXUnit(), ctx.notes)
     shift = points(layer.displacementX(), layer.displacementXUnit(), ctx.notes)
     if layer.displacementY() or (shift and abs(shift - step_x / 2) > 1e-3):
-        ctx.notes.append("desplazamiento entre filas de marcadores aproximado a medio paso")
+        ctx.notes.append(tr("desplazamiento entre filas de marcadores aproximado a medio paso"))
     modes = Qgis.MarkerClipMode
     clipping = {modes.CentroidWithin: "RemoveIfCenterOutsideBoundary", modes.CompletelyWithin: "DoNotTouchBoundary",
                 modes.NoClipping: "DoNotClip"}.get(layer.clipMode(), "ClipAtBoundary")
@@ -488,7 +491,7 @@ def _point_pattern(layer, ctx):
 
 def _random_markers(layer, ctx):
     if layer.countMethod() != Qgis.PointCountMethod.DensityBased:
-        ctx.notes.append("cantidad fija de marcadores al azar omitida: ArcGIS los reparte por separación (10 pt)")
+        ctx.notes.append(tr("cantidad fija de marcadores al azar omitida: ArcGIS los reparte por separación (10 pt)"))
         step = 10.0
     else:
         side = math.sqrt(layer.densityArea() / max(1, layer.pointCount()))
@@ -513,10 +516,10 @@ _LAYERS = {
     "CentroidFill": _centroid,
 }
 _NAMES = {
-    "GeometryGenerator": "geometría por expresión", "ArrowLine": "flecha", "HashLine": "línea de guiones transversales",
-    "RasterLine": "línea de imagen", "Lineburst": "línea con degradado", "InterpolatedLine": "línea interpolada",
-    "SVGFill": "relleno SVG", "ShapeburstFill": "degradado desde el borde", "MaskMarker": "máscara", "VectorField": "campo vectorial",
-    "AnimatedMarker": "marcador animado",
+    "GeometryGenerator": tr("geometría por expresión"), "ArrowLine": tr("flecha"), "HashLine": tr("línea de guiones transversales"),
+    "RasterLine": tr("línea de imagen"), "Lineburst": tr("línea con degradado"), "InterpolatedLine": tr("línea interpolada"),
+    "SVGFill": tr("relleno SVG"), "ShapeburstFill": tr("degradado desde el borde"), "MaskMarker": tr("máscara"), "VectorField": tr("campo vectorial"),
+    "AnimatedMarker": tr("marcador animado"),
 }
 
 
@@ -538,17 +541,17 @@ def _layer_to_cim(layer, ctx):
             return [{**item, "effects": [*item.get("effects", []), *own_effects]} for item in _layer_to_cim(inner, ctx)]
     kind = layer.layerType()
     if layer.dataDefinedProperties().hasActiveProperties():
-        ctx.notes.append("propiedades definidas por datos de una capa del símbolo: se exporta el valor fijo")
+        ctx.notes.append(tr("propiedades definidas por datos de una capa del símbolo: se exporta el valor fijo"))
     if layer.paintEffect() is not None and layer.paintEffect().enabled() and layer.paintEffect().type() == "effectStack" \
             and any(effect.enabled() and effect.type() != "drawSource" for effect in layer.paintEffect().effectList()):
-        ctx.notes.append("efectos de dibujo de una capa del símbolo (sombra, resplandor…) omitidos")
+        ctx.notes.append(tr("efectos de dibujo de una capa del símbolo (sombra, resplandor…) omitidos"))
     if kind in _MARKERS:
         marker = _base_marker(layer, ctx)
         result = [marker] if marker else []
     elif kind in _LAYERS:
         result = _LAYERS[kind](layer, ctx)
     else:
-        ctx.notes.append(f"capa de símbolo «{_NAMES.get(kind, kind)}» sin equivalente que se pueda exportar: omitida")
+        ctx.notes.append(tr("capa de símbolo «{get}» sin equivalente que se pueda exportar: omitida").format(get=_NAMES.get(kind, kind)))
         return []
     for item in result:
         item["enable"] = layer.enabled()
@@ -569,7 +572,7 @@ def symbol_to_cim(symbol, notes, opacity=1.0, effects=()):
         if isinstance(symbol, cls):
             break
     else:
-        raise ValueError("Hay una clase sin símbolo.")
+        raise ValueError(tr("Hay una clase sin símbolo."))
     effects = [e for e in effects if e.get("type") not in line_effects.NATIVE]
     layers = []
     for index in reversed(range(symbol.symbolLayerCount())):  # ArcGIS lista las capas de arriba hacia abajo
@@ -581,8 +584,12 @@ def symbol_to_cim(symbol, notes, opacity=1.0, effects=()):
             items = [{**item, "effects": own + item.get("effects", [])} for item in items]
         layers.extend(items)
     if not layers:
-        raise ValueError("Un símbolo no tiene ninguna capa que se pueda exportar: " + ("; ".join(dict.fromkeys(notes)) or "está vacío"))
+        raise ValueError(tr("Un símbolo no tiene ninguna capa que se pueda exportar: ") + ("; ".join(dict.fromkeys(notes)) or tr("está vacío")))
     result = {"type": name, "symbolLayers": layers}
     if kind == "point":
-        result.update(haloSize=1, scaleX=1, angleAlignment="Display")
+        result.update(haloSize=halo.DEFAULT_SIZE, scaleX=1, angleAlignment="Display")
+        border = halo.read(symbol)
+        if border is not None:
+            fill, size, unit = border
+            result.update(haloSize=points(size, unit, notes), haloSymbol=symbol_to_cim(fill, notes, opacity * symbol.opacity()))
     return result

@@ -8,6 +8,7 @@ import numpy as np
 from qgis.core import QgsGeometry, QgsPointXY, QgsRectangle, QgsWkbTypes
 
 from ..compat import geometry_kind, is_null
+from ..i18n import tr
 
 MARGIN = 0.25  # espacio alrededor del mapa, como parte de su tamaño
 STEPS = 24     # pasos de integración por pasada
@@ -154,7 +155,7 @@ def _densities(geometries, values, extent, columns, rows):
                             extent.yMinimum(), 0, extent.height() / rows / fine))
     raster.GetRasterBand(1).Fill(1.0)
     if gdal.RasterizeLayer(raster, [1], layer, options=["ATTRIBUTE=d"]) != 0:
-        raise CartogramError("No se pudo calcular la densidad del mapa.")
+        raise CartogramError(tr("No se pudo calcular la densidad del mapa."))
     grid = raster.GetRasterBand(1).ReadAsArray()
     return grid.reshape(rows, fine, columns, fine).mean(axis=(1, 3))
 
@@ -169,16 +170,16 @@ def errors(areas, values):
 def cartogram(geometries, values, size=256, tolerance=1.0, passes=20, feedback=None, move=move_points):
     """Geometrías deformadas y su error de área (%). ``feedback(fracción)`` puede devolver ``False`` para cancelar."""
     if not geometries:
-        raise CartogramError("No hay polígonos con valores mayores que cero.")
+        raise CartogramError(tr("No hay polígonos con valores mayores que cero."))
     values = [float(v) for v in values]
     if min(values) <= 0:
-        raise CartogramError("Los valores deben ser mayores que cero.")
+        raise CartogramError(tr("Los valores deben ser mayores que cero."))
     extent = QgsRectangle()
     extent.setMinimal()
     for geometry in geometries:
         extent.combineExtentWith(geometry.boundingBox())
     if extent.width() <= 0 or extent.height() <= 0:
-        raise CartogramError("Los polígonos no tienen área.")
+        raise CartogramError(tr("Los polígonos no tienen área."))
     center = extent.center()
     margin = MARGIN * max(extent.width(), extent.height())
     extent.grow(margin)
@@ -207,7 +208,7 @@ def cartogram(geometries, values, size=256, tolerance=1.0, passes=20, feedback=N
         if worst <= tolerance:
             break
         if feedback is not None and feedback(step / passes) is False:
-            raise CartogramError("Se canceló el cartograma.")
+            raise CartogramError(tr("Se canceló el cartograma."))
         density = _densities(_geometries(rings, xy, len(geometries)), values, extent, columns, rows)
         # Al principio se suaviza para que un salto grande de densidad no cruce los bordes.
         density = np.maximum(_smooth(density, max(0.0, 2.0 - step)), 1e-3 * density.max())
@@ -220,19 +221,19 @@ def cartogram(geometries, values, size=256, tolerance=1.0, passes=20, feedback=N
 def cartogram_features(layer, field, size=256, tolerance=1.0, feedback=None, move=move_points):
     """``([(entidad, geometría nueva, error %)], omitidas)`` para una capa de polígonos."""
     if geometry_kind(layer) != "polygon":
-        raise CartogramError("El cartograma necesita una capa de polígonos.")
+        raise CartogramError(tr("El cartograma necesita una capa de polígonos."))
     if layer.crs().isGeographic():
-        raise CartogramError("La capa está en grados: reproyéctala a un sistema de áreas iguales.")
+        raise CartogramError(tr("La capa está en grados: reproyéctala a un sistema de áreas iguales."))
     index = layer.fields().lookupField(field)
     if index < 0:
-        raise CartogramError(f"La capa no tiene el campo «{field}».")
+        raise CartogramError(tr("La capa no tiene el campo «{field}».").format(field=field))
     features, values, omitted = [], [], 0
     for feature in layer.getFeatures():
         value = feature.attribute(index)
         try:
             number = 0.0 if is_null(value) else float(value)
         except (TypeError, ValueError):
-            raise CartogramError(f"El campo «{field}» no es numérico.") from None
+            raise CartogramError(tr("El campo «{field}» no es numérico.").format(field=field)) from None
         if not number > 0 or not np.isfinite(number) or not feature.hasGeometry() or feature.geometry().area() <= 0:
             omitted += 1  # como ArcGIS Pro: cero, negativos y vacíos no salen
             continue

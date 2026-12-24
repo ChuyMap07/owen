@@ -4,9 +4,10 @@ Se basa en la pestaña 3D del complemento Simbología Avanzada de Jesús Mora. C
 """
 from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QScrollArea, QVBoxLayout, QWidget)
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ..core import symbol3d as S3
+from ..core import symbology
 from ..core.i18n import tr
 
 
@@ -34,6 +35,8 @@ class Layer3DPanel(QScrollArea):
         from qgis.gui import QgsColorButton, QgsFieldExpressionWidget, QgsFileWidget
         self.layers, self.scale, self.layer, self.loading = layers, scale, None, False
         self.applied = None                  # a quién avisar cuando una capa cambió
+        self.full = None                     # la pestaña 3D de Simbología avanzada; se crea al pedirla
+        self.mine = False                    # el cambio de la capa lo está haciendo este panel
         self.picked = None                   # y cuando la persona elige otra en la lista
         self.setWidgetResizable(True)
         self.setMinimumWidth(270)
@@ -65,7 +68,7 @@ class Layer3DPanel(QScrollArea):
         model = QgsFileWidget()
         model.setFilter("3D (*.obj *.gltf *.glb *.fbx *.dae *.3ds *.stl *.ply)")
         self.g1 = group("Elevación", ("elevation", "Las entidades están", _combo(S3.ELEVATION), (0, 1, 2)),
-                        ("offset", "Subir o bajar", _spin(-100000, 100000, " m"), (0, 1, 2)))
+                        ("offset", "Subir o bajar", _spin(-100000, 100000, " m", 2), (0, 1, 2)))
         self.g2 = group("Extrusión", ("extrusion", "Tipo", _combo(S3.EXTRUSION), (1, 2)), ("height", "Campo o expresión", height, (1, 2)),
                         ("height_value", "Altura fija", _spin(0, 1000000), (1, 2)), ("unit", "Unidad", _combo(S3.UNITS), (1, 2)))
         self.g3 = group("Símbolo", ("colors", "Color", _combo(S3.COLORS), (0, 1, 2)), ("color", "", QgsColorButton(), (0, 1, 2)),
@@ -75,7 +78,16 @@ class Layer3DPanel(QScrollArea):
                         ("line_height", "Alto del muro", _spin(.01, 100000, " m", 2), (1,)),
                         ("shape", "Forma", _combo(S3.SHAPES), (0,)), ("size", "Tamaño", _spin(.01, 1000000, " m", 2), (0,)),
                         ("model", "Archivo", model, (0,)))
+        self.more = QPushButton(tr("Todas las opciones"))
+        self.more.setCheckable(True)
+        self.more.setToolTip(tr("Las de Simbología avanzada: texturas, giro, modelos de tu galería, caras y más."))
+        self.more.toggled.connect(self._show_all)
+        root.insertWidget(1, self.more)
+        self.root = root
         root.addStretch(1)
+        self.outside = QTimer(self)
+        self.outside.setSingleShot(True)
+        self.outside.timeout.connect(self._read_again)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(350)
@@ -124,7 +136,15 @@ class Layer3DPanel(QScrollArea):
         if self.timer.isActive():
             self.timer.stop()
             self.apply()
+        if self._alive():
+            try:
+                self.layer.renderer3DChanged.disconnect(self._from_outside)
+            except TypeError:
+                pass                         # no estaba conectada
         self.layer = next((x for x in self.layers() if x.id() == layer_id), None) if layer_id else None
+        if self.layer is not None:
+            self.layer.renderer3DChanged.connect(self._from_outside)
+        self.more.setVisible(self.layer is not None and symbology.enabled())
         for w in (self.enabled, self.g1, self.g2, self.g3):
             w.setVisible(self.layer is not None)
         self.note.setText("" if self.layer is not None else tr("Enciende en el Contenido una capa de puntos, líneas o polígonos para levantarla."))
@@ -139,6 +159,48 @@ class Layer3DPanel(QScrollArea):
         finally:
             self.loading = False
         self._rows()
+        self._show_all()
+
+    # -------------------------------------------------------- el panel completo y los cambios de otro panel
+    def _show_all(self, *_):
+        """Cambia entre lo esencial y la pestaña 3D completa de Simbología avanzada; las dos escriben el mismo 3D de la capa."""
+        on = self.more.isChecked() and symbology.enabled()
+        if on and self.timer.isActive():
+            self.timer.stop()
+            self.apply()
+        if on and self.full is None:
+            self.full = symbology.panel_3d(self)
+            if self.full is None:
+                self.more.setChecked(False)
+                return
+            for signal in (self.full.failed, self.full.done):
+                signal.connect(self.note.setText)
+            self.root.insertWidget(self.root.count() - 1, self.full)
+        if self.full is not None:
+            self.full.set_layer(self.layer if on else None)
+            self.full.setVisible(on and self.layer is not None)
+        for w in (self.enabled, self.g1, self.g2, self.g3):
+            w.setVisible(self.layer is not None and not on)
+        if not on:
+            self._rows()
+
+    def _from_outside(self):
+        """Otro panel cambió el 3D de esta capa. Se lee un momento después: las opciones se guardan luego del renderizador."""
+        if not self.mine:
+            self.outside.start()
+
+    def _read_again(self):
+        if not self._alive() or self.timer.isActive():
+            return
+        self.loading = True
+        try:
+            self.show_config(S3.read(self.layer))
+        finally:
+            self.loading = False
+        if not self.more.isChecked():
+            self._rows()
+        if callable(self.applied):
+            self.applied()
 
     def show_config(self, config):
         for key, w in self.fields.items():
@@ -205,6 +267,7 @@ class Layer3DPanel(QScrollArea):
         if config["shape"] == "modelo" and not config["model"] and S3._kind(self.layer) == 0:
             self.note.setText(tr("Elige el archivo del modelo 3D."))
             return
+        self.mine = True
         try:
             S3.apply(self.layer, config, self.scale())
             self.note.setText("")
@@ -212,3 +275,5 @@ class Layer3DPanel(QScrollArea):
                 self.applied()
         except S3.Symbol3DError as exc:
             self.note.setText(tr(str(exc)))
+        finally:
+            self.mine = False

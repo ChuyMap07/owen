@@ -12,25 +12,26 @@ from .class_view import FieldSection
 from .panel_base import RendererPanel
 from .sources import NumericSource
 from .widgets import numeric_field_filter
+from ..i18n import tr
 
 #: Variaciones que no tienen sentido con cierta simbología primaria (igual que en ArcGIS Pro).
 BLOCKED = {
-    "proportional_symbols": {variation.SIZE: "el tamaño ya lo define Símbolos proporcionales"},
-    "graduated_symbols": {variation.SIZE: "el tamaño ya lo define Símbolos graduados"},
-    "unclassed_colors": {variation.COLOR: "el color ya lo define Colores sin clasificar"},
-    "bivariate_colors": {variation.COLOR: "el color ya lo define Colores bivariantes"},
+    "proportional_symbols": {variation.SIZE: tr("el tamaño ya lo define Símbolos proporcionales")},
+    "graduated_symbols": {variation.SIZE: tr("el tamaño ya lo define Símbolos graduados")},
+    "unclassed_colors": {variation.COLOR: tr("el color ya lo define Colores sin clasificar")},
+    "bivariate_colors": {variation.COLOR: tr("el color ya lo define Colores bivariantes")},
 }
 UNSUPPORTED_PRIMARY = {
-    "dot_density": "Densidad de puntos no admite variaciones por atributo.",
-    "heatmap": "El mapa de calor no admite variaciones por atributo.",
+    "dot_density": tr("Densidad de puntos no admite variaciones por atributo."),
+    "heatmap": tr("El mapa de calor no admite variaciones por atributo."),
 }
 
 TITLES = {
-    variation.TRANSPARENCY: "Transparencia",
-    variation.SIZE: "Tamaño",
-    variation.ROTATION: "Rotación",
-    variation.COLOR: "Color",
-    variation.OFFSET: "Desplazamiento",
+    variation.TRANSPARENCY: tr("Transparencia"),
+    variation.SIZE: tr("Tamaño"),
+    variation.ROTATION: tr("Rotación"),
+    variation.COLOR: tr("Color"),
+    variation.OFFSET: tr("Desplazamiento"),
 }
 
 
@@ -59,7 +60,7 @@ class VaryPanel(QWidget):
         row.addWidget(self.transparency_from, 1)
         row.addWidget(QLabel("a"))
         row.addWidget(self.transparency_to, 1)
-        form.addRow("Transparencia (%)", row)
+        form.addRow(tr("Transparencia (%)"), row)
 
         # Tamaño
         form = self._group(layout, variation.SIZE)
@@ -70,25 +71,25 @@ class VaryPanel(QWidget):
         row.addWidget(self.size_from, 1)
         row.addWidget(QLabel("a"))
         row.addWidget(self.size_to, 1)
-        self.size_label = QLabel("Tamaño (mm)")
+        self.size_label = QLabel(tr("Tamaño (mm)"))
         form.addRow(self.size_label, row)
         self.size_scale = RendererPanel.compact(QComboBox())
         for key, name in variation.SCALE_TYPES.items():
             self.size_scale.addItem(name, key)
         self.size_scale.currentIndexChanged.connect(self._emit)
-        form.addRow("Escala", self.size_scale)
+        form.addRow(tr("Escala"), self.size_scale)
 
         # Rotación
         form = self._group(layout, variation.ROTATION)
         self.rotation_field = QgsFieldExpressionWidget()
         self.rotation_field.setFilters(numeric_field_filter())
         self.rotation_field.fieldChanged.connect(self._emit)
-        form.addRow("Campo", self.rotation_field)
+        form.addRow(tr("Campo"), self.rotation_field)
         self.rotation_style = RendererPanel.compact(QComboBox())
-        self.rotation_style.addItem("Geográfica (desde el norte, horario)", variation.GEOGRAPHIC)
-        self.rotation_style.addItem("Aritmética (desde el este, antihorario)", variation.ARITHMETIC)
+        self.rotation_style.addItem(tr("Geográfica (desde el norte, horario)"), variation.GEOGRAPHIC)
+        self.rotation_style.addItem(tr("Aritmética (desde el este, antihorario)"), variation.ARITHMETIC)
         self.rotation_style.currentIndexChanged.connect(self._emit)
-        form.addRow("Estilo", self.rotation_style)
+        form.addRow(tr("Estilo"), self.rotation_style)
 
         # Color
         form = self._group(layout, variation.COLOR)
@@ -96,13 +97,13 @@ class VaryPanel(QWidget):
         self.color_ramp = RendererPanel.make_ramp_button()
         self.color_ramp.setColorRamp(QgsGradientColorRamp(QColor("#ffffb2"), QColor("#bd0026")))
         self.color_ramp.colorRampChanged.connect(self._emit)
-        form.addRow("Esquema de color", self.color_ramp)
+        form.addRow(tr("Esquema de color"), self.color_ramp)
         self.color_target = RendererPanel.compact(QComboBox())
         for key, name in COLOR_TARGETS.items():
             self.color_target.addItem(name, key)
-        self.color_target.setToolTip("Parte del polígono que recibe el esquema de color")
+        self.color_target.setToolTip(tr("Parte del polígono que recibe el esquema de color"))
         self.color_target.currentIndexChanged.connect(self._emit)
-        self.color_target_label = QLabel("Aplicar a")
+        self.color_target_label = QLabel(tr("Aplicar a"))
         form.addRow(self.color_target_label, self.color_target)
 
         # Desplazamiento
@@ -113,9 +114,9 @@ class VaryPanel(QWidget):
             widget.setFilters(numeric_field_filter())
             widget.fieldChanged.connect(self._emit)
         form.addRow("X (mm)", self.offset_x)
-        self.offset_y_label = QLabel("Y (mm)")
+        self.offset_y_label = QLabel(tr("Y (mm)"))
         form.addRow(self.offset_y_label, self.offset_y)
-        self.offset_hint = RendererPanel.hint("Puede ser un campo, una expresión o un número fijo.")
+        self.offset_hint = RendererPanel.hint(tr("Puede ser un campo, una expresión o un número fijo."))
         form.addRow(self.offset_hint)
 
         for widget in (self.rotation_field, self.offset_x, self.offset_y):
@@ -172,15 +173,15 @@ class VaryPanel(QWidget):
                 source.set_layer(layer)
             for widget in (self.rotation_field, self.offset_x, self.offset_y):
                 widget.setLayer(layer)
-            self.size_label.setText("Ancho (mm)" if kind == "line" else ("Ancho de contorno (mm)" if kind == "polygon" else "Tamaño (mm)"))
+            self.size_label.setText(tr("Ancho (mm)") if kind == "line" else (tr("Ancho de contorno (mm)") if kind == "polygon" else tr("Tamaño (mm)")))
             for widget in (self.color_target, self.color_target_label):
                 widget.setVisible(kind == "polygon")
             is_line = kind == "line"
             self.offset_y.setVisible(not is_line)
             self.offset_y_label.setVisible(not is_line)
             self.offset_hint.setText(
-                "En líneas el desplazamiento es perpendicular a la línea." if is_line
-                else "Puede ser un campo, una expresión o un número fijo."
+                tr("En líneas el desplazamiento es perpendicular a la línea.") if is_line
+                else tr("Puede ser un campo, una expresión o un número fijo.")
             )
             self.set_primary(primary_id)
         finally:
@@ -194,9 +195,9 @@ class VaryPanel(QWidget):
         for key, box in self.groups.items():
             reason = blocked.get(key)
             if key == variation.ROTATION and self.kind != "point":
-                reason = "la rotación solo aplica a capas de puntos"
+                reason = tr("la rotación solo aplica a capas de puntos")
             label = self.blocked_labels[key]
-            label.setText(f"No disponible: {reason}." if reason else "")
+            label.setText(tr("No disponible: {reason}.").format(reason=reason) if reason else "")
             label.setVisible(bool(reason))
             box.setEnabled(not unsupported and not reason)
 
@@ -297,7 +298,7 @@ class VaryPanel(QWidget):
     def validate(self, config):
         for key, item in config.items():
             if "data_min" in item and float(item["data_max"]) <= float(item["data_min"]):
-                raise ValueError(f"{TITLES[key]}: el máximo del rango de datos debe ser mayor que el mínimo.")
+                raise ValueError(tr("{v}: el máximo del rango de datos debe ser mayor que el mínimo.").format(v=TITLES[key]))
             if key == variation.COLOR:
                 ramps.ramp_stops(ramps.ramp_from_config(item["ramp"]))
 

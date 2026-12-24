@@ -26,52 +26,53 @@ from .alg_base import PAGE_UNITS, UNITS, Algorithm, features_with_geometry, make
 from .angle import ARITHMETIC, GEOGRAPHIC, GRAPHIC, main_angle
 from .footprint import POINTS, Footprints, to_map_units
 from .geometry import Index
+from ..i18n import tr
 
-WINGS = [(overpass.ANGLED, "En ángulo entre las dos líneas"), (overpass.PARALLEL, "Paralelos a la línea inferior"),
-         (overpass.NONE, "Sin aletones")]
+WINGS = [(overpass.ANGLED, tr("En ángulo entre las dos líneas")), (overpass.PARALLEL, tr("Paralelos a la línea inferior")),
+         (overpass.NONE, tr("Sin aletones"))]
 
 
 class _Bridge(Algorithm):
-    GROUP, GROUP_ID = "Refinamiento cartográfico", "refinamiento"
+    GROUP, GROUP_ID = tr("Refinamiento cartográfico"), "refinamiento"
     USES_SYMBOLS = True
     #: A cuál de las dos capas se le aplica la expresión.
     FILTERED = ""
 
     def initAlgorithm(self, _config=None):  # noqa: N802
         kinds = [QgsProcessing.TypeVectorLine]
-        self.add(QgsProcessingParameterVectorLayer("ABOVE", "Líneas superiores", kinds))
-        self.add(QgsProcessingParameterVectorLayer("BELOW", "Líneas inferiores (se ocultan en el cruce)", kinds))
-        which = "superiores" if self.FILTERED == "ABOVE" else "inferiores"
-        self.add(QgsProcessingParameterExpression("EXPRESSION", f"Usar solo las líneas {which} que cumplan", "",
+        self.add(QgsProcessingParameterVectorLayer("ABOVE", tr("Líneas superiores"), kinds))
+        self.add(QgsProcessingParameterVectorLayer("BELOW", tr("Líneas inferiores (se ocultan en el cruce)"), kinds))
+        which = tr("superiores") if self.FILTERED == "ABOVE" else tr("inferiores")
+        self.add(QgsProcessingParameterExpression("EXPRESSION", tr("Usar solo las líneas {which} que cumplan").format(which=which), "",
                                                   self.FILTERED, True),
-                 help_text="Obligatoria si las dos capas son la misma: las líneas que la cumplen son las "
-                           f"{which} y las demás son las otras.")
+                 help_text=tr("Obligatoria si las dos capas son la misma: las líneas que la cumplen son las {which} y las demás son "
+                              "las otras.").format(which=which))
         self.add_scale()
-        self.add_number("ALONG", "Margen a lo largo de la línea superior", 2.0)
-        self.add_number("ACROSS", "Margen a los lados de la línea superior", 1.0)
-        self.add_options("MARGIN_UNITS", "Unidades de márgenes y aletones", UNITS)
-        self.add_options("WING_TYPE", "Aletones del parapeto", WINGS)
-        self.add_number("WING_LENGTH", "Largo de los aletones", 1.0)
-        self.add(QgsProcessingParameterField("KEY", "Campo clave de las líneas inferiores", None, "BELOW", optional=True),
-                 help_text="Se guarda en la tabla de relación para que la máscara oculte solo a la línea que pasa "
-                           "por debajo. Sin campo se guarda el identificador interno, que el panel no puede usar.")
+        self.add_number("ALONG", tr("Margen a lo largo de la línea superior"), 2.0)
+        self.add_number("ACROSS", tr("Margen a los lados de la línea superior"), 1.0)
+        self.add_options("MARGIN_UNITS", tr("Unidades de márgenes y aletones"), UNITS)
+        self.add_options("WING_TYPE", tr("Aletones del parapeto"), WINGS)
+        self.add_number("WING_LENGTH", tr("Largo de los aletones"), 1.0)
+        self.add(QgsProcessingParameterField("KEY", tr("Campo clave de las líneas inferiores"), None, "BELOW", optional=True),
+                 help_text=tr("Se guarda en la tabla de relación para que la máscara oculte solo a la línea que pasa "
+                           "por debajo. Sin campo se guarda el identificador interno, que el panel no puede usar."))
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Máscaras", QgsProcessing.TypeVectorPolygon)
-        self.add_sink("RELATION", "Tabla de relación", QgsProcessing.TypeVector)
-        self.add_sink("DECORATION", "Parapetos", QgsProcessing.TypeVectorLine, optional=True)
+        self.add_sink("OUTPUT", tr("Máscaras"), QgsProcessing.TypeVectorPolygon)
+        self.add_sink("RELATION", tr("Tabla de relación"), QgsProcessing.TypeVector)
+        self.add_sink("DECORATION", tr("Parapetos"), QgsProcessing.TypeVectorLine, optional=True)
 
     def _matching(self, layer, text):
         """Identificadores de las entidades que cumplen la expresión."""
         expression = QgsExpression(text)
         context = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
         if expression.hasParserError() or not expression.prepare(context):
-            raise ValueError(f"Expresión inválida: {expression.parserErrorString() or expression.evalErrorString()}")
+            raise ValueError(tr("Expresión inválida: {v}").format(v=expression.parserErrorString() or expression.evalErrorString()))
         found = set()
         for feature in layer.getFeatures():
             context.setFeature(feature)
             value = expression.evaluate(context)
             if expression.hasEvalError():
-                raise ValueError(f"Error al evaluar la expresión: {expression.evalErrorString()}")
+                raise ValueError(tr("Error al evaluar la expresión: {evalErrorString}").format(evalErrorString=expression.evalErrorString()))
             if not is_null(value) and value:
                 found.add(feature.id())
         return found
@@ -81,8 +82,8 @@ class _Bridge(Algorithm):
         text = self.parameterAsExpression(parameters, "EXPRESSION", context).strip()
         same = layers["ABOVE"].id() == layers["BELOW"].id()
         if same and not text:
-            raise ValueError("Las dos capas son la misma: escribe una expresión que separe las líneas superiores "
-                             "de las inferiores (ArcGIS intenta adivinarlo; aquí no).")
+            raise ValueError(tr("Las dos capas son la misma: escribe una expresión que separe las líneas superiores "
+                             "de las inferiores (ArcGIS intenta adivinarlo; aquí no)."))
         chosen = self._matching(layers[self.FILTERED], text) if text else None
         crs = self.calculation_crs(parameters, context, layers["BELOW"])
         project = context.project() or QgsProject.instance()
@@ -136,8 +137,8 @@ class _Bridge(Algorithm):
                     for edge in edges if parapets is not None else []:
                         edge.transform(back)
                         write(parapets, edge, attributes)
-        feedback.pushInfo(f"{count} cruces." if count else
-                          "No hay cruces: las líneas deben cruzarse, no solo tocarse en un extremo.")
+        feedback.pushInfo(tr("{count} cruces.").format(count=count) if count else
+                          tr("No hay cruces: las líneas deben cruzarse, no solo tocarse en un extremo."))
         result = {"OUTPUT": output, "RELATION": relation_output}
         if parapets is not None:
             result["DECORATION"] = parapets_output
@@ -145,23 +146,23 @@ class _Bridge(Algorithm):
 
 
 _BRIDGE_HELP = (
-    "\n\nCrea la máscara, una tabla que relaciona cada máscara con la línea inferior y, si se quiere, los parapetos. "
+    tr("\n\nCrea la máscara, una tabla que relaciona cada máscara con la línea inferior y, si se quiere, los parapetos. "
     "Los anchos salen de la simbología de las capas a la escala de referencia. Las líneas que solo se tocan en un "
     "extremo no cuentan como cruce.\n\nPara usarla: en la línea inferior, panel Simbología avanzada → pestaña Dibujo → "
     "Enmascaramiento por entidad con tabla intermedia (clave_inferior y mascara_id). Dibuja los parapetos como "
-    "cualquier capa de líneas.")
+    "cualquier capa de líneas."))
 
 
 class CreateOverpass(_Bridge):
-    ID, TITLE, FILTERED = "crear_puente", "Crear puente", "ABOVE"
-    TAGS = ("create overpass", "puente", "paso elevado", "parapeto")
-    HELP = "Dibuja un puente donde una línea pasa por encima de otra. Equivale a Create Overpass." + _BRIDGE_HELP
+    ID, TITLE, FILTERED = "crear_puente", tr("Crear puente"), "ABOVE"
+    TAGS = ("create overpass", "puente", tr("paso elevado"), "parapeto")
+    HELP = tr("Dibuja un puente donde una línea pasa por encima de otra. Equivale a Create Overpass.") + _BRIDGE_HELP
 
 
 class CreateUnderpass(_Bridge):
-    ID, TITLE, FILTERED = "crear_tunel", "Crear túnel o paso inferior", "BELOW"
-    TAGS = ("create underpass", "túnel", "paso inferior", "parapeto")
-    HELP = ("Igual que Crear puente, pero la expresión elige las líneas inferiores. Equivale a Create Underpass."
+    ID, TITLE, FILTERED = "crear_tunel", tr("Crear túnel o paso inferior"), "BELOW"
+    TAGS = ("create underpass", tr("túnel"), tr("paso inferior"), "parapeto")
+    HELP = (tr("Igual que Crear puente, pero la expresión elige las líneas inferiores. Equivale a Create Underpass.")
             + _BRIDGE_HELP)
 
 
@@ -181,37 +182,37 @@ class _CopyRenderer(QgsProcessingLayerPostProcessorInterface):
 
 
 PATTERNS = [
-    (disperse.EXPANDED, "Expandido"), (disperse.RANDOM, "Aleatorio"), (disperse.SQUARES, "Cuadrados concéntricos"),
-    (disperse.RINGS, "Anillos concéntricos"), (disperse.SQUARE, "Cuadrado"), (disperse.RING, "Anillo"),
-    (disperse.CROSS, "Cruz"), (disperse.X_CROSS, "Cruz en X"), (disperse.COLUMN, "Columna"), (disperse.ROW, "Fila"),
+    (disperse.EXPANDED, tr("Expandido")), (disperse.RANDOM, tr("Aleatorio")), (disperse.SQUARES, tr("Cuadrados concéntricos")),
+    (disperse.RINGS, tr("Anillos concéntricos")), (disperse.SQUARE, tr("Cuadrado")), (disperse.RING, tr("Anillo")),
+    (disperse.CROSS, tr("Cruz")), (disperse.X_CROSS, tr("Cruz en X")), (disperse.COLUMN, tr("Columna")), (disperse.ROW, tr("Fila")),
 ]
 
 
 class DisperseMarkers(Algorithm):
-    ID, TITLE = "dispersar_marcadores", "Dispersar marcadores"
+    ID, TITLE = "dispersar_marcadores", tr("Dispersar marcadores")
     GROUP, GROUP_ID = _Bridge.GROUP, _Bridge.GROUP_ID
     USES_SYMBOLS = True
-    TAGS = ("disperse markers", "separar", "puntos encimados")
-    HELP = ("Separa los símbolos de punto que se enciman o están más cerca que la separación mínima a la escala de "
+    TAGS = ("disperse markers", "separar", tr("puntos encimados"))
+    HELP = (tr("Separa los símbolos de punto que se enciman o están más cerca que la separación mínima a la escala de "
             "referencia. Equivale a Disperse Markers.\n\nArcGIS mueve los puntos de la capa original; aquí se crea "
-            "una capa nueva con la misma simbología. Al separar un grupo puede encimarse con otro.")
+            "una capa nueva con la misma simbología. Al separar un grupo puede encimarse con otro."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterVectorLayer("INPUT", "Capa de puntos", [QgsProcessing.TypeVectorPoint]))
+        self.add(QgsProcessingParameterVectorLayer("INPUT", tr("Capa de puntos"), [QgsProcessing.TypeVectorPoint]))
         self.add_scale()
-        self.add_number("SPACING", "Separación mínima", 1.0)
-        self.add_options("SPACING_UNITS", "Unidades de la separación", PAGE_UNITS)
-        self.add_options("PATTERN", "Patrón de dispersión", PATTERNS)
-        self.add(QgsProcessingParameterNumber("SEED", "Semilla del patrón aleatorio", defaultValue=1), advanced=True)
+        self.add_number("SPACING", tr("Separación mínima"), 1.0)
+        self.add_options("SPACING_UNITS", tr("Unidades de la separación"), PAGE_UNITS)
+        self.add_options("PATTERN", tr("Patrón de dispersión"), PATTERNS)
+        self.add(QgsProcessingParameterNumber("SEED", tr("Semilla del patrón aleatorio"), defaultValue=1), advanced=True)
         self.add_calculation_crs()
-        self.add_sink("OUTPUT", "Puntos dispersados", QgsProcessing.TypeVectorPoint)
+        self.add_sink("OUTPUT", tr("Puntos dispersados"), QgsProcessing.TypeVectorPoint)
 
     def run_tool(self, parameters, context, feedback):
         layer = self.layer(parameters, "INPUT", context)
         if QgsWkbTypes.isMultiType(layer.wkbType()):
             features = features_with_geometry(layer, feedback)
             if any(f.geometry().constGet().numGeometries() > 1 for f in features):
-                raise ValueError("La capa tiene multipuntos: conviértela antes a partes sencillas.")
+                raise ValueError(tr("La capa tiene multipuntos: conviértela antes a partes sencillas."))
         crs = self.calculation_crs(parameters, context, layer)
         project = context.project() or QgsProject.instance()
         scale = self.parameterAsDouble(parameters, "SCALE", context)
@@ -252,7 +253,7 @@ class DisperseMarkers(Algorithm):
             if geometry is None and feature.hasGeometry():
                 geometry = QgsGeometry.fromPointXY(QgsPointXY(feature.geometry().vertexAt(0)))
             write(sink, geometry, feature.attributes())
-        feedback.pushInfo(f"{len(groups)} grupos separados ({len(moved)} puntos).")
+        feedback.pushInfo(tr("{groups} grupos separados ({moved} puntos).").format(groups=len(groups), moved=len(moved)))
         if context.willLoadLayerOnCompletion(output):
             copier = _CopyRenderer(layer.renderer().clone())
             _CopyRenderer.alive[:] = _CopyRenderer.alive[-9:] + [copier]
@@ -260,32 +261,32 @@ class DisperseMarkers(Algorithm):
         return {"OUTPUT": output}
 
 
-METHODS = [(GEOGRAPHIC, "Geográfico (a favor del reloj, 0 al norte)"),
-           (ARITHMETIC, "Aritmético (contra el reloj, 0 al este)"),
-           (GRAPHIC, "Gráfico (contra el reloj, 0 al norte)")]
+METHODS = [(GEOGRAPHIC, tr("Geográfico (a favor del reloj, 0 al norte)")),
+           (ARITHMETIC, tr("Aritmético (contra el reloj, 0 al este)")),
+           (GRAPHIC, tr("Gráfico (contra el reloj, 0 al norte)"))]
 
 
 class PolygonMainAngle(Algorithm):
-    ID, TITLE = "angulo_principal_poligono", "Calcular ángulo principal de polígono"
+    ID, TITLE = "angulo_principal_poligono", tr("Calcular ángulo principal de polígono")
     GROUP, GROUP_ID = _Bridge.GROUP, _Bridge.GROUP_ID
-    TAGS = ("calculate polygon main angle", "ángulo", "orientación", "edificios", "rotación")
-    HELP = ("Calcula el ángulo dominante de cada polígono (perpendicular a su mayor conjunto de lados con orientación "
+    TAGS = ("calculate polygon main angle", tr("ángulo"), tr("orientación"), "edificios", tr("rotación"))
+    HELP = (tr("Calcula el ángulo dominante de cada polígono (perpendicular a su mayor conjunto de lados con orientación "
             "parecida), para girar símbolos o achurados según un campo. Equivale a Calculate Polygon Main Angle; está "
             "pensado para polígonos de lados rectos, como edificios.\n\nEl geográfico va de −90 a 90, el aritmético de 0 a 180 y el gráfico de −90 a 90, como en ArcGIS Pro. Para la rotación "
-            "de símbolos en QGIS usa el método geográfico. Se crea una capa nueva en vez de modificar la original.")
+            "de símbolos en QGIS usa el método geográfico. Se crea una capa nueva en vez de modificar la original."))
 
     def initAlgorithm(self, _config=None):  # noqa: N802
-        self.add(QgsProcessingParameterFeatureSource("INPUT", "Polígonos", [QgsProcessing.TypeVectorPolygon]))
-        self.add(QgsProcessingParameterString("FIELD", "Campo del ángulo", "angulo"),
-                 help_text="Si ya existe en la capa, se actualiza; debe ser numérico.")
-        self.add_options("METHOD", "Método de rotación", METHODS, 2)
-        self.add_sink("OUTPUT", "Polígonos con ángulo", QgsProcessing.TypeVectorPolygon)
+        self.add(QgsProcessingParameterFeatureSource("INPUT", tr("Polígonos"), [QgsProcessing.TypeVectorPolygon]))
+        self.add(QgsProcessingParameterString("FIELD", tr("Campo del ángulo"), "angulo"),
+                 help_text=tr("Si ya existe en la capa, se actualiza; debe ser numérico."))
+        self.add_options("METHOD", tr("Método de rotación"), METHODS, 2)
+        self.add_sink("OUTPUT", tr("Polígonos con ángulo"), QgsProcessing.TypeVectorPolygon)
 
     def run_tool(self, parameters, context, feedback):
         source = self.source(parameters, "INPUT", context)
         name = self.parameterAsString(parameters, "FIELD", context).strip()
         if not name:
-            raise QgsProcessingException("Escribe el nombre del campo del ángulo.")
+            raise QgsProcessingException(tr("Escribe el nombre del campo del ángulo."))
         method = self.option(parameters, "METHOD", METHODS, context)
         fields = source.fields()
         position = fields.lookupField(name)
@@ -293,7 +294,7 @@ class PolygonMainAngle(Algorithm):
             fields = make_fields((name, "Double"), base=fields)
             position = fields.count() - 1
         elif not fields.at(position).isNumeric():
-            raise QgsProcessingException(f"El campo «{name}» no es numérico.")
+            raise QgsProcessingException(tr("El campo «{name}» no es numérico.").format(name=name))
         sink, output = self.sink(parameters, "OUTPUT", context, fields, source.wkbType(), source.sourceCrs())
         for feature in source.getFeatures():
             if feedback.isCanceled():

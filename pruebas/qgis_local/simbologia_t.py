@@ -174,6 +174,20 @@ with TemporaryDirectory() as folder:
         check("la pestaña 3D toma el lugar", polys.customProperty(symbol3d.ADVANCED_KEY) and not polys.customProperty(symbol3d.KEY))
         back = symbol3d.read(polys)
         check("Owen lee lo de la pestaña 3D", back and "40" in str(back), back)
+        # un detalle que sólo tiene la pestaña 3D sobrevive a los cambios del panel sencillo y a tender y levantar la capa
+        engine.apply_to_layer(polys, {**engine.DEFAULTS, "extrusion": "max", "expression": "ELEV", "exaggeration": 2.0, "material": "glossy", "faces": "walls",
+                                      "color_source": "single", "color": "#80aa3311"})
+        symbol3d.apply(polys, dict(symbol3d.read(polys), offset=12.0))
+        kept = engine.load_options(polys)
+        check("el panel sencillo conserva lo fino", [kept[k] for k in ("offset", "extrusion", "expression", "exaggeration", "material", "faces", "color")]
+              == [12.0, "max", "ELEV", 2.0, "glossy", "walls", "#80aa3311"], kept)
+        symbol3d.apply(polys, dict(symbol3d.read(polys), enabled=False))
+        check("tendida no tiene 3D", polys.renderer3D() is None and engine.load_options(polys) is None)
+        symbol3d.apply(polys, dict(symbol3d.read(polys), enabled=True))
+        check("al levantarla vuelve igual", engine.load_options(polys) == kept and not polys.customProperty(symbol3d.PAUSED_KEY), engine.load_options(polys))
+        symbol3d.apply(polys, dict(symbol3d.read(polys), height="", height_value=7.0))
+        now = engine.load_options(polys)
+        check("otra altura no arrastra la exageración de antes", (now["expression"], now["exaggeration"], now["faces"]) == ("7", 1.0, "walls"), now)
         engine.remove_from_layer(polys)
         check("quitar limpia los dos", not polys.customProperty(symbol3d.ADVANCED_KEY) and not polys.customProperty(symbol3d.KEY) and polys.renderer3D() is None)
 # ---- encendido, apagado y el complemento suelto

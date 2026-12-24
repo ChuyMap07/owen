@@ -9,6 +9,7 @@ from .cim_export import color_to_cim, symbol_to_cim
 from .expressions import NULL_LABEL, value_expression
 from .lyrx_vector import POINT_TO_MM
 from ..compat import is_null, python_value
+from ..i18n import tr
 
 MAX_UNIQUE_FIELDS = 3  # los que admiten los valores únicos de ArcGIS Pro
 
@@ -30,7 +31,7 @@ def _fields(items, exporter, info):
 def dot_density(renderer, exporter, info):
     config, notes = exporter.config, exporter.notes
     if not isinstance(renderer, QgsRuleBasedRenderer) or not config.get("fields"):
-        raise ValueError("No se encontró la configuración de la densidad de puntos.")
+        raise ValueError(tr("No se encontró la configuración de la densidad de puntos."))
     root = renderer.rootRule()  # se guarda: sus reglas dependen de él
     background = root.children()[0].symbol().clone()
     scale_sizes.clear_symbol(class_details.with_filter(background, ""))
@@ -54,9 +55,9 @@ def dot_density(renderer, exporter, info):
     if density != advanced.DENSITY_FIXED:
         result.update(maintainDensity=True, referenceScale=float(config["reference_scale"]))
         if density != advanced.DENSITY_SIZE:
-            notes.append("mantener densidad cambiando el valor del punto: el archivo no guarda ese detalle; ArcGIS decide cómo la mantiene")
+            notes.append(tr("mantener densidad cambiando el valor del punto: el archivo no guarda ese detalle; ArcGIS decide cómo la mantiene"))
     if config.get("mask"):
-        notes.append("máscara de la densidad de puntos omitida: elígela en ArcGIS Pro")
+        notes.append(tr("máscara de la densidad de puntos omitida: elígela en ArcGIS Pro"))
     return result
 
 
@@ -68,7 +69,7 @@ def charts(renderer, exporter, info):
     config, notes = exporter.config, exporter.notes
     kind, fields = config["chart_type"], config["fields"]
     if not fields:
-        raise ValueError("El gráfico no tiene campos.")
+        raise ValueError(tr("El gráfico no tiene campos."))
     outline = float(config.get("outline_width", 0.2))
     marker = {
         "enable": True, "size": _points(config["size"]),
@@ -96,14 +97,28 @@ def charts(renderer, exporter, info):
         else:
             marker.update(type="CIMStackedBarChartMarker", verticalBar=not config.get("horizontal"), fixedLength=not config.get("scaled"))
     symbol, _, _ = class_details.read(renderer.symbol(), "")
-    line = color_to_cim("#6e6e6e")
+    names = _fields(fields, exporter, info)
+    divisor = (config.get("normalization") or (None, None))[1]
+    if divisor:  # CIMChartRenderer no tiene claves de normalización: se escribe la división, y vacío donde el divisor es 0
+        bottom = info(divisor, False, exporter.layer)["expression"]
+        names.pop("fieldNames", None)
+        names["valueExpressionInfos"] = []
+        for item in fields:
+            top = info(item["field"], bool(item.get("is_expression")), exporter.layer)
+            text = f"({top['expression']})" if item.get("is_expression") else top["expression"]
+            names["valueExpressionInfos"].append({**top, "expression": f"IIf({bottom} == 0, null, {text} / {bottom})"})
+        fields = advanced.normalized_items(fields, config["normalization"])
+    outline_color, leader_color = (color_to_cim(config.get(key) or advanced.LEGEND_COLOR) for key in ("legend_outline", "legend_leader"))
     totals = [float(sum(data.numeric_values(exporter.layer, value_expression(i["field"], bool(i.get("is_expression")))))) for i in fields]
     result = {
-        "type": "CIMChartRenderer", **_fields(fields, exporter, info), "fieldTotals": totals, "drawChartSymbolsAboveAllLayers": False,
-        "showSizeLegend": False, "sizeLegendOutlineColor": line, "sizeLegendLeaderlineColor": line, "baseSymbol": exporter.reference(symbol),
+        "type": "CIMChartRenderer", **names, "fieldTotals": totals, "drawChartSymbolsAboveAllLayers": False,
+        "showSizeLegend": bool(config.get("size_legend")) and (kind == advanced.CHART_BAR or bool(config.get("scaled"))),
+        "sizeLegendOutlineColor": outline_color, "sizeLegendLeaderlineColor": leader_color, "baseSymbol": exporter.reference(symbol),
         "chartSymbol": {"type": "CIMSymbolReference", "symbol": {"type": "CIMPointSymbol", "symbolLayers": [marker]}},
         "preventChartOverlap": bool(config.get("avoid_overlap")),
     }
+    if config.get("legend_title"):
+        result["sizeLegendHeading"] = config["legend_title"]
     diagram = exporter.layer.diagramRenderer()
     if kind == advanced.CHART_BAR and hasattr(diagram, "upperValue"):
         result["maxValue"] = float(diagram.upperValue())
@@ -112,9 +127,9 @@ def charts(renderer, exporter, info):
         if kind == advanced.CHART_PIE:
             result["proportionalPieSizeOptions"] = _pie_size(config, exporter, info, diagram)
         else:
-            notes.append("tamaño de las barras apiladas según un valor omitido: en ArcGIS solo los pasteles lo admiten")
+            notes.append(tr("tamaño de las barras apiladas según un valor omitido: en ArcGIS solo los pasteles lo admiten"))
     if config.get("start_angle"):
-        notes.append("ángulo inicial de los gráficos omitido")
+        notes.append(tr("ángulo inicial de los gráficos omitido"))
     return result
 
 
@@ -125,7 +140,7 @@ def _pie_size(config, exporter, info, diagram):
         values = [v for v in data.numeric_values(exporter.layer, source) if v > 0]
         limits = [min(values), max(values)] if values else None
     if not limits or float(limits[0]) <= 0:
-        raise ValueError("Para exportar pasteles de tamaño proporcional, el valor mínimo debe ser mayor que cero.")
+        raise ValueError(tr("Para exportar pasteles de tamaño proporcional, el valor mínimo debe ser mayor que cero."))
     result = {"type": "CIMProportionalPieSizeOptions", "minimumSize": _points(config["min_size"]), "minimumValue": float(limits[0]),
               "flanneryCompensation": bool(config.get("flannery")), "proportionalBySum": not config.get("size_field")}
     if config.get("size_field"):
@@ -143,7 +158,8 @@ def dictionary_values(renderer, exporter, null):
     config, layer, notes = exporter.config, exporter.layer, exporter.notes
     fields = [name for name in config.get("fields") or [] if name]
     if not 0 < len(fields) <= MAX_UNIQUE_FIELDS:
-        raise ValueError(f"El diccionario se exporta como valores únicos y ArcGIS admite hasta {MAX_UNIQUE_FIELDS} campos; esta capa usa {len(fields)}.")
+        raise ValueError(tr("El diccionario se exporta como valores únicos y ArcGIS admite hasta {MAX_UNIQUE_FIELDS} campos; esta "
+                            "capa usa {fields}.").format(MAX_UNIQUE_FIELDS=MAX_UNIQUE_FIELDS, fields=len(fields)))
     glue = ";" if config.get("mode") == dictionary.OVERLAY else config.get("separator", "_")
     indexes = [layer.fields().indexFromName(name) for name in fields]
     combinations = {}
@@ -165,11 +181,11 @@ def dictionary_values(renderer, exporter, null):
                             "values": [{"type": "CIMUniqueValue", "fieldValues": [null if v == NULL_LABEL else v for v in combination]}
                                        for combination in combinations[value]]})
     if not classes:
-        raise ValueError("Ninguna clave del diccionario aparece en los datos de la capa.")
+        raise ValueError(tr("Ninguna clave del diccionario aparece en los datos de la capa."))
     result["groups"] = [{"type": "CIMUniqueValueGroup", "heading": fields[0], "classes": classes}]
-    notes.append("diccionario exportado como valores únicos, con los símbolos de las claves que hay en los datos")
+    notes.append(tr("diccionario exportado como valores únicos, con los símbolos de las claves que hay en los datos"))
     if config.get("scaling"):
-        notes.append("escala por expresión del diccionario omitida")
+        notes.append(tr("escala por expresión del diccionario omitida"))
     return result
 
 
@@ -201,7 +217,7 @@ def bivariate(renderer, exporter, numeric_source, to_arcade):
     axes = [config.get("x") or {}, config.get("y") or {}]
     count = int(config.get("classes") or 0)
     if count not in BIVARIATE_CODES or not all(axis.get("source") for axis in axes):
-        raise ValueError("No se encontró la configuración de los colores bivariantes.")
+        raise ValueError(tr("No se encontró la configuración de los colores bivariantes."))
     codes, glue = BIVARIATE_CODES[count], "-" if count == 4 else ""
     symbols, outside = {}, None
     for category in renderer.categories():
@@ -211,13 +227,13 @@ def bivariate(renderer, exporter, numeric_source, to_arcade):
         else:
             outside = category
     if len(symbols) != count * count:
-        raise ValueError("Las clases de los colores bivariantes no forman una cuadrícula completa.")
+        raise ValueError(tr("Las clases de los colores bivariantes no forman una cuadrícula completa."))
 
     infos, values, limits = [], [], []
     for axis, name in zip(axes, ("x", "y")):
         breaks = [float(value) for value in config.get(f"{name}_breaks") or _axis_breaks(axis, config, layer)]
         if len(breaks) != count:
-            raise ValueError("Los cortes de los colores bivariantes no corresponden al número de clases.")
+            raise ValueError(tr("Los cortes de los colores bivariantes no corresponden al número de clases."))
         arcade = to_arcade(axis["source"], bool(axis.get("is_expression")), layer)
         source = numeric_source(axis, layer)
         values.append(_normalized_arcade(arcade, source, layer, to_arcade))

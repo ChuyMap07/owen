@@ -12,6 +12,7 @@ from . import raster as rr
 from .cim_export import color_to_cim, ramp_to_cim
 from .cim_ramps import gradient_from_stops, ramp_from_colors
 from .ramps import ramp_from_config
+from ..i18n import tr
 
 STRETCH_TYPES = {
     rr.MIN_MAX: "MinimumMaximum", rr.STD_DEV: "StandardDeviations", rr.PERCENT_CLIP: "PercentMinimumMaximum", rr.EQUALIZE: "HistogramEqualize",
@@ -33,7 +34,7 @@ def _shader(renderer):
     shader = renderer.shader()
     function = shader.rasterShaderFunction() if shader is not None else None
     if not isinstance(function, QgsColorRampShader):
-        raise ValueError("El ráster no tiene una rampa de color que se pueda exportar.")
+        raise ValueError(tr("El ráster no tiene una rampa de color que se pueda exportar."))
     return function
 
 
@@ -99,11 +100,11 @@ def _stretch(renderer, layer, config, notes):
             items = function.colorRampItemList()
             low, high = items[0].value, items[-1].value
             if high <= low:
-                raise ValueError("La rampa del ráster no tiene un rango de valores que se pueda exportar.")
+                raise ValueError(tr("La rampa del ráster no tiene un rango de valores que se pueda exportar."))
             ramp = gradient_from_stops([((item.value - low) / (high - low), item.color) for item in items])
     cim_ramp = ramp_to_cim(ramp)
     if cim_ramp is None:
-        raise ValueError("El esquema de color del ráster no se puede exportar.")
+        raise ValueError(tr("El esquema de color del ráster no se puede exportar."))
     method, result = _stretch_type(config, "standardDeviationParam")
     result = {"type": "CIMRasterStretchColorizer", "bandIndex": band - 1, "colorRamp": cim_ramp, "statsType": _stats_type(config), **result,
               "invert": bool(config.get("invert"))}
@@ -115,16 +116,16 @@ def _stretch(renderer, layer, config, notes):
         # ArcGIS Pro compara estos límites con la raíz del valor; sin ellos satura todo lo que pasa de 1.
         result.update(useCustomStretchMinMax=True, customStretchMin=round(math.sqrt(low), 9), customStretchMax=round(math.sqrt(high), 9))
     if method == rr.LOGARITHM:
-        notes.append("estirado Logarítmico: ArcGIS Pro 3.4 lo abre, pero al dibujarlo satura los valores; vuelve a elegirlo en su panel")
+        notes.append(tr("estirado Logarítmico: ArcGIS Pro 3.4 lo abre, pero al dibujarlo satura los valores; vuelve a elegirlo en su panel"))
     if method == rr.ESRI and rr.unstretched_range(layer, band, [0.0, 1.0]) != (0.0, 255.0):
-        notes.append("estirado Esri: ArcGIS Pro solo lo aplica bien a rásteres de 8 bits; en los demás dibuja un solo color")
+        notes.append(tr("estirado Esri: ArcGIS Pro solo lo aplica bien a rásteres de 8 bits; en los demás dibuja un solo color"))
     if method == rr.SPECIFICATION:
         reference = (config.get("specification") or {}).get("reference")
         if reference:
             result["specificationHistogram"] = {"type": "StatsHistogram", "min": 0, "max": HISTOGRAM_BINS - 1, "histogram": _histogram(reference)}
         else:
             result["stretchType"] = "MinimumMaximum"
-            notes.append("puntos de la especificación de histograma omitidos: ArcGIS no documenta en qué unidades van; se exporta como mínimo-máximo")
+            notes.append(tr("puntos de la especificación de histograma omitidos: ArcGIS no documenta en qué unidades van; se exporta como mínimo-máximo"))
     if config.get("background"):
         value, color = config["background"]
         result.update(displayBackgroundValue=True, backgroundValue=float(value), backgroundColor=color_to_cim(color))
@@ -153,13 +154,13 @@ def _classify(renderer, layer, config, notes):
 def _discrete(renderer, layer, config, notes):
     ramp = ramp_to_cim(ramp_from_config(config.get("ramp")))
     if ramp is None:
-        raise ValueError("El esquema de color del ráster no se puede exportar.")
+        raise ValueError(tr("El esquema de color del ráster no se puede exportar."))
     if not config.get("repeat"):
-        notes.append("Discreto: ArcGIS repite los colores valor por valor (valor módulo número de colores), no los reparte en intervalos")
+        notes.append(tr("Discreto: ArcGIS repite los colores valor por valor (valor módulo número de colores), no los reparte en intervalos"))
     elif not _ranges_match((config["minimum"], config["maximum"]), _data_range(layer, renderer.band(), rr.MIN_MAX, {})):
-        notes.append("rango del ráster Discreto omitido: ArcGIS reparte los colores en todo el rango de los datos")
+        notes.append(tr("rango del ráster Discreto omitido: ArcGIS reparte los colores en todo el rango de los datos"))
     if renderer.band() != 1:
-        notes.append(f"banda {renderer.band()} del ráster Discreto: el colorizador de ArcGIS no guarda la banda, elígela allá")
+        notes.append(tr("banda {band} del ráster Discreto: el colorizador de ArcGIS no guarda la banda, elígela allá").format(band=renderer.band()))
     return {"type": "CIMRasterDiscreteColorColorizer", "numColors": int(config["colors"]), "colorRamp": ramp}
 
 
@@ -175,7 +176,7 @@ def _band_of(renderer):
 
 def _unique(renderer, layer, config, notes):
     if _band_of(renderer) != 1:
-        notes.append(f"valores únicos de la banda {_band_of(renderer)}: ArcGIS solo los dibuja de la primera; extrae la banda a otro ráster")
+        notes.append(tr("valores únicos de la banda {renderer}: ArcGIS solo los dibuja de la primera; extrae la banda a otro ráster").format(renderer=_band_of(renderer)))
     return {
         "type": "CIMRasterUniqueValueColorizer", "fieldName": "Value", "useDefaultColor": False,
         "groups": [{"type": "CIMRasterUniqueValueGroup", "heading": "Value", "classes": [
@@ -187,7 +188,7 @@ def _unique(renderer, layer, config, notes):
 def _colormap(renderer, layer, config, notes):
     entries = _entries(renderer)
     if not all(float(value).is_integer() for value, _, _ in entries):
-        notes.append("mapa de colores con valores decimales exportado como valores únicos")
+        notes.append(tr("mapa de colores con valores decimales exportado como valores únicos"))
         return _unique(renderer, layer, config, notes)
     values = [int(value) for value, _, _ in entries]
     return {"type": "CIMRasterColorMapColorizer", "bandID": _band_of(renderer) - 1, "values": values, "min": min(values), "max": max(values),
@@ -227,7 +228,7 @@ def _rgb(renderer, layer, config, notes):
 def _hillshade(renderer, layer, config, notes):
     band = renderer.band() if hasattr(renderer, "band") else renderer.inputBand()
     if band != 1:
-        notes.append(f"relieve de la banda {band}: ArcGIS usa la primera")
+        notes.append(tr("relieve de la banda {band}: ArcGIS usa la primera").format(band=band))
     return {"type": "CIMRasterShadedReliefColorizer", "azimuth": renderer.azimuth(), "altitude": renderer.altitude(), "zFactor": renderer.zFactor(),
             "hillShadeType": "Multidirectional" if renderer.multiDirectional() else "Traditional", "scalingType": "None",
             "colorRamp": ramp_to_cim(ramp_from_colors(["#000000", "#ffffff"]))}
@@ -255,17 +256,17 @@ def colorizer(layer, config, notes):
     """Colorizador del CIM de la capa ráster. Lanza ``ValueError`` si no se puede exportar."""
     renderer = layer.renderer()
     if renderer is None:
-        raise ValueError("El ráster no tiene simbología.")
+        raise ValueError(tr("El ráster no tiene simbología."))
     kind, ours = _kind(renderer, config)
     if kind is None:
-        raise ValueError(f"La simbología ráster «{renderer.type()}» no se puede exportar a .lyrx.")
+        raise ValueError(tr("La simbología ráster «{type}» no se puede exportar a .lyrx.").format(type=renderer.type()))
     result = _BUILDERS[kind](renderer, layer, config if ours else {}, notes)
     nodata = renderer.nodataColor()
     if nodata.isValid() and nodata.alpha():
         result["noDataColor"] = color_to_cim(nodata)
     adjust, hue = layer.brightnessFilter(), layer.hueSaturationFilter()
     if adjust is not None and (adjust.brightness() or adjust.contrast() or adjust.gamma() != 1):
-        notes.append("brillo, contraste o gamma de la capa ráster omitidos")
+        notes.append(tr("brillo, contraste o gamma de la capa ráster omitidos"))
     if hue is not None and (hue.invertColors() or (hue.saturation() and kind != "raster_rgb")):
-        notes.append("inversión o saturación de la capa ráster omitida")
+        notes.append(tr("inversión o saturación de la capa ráster omitida"))
     return result
