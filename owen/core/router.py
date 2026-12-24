@@ -47,7 +47,7 @@ CATEGORIES = {
                    "select_by_location"],
     "terreno": ["terrain_profile", "viewshed", "georeference_image", "interpolate", "triangulate", "delineate_watersheds", "hillshade", "slope", "aspect", "contours", "clip_layer", "reproject_layer", "raster_statistics",
                 "set_raster_style", "reclassify_slope", "terrain_ruggedness", "find_depressions", "flow_accumulation",
-                "stream_order", "main_channel", "basin_morphometry", "hypsometric_curve", "drainage_density",
+                "stream_order", "main_channel", "basin_geomorphology", "basin_morphometry", "hypsometric_curve", "drainage_density",
                 "raster_calculator"],
     "teledeteccion": ["satellite_change", "class_change", "change_check_points", "change_accuracy", "compare_periods", "load_landsat", "band_composite", "spectral_index", "unsupervised_classification",
                       "classify_image", "create_training_layer", "vegetation_change", "vegetation_cover", "ndvi_trend",
@@ -236,7 +236,7 @@ KEYWORDS = {
                "cercania", "multicriterio", "ponderad", "uso de suelo", "cambio de uso", "conservacion"],
     "lote": ["todas las capas", "en lote", "script", "pyqgis", "automatiza", "carpeta", "todos los poligonos",
              "sin intervencion", "encadena", "por cada", "atlas"],
-    "terreno": ["strahler", "hipsometr", "gravelius", "compacidad", "morfometr", "depresion", "acumulacion",
+    "terreno": ["geomorfolog", "strahler", "hipsometr", "gravelius", "compacidad", "morfometr", "depresion", "acumulacion",
                 "rugosidad", "cauce principal", "algebra de mapas", "calculadora raster", "pendiente", "slope", "sombread", "cuenca", "subcuenca", "drenaje", "escurrimiento", "parteaguas", "hillshade", "relieve", "orientacion", "aspect", "laderas",
                 " tin", "interpola", "triangula", "idw", "delaunay",
                 "curvas de nivel", "curvas cada", "isolinea", "isohipsa", "contorno", " mde", "dem", "modelo digital",
@@ -387,7 +387,7 @@ KEYWORDS_I18N = {
                "proximite", "multicritere", "occupation du sol"],
     "lote": ["all layers", "batch", "script", "pyqgis", "automat", "folder", "all polygons", "for each", "atlas",
              "todas as camadas", "lote", "pasta", "para cada", "toutes les couches", "lot", "dossier", "pour chaque"],
-    "terreno": ["strahler", "hypsometr", "hipsometr", "gravelius", "compactness", "compacidade", "compacite",
+    "terreno": ["geomorpholog", "geomorfolog", "strahler", "hypsometr", "hipsometr", "gravelius", "compactness", "compacidade", "compacite",
                 "morphometr", "morfometr", "depression", "depresso", "flow accumulation", "flow direction",
                 "ruggedness", "rugosidade", "rugosite", "main channel", "canal principal", "chenal principal",
                 "map algebra", "algebra de mapas", "algebre", "raster calculator", "slope", "hillshade", "watershed", "basin", "catchment", "drainage", "relief", "aspect", "contour", "dem", "terrain", "topograph", "elevation model",
@@ -471,6 +471,9 @@ _TASKS = [
     (r"^(?:y |ahora|lo mismo|now|repit\w*|prueba)\b|\bevit\w*|\bkm/h|\bvelocidad\b|pendiente", r"Cortes y terraplenes", ("design_route",)),
     (r"^(?:y |ahora|mejor|now|gira\w*|hazl[oa])\b|\bdesde\b|\bfrom the\b|relieve|paredes|escalon\w*|\bcurvas\b|gruesas|estira\w*|exagera\w*|sube\w*|vuelta|guarda\w*|"
      r"archivo|pagina web|telefono|\bglb\b|\bconos?|cilindros?|esferas?|tubos?|muros?|\balt[ao]\b|altura", r"Escena 3D abierta", ("view_3d", "export_3d", "relief_3d", "style_3d")),
+    (r"geomor(?:f|ph)|morfometr|morphometr|hipsometr|hypsometr|gravelius|\b(?:franjas?|rangos) de \d+ ?m|\botra vez, cada \d+ ?m|"
+     r"(?=.*\b(?:cuencas?|subcuencas?|watersheds?|basins?|bacias?|bassins?)\b)(?=.*(?:excel|graficas?|forma|tabla|altitud|drenaje|medir|mide|compara))", None,
+     ("basin_geomorphology", "basin_morphometry", "hypsometric_curve")),
     (r"\b3 ?-?d\b|tres dimensiones|tridimensional|three dimensions|trois dimensions|\b(?:escena|scene|cena|maqueta|blender|stl|extru\w+|volumen)\b|"
      r"\bimpr\w+ 3|\bterrazas\b|\b(?:levanta\w*|raise|eleva\w*)\b", None, ("view_3d", "export_3d", "relief_3d", "style_3d")),
     (r"cuant\w* (?:gente|personas|habitantes)|how many people|poblacion (?:estimada|que vive)|\bestima\w* la poblacion|"

@@ -963,6 +963,77 @@
   ]
  },
  {
+  "name": "basin_geomorphology",
+  "description": "PARÁMETROS GEOMORFOLÓGICOS de una o varias cuencas en un libro de EXCEL con fórmulas y gráficas: frecuencia altimétrica, relativa y acumulada, curva hipsométrica, altitudes media, mediana y frecuente, Gravelius, elongación, factor de forma, rectángulo equivalente, densidad de drenaje, orden de Strahler, perfil del cauce y comparación entre cuencas. template=true da la plantilla en blanco para llenarla a mano.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "basins",
+    "type": "array",
+    "description": "capas de polígono con las cuencas; cada polígono es una cuenca (o los seleccionados)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "MDE",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "streams",
+    "type": "string",
+    "description": "red de corrientes (líneas), para el drenaje",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "interval",
+    "type": "number",
+    "description": "intervalo altimétrico en metros; vacío = uno redondo según el desnivel",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name_field",
+    "type": "string",
+    "description": "campo con el nombre de cada cuenca",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título del libro",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "template",
+    "type": "boolean",
+    "description": "sólo la plantilla en blanco",
+    "required": false,
+    "default": false,
+    "enum": null
+   },
+   {
+    "name": "open",
+    "type": "boolean",
+    "description": "abrir el Excel al terminar",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_layouts",
   "description": "Lista los layouts (diseños de impresión) con tamaño de página y guías.",
   "risk": "read",

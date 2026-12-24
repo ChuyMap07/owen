@@ -23,6 +23,7 @@ DOWN = ("\n- Estaciones climatológicas SMN [id=smn1] vector/Point, campos: CLAV
 CTXS = {
     "mapas": BASE + DOWN + "\nMapas del proyecto (pestañas):\n- mapa 'Base' (activo)\n- mapa 'Geología': Fallas",
     "cad": BASE.replace("Capas:\n", "Capas:\n- lotes · líneas [id=lin1] vector/LineString, campos: capa:String\n") + DOWN,
+    "cuenca": BASE.replace("Capas:\n", "Capas:\n- Cuenca El Pilón [id=pil] vector/Polygon, campos: nombre:String\n- MDE Pilón [id=mdp] raster, 1 banda\n") + DOWN,
     "base": BASE + DOWN,                                                      # todo descargado
     "solo": BASE,                                                             # nada descargado
     "pe": BASE + DOWN + "\nCapa activa: Índice de hojas — Perú 1:100 000 [id=idx]",   # índice de Perú activo
@@ -51,6 +52,11 @@ CASES = [
     ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
     ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
     ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- geomorfología de cuencas en Excel ---
+    ("es", "curva hipsométrica de la cuenca en Excel", "cuenca", "geomorfologia", "basin_geomorphology"),
+    ("es", "calcula los parámetros geomorfológicos de la cuenca", "cuenca", "geomorfologia", "basin_geomorphology"),
+    ("en", "geomorphological parameters of the watershed in Excel", "cuenca", "geomorfologia", "basin_geomorphology"),
+    ("pt", "parâmetros geomorfológicos da bacia em Excel", "cuenca", "geomorfologia", "basin_geomorphology"),
     # --- escenas 3D ---
     ("es", "muéstrame el Cerro de la Silla en 3D", "base", "escena3d", "view_3d"),
     ("es", "haz una vista 3D de Reynosa con edificios", "base", "escena3d", "view_3d"),
