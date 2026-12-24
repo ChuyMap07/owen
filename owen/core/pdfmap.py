@@ -1302,6 +1302,58 @@ def _shifted(g, dx, dy):
     _ = ogr  # noqa
 
 
+def hatches(drawings, geo, units):
+    """Rayados de color encima de una unidad (PpiCz en H13-C49 es verde con rayas rojas y por eso se ve café).
+    -> {(clave, color): (color de las rayas, ángulo de QGIS, separación mm, grosor mm)}. Sólo si el rayado cubre la mitad
+    o más de la unidad: el de una zona mineralizada pasa por encima de varias y no es de ninguna."""
+    from collections import Counter, defaultdict
+    from osgeo import ogr
+    try:
+        from .structures import _segments
+    except ImportError:
+        from structures import _segments
+    x0, y0, x1, y1 = geo["frame"]
+    size = math.hypot(geo["T"][0], geo["T"][3])                  # metros por punto
+    env = [(u[0].GetEnvelope(), u) for u in units]
+    found = defaultdict(lambda: [0.0, 0.0, 0.0])
+    for d in drawings:
+        r, ink = d["rect"], d.get("color")
+        if d.get("type") != "s" or not ink or max(ink) - min(ink) < 0.25 or len(d["items"]) < 6 or \
+                r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1:
+            continue
+        segs = _segments(d)
+        angles = Counter(int(math.degrees(math.atan2(a[1] - b[1], b[0] - a[0])) % 180 / 5 + 0.5) % 36 * 5 for a, b in segs)
+        if not angles:
+            continue
+        ang, n = angles.most_common(1)[0]
+        if n < 0.8 * len(segs):
+            continue
+        ux, uy = math.cos(math.radians(ang)), -math.sin(math.radians(ang))
+        rows = sorted({round(((a[0] + b[0]) * uy - (a[1] + b[1]) * ux) / 2, 1) for a, b in segs})
+        gaps = sorted(v - u for u, v in zip(rows, rows[1:]) if v - u > 0.3)
+        if len(gaps) < 4 or not 0.4 <= gaps[len(gaps) // 2] <= 8:
+            continue
+        gap = gaps[len(gaps) // 2]
+        key = ("#%02x%02x%02x" % tuple(int(round(v * 255)) for v in ink[:3]), ang)
+        for a, b in segs:
+            X, Y = apply(geo["T"], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            pt = ogr.Geometry(ogr.wkbPoint)
+            pt.AddPoint_2D(X, Y)
+            u = next((u for e, u in env if e[0] <= X <= e[1] and e[2] <= Y <= e[3] and u[0].Contains(pt)), None)
+            if u:
+                f = found[(u[1], u[2]), key]
+                f[0] += math.hypot(b[0] - a[0], b[1] - a[1]) * gap * size * size
+                f[1], f[2] = gap, d.get("width") or 0.24
+    area = Counter()
+    for u in units:
+        area[u[1], u[2]] += u[0].GetArea()
+    out = {}
+    for (unit, (ink, ang)), (cover, gap, width) in sorted(found.items(), key=lambda t: t[1][0]):
+        if cover >= 0.5 * area[unit]:
+            out[unit] = (ink, ang, round(gap * 0.3528, 2), round(width * 0.3528, 2))
+    return out
+
+
 def structure_lines(drawings, geo, page=None):
     """Fallas, anticlinales y sinclinales de la carta -> [(tipo, inferida, geometría OGR en el SRC de la carta)],
     recortadas al marco del mapa."""
@@ -1593,6 +1645,10 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
     units = assign_units(polys, labs, legend)
     if merge:
         units = dissolve(units)
+    try:
+        stripes = hatches(drawings, geo, units)
+    except Exception:  # noqa: BLE001 - es sólo el aspecto
+        stripes = {}
     lines = []
     if structures:
         say(85, "Buscando fallas y pliegues")
@@ -1667,7 +1723,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                                           else " inferido" if inferred else ""))
             f.SetField("inferida", 1 if inferred else 0)
             f.SetField("fuente", {"simbolo": "símbolo", "rotulo": "rótulo (revisar)",
-                                  "continuacion": "continuación de un eje con símbolo",
+                                  "continuacion": "continuación de una línea con símbolo",
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
@@ -1705,7 +1761,7 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "datum": dat, "datum_found": bool(found["datum"]), "epsg_src": epsg_src, "epsg_out": epsg_out,
         "shift": shift, "target": tgt or dat, "legend": len(legend), "labels": len(labs),
         "sources": dict(src_count), "notes": notes,
-        "styles": sorted({(u[1], u[2], u[3]) for u in units}),
+        "styles": sorted({(u[1], u[2], u[3]) for u in units}), "hatches": stripes,
         "structures": dict(Counter((k, bool(i)) for k, i, _g, _s in lines)),
         "structures_by_label": sum(1 for _k, _i, _g, s in lines if s == "rotulo"),
         "fractures": sum(1 for k, _i, _g, _s in lines if k == "fractura"),

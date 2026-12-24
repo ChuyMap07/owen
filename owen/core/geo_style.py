@@ -11,8 +11,8 @@ NAMES = {"falla_normal": "Falla normal", "falla_inversa": "Falla inversa o cabal
          "sinclinal_recumbente": "Eje de sinclinal recumbente", "fractura": "Fractura", "dique": "Dique"}
 
 
-def style_units(layer, styles, labels=False):
-    from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory,
+def style_units(layer, styles, labels=False, hatches=None):
+    from qgis.core import (QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsLinePatternFillSymbolLayer, QgsRendererCategory,
                            QgsPalLayerSettings, QgsVectorLayerSimpleLabeling, QgsTextFormat)
     cats, seen = [], set()
     # Hay cartas con la misma clave en dos colores (una por cuenca, p. ej. KaceCz-Do en E14-B65): se separan
@@ -26,6 +26,10 @@ def style_units(layer, styles, labels=False):
             continue
         seen.add(value)
         sym = QgsFillSymbol.createSimple({"color": col, "outline_color": "#4d4d4d", "outline_width": "0.15"})
+        if (code, col) in (hatches or {}):       # la carta le pone un rayado encima a la unidad
+            ink, angle, gap, width = hatches[code, col]
+            sym.appendSymbolLayer(QgsLinePatternFillSymbolLayer.create(
+                {"angle": str(angle), "distance": str(gap), "color": ink, "line_width": str(width)}))
         cats.append(QgsRendererCategory(value, sym, ("%s — %s" % (code, desc)) if desc else code))
     layer.setRenderer(QgsCategorizedSymbolRenderer(
         "concat(\"clave\", '|', \"color\")" if split else "clave", cats))

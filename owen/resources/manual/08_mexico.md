@@ -66,6 +66,8 @@ La clasificación es la de Köppen modificada por Enriqueta García. `Haz el cli
 
 El Servicio Geológico Mexicano publica las cartas en PDF. Owen las convierte en capas: contactos con sus unidades, fallas, fracturas y pliegues con su símbolo. Tarda unos minutos por carta.
 
+Una falla dibujada en guiones queda como **inferida** y se ve en guiones; una con línea continua es cierta. El campo «fuente» de cada línea dice cómo se reconoció: por su símbolo, por su rótulo o como continuación de otra. Las que dicen «revisar» conviene verlas en el PDF.
+
 Los **datos estructurales** (rumbo y echado) salen del PDF del informe de la carta y de sus anexos. Cada punto guarda el tipo (estratificación, foliación, fractura, falla, veta o flujo), la roca, la unidad, las observaciones, la página del informe y la cita para tu bibliografía. Las fracturas salen en azul, las fallas en rojo y las vetas en morado.
 
 Owen compara cada medición con el símbolo que dibuja la carta en ese punto. Si no dicen lo mismo, la marca con un **círculo rojo** y el campo «en_carta» guarda lo que dibuja la carta: ahí se contradicen los dos documentos del SGM, o Owen leyó mal uno de los números. Revísalo en el PDF. Algunas cartas dibujan muchas mediciones que su informe no trae; para tenerlas todas:

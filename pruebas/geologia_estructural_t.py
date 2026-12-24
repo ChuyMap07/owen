@@ -325,6 +325,26 @@ r = Y.without_spikes([("falla_normal", True, zig, "simbolo"), ("falla_inversa", 
 check("las rayitas no vuelven zigzag a la falla", len(r) == 1 and {p[1] for p in r[0][2]} == {100}, r)
 
 
+def dash(x, ticks, y=100, size=12):
+    """Un guion de falla con sus rayitas, cada una como dibujo aparte."""
+    return [path([[(x, y), (x + size, y)]])] + [path([[(x + t, y), (x + t, y + 2.2)]]) for t in ticks]
+
+
+row = [d for i in range(5) for d in dash(60 + 18 * i, (0, 6, 12))]
+r = [x for x in S.extract(row, FRAME) if x[0] == "falla_normal"]
+check("cinco guiones con rayitas son una falla inferida", len(r) == 1 and r[0][1] and
+      abs(abs(r[0][2][0][0] - r[0][2][-1][0]) - 84) < 1, r)
+check("un rumbo con su rayita no es un guion", Y.ticked_dashes(dash(60, (6,)) + dash(100, (6,)) + dash(140, (6,)), FRAME) == [])
+solid = [("falla_normal", False, [(a, 0), (a + 40, 0)], "simbolo") for a in (0, 42.5, 85)]
+r = Y.link_dashes(solid)
+check("huecos mínimos: la falla sigue siendo cierta", len(r) == 1 and not r[0][1], r)
+turn = [("falla_normal", True, ln, "simbolo") for ln in ([(0, 0), (12, 0)], [(17, 0), (29, 0)], [(31, 5), (31, 17)])]
+check("no une guiones que no siguen de frente", len(Y.link_dashes(turn)) == 3)
+jog = [("falla_lateral", False, [(0, 0), (100, 0), (100, 9), (200, 9)], "simbolo")]
+r = Y.cut_jogs(jog)
+check("una falla desplazada por otra son dos pedazos", [x[2] for x in r] == [[(0, 0), (100, 0)], [(100, 9), (200, 9)]], r)
+
+
 def dato(x, y, rumbo, echado, **kw):
     return dict({"X": x, "Y": y, "rumbo": rumbo, "echado": echado, "tipo": "estratificacion", "rumbo_txt": "", "echado_txt": "",
                  "fuente": "informe"}, **kw)

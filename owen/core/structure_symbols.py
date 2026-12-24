@@ -413,6 +413,8 @@ def measures(drawings, frame, words, glyphs=()):
                 found.append((off, "tick", (far[0] - foot[0], far[1] - foot[1]), far))
             elif min(abs(sp), abs(sq)) < 0.9 and off > 0.42 and 0.9 * h < abs(sp - sq):
                 found.append((off, "remate", None, mid))
+            elif min(abs(sp), abs(sq)) < 0.9 and 0.9 * h < abs(sp - sq) and h < 4.5 and off <= 0.42:
+                found.append((off, "otra", None, mid))
             elif sp * sq < 0 and abs(abs(sp) - abs(sq)) < 0.35 * h and off < 0.2:
                 found.append((off, "vertical", None, mid))
         for tri, filled, c in near:
@@ -422,7 +424,9 @@ def measures(drawings, frame, words, glyphs=()):
                     found.append((0.0, "foliacion", (c[0] - mid[0], c[1] - mid[1]), c))
         if any(f[1] == "remate" for f in found) and not any(f[1] in ("foliacion", "pseudoestratificacion") for f in found):
             continue                             # rayita en la punta: tramo del contorno de una zona mineralizada
-        found = [f for f in found if f[1] != "remate"]
+        if len([f for f in found if f[1] == "otra"]) > 1 and any(f[1] == "tick" for f in found) and L < 20:
+            continue                             # tres rayitas repartidas: un guion de una falla normal inferida
+        found = [f for f in found if f[1] not in ("remate", "otra")]
         if not found or len([f for f in found if f[1] == "tick"]) > 1 and not any(
                 f[1] == "vertical" for f in found):
             ticks_ = [f for f in found if f[1] == "tick"]
@@ -515,8 +519,11 @@ def clean(found, bars, words, drawings=(), sections=True):
         else:
             out.append(r)
     res = []
+    guides = [w for kind, w in _labels(words, (-1e9, -1e9, 1e9, 1e9)) if kind == "lineamiento"]
     for r in out:
         size = st._polylen(r[2])
+        if r[3] == "trazo" and (_hooks(r[2]) > 1 or _along(r[2], guides)):
+            continue                           # triángulos de una línea de sección, o un lineamiento con su rótulo
         if r[3] == "trazo" and size < 80 and (_section_end(r[2], words, cuts) or _end_bars(r[2], drawings)):
             continue
         xs, ys = [p[0] for p in r[2]], [p[1] for p in r[2]]
@@ -532,6 +539,19 @@ def clean(found, bars, words, drawings=(), sections=True):
                 continue
         res.append(r)
     return continue_axes(res, words)
+
+
+def _hooks(line):
+    """Vueltas hacia atrás de una línea; una falla no las tiene, los triángulos A y A' de una sección sí."""
+    return sum(1 for a, b, c in zip(line, line[1:], line[2:])
+               if (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0)
+
+
+def _along(line, labels):
+    """¿Corre la línea pegada y paralela a alguno de estos rótulos?"""
+    return any(far < 22 and abs(v[0] * w["dir"][0] + v[1] * w["dir"][1]) > 0.96 * math.hypot(*v)
+               for w in labels for far, v in [min((st._dist_seg((w["x"], w["y"]), a, b) for a, b in zip(line, line[1:])),
+                                                  key=lambda h: h[0])])
 
 
 _FOLDS = ("anticlinal", "sinclinal", "anticlinal_recumbente", "sinclinal_recumbente")
@@ -873,6 +893,12 @@ def without_spikes(found, drawings):
         if r[0].startswith("falla") and len(line) > 2:
             if st._d(line[0], line[-1]) < 0.3 and st._polylen(line) < 14:
                 continue
+            loop = True
+            while loop:                          # la línea que da la vuelta a un diente y sigue
+                loop = next(((i, j) for i in range(len(line)) for j in range(i + 2, min(i + 6, len(line)))
+                             if st._d(line[i], line[j]) < 0.3 and st._polylen(line[i:j + 1]) < 14), None)
+                if loop:
+                    line = line[:loop[0]] + line[loop[1]:]
             keep = []
             for i, b in enumerate(line):
                 a, c = line[i - 1] if i else None, line[i + 1] if i + 1 < len(line) else None
@@ -912,7 +938,7 @@ def lateral_lines(drawings, frame, glyphs, known=()):
             continue
         for comp in st._parts(st._segments(d)):
             if st._length(comp) >= 20 and not st._closed(comp):
-                lines.append((max(st._chain([comp]), key=st._polylen), w))
+                lines += [(ln, w) for ln in st._chain([comp]) if st._polylen(ln) >= 20]     # varias fallas que se tocan
     hit = defaultdict(int)
     for x, y, dx, dy in marks:
         best = None
@@ -965,7 +991,7 @@ def lateral_lines(drawings, frame, glyphs, known=()):
                        ("falla_fractura", False, line, "trazo"))
     # la falla normal inferida son guiones sueltos, cada uno con sus rayitas: se encadenan
     short = [k for k, r in enumerate(known) if r[0] == "falla_normal" and st._polylen(r[2]) < 40]
-    joined = [ln for ln in _join([known[k][2] for k in short], 14.0) if st._polylen(ln) >= 45]
+    joined = [ln for ln in _join([known[k][2] for k in short], 14.0, True) if st._polylen(ln) >= 45]
     if joined:
         whole = st._Grid()
         for k, ln in enumerate(joined):
@@ -975,10 +1001,120 @@ def lateral_lines(drawings, frame, glyphs, known=()):
             if whole.near(known[k][2][0], 0.5) and whole.near(known[k][2][-1], 0.5):
                 del known[k]
         out += [("falla_normal", True, ln, "simbolo") for ln in joined]
+    return _same_fault(out, known)
+
+
+def ticked_dashes(drawings, frame, shortest=7.0, longest=20.0):
+    """Los guiones de una falla normal inferida: un trazo corto con tres rayitas o más del mismo lado. Un símbolo de
+    rumbo y echado tiene una sola."""
+    grid, bars = st._Grid(), []
+    for d in drawings:
+        r = d["rect"]
+        if d.get("type") != "s" or not st._dark(d.get("color")) or r.x1 < frame[0] or r.x0 > frame[2] or \
+                r.y1 < frame[1] or r.y0 > frame[3] or max(r.width, r.height) > longest:
+            continue
+        segs = st._segments(d)
+        size = sum(st._d(a, b) for a, b in segs)
+        if len(segs) == 1 and 1.0 < size < 4.0:
+            grid.add(segs[0], (segs[0], round(d.get("width") or 0, 2)))
+        elif shortest <= size <= longest and all(st._d(a[1], b[0]) < 0.3 for a, b in zip(segs, segs[1:])):
+            line = [segs[0][0]] + [s[1] for s in segs]
+            if st._d(line[0], line[-1]) > 0.9 * size:
+                bars.append((line, round(d.get("width") or 0, 2)))
+    out = []
+    for line, width in bars:
+        length, sides, seen = st._d(line[0], line[-1]), [], set()
+        ux, uy = (line[-1][0] - line[0][0]) / length, (line[-1][1] - line[0][1]) / length
+        for p in _along_points(line):
+            for _seg, (tick, w) in grid.cells.get((int(p[0] // grid.cell), int(p[1] // grid.cell)), ()):
+                if w != width or tick in seen:
+                    continue
+                near, far = sorted(tick, key=lambda q: min(st._dist_seg(q, a, b)[0] for a, b in zip(line, line[1:])))
+                v = (far[0] - near[0], far[1] - near[1])
+                if min(st._dist_seg(near, a, b)[0] for a, b in zip(line, line[1:])) < 0.6 and \
+                        abs(v[0] * ux + v[1] * uy) < 0.35 * math.hypot(*v):
+                    seen.add(tick)
+                    sides.append(ux * v[1] - uy * v[0] > 0)
+        if len(sides) > 2 and len(set(sides)) == 1:
+            out.append(("falla_normal", True, line, "simbolo"))
     return out
 
 
-def _join(lines, gap):
+def _along_points(line, step=1.0):
+    for a, b in zip(line, line[1:]):
+        n = max(1, int(st._d(a, b) / step))
+        for i in range(n + 1):
+            yield a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n
+
+
+def link_dashes(found, extra=(), longest=45.0, gap=11.0):
+    """Tres guiones o más, seguidos y del mismo tipo, son una sola falla (inferida, salvo que los huecos sean mínimos).
+    «extra» son guiones que sólo cuentan si forman parte de una falla así."""
+    def on(line, r):
+        return all(min(st._dist_seg(p, a, b)[0] for a, b in zip(line, line[1:])) < 2.6 for p in r[2])
+
+    out = list(found)
+    for kind in ("falla_normal", "falla_inversa", "falla_lateral"):
+        whole = [r[2] for r in out if r[0] == kind and st._polylen(r[2]) > longest]
+        more = [r for r in extra if r[0] == kind and not any(on(line, r) for line in whole)]
+        short = [r for r in out if r[0] == kind and 5 < st._polylen(r[2]) <= longest and
+                 not any(on(e[2], r) for e in more)] + more
+        for line in _join([r[2] for r in short], gap, True):
+            points = {(round(p[0], 2), round(p[1], 2)) for p in line}
+            mine = [r for r in short if all((round(p[0], 2), round(p[1], 2)) in points for p in r[2])]
+            holes = st._polylen(line) - sum(st._polylen(r[2]) for r in mine)
+            # las que se tocan son tramos de una falla continua
+            if len(mine) > 2 and holes > 2.0 * (len(mine) - 1):
+                inferred = holes > 0.12 * st._polylen(line) or all(r[1] for r in mine)
+                out = [r for r in out if not (r[0] == kind and st._polylen(r[2]) <= longest and on(line, r))]
+                out.append((kind, inferred, line, mine[0][3]))
+    return out
+
+
+def cut_jogs(found):
+    """Una falla desplazada por otra viene dibujada como un solo trazo que se va un tramo corto por la que la corta: son
+    dos pedazos, cada uno de su lado."""
+    out = []
+    for r in found:
+        line, start = r[2], 0
+        if not r[0].startswith("falla"):
+            out.append(r)
+            continue
+        for i in range(1, len(line) - 2):
+            a, b, c, d = line[i - 1:i + 3]
+            if not 0.5 < st._d(b, c) < 16:
+                continue
+            v, u, w = (b[0] - a[0], b[1] - a[1]), (c[0] - b[0], c[1] - b[1]), (d[0] - c[0], d[1] - c[1])
+            sharp = all((p[0] * q[0] + p[1] * q[1]) < 0.7 * math.hypot(*p) * math.hypot(*q) for p, q in ((v, u), (u, w)))
+            onward = v[0] * w[0] + v[1] * w[1] > 0.7 * math.hypot(*v) * math.hypot(*w)
+            if sharp and onward and i + 1 > start:
+                out.append((*r[:2], line[start:i + 1], *r[3:]))
+                start = i + 1
+        out.append((*r[:2], line[start:], *r[3:]))
+    return [r for r in out if len(r[2]) > 1]
+
+
+def _same_fault(found, known):
+    """El tramo sin medias flechas que sigue de frente a una falla lateral (del otro lado de la que lo cruza o corrido por
+    ella) es la misma falla."""
+    ends = [(p, v) for r in (*found, *known) if r[0] == "falla_lateral" for p, v in _out_dirs(r[2])]
+    todo, again = [i for i, r in enumerate(found) if r[3] == "trazo"], True
+    while again:
+        again = False
+        for i in list(todo):
+            mine = _out_dirs(found[i][2])
+            if any(st._d(p, q) < 16 and v[0] * u[0] + v[1] * u[1] < -0.94 and
+                   (st._d(p, q) < 2 or v[0] * (q[0] - p[0]) + v[1] * (q[1] - p[1]) > -0.6 * st._d(p, q))
+                   for p, v in mine for q, u in ends):
+                found[i] = ("falla_lateral", *found[i][1:3], "continuacion")
+                todo.remove(i)
+                ends += mine
+                again = True
+    return found
+
+
+def _join(lines, gap, ahead=False):
+    """Une líneas por sus puntas cercanas; con «ahead», sólo si una sigue de frente a la otra."""
     lines = [list(ln) for ln in lines]
     merged = True
     while merged:
@@ -988,6 +1124,12 @@ def _join(lines, gap):
                 a, b = lines[i], lines[j]
                 best = min(((st._d(p[-1], q[0]), k) for k, (p, q) in enumerate(
                     ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1])))))
+                if best[0] <= gap and ahead:
+                    p, q = ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1]))[best[1]]
+                    (_x, v), (_y, u) = _out_dirs(p)[1], _out_dirs(q)[0]
+                    gap_v = (q[0][0] - p[-1][0], q[0][1] - p[-1][1])
+                    if v[0] * u[0] + v[1] * u[1] > -0.9 or best[0] > 1 and v[0] * gap_v[0] + v[1] * gap_v[1] < 0.85 * best[0]:
+                        continue
                 if best[0] <= gap:
                     p, q = ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1]))[best[1]]
                     lines[i] = p + q

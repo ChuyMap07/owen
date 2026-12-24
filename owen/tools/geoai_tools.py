@@ -1844,7 +1844,7 @@ def register(qtools):
             raise ToolError("No pude abrir el resultado (%s)." % out)
         from qgis.core import QgsCategorizedSymbolRenderer
         from ..core import geo_style as _gs
-        _gs.style_units(layer, res["styles"], labels)    # las claves, configuradas pero apagadas
+        _gs.style_units(layer, res["styles"], labels, res.get("hatches"))    # las claves, configuradas pero apagadas
         _gs.save_default(layer, "unidades")
         styled = layer
         layer = QgsVectorLayer("%s|layername=unidades" % out, name, "ogr")   # abre de nuevo, ya con su estilo

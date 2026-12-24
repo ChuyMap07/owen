@@ -120,6 +120,11 @@ def go():
         ut = QgsVectorLayer("Polygon?field=clave:string&field=color:string", "u", "memory")
         G.style_units(ut, [("Kace", "#00a650", ""), ("Kace", "#a0c4a8", ""), ("Qh", "#ffffff", "")])
         check("la misma clave con dos colores no se pinta igual", len(ut.renderer().categories()) == 3)
+        G.style_units(ut, [("PpiCz", "#a7be39", ""), ("Qh", "#ffffff", "")],
+                      hatches={("PpiCz", "#a7be39"): ("#ed1c24", 0, 0.7, 0.1)})
+        layers = {c.value(): [x.layerType() for x in c.symbol().symbolLayers()] for c in ut.renderer().categories()}
+        check("el rayado de la carta va encima de su unidad", layers["PpiCz"] == ["SimpleFill", "LinePatternFill"] and
+              layers["Qh"] == ["SimpleFill"], layers)
         check("el que corresponde", kinds.get("90.0") == ["Echado vertical"] and kinds.get("0.0") ==
               ["Capas horizontales"] and kinds.get("fol") == ["Foliación"], kinds)
         check("fracturas, fallas, vetas y flujos con su propio símbolo", (kinds.get("61.0"), kinds.get("fal"),
