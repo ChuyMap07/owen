@@ -34,6 +34,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Biblioteca de Excel (la imagen no la trae y las pruebas corren sin Internet)
+        run: python3 -m pip install --target "$RUNNER_TEMP/extras" openpyxl==3.1.5
       - name: Ejecutar todas las baterías con QGIS sin pantalla
         run: |
           docker network create --internal pruebas
@@ -43,9 +45,9 @@ jobs:
           docker run -d --name bd --network pruebas \
             -e POSTGRES_PASSWORD -e POSTGRES_DB=clase postgis/postgis:16-3.4
           docker run --rm --network pruebas \
-            --volume "$GITHUB_WORKSPACE:/owen:ro" --workdir /tmp \
+            --volume "$GITHUB_WORKSPACE:/owen:ro" --volume "$RUNNER_TEMP/extras:/extras:ro" --workdir /tmp \
             --env OWEN_POSTGIS_TEST="host=bd port=5432 dbname=clase user=postgres password=$POSTGRES_PASSWORD sslmode=disable" \
             --env QT_QPA_PLATFORM=offscreen --env QGIS_PREFIX_PATH=/usr \
-            --env PYTHONPATH=/owen:/usr/share/qgis/python:/usr/share/qgis/python/plugins \
+            --env PYTHONPATH=/owen:/usr/share/qgis/python:/usr/share/qgis/python/plugins:/extras \
             --env PYTHONDONTWRITEBYTECODE=1 --env LANG=C.UTF-8 \
             --entrypoint /usr/bin/python3 "${{ matrix.imagen }}" /owen/scripts/qgis_ci.py "${{ matrix.version }}"
