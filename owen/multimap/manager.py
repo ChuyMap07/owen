@@ -499,7 +499,10 @@ class MultiMapPlugin:
                 self._main_central.setParent(win)
                 _put_central(win, self._main_central, size)
                 if stack is not None:
-                    stack.deleteLater()
+                    # Se queda escondido en la ventana y se va con ella. QGIS recuerda cómo estaba la ventana al abrir, con
+                    # este contenedor en el centro: borrarlo antes hacía que en Windows terminara con un error al cerrar.
+                    stack.setParent(win)
+                    stack.hide()
                 self.view_stack = None
                 self._map_page = None
                 self._side_column = None
