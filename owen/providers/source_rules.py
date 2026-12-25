@@ -161,9 +161,13 @@ def load_intent(text, n, context=None):
     if not (_LOADV.search(nn) or _WANT.search(nn) or bare) or _VERB.search(nn) or _FILE.search(text):
         return None
     themes = inegi.themes_in(text)
+    codes = inegi.codes_in(text)
+    if not themes and codes and re.search(r"\b(?:todo|todas (?:las|sus) capas|everything|all (?:the |its )?layers)\b", n) and \
+            not re.search(r"\bgeolog\w*|\bsgm\b", n):              # «carga todas las capas de la F14A37»
+        return "plan", {"message": "Cargo todas las capas de %s de INEGI." % ", ".join(codes),
+                        "steps": [{"tool": "load_inegi_layers", "args": {"what": "todo", "codes": codes}}]}
     if not themes:
         return None
-    codes = inegi.codes_in(text)
     guessed = False
     if not codes and (latest or not _ALL.search(n)):
         # «agrega las curvas de nivel» (sin clave): la carta más reciente, no las de días anteriores; todas sólo

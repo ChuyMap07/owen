@@ -350,6 +350,9 @@ def _previous_load(history, details=False):
     return None
 
 
+from .followup_rules import with_followup  # noqa: E402
+
+
 class RulesProvider(ModelProvider):
     name = "rules"
     label = "Sólo reglas (sin modelo, 0 MB)"
@@ -358,11 +361,11 @@ class RulesProvider(ModelProvider):
         return True, "Modo reglas: órdenes comunes, sin modelo."
 
     def handles(self, messages):
-        messages = with_recent_codes(with_index_choice(messages))
+        messages = with_recent_codes(with_followup(with_index_choice(messages)))
         return parse_intent(turn_request(messages), context_of(messages))[0] is not None
 
     def chat(self, messages, schema=None):
-        messages = with_recent_codes(with_index_choice(messages))
+        messages = with_recent_codes(with_followup(with_index_choice(messages)))
         history = [m for m in messages if m["role"] != "system"]
         last = history[-1]["content"] if history else ""
         self._context = context_of(messages)
