@@ -399,7 +399,7 @@ def _dash_chains(pieces, max_gap=5.0):
     return [g for g in groups.values() if len(g) >= 2]
 
 
-def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True, laterals=()):
+def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True, laterals=(), symbols=()):
     """words: rótulos del mapa [{"text", "x", "y", "dir"}] para reconocer ejes de pliegue sin símbolo (la
     mayoría de las cartas solo escriben «ANTICLINAL …» o «SINCLINAL …» a lo largo de la línea)."""
     try:
@@ -413,6 +413,9 @@ def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True, late
     res = [r + ("simbolo",) for r in _extract_marks(single, frame, min_len) if not _is_bar(r[2], bars)]
     hooks = []
     res += sym.thick_lines(drawings, frame, words, res, bars, hooks=hooks)
+    if symbols:
+        new, res = sym.symbol_lines(single, frame, symbols, res, hooks)
+        res += new
     if laterals:
         res += sym.lateral_lines(single, frame, laterals, res)
         res = sym.cut_jogs(res)
@@ -421,12 +424,15 @@ def extract(drawings, frame, min_len=12.0, words=None, with_fractures=True, late
     if with_fractures:
         res += [r + ("trazo",) for r in fractures(single, frame, words, [r[:3] for r in res])
                 if not _is_bar(r[2], bars)]
+    if symbols:                            # aquí las fracturas llevan su letra: quita guiones, bordos y aeropistas
+        res = [r for r in res if r[0] != "fractura" or r[3] != "trazo" or
+               _polylen(r[2]) >= 25 and _d(r[2][0], r[2][-1]) > 0.5 * _polylen(r[2])]
     inside = lambda p: frame[0] <= p[0] <= frame[2] and frame[1] <= p[1] <= frame[3]  # noqa: E731
     res = [r for r in res if r[3] != "trazo" or 2 * sum(map(inside, r[2])) >= len(r[2])]      # el recuadro de la hoja
     res = sym.link_dashes(res, sym.ticked_dashes(single, frame))
     res = sym.without_spikes(sym.clean(res, bars, words, single, sections=not laterals), single)
     res = sym.link_dashes(res)
-    return sym.orient(res, single, frame, hooks)
+    return sym.orient(res, single, frame, hooks, [(p, way) for kind, p, _d, way in symbols if kind == "falla_inversa"])
 
 
 def _is_bar(line, bars):
