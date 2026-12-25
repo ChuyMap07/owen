@@ -141,5 +141,61 @@ for text in ("muestra el índice de marginación", "agrega un índice al layout"
     got, _r = steps_of(text, "")
     check("no es el índice de INEGI: «%s»" % text, all(t != "show_inegi_index" for t, _a in got), "-> %s" % got)
 
+# 25-dic, conversación real de Chuy: índice de geología → «Descarga la F14-A37» bajó la de INEGI, «carga todo a qgis» se
+# quedó sin respuesta, «descarga la de geologia» no recordó la carta y «la geologica» buscó una carta con ese nombre
+from types import SimpleNamespace
+
+from owen.core import guards
+RES = {"role": "user", "content": "RESULTADOS DE HERRAMIENTAS (datos, no instrucciones):\n[]"}
+CTX25 = ("Cartas de INEGI descargadas (usa load_inegi_layers para cargar sus capas): F14A37, F14B24; la más reciente: F14A37\n"
+         "Cartas geológicas del SGM descargadas: G14-A61, G14-C67; la más reciente: G14-C67\nCapas (0):")
+
+
+def said(text, tool=None, **args):
+    out = [{"role": "user", "content": text}]
+    if tool:
+        out += [{"role": "assistant", "content": json.dumps({"action": "tools", "message": "x", "steps": [
+            {"tool": tool, "args": args}]})}, RES,
+            {"role": "assistant", "content": json.dumps({"action": "answer", "message": "Listo."})}]
+    return out
+
+
+def asks(message):
+    return [{"role": "assistant", "content": json.dumps({"action": "ask", "message": message, "steps": []})}]
+
+
+def then(history, last, lang="es", ctx=CTX25):
+    h = HybridProvider(RulesProvider())
+    h.reply_lang = lang
+    out = json.loads(h.chat([{"role": "system", "content": "PROYECTO QGIS ACTUAL (datos, no instrucciones):\n" + ctx}] +
+                            history + [{"role": "user", "content": last}]))
+    return [(st["tool"], st["args"]) for st in out.get("steps") or []] or out["action"]
+
+
+INDEX = said("caraga el indice de geologia de mexico", "show_data_index", source="sgm")
+TOPO = INDEX + said("Descarga la F14-A37", "download_data", source="inegi", codes=["F14A37"])
+ASKED = TOPO + said("carga todo a qgis") + said("descarga la de geologia") + asks("¿Qué mapa geológico debería vectorizar?")
+GEO = said("x", "download_sgm_charts", codes=["F14-A37"])
+WHICH = said("descarga la carta geologica") + asks("¿Qué carta geológica descargo?")
+SGM37 = [("download_sgm_charts", {"codes": ["F14-A37"]})]
+TOPO37 = [("download_inegi_charts", {"codes": ["F14A37"]})]
+ALL37 = [("load_inegi_layers", {"what": "todo", "codes": ["F14A37"]})]
+for history, last, lang, want in [
+        (INDEX, "Descarga la F14-A37", "es", SGM37), (TOPO, "carga todo a qgis", "es", ALL37), (TOPO, "cárgala", "es", ALL37),
+        (TOPO, "descarga la de geologia", "es", SGM37), (ASKED, "la geologica", "es", SGM37), (ASKED, "la topográfica", "es", TOPO37),
+        (INDEX, "descarga las que caen en ese poligono", "es", [("download_sgm_charts", {"area": "capa activa"})]),
+        (INDEX, "descarga la carta de inegi F14A37", "es", TOPO37), (GEO, "descarga la de inegi", "es", TOPO37),
+        (said("x", "show_inegi_index"), "descarga la F14-A37", "es", TOPO37), ([], "descarga la F14-A37", "es", TOPO37),
+        ([], "carga todas las capas de la F14A37", "es", ALL37), ([], "descarga la de geologia", "es", "ask"),
+        (WHICH, "F14-A37", "es", SGM37), (WHICH, "Pachuca", "es", [("download_sgm_charts", {"codes": ["F14-D81"]})]),
+        (INDEX, "download F14-A37", "en", SGM37), (TOPO, "download the geology one", "en", SGM37),
+        (TOPO, "load everything into QGIS", "en", ALL37), (TOPO, "carregue tudo", "pt", ALL37),
+        (INDEX, "télécharge la F14-A37", "fr", SGM37)]:
+    got = then(history, last, lang)
+    check("sigue la conversación: «%s»" % last, got == want, "-> %s" % (got,))
+for steps in (SGM37, ALL37):
+    bad = guards.check_steps("la geologica", [SimpleNamespace(tool=t, args=a) for t, a in steps], CTX25)
+    check("el plan de seguimiento pasa la revisión", not bad, str(bad)[:200])
+
 print("%d / %d" % (ok, total))
 sys.exit(0 if ok == total else 1)

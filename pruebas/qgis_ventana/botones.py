@@ -36,6 +36,12 @@ def pump(seconds=.4):
 
 
 def pixels(name=""):
+    win = qgis.utils.iface.mainWindow()
+    if not win.isActiveWindow() and QApplication.activeWindow() is None:      # otra ventana la tapa: la imagen sería la de otro programa
+        win.raise_(); win.activateWindow(); pump(.4)
+        if QApplication.activeWindow() is None:
+            log("     AVISO: otra ventana tapa a QGIS; lo que se mira en la imagen no vale")
+            name = ""
     pump(.3)
     win = qgis.utils.iface.mainWindow()          # sólo la ventana de QGIS: en la PC de alguien no se toca lo demás de su pantalla
     at = win.mapToGlobal(QPoint(0, 0)) - win.screen().geometry().topLeft()
@@ -237,10 +243,19 @@ def run():
             tables = [t for d in dialogs for t in d.findChildren(QTreeWidget)]
             view("medir")
             ck("Medir da la distancia", any(t.topLevelItemCount() for t in tables), [(d.metaObject().className(), d.windowTitle()) for d in dialogs])
-            click("explorar"); pump(.5)
-            for d in dialogs:
-                d.close()
-            pump(.3); click("todo", 1.5)
+            measuring = lambda: [x for x in QApplication.topLevelWidgets() if x.isVisible() and x.metaObject().className() == "Qgs3DMeasureDialog"]
+            del dialogs, tables                  # QGIS puede borrar su ventana al cambiar de herramienta: no se guarda para después
+            click("explorar"); pump(.5); log("     al pulsar Explorar, la ventana de medir %s" % ("sigue" if measuring() else "se va"))
+            for how in ("botón", "X"):
+                click("medir"); tap(w / 2 - 150, h / 2 + 60); tap(w / 2 + 150, h / 2 + 60); pump(.6)
+                log("     cerrar con %s" % how)
+                for d in measuring():
+                    if how == "X":
+                        d.close()
+                    else:
+                        d.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Close).click()
+                pump(.5); ck("Medir: su ventana se cierra con " + how, not measuring())
+            click("explorar"); pump(.5); click("todo", 1.5)
             a = view()
             pick("corte", "Dibujar el corte"); pump(1)
             ck("Corte: lleva al mapa", m.active_view_key.startswith("map:"), m.active_view_key)
@@ -479,6 +494,7 @@ def run():
                 m.catalog_open("scene:" + sid); pump(1)
 
         def presentar():
+            QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)      # la ventana de guardar de Windows no se maneja desde Qt
             target = os.path.join(WORK, "vista.png"); seen = []
 
             def save(tries=0):

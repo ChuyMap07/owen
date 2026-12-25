@@ -1367,7 +1367,8 @@ def structure_lines(drawings, geo, page=None):
     found = structures.extract(drawings, (x0 - 25, y0 - 25, x1 + 25, y1 + 25),
                                words=_words(page) if page is not None else None,
                                laterals=structure_symbols.glyph_marks(page, structure_symbols.LATERALS)
-                               if page is not None else ())
+                               if page is not None else (),
+                               symbols=structure_symbols.line_marks(page) if page is not None else ())
     T = geo["T"]
     clip = geo.get("clip") or _ogr_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], T)
     out = []

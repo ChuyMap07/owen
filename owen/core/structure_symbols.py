@@ -299,17 +299,38 @@ GLYPHS = {"h": ("foliacion", 0.265, 0.0, False), "!": ("fractura", 0.25, 0.29, T
           "≈": ("veta", 0.27, 0.06, False)}
 
 
-LATERALS = "╟╠|"                                 # las medias flechas de una falla lateral, en el mismo tipo de letra
+LATERALS = "╟╠|}d"                               # las medias flechas de una falla lateral, en el mismo tipo de letra
+# Las flechas de los pliegues, también letras: (tipo, dónde queda el eje, a lo largo y a la izquierda del renglón)
+FOLD_GLYPHS = {"\\": ("anticlinal", 0.22, 0.29), "]": ("sinclinal", 0.22, 0.29),
+               "^": ("anticlinal_recumbente", 0.25, 0.19), "_": ("sinclinal_recumbente", 0.25, 0.19),
+               "╟": ("falla_lateral", 0.25, 0.1), "╠": ("falla_lateral", 0.25, 0.1), "|": ("falla_lateral", 0.25, -0.1),
+               "}": ("falla_lateral", 0.25, -0.1), "d": ("falla_lateral", 0.25, 0.16)}
+TEETH = {"(": 1, ")": 1, ",": -1, "ò": 1}        # dientes de cabalgadura: a qué lado del renglón
 
 
-def glyph_marks(page, letters=None):
-    """Letras del tipo «simbolos» de una página -> [(letra, x, y, (dx, dy), tamaño)]."""
+def glyph_marks(page, letters=None, font="simbolos"):
+    """Letras de un tipo de símbolos de una página -> [(letra, x, y, (dx, dy), tamaño)]."""
     letters = letters or GLYPHS
-    if not any("simbolos" in f[3].lower() for f in page.get_fonts()):
+    name = lambda t: t.lower().replace(" ", "")  # noqa: E731
+    if not any(font in name(f[3]) for f in page.get_fonts()):
         return []
     return [(ch["c"], ch["origin"][0], ch["origin"][1], ln["dir"], sp["size"])
             for bl in page.get_text("rawdict")["blocks"] for ln in bl.get("lines", ())
-            for sp in ln["spans"] if "simbolos" in sp["font"].lower() for ch in sp["chars"] if ch["c"] in letters]
+            for sp in ln["spans"] if font in name(sp["font"]) for ch in sp["chars"] if ch["c"] in letters]
+
+
+def line_marks(page):
+    """Marcas de pliegues y cabalgaduras escritas como letras -> [(tipo, (x, y) sobre la línea, rumbo, hacia dónde apunta)]."""
+    out = []
+    for c, x, y, (dx, dy), z in glyph_marks(page, FOLD_GLYPHS):
+        kind, along, left = FOLD_GLYPHS[c]
+        out.append((kind, (x + z * (along * dx + left * dy), y + z * (along * dy - left * dx)), (dx, dy), (-dy, dx)))
+    teeth = [g for g in glyph_marks(page, TEETH, "esrigeology") if g[0] != "ò"]
+    for c, x, y, (dx, dy), _z in teeth + glyph_marks(page, "ò"):         # «ò» suelta es la punta de un pliegue buzante
+        way = (dy * TEETH[c], -dx * TEETH[c])
+        up = 0.126 * _z if TEETH[c] < 0 else 0.0          # «,» cuelga de la línea; los otros se apoyan en ella
+        out.append(("falla_inversa", (x + up * dy, y - up * dx), (dx, dy), way))
+    return out
 
 
 def _from_glyphs(glyphs, frame):
@@ -630,7 +651,7 @@ def _section_end(line, words, cuts):
         min(math.hypot(w["x"] - p[0], w["y"] - p[1]) for p in (line[0], line[-1])) < 30 for w in words or ())
 
 
-def orient(found, drawings, frame, hooks):
+def orient(found, drawings, frame, hooks, teeth=()):
     """Voltea cada línea para que sus dientes o rayitas (y las puntas de un pliegue recumbente) queden a la derecha de
     su sentido: así la simbología los dibuja del mismo lado que la carta. -> misma lista"""
     grid = st._Grid()
@@ -659,6 +680,13 @@ def orient(found, drawings, frame, hooks):
                 k, a, b, along = h[2]
                 bins[k][int((along + st._d(a, m)) // _BIN)] += 1 if (b[0] - a[0]) * (m[1] - a[1]) - (
                     b[1] - a[1]) * (m[0] - a[0]) > 0 else -1
+    lettered = defaultdict(lambda: defaultdict(int))        # dientes escritos como letras: mandan sobre los trazos vecinos
+    for p, n in teeth:
+        h = grid.near(p, 2.0)
+        if h and found[h[2][0]][0] == "falla_inversa":
+            k, a, b, along = h[2]
+            lettered[k][int((along + st._d(a, p)) // _BIN)] += 1 if h[1][0] * n[1] - h[1][1] * n[0] > 0 else -1
+    bins.update(lettered)
     out = []
     for k, r in enumerate(found):
         if r[0].endswith("_recumbente") and hooks:
@@ -918,6 +946,144 @@ def without_spikes(found, drawings):
     return out
 
 
+def symbol_lines(drawings, frame, marks, known=(), hooks=None):
+    """Cartas recientes: el eje o la cabalgadura es un trazo sencillo (o guiones) y su símbolo son letras (`line_marks`).
+    -> (líneas nuevas [(tipo, inferida, puntos, fuente)], lo ya conocido sin lo que era la misma línea)."""
+    x0, y0, x1, y1 = frame
+    marks = [m for m in marks if x0 <= m[1][0] <= x1 and y0 <= m[1][1] <= y1]
+    if not marks:
+        return [], list(known)
+    lines, thin = [], set()
+    teeth = {(int(p[0] // 12) + u, int(p[1] // 12) + v) for k, p, _d, _w in marks if k == "falla_inversa"
+             for u in (-1, 0, 1) for v in (-1, 0, 1)}
+    for d in drawings:
+        r = d["rect"]
+        w = d.get("width") or 0
+        if d.get("type") != "s" or not st._dark(d.get("color")) or not 0.1 <= w < 0.9 or \
+                r.x1 < x0 or r.x0 > x1 or r.y1 < y0 or r.y0 > y1:
+            continue
+        # la cabalgadura inferida va en guiones finos, como los caminos: sólo cuentan los que llevan dientes
+        if w < 0.45 and (int((r.x0 + r.x1) / 2 // 12), int((r.y0 + r.y1) / 2 // 12)) not in teeth:
+            continue
+        for comp in st._parts(st._segments(d)):
+            if st._length(comp) >= 5:
+                for ln in st._chain([comp]):
+                    L, chord = st._polylen(ln), st._d(ln[0], ln[-1])
+                    if L >= 5 and (L > 40 or chord > max(2, 0.9 * L)):            # ni bordos de presas
+                        if w < 0.45 or chord <= 2:         # guion fino, o el contorno cerrado de un klippe
+                            thin.add(len(lines))
+                        lines.append(ln)
+    grid, votes, side = st._Grid(), defaultdict(lambda: defaultdict(int)), defaultdict(float)
+    old, alone = st._Grid(), []
+    for k, r in enumerate(known):
+        for sg in zip(r[2], r[2][1:]):
+            old.add(sg, k)
+
+    def taken(line, kinds=None):
+        pts = st._resample(line, 2 + int(st._polylen(line) // 10))
+        near = [old.near(p, 1.2) for p in pts]
+        return sum(1 for h in near if h and (not kinds or known[h[2]][0] in kinds)) >= 0.6 * len(pts)
+    for i, line in enumerate(lines):
+        for sg in zip(line, line[1:]):
+            grid.add(sg, i)
+    for kind, p, (dx, dy), way in marks:
+        best = None
+        for i, a, b in {(i, sg[0], sg[1]) for u in (-1, 0, 1) for v in (-1, 0, 1)
+                        for sg, i in grid.cells.get((int(p[0] // grid.cell) + u, int(p[1] // grid.cell) + v), ())}:
+            far, v = st._dist_seg(p, a, b)
+            if far < (2.0 if kind == "falla_inversa" else 5.0) and \
+                    abs(v[0] * dx + v[1] * dy) > (0.8 if kind == "falla_inversa" else 0.9) * math.hypot(*v) and \
+                    (best is None or far < best[0]):
+                best = (far, i, v)
+        if best:
+            votes[best[1]][kind] += 1
+            if kind == "falla_inversa":
+                side[best[1]] += best[2][0] * way[1] - best[2][1] * way[0]
+            elif kind.endswith("_recumbente") and hooks is not None:
+                hooks.append((p, way))
+        elif kind != "falla_inversa":
+            alone.append((kind, p, (dx, dy), way))
+    for kind, p, (dx, dy), way in alone:         # el símbolo cayó en el hueco entre dos guiones: ahí también va el eje
+        sides = {}
+        for i, line in enumerate(lines):
+            for q, v in _out_dirs(line) if i not in thin else ():
+                far = st._d(p, q)
+                if 0 < far < 24 and abs(v[0] * dx + v[1] * dy) > 0.85 and \
+                        v[0] * (p[0] - q[0]) + v[1] * (p[1] - q[1]) > 0.9 * far:
+                    way_in = v[0] * dx + v[1] * dy > 0
+                    if way_in not in sides or far < sides[way_in][0]:
+                        sides[way_in] = (far, q)
+        if len(sides) == 2:
+            votes[len(lines)][kind] += 1
+            lines.append([sides[True][1], sides[False][1]])
+            if kind.endswith("_recumbente") and hooks is not None:
+                hooks.append((p, way))
+    kinds = {i: max(v, key=v.get) for i, v in votes.items()}
+    kinds = {i: k for i, k in kinds.items() if k == "falla_inversa" and votes[i][k] > 1 or
+             k != "falla_inversa" and i not in thin}
+    # la misma línea sigue tras un hueco (guiones, o el tramo sin símbolo de un eje) si va de frente y no lleva otro símbolo
+    # una falla con rayitas y además medias flechas (oblicua) se queda como normal o inversa
+    kinds = {i: k for i, k in kinds.items() if k != "falla_lateral" or not taken(lines[i], ("falla_normal", "falla_inversa"))}
+    tips = defaultdict(list)
+    ends = [_out_dirs(ln) for ln in lines]
+    for i, e in enumerate(ends):
+        for k, (p, _v) in enumerate(e):
+            tips[(int(p[0] // 16), int(p[1] // 16))].append((i, k))
+    used, out = set(), []
+    for i in sorted(kinds, key=lambda i: -st._polylen(lines[i])):
+        if i in used:
+            continue
+        used.add(i)
+        chain, sure, holes = list(lines[i]), side.get(i, 0.0), 0
+        for front in (True, False):
+            here, which = i, 1 if front else 0
+            while True:
+                p, v = ends[here][which]
+                best = None
+                for j, k in ((j, k) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                             for j, k in tips.get((int(p[0] // 16) + a, int(p[1] // 16) + b), ())):
+                    if j in used or j in thin and j not in kinds or kinds.get(j, kinds[i]) != kinds[i]:
+                        continue
+                    q, u = ends[j][k]
+                    gap = st._d(p, q)
+                    curvy = kinds.get(j) == "falla_inversa"           # con dientes en los dos, puede doblar en el hueco
+                    if gap > 16 or v[0] * u[0] + v[1] * u[1] > (-0.5 if curvy else -0.9) or \
+                            gap > 1 and v[0] * (q[0] - p[0]) + v[1] * (q[1] - p[1]) < (0.7 if curvy else 0.94) * gap or \
+                            j not in kinds and taken(lines[j]):
+                        continue
+                    cost = gap + 20 * (1 + v[0] * u[0] + v[1] * u[1])
+                    if gap > 1:                  # de dos que siguen, el que va más de frente
+                        cost += 60 * (1 - (v[0] * (q[0] - p[0]) + v[1] * (q[1] - p[1])) / gap)
+                    if best is None or cost < best[0]:
+                        best = (cost, j, k, gap)
+                if best is None:
+                    break
+                _cost, j, k, gap = best
+                used.add(j)
+                holes += gap > 1
+                nxt = lines[j] if k == 0 else lines[j][::-1]
+                sure += side.get(j, 0.0) * ((1 if k == 0 else -1) if front else (1 if k == 1 else -1))
+                chain = chain + nxt if front else nxt[::-1] + chain
+                here, which = j, 1 - k
+        if st._polylen(chain) < 12:
+            continue
+        if sure < 0:                             # los dientes, a la derecha del sentido de la línea
+            chain = chain[::-1]
+        out.append((kinds[i], holes >= 2 and holes >= st._polylen(chain) / 60, chain, "simbolo"))
+    mine = st._Grid()
+    for k, r in enumerate(out):
+        for sg in zip(r[2], r[2][1:]):
+            mine.add(sg, k)
+    rest = []
+    for r in known:
+        if r[0] == "falla_normal" and st._d(r[2][0], r[2][-1]) < 3 < st._polylen(r[2]) / 10:
+            continue                             # contorno cerrado con rayitas hacia adentro: una dolina
+        pts = st._resample(r[2], 2 + int(st._polylen(r[2]) // 10))
+        if sum(1 for p in pts if mine.near(p, 1.2)) < 0.6 * len(pts):
+            rest.append(r)
+    return out, rest
+
+
 def lateral_lines(drawings, frame, glyphs, known=()):
     """Cartas recientes: la falla lateral es un trazo sencillo y sus medias flechas son letras. -> [(tipo, inferida,
     puntos, fuente)]; los demás trazos de ese mismo grosor, sin marca, salen como falla o fractura por revisar."""
@@ -1077,7 +1243,7 @@ def cut_jogs(found):
     out = []
     for r in found:
         line, start = r[2], 0
-        if not r[0].startswith("falla"):
+        if not r[0].startswith("falla") or r[0] == "falla_inversa":      # una cabalgadura sí da vueltas cortas
             out.append(r)
             continue
         for i in range(1, len(line) - 2):

@@ -318,6 +318,29 @@ r = S.extract(fault, FRAME, words=[], laterals=[("╟", 200, 197, (1.0, 0.0), 30
 check("falla lateral con sus flechas como letras", sorted((x[0], x[3]) for x in r) ==
       [("falla_fractura", "trazo"), ("falla_lateral", "simbolo")], [(x[0], x[3]) for x in r])
 
+# ---- 2.80.5: pliegues y cabalgaduras cuyo símbolo son letras (F14-A37, F14-A57, F14-A17)
+mark = lambda kind, x, y, way=(0, 1): (kind, (x, y), (1.0, 0.0), way)  # noqa: E731
+dash = lambda y, w=.54, n=6: [path([[(50 + 34 * i, y), (70 + 34 * i, y)]], w) for i in range(n)]  # noqa: E731
+r = S.extract([path([[(50, 100), (400, 100)]], .54), path([[(50, 150), (200, 150)]], .54)] + dash(200) +
+              [path([[(300, 240), (306, 246), (300, 252)]], .54)], FRAME, words=[],
+              symbols=[mark("anticlinal", 200, 101), mark("sinclinal", 130, 200), mark("anticlinal", 150, 700)])
+got = sorted((x[0], bool(x[1]), round(S._polylen(x[2]))) for x in r if x[3] == "simbolo")
+check("ejes de pliegue con su símbolo como letra, seguidos o en guiones",
+      got == [("anticlinal", False, 350), ("sinclinal", True, 190)], got)
+r = S.extract([path([[(50, 100), (100, 100)]], .54), path([[(133, 100), (190, 100)]], .54)], FRAME, words=[],
+              symbols=[mark("sinclinal_recumbente", 117, 100)])
+got = [(x[0], round(S._polylen(x[2]))) for x in r]
+check("el símbolo dibujado en el hueco de los guiones", got == [("sinclinal_recumbente", 140)], got)
+teeth = [mark("falla_inversa", 54 + 34 * i + d, 200, (0, -1)) for i in range(6) for d in (0, 10)]
+r = S.extract(dash(200, .18) + dash(300, .18), FRAME, words=[], symbols=teeth)
+check("cabalgadura inferida en guiones finos: sólo los que llevan dientes, y con los dientes a la derecha",
+      [(x[0], bool(x[1])) for x in r] == [("falla_inversa", True)] and r[0][2][0][0] > r[0][2][-1][0], r)
+ring = [(300 + 60 * math.cos(math.pi * i / 12), 300 + 60 * math.sin(math.pi * i / 12)) for i in range(24)]
+r = S.extract([path([ring + ring[:1]], .54)], FRAME, words=[], symbols=[
+    ("falla_inversa", ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), ((b[0] - a[0]) / 15.66, (b[1] - a[1]) / 15.66),
+     ((300 - a[0]) / 60, (300 - a[1]) / 60)) for a, b in zip(ring, ring[1:])])
+check("el contorno cerrado de un klippe", [x[0] for x in r] == ["falla_inversa"] and S._polylen(r[0][2]) > 350, r)
+
 
 zig = [(100, 98), (100, 100), (106, 100), (106, 98), (112, 98), (112, 100), (118, 100), (118, 98)]
 seen = [path([[zig[0], zig[1], zig[2], zig[3]]], .72), path([[zig[4], zig[5], zig[6], zig[7]]], .72)]

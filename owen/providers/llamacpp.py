@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 
+from ..core import child_process
 from ..installer.system import cpu_threads
 from .base import ModelProvider, ProviderError
 
@@ -64,6 +65,7 @@ class LlamaServer:
             if self.running() and self._key == key:
                 return self.port
             self.stop()
+            child_process.close_orphans(server_path)      # de sesiones de QGIS que se cerraron de golpe
             self.port = _free_port()
             os.makedirs(log_dir, exist_ok=True)
             self.log_path = os.path.join(log_dir, log_name)
@@ -94,6 +96,7 @@ class LlamaServer:
             except OSError as exc:
                 log.close()
                 raise ProviderError("No se pudo iniciar el motor local: %s" % exc)
+            child_process.tie(self._proc)
             self._log = log
             self._key = key
             self._wait_ready(timeout)

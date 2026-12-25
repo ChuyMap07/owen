@@ -16,6 +16,7 @@ Abre **Configuración › Modelo** y revisa si dice **Instalado**. Si no, pulsa 
 
 - Activa **General › Precargar modelo al iniciar QGIS**.
 - Cierra programas que usen mucha memoria.
+- Desde la 2.80.5, Owen cierra solo los motores que hayan quedado abiertos de sesiones anteriores (en Windows, el programa se llama **llama-server**).
 - Usa frases parecidas a las de este manual: la mayoría se resuelve sin el modelo.
 
 ## No entendió lo que pedí
