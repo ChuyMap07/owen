@@ -26,6 +26,8 @@ LEVELS = {
         ("mapas", "map_tabs_rules:map_tabs_intent", "los mapas del proyecto (pestañas): crear, abrir, lado a lado, renombrar, pasar "
                                                      "capas de uno a otro, un layout con varios"),
         ("renombrar", "map_commands:_rename_rule", "renombra la capa X a Y"),
+        ("simbologia", "symbology_rules:symbology_intent", "Simbología avanzada: abrir el panel, efectos para una capa, relieve artístico y "
+                                                           "guardar la simbología para ArcGIS Pro"),
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
         ("servicios", "world_rules:service_intent", "una dirección web (WMS, WFS, ArcGIS, STAC, CKAN…), un portal de datos o «abre la 3»"),
@@ -128,6 +130,7 @@ LEVELS = {
 TRANSLATORS = [
     ("procedimientos", "procedure_rules:to_spanish_phrase"),
     ("mapas", "map_tabs_rules:to_spanish_phrase"),
+    ("simbologia", "symbology_rules:to_spanish_phrase"),
     ("cad_arcgis", "exchange_rules:to_spanish_phrase"),
     ("informes", "report_rules:to_spanish_phrase"),
     ("sitios", "site_rules:to_spanish_phrase"),

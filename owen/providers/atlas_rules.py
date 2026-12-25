@@ -227,6 +227,9 @@ def _look(text, n):
     m = re.search(r"\b(?:%s)" % LR._STYLE, n)
     if m and not re.search(r"\b(?:grafic\w+|diagrama|chart) (?:de |en )?%s" % re.escape(m.group(0)), n):
         out["style"] = parse_style(next(g for g in m.groups() if g))
+    from .art_rules import style_in
+    if "style" not in out and style_in(n):
+        out["style"] = style_in(n)
     m = re.search(r"\b%s\b" % LR._SCREEN, n)
     if m and parse_screen(m.group("w")):
         out["size"] = parse_screen(m.group("w"))[0]

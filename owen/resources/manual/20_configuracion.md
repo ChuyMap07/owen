@@ -11,7 +11,7 @@ herramientas: remember_note, list_notes, forget_note
 
 | Apartado | Qué hay |
 |---|---|
-| **General** | Idioma, búho animado, precarga del modelo, varios mapas con pestañas y modo clase |
+| **General** | Idioma, búho animado, precarga del modelo, varios mapas con pestañas, Simbología avanzada y modo clase |
 | **Modelo** | Instalar o actualizar el modelo. **Sólo reglas** funciona sin él, con las peticiones más comunes |
 | **Memoria** | Lo que Owen recuerda de cada proyecto y tus notas fijas |
 | **Privacidad** | Compartir o no los fallos con el autor |

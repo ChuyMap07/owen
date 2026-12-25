@@ -406,7 +406,7 @@ class ScenePage(QWidget):
         self.pick.blockSignals(True)
         self.pick.clear()
         for layer, _on in (self.state() or {"layers": ()})["layers"]:
-            if hasattr(layer, "renderer3D"):
+            if symbol3d.can_rise(layer):
                 self.pick.addItem(layer.name(), layer.id())
         self.pick.blockSignals(False)
         self._choose(next((k for k in (layer_id, self.chosen, self.pick.itemData(0)) if k and self.pick.findData(k) >= 0), ""))

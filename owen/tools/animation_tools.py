@@ -38,6 +38,7 @@ from ..core import anim_export as X
 from ..core import map_style as S
 from ..core import norma, pastel
 from ..core import timeline as T
+from ..core.i18n import tr
 from ..core.text import normalize
 from . import background
 from .normed_layout_tools import INSET_TAG, _enum, _lang
@@ -683,13 +684,13 @@ def _limit(text, last=False):
 class _Animation:
     def __init__(self, qtools, style, size, fmt, path):
         self.qtools, self.lang = qtools, _lang()
-        self.key = S.parse_style(style)
+        self.key, drawn = S.flat_style(style)
         self.st = S.STYLES[self.key]
         self.dark = self.st.get("like", self.key) == "oscuro"
         f = normalize(str(fmt or "gif"))
         both = re.search(r"\b(?:ambos|los dos|both|todos)\b", f) or ("gif" in f and re.search(r"mp4|video", f))
         self.formats = ["gif", "mp4"] if both else ["mp4"] if re.search(r"mp4|video|avi|mov|webm|h264", f) else ["gif"]
-        self.asked, self.notes = path, []
+        self.asked, self.notes = path, [tr(S.FLAT_NOTE)] if drawn else []
         if path and not both and str(path).lower().endswith((".gif", ".mp4")):
             self.formats = [str(path).lower()[-3:]]
         self.size_name = T.parse_size(size)

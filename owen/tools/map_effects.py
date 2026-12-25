@@ -19,6 +19,7 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QColor, QPainter
 
 from ..core import map_style as S
+from ..simbologia.compat import symbol_of
 from .normed_layout_tools import INSET_TAG
 
 
@@ -277,8 +278,153 @@ def find_place(name, layers, world):
     return None
 
 
-def spotlight(geometry, crs, name, st, k, dark):
-    """Capa privada que apaga todo lo que queda fuera del lugar y le pone un borde con luz."""
+def _on_disk(lyr, folder):
+    import os
+    from qgis.core import QgsVectorFileWriter
+    path = os.path.join(folder, "enfoque.gpkg")
+    opts = QgsVectorFileWriter.SaveVectorOptions()
+    opts.driverName = "GPKG"
+    QgsVectorFileWriter.writeAsVectorFormatV3(lyr, path, QgsProject.instance().transformContext(), opts)
+    out = QgsVectorLayer(path, lyr.name(), "ogr")
+    if not out.isValid():
+        return lyr
+    out.setCrs(lyr.crs())
+    return out
+
+
+def size_by(clone, field, k, small=0.7, big=7.0):
+    """El tamaño de cada punto sale de un campo (el área es proporcional) y los mayores se dibujan encima."""
+    from qgis.core import QgsFeatureRequest, QgsProperty, QgsSymbolLayer
+    from ..core.text import normalize
+    from .registry import ToolError
+    names = [f.name() for f in clone.fields()]
+    found = next((n for n in names if normalize(n) == normalize(str(field))), None)
+    if found is None:
+        raise ToolError("«%s» no tiene el campo «%s». Tiene: %s." % (clone.name(), field, ", ".join(names[:12])))
+    index = clone.fields().indexOf(found)
+    try:
+        low, high = float(clone.minimumValue(index)), float(clone.maximumValue(index))
+    except (TypeError, ValueError):
+        raise ToolError("El campo «%s» no es numérico: elige uno con números para el tamaño." % found)
+    if not high > low:
+        return False
+    r = clone.renderer()
+    many = clone.featureCount()
+    big = big * (1.0 if many <= 400 else .7 if many <= 3000 else .5)
+    expr = 'coalesce(sqrt(scale_linear("%s", %.12g, %.12g, %g, %g)), %g)' % (found.replace('"', '""'), low, high, (small * k) ** 2, (big * k) ** 2, small * k)
+
+    def change(sym):
+        base = sym.size()
+        for i in range(sym.symbolLayerCount()):             # cada halo guarda su proporción
+            sl = sym.symbolLayer(i)
+            group = getattr(QgsSymbolLayer, "Property", QgsSymbolLayer)
+            size = getattr(group, "Size", None) or group.PropertySize
+            sl.setDataDefinedProperty(size, QgsProperty.fromExpression("%s * %g" % (expr, sl.size() / max(base, 1e-6))))
+        return sym
+    kind = r.type()
+    if kind == "singleSymbol":
+        r.setSymbol(change(r.symbol().clone()))
+    elif kind == "graduatedSymbol":
+        for i, rng in enumerate(r.ranges()):
+            r.updateRangeSymbol(i, change(rng.symbol().clone()))
+    elif kind == "categorizedSymbol":
+        for i, cat in enumerate(r.categories()):
+            r.updateCategorySymbol(i, change(cat.symbol().clone()))
+    else:
+        return False
+    clause = QgsFeatureRequest.OrderByClause('"%s"' % found.replace('"', '""'), True, True)
+    r.setOrderBy(QgsFeatureRequest.OrderBy([clause]))
+    r.setOrderByEnabled(True)
+    return True
+
+
+def lifted_style(lyr, xml, result):
+    """Estilo de una capa de puntos con el símbolo y el nombre a la altura del terreno (vista oblicua)."""
+    from qgis.core import QgsGeometryGeneratorSymbolLayer, QgsMapLayerStyle, Qgis, QgsVectorLayerSimpleLabeling
+    from .map_art_tools import lift
+    clone = lyr.clone()
+    if xml:
+        QgsMapLayerStyle(xml).writeToLayer(clone)
+    up = lift("$geometry", result.terrain, result.factor)
+    up = up.replace(", 0) * ", ", %.10g) - %.10g) * " % (result.low, result.low)).replace("coalesce(raster", "(coalesce(raster")
+
+    def change(sym):
+        gen = QgsGeometryGeneratorSymbolLayer.create({"geometryModifier": up})
+        kinds = getattr(Qgis, "SymbolType", None)
+        from qgis.core import QgsSymbol
+        gen.setSymbolType(kinds.Marker if kinds else QgsSymbol.Marker)
+        gen.setSubSymbol(sym.clone())
+        return symbol_of(QgsMarkerSymbol, [gen])
+    r = clone.renderer()
+    if r is not None and r.type() == "singleSymbol":
+        r.setSymbol(change(r.symbol()))
+    elif r is not None and r.type() == "graduatedSymbol":
+        for i, rng in enumerate(r.ranges()):
+            r.updateRangeSymbol(i, change(rng.symbol()))
+    elif r is not None and r.type() == "categorizedSymbol":
+        for i, cat in enumerate(r.categories()):
+            r.updateCategorySymbol(i, change(cat.symbol()))
+    if clone.labelsEnabled() and clone.labeling() is not None and clone.labeling().type() == "simple":
+        s = clone.labeling().settings()
+        s.geometryGenerator, s.geometryGeneratorEnabled = up, True
+        s.geometryGeneratorType = QgsWkbTypes.PointGeometry
+        clone.setLabeling(QgsVectorLayerSimpleLabeling(s))
+    out = QgsMapLayerStyle()
+    out.readFromLayer(clone)
+    return out.xmlData()
+
+
+def render_mm():
+    """Milímetros como unidad de dibujo. En 3.28 esa constante vale 0: no se puede elegir con `or`."""
+    from qgis.core import QgsUnitTypes
+    unit = getattr(QgsUnitTypes, "RenderMillimeters", None)
+    return unit if unit is not None else QgsUnitTypes.RenderUnit.Millimeters
+
+
+def _aoi_shadow(lyr, effect, k):
+    """Sombra entre el lugar y su alrededor: cae hacia afuera (elevado) o hacia adentro (hundido). Va en su propia capa y
+    sale de una forma opaca: con el velo translúcido la sombra lo cubriría todo."""
+    from qgis.core import QgsEffectStack, QgsInnerShadowEffect, QgsInvertedPolygonRenderer, QgsSingleSymbolRenderer
+    out = lyr.clone()
+    out.setName("Sombra - %s" % lyr.name().split(" - ", 1)[-1])
+    out.setCustomProperty(INSET_TAG, True)
+    r = QgsSingleSymbolRenderer(QgsFillSymbol.createSimple({"color": "#000000", "outline_style": "no"}))
+    if effect != "hundido":             # siempre es sombra interior: del lugar mismo o de lo que lo rodea
+        r = QgsInvertedPolygonRenderer(r)
+    stack = QgsEffectStack()
+    for blur, distance, opacity in ((2.8, 2.2, .66), (.6, .4, .55)) if effect == "hundido" else ((3.2, 2.6, .60), (.7, .5, .50)):
+        fx = QgsInnerShadowEffect()
+        fx.setBlurLevel(blur * k)
+        fx.setOffsetDistance(distance * k)
+        fx.setOffsetAngle(135)
+        fx.setColor(QColor("#14100C"))
+        fx.setOpacity(opacity)
+        stack.appendEffect(fx)
+    stack.setEnabled(True)
+    r.setPaintEffect(stack)
+    out.setRenderer(r)
+    return out
+
+
+def _inner_band(st, k):
+    """Franja de color por dentro del límite, más tenue hacia el centro, como en los mapas de National Geographic."""
+    from qgis.core import QgsShapeburstFillSymbolLayer
+    a, b = QColor(st["accent"]), QColor(st["accent"])
+    a.setAlpha(225)
+    b.setAlpha(0)
+    fill = QgsShapeburstFillSymbolLayer(a, b)
+    fill.setUseWholeShape(False)
+    fill.setMaxDistance(4.5 * k)
+    fill.setDistanceUnit(render_mm())
+    sym = symbol_of(QgsFillSymbol, [fill])
+    sym.appendSymbolLayer(QgsFillSymbol.createSimple({"style": "no", "outline_color": st["accent"], "outline_width": "%g" % (.3 * k),
+                                                      "joinstyle": "round"}).takeSymbolLayer(0))
+    return sym
+
+
+def spotlight(geometry, crs, name, st, k, dark, effect=None, folder=None):
+    """Capas privadas [borde, velo] que apagan todo lo que queda fuera del lugar. `effect` cambia el trato: «elevado» y
+    «hundido» ponen sombra, «banda» una franja por dentro; «desenfoque» y «gris» los completa `map_art_tools`."""
     from qgis.core import QgsFeature, QgsInvertedPolygonRenderer, QgsSingleSymbolRenderer
     lyr = QgsVectorLayer("MultiPolygon?crs=%s" % crs.authid() if crs.authid() else "MultiPolygon", "Enfoque - %s" % name,
                          "memory")
@@ -290,13 +436,29 @@ def spotlight(geometry, crs, name, st, k, dark):
     f.setGeometry(g)
     lyr.dataProvider().addFeatures([f])
     lyr.updateExtents()
+    if folder:                              # guardada en archivo: una capa temporal se vacía al cerrar el proyecto
+        lyr = _on_disk(lyr, folder)
     lyr.setCustomProperty(INSET_TAG, True)
+    strong = {"desenfoque": 255, "gris": 255, "banda": 90 if dark else 105, "despegado": 140, "elevado": 120, "hundido": 150}.get(effect, 178 if dark else 190)
     veil = QgsInvertedPolygonRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
-        {"color": _rgba(st["page"], 178 if dark else 190), "outline_style": "no"})))
+        {"color": _rgba(st["page"], strong), "outline_style": "no"})))
     lyr.setRenderer(veil)
     edge = lyr.clone()
     edge.setName("Borde - %s" % name)
     edge.setCustomProperty(INSET_TAG, True)
+    if effect == "banda":
+        edge.setRenderer(QgsSingleSymbolRenderer(_inner_band(st, k)))
+        return [edge, lyr]
+    if effect == "despegado":
+        from ..simbologia.core import recipes
+        symbol = recipes.build_symbol(recipes.PEEL, "polygon", st["page"], k)
+        edge.setRenderer(QgsSingleSymbolRenderer(symbol))
+        return [edge, lyr]
+    if effect in ("elevado", "hundido"):
+        edge.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple({
+            "style": "no", "outline_color": "255,255,255,200" if effect == "elevado" else "20,16,12,120",
+            "outline_width": "%g" % (.18 * k), "joinstyle": "round"})))
+        return [edge, _aoi_shadow(lyr, effect, k), lyr]
     sym = None
     for width, alpha in ((2.4, 28), (1.4, 60), (0.45, 255)):
         part = QgsFillSymbol.createSimple({"style": "no", "outline_color": _rgba(st["accent"], alpha),
@@ -412,10 +574,10 @@ def bivariate_legend(lay, rect, renderer, st, k, lang):
 
 
 # ------------------------------------------------------------------------------------------------- vecinos de otro color
-def neighbor_symbol(lyr, colors, border, width):
-    """Símbolo de polígonos donde dos vecinos nunca llevan el mismo color (basta con 4 en casi todos los mapas).
+def neighbor_groups(lyr, limit=4):
+    """{número de color: [ids]} donde dos vecinos nunca llevan el mismo número (basta con 4 en casi todos los mapas).
     None si no conviene: un solo polígono, más de 3000 o ninguno que se toque."""
-    from qgis.core import QgsFeatureRequest, QgsProperty, QgsSpatialIndex, QgsSymbolLayer
+    from qgis.core import QgsFeatureRequest, QgsSpatialIndex
     from ..core import pastel
     if lyr.geometryType() != QgsWkbTypes.PolygonGeometry or not 1 < lyr.featureCount() <= 3000:
         return None
@@ -442,11 +604,20 @@ def neighbor_symbol(lyr, colors, border, width):
                 around[j].add(i)
     if not any(around.values()):
         return None
-    picked = pastel.map_coloring(around, min(4, len(colors)))
-    names = list(colors) + [c for c in pastel.CATEGORIES if c not in colors]
     groups = {}
-    for i, c in picked.items():
+    for i, c in pastel.map_coloring(around, min(4, limit)).items():
         groups.setdefault(c, []).append(i)
+    return groups
+
+
+def neighbor_symbol(lyr, colors, border, width):
+    """Símbolo de polígonos con colores distintos entre vecinos, o None (ver `neighbor_groups`)."""
+    from qgis.core import QgsProperty, QgsSymbolLayer
+    from ..core import pastel
+    groups = neighbor_groups(lyr, len(colors))
+    if not groups:
+        return None
+    names = list(colors) + [c for c in pastel.CATEGORIES if c not in colors]
     main = max(groups, key=lambda c: len(groups[c]))
     expr = "CASE " + " ".join("WHEN $id IN (%s) THEN '%s'" % (",".join(str(i) for i in sorted(ids)), names[c])
                               for c, ids in sorted(groups.items()) if c != main) + " ELSE '%s' END" % names[main]

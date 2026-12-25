@@ -15,7 +15,7 @@ from .text import normalize
 # Ejecutan código o SQL, instalan programas, borran datos o abren ventanas que nadie podría contestar desde lejos.
 DESK_ONLY = {
     "run_pyqgis", "write_pyqgis_script", "run_postgis_sql", "preview_db_sql", "import_to_postgis", "db_tables",
-    "list_db_connections", "install_ai_package", "install_dwg_reader", "open_plugin_tool", "run_app_action",
+    "list_db_connections", "install_ai_package", "install_dwg_reader", "open_plugin_tool", "open_symbology", "run_app_action",
     "fill_open_window", "read_open_window", "open_algorithm", "open_site_planner", "edit_fields", "delete_layout",
     "manage_map", "delete_procedure", "import_procedure", "clear_work_log",
 }

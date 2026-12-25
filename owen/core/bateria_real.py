@@ -86,6 +86,11 @@ CASES = [
     ("Trazo", "es", "ahora como vía férrea de carga", "design_route", ""),
     # Geomorfología de cuencas en Excel (2.75.0)
     ("Cuencas", "es", "dame la plantilla de Excel de geomorfología de cuencas", "basin_geomorphology", ""),
+    # Simbología avanzada (2.80.0)
+    ("Simbología", "es", "haz un mapa de {capa:Municipios} en punto de cruz", "design_map", ""),
+    ("Simbología", "es", "haz un mapa de {capa:Municipios} como si se despegara del papel", "design_map", ""),
+    ("Simbología", "es", "abre la simbología avanzada", "open_symbology", ""),
+    ("Simbología", "es", "aplica el efecto acuarela a la capa «{capa:Municipios}»", "apply_symbol_recipe", ""),
     # Escenas 3D (2.72.0): terreno de Copernicus; en QGIS anterior a la 3.42 se abre como página web
     ("Escena 3D", "es", "muéstrame el Volcán de Colima en 3D", "view_3d", ""),
     ("Escena 3D", "es", "ahora desde el norte", "view_3d", ""),
@@ -133,6 +138,9 @@ CASES = [
     ("Layout", "es", "hazme un mapa bonito estilo oscuro para redes", "design_map", ""),
     ("Layout", "es", "pinta la capa {capa:Contactos} con colores pastel", "apply_pastel_colors", "sgm"),
     ("Layout", "es", "haz un mapa estilo recorte de papel", "design_map", ""),
+    ("Layout", "es", "haz un mapa como los de John Nelson", "design_map", ""),
+    ("Layout", "es", "quiero un mapa tipo Tierra Media de esta zona", "design_map", ""),
+    ("Layout", "es", "haz un mapa de la capa {capa:Sismos} desde el polo sur con barras por año", "design_map", ""),
     ("Animación", "es", "haz un gif de {capa:Sismos} por mes estilo oscuro", "make_time_animation", ""),
     ("Animación", "es", "¿qué capas puedo animar?", "list_time_layers", ""),
     ("Layout", "es", "quiero un mapa oscuro con la combinación 45 de Wada", "design_map", ""),

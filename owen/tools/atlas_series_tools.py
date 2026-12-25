@@ -48,6 +48,7 @@ from ..core import atlas_series as A
 from ..core import map_review as R
 from ..core import map_style as S
 from ..core import norma, wada
+from ..core.i18n import tr
 from ..core.text import normalize
 from . import background
 from . import map_design_tools as D
@@ -983,8 +984,9 @@ _STYLE_DOC = "claro | oscuro | atlas | pastel | brillo | recorte | suizo | acade
 
 def _style_of(o):
     """(estilo, sus colores, ¿es oscuro?, texto de la combinación de Wada o "")."""
-    key = S.parse_style(o["style"] or "claro")
-    st, note = S.STYLES[key], ""
+    key, drawn = S.flat_style(o["style"] or "claro")
+    st, extra = S.STYLES[key], " " + tr(S.FLAT_NOTE) if drawn else ""
+    note = ""
     if normalize(str(o["palette"] or "")) in ("no", "ninguna", "ninguno"):
         o["palette"] = None
     if o["palette"]:
@@ -993,7 +995,7 @@ def _style_of(o):
         except ValueError as exc:
             raise ToolError(str(exc))
         note = " Colores de Sanzo Wada, combinación %s." % text
-    return key, st, st.get("like", key) == "oscuro", note
+    return key, st, st.get("like", key) == "oscuro", note + extra
 
 
 def _shared_params():

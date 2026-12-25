@@ -1034,6 +1034,230 @@
   ]
  },
  {
+  "name": "open_symbology",
+  "description": "Abre el panel Simbología avanzada (al estilo de ArcGIS Pro) con una capa, para que la persona ajuste el estilo a mano.",
+  "risk": "view",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa (por defecto la activa)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "tab",
+    "type": "string",
+    "description": "pestaña",
+    "required": false,
+    "default": null,
+    "enum": [
+     "primaria",
+     "variar",
+     "dibujo",
+     "filtros",
+     "avanzadas",
+     "agregacion",
+     "etiquetas",
+     "efectos",
+     "terreno",
+     "galeria",
+     "3d"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "apply_symbol_recipe",
+  "description": "Aplica a una capa vectorial un efecto cartográfico listo: luciernaga (brillo), destello, orbe (esfera de vidrio), sombra, borde, rio (se ensancha), cometa, iluminar, achurado, tanaka (curvas iluminadas), costa, punteado, acuarela, papel (recortado), banda (mapa político), humo, oleaje, madera (grabado), cruz (punto de cruz), rayado, generalizar, montanas, cerros, arboles, cubos, despegado, velo (desvanece lo de afuera).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa vectorial",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "recipe",
+    "type": "string",
+    "description": "efecto",
+    "required": true,
+    "default": null,
+    "enum": [
+     "luciernaga",
+     "destello",
+     "orbe",
+     "sombra",
+     "borde",
+     "rio",
+     "cometa",
+     "iluminar",
+     "achurado",
+     "tanaka",
+     "costa",
+     "punteado",
+     "acuarela",
+     "papel",
+     "banda",
+     "humo",
+     "oleaje",
+     "madera",
+     "cruz",
+     "rayado",
+     "generalizar",
+     "montanas",
+     "cerros",
+     "arboles",
+     "cubos",
+     "despegado",
+     "velo"
+    ]
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "description": "color; sin decirlo, el del efecto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño: 1 = normal, 2 = doble",
+    "required": false,
+    "default": 1,
+    "enum": null
+   },
+   {
+    "name": "field",
+    "type": "string",
+    "description": "campo numérico, sólo para tanaka (altitud) y cubos (valor)",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "keep_classes",
+    "type": "boolean",
+    "description": "conservar las clases y colores que ya tiene la capa",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "terrain_style",
+  "description": "Relieve artístico desde un modelo de elevación: grafito, cromatico (tres luces), ambiental, bruma (niebla en los valles), guijarros, achurado (trazos según la orientación), terrazas (falso 3D en el mapa), tanaka (curvas iluminadas) u oblicuo (montañas levantadas).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "dem",
+    "type": "string",
+    "description": "modelo de elevación (ráster)",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "style",
+    "type": "string",
+    "description": "tipo",
+    "required": true,
+    "default": null,
+    "enum": [
+     "grafito",
+     "cromatico",
+     "ambiental",
+     "bruma",
+     "guijarros",
+     "achurado",
+     "terrazas",
+     "tanaka",
+     "oblicuo"
+    ]
+   },
+   {
+    "name": "interval",
+    "type": "number",
+    "description": "metros entre terrazas o curvas; sin decirlo, se elige",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "use_arcgis_gallery",
+  "description": "Símbolos y esquemas de color del ArcGIS Pro instalado en la computadora. Sin `name` trae la galería a QGIS (una vez). Con capa y nombre pone ese símbolo (kind=symbol) o ese esquema de color a un ráster o a una capa por clases (kind=ramp).",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "símbolo o esquema que se busca, p. ej. «Hospital»",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "description": "qué se busca",
+    "required": false,
+    "default": "symbol",
+    "enum": [
+     "symbol",
+     "ramp"
+    ]
+   },
+   {
+    "name": "size",
+    "type": "number",
+    "description": "tamaño del símbolo en mm",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
+  "name": "export_arcgis_style",
+  "description": "Guarda la simbología, las etiquetas y los filtros de una capa como archivo .lyrx para ArcGIS Pro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "layer",
+    "type": "string",
+    "description": "capa",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "path",
+    "type": "string",
+    "description": "archivo .lyrx; sin decirlo, junto a tus resultados",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "list_layouts",
   "description": "Lista los layouts (diseños de impresión) con tamaño de página y guías.",
   "risk": "read",
@@ -10270,7 +10494,7 @@
  },
  {
   "name": "design_map",
-  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
+  "description": "Mapa bonito y listo para imprimir o compartir en un paso: layout nuevo con título, mapa, simbología ordenada, ubicación, escala, norte y fuente. style: claro, oscuro, atlas (papel crema), pastel (mapas estadísticos), brillo (líneas y puntos luminosos), recorte (papel recortado con sombra), suizo (relieve) o academico (contornos finos y coordenadas); con dibujo de terreno, que Owen consigue solo: dramatico, cartel, iluminado (curvas de Tanaka), plumilla (achurado a tinta), fantasia (Tierra Media), crestas, marino (fondo del mar); con las capas que haya: acuarela, boceto, bloques, tipografico; «john nelson» elige el que va con los datos. symbols dibuja una capa con una simbología especial (punto de cruz, grabado en madera…). focus resalta un lugar y apaga lo demás. palette usa colores de Sanzo Wada. size: carta, oficio, legal, doble carta, a5, a4, a3, a2, a1, a0, o para pantalla cuadrado (redes sociales), historia o presentacion. Con layout rediseña uno que ya existe (hace una copia). No cambia las capas del proyecto.",
   "risk": "edit",
   "params": [
    {
@@ -10316,7 +10540,7 @@
    {
     "name": "style",
     "type": "string",
-    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico",
+    "description": "claro | oscuro | atlas | pastel | brillo | recorte | suizo | academico | dramatico | cartel | iluminado | marino | plumilla | fantasia | crestas | bloques | acuarela | boceto | tipografico",
     "required": false,
     "default": "claro",
     "enum": null
@@ -10381,6 +10605,62 @@
     "name": "focus",
     "type": "string",
     "description": "lugar que se resalta, p. ej. Jalisco",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "focus_effect",
+    "type": "string",
+    "description": "cómo se ve ese lugar: resaltar | elevado | hundido | banda | despegado | desenfoque | gris",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "symbols",
+    "type": "string",
+    "description": "simbología especial de una capa: «cruz» (punto de cruz) o «madera:Municipios, rio:Ríos». Hay: cruz, madera, acuarela, papel, banda, humo, rayado, oleaje, costa, punteado, sombra, borde, rio, cometa, luciernaga, destello, orbe, achurado, montanas, cerros, arboles",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "texture",
+    "type": "string",
+    "description": "papel sobre la hoja: papel | doblado | arrugado | gastado | vineta o no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "view",
+    "type": "string",
+    "description": "vista del planeta: polo sur | polo norte | globo | mundo",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "oblique",
+    "type": "boolean",
+    "description": "relieve en vista oblicua: las montañas se levantan",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "timeline",
+    "type": "string",
+    "description": "campo de fecha para poner barras por año al pie, o sí",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_by",
+    "type": "string",
+    "description": "campo numérico que da el tamaño de los puntos",
     "required": false,
     "default": null,
     "enum": null
@@ -10715,7 +10995,7 @@
  },
  {
   "name": "edit_layout_page",
-  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico), palette (colores de Sanzo Wada) o focus para resaltar un lugar y apagar lo demás.",
+  "description": "Cambia la hoja o el estilo completo de un layout que ya existe: color de fondo (background), orientation (reacomoda los elementos), agregar una página, style (claro, oscuro, atlas, pastel, brillo, recorte, suizo, academico, dramatico, cartel, iluminado, marino, plumilla, fantasia, crestas, acuarela, boceto, bloques, tipografico), palette (colores de Sanzo Wada), focus para resaltar un lugar y apagar lo demás (focus_effect dice cómo), symbols (simbología especial de una capa), texture (papel), view (globo o polos), oblique, timeline o size_by.",
   "risk": "edit",
   "params": [
    {
@@ -10770,6 +11050,62 @@
     "name": "palette",
     "type": "string",
     "description": "colores de Sanzo Wada: número (1 a 348) o cómo son («azules suaves»); 'no' para quitarlos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "focus_effect",
+    "type": "string",
+    "description": "cómo se ve el lugar resaltado: resaltar | elevado | hundido | banda | despegado | desenfoque | gris",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "symbols",
+    "type": "string",
+    "description": "simbología especial de una capa: «cruz:Municipios», «madera»…; 'no' para quitarla",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "texture",
+    "type": "string",
+    "description": "papel | doblado | arrugado | gastado | vineta | no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "view",
+    "type": "string",
+    "description": "polo sur | polo norte | globo | mundo | no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "oblique",
+    "type": "boolean",
+    "description": "relieve en vista oblicua",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "timeline",
+    "type": "string",
+    "description": "campo de fecha para las barras por año, sí o no",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "size_by",
+    "type": "string",
+    "description": "campo numérico que da el tamaño de los puntos; 'no' para quitarlo",
     "required": false,
     "default": null,
     "enum": null

@@ -618,7 +618,8 @@ def register(qtools):
         if not _three_d():
             raise ToolError("Esta versión de QGIS no permite cambiar el 3D de una capa desde Owen. Actualiza QGIS a la 3.42 o más nueva.")
         target = qtools.resolve_layer(layer, vector=True)
-        before = (target.renderer3D().clone() if target.renderer3D() is not None else None, target.customProperty(symbol3d.KEY))
+        keys = symbol3d.KEYS
+        before = (target.renderer3D().clone() if target.renderer3D() is not None else None, [target.customProperty(k) for k in keys])
         try:
             kind = symbol3d._kind(target)
             config = symbol3d.read(target)
@@ -653,7 +654,8 @@ def register(qtools):
 
         def undo():
             target.setRenderer3D(before[0])
-            target.setCustomProperty(symbol3d.KEY, before[1]) if before[1] else target.removeCustomProperty(symbol3d.KEY)
+            for k, old in zip(keys, before[1]):
+                target.setCustomProperty(k, old) if old else target.removeCustomProperty(k)
         qtools._push_undo(tr("3D de «%s»") % target.name(), undo)
         if sid:
             book.show(sid)

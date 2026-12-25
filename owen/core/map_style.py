@@ -3,7 +3,9 @@
 `tools/map_design_tools.py` usa esto para armar el layout. Estilos: «claro» (el de siempre: blanco y con aire), «oscuro»
 (pantallas y presentaciones) y «atlas» (papel crema, títulos con serifa, doble marco y líneas de agua). Desde 2.49.0,
 con ideas de la cartografía de John Nelson hechas con código propio: «pastel» (mapas estadísticos), «brillo» (líneas y
-puntos que resplandecen), «recorte» (papel recortado con sombra), «académico» (contornos finos y coordenadas) y «suizo» (relieve con luz cálida y bruma). Las capas que todavía
+puntos que resplandecen), «recorte» (papel recortado con sombra), «académico» (contornos finos y coordenadas) y «suizo» (relieve con luz cálida y bruma).
+Desde 2.74.0 los estilos con `art` se dibujan como imagen con `core/map_art.py`: los de `RELIEF` parten del terreno (Owen lo
+consigue si no hay) y los de `FILTERS` transforman lo que haya en el mapa. Las capas que todavía
 tienen el color al azar de QGIS reciben uno que combina según lo que son (`role_of`); las demás conservan el suyo.
 """
 
@@ -84,9 +86,120 @@ STYLES = {
         "relief": ("#A9C6B8", "#C7D6B0", "#E9E4B8", "#F2D3A4", "#E8B48E", "#FBF3EA"),
         "point": "#B4472E", "line": "#5E7487", "like": "claro", "effect": "swiss", "coast": "suave",
     },
+    "dramatico": {
+        "page": "#F6F2EA", "ink": "#2A2522", "muted": "#655C54", "rule": "#D8CFC1", "accent": "#A8482A",
+        "map": "#D9CFBF", "water": "#2F6C80", "land": "#E9E2D3", "land_line": "#3A2E28", "border": "#3A2E28",
+        "halo": "#FBF7EF", "north": ("#2A2522", "#B9AB99"), "north_map": ("#FFFFFF", "#3A302A"), "title": "serif",
+        "fills": ("#E8D3A2", "#C9D2A5", "#E5BFA0", "#C3CFCB", "#DDBDB4", "#D6C58A"),
+        "relief": ("#2F5D50", "#7E9A62", "#D9C38A", "#B98254", "#8C5A45", "#F5EFE6"),
+        "point": "#F7F1E3", "line": "#F2E3C2", "like": "claro", "art": "dramatico", "point_edge": "#2A2522",
+    },
+    "cartel": {
+        "page": "#F3E6C8", "ink": "#2C2433", "muted": "#5E5262", "rule": "#CDB98F", "accent": "#A8443A",
+        "map": "#F0C15B", "water": "#5F9EA0", "land": "#E9D6A6", "land_line": "#2C2433", "border": "#2C2433",
+        "halo": "#F3E6C8", "north": ("#2C2433", "#C9B286"), "north_map": ("#FFFFFF", "#2C2433"), "title": "sans",
+        "fills": ("#F0C15B", "#A9B665", "#E79A62", "#8FBFB4", "#E3B2A0", "#D8C98C"),
+        "relief": ("#4F7F5B", "#A9B665", "#F0C15B", "#D9793F", "#A8443A"),
+        "ramp": ("#F3DDA2", "#F0C15B", "#D9793F", "#A8443A", "#5E2A3C"),
+        "point": "#F3E6C8", "line": "#F3E6C8", "like": "claro", "art": "cartel", "point_edge": "#2C2433", "caps": True,
+    },
+    "iluminado": {
+        "page": "#FFFFFF", "ink": "#26302E", "muted": "#5F6C69", "rule": "#D6DDDA", "accent": "#A35A34",
+        "map": "#E9E6DA", "water": "#8FBAC6", "land": "#EFEBDD", "land_line": "#4A4552", "border": "#4A4552",
+        "halo": "#FFFFFF", "north": ("#26302E", "#B4BFBB"), "title": "sans",
+        "fills": ("#E3D9C2", "#BFD3C1", "#E7C7B0", "#C5CDE0", "#DDC6D6", "#CFD8A8"),
+        "relief": ("#5E8C7A", "#A9BF8A", "#E9DCA6", "#D9A46C", "#A8694A", "#EADFD4"),
+        "point": "#A3262A", "line": "#3E6F8A", "like": "claro", "art": "iluminado",
+    },
+    "marino": {
+        "page": "#0A1C2E", "ink": "#EAF4F4", "muted": "#8FAAB8", "rule": "#1E3A52", "accent": "#7FD6CB",
+        "map": "#0E2A42", "water": "#0E2A42", "land": "#23272B", "land_line": "#565C62", "border": "#565C62",
+        "halo": "#0A1C2E", "north": ("#EAF4F4", "#4B6A7D"), "title": "serif",
+        "fills": ("#22455C", "#2C4F55", "#4A4638", "#3B3F63", "#513F55", "#3F5140"),
+        "relief": ("#1B2A49", "#3B4F6B", "#8A7A66", "#C7A77B", "#EAD9B0"),
+        "ramp": ("#17364F", "#23607A", "#3E95A0", "#8FCFBE", "#F2EFC9"),
+        "point": "#FFD166", "line": "#7FD6CB", "like": "oscuro", "art": "marino",
+    },
+    "plumilla": {
+        "page": "#F5EEDC", "ink": "#2B2620", "muted": "#665B4B", "rule": "#CFC2A5", "accent": "#8C3B2A",
+        "map": "#F1E8D2", "water": "#E3E2D2", "land": "#F1E8D2", "land_line": "#4A4034", "border": "#4A4034",
+        "halo": "#F5EEDC", "north": ("#2B2620", "#BBAA8A"), "title": "serif",
+        "fills": ("#E8D3A2", "#D3D8B4", "#E8CDB2", "#CFD8D6", "#E2CBC3", "#DDD0A0"),
+        "relief": ("#F1E8D2", "#E6D9BC", "#D6C4A0", "#BBA47E"),
+        "point": "#8C3B2A", "line": "#5A6F78", "like": "atlas", "art": "plumilla", "texture": "papel",
+    },
+    "fantasia": {
+        "page": "#EFE0BD", "ink": "#33251A", "muted": "#66523A", "rule": "#C3A97A", "accent": "#9B2D20",
+        "map": "#EAD9B2", "water": "#DCCDA6", "land": "#EAD9B2", "land_line": "#6B5136", "border": "#9B2D20",
+        "halo": "#EFE0BD", "north": ("#33251A", "#B39768"), "title": "serif",
+        "fills": ("#E3CB93", "#CFCE9A", "#DFB98E", "#C7CDB8", "#D9B7A4", "#D8C484"),
+        "relief": ("#EAD9B2", "#DCC596", "#C4A671"),
+        "point": "#9B2D20", "line": "#5B4630", "like": "atlas", "art": "fantasia", "texture": "gastado",
+        "hand": True,
+    },
+    "crestas": {
+        "page": "#101114", "ink": "#F4F4F0", "muted": "#9A9A98", "rule": "#2C2D31", "accent": "#F2C14E",
+        "map": "#101114", "water": "#101114", "land": "#101114", "land_line": "#3A3C42", "border": "#3A3C42",
+        "halo": "#101114", "north": ("#F4F4F0", "#5A5C62"), "title": "sans",
+        "fills": ("#2B2F36", "#323A36", "#3A332E", "#30334A", "#3C2F3C", "#36382B"),
+        "relief": ("#1A1C21", "#5B5E66", "#F4F4F0"),
+        "point": "#F2C14E", "line": "#7FB7BE", "like": "oscuro", "art": "crestas",
+    },
+    "bloques": {
+        "page": "#FFFFFF", "ink": "#1E2430", "muted": "#5D6675", "rule": "#DADFE6", "accent": "#C4281B",
+        "map": "#D9E3EA", "water": "#5DA9D6", "land": "#E4E0D0", "land_line": "#B9B5A6", "border": "#E4E0D0",
+        "halo": "#FFFFFF", "north": ("#1E2430", "#AAB3C0"), "title": "sans",
+        "fills": ("#F5CD2F", "#8CC152", "#F29B4B", "#7FBCE8", "#F0A0A8", "#D7C59A"),
+        "relief": ("#3E8E4B", "#97C35A", "#F5CD2F", "#E08A2E", "#8A5533", "#F4F4F2"),
+        "ramp": ("#FBE98A", "#F5CD2F", "#F0892B", "#C4281B", "#6B1E3A"),
+        "point": "#C4281B", "line": "#0D69AB", "like": "claro", "art": "bloques", "recolor": True,
+    },
+    "acuarela": {
+        "page": "#FCFAF4", "ink": "#33404A", "muted": "#66727B", "rule": "#DEDACD", "accent": "#B4563C",
+        "map": "#FBF8F0", "water": "#A9CEDC", "land": "#EFE6CF", "land_line": "#D8CDB2", "border": "#FBF8F0",
+        "halo": "#FCFAF4", "north": ("#33404A", "#BAC3C6"), "title": "serif",
+        "fills": ("#F0C36D", "#9CC5A1", "#E79C83", "#9DBBDC", "#C9A6CF", "#CFC36E"),
+        "relief": ("#7FB39A", "#B9CF95", "#F0DDA0", "#E3AE78", "#C08468", "#F5EFE6"),
+        "ramp": ("#F6E3B0", "#F0BE77", "#E08A6E", "#B75C7A", "#6B4A86"),
+        "point": "#A63A2E", "line": "#4B86A6", "like": "claro", "art": "acuarela", "recolor": True, "hand": True,
+    },
+    "boceto": {
+        "page": "#FBF8F1", "ink": "#34322F", "muted": "#66625B", "rule": "#D9D3C5", "accent": "#2F6DA8",
+        "map": "#FAF7EF", "water": "#A9CBE0", "land": "#EFE7D2", "land_line": "#8A8478", "border": "#5A564E",
+        "halo": "#FBF8F1", "north": ("#34322F", "#BDB7AA"), "title": "sans",
+        "fills": ("#F2C14E", "#8DBF7F", "#EE8E6A", "#7FAEDB", "#C79AD0", "#D6CC6B"),
+        "relief": ("#7FB08A", "#C2CF85", "#F2DA8C", "#E3A767", "#B9785A", "#F3EEE4"),
+        "ramp": ("#F8E3A0", "#F4B860", "#EC7F5A", "#C24D6B", "#6E3B7A"),
+        "point": "#C2392E", "line": "#2F6DA8", "like": "claro", "art": "boceto", "recolor": True, "hand": True,
+    },
+    "tipografico": {
+        "page": "#FFFFFF", "ink": "#1C1C1C", "muted": "#606060", "rule": "#D8D8D8", "accent": "#B3261E",
+        "map": "#FFFFFF", "water": "#FFFFFF", "land": "#FFFFFF", "land_line": "#D0D0D0", "border": "#E4E4E4",
+        "halo": "#FFFFFF", "north": ("#1C1C1C", "#B8B8B8"), "title": "serif",
+        "fills": ("#F2EBDD", "#E5EEE6", "#F5E6DE", "#E4EAF2", "#EFE5EF", "#EEF0DC"),
+        "relief": ("#EDF0EA", "#F7F4E8", "#F0E3D3", "#DCC9B8"),
+        "point": "#B3261E", "line": "#1C1C1C", "like": "claro", "words": True,
+    },
 }
 
+RELIEF = ("dramatico", "cartel", "iluminado", "marino", "plumilla", "fantasia", "crestas")   # parten del terreno
+FILTERS = ("bloques", "acuarela", "boceto")                                                  # transforman lo que haya
+EFFECTS = ("resaltar", "elevado", "hundido", "banda", "despegado", "desenfoque", "gris")                  # tratamientos de `focus`
+TEXTURES = ("papel", "doblado", "arrugado", "gastado", "vineta")
+VIEWS = ("polo sur", "polo norte", "globo", "mundo")
+
 _STYLE_WORDS = (
+    ("dramatico", r"dramatic[oa]s?|dramatique|cinematografic[oa]|cinematic|epic[oa]"),
+    ("cartel", r"cartel(?:es)?|poster(?:es|s)?|afiches?|affiches?|wpa|parque nacional|national park"),
+    ("iluminado", r"iluminad[oa]s?|tanaka|illuminated|illuminees?|maqueta de capas"),
+    ("marino", r"marin[oa]s?|submarin[oa]s?|batimetri\w*|bathymetr\w*|sea ?floor|ocean ?floor|fond marin|fundo do mar|fondo del mar"),
+    ("plumilla", r"plumillas?|a tinta|tinta china|achurad[oa]s?|hachur\w*|hachures?|pen and ink|pen-and-ink|encre|bico de pena|grabado"),
+    ("fantasia", r"fantas\w*|tolkien|tierra media|middle[- ]earth|terra media|terre du milieu|anillos|mapa del tesoro|treasure|tesouro"),
+    ("crestas", r"crestas?|perfiles apilados|ridge ?lines?|joy ?plot|joy division|unknown pleasures|lignes de crete|cristas?"),
+    ("bloques", r"bloques?|lego|ladrillos?|bricks?|briques?|blocos?|tijolos?"),
+    ("acuarela", r"acuarelas?|water ?colou?rs?|aquarelles?|aquarelas?"),
+    ("boceto", r"bocetos?|croquis|lapiz|lapices|a mano|dibujad[oa]|sketch\w*|pencils?|crayons?|hand[- ]drawn|esbocos?|lapis|dessine\w*|desenhad[oa]"),
+    ("tipografico", r"tipografic[oa]s?|typographic|typographique|(?:de|con|hecho de|solo) (?:palabras|letras|nombres)"),
     ("brillo", r"brillo\w*|brillantes?|luminos\w*|luciernagas?|neon|firefly|glow\w*|resplandec\w*|lumineu\w*|vagalumes?"),
     ("recorte", r"recort(?:e|es|ado|ada) de papel|papel recortado|recorte|collage|paper ?cut\w*|cut ?out|papercut|"
                 r"papier (?:decoupe|coupe)|recortado"),
@@ -118,6 +231,103 @@ def parse_style(text, default="claro"):
         if re.search(r"\b(?:%s)\b" % rx, n):
             return key
     return default
+
+
+def flat_style(text):
+    """(estilo sin dibujo, ¿se pidió uno dibujado?): los mapas en serie y las animaciones cambian de lugar en cada página o cuadro."""
+    key = nelson_style(set(), False) if NELSON.search(normalize(str(text or ""))) else parse_style(text)
+    drawn = bool(STYLES[key].get("art") or STYLES[key].get("words"))
+    return (STYLES[key]["like"] if drawn else key), drawn
+
+
+FLAT_NOTE = ("Los estilos dibujados (acuarela, plumilla, relieve…) son para un solo mapa: aquí usé un estilo parecido sin dibujo.")
+
+_EFFECT_WORDS = (
+    ("elevado", r"elevad\w*|levant\w*|flot(?:e|a|ar|ando|ante)|raised|floating|elevated|sureleve\w*|flutuand\w*"),
+    ("hundido", r"hundid\w*|sumid\w*|calad\w*|depressed|sunken|recessed|enfonce\w*|afundad\w*"),
+    ("banda", r"banda\w*|franja\w*|borde interior|inner (?:band|glow)|national geographic|faixa|bande"),
+    ("despegado", r"despega\w*|desprend\w*|peel\w*|descolad\w*|decolle\w*"),
+    ("desenfoque", r"desenfo\w*|borros\w*|difumina\w*|blur\w*|flou\w*|desfoc\w*"),
+    ("gris", r"gris(?:es)?|blanco y negro|sin color|gr[ae]y(?:scale)?|black and white|cinza|preto e branco|noir et blanc"),
+    ("resaltar", r"resalt\w*|highlight\w*|destac\w*|luz"),
+)
+_TEXTURE_WORDS = (
+    ("doblado", r"dobl(?:ad\w*|ez|eces|ar)|pliegues?|fold\w*|plie\w*|dobrad\w*"),
+    ("arrugado", r"arrug\w*|crumpled|wrinkled|froisse\w*|amassad\w*"),
+    ("gastado", r"gastad\w*|desgastad\w*|viej[oa]|rot[oa]|worn|tattered|old|use\w*|velho"),
+    ("vineta", r"vinet\w*|vignett\w*|orillas? oscuras?|bordes? oscuros?|vinheta"),
+    ("papel", r"papel|paper|papier|textura|texture"),
+)
+_VIEW_WORDS = (
+    ("polo sur", r"polo sur|polo sul|south pol\w*|pole sud|antartid\w*|antarctic\w*"),
+    ("polo norte", r"polo norte|north pol\w*|pole nord|artic[oa]|arctic|polar"),
+    ("globo", r"globos?|globe|esfera|sphere|planeta|planet|desde el espacio|from space"),
+    ("mundo", r"mundo|mundial|planisferio|world|monde|equal earth"),
+)
+
+
+def _pick(text, words):
+    n = normalize(str(text or "")).replace("_", " ")
+    return next((key for key, rx in words if re.search(r"\b(?:%s)\b" % rx, n)), None)
+
+
+# Simbologías de Simbología avanzada que se pueden pedir para una capa dentro de un mapa (las demás piden un campo o un terreno).
+# clave → (geometrías, estilo que le va si no se dice otro, ¿colores distintos entre vecinos?)
+SYMBOLS = {
+    "cruz": ("polygon", "claro", True), "madera": ("polygon", "atlas", True), "acuarela": ("polygon line", "claro", True),
+    "papel": ("polygon", "recorte", True), "banda": ("polygon", "atlas", True), "humo": ("polygon", "claro", True),
+    "rayado": ("polygon", "claro", True), "oleaje": ("polygon", "atlas", False),
+    "costa": ("polygon", "atlas", False), "punteado": ("polygon", "atlas", False), "sombra": ("line polygon", "claro", False),
+    "borde": ("line", "claro", False), "rio": ("line", "claro", False), "cometa": ("line", "oscuro", False),
+    "luciernaga": ("point line polygon", "oscuro", False), "destello": ("point", "oscuro", False), "orbe": ("point", "claro", False),
+    "achurado": ("line", "atlas", False), "montanas": ("point polygon", "atlas", False), "cerros": ("point polygon", "atlas", False),
+    "arboles": ("point polygon", "atlas", False),
+}
+
+
+def parse_symbols(value):
+    """«cruz», «cruz:Municipios, rio:Ríos» o una lista → [(simbología, capa o None)]. ValueError si una no existe."""
+    parts = value if isinstance(value, (list, tuple)) else str(value or "").split(",")
+    out = []
+    for part in parts:
+        key, _sep, layer = str(part).partition(":")
+        key = normalize(key).strip().replace(" ", "_")
+        if not key:
+            continue
+        if key not in SYMBOLS:
+            raise ValueError("No conozco la simbología «%s» para un mapa. Hay: %s." % (key, ", ".join(SYMBOLS)))
+        out.append((key, layer.strip() or None))
+    return out
+
+
+def parse_effect(text):
+    """«que flote», «el resto borroso» → clave de EFFECTS o None."""
+    return _pick(text, _EFFECT_WORDS)
+
+
+def parse_texture(text):
+    """«papel doblado» → clave de TEXTURES o None."""
+    return _pick(text, _TEXTURE_WORDS)
+
+
+def parse_view(text):
+    """«visto desde el polo sur», «en un globo» → clave de VIEWS o None."""
+    return _pick(text, _VIEW_WORDS)
+
+
+NELSON = re.compile(r"\b(?:john|jhon|jon|jonh) nels[oe]n\b|\bnelson maps\b")
+
+
+def nelson_style(kinds, relief, sea=False):
+    """Estilo que le queda a los datos cuando sólo piden «como los de John Nelson». `kinds`: qué hay a la vista
+    («point», «line», «polygon», «raster»); `relief`: hay un modelo de elevación."""
+    if relief:
+        return "marino" if sea else "dramatico"
+    if "polygon" in kinds:
+        return "acuarela"
+    if "point" in kinds or "line" in kinds:
+        return "brillo"
+    return "dramatico"
 
 
 def parse_screen(text):

@@ -183,9 +183,11 @@ class Book:
         self.run = None                      # ejecuta una herramienta de Owen: run(nombre, argumentos)
         self.target = None                   # la escena que espera el terreno que se está preparando
         self.loading = False
+        self.grounded = {}                   # escena → el MDE que se eligió en Simbología avanzada
         project = QgsProject.instance()
         self._links = [(iface.projectRead, self.load), (iface.newProjectCreated, self.load), (project.writeProject, self._remember_cameras),
-                       (iface.mapCanvas().layersChanged, self._map_changed)]
+                       (iface.mapCanvas().layersChanged, self._map_changed),
+                       (project.layersWillBeRemoved, self._let_go)]
         root = project.layerTreeRoot()
         self._links += [(getattr(root, name), self._tree_changed) for name in ("visibilityChanged", "addedChildren", "removedChildren", "nameChanged")]
         if hasattr(project, "aboutToBeCleared"):
@@ -325,7 +327,27 @@ class Book:
         m = maps.manager()
         return m.scene_pages.get(sid) if m is not None else None
 
-    def create(self):
+    def open_from_panel(self, terrain, scale, outline):
+        """«Abrir vista 3D» de Simbología avanzada: la escena que ya hay, o una nueva si se eligió otro terreno. Devuelve su id."""
+        sid = self.current()
+        if sid is None or terrain is not None and self.grounded.get(sid) != terrain.id():
+            sid = self.create(terrain)
+            if sid is None:
+                return None
+            if terrain is not None:
+                self.grounded[sid] = terrain.id()
+        else:
+            self.show(sid)
+        scene = self.scenes[sid]
+        if scale != 1 and scene.data["dem"] and scale != scene.data["exaggeration"]:
+            self.change(sid, exaggeration=scale)
+        if _alive(scene.canvas):
+            edges = self.action(sid, "m3DActionEnableEyeDome")
+            if edges is not None and edges.isChecked() != outline:
+                edges.trigger()
+        return sid
+
+    def create(self, terrain=None):
         """Una pestaña de escena vacía. Si el mapa ya enseña una zona, se arma con ella; si no, la pregunta ahí mismo."""
         used, k = {s.data["name"] for s in self.scenes.values()}, 1
         while tr("Escena %d") % k in used:
@@ -339,7 +361,9 @@ class Book:
             return None
         self.show(sid)
         if self._view_fits():
-            self.make(sid, "")
+            self.make(sid, "", terrain.id() if terrain is not None else "")
+        elif terrain is not None:
+            self.make(sid, terrain.name(), terrain.id())
         return sid
 
     def _view_fits(self):
@@ -586,7 +610,7 @@ class Book:
     def _rescale(self, scene):
         """QGIS estira las altitudes pero no la extrusión: terrazas y curvas llevan la exageración en su altura."""
         for layer in self._map_layers(scene):
-            config = symbol3d.saved(layer) if hasattr(layer, "renderer3D") else None
+            config = symbol3d.saved(layer) if symbol3d.can_rise(layer) else None
             if config and config["scaled"] and config["enabled"] and layer.customProperty("owen_escala3d") != scene.data["exaggeration"]:
                 symbol3d.apply(layer, config, scene.data["exaggeration"])
                 layer.setCustomProperty("owen_escala3d", scene.data["exaggeration"])
@@ -623,6 +647,20 @@ class Book:
         if scene is not None and scene.identify != bool(on):
             scene.identify = bool(on)
             self._apply(scene)
+
+    def _let_go(self, ids):
+        """Se van a borrar capas del proyecto: antes salen de las vistas. QGIS las quita un momento después, con la capa ya borrada, y se cierra."""
+        gone = set(ids)
+        for scene in self.scenes.values():
+            if _alive(scene.canvas):
+                settings, was = scene.canvas.mapSettings(), scene.busy
+                keep = [x for x in settings.layers() if x.id() not in gone]
+                scene.busy = True
+                try:
+                    if len(keep) != len(settings.layers()):
+                        settings.setLayers(keep)
+                finally:
+                    scene.busy = was
 
     def _map_changed(self, *_):
         from qgis.PyQt.QtCore import QTimer

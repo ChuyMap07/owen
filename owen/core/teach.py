@@ -280,7 +280,8 @@ TEACH = {
                      ["En el diseñador: Atlas › Exportar atlas como PDF (o como imágenes)."]),
     "design_map": (
         "Hice un mapa con diseño: el título manda, la simbología va ordenada a un lado, el contexto queda en tonos "
-        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron.",
+        "suaves y los datos resaltan. Los colores nuevos sólo viven en este mapa: tus capas no cambiaron. Si pediste un estilo dibujado "
+        "(relieve, acuarela, plumilla…), el dibujo es una imagen hecha a la medida de la hoja y queda guardada en Mapas_artisticos.",
         ["Proyecto › Nuevo diseño de impresión y Añadir elemento › Añadir mapa.",
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
@@ -301,6 +302,32 @@ TEACH = {
          "En la vista, Configurar › Terreno: tipo «MDE (capa ráster)», elige tu modelo de elevación y sube la Escala vertical a 2 o 3.",
          "En una capa de polígonos, Propiedades › Vista 3D › Símbolo único, y en Extrusión pon el campo de altura (o pisos × 3).",
          "Gira con el botón central del ratón y acerca con la rueda."]),
+    "open_symbology": (
+        "La simbología decide qué ve primero quien lee el mapa. El panel reúne en un lugar los renderizadores, las variables visuales, los "
+        "efectos y las etiquetas, y cada cambio se ve al momento.",
+        ["Selecciona la capa en el panel Capas.", "Pulsa el icono Simbología avanzada, arriba de la lista de capas.",
+         "Elige el tipo en la primera pestaña; etiquetas, efectos, terreno y galería están en el menú ≡."]),
+    "apply_symbol_recipe": (
+        "Un efecto cartográfico es un símbolo de varias capas: repite la misma figura con otro tamaño, desenfoque o transparencia. Úsalo en lo "
+        "que quieres destacar y deja lo demás discreto; si todo brilla, nada destaca.",
+        ["Selecciona la capa y abre Simbología avanzada, arriba de la lista de capas.", "En el menú ≡ entra a Galería y elige la receta; ajusta color y tamaño.",
+         "Para verlo por dentro: Propiedades › Simbología, y abre las capas del símbolo y sus Efectos."]),
+    "terrain_style": (
+        "Un sombreado común usa una sola luz y pierde las laderas que quedan paralelas a ella. Combinar varias luces, la pendiente o la niebla "
+        "de los valles da profundidad sin tapar los datos que van encima.",
+        ["Ráster › Análisis › Mapa de sombras (hillshade), con «Multidireccional».",
+         "Ráster › Análisis › Pendiente, para oscurecer las laderas fuertes.",
+         "Propiedades › Simbología: modo de mezcla Multiplicar, y baja la opacidad.",
+         "O en Simbología avanzada, menú ≡ › Terreno, elige el relieve ya combinado."]),
+    "export_arcgis_style": (
+        "Un archivo .lyrx guarda cómo se ve la capa, no sus datos: quien lo reciba necesita también la capa.",
+        ["Selecciona la capa y abre Simbología avanzada.", "En el menú ≡ elige exportar a .lyrx.",
+         "En ArcGIS Pro: agrega la capa, abre Simbología › Importar y elige el archivo."]),
+    "use_arcgis_gallery": (
+        "Una galería de símbolos ahorra dibujar desde cero y hace que tus mapas se parezcan entre sí. Los símbolos son del ArcGIS Pro que "
+        "tienes instalado: Owen los lee de tu equipo y no los reparte.",
+        ["Selecciona la capa y abre Simbología avanzada, arriba de la lista de capas.", "En el menú ≡ entra a Galería y elige la de ArcGIS Pro.",
+         "Busca por nombre o por categoría y pulsa el símbolo para aplicarlo."]),
     "relief_3d": (
         "Cada terraza agrupa el terreno entre dos altitudes y se levanta completa, como una maqueta de cartón: así se leen los desniveles sin "
         "fijarse en los colores. El intervalo decide el detalle: muchos escalones se confunden y pocos esconden las formas.",

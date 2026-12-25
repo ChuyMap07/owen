@@ -62,6 +62,9 @@ class _Surface:
             self.add_dock(_right_area(), self.dock)
             self.dock.visibilityChanged.connect(self.tab.set_checked)
             _WhenShown(self.dock, lambda: self.plugin.alternate(self))
+            if self.layout is None:
+                from .core import symbology
+                symbology.beside(self.window, self.dock)
         return self.dock
 
     def toggle(self, show):
@@ -206,6 +209,7 @@ class OwenPlugin:
             pass
         self._start_maps()
         self._start_scenes()
+        self._start_symbology()
         # Asistente de errores: botón «Preguntar a Owen» cuando falla un geoproceso o un script.
         self.error_watcher = None
         try:
@@ -275,19 +279,40 @@ class OwenPlugin:
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
 
+    def _start_symbology(self):
+        """El panel Simbología avanzada, con su botón en la barra del panel Capas. Si sigue activo el complemento suelto, manda ése."""
+        try:
+            from .core import symbology
+            if symbology.enabled() and symbology.standalone_active():
+                from qgis.PyQt.QtCore import QTimer
+                QTimer.singleShot(3000, lambda: self._offer_own(symbology.retire_standalone, tr(
+                    "Owen ya trae Simbología avanzada. Para usar la de Owen hay que desactivar el complemento suelto; "
+                    "la simbología de tus proyectos se conserva.")))
+                return
+            symbology.start(self.iface)
+        except Exception:  # noqa: BLE001 - nunca impedir que cargue
+            pass
+
+    def initProcessing(self):  # noqa: N802 - nombre de QGIS: qgis_process carga sólo las herramientas de Procesos
+        from .core import symbology
+        symbology.start_provider()
+
     def _offer_own_maps(self):
+        from .core import maps
+        self._offer_own(maps.retire_standalone, tr("Owen ya trae Multimap Layout. Para usar el de Owen hay que desactivar el "
+                                                   "complemento suelto; tus mapas y layouts se conservan."))
+
+    def _offer_own(self, retire, text):
         if self.main is None:
             return
         from qgis.PyQt.QtWidgets import QPushButton
-        from .core import maps
         bar = self.iface.messageBar()
-        item = bar.createMessage("Owen", tr("Owen ya trae Multimap Layout. Para usar el de Owen hay que desactivar el "
-                                            "complemento suelto; tus mapas y layouts se conservan."))
+        item = bar.createMessage("Owen", text)
         button = QPushButton(tr("Usar el de Owen"))
 
         def go():
             bar.popWidget(item)
-            maps.retire_standalone()
+            retire()
             bar.pushSuccess("Owen", tr("Listo. Guarda tu proyecto y reinicia QGIS."))
         button.clicked.connect(go)
         item.layout().addWidget(button)
@@ -490,6 +515,11 @@ class OwenPlugin:
             scene_view.stop()
         except Exception:  # noqa: BLE001
             pass
+        try:
+            from .core import symbology
+            symbology.stop()
+        except Exception:  # noqa: BLE001
+            pass
         try:                       # primero los mapas: devuelve sus capas al proyecto y la ventana a su lugar
             from .core import maps
             maps.unwatch(self._one_owen)
@@ -567,6 +597,12 @@ class OwenPlugin:
                 maps.apply(self.iface)
                 self._place_catalog_tab()
                 self._start_scenes()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from .core import symbology
+            if symbology.enabled() != (symbology.panel() is not None) and not symbology.standalone_active():
+                symbology.apply(self.iface)
         except Exception:  # noqa: BLE001
             pass
         for surface in [self.main] + list(self.designers.values()):

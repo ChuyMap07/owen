@@ -91,11 +91,12 @@ class QgisTools:
         from . import site_study_tools, site_tools
         site_tools.register(self)
         site_study_tools.register(self)
-        from . import route_tools, scene3d_tools
+        from . import route_tools, scene3d_tools, symbology_tools
         route_tools.register(self)
         scene3d_tools.register(self)
         from . import basin_tools
         basin_tools.register(self)
+        symbology_tools.register(self)
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,
                        workflow_tools, geocode_tools, chart_tools, db_tools, app_tools, coords_tools,

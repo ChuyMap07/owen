@@ -252,9 +252,43 @@ def _text_clause(text, n):
     return None
 
 
+_ART_OFF = ((r"textura|papel|dobleces|arrugas|pliegues|vineta", "texture", "no"), (r"barras (?:por ano|de tiempo)|linea de tiempo", "timeline", "no"),
+            (r"globo|vista del polo", "view", "no"), (r"punto de cruz|grabado(?: en madera)?|simbologia especial|oleaje|punteado", "symbols", "no"), (r"relieve oblicuo|oblicuo|vista oblicua", "oblique", False),
+            (r"desenfoque|sombra del lugar|efecto(?: del lugar)?", "focus_effect", "no"))
+
+
+def _art_change(text, n, context, designer, rules):
+    """Opciones de dibujo para el mapa que ya existe: «pásalo a acuarela», «que Jalisco flote y lo demás en gris», «quítale el papel»."""
+    if _MAKE_NEW.search(n):
+        return None
+    if re.search(r"\b(?:quita\w*|sin|elimina)\b", n):
+        for rx, key, value in _ART_OFF:
+            if re.search(r"\b(?:quita\w*|sin|elimina) (?:la |el |las |los )?(?:%s)\b" % rx, n):
+                return {key: value}
+        return None
+    found = rules.options(text, n, context)
+    if not designer and not re.search(r"\b(?:layouts?|mapas?|disenos?|laminas?|hojas?|maps?|cartes?)\b", n):
+        from .symbology_rules import symbology_intent
+        if "symbols" in found or symbology_intent(text, n, context):
+            return None                     # «ponle a Municipios el efecto acuarela» cambia la capa, no el layout
+    if set(found) == {"focus"}:         # «resalta Jalisco» ya lo entendía la regla de siempre
+        return None
+    if not found:
+        return None
+    about = designer or re.search(r"\b(?:layout|mapa|diseno|lamina|hoja|\w+l[oae])\b", n) or "focus_effect" in found
+    return found if about else None
+
+
+_MAKE_NEW = re.compile(r"\b(?:haz(?:me)?|hacer|crea\w*|genera\w*|quiero|necesito|dame|arma\w*|prepara\w*) (?:un|una|otro|otra)\b")
+
+
 def _page_clause(text, n, context):
     from ..core.map_style import parse_style
+    from . import art_rules
     designer = in_designer(context)
+    art = _art_change(text, n, context, designer, art_rules)
+    if art:
+        return [_step("edit_layout_page", **art)]
     m = re.search(r"\b(?:resalta|destaca|enfoca|ilumina)\s+(?:s[oó]lo\s+|a\s+)?(?:el\s+estado\s+de\s+|el\s+municipio\s+de\s+)?[«\"']?"
                   r"(?P<p>[A-ZÁÉÍÓÚÑ][\wáéíóúñü .'-]*?)[»\"']?(?:\s+(?:en|del|y)\s+(?:el\s+)?(?:mapa|layout|apaga|oscurece|atenua|aten[uú]a|"
                   r"todo|lo).*)?\s*[.!]?$", text)
@@ -583,6 +617,8 @@ def edit_intent(text, n, context=None):
                 last = "leyenda"
             same = steps and steps[-1]["tool"] == s["tool"] == "edit_layout_item" and steps[-1]["args"]["item"] == s["args"]["item"] and \
                 not set(steps[-1]["args"]) & set(s["args"]) - {"item"}
+            if steps and steps[-1]["tool"] == s["tool"] == "edit_layout_page" and "focus_effect" in s["args"]:
+                same = True                 # «resalta Jalisco y pon lo demás en gris» es un solo cambio
             if same:
                 steps[-1]["args"].update(s["args"])
             else:
