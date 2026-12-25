@@ -13,6 +13,7 @@ from qgis.core import (
 )
 
 from . import line_effects
+from ..compat import replace_layer
 from ..i18n import tr
 
 STACK_MARK = "/*sa_efectos="
@@ -161,7 +162,7 @@ def set_effects(symbol, index, change):
     """``change(capa, efectos)`` edita en sitio copias de la capa ``index`` y de sus efectos; puede devolver otra capa."""
     layer, effects = unwrap(symbol.symbolLayer(index))
     layer = change(layer, effects) or layer
-    symbol.changeSymbolLayer(index, wrap(layer, effects, isinstance(symbol, QgsFillSymbol)))
+    replace_layer(symbol, index, wrap(layer, effects, isinstance(symbol, QgsFillSymbol)))
 
 
 def move_layer(symbol, source, target):

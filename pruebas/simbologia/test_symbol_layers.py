@@ -71,6 +71,24 @@ def test_every_layer_type_opens_and_every_control_writes(kind):
     assert page.minimumSizeHint().width() <= 340
 
 
+def test_replaced_layers_are_let_go():
+    """QGIS reutiliza la memoria de la capa anterior: si Python la conserva, la siguiente sale con el tipo equivocado."""
+    import gc
+
+    from qgis.core import QgsSymbolLayer
+
+    symbol = make_symbol("Fill")
+    page, _received = make_page(symbol)
+    kinds = ("SimpleLine", "MarkerLine", "HashLine", "ArrowLine", "SimpleFill", "GradientFill", "LinePatternFill", "ShapeburstFill")
+    gc.collect()
+    before = {id(x) for x in gc.get_objects() if isinstance(x, QgsSymbolLayer)}
+    for kind in kinds:
+        page.layers_page.change_type(0, kind)
+    gc.collect()
+    kept = [type(x).__name__ for x in gc.get_objects() if isinstance(x, QgsSymbolLayer) and id(x) not in before]
+    assert len(kept) <= 2, kept
+
+
 def test_nested_marker_and_gradient_fields():
     """El marcador de una trama se edita en el mismo panel, y los dos colores del gradiente van juntos."""
     from qgis.PyQt.QtGui import QColor
