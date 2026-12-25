@@ -50,6 +50,7 @@ class SimbologiaAvanzadaPlugin:
         self.iface = iface
         self.dock = None
         self._front = False
+        self.on_dock = None          # Owen: se llama con el panel recién creado, para darle su pestaña lateral
         self.action = None
         self.context_action = None
         self.layers_toolbar = None
@@ -132,6 +133,8 @@ class SimbologiaAvanzadaPlugin:
             self.dock.visibilityChanged.connect(self._sync_button)
             self.iface.currentLayerChanged.connect(self.dock.set_layer)
             self.dock.set_layer(self.iface.activeLayer())
+            if self.on_dock is not None:
+                self.on_dock(self.dock)
         return self.dock
 
     def _place_dock(self):
@@ -160,7 +163,7 @@ class SimbologiaAvanzadaPlugin:
         elif self.dock is not None and not self._front and not self.dock.isHidden():
             self.action.setChecked(True)          # estaba detrás de otra pestaña: pasa al frente
         elif self.dock is not None:
-            self.dock.hide()
+            self.dock.close()                     # como con su X: también se va su pestaña lateral
 
     def show_for_active_layer(self):
         """Abre el panel con la capa activa (la del clic derecho)."""

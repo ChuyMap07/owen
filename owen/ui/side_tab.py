@@ -1,9 +1,11 @@
-"""Pestañas verticales pegadas al borde derecho de QGIS: «Owen» y, con los mapas en pestañas, «Catálogo». Abren y cierran su panel."""
+"""Pestañas verticales pegadas al borde derecho de QGIS: «Owen», «Catálogo» (con los mapas en pestañas) y «Simbología»
+(mientras está abierta). Abren y cierran su panel."""
 
 from qgis.PyQt.QtCore import QRect, QSize, Qt
 from qgis.PyQt.QtGui import QColor, QFont, QIcon, QPainter
 from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar, QToolButton, QWidget
 from ..core.i18n import tr
+from . import theme
 
 
 def _enum(owner, scoped, name):
@@ -15,10 +17,10 @@ def _enum(owner, scoped, name):
 class VerticalTabButton(QToolButton):
     """Botón con el texto girado 90° (se lee de arriba abajo), como una pestaña lateral."""
 
-    def __init__(self, text, parent=None, icon=None, icon_on=None, tip=""):
+    def __init__(self, text, parent=None, icon=None, tip=""):
         super().__init__(parent)
         self._text = text
-        self._icon, self._icon_on = icon, icon_on or icon       # `icon_on`: con la pestaña elegida, sobre fondo oscuro
+        self._icon, self._drawn = icon, {}        # un QIcon, o una función que lo dibuja en el color que se le pida
         self.setCheckable(True)
         self.setToolTip(tip)
         self.setAccessibleName(text)
@@ -38,29 +40,42 @@ class VerticalTabButton(QToolButton):
         return self.sizeHint()
 
     def paintEvent(self, _event):
+        """Con los colores de la interfaz de Owen, según el tema claro u oscuro de QGIS. En reposo no lleva fondo, para que
+        la barra se pierda en la ventana; la abierta se distingue por su tinte y la raya verde del lado del panel."""
+        t = theme.tokens(self)
         p = QPainter(self)
         p.setRenderHint(_enum(QPainter, "RenderHint", "Antialiasing"))
-        rect = self.rect().adjusted(1, 1, -1, -1)
-        if self.isChecked():
-            bg, fg = QColor("#0f766e"), QColor("#ffffff")
-        elif self.underMouse():
-            bg, fg = QColor("#ccfbf1"), QColor("#134e4a")
-        else:
-            bg, fg = QColor("#f0fdfa"), QColor("#134e4a")
-        p.setPen(QColor("#0f766e"))
-        p.setBrush(bg)
-        p.drawRoundedRect(rect, 6, 6)
+        p.setPen(_enum(Qt, "PenStyle", "NoPen"))
+        rect, on, over = self.rect().adjusted(1, 1, -1, -1), self.isChecked(), self.underMouse()
+        color = t["accent_text"] if on else t["text_primary"] if over else t["text_secondary"]
+        if on or over:
+            p.setBrush(QColor(t["accent_soft"] if on else t["bg_elevated"]))
+            p.drawRoundedRect(rect, 6, 6)
+        if on:
+            p.setBrush(QColor(t["accent"]))
+            p.drawRoundedRect(QRect(rect.left(), rect.top() + 6, 3, rect.height() - 12), 1.5, 1.5)
         top = 0
         if self._icon is not None:
-            size = min(self.width() - 6, 20)
-            (self._icon_on if self.isChecked() else self._icon).paint(p, QRect((self.width() - size) // 2, 6, size, size))
-            top = size + 6
-        p.setPen(fg)
+            size = min(self.width() - 8, 18)
+            if not (on or over):
+                p.setOpacity(0.8)
+            self._icon_in(color).paint(p, QRect((self.width() - size) // 2 + 1, 8, size, size))
+            p.setOpacity(1.0)
+            top = size + 8
+        p.setPen(QColor(color))
         p.translate(self.width(), top)
         p.rotate(90)
         p.drawText(QRect(0, 0, self.height() - top, self.width()), _enum(Qt, "AlignmentFlag", "AlignCenter"),
                    self._text)
         p.end()
+
+    def _icon_in(self, color):
+        """El icono: fijo, o dibujado en el color del texto si se dio una función `icono(color)`."""
+        if not callable(self._icon):
+            return self._icon
+        if color not in self._drawn:
+            self._drawn[color] = self._icon(color)
+        return self._drawn[color]
 
     def enterEvent(self, event):
         self.update()
@@ -81,7 +96,7 @@ class SideTabBar(QToolBar):
         self.setMovable(False)
         self.setFloatable(False)
         self.setOrientation(_enum(Qt, "Orientation", "Vertical"))
-        self.setStyleSheet("QToolBar { border: none; spacing: 4px; padding: 2px; }")
+        self.setStyleSheet("QToolBar { border: none; spacing: 2px; padding: 2px; }")
         import os
         icon = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "owen.svg")
         self._gap = QWidget()
@@ -98,9 +113,9 @@ class SideTabBar(QToolBar):
         self._gap.setFixedHeight(max(0, height))
         self._gap_place.setVisible(height > 0)
 
-    def add_tab(self, text, icon, icon_on, tip, on_toggle):
+    def add_tab(self, text, icon, tip, on_toggle):
         """Otra pestaña debajo de la de Owen. Para quitarla: `removeAction(boton.place)`."""
-        button = VerticalTabButton(text, self, icon, icon_on, tip)
+        button = VerticalTabButton(text, self, icon, tip)
         button.toggled.connect(on_toggle)
         button.place = self.addWidget(button)
         return button

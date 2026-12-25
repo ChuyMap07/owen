@@ -16,7 +16,7 @@ Debajo del mapa hay una pestaña por cada mapa y cada layout del proyecto. Cada 
 
 ## El Catálogo
 
-El **Catálogo** es la lista de todos los mapas, layouts y escenas del proyecto. Se abre con su pestaña, en la orilla derecha, debajo de la de **Owen**. Las dos comparten el mismo lugar: al abrir una se cierra la otra, y un segundo clic en la misma la esconde.
+El **Catálogo** es la lista de todos los mapas, layouts y escenas del proyecto. Se abre con su pestaña, en la orilla derecha, debajo de la de **Owen**. Comparten el mismo lugar, también con **Simbología** cuando la tienes abierta: al abrir una se esconde la otra, y un segundo clic en la misma la guarda.
 
 - Doble clic en un elemento lo abre.
 - Con clic derecho puedes crear, duplicar o cambiar el nombre.
