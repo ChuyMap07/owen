@@ -10,11 +10,12 @@ PATH = os.path.join(HERE, "..", "owen", "core", "child_process.py")
 spec = importlib.util.spec_from_file_location("child_process", PATH)
 cp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cp)
-fails = []
+fails, done = [], []
 
 
 def ck(name, ok):
     print(("OK   " if ok else "FAIL ") + name)
+    done.append(name)
     fails.extend([] if ok else [name])
 
 
@@ -55,5 +56,5 @@ if sys.platform == "win32":
     shutil.rmtree(work, ignore_errors=True)
 else:
     ck("fuera de Windows no hace nada", cp.close_orphans("/a/llama-server") == 0 and cp.tie(None) is False)
-print("%d fallas" % len(fails))
+print("%d / %d" % (len(done) - len(fails), len(done)))
 sys.exit(bool(fails))
