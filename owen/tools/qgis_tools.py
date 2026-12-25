@@ -80,6 +80,8 @@ class QgisTools:
         self.canvases = CanvasTracker(iface)
         self.project.cleared.connect(self._clear_project)
         self.project.layersAdded.connect(self._note_loaded)
+        from ..core import geo_style
+        self.project.layersAdded.connect(geo_style.follow)
         self.registry = ToolRegistry()
         from ..core import settings
         from ..core.worklog import Worklog

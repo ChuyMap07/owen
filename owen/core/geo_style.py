@@ -122,18 +122,17 @@ MEASURE_TYPES = (
 CHECK_RULE = ("Revisar: la carta dibuja otro valor", "\"comparacion\" = 'distinta'")
 
 
-def measure_rules(kinds):
-    """[(etiqueta, expresión, color, dibujo)] para los tipos que hay en la capa; el último es «lo demás»."""
+def measure_rules():
+    """[(etiqueta, expresión, color, dibujo)] de todos los tipos; el último es «lo demás». Cada capa se queda
+    con las que usa (only_present)."""
     own = []
     for types, label, upright, col, mark, mark_v in MEASURE_TYPES:
-        if not set(types) & set(kinds):
-            continue
         these = "\"tipo\" IN (%s)" % ", ".join("'%s'" % t for t in types)
         own.append((label, these + " AND \"dir_echado\" IS NOT NULL AND \"echado\" > 0", col, mark))
         if upright:
             own.append((upright, these + " AND \"echado\" = 90 AND \"dir_echado\" IS NULL", col, mark_v))
     # QGIS aplica todas las reglas que se cumplen: las generales dejan fuera lo que ya tiene la suya
-    taken = " AND NOT (%s)" % " OR ".join("(%s)" % e for _l, e, _c, _m in own) if own else ""
+    taken = " AND NOT (%s)" % " OR ".join("(%s)" % e for _l, e, _c, _m in own)
     return own + [(label, e if e == "ELSE" else e + taken, "#7a1f1f", _MARKS[key]) for key, label, e in MEASURE_RULES]
 
 
@@ -142,18 +141,13 @@ def _svg(text):
     return "base64:" + base64.b64encode(text.encode("utf-8")).decode("ascii")
 
 
-def style_measures(layer):
-    """Datos estructurales: el símbolo gira con el rumbo (regla de la mano derecha) y muestra el echado."""
-    from qgis.core import (QgsMarkerSymbol, QgsPalLayerSettings, QgsProperty, QgsRuleBasedRenderer,
-                           QgsSvgMarkerSymbolLayer, QgsSymbolLayer, QgsTextBufferSettings, QgsTextFormat,
-                           QgsVectorLayerSimpleLabeling)
-    from qgis.PyQt.QtGui import QColor
-    col = "#7a1f1f"
+def _measure_children():
+    """Las reglas de simbología de todos los tipos de medición."""
+    from qgis.core import QgsMarkerSymbol, QgsProperty, QgsRuleBasedRenderer, QgsSvgMarkerSymbolLayer, QgsSymbolLayer
     prop = getattr(QgsSymbolLayer, "Property", QgsSymbolLayer)
     angle = getattr(prop, "Angle", None) or getattr(prop, "PropertyAngle", None)
-    root = QgsRuleBasedRenderer.Rule(None)
-    field = layer.fields().indexOf("tipo")
-    for label, expr, tint, mark in measure_rules(layer.uniqueValues(field) if field >= 0 else ()):
+    out = []
+    for label, expr, tint, mark in measure_rules():
         sl = QgsSvgMarkerSymbolLayer(_svg(_BAR % (tint, tint, mark)), 5.0)
         sl.setDataDefinedProperty(angle, QgsProperty.fromExpression("coalesce(\"rumbo\", 0)"))
         sym = QgsMarkerSymbol()
@@ -161,12 +155,24 @@ def style_measures(layer):
         rule = QgsRuleBasedRenderer.Rule(sym, 0, 0, "" if expr == "ELSE" else expr, label)
         if expr == "ELSE":
             rule.setIsElse(True)
+        out.append(rule)
+    ring = QgsMarkerSymbol.createSimple({"name": "circle", "color": "0,0,0,0", "outline_color": "#e60000",
+                                         "outline_width": "0.6", "size": "7"})
+    out.append(QgsRuleBasedRenderer.Rule(ring, 0, 0, CHECK_RULE[1], CHECK_RULE[0]))
+    return out
+
+
+def style_measures(layer):
+    """Datos estructurales: el símbolo gira con el rumbo (regla de la mano derecha) y muestra el echado."""
+    from qgis.core import (QgsPalLayerSettings, QgsRuleBasedRenderer, QgsTextBufferSettings, QgsTextFormat,
+                           QgsVectorLayerSimpleLabeling)
+    from qgis.PyQt.QtGui import QColor
+    col = "#7a1f1f"
+    root = QgsRuleBasedRenderer.Rule(None)
+    for rule in _measure_children():
         root.appendChild(rule)
-    if layer.fields().indexOf("comparacion") >= 0:
-        ring = QgsMarkerSymbol.createSimple({"name": "circle", "color": "0,0,0,0", "outline_color": "#e60000",
-                                             "outline_width": "0.6", "size": "7"})
-        root.appendChild(QgsRuleBasedRenderer.Rule(ring, 0, 0, CHECK_RULE[1], CHECK_RULE[0]))
     layer.setRenderer(QgsRuleBasedRenderer(root))
+    only_present(layer)
     pal = QgsPalLayerSettings()
     pal.fieldName = "to_string(round(\"echado\"))"
     pal.isExpression = True
@@ -242,17 +248,150 @@ def structure_symbol(kind, inferred):
     return sym
 
 
+_KEY = "concat(\"tipo\", '_', coalesce(\"inferida\", 0))"
+_ORDER = ["%s_%d" % (kind, inf) for kind in NAMES for inf in (0, 1)]
+
+
+def _category(value):
+    from qgis.core import QgsRendererCategory
+    kind, inf = value[:-2], value.endswith("_1")
+    label = NAMES[kind] + ((" inferida" if kind.startswith(("falla", "fractura")) else " inferido") if inf else "")
+    return QgsRendererCategory(value, structure_symbol(kind, inf), label)
+
+
+def _is_structures(layer):
+    from qgis.core import QgsCategorizedSymbolRenderer
+    r = layer.renderer()
+    return isinstance(r, QgsCategorizedSymbolRenderer) and r.classAttribute() == _KEY
+
+
+def _is_measures(layer):
+    from qgis.core import QgsRuleBasedRenderer
+    names = layer.fields().names()
+    return isinstance(layer.renderer(), QgsRuleBasedRenderer) and "dir_echado" in names and "echado" in names
+
+
+def _matcher(layer):
+    """Función (regla, entidad) → si la regla la dibuja, sin contar las de «lo demás»."""
+    from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextUtils
+    ctx = QgsExpressionContext()
+    ctx.appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
+    ctx.setFields(layer.fields())
+    ready = {}
+
+    def match(rule, feature):
+        text = rule.filterExpression()
+        if rule.isElse():
+            return False
+        if not text:
+            return True
+        if text not in ready:
+            ready[text] = QgsExpression(text)
+            ready[text].prepare(ctx)
+        ctx.setFeature(feature)
+        return bool(ready[text].evaluate(ctx))
+    return match
+
+
+def _used_rules(layer, rules, features):
+    """Posiciones de las reglas que dibujan alguna de esas entidades. El aviso en rojo no cuenta como símbolo."""
+    match, used = _matcher(layer), set()
+    other = [i for i, r in enumerate(rules) if r.isElse()]
+    for f in features:
+        hits = [i for i, r in enumerate(rules) if match(r, f)]
+        used.update(hits)
+        if not any(rules[i].filterExpression() != CHECK_RULE[1] for i in hits):
+            used.update(other)
+    return used
+
+
+def only_present(layer):
+    """Deja en la simbología sólo lo que la carta sí trae (pedido del usuario): sin cabalgaduras no aparece su
+    símbolo. No toca los colores ni las categorías que haya agregado la persona."""
+    if _is_structures(layer):
+        from qgis.core import QgsFeatureRequest
+        names = layer.fields().names()
+        got = set()
+        for f in layer.getFeatures(QgsFeatureRequest().setSubsetOfAttributes(
+                [names.index("tipo"), names.index("inferida")])):
+            got.add(_value(f))
+        r = layer.renderer().clone()
+        cats = r.categories()
+        for i in range(len(cats) - 1, -1, -1):
+            if cats[i].value() in _ORDER and cats[i].value() not in got:
+                r.deleteCategory(i)
+        layer.setRenderer(r)
+    elif _is_measures(layer):
+        r = layer.renderer().clone()
+        root = r.rootRule()
+        used = _used_rules(layer, root.children(), layer.getFeatures())
+        for i in range(len(root.children()) - 1, -1, -1):
+            if i not in used:
+                root.removeChildAt(i)
+        layer.setRenderer(r)
+
+
+def _value(feature):
+    try:
+        inferred = int(feature["inferida"] or 0)
+    except (TypeError, ValueError):        # NULL de QGIS
+        inferred = 0
+    return "%s_%d" % (feature["tipo"], inferred)
+
+
+def _add_missing(layer, fid):
+    """La persona dibujó o cambió algo de un tipo que la carta no traía: agrega su símbolo para que se vea."""
+    f = layer.getFeature(fid)
+    if not f.isValid():
+        return
+    if _is_structures(layer):
+        value, r = _value(f), layer.renderer().clone()
+        cats = r.categories()
+        have = [c.value() for c in cats]
+        if value not in _ORDER or value in have:
+            return
+        r.addCategory(_category(value))
+        after = [i for i, v in enumerate(have) if v in _ORDER and _ORDER.index(v) > _ORDER.index(value)]
+        if after:
+            r.moveCategory(len(have), after[0])
+    elif _is_measures(layer):
+        r = layer.renderer().clone()
+        root = r.rootRule()
+        rules = _measure_children()
+        have = {c.label() for c in root.children()}
+        new = [i for i in sorted(_used_rules(layer, rules, [f])) if rules[i].label() not in have]
+        if not new:
+            return
+        for i in new:
+            root.appendChild(rules[i].clone())
+    else:
+        return
+    layer.setRenderer(r)
+    layer.triggerRepaint()
+
+
+def follow(layers):
+    """Conecta las capas de estructuras y mediciones que entran al proyecto (nuevas o de un proyecto guardado)."""
+    from qgis.core import QgsVectorLayer
+    for layer in layers:
+        if not isinstance(layer, QgsVectorLayer) or not (_is_structures(layer) or _is_measures(layer)):
+            continue
+
+        def added(fid, layer=layer):
+            _add_missing(layer, fid)
+
+        def changed(fid, _index, _new, layer=layer):
+            _add_missing(layer, fid)
+        layer.featureAdded.connect(added)
+        layer.attributeValueChanged.connect(changed)
+
+
 def style_structures(layer):
-    """Una categoría por tipo (cierta e inferida), estén o no en la carta: si después agregas o editas una
-    línea y le pones su tipo, toma su símbolo sola. El campo «tipo» queda como lista para elegir."""
-    from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory, QgsEditorWidgetSetup
-    cats = []
-    for kind in NAMES:
-        for inf in (0, 1):
-            label = NAMES[kind] + ((" inferida" if kind.startswith(("falla", "fractura")) else " inferido")
-                                   if inf else "")
-            cats.append(QgsRendererCategory("%s_%d" % (kind, inf), structure_symbol(kind, bool(inf)), label))
-    layer.setRenderer(QgsCategorizedSymbolRenderer("concat(\"tipo\", '_', coalesce(\"inferida\", 0))", cats))
+    """Una categoría por tipo (cierta e inferida) de los que hay en la carta. El campo «tipo» queda como lista con
+    todos para elegir; si después agregas una línea de otro tipo, `follow` le pone su símbolo."""
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsEditorWidgetSetup
+    layer.setRenderer(QgsCategorizedSymbolRenderer(_KEY, [_category(v) for v in _ORDER]))
+    only_present(layer)
     try:
         i = layer.fields().indexOf("tipo")
         if i >= 0:
