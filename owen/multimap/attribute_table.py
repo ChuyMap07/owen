@@ -31,6 +31,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..core.i18n import tr
 from .common import qenum
+from .tabbar import retire
 
 DOCK = "dock"
 TAB = "tab"
@@ -577,8 +578,7 @@ class TableManager:
         if mode == WINDOW:
             self.panes.pop(uid, None)
             pane.shutdown(release=True)
-            pane.setParent(None)
-            pane.deleteLater()
+            retire(pane, self.plugin.iface.mainWindow())
             self.plugin._persist_soon()
             return
         self._place(pane, mode, show)
@@ -591,8 +591,7 @@ class TableManager:
             return
         self._unplace(pane)
         pane.shutdown()
-        pane.setParent(None)
-        pane.deleteLater()
+        retire(pane, self.plugin.iface.mainWindow())
         self.plugin._persist_soon()
 
     def forget(self, uid):
@@ -603,8 +602,7 @@ class TableManager:
         pane.native = None
         self._unplace(pane)
         pane.shutdown()
-        pane.setParent(None)
-        pane.deleteLater()
+        retire(pane, self.plugin.iface.mainWindow())
         self.plugin._persist_soon()
 
     def close_layers(self, ids):
@@ -641,8 +639,7 @@ class TableManager:
             pane = self.panes.pop(uid)
             self._unplace(pane)
             pane.shutdown(release=True)
-            pane.setParent(None)
-            pane.deleteLater()
+            retire(pane, self.plugin.iface.mainWindow())
         try:
             self.plugin.iface.removeDockWidget(self.dock)
             self.dock.deleteLater()

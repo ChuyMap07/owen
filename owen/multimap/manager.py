@@ -71,6 +71,7 @@ from . import layout_links, templates
 from .tabbar import (
     ProTabBar,
     StripPlacer,
+    retire,
     add_button_stylesheet,
     icon_button_stylesheet,
     strip_icon,
@@ -505,6 +506,9 @@ class MultiMapPlugin:
             except Exception:
                 pass
         self._detach_layout_toolbar()
+        bar, self.layout_toolbar = getattr(self, "layout_toolbar", None), None
+        if bar is not None and self._qt_object_alive(bar):
+            retire(bar, self.iface.mainWindow())
         if self.scene_bar is not None:
             self._ribbons_home()
             self.iface.mainWindow().removeToolBar(self.scene_bar)
@@ -2776,9 +2780,7 @@ class MultiMapPlugin:
             self._return_strip()
         if self.view_stack is not None and self.view_stack.indexOf(page) >= 0:
             self.view_stack.removeWidget(page)
-        page.hide()
-        page.setParent(None)
-        page.deleteLater()
+        retire(page, self.iface.mainWindow())
         if not self._unloaded:
             self._refresh_tabs()
 

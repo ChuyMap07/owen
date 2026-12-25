@@ -298,6 +298,14 @@ class ProTabBar(QTabBar):
             self._set_hover(-1)
 
 
+def retire(widget, window):
+    """Quita un widget para siempre. Se queda como hijo de la ventana hasta que Qt lo borre: al cerrar QGIS ya no hay quien
+    atienda `deleteLater` y uno sin padre sobrevivía a la aplicación; en Windows eso cerraba QGIS con un error."""
+    widget.hide()
+    widget.setParent(window)
+    widget.deleteLater()
+
+
 class StripPlacer(QObject):
     """Coloca la barra encima del lienzo, dentro del widget central de QGIS.
 
@@ -359,8 +367,6 @@ class StripPlacer(QObject):
             self.host.removeEventFilter(self)
             m = self._saved
             self.lay.setContentsMargins(m.left(), m.top(), m.right(), m.bottom())
-            self.strip.hide()
-            self.strip.setParent(None)
-            self.strip.deleteLater()
+            retire(self.strip, self.host.window())
         except RuntimeError:
             pass    # QGIS ya esta cerrando la ventana
