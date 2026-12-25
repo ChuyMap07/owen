@@ -494,6 +494,7 @@ def run():
                 m.catalog_open("scene:" + sid); pump(1)
 
         def presentar():
+            QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)      # la ventana de guardar de Windows no se maneja desde Qt
             target = os.path.join(WORK, "vista.png"); seen = []
 
             def save(tries=0):
