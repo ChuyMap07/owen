@@ -555,6 +555,9 @@ def register(qtools):
                     else:
                         notes.append("No pude abrir «%s»." % name)
                     continue
+                if kind == "vector":
+                    from ..core import geo_style
+                    geo_style.only_present(lyr)          # las vectorizadas antes traen guardados todos los símbolos
                 if kind == "vector" and name.startswith("Contactos"):
                     lyr.setLabelsEnabled(False)          # etiquetas configuradas pero apagadas (como al vectorizar)
                     if "fondo" in parts:

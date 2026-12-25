@@ -132,10 +132,60 @@ def go():
               ["Veta, dique o cuerpo mineral"], ["Flujo de lava"]), kinds)
         lines = QgsProject.instance().mapLayersByName("Estructuras G14-C67")[0]
         cats = {c.value() for c in lines.renderer().categories()}
-        check("todos los tipos de estructura tienen símbolo", all("%s_%d" % (t, i) in cats for t in S.TYPES
-                                                                    for i in (0, 1)), sorted(cats))
+        check("todos los tipos de estructura tienen símbolo", all(t in G.NAMES for t in S.TYPES), S.TYPES)
         check("dos símbolos en los pliegues", all(G.structure_symbol(t, False).symbolLayerCount() == 2 for t in S.TYPES
                                                 if "clinal" in t))
+        # Sólo aparece lo que trae la carta; lo que se dibuja después toma su símbolo
+        def values(x):
+            return [c.value() for c in x.renderer().categories()]
+        check("sólo las estructuras presentes", sorted(cats) == sorted("%s_%d" % (t, i % 2) for i, t in enumerate(S.TYPES)),
+              sorted(cats))
+        few = QgsVectorLayer("LineString?crs=EPSG:6369&field=tipo:string&field=inferida:integer", "Estructuras X", "memory")
+
+        def line(kind, inf):
+            f = QgsFeature(few.fields())
+            f.setAttributes([kind, inf])
+            f.setGeometry(QgsGeometry.fromWkt("LINESTRING(420000 2720000,430000 2720000)"))
+            return f
+        few.dataProvider().addFeatures([line("falla_normal", None), line("sinclinal", 1)])
+        G.style_structures(few)
+        check("sin cabalgaduras no sale su símbolo", values(few) == ["falla_normal_0", "sinclinal_1"], values(few))
+        QgsProject.instance().addMapLayer(few)
+        few.startEditing()
+        new = line("falla_inversa", 0)
+        few.addFeature(new)
+        check("al dibujar una cabalgadura aparece su símbolo", values(few) == ["falla_normal_0", "falla_inversa_0",
+                                                                               "sinclinal_1"], values(few))
+        few.changeAttributeValue(new.id(), 1, 1)
+        check("también al cambiarle un dato", "falla_inversa_1" in values(few), values(few))
+        few.rollBack()
+        old = QgsVectorLayer("LineString?crs=EPSG:6369&field=tipo:string&field=inferida:integer", "vieja", "memory")
+        old.dataProvider().addFeatures([line("dique", 0)])
+        old.setRenderer(QgsCategorizedSymbolRenderer(G._KEY, [G._category(v) for v in G._ORDER] +
+                                                     [QgsRendererCategory("mio", G.structure_symbol("falla", False), "Mío")]))
+        G.only_present(old)
+        check("limpia una carta de antes y respeta lo agregado a mano", values(old) == ["dique_0", "mio"], values(old))
+        some = QgsVectorLayer("Point?crs=EPSG:6369&field=tipo:string&field=rumbo:double&field=echado:double&"
+                              "field=dir_echado:double&field=comparacion:string", "Datos X", "memory")
+
+        def point(*attrs):
+            f = QgsFeature(some.fields())
+            f.setAttributes(list(attrs))
+            f.setGeometry(QgsGeometry.fromWkt("POINT(420000 2720000)"))
+            return f
+
+        def rules(x):
+            return [c.label() for c in x.renderer().rootRule().children()]
+        some.dataProvider().addFeatures([point("estratificacion", 45.0, 30.0, 135.0, "coincide")])
+        G.style_measures(some)
+        check("sólo las mediciones presentes", rules(some) == ["Rumbo y echado"], rules(some))
+        QgsProject.instance().addMapLayer(some)
+        some.startEditing()
+        some.addFeature(point("fractura", 45.0, 90.0, None, "distinta"))
+        some.addFeature(point("estratificacion", 45.0, None, None, None))
+        check("una medición nueva toma su símbolo", rules(some) == ["Rumbo y echado", "Fractura vertical", G.CHECK_RULE[0],
+                                                                   "Sólo rumbo (sin dirección del echado)"], rules(some))
+        some.rollBack()
         again = None
         try:
             tool(what="datos estructurales", codes=["G14-C67"])

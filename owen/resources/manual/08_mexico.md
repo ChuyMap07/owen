@@ -73,6 +73,8 @@ El Servicio Geológico Mexicano publica las cartas en PDF. Owen las convierte en
 
 Los pliegues salen como anticlinal o sinclinal, y aparte los **recumbentes**. Las cabalgaduras llevan los dientes del mismo lado que la carta. Si bajaste una carta con una versión anterior de Owen, descárgala otra vez para que se corrijan sus líneas.
 
+En el panel Capas y en la leyenda sale **sólo lo que trae la carta**: si no hay cabalgaduras, no aparece su símbolo. Si editas la capa y dibujas una línea de otro tipo, su símbolo se agrega solo. Una carta que bajaste con una versión anterior se limpia al quitarla del mapa y volver a cargarla.
+
 Una falla dibujada en guiones queda como **inferida** y se ve en guiones; una con línea continua es cierta. El campo «fuente» de cada línea dice cómo se reconoció: por su símbolo, por su rótulo o como continuación de otra. Las que dicen «revisar» conviene verlas en el PDF.
 
 Los **datos estructurales** (rumbo y echado) salen del PDF del informe de la carta y de sus anexos. Cada punto guarda el tipo (estratificación, foliación, fractura, falla, veta o flujo), la roca, la unidad, las observaciones, la página del informe y la cita para tu bibliografía. Las fracturas salen en azul, las fallas en rojo y las vetas en morado.
