@@ -142,6 +142,7 @@ python training/hacer_cuadernos.py                                              
 
 - Familia nueva: `familias_<tema>.py` con `PREFIX`, `TOPICS`, `examples(split, i, rng)` y `reserved()` (piezas comunes en `ejemplos.py`), anotada en
   `versiones.json`. La prueba falla si se olvida anotarla, si el enrutador no ofrece la herramienta o si un ejemplo no es válido.
+- Con `DESCRIBE = True` en la familia, si el prompt no trae los parámetros de la herramienta salen dos filas: pedirlos con `describe_tools` y luego el paso.
 - Si una versión olvida algo, se pone esa familia en `refuerzo` de la siguiente: repasa el doble.
 - Tras cambiar herramientas de Owen: `python training/export_specs_mock.py` antes de `hacer_cuadernos.py`.
 

@@ -21,7 +21,8 @@ WHAT = {
     "v15": "informes que se pueden rastrear y bitácora",
     "v16": "cambios entre fechas con imágenes de satélite",
     "v17": "guardar y repetir procedimientos",
-    "v18": "reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM; trazar carreteras y vías férreas; geomorfología de cuencas en Excel; escenas 3D; mapas dibujados como los de John Nelson; simbología avanzada, sus símbolos dentro de los mapas y la galería de ArcGIS Pro",
+    "v18": "reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM; trazar carreteras y vías férreas; geomorfología de cuencas en Excel; escenas 3D",
+    "v19": "mapas dibujados como los de John Nelson; simbología avanzada, sus símbolos dentro de los mapas y la galería de ArcGIS Pro; el trabajo de todos los días en QGIS (campos, tablas, geoprocesos, relieve, imágenes, layouts), que el repaso casi no traía; seguir la conversación («ahora con Caminos», «no, la otra», «cárgala»)",
 }
 # Lo que no hace falta para preparar ejemplos ni entrenar, y pesa.
 SKIP = re.compile(r"__pycache__|\.pyc$|^owen/resources/(?:indices/paises|fonts|sources|qfield|certs)/|^owen/resources/.*\.(?:gpkg|png|svg|ttf|otf)$"
@@ -242,7 +243,7 @@ def readme():
     meta.read(ROOT / "owen/metadata.txt", encoding="utf8")
     rows = "\n".join("| %d | **%s** | [Abrir en Colab](https://colab.research.google.com/github/%s/blob/main/entrenamiento/owen_%s_colab.ipynb) | %s | %s |" % (
         n, v, REPO, v, i["desde"], WHAT[v][0].upper() + WHAT[v][1:]) for n, (v, i) in enumerate(VERSIONS.items(), 1))
-    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, last=list(VERSIONS)[-1])
+    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO)
 
 
 README = '''# Entrenar a Owen en Google Colab
@@ -270,7 +271,7 @@ Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.
 ## Lo que hay que saber
 
 - Las órdenes desde el celular (QField y Telegram) no llevan cuaderno: usan las mismas herramientas, no hay nada que enseñarle al modelo.
-- La geología sigue cambiando; sus ejemplos van en la %(last)s para dar tiempo a que quede fija.
+- Los mapas dibujados y la simbología avanzada pasaron de la v18 a la v19: así las dos quedan de un tamaño parecido.
 - Cada ejecución guarda en Drive el código exacto con el que empezó, así que actualizar esta carpeta no afecta a una que va a la mitad.
 - Los cuadernos los escribe `training/hacer_cuadernos.py`; lo que estrena cada versión y su refuerzo están en `training/versiones.json`.
 '''

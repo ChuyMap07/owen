@@ -32,10 +32,10 @@ with TemporaryDirectory() as tmp:
     exam = gen.v11.load(out / "reserva.jsonl")
     assert rows["test"][:len(exam)] == exam
     own = tuple(x + mod.PREFIX for mod, _rounds in gen.families() for x in ("", "examen_"))
-    asked = {r["messages"][-2]["content"] for r in rows["test"] if r["meta"]["template"].startswith(own)}
+    asked = {gen.asked(r) for r in rows["test"] if r["meta"]["template"].startswith(own)}
     for name in ("train", "val"):
         assert not any(gen.is_exam(r) for r in rows[name])
-        assert not asked & {r["messages"][-2]["content"] for r in rows[name]}, "la misma pregunta en prueba y en " + name
+        assert not asked & {gen.asked(r) for r in rows[name]}, "la misma pregunta en prueba y en " + name
     for mod, _rounds in gen.families():
         for counts in summary.values():
             assert all(counts.get(mod.PREFIX + t) for t in mod.TOPICS)

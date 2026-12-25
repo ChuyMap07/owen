@@ -82,6 +82,8 @@ for split in range(3):
             check("descrita: " + case.request, not lost, lost)
 import preparar_mapas as M
 for mod, _rounds in M.families():            # atlas, animaciones, CAD y las que vengan después
+    if M.describes(mod):                     # ésas enseñan justo a pedir la descripción cuando falta
+        continue
     for split in range(3):
         for case in [c for i in range(3) for c in M.cases(mod.examples(split, i, random.Random(100 * split + i)))] + M.cases(mod.reserved()):
             chosen, _rest = R.select_tools(case.request, names, True, api=2, maps=R.map_tools(case.request, case.context),
