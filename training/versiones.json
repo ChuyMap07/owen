@@ -5,5 +5,6 @@
  "v15": {"desde": "v14", "familias": ["informes"], "refuerzo": []},
  "v16": {"desde": "v15", "familias": ["cambios"], "refuerzo": []},
  "v17": {"desde": "v16", "familias": ["procedimientos"], "refuerzo": []},
- "v18": {"desde": "v17", "familias": ["objetos", "geologia", "trazos", "escenas3d", "cuencas", "arte", "simbologia"], "refuerzo": []}
+ "v18": {"desde": "v17", "familias": ["objetos", "geologia", "trazos", "escenas3d", "cuencas"], "refuerzo": []},
+ "v19": {"desde": "v18", "familias": ["arte", "simbologia", "diario", "seguimiento"], "refuerzo": []}
 }

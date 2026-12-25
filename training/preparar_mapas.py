@@ -25,6 +25,7 @@ VERSIONS = json.loads((HERE / "versiones.json").read_text(encoding="utf8"))
 # Vueltas de cada familia por partición, con 5 000 conversaciones de base: lo que se estrena y lo que sólo se repasa.
 ROUNDS = (32, 4, 8)
 REVIEW = (8, 1, 3)
+RESULTS = "RESULTADOS DE HERRAMIENTAS"
 BOOST = 2                   # las familias de «refuerzo» repasan esto por ocho vueltas: es lo que se ajusta con cada resultado
 
 
@@ -56,6 +57,10 @@ def cases(found):
     return list(found)
 
 
+def describes(mod):
+    return getattr(mod, "DESCRIBE", False)
+
+
 def previous_version():
     try:
         return importlib.import_module("preparar_v12"), "v12"
@@ -63,7 +68,25 @@ def previous_version():
         return v11, "v11"
 
 
-def row(g, case, prefix, rng, number):
+def asked(r):
+    """La petición de la persona en esa fila (lo último pudo ser el resultado de describe_tools)."""
+    return next(m["content"] for m in reversed(r["messages"]) if m["role"] == "user" and not m["content"].startswith(RESULTS))
+
+
+def rows_of(g, case, prefix, rng, number, describe=False):
+    """Filas de un caso. Con `describe`, si el prompt no trae los parámetros de una herramienta son dos: pedirlos y, ya con ellos, el paso."""
+    direct = row(g, case, prefix, rng, number)
+    if not describe:
+        return [direct]
+    shown = direct["messages"][0]["content"].split("DETALLADAS PARA ESTA PETICIÓN:")[-1]
+    steps = json.loads(direct["messages"][-1]["content"]).get("steps") or []
+    names = list(dict.fromkeys(s["tool"] for s in steps if "- %s(" % s["tool"] not in shown))
+    if not names:
+        return [direct]
+    return [row(g, case, prefix, rng, number, names, k) for k in (0, 1)]
+
+
+def row(g, case, prefix, rng, number, missing=(), sample=-1):
     """Fila de entrenamiento con el mismo texto de sistema que verá el modelo dentro de QGIS."""
     before = case.context
     if case.history:
@@ -79,8 +102,12 @@ def row(g, case, prefix, rng, number):
         conv.assistant("answer", result["message"])
         world.context = lambda: case.context
     conv.user(case.request)
+    if missing:
+        conv.samples.clear()
+        conv.assistant("tools", "Reviso los parámetros de %s." % ", ".join(missing), [{"tool": "describe_tools", "args": {"names": list(missing)}}])
+        conv.results(("describe_tools", True, {n: g.REGISTRY.get(n).describe() for n in missing}))
     conv.assistant("tools" if case.steps else "ask", case.reply, case.steps)
-    messages = g.to_messages(conv.samples[-1])
+    messages = g.to_messages(conv.samples[sample])
     for s in json.loads(messages[-1]["content"]).get("steps") or []:
         g.REGISTRY.get(s["tool"]).validate(s["args"])
         if s["tool"] not in messages[0]["content"]:
@@ -118,11 +145,11 @@ def build(out, conversations=5000, seed=2030, version=None):
         base.build(previous, conversations, seed)
         base.verify(previous)
         import generate_dataset as g
-        exam = [row(g, case, "examen_" + m.PREFIX, random.Random(13), 990000 + k)
+        exam = [rows_of(g, case, "examen_" + m.PREFIX, random.Random(13), 990000 + k, describes(m))[-1]
                 for m in sorted(mods, key=lambda m: m.PREFIX not in new) for k, case in enumerate(cases(m.reserved()))]
         exam += v11.load(previous / "reserva.jsonl")
         seen = {v11.signature(r) for r in exam}
-        requests = {r["messages"][-2]["content"] for r in exam}
+        requests = {asked(r) for r in exam}
         out.mkdir(parents=True)
         v11.write(out / "reserva.jsonl", exam)
         summary = {}
@@ -141,14 +168,15 @@ def build(out, conversations=5000, seed=2030, version=None):
                     for k, case in enumerate(cases(m.examples(split, j, rng))):
                         if j >= rounds[m.PREFIX] and (split == 2 or m.PREFIX + case.topic in have):
                             continue
-                        r = row(g, case, m.PREFIX, rng, 500000 + split * 100000 + j * 100 + k)
-                        sig, text = v11.signature(r), r["messages"][-2]["content"]
-                        if sig in seen or (split != 2 and text in requests):
-                            continue
-                        seen.add(sig)
-                        if split == 2:
-                            requests.add(text)
-                        fresh.append(r)
+                        found = rows_of(g, case, m.PREFIX, rng, 500000 + split * 100000 + j * 100 + k, describes(m))
+                        for r in found[-1:] if split == 2 else found:       # la prueba mide los argumentos, no el pedir los parámetros
+                            sig, text = v11.signature(r), asked(r)
+                            if sig in seen or (split != 2 and text in requests):
+                                continue
+                            seen.add(sig)
+                            if split == 2:
+                                requests.add(text)
+                            fresh.append(r)
             rng.shuffle(fresh)
             if split == 2:
                 rows = exam + order(fresh, old, new)

@@ -28,3 +28,9 @@ def cap(rng, text):
     """Mayúscula inicial sólo a veces: así escribe la gente en el chat."""
     first = 1 if text[:1] in "¿¡" else 0
     return text[:first] + text[first].upper() + text[first + 1:] if rng.random() < 0.6 else text
+
+
+def layer_id(rng, name):
+    """Un id como los de QGIS («Rios_3_7f9c…»): con ids fijos el modelo podría aprendérselos en vez de leerlos del contexto."""
+    plain = "".join(c if c.isascii() and c.isalnum() else "_" for c in name)
+    return "%s_%08x" % (plain, rng.getrandbits(32))
