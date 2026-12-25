@@ -152,6 +152,7 @@ se lee de QGIS. Por país se incluyen los epicentros en tierra y hasta 200 km ma
 | Prueba | Cobertura |
 |---|---|
 | `memoria_proyecto_t.py` | Aislamiento por archivo, reapertura, olvido y lectura de archivos dañados. |
+| `python3 pruebas/motor_suelto_t.py` | El motor local se cierra aunque QGIS termine de golpe y no toca los de otro QGIS abierto. Lo de los procesos sólo corre en Windows (`OWEN_PYTHON` = el python3.exe de QGIS). | 6/6; en Windows 9/9 |
 | `qgis_local/memoria_proyecto_t.py` | Proyectos reales, preferencias, datos sensibles y cambio de proyecto con chat abierto. |
 
 ### Planificación y correcciones de v11
