@@ -122,6 +122,13 @@ def load_layers_intent(text, n, context=None):
         return None
     if parts == ["fondo"] and not (codes or geo):
         return None
+    if not geo and not _STRONG.search(n) and parts == list(sgm.ALL_PARTS):
+        # «carga todas las capas de la F14A37»: sin decir geología es la de INEGI, salvo que sólo esté la del SGM
+        lines = (context or "").splitlines()
+        sgm_line = next((l for l in lines if "Cartas geológicas del SGM descargadas" in l), "")
+        inegi_line = next((l for l in lines if "Cartas de INEGI descargadas" in l), "")
+        if re.search(r"\binegi\b", n) or not all(c in sgm_line and c.replace("-", "") not in inegi_line for c in codes):
+            return None
     said = {"datos": "datos estructurales"}
     args = {"what": ", ".join(said.get(p, p) for p in parts)}
     if codes:
@@ -214,6 +221,10 @@ def sgm_intent(text, n, context=None):
             return "plan", {"message": "Descargo del SGM las cartas geológicas que caen en %s%s." % (
                 where, "" if args.get("vectorize") is False else " y las vectorizo"),
                 "steps": [{"tool": "download_sgm_charts", "args": args}]}
+    if re.fullmatch(r"\W*%s (?:la |las |una |unas |el |the |a |uma |as |une |les )?(?:cartas? geologicas?|geological (?:charts?|maps?))"
+                    r"(?: miner\w*)?(?: del sgm)?(?: (?:de|of|do|du) mexico)?\W*" % _DOWN.pattern, n):
+        return "ask_info", {"message": "¿Qué carta geológica descargo? Dime su clave, p. ej. G14-C67, o el nombre, p. ej. "
+                                       "«Pachuca». Para verlas en el mapa, pide «muestra el índice de geología»."}
     return None
 
 

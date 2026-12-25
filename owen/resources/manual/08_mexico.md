@@ -67,6 +67,8 @@ La clasificación es la de Köppen modificada por Enriqueta García. `Haz el cli
 
 El índice de geología es el del Servicio Geológico Mexicano; el de INEGI es el topográfico. Si sale uno y querías el otro, contesta **el de geología** o **el de INEGI**.
 
+Puedes seguir la conversación sin repetir todo. Después de abrir el índice de geología, **descarga la F14-A37** baja la carta geológica. Si ya bajaste la topográfica, basta con **la geológica**. Y **carga todo a QGIS** pone en el mapa todas las capas de lo último que descargaste.
+
 El Servicio Geológico Mexicano publica las cartas en PDF. Owen las convierte en capas: contactos con sus unidades, fallas, fracturas y pliegues con su símbolo. Tarda unos minutos por carta.
 
 Una falla dibujada en guiones queda como **inferida** y se ve en guiones; una con línea continua es cierta. El campo «fuente» de cada línea dice cómo se reconoció: por su símbolo, por su rótulo o como continuación de otra. Las que dicen «revisar» conviene verlas en el PDF.

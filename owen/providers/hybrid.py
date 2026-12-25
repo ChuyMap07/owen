@@ -247,6 +247,7 @@ class HybridProvider(ModelProvider):
 
     def chat(self, messages, schema=None):
         self.last_plan = None
+        from .followup_rules import with_followup
         from .rules import retry_plan, with_index_choice
         again = retry_plan(messages)
         if again is not None:                       # «reintenta»: el resto del plan que falló, sin el modelo
@@ -259,7 +260,7 @@ class HybridProvider(ModelProvider):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \
                 not messages[-1].get("content", "").startswith(_SKIP)
-            full = with_index_choice(self._full(messages))
+            full = with_followup(with_index_choice(self._full(messages)))
             if not first and getattr(self, "_rules_turn", False):
                 if not messages[-1].get("content", "").startswith(("PLAN RECHAZADO", "ERROR DE FORMATO")):
                     self.last_route = "rules"

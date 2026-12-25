@@ -1,0 +1,4 @@
+{
+ "Cargo todas las capas de %s de INEGI.": "I load all the layers of %s from INEGI.",
+ "¿Qué carta geológica descargo? Dime su clave, p. ej. G14-C67, o el nombre, p. ej. «Pachuca». Para verlas en el mapa, pide «muestra el índice de geología».": "Which geological chart should I download? Tell me its code, e.g. G14-C67, or its name, e.g. “Pachuca”. To see them on the map, ask “show the geology index”."
+}
