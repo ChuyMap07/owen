@@ -19,6 +19,10 @@ Abre **Configuración › Modelo** y revisa si dice **Instalado**. Si no, pulsa 
 - Desde la 2.80.5, Owen cierra solo los motores que hayan quedado abiertos de sesiones anteriores (en Windows, el programa se llama **llama-server**).
 - Usa frases parecidas a las de este manual: la mayoría se resuelve sin el modelo.
 
+## QGIS marca un error al cerrarse
+
+Hasta la 2.80.7 pasaba en Windows con las pestañas de mapas encendidas. Se corrigió en la 2.80.8: actualiza Owen y reinicia QGIS.
+
 ## No entendió lo que pedí
 
 1. Escribe el nombre de la capa como aparece en el panel, o usa **@**.

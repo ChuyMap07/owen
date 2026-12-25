@@ -71,6 +71,7 @@ from . import layout_links, templates
 from .tabbar import (
     ProTabBar,
     StripPlacer,
+    retire,
     add_button_stylesheet,
     icon_button_stylesheet,
     strip_icon,
@@ -498,13 +499,19 @@ class MultiMapPlugin:
                 self._main_central.setParent(win)
                 _put_central(win, self._main_central, size)
                 if stack is not None:
-                    stack.deleteLater()
+                    # Se queda escondido en la ventana y se va con ella. QGIS recuerda cómo estaba la ventana al abrir, con
+                    # este contenedor en el centro: borrarlo antes hacía que en Windows terminara con un error al cerrar.
+                    stack.setParent(win)
+                    stack.hide()
                 self.view_stack = None
                 self._map_page = None
                 self._side_column = None
             except Exception:
                 pass
         self._detach_layout_toolbar()
+        bar, self.layout_toolbar = getattr(self, "layout_toolbar", None), None
+        if bar is not None and self._qt_object_alive(bar):
+            retire(bar, self.iface.mainWindow())
         if self.scene_bar is not None:
             self._ribbons_home()
             self.iface.mainWindow().removeToolBar(self.scene_bar)
@@ -2776,9 +2783,7 @@ class MultiMapPlugin:
             self._return_strip()
         if self.view_stack is not None and self.view_stack.indexOf(page) >= 0:
             self.view_stack.removeWidget(page)
-        page.hide()
-        page.setParent(None)
-        page.deleteLater()
+        retire(page, self.iface.mainWindow())
         if not self._unloaded:
             self._refresh_tabs()
 
