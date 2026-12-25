@@ -1803,7 +1803,7 @@ class MultiMapPlugin:
         unique = []
         for widget in widgets:
             if widget in (self.catalog, self.scene_bar) or widget.property("owen_chat"):
-                continue               # el chat de Owen sigue a la vista
+                continue               # los paneles de la barra lateral los lleva Owen (plugin.py)
             if widget not in unique:
                 unique.append(widget)
         self._main_chrome_visibility = [(widget, widget.isVisible()) for widget in unique]

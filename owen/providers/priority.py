@@ -185,13 +185,11 @@ OVERLAPS = {
     ("clima", "smn"): "«descarga la estación 28041 y dime su clima»: el clima descarga y clasifica en un plan",
     ("sgm", "inegi_descargar"): "«descarga la carta geológica G14C67» (sin guion INEGI también la reconoce): la palabra "
                                 "«geológica» manda al SGM",
-    ("sgm", "inegi_indice"): "«muestra el índice de cartas geológicas»: el índice del SGM",
     ("sgm", "inegi_area"): "«¿qué cartas geológicas caen en la cuenca?»",
     ("sgm", "inegi_lista"): "«¿qué cartas geológicas tengo descargadas?»",
     ("paises", "inegi_descargar"): "«descarga las hojas seleccionadas» con el índice de otro país activo, o nombrando "
                                    "el país: son de ese país, no de INEGI",
     ("paises", "inegi_cargar"): "«carga los ríos de la hoja 24-k de Perú»: nombra el país",
-    ("paises", "inegi_indice"): "«muestra el índice de Perú»",
     ("poblacion_mx", "censo"): "«pirámide de población de Jalisco»: la pirámide sale de la tabla nacional del Censo "
                                "dentro del complemento; los mapas de un estado («población por municipio de Jalisco») "
                                "siguen bajando su Censo",

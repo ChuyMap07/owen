@@ -14,7 +14,7 @@ Su botón está **arriba de la lista de capas**, al final de esa barra. También
 
 ![El panel Simbología avanzada junto al mapa](img/simbologia.jpg)
 
-Si el chat está abierto, los dos comparten el lugar y cambias de uno a otro con las pestañas de abajo. Cada cambio se ve al momento en el mapa.
+El panel se abre a la derecha y, mientras esté abierto, tiene su propia pestaña en la orilla, debajo de **Owen** y **Catálogo**. Los tres comparten el mismo lugar: al elegir uno se esconde el otro, y un segundo clic en la misma pestaña lo guarda. Con la **X** se cierra del todo: la pestaña se va y sólo vuelve con el botón de arriba de las capas. En un layout o en una escena se guarda solo, y al volver al mapa lo encuentras como estaba. Cada cambio se ve al momento en el mapa.
 
 Arriba hay cinco pestañas con icono; pasa el ratón por encima para ver su nombre:
 

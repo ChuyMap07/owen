@@ -7,6 +7,7 @@
 - «descarga las cartas geológicas que caen en ese polígono / en la cuenca»              → download_sgm_charts(area)
 - «descarga los rumbos y echados de G14-C67»                                            → download_sgm_charts(codes)
 - «muestra el índice de cartas geológicas (1:250 000)»                                  → show_sgm_index
+- «muéstrame el índice de geología de México» / «índice geológico» → lo mismo
 - «¿qué cartas geológicas caen en la cuenca?»                                           → sgm_charts_for_area
 - «¿qué cartas geológicas tengo descargadas?»                                           → list_sgm_downloads
 
@@ -15,7 +16,7 @@ Una frase con la ruta de un PDF («vectoriza C:\\cartas\\G14-A61.pdf») se queda
 
 import re
 
-from ..core import sgm
+from ..core import countries, sgm
 
 _GEO = re.compile(r"\b(?:geologic\w*|geologico[- ]miner\w*|geological|geologique\w*|sgm|servicio geologico)\b")
 _CHART = re.compile(r"\b(?:cartas?|charts?|maps?|mapas?|sheets?|hojas?|cartes?|folhas?|feuilles?)\b")
@@ -44,7 +45,13 @@ _GEO_TXT = re.compile(r"(?i)\bgeol[oó]gic\w*(?:[- ]miner\w*)?|\bgeological\b|\b
 
 
 _NOUN_GEO = r"geolog[ií]a|geology|g[ée]ologie"
+_INDEX_WORD = r"[ií]ndices?|index(?:es)?"
 _SPOKEN = (
+    # «el índice de (la) geología», «índice geológico», «índice minero», «geology index» = índice de cartas geológicas
+    (re.compile(r"(?i)\b(%s)\s+(?:(?:de|da|du|des|of|for)\s+)?(?:(?:la|las|the|a)\s+)?(?:%s|geol[oó]gic\w*(?:[- ]miner\w*)?|"
+                r"g[ée]ologiques?|miner[ao]s?|miner[ií]a)\b(?!\s+(?:cartas?|maps?|charts?))" % (_INDEX_WORD, _NOUN_GEO)),
+     r"\1 de cartas geologicas"),
+    (re.compile(r"(?i)\b(?:geology|geological)\s+index\b"), "indice de cartas geologicas"),
     # «carta de geología», «mapa de la geología», «carte de géologie» = carta geológica
     (re.compile(r"(?i)\b(cartas?|mapas?|hojas?|cartes?|folhas?|feuilles?)\s+(?:de\s+(?:la\s+|a\s+)?|da\s+)?(?:%s)\b" % _NOUN_GEO), r"\1 geologica"),
     (re.compile(r"(?i)\b(?:geology)\s+(charts?|maps?|sheets?)\b"), r"geological \1"),
@@ -97,6 +104,8 @@ def load_layers_intent(text, n, context=None):
     """«carga los contactos de G14-C67», «agrega las estructuras de la última carta geológica», «pon el fondo de
     G14-A61»: capas de cartas YA vectorizadas, sin volver a vectorizar (load_sgm_layers)."""
     from .source_rules import _ALL, _LATEST, latest_in, strip_latest
+    if re.search(r"\bindice de cartas geologicas\b", spoken(n)) and not _STRONG.search(n):
+        return None                       # «el índice de geología del SGM» no son los contactos
     nn = strip_latest(n)                  # «la que acabas de descargar» no es pedir otra descarga
     bare = re.match(r"^\W*(?:las?|los|el|sus?|the|os|as|les)?\s*(?:contactos?|estructuras?|fallas?|pliegues?|"
                     r"fracturas?|contacts?|faults?|failles?|falhas?|rumbos?|echados?|strikes?|dips?|(?:datos|dados) estructurales|"
@@ -113,8 +122,8 @@ def load_layers_intent(text, n, context=None):
         return None
     if parts == ["fondo"] and not (codes or geo):
         return None
-    spoken = {"datos": "datos estructurales"}
-    args = {"what": ", ".join(spoken.get(p, p) for p in parts)}
+    said = {"datos": "datos estructurales"}
+    args = {"what": ", ".join(said.get(p, p) for p in parts)}
     if codes:
         args["codes"] = codes
     elif _LATEST.search(n):
@@ -146,6 +155,8 @@ def sgm_intent(text, n, context=None):
         text, n = spoken(str(text)), spoken(n)
     if not is_sgm(text, n):
         return None
+    if _INDEX.search(n) and not wanted and countries.country_in(n):
+        return None                                    # «el índice geológico de Perú» no es del SGM
     scale = "250000" if _SCALE250.search(n) else None
     codes = sgm.codes_in(text)
     from .source_rules import _LATEST, latest_in, strip_latest

@@ -115,7 +115,20 @@ def area_intent(text, n, context=None):
     return None
 
 
+# lo que puede acompañar a «índice» para que sea el de cartas topográficas de INEGI
+_INDEX_TAIL = re.compile(r"\b(?:de|del|la|las|el|los|en|al|a|mi|the|of|on|to|in|my|da|do|das|dos|no|du|des|le|les|sur|dans|"
+                         r"cartas?|charts?|cartes?|hojas?|sheets?|folhas?|feuilles?|mapas?|maps?|topografic\w*|topographi\w*|"
+                         r"inegi|mexico|mexicanas?|mexique|nacional|nationale?|republica|pais|completo|escala|scale|echelle|mil|"
+                         r"mapa|lienzo|canvas|pantalla|proyecto|qgis|por favor|please|s il vous plait|otra vez|again|de nuevo|"
+                         r"ya|owen|con|with|avec|com|y|and|descargad\w*|downloaded|baixad\w*|vectorial\w*|disponibles?|available|1|50|000|50k|50000)\b|[^a-z0-9]+")
+
+
 def index_intent(text, n, context=None):
+    """El índice 1:50 000 de INEGI. «El índice de geología» o «el índice de calor» no son ése: antes cualquier
+    «muestra el índice de…» lo abría."""
+    tail = re.split(r"\b(?:indice|index)\b", n, maxsplit=1)
+    if len(tail) > 1 and _INDEX_TAIL.sub("", tail[1]):
+        return None
     if _INDEX.search(n) and not _PLUGIN.search(n) and not _AREA.search(n):
         return "plan", {"message": "Muestro el índice de cartas 1:50 000 de INEGI.",
                         "steps": [{"tool": "show_inegi_index", "args": {}}]}

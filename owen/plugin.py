@@ -35,6 +35,20 @@ class _WhenShown(QObject):
         return False
 
 
+class _WhenClosed(QObject):
+    """Avisa cuando la persona cierra un panel (su X o su botón), no cuando otro ocupa su lugar: eso sólo lo esconde."""
+
+    def __init__(self, dock, callback):
+        super().__init__(dock)
+        self.callback = callback
+        dock.installEventFilter(self)
+
+    def eventFilter(self, dock, event):
+        if event.type() == getattr(QEvent, "Type", QEvent).Close:
+            QTimer.singleShot(0, lambda: self.callback() if dock.isHidden() else None)
+        return False
+
+
 class _Surface:
     """Una ventana con su pestaña lateral y su panel de chat (lienzo principal o un diseñador)."""
 
@@ -61,16 +75,13 @@ class _Surface:
             self.dock.setAllowedAreas(_right_area())
             self.add_dock(_right_area(), self.dock)
             self.dock.visibilityChanged.connect(self.tab.set_checked)
-            _WhenShown(self.dock, lambda: self.plugin.alternate(self))
-            if self.layout is None:
-                from .core import symbology
-                symbology.beside(self.window, self.dock)
+            _WhenShown(self.dock, lambda: self.plugin.alternate(self.dock))
         return self.dock
 
     def toggle(self, show):
         dock = self.ensure_dock()
         if show:
-            self.plugin.alternate(self)
+            self.plugin.alternate(dock)
         dock.setVisible(bool(show))
         if show:
             dock.raise_()
@@ -118,6 +129,8 @@ class OwenPlugin:
         self.tools = None
         self.main = None
         self.catalog_tab = None      # la pestaña lateral «Catálogo», sólo con los mapas en pestañas
+        self.symbology_tab = None    # «Simbología»: sólo desde que se abre con su botón hasta que se cierra
+        self.symbology_open = self.symbology_waits = False
         self.designers = {}  # id(designer) -> _Surface
 
     # Compatibilidad con código anterior.
@@ -243,32 +256,87 @@ class OwenPlugin:
             self.catalog_tab = None
         if m is None or m.catalog is None:
             return
-        self.catalog_tab = self.main.tab.add_tab(tr("Catálogo"), m.catalog_icon("#134e4a"), m.catalog_icon("#ffffff"),
+        self.catalog_tab = self.main.tab.add_tab(tr("Catálogo"), m.catalog_icon,
                                                  tr("Mostrar u ocultar los mapas, layouts y escenas del proyecto"), m.show_catalog)
         m.catalog.visibilityChanged.connect(self._catalog_shown)
-        _WhenShown(m.catalog, lambda: self.alternate(None))
+        _WhenShown(m.catalog, lambda: self.alternate(m.catalog))
 
     def _catalog_shown(self, shown):
         if self.main is None or self.catalog_tab is None:
             return
         self.main.tab.set_checked(shown, self.catalog_tab)
 
-    def alternate(self, surface):
-        """Se abre Owen (`surface`) o el Catálogo (None) en la ventana principal: el otro se cierra."""
-        from .core import maps
-        m = maps.manager()
-        if m is None or m.catalog is None or self.main is None or surface not in (None, self.main):
+    def _place_symbology_tab(self, dock):
+        """«Simbología» en la barra lateral. Sale al abrir el panel con su botón y se va al cerrarlo; mientras tanto se alterna."""
+        if self.symbology_tab is not None:
+            self.main.tab.removeAction(self.symbology_tab.place)
+            self.symbology_tab.place.deleteLater()
+            self.symbology_tab, self.symbology_open = None, False
+        if dock is None or self.main is None:
             return
-        catalog, dock, window = m.catalog, self.main.dock, self.iface.mainWindow()
-        other = dock if surface is None else catalog
-        if other is not None and not other.isHidden():
-            other.hide()
-        if surface is None and dock is None and not catalog.isFloating() and not catalog.property("owen_ancho"):
+        from .simbologia.plugin import plugin_icon
+        dock.setProperty("owen_chat", True)        # al ver un layout o una escena lo guarda `_show_symbology_tab`
+
+        def toggle(show):
+            dock.setVisible(bool(show))
+            if show:
+                dock.raise_()
+        self.symbology_tab = self.main.tab.add_tab(tr("Simbología"), plugin_icon(),
+                                                   tr("Mostrar u ocultar la simbología de la capa. Con la X del panel se quita esta pestaña."), toggle)
+        self.symbology_tab.place.setVisible(False)
+
+        def shown():
+            self.symbology_open = True
+            self._show_symbology_tab()
+            self.main.tab.set_checked(True, self.symbology_tab)
+            self.alternate(dock)
+
+        def closed():
+            self.symbology_open = False
+            self._show_symbology_tab()
+        dock.visibilityChanged.connect(lambda seen: self.symbology_tab is not None and self.main.tab.set_checked(seen, self.symbology_tab))
+        _WhenShown(dock, shown)
+        _WhenClosed(dock, closed)
+        if not dock.isHidden():
+            shown()                       # QGIS ya lo enseñó al ponerlo en la ventana
+
+    def _show_symbology_tab(self):
+        """Sin el panel Capas a la vista (un layout o una escena) no hay capa que simbolizar: la pestaña espera."""
+        if self.symbology_tab is None:
+            return
+        from .core import maps, symbology
+        away, dock = maps.covers_layers(), symbology.panel().dock
+        if away and not dock.isHidden():
+            dock.hide()
+            self.symbology_waits = True
+        elif not away and self.symbology_waits:
+            self.symbology_waits = False
+            others = (self.main.dock, maps.manager().catalog if maps.manager() is not None else None)
+            if self.symbology_open and all(d is None or d.isHidden() for d in others):
+                dock.show()               # como estaba, salvo que mientras tanto se haya abierto otro en su lugar
+        self.symbology_tab.place.setVisible(self.symbology_open and not away)
+
+    def alternate(self, opened):
+        """Owen, Catálogo y Simbología ocupan el mismo hueco a la derecha: al abrirse uno (`opened`) se esconden los otros. Uno
+        flotando o en otro lado de la ventana no estorba y se queda."""
+        from .core import maps, symbology
+        if self.main is None or opened is None:
+            return
+        m, item, window = maps.manager(), symbology.panel(), self.iface.mainWindow()
+        catalog = m.catalog if m is not None else None
+        docks = [d for d in (self.main.dock, catalog, item.dock if item is not None else None) if d is not None]
+        if opened not in docks or opened.isFloating():
+            return
+        for other in docks:
+            if other is opened or other.isFloating() or window.dockWidgetArea(other) != window.dockWidgetArea(opened):
+                continue
+            if not other.isHidden():
+                other.hide()
+            if other not in window.tabifiedDockWidgets(opened):
+                window.tabifyDockWidget(other, opened)       # el mismo hueco: al alternar no cambia el ancho del mapa
+        if opened is catalog and len(docks) == 1 and not catalog.property("owen_ancho"):
             catalog.setProperty("owen_ancho", True)      # la primera vez QGIS le da el ancho de otro panel; después manda la persona
             window.resizeDocks([catalog], [300], getattr(Qt, "Orientation", Qt).Horizontal)
-        if dock is not None and window.dockWidgetArea(dock) == window.dockWidgetArea(catalog) \
-                and not dock.isFloating() and not catalog.isFloating() and catalog not in window.tabifiedDockWidgets(dock):
-            window.tabifyDockWidget(dock, catalog)       # el mismo hueco: al alternar no cambia el ancho del mapa
 
     def _start_scenes(self):
         """Las escenas 3D del proyecto, en pestañas junto a los mapas."""
@@ -289,6 +357,9 @@ class OwenPlugin:
                     "Owen ya trae Simbología avanzada. Para usar la de Owen hay que desactivar el complemento suelto; "
                     "la simbología de tus proyectos se conserva.")))
                 return
+            symbology.watch_dock(self._place_symbology_tab)
+            from .core import maps
+            maps.watch(self._show_symbology_tab)
             symbology.start(self.iface)
         except Exception:  # noqa: BLE001 - nunca impedir que cargue
             pass
@@ -518,11 +589,13 @@ class OwenPlugin:
         try:
             from .core import symbology
             symbology.stop()
+            symbology.watch_dock(None)
         except Exception:  # noqa: BLE001
             pass
         try:                       # primero los mapas: devuelve sus capas al proyecto y la ventana a su lugar
             from .core import maps
             maps.unwatch(self._one_owen)
+            maps.unwatch(self._show_symbology_tab)
             maps.stop()
         except Exception:  # noqa: BLE001
             pass

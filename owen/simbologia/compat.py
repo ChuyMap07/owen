@@ -6,6 +6,7 @@ funciones buscan primero el nombre nuevo y luego el antiguo, y **fallan con un
 error claro** si no encuentran ninguno, en vez de ignorar el problema en silencio.
 """
 
+from qgis.PyQt import sip
 from qgis.core import Qgis, QgsSymbol, QgsSymbolLayer, QgsWkbTypes
 from .i18n import tr
 
@@ -58,6 +59,20 @@ def symbol_of(kind, layers):
     if symbol.symbolLayerCount() > 1:
         symbol.deleteSymbolLayer(0)
     return symbol
+
+
+def replace_layer(symbol, index, layer=None):
+    """Cambia la capa ``index`` de un símbolo que sigue en uso; sin ``layer``, la quita.
+
+    QGIS borra la capa anterior sin avisarle a Python, que la conserva mientras viva el símbolo. Si QGIS crea después otra capa
+    en esa misma memoria, Python la toma por la vieja, con otro tipo («QgsMarkerLineSymbolLayer has no attribute shape»).
+    """
+    old = symbol.symbolLayer(index)
+    done = symbol.deleteSymbolLayer(index) if layer is None else symbol.changeSymbolLayer(index, layer)
+    if done and old is not None and old is not layer and not sip.isdeleted(old):
+        sip.transferback(old)       # suelta la referencia que Python guardó al entregarla; si no, seguiría en su registro
+        sip.setdeleted(old)
+    return done
 
 
 def geometry_kind(layer):

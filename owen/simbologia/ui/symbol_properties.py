@@ -14,6 +14,7 @@ from ..core.cim import points_unit
 from . import theme
 from .class_view import ICON_TABS, DotSplitter, Switch, style_tabs
 from .symbol_layers import LayersPage, StructurePage, color_button, form_row, section, spin_box
+from ..compat import replace_layer
 from ..i18n import tr
 
 PREVIEW = QSize(300, 130)
@@ -279,7 +280,7 @@ class SymbolProperties(QWidget):
             return
         painted = class_table.paint(self.symbol, color, target)
         for index in range(self.symbol.symbolLayerCount()):
-            self.symbol.changeSymbolLayer(index, painted.symbolLayer(index).clone())
+            replace_layer(self.symbol, index, painted.symbolLayer(index).clone())
 
     # -- Capas y Estructura --------------------------------------------------------------
     def _build_layers(self):

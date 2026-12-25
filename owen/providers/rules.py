@@ -219,6 +219,55 @@ def _inegi_step(step, load_only=False):
                                           (step.get("args") or {}).get("source") == "inegi")
 
 
+_INDEX_TOOLS = ("show_inegi_index", "show_sgm_index", "show_country_index")
+_THAT_ONE = re.compile(r"^(?:(?:no|nel|perdon|perdona|sorry|pero|but|mejor|quiero|queria|quise decir|digo|me refiero|"
+                       r"me referia|a|es|era|ese|esa|este|eso|asi|muestrame|muestra|ponme|pon|dame|abre|show|me|i|want|meant|"
+                       r"mean|quero|mostre|je|veux|montre|moi|non|nao)\b[\s,.:;]*)*"
+                       r"(?:(?:el|la|al|the|o|le|l|celui|uno|un)\b[\s']*)?(?:(?:indice|index)\b\s*)?"
+                       r"(?:(?:de|del|da|do|du|of|for)\b\s*)?(?:(?:la|las|los|el|the)\b\s*)?(?P<what>.+?)"
+                       r"(?:\s+(?:one|index|indice|por favor|please))*[\s.!?]*$")
+
+
+def with_index_choice(messages):
+    """«el de geología» después de «muéstrame el índice…»: el otro índice, no una orden suelta. Devuelve los mensajes
+    con la última petición completa, o los mismos."""
+    from ..core import countries
+    history = [m for m in messages if m.get("role") != "system"]
+    if len(history) < 3 or not _is_plain_user(history[-1]):
+        return messages
+    n = normalize(history[-1]["content"])
+    if len(n.split()) > 9:
+        return messages
+    tools = []
+    for msg in reversed(history[:-1]):              # sólo la petición inmediata anterior
+        if _is_plain_user(msg):
+            break
+        if msg["role"] == "assistant":
+            try:
+                data = json.loads(msg["content"])
+            except (TypeError, ValueError):
+                continue
+            for st in (data.get("steps") or []) if isinstance(data, dict) else []:
+                tool = st.get("tool")
+                tools.append("show_inegi_index" if tool == "show_data_index" else tool)
+    m = _THAT_ONE.match(n) if any(t in _INDEX_TOOLS for t in tools) else None
+    if not m:
+        return messages
+    what = m.group("what")
+    country = countries.country_in(what)
+    scale = " 1:250 000" if re.search(r"\b250 ?(?:000|k|mil)\b", what) else ""
+    words = r"(?:\s+(?:de|del|of|the|la|do|da|du|mexico|mexican[oa]s?|sgm|inegi|cartas?|charts?|maps?|mapas?|1|250|000|50|k|mil))*"
+    if re.fullmatch(r"(?:(?:las )?(?:cartas?|mapas?) )?(?:de )?(?:geolog\w*|sgm|servicio geologico|miner\w*)%s" % words,
+                    re.sub(r"[^a-z0-9]+", " ", what).strip()):
+        return _replace_last(messages, history[-1], "muestra el indice de cartas geologicas" + scale)
+    if re.fullmatch(r"(?:(?:las )?(?:cartas?|mapas?) )?(?:de )?(?:topogr\w*|inegi)%s" % words,
+                    re.sub(r"[^a-z0-9]+", " ", what).strip()):
+        return _replace_last(messages, history[-1], "muestra el indice de cartas de inegi")
+    if country and len(what.split()) <= 3:
+        return _replace_last(messages, history[-1], "muestra el indice de hojas de " + countries.COUNTRIES[country]["name"])
+    return messages
+
+
 def with_recent_codes(messages):
     """«agrega las curvas de nivel de las 2» / «… de ambas»: las claves de INEGI de la petición anterior que las
     nombró (o del plan que las descargó). Sin esto las reglas tomaban sólo la carta más reciente. Devuelve los
@@ -309,11 +358,11 @@ class RulesProvider(ModelProvider):
         return True, "Modo reglas: órdenes comunes, sin modelo."
 
     def handles(self, messages):
-        messages = with_recent_codes(messages)
+        messages = with_recent_codes(with_index_choice(messages))
         return parse_intent(turn_request(messages), context_of(messages))[0] is not None
 
     def chat(self, messages, schema=None):
-        messages = with_recent_codes(messages)
+        messages = with_recent_codes(with_index_choice(messages))
         history = [m for m in messages if m["role"] != "system"]
         last = history[-1]["content"] if history else ""
         self._context = context_of(messages)

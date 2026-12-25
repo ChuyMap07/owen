@@ -228,6 +228,12 @@ def active_layout():
     return m._current_layout() if m is not None else None
 
 
+def covers_layers():
+    """¿La pestaña a la vista es un layout o una escena? Ahí no está el panel Capas."""
+    m = manager()
+    return m is not None and m.view_stack is not None and m.view_stack.currentWidget() is not m._map_page
+
+
 def has_tabs():
     """¿Hay entre qué escoger? (varios mapas o algún layout en pestaña)"""
     m = manager()

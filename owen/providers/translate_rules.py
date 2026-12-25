@@ -730,7 +730,7 @@ def _download_phrase(text, context=None):
         return phrase
     if sr._LIST.search(n):
         return "que cartas tengo descargadas"
-    if sr._INDEX.search(n) and not sr._PLUGIN.search(n) and not sr._AREA.search(n):
+    if sr.index_intent(text, n, context):
         return "muestra el indice de cartas"
     if re.search(r"\b(?:charts?|sheets?|cartas?|cartes?|folhas?|feuilles?)\b", n) and sr._AREA.search(n) \
             and not inegi.codes_in(text) and not sr._SELECTED.search(n):

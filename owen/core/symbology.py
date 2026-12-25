@@ -6,7 +6,7 @@ barra del panel Capas, junto al de estilo de capas; no en el chat.
 """
 
 STANDALONE = "simbologia_avanzada"          # el complemento suelto, de donde viene este panel
-_STATE = {"plugin": None, "error": "", "provider": None}
+_STATE = {"plugin": None, "error": "", "provider": None, "on_dock": None}
 TABS = {"primaria": "Simbología principal", "variar": "Variar la simbología por atributo", "dibujo": "Dibujo de capa de símbolos",
         "filtros": "Filtros de visualización", "avanzadas": "Opciones avanzadas de simbología"}
 # herramientas del menú ≡ del panel
@@ -49,6 +49,7 @@ def start(iface):
         from ..simbologia.plugin import SimbologiaAvanzadaPlugin
         stop_provider()                     # QGIS pudo pedir antes sólo las herramientas de Procesos
         item = SimbologiaAvanzadaPlugin(iface)
+        item.on_dock = _new_dock
         item.initGui()
         from ..simbologia import simbologia_3d
         if simbologia_3d.available():
@@ -67,9 +68,20 @@ def start(iface):
     return True
 
 
+def watch_dock(function):
+    """`function(panel)` cuando se crea el panel y `function(None)` antes de borrarlo (None: deja de avisar)."""
+    _STATE["on_dock"] = function
+
+
+def _new_dock(dock):
+    if _STATE["on_dock"] is not None:
+        _STATE["on_dock"](dock)
+
+
 def stop():
     item, _STATE["plugin"] = _STATE["plugin"], None
     if item is not None:
+        _new_dock(None)
         try:
             item.unload()
         except Exception as exc:  # noqa: BLE001
@@ -184,14 +196,6 @@ def bring_gallery():
     if page.builder is None:
         page.start_build(arcgis_gallery.installed_style())
     return True
-
-
-def beside(window, dock):
-    """El chat se abre en pestañas con el panel si ya estaba abierto en ese lado: uno sobre otro no caben."""
-    item = _STATE["plugin"]
-    mine = item.dock if item is not None else None
-    if mine is not None and not mine.isHidden() and not mine.isFloating() and window.dockWidgetArea(mine) == window.dockWidgetArea(dock):
-        window.tabifyDockWidget(mine, dock)
 
 
 def _log(text):

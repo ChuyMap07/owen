@@ -19,6 +19,7 @@ from ..core import layer_edit
 from . import theme
 from .class_view import Section
 from .panel_effects import EFFECTS
+from ..compat import replace_layer
 from ..i18n import tr
 
 CONTROL_WIDTH = 96
@@ -829,7 +830,7 @@ class StructurePage(QWidget):
 
     def remove(self, index):
         if self.symbol.symbolLayerCount() > 1:
-            self.symbol.deleteSymbolLayer(index)
+            replace_layer(self.symbol, index)
             self.owner.structure_edited()
 
     def move(self, source, target):
