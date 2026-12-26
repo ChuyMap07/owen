@@ -563,6 +563,15 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   `provider.full_history` = la conversación sin recortar, sólo para las reglas. `repair_expression` corrige mayúsculas y acentos de campos y valores;
   `text.path_in` = la ruta que escribió la persona. Falta (entrenar): encadenar pasos sigue en 0 de 12. Pruebas `pruebas/dia_a_dia_ml.py` y
   `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
+- **Owen y María (dos modelos con identidad propia)** (26-dic, pedido de Chuy; se queda en su rama, SIN unir y sin versión, hasta que exista el
+  modelo de María): `core/persona.py` (puro) dice con quién se habla. Cambiar el nombre o el logo de María = tocar `KNOWN` ahí y `resources/maria.svg` +
+  `maria_cerrados.svg` (ojos cerrados: parpadeo y sueño; las tres propuestas están en `branding/maria/`, dibujo propio). El complemento sigue
+  llamándose Owen; cambian el chat, su pestaña, los mensajes (`persona.voice`: texto de chat que diga «Owen» → pasarlo por ahí) y las
+  instrucciones del modelo («Eres María, …»: así hay que entrenarla). Se ofrece sólo si el catálogo trae `assistants` y la entrada del modelo
+  `"assistant": "maria"` (`make_catalog_entry.py --assistant maria`; el archivo debe empezar con `maria-`; `default_model` es SIEMPRE el de Owen).
+  Las versiones viejas del complemento borran cualquier modelo que no sea el de Owen: al publicarla, `--min-plugin` = la versión que traiga esto.
+  Dibujo animado: `mascot.mascot(settings.persona(), …)`, no `OwlMascot`, salvo donde se habla del complemento. QField sigue con el búho.
+  Pruebas `pruebas/asistentes_ml.py` y `pruebas/qgis_local/asistentes_t.py`. `scripts/tr_curso_86.py`.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

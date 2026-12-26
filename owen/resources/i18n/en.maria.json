@@ -1,0 +1,11 @@
+{
+ "%.1f GB · desde %d GB de RAM": "%.1f GB · from %d GB of RAM",
+ "Falta descargar el modelo de %s. Mientras tanto sigues con Owen.": "%s’s model still has to be downloaded. Until then you keep working with Owen.",
+ "Ligero y rápido": "Light and fast",
+ "Logo animado": "Animated logo",
+ "Modelo entrenado de %s": "%s’s trained model",
+ "Más capaz y más lenta": "More capable and slower",
+ "Se mueve y reacciona a lo que pasa en el chat": "Moves and reacts to what happens in the chat",
+ "Son modelos abiertos, afinados para QGIS, que corren en tu computadora.": "They are open models, fine-tuned for QGIS, that run on your computer.",
+ "¿Con quién quieres trabajar?": "Who do you want to work with?"
+}

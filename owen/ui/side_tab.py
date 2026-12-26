@@ -30,6 +30,13 @@ class VerticalTabButton(QToolButton):
         self.setFont(font)
         self.setSizePolicy(_enum(QSizePolicy, "Policy", "Fixed"), _enum(QSizePolicy, "Policy", "Fixed"))
 
+    def set_face(self, text, icon, tip):
+        self._text, self._icon, self._drawn = text, icon, {}
+        self.setToolTip(tip)
+        self.setAccessibleName(text)
+        self.updateGeometry()
+        self.update()
+
     def sizeHint(self):
         fm = self.fontMetrics()
         width = fm.horizontalAdvance(self._text) if hasattr(fm, "horizontalAdvance") else fm.width(self._text)
@@ -97,15 +104,23 @@ class SideTabBar(QToolBar):
         self.setFloatable(False)
         self.setOrientation(_enum(Qt, "Orientation", "Vertical"))
         self.setStyleSheet("QToolBar { border: none; spacing: 2px; padding: 2px; }")
-        import os
-        icon = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "owen.svg")
+        from ..core import persona, settings
+        from .mascot import logo_path
+        who = settings.persona()
         self._gap = QWidget()
         self._gap_place = self.addWidget(self._gap)
         self._gap_place.setVisible(False)
-        self.button = VerticalTabButton("Owen", self, QIcon(icon), tip=tr("Mostrar u ocultar Owen"))
+        self.button = VerticalTabButton(who.name, self, QIcon(logo_path(who)),
+                                        tip=persona.voice(tr("Mostrar u ocultar Owen"), who))
         self.button.toggled.connect(on_toggle)
         self.addWidget(self.button)
         main_window.addToolBar(_enum(Qt, "ToolBarArea", "RightToolBarArea"), self)
+
+    def set_persona(self, who):
+        """La pestaña lleva el nombre y el logo del asistente elegido."""
+        from ..core import persona
+        from .mascot import logo_path
+        self.button.set_face(who.name, QIcon(logo_path(who)), persona.voice(tr("Mostrar u ocultar Owen"), who))
 
     def drop(self, height):
         """Hueco arriba: en un layout esta barra empieza más arriba y sin él las pestañas subirían."""

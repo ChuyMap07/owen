@@ -118,6 +118,7 @@ class Agent:
         self.messages = []
         self._iterations = 0
         self._retries = 0
+        self.name = "Owen"    # quién contesta (core/persona.py)
         self.tool_api = 1     # 1 = herramientas de siempre; 2 = generales (core/toolset.py)
         self.review = None    # revisión de parámetros del lote completo antes de la confirmación
         self.expand = None    # función(tool, args) -> [(tool, args)]: generales y recetas → pasos de siempre
@@ -174,7 +175,8 @@ class Agent:
         return [{"role": "system", "content": system}] + history
 
     def _system(self, tools, context_text, examples_text):
-        prompt = build_system_prompt(tools, context_text, examples_text, self.mode_text, self.extra_text)
+        prompt = build_system_prompt(tools, context_text, examples_text, self.mode_text, self.extra_text,
+                                     self.name)
         return prompt + ("\n\n" + self.lang_text if self.lang_text else "")
 
     def too_long(self, needed, window):

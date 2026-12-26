@@ -1,4 +1,4 @@
-"""El búho de Owen, animado (diseño propio: el mismo de resources/owen.svg).
+"""El búho de Owen, animado (diseño propio: el mismo de resources/owen.svg), y el logo de los demás asistentes (`mascot`).
 
 Se dibuja con QPainter sobre una caja de 64 × 64 unidades, así se ve nítido a cualquier tamaño. Tiene vida
 propia pero discreta: respira, parpadea, sigue el cursor con la mirada y reacciona a lo que hace Owen.
@@ -12,12 +12,14 @@ El temporizador sólo corre mientras el búho es visible y QGIS está activo: no
 """
 
 import math
+import os
 import random
 import re
 import time
 
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QBrush, QColor, QCursor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
+from qgis.PyQt.QtSvg import QSvgRenderer
 from qgis.PyQt.QtWidgets import QApplication, QWidget
 
 # Colores de owen.svg
@@ -33,6 +35,8 @@ _BEAK_PATH = "M32 36 C29.6 36 28.3 37.8 28.3 39.4 C28.3 41.8 32 45.5 32 45.5 C32
              "C35.7 37.8 34.4 36 32 36 Z"
 _EYES = ((21.0, 31.0), (43.0, 31.0))
 _EYE_R, _IRIS_R, _PUPIL_R = 8.5, 5.6, 2.4
+
+LOGOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
 
 SLEEP_AFTER_S = 300.0
 _DIZZY_CLICKS, _DIZZY_WINDOW_S, _DIZZY_S = 4, 1.6, 2.2
@@ -235,10 +239,8 @@ class OwlMascot(QWidget):
             return 0.18
         return 0.0
 
-    def paintEvent(self, _event):  # noqa: N802
-        now = time.perf_counter()
-        t = now - self._t0 + self._seed
-        p = QPainter(self)
+    def _pose(self, p, now, t):
+        """Lo que mueve a todo el dibujo: respira, se inclina, salta y niega. Devuelve (reacción, segundos que lleva)."""
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         s = min(self.width(), self.height()) / 64.0
         p.scale(s, s)
@@ -252,6 +254,13 @@ class OwlMascot(QWidget):
         p.rotate(self._tilt.v)
         p.scale(1.0, 1.0 + breathe)
         p.translate(-32, -62 + self._bob.v * 0.08)
+        return react, rt
+
+    def paintEvent(self, _event):  # noqa: N802
+        now = time.perf_counter()
+        t = now - self._t0 + self._seed
+        p = QPainter(self)
+        react, rt = self._pose(p, now, t)
 
         # penachos (se mueven un poco al reaccionar)
         wig = 0.0
@@ -407,3 +416,38 @@ class OwlMascot(QWidget):
             p.setBrush(QColor(TEAL_DARK))
             p.drawEllipse(QPointF(52 + k * 4.2, 8 - 1.5 * a), 1.5, 1.5)
         p.setOpacity(1.0)
+
+
+class LogoMascot(OwlMascot):
+    """El logo (SVG de 64 × 64) de otro asistente, con los mismos movimientos y estados que el búho. Si junto a
+    «nombre.svg» hay un «nombre_cerrados.svg» (el mismo dibujo con los ojos cerrados), también parpadea y duerme."""
+
+    def __init__(self, logo, size=24, parent=None, lively=True):
+        super().__init__(size, parent, lively)
+        self._svg = QSvgRenderer(logo, self)
+        shut = logo[:-4] + "_cerrados.svg"
+        self._shut = QSvgRenderer(shut, self) if os.path.exists(shut) else self._svg
+
+    def paintEvent(self, _event):  # noqa: N802
+        now = time.perf_counter()
+        t = now - self._t0 + self._seed
+        p = QPainter(self)
+        react, rt = self._pose(p, now, t)
+        shut = self._lid(now) > 0.5 or (react == "done" and rt < 1.4)
+        (self._shut if shut else self._svg).render(p, QRectF(0, 0, 64, 64))
+        if self.state == "sleep":
+            self._zz(p, t)
+        elif self.state == "think" and self.width() >= 36:
+            self._dots(p, t)
+        p.end()
+
+
+def logo_path(who):
+    return os.path.join(LOGOS, who.logo)
+
+
+def mascot(who, size=24, parent=None, lively=True):
+    """El dibujo animado del asistente `who` (core/persona.py)."""
+    if who.key == "owen":
+        return OwlMascot(size, parent, lively)
+    return LogoMascot(logo_path(who), size, parent, lively)

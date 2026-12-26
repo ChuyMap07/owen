@@ -21,6 +21,7 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from ..core import persona, settings as _prefs
 from ..core.chat_log import ChatLog
 from ..core.i18n import tr
 
@@ -415,7 +416,7 @@ class CodeCard(QFrame):
         self.out.setTextFormat(_enum(Qt, "TextFormat", "PlainText"))
         self.out.hide()
         lay.addWidget(self.out)
-        self.b_fix = QPushButton(tr("Pedir a Owen que lo corrija"))
+        self.b_fix = QPushButton(persona.voice(tr("Pedir a Owen que lo corrija"), _prefs.persona()))
         self.b_fix.setObjectName("suggestion")
         self.b_fix.hide()
         self.b_fix.clicked.connect(self._ask_fix)
@@ -706,10 +707,11 @@ class StartCard(QFrame):
         from ..core import settings
         self.setObjectName("planCard")
         self.installer = settings.installer()
-        self.model_id = self.installer.official_id()
+        self.who = settings.persona(self.installer)
+        self.model_id = settings.model_id(self.installer)
         if update is None:                 # ya había un modelo anterior: es una actualización, no la primera vez
             try:
-                update = self.installer.update_pending()
+                update = self.installer.update_pending(self.who.key)
             except Exception:  # noqa: BLE001
                 update = False
         self.update = bool(update)
@@ -723,15 +725,16 @@ class StartCard(QFrame):
         v.setContentsMargins(14, 12, 14, 12)
         v.setSpacing(8)
         if self.update:
-            title = QLabel(tr("<span style='font-size:14px'><b>Hay un modelo nuevo de Owen: %s</b></span>")
+            title = QLabel(self._voice(tr("<span style='font-size:14px'><b>Hay un modelo nuevo de Owen: %s</b></span>"))
                            % html.escape(model_version(self.model_id)))
             info = (tr("Descárgalo desde aquí (%.1f GB) con el botón de abajo; no hace falta ir a Configuración.")
-                    % size) + " " + tr("Mientras se descarga sigues usando el modelo actual. Al terminar, Owen "
-                                       "cambia al nuevo y borra el anterior.")
+                    % size) + " " + self._voice(tr("Mientras se descarga sigues usando el modelo actual. Al terminar, Owen "
+                                                   "cambia al nuevo y borra el anterior."))
         else:
-            title = QLabel(tr("<span style='font-size:14px'><b>Para empezar, instala el cerebro de Owen</b></span>"))
+            title = QLabel(self._voice(
+                tr("<span style='font-size:14px'><b>Para empezar, instala el cerebro de Owen</b></span>")))
             info = (tr("Es un modelo abierto de %.1f GB que se descarga una sola vez.") % size) + " " + \
-                tr("Después Owen funciona sin Internet y tus datos no salen de tu computadora.")
+                self._voice(tr("Después Owen funciona sin Internet y tus datos no salen de tu computadora."))
         title.setWordWrap(True)
         self.info = QLabel(info)
         desc = (self.installer.model(self.model_id).get("desc") or "") if self.update else ""
@@ -774,7 +777,7 @@ class StartCard(QFrame):
         self.bar.setTextVisible(True)
         self.bar.hide()
         self.note = QLabel(tr("También puedes hacerlo después en Configuración › Modelo.") if self.update
-                           else tr("Sin el modelo, Owen sólo entiende órdenes comunes (reglas)."))
+                           else self._voice(tr("Sin el modelo, Owen sólo entiende órdenes comunes (reglas).")))
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color:%s; font-size:11px;" % MUTED)
         for wdg in (title, self.info, self.desc, self.ai_row):
@@ -782,6 +785,9 @@ class StartCard(QFrame):
         v.addLayout(row)
         v.addWidget(self.bar)
         v.addWidget(self.note)
+
+    def _voice(self, text):
+        return persona.voice(text, self.who)
 
     def _with_ai(self):
         return self.chk_ai.isChecked() and not self.ai_row.isHidden()
@@ -796,7 +802,7 @@ class StartCard(QFrame):
             if settings.mode() != settings.MODE_LOCAL:
                 return False
             inst = settings.installer()
-            return not (inst.runtime_installed() and inst.model_installed(inst.official_id()))
+            return not (inst.runtime_installed() and inst.model_installed(settings.model_id(inst)))
         except Exception:  # noqa: BLE001
             return False
 
@@ -880,9 +886,9 @@ class StartCard(QFrame):
         self.ai_row.hide()
         self.desc.hide()
         if self.update:
-            self.info.setText(tr("¡Listo! Owen ya usa el modelo nuevo (%s).") % model_version(self.model_id))
+            self.info.setText(self._voice(tr("¡Listo! Owen ya usa el modelo nuevo (%s).")) % model_version(self.model_id))
         else:
-            self.info.setText(tr("¡Listo! Owen ya funciona sin Internet.") + extra)
+            self.info.setText(self._voice(tr("¡Listo! Owen ya funciona sin Internet.")) + extra)
         self.note.hide()
         self.closed = True
         self.installed.emit()
@@ -945,6 +951,7 @@ class ChatView(QScrollArea):
         self._dots = 0
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
+        self.who = _prefs.persona()
         self._texts = []
         self.log = ChatLog()        # lo mismo que se ve aquí, en datos: lo lee QField
         self.show_welcome()
@@ -1006,8 +1013,8 @@ class ChatView(QScrollArea):
             label.setWordWrap(True)
             label.setAlignment(center)
         from ..core import settings as _settings
-        from .mascot import OwlMascot
-        self.welcome_owl = OwlMascot(80, lively=_settings.mascot_enabled())
+        from .mascot import mascot
+        self.welcome_owl = mascot(self.who, 80, lively=_settings.mascot_enabled())
         lay.addWidget(self.welcome_owl, 0, center)
         lay.addSpacing(8)
         lay.addWidget(title)
@@ -1040,6 +1047,20 @@ class ChatView(QScrollArea):
         if getattr(self, "_welcome", None) is not None:
             self._heading.setText(self._heading_text())
 
+    def set_persona(self, who):
+        """Cambió con quién se habla: el saludo lleva su dibujo y lo que sigue, su nombre."""
+        if who == self.who:
+            return
+        self.who = who
+        old = getattr(self, "welcome_owl", None)
+        if old is not None:
+            from ..core import settings
+            from .mascot import mascot
+            self.welcome_owl = mascot(who, 80, lively=settings.mascot_enabled())
+            old.parentWidget().layout().replaceWidget(old, self.welcome_owl)
+            old.hide()
+            old.deleteLater()
+
     def add_model_update(self):
         """Avisa en el propio chat que hay un modelo nuevo, con el botón para bajarlo (una tarjeta a la vez)."""
         if StartCard.downloading:           # ya se está bajando desde otra tarjeta
@@ -1070,7 +1091,7 @@ class ChatView(QScrollArea):
     def _x(self, text):
         """Mensajes de herramientas y reglas (en español) traducidos al idioma del usuario, si se conocen."""
         from ..core import i18n
-        return i18n.translate_text(text, getattr(self, "reply_lang", None) or i18n.lang())
+        return persona.voice(i18n.translate_text(text, getattr(self, "reply_lang", None) or i18n.lang()), self.who)
 
     def add_user(self, text):
         self._hide_welcome()
@@ -1095,7 +1116,7 @@ class ChatView(QScrollArea):
 
     def add_assistant(self, text, feedback=True):
         text = self._x(text)
-        self._texts.append(tr("Owen: ") + text)
+        self._texts.append(persona.voice(tr("Owen: "), self.who) + text)
         self._tell("owen", text)
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -1247,7 +1268,7 @@ class ChatView(QScrollArea):
         self._tell("step", detail or "", title=label, ok=bool(ok))
         row = self._add(StepRow(label, detail, ok, secs))
         if not ok:
-            b = QPushButton(tr("¿Por qué falló? Pregúntale a Owen"))
+            b = QPushButton(persona.voice(tr("¿Por qué falló? Pregúntale a Owen"), self.who))
             b.setObjectName("suggestion")
             b.setCursor(_enum(Qt, "CursorShape", "PointingHandCursor"))
 

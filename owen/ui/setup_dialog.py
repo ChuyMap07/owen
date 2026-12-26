@@ -17,6 +17,7 @@ from qgis.PyQt.QtWidgets import (QFrame,
     QProgressBar,
     QPushButton,
     QRadioButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -246,6 +247,10 @@ class SetupDialog(QDialog):
             tr("%.1f GB") % free if free is not None else "?"))
         lay.addWidget(self.lbl_pc)
 
+        self._build_assistants(lay)
+        if len(self.assistants) > 1:
+            lay.itemAt(0).layout().itemAt(1).widget().setText(
+                tr("Son modelos abiertos, afinados para QGIS, que corren en tu computadora."))
         self.mode_group = QButtonGroup(self)
         # --- local integrado
         box = QFrame()
@@ -326,10 +331,8 @@ class SetupDialog(QDialog):
             self.cb_model.setEnabled(False)
             for w in (self.b_import, self.b_delete, self.rb_ollama, self.ollama_panel):
                 w.hide()
-            self.rb_local.setText(tr("Modelo entrenado de Owen (recomendado)"))
             self.b_catalog.setText(tr("Buscar actualización"))
-            self.b_catalog.setToolTip(tr("Revisa si hay una versión nueva del modelo de Owen. Al instalarla se "
-                                         "borra la anterior."))
+            self._voice_labels()
 
         # --- general
         lv = gen
@@ -344,7 +347,9 @@ class SetupDialog(QDialog):
                  self.cb_lang)
         lv.addWidget(card)
         card = OptionCard(self._t)
-        self.chk_mascot = card.switch(tr("Búho animado"), tr("Sigue el cursor y reacciona al estado de Owen"))
+        self.chk_mascot = (card.switch(tr("Búho animado"), tr("Sigue el cursor y reacciona al estado de Owen"))
+                           if len(self.assistants) < 2 else
+                           card.switch(tr("Logo animado"), tr("Se mueve y reacciona a lo que pasa en el chat")))
         self.chk_prewarm = card.switch(tr("Precargar modelo al iniciar QGIS"),
                                        tr("Responde más rápido · ~2 GB de RAM"))
         self.chk_glide = card.switch(tr("Zoom suave del mapa"), tr("Transición fluida al acercar o alejar"))
@@ -836,7 +841,7 @@ class SetupDialog(QDialog):
         rec = recommend_model(self.installer.models(), self.ram, self.installer.default_model_id())
         models = self.installer.models()
         if settings.OFFICIAL_ONLY:
-            models = [self.installer.model(self.installer.official_id())]
+            models = [self.installer.model(self.installer.official_id(self.who.key))]
             rec = None
         for m in models:
             label = tr("%s · %.1f GB") % (tr(m["name"]), m["size_gb"])
@@ -847,8 +852,72 @@ class SetupDialog(QDialog):
         self.cb_model.setCurrentIndex(max(idx, 0))
         self.cb_model.blockSignals(False)
 
+    # ------------------------------------------------------------------ con quién hablar (Owen, María)
+    def _build_assistants(self, lay):
+        """Una tarjeta por asistente. Mientras sólo esté publicado el modelo de Owen no aparece nada."""
+        from ..core import persona
+        from . import theme
+        ids = self.installer.official_ids() if settings.OFFICIAL_ONLY else {"owen": None}
+        self.assistants = {}
+        chosen = str(settings.get("assistant", "") or "owen")
+        self.who = persona.KNOWN[chosen if chosen in ids else "owen"]
+        if len(ids) < 2:
+            return
+        from qgis.PyQt.QtGui import QIcon
+        from qgis.PyQt.QtWidgets import QToolButton
+        from .mascot import logo_path
+        title = QLabel("<b>%s</b>" % html.escape(tr("¿Con quién quieres trabajar?")))
+        lay.addWidget(title)
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.assistant_group = QButtonGroup(self)
+        expanding = getattr(QSizePolicy, "Policy", QSizePolicy)
+        for key, model_id in ids.items():
+            who, entry = persona.KNOWN[key], self.installer.model(model_id)
+            b = QToolButton()
+            b.setCheckable(True)
+            b.setIcon(QIcon(logo_path(who)))
+            b.setIconSize(QSize(48, 48))
+            b.setToolButtonStyle(getattr(Qt, "ToolButtonStyle", Qt).ToolButtonTextUnderIcon)
+            b.setText("%s\n%s\n%s" % (who.name, tr(who.desc), tr("%.1f GB · desde %d GB de RAM") % (
+                entry.get("size_gb") or 0, entry.get("ram_gb") or 0)))
+            b.setSizePolicy(expanding.Expanding, expanding.Fixed)
+            b.setMinimumHeight(128)
+            b.setStyleSheet(
+                "QToolButton { background: %(bg_elevated)s; color: %(text_primary)s; border: 1px solid %(border_subtle)s;"
+                " border-radius: 10px; padding: 10px; } QToolButton:hover { border-color: %(accent)s; }"
+                " QToolButton:checked { border: 2px solid %(accent)s; background: %(accent_soft)s; }" % self._t)
+            b.setChecked(key == self.who.key)
+            b.clicked.connect(lambda _on=False, k=key: self._pick_assistant(k))
+            self.assistant_group.addButton(b)
+            self.assistants[key] = b
+            row.addWidget(b)
+        lay.addLayout(row)
+
+    def _pick_assistant(self, key):
+        from ..core import persona
+        if self._worker is not None:                 # se está descargando el modelo del otro
+            self.assistants[self.who.key].setChecked(True)
+            return
+        self.who = persona.KNOWN[key]
+        self._fill_models(self.installer.official_id(key))
+        self._voice_labels()
+        self._refresh_local()
+
+    def _voice(self, text):
+        from ..core import persona
+        return persona.voice(text, self.who)
+
+    def _voice_labels(self):
+        if settings.OFFICIAL_ONLY:
+            self.rb_local.setText(tr("Modelo entrenado de Owen (recomendado)") if self.who.key == "owen"
+                                  else tr("Modelo entrenado de %s") % self.who.name)
+            self.b_catalog.setToolTip(self._voice(tr("Revisa si hay una versión nueva del modelo de Owen. Al instalarla se "
+                                                     "borra la anterior.")))
+
     def _load(self):
-        self._fill_models(settings.model_id(self.installer))
+        self._fill_models(settings.model_id(self.installer) if len(self.assistants) < 2
+                          else self.installer.official_id(self.who.key))
         mode = settings.mode()
         {settings.MODE_RULES: self.rb_rules,
          settings.MODE_OLLAMA: self.rb_local if settings.OFFICIAL_ONLY else self.rb_ollama}.get(
@@ -903,16 +972,16 @@ class SetupDialog(QDialog):
                 missing.append(tr("motor llama.cpp (≈ 30 MB)"))
             if not mi:
                 missing.append(tr("modelo (%.1f GB)") % m["size_gb"])
-            if mi is False and settings.OFFICIAL_ONLY and self.installer.update_pending():
-                self.lbl_state.setText(tr("<b>Hay una versión nueva del modelo de Owen (%.1f GB).</b> Pulsa "
-                                          "«Actualizar»: se instala la nueva y se borra la anterior.")
+            if mi is False and settings.OFFICIAL_ONLY and self.installer.update_pending(self.who.key):
+                self.lbl_state.setText(self._voice(tr("<b>Hay una versión nueva del modelo de Owen (%.1f GB).</b> Pulsa "
+                                                      "«Actualizar»: se instala la nueva y se borra la anterior."))
                                        % m["size_gb"])
             else:
                 self.lbl_state.setText(tr("○ Falta descargar: %s. Se hace una sola vez.") % ", ".join(missing))
         busy = self._worker is not None
         self.b_install.setEnabled(not (rt and mi) and not busy)
         self.b_install.setText(tr("Instalado") if rt and mi else
-                               tr("Actualizar") if settings.OFFICIAL_ONLY and self.installer.update_pending()
+                               tr("Actualizar") if settings.OFFICIAL_ONLY and self.installer.update_pending(self.who.key)
                                else tr("Instalar"))
         self.b_delete.setEnabled((mi or bool(m.get("local"))) and not busy)
         self.b_delete.setText(tr("Quitar de la lista") if m.get("local") else tr("Eliminar modelo"))
@@ -963,8 +1032,9 @@ class SetupDialog(QDialog):
     def _on_installed(self):
         extra = ""
         if settings.OFFICIAL_ONLY:
-            official = self.installer.official_id()
+            official = self.installer.official_id(self.who.key)
             if self.installer.model_installed(official):
+                settings.set_("assistant", self.who.key)
                 from ..providers.llamacpp import SERVER
                 SERVER.stop()                       # suelta el archivo del modelo anterior antes de borrarlo
                 removed = self.installer.remove_others(official)
@@ -972,7 +1042,7 @@ class SetupDialog(QDialog):
                 if removed:
                     extra = " " + tr("Borré la versión anterior del modelo (%s).") % ", ".join(removed)
         self._finish()
-        QMessageBox.information(self, "Owen", tr("¡Listo! Owen ya funciona sin Internet.") + extra)
+        QMessageBox.information(self, "Owen", self._voice(tr("¡Listo! Owen ya funciona sin Internet.")) + extra)
 
     def _on_failed(self, error):
         self._finish()
@@ -1037,13 +1107,15 @@ class SetupDialog(QDialog):
             return
         QApplication.restoreOverrideCursor()
         if settings.OFFICIAL_ONLY:
-            self._fill_models(self.installer.official_id())
+            official = self.installer.official_id(self.who.key)
+            self._fill_models(official)
             self._refresh_local()
-            if self.installer.model_installed(self.installer.official_id()):
-                QMessageBox.information(self, "Owen", tr("Ya tienes la versión más reciente del modelo de Owen."))
-            elif QMessageBox.question(self, "Owen", tr(
+            if self.installer.model_installed(official):
+                QMessageBox.information(self, "Owen", self._voice(
+                    tr("Ya tienes la versión más reciente del modelo de Owen.")))
+            elif QMessageBox.question(self, "Owen", self._voice(tr(
                     "Hay una versión nueva del modelo de Owen (%.1f GB). ¿Instalarla ahora? Al terminar se borra "
-                    "la anterior.") % self.installer.model(self.installer.official_id())["size_gb"]) == _yes():
+                    "la anterior.")) % self.installer.model(official)["size_gb"]) == _yes():
                 self.install()
             return
         if newer:
@@ -1225,6 +1297,8 @@ class SetupDialog(QDialog):
                 settings.MODE_OLLAMA if self.rb_ollama.isChecked() else settings.MODE_LOCAL)
         settings.set_("mode", mode)
         settings.set_("model_id", self.cb_model.currentData())
+        if len(self.assistants) > 1:
+            settings.set_("assistant", self.who.key)
         settings.set_("ollama_url", self.ed_url.text().strip())
         settings.set_("ollama_model", self.ed_omodel.text().strip())
         settings.set_("learning", "true" if self.chk_learn.isChecked() else "false")
@@ -1245,8 +1319,12 @@ class SetupDialog(QDialog):
         settings.set_("first_run_done", "true")
         if mode == settings.MODE_LOCAL and not (self.installer.runtime_installed()
                                                 and self.installer.model_installed(self.cb_model.currentData())):
-            QMessageBox.information(self, "Owen", tr("Mientras no instales el modelo, Owen funcionará "
-                                                      "sólo con reglas (órdenes comunes)."))
+            if settings.persona(self.installer).key != self.who.key:
+                QMessageBox.information(self, "Owen", tr("Falta descargar el modelo de %s. Mientras tanto sigues con Owen.")
+                                        % self.who.name)
+            else:
+                QMessageBox.information(self, "Owen", self._voice(tr("Mientras no instales el modelo, Owen funcionará "
+                                                                     "sólo con reglas (órdenes comunes).")))
         self.accept()
 
     def reject(self):
