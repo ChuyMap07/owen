@@ -1,6 +1,7 @@
 """Preparación del entrenamiento de mapas (sin GPU): cobertura, particiones sin fugas, examen intacto y cuaderno."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -23,6 +24,15 @@ for version, info in gen.VERSIONS.items():
     for cell in json.loads(text)["cells"]:
         if cell["cell_type"] == "code":
             compile("".join(cell["source"]), version, "exec")
+# Al continuar otro día, los ejemplos con «hoy» deben salir con la fecha en que empezó la ejecución.
+with TemporaryDirectory() as tmp:
+    cell = next(t for kind, t in cuadernos.CELLS if kind == "code" and "con_fecha.py" in t)
+    launcher = cell.split('write_text("""', 1)[1].split('""", encoding', 1)[0]
+    (Path(tmp) / "con_fecha.py").write_text(launcher, encoding="utf8")
+    (Path(tmp) / "ver.py").write_text("from datetime import date, datetime\nimport datetime as d\nassert isinstance(d.datetime.now(d.timezone.utc), date)\n"
+                                      "print(date.today(), datetime.now().date())\n", encoding="utf8")
+    said = subprocess.run([sys.executable, str(Path(tmp) / "con_fecha.py"), "2026-01-31", str(Path(tmp) / "ver.py")], capture_output=True, text=True)
+    assert said.stdout.split() == ["2026-01-31"] * 2, said
 assert len(gen.families("v13")) == 6 and gen.families("v13")[0][1] == gen.REVIEW and gen.families("v13")[-1][1] == gen.ROUNDS
 
 with TemporaryDirectory() as tmp:

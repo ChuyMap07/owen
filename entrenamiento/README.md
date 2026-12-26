@@ -31,5 +31,5 @@ Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.
 
 - Las órdenes desde el celular (QField y Telegram) no llevan cuaderno: usan las mismas herramientas, no hay nada que enseñarle al modelo.
 - Los mapas dibujados y la simbología avanzada pasaron de la v18 a la v19: así las dos quedan de un tamaño parecido.
-- Cada ejecución guarda en Drive el código exacto con el que empezó, así que actualizar esta carpeta no afecta a una que va a la mitad.
+- Cada ejecución guarda en Drive el código exacto y los ejemplos con los que empezó, así que actualizar esta carpeta no afecta a una que va a la mitad.
 - Los cuadernos los escribe `training/hacer_cuadernos.py`; lo que estrena cada versión y su refuerzo están en `training/versiones.json`.
