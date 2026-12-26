@@ -217,7 +217,7 @@ def _text_clause(text, n):
     for role, word in (("subtitulo", r"subt[ií]tulo"), ("titulo", r"t[ií]tulo")):
         if not re.search(r"\b%s\b" % role, n):
             continue
-        rx = (r"\b(?:cambia(?:le|r)?|pon(?:le)?|agrega(?:le)?|a[nñ]ade(?:le)?|escribe(?:le)?|que|usa|quiero)\b.*?\b%s\b(?:\s+del\s+(?:layout|mapa))?\s*"
+        rx = (r"\b(?:cambia(?:le|r)?|pon(?:le)?|agrega(?:le)?|a[nñ]ade(?:le)?|escribe(?:le)?|que|usa|quiero)\b.*?\b%s\b(?:\s+(?:del?|al|en el)\s+(?:layout|mapa))?\s*"
               r"(?:\s+(?:a|por|que diga|diga|con el texto|sea)\s*:?|:)\s+" % word)
         v = _value(text, rx) or _value(text, r"\b(?:ponle|pon|agr[eé]gale|usa)\s+(?:de|como)\s+%s\s*:?\s+" % word)
         if not v:

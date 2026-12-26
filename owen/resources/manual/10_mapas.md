@@ -13,6 +13,7 @@ Un **layout** es la hoja lista para imprimir: mapa, título, leyenda, escala, no
 - `Haz un mapa en estilo oscuro titulado «Ríos de Jalisco»`
 - `Haz un mapa bonito para Instagram`
 - `Crea un layout carta horizontal con título, leyenda, escala y norte`
+- `Hazme un mapa carta vertical titulado «Zona de estudio», con leyenda y norte`
 
 Estilos: **claro**, **oscuro**, **atlas**, **pastel**, **brillo**, **recorte** (papel), **suizo** y **académico**. También acepta una paleta: `Quiero un mapa oscuro con la combinación 45 de Wada`.
 

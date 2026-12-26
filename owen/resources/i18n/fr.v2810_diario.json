@@ -1,0 +1,21 @@
+{
+ "Busco en «%s» donde %s.": "Je cherche dans « %s » où %s.",
+ "Cruzo «%s» con «%s»: cada pedazo queda con los datos de las dos.": "Je croise « %s » avec « %s » : chaque morceau garde les données des deux.",
+ "Cuento en «%s» donde %s.": "Je compte dans « %s » où %s.",
+ "Cuento «%s».": "Je compte « %s ».",
+ "Doy a «%s» un tamaño según %s.": "Je dimensionne « %s » selon %s.",
+ "El campo '%s' es texto (%s): se compara con =, no con %s. Revisa qué campo tiene el número.": "Le champ '%s' est du texte (%s) : il se compare avec =, pas avec %s. Vérifiez quel champ contient le nombre.",
+ "Filtro «%s»: sólo se verá donde %s. Los datos no se borran.": "Je filtre « %s » : seul s'affiche ce où %s. Les données ne sont pas supprimées.",
+ "Grafico %s de %s por %s.": "Je trace le graphique %s de %s par %s.",
+ "Lo cambio a %s.": "Je le change en %s.",
+ "Lo repito con %s clases.": "Je le refais avec %s classes.",
+ "Lo repito con %s.": "Je le refais avec %s.",
+ "Lo repito en %s.": "Je le refais en %s.",
+ "Mido en «%s» donde %s.": "Je mesure dans « %s » où %s.",
+ "Pinto «%s» con colores según la altitud.": "Je colore « %s » selon l'altitude.",
+ "Pinto «%s» con un color por cada valor de %s.": "Je colore « %s » avec une couleur par valeur de %s.",
+ "Recorto «%s» con «%s» de «%s».": "Je découpe « %s » avec « %s » de « %s ».",
+ "Reparo las geometrías de «%s» en una capa nueva.": "Je répare les géométries de « %s » dans une nouvelle couche.",
+ "Repito lo mismo con «%s».": "Je refais la même chose avec « %s ».",
+ "Selecciono en «%s» donde %s.": "Je sélectionne dans « %s » où %s."
+}

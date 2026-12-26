@@ -3,7 +3,7 @@
 import json
 import re
 from ..core.designer import in_designer
-from ..core.text import COLORS, normalize, parse_color
+from ..core.text import COLORS, normalize, parse_color, path_in
 from .base import ModelProvider
 from .command_patterns import _ART, _END, _COLOR, _VERBS, _PATTERNS, _EARLIER_VERB, _WHAT_INTENTS
 from .command_patterns import _LAYER_PREFIX, _LAYER_SUFFIX, _TAIL, _COMPLEX
@@ -440,6 +440,9 @@ class RulesProvider(ModelProvider):
             args = {"layer": g["layer"], "format": g["format"]}
             if g.get("only_selected"):
                 args["only_selected"] = True
+            path = path_in(turn_request_text(self), ("gpkg", "shp", "geojson", "json", "kml", "csv", "xlsx"))
+            if path:
+                args["path"] = path
             return _dump("tools", "Guardo la capa como %s." % g["format"].upper(),
                          [{"tool": "export_layer", "args": args}])
         if intent == "grid":
@@ -480,6 +483,9 @@ class RulesProvider(ModelProvider):
                 args["layout"] = g["old"]
             return _dump("tools", "Renombro el layout a «%s»." % g["new"], [{"tool": "rename_layout", "args": args}])
         if intent == "export":
+            path = path_in(turn_request_text(self), ("pdf", "png", "jpg", "jpeg", "svg", "tif", "tiff"))
+            if path:
+                g = dict(g, path=path)
             if "Layouts: ninguno" in (getattr(self, "_context", "") or ""):
                 # sin layout no hay nada que exportar: uno sencillo con el mapa de la vista y luego exportarlo
                 return _dump("tools", "No hay layout: armo uno con la vista actual y lo exporto a %s." %

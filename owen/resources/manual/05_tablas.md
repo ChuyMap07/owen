@@ -19,6 +19,8 @@ herramientas: sample_distinct_values, select_features, set_layer_filter, clear_l
 - `Quita el filtro de las escuelas`
 - `Guarda lo seleccionado en una capa nueva`
 
+También puedes usar las palabras que están en tus datos, sin decir el campo: si una capa de escuelas tiene «primaria» en su tabla, basta con **¿cuántas primarias hay?**, **selecciona las primarias con más de 200 alumnos** o **muestra solo las calles pavimentadas**. Owen lee esas palabras en tu computadora y no importan las mayúsculas ni los acentos. En capas muy grandes (más de 20,000 elementos) o conectadas a un servidor, di también el campo.
+
 **Seleccionar** resalta. **Filtrar** esconde lo demás sin borrarlo. Si una capa parece incompleta, puede que tenga un filtro.
 
 ## Campos nuevos

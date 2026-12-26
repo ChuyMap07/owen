@@ -16,6 +16,8 @@ herramientas: search_algorithms, describe_algorithm, run_processing, open_algori
 - `Diferencia de parcelas con la zona de estudio`
 - `Quita de los municipios lo que cae en las zonas inundables`
 
+Para recortar con un solo elemento, di su nombre: **recorta los ríos con el municipio San Marcos**.
+
 El resultado siempre es una capa nueva. La original no cambia.
 
 ## Distancias y cercanía

@@ -3,8 +3,11 @@
 import re
 
 from qgis.core import (
+    QgsGradientColorRamp,
+    QgsGradientStop,
     QgsCategorizedSymbolRenderer,
     QgsGraduatedSymbolRenderer,
+    QgsLineSymbol,
     QgsPalLayerSettings,
     QgsRasterLayer,
     QgsSingleSymbolRenderer,
@@ -23,7 +26,15 @@ DEFAULT_RAMP = "Spectral"
 _METHODS = ("cuantiles", "jenks", "intervalos iguales", "bonitos", "desviacion estandar")
 
 
+# Colores de altitud (verde → ocre → café → blanco): QGIS no trae una rampa así en su lista de siempre.
+_TERRAIN = "#2e7d4f,#8fbf6a,#e9e2a0,#d1a45c,#9a6538,#c9b8ab,#ffffff"
+
+
 def _ramp(name):
+    if normalize(name or "") in ("terreno", "terrain", "altitud", "hipsometrica"):
+        colors = _TERRAIN.split(",")
+        stops = [QgsGradientStop(i / (len(colors) - 1), QColor(c)) for i, c in enumerate(colors)][1:-1]
+        return QgsGradientColorRamp(QColor(colors[0]), QColor(colors[-1]), False, stops), "terreno"
     style = QgsStyle.defaultStyle()
     names = style.colorRampNames()
     if not name:
@@ -89,7 +100,9 @@ def _apply_symbol_props(symbol, geometry_type, fill=None, stroke=None, stroke_wi
         symbol.setColor(_color(fill))
     for i in range(symbol.symbolLayerCount()):
         sl = symbol.symbolLayer(i)
-        if stroke and hasattr(sl, "setStrokeColor"):
+        if stroke and isinstance(symbol, QgsLineSymbol):      # en una línea, el «borde» es la línea misma
+            sl.setColor(_color(stroke, "color de línea"))
+        elif stroke and hasattr(sl, "setStrokeColor"):
             sl.setStrokeColor(_color(stroke, "color de borde"))
         if stroke_width is not None:
             if hasattr(sl, "setStrokeWidth"):

@@ -43,6 +43,17 @@ def _layer_exists(ref, context):
     return False
 
 
+_COLOR_TALK = set("no y o ahora mejor pero de del en a al con el la lo los las color un uno una que sea sean quiero ponlo ponla ponlos ponlas pon "
+                  "pinta pintalo pintala pintalos pintalas cambia cambialo cambiala cambialos cambialas hazlo hazla tono mas otro por favor".split())
+
+
+def _only_color(req):
+    """«mejor de verde», «ponlos en azul»: sigue hablando de la capa anterior, no nombra un lugar."""
+    from .text import parse_color
+    rest = " ".join(w for w in re.findall(r"#?[a-z0-9]+", req) if w not in _COLOR_TALK)
+    return bool(rest) and len(rest.split()) <= 3 and bool(parse_color(rest))
+
+
 def _names_layer(request, ref, context):
     """¿La petición nombra la capa `ref`? («pinta los ríos de azul» con la capa Rios_INEGI_2020)."""
     layers = [(m.group("name"), m.group("id")) for m in _LAYER_LINE.finditer(context or "")]
@@ -94,7 +105,7 @@ def check_steps(request, steps, context=None, lang="es"):
                     return ("El usuario pidió «%s», pero el plan ejecuta %s. Usa el algoritmo que corresponde "
                             "a la petición actual." % (request, alg))
         if step.tool == "set_layer_color" and lang == "es" and not _WHOLE_LAYER.search(req) \
-                and not _names_layer(request, step.args.get("layer"), context):
+                and not _only_color(req) and not _names_layer(request, step.args.get("layer"), context):
             return ("set_layer_color pinta TODA la capa, pero el usuario pidió un lugar o entidad concreta. "
                     "Usa find_features para localizarla y luego color_features con field y values.")
         if step.tool == "clear_layer_filter" and "filtr" not in req:

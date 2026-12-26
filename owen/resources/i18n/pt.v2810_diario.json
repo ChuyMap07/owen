@@ -1,0 +1,21 @@
+{
+ "Busco en «%s» donde %s.": "Procuro em «%s» onde %s.",
+ "Cruzo «%s» con «%s»: cada pedazo queda con los datos de las dos.": "Cruzo «%s» com «%s»: cada pedaço fica com os dados das duas.",
+ "Cuento en «%s» donde %s.": "Conto em «%s» onde %s.",
+ "Cuento «%s».": "Conto «%s».",
+ "Doy a «%s» un tamaño según %s.": "Dou a «%s» um tamanho segundo %s.",
+ "El campo '%s' es texto (%s): se compara con =, no con %s. Revisa qué campo tiene el número.": "O campo '%s' é texto (%s): compara-se com =, não com %s. Veja qual campo tem o número.",
+ "Filtro «%s»: sólo se verá donde %s. Los datos no se borran.": "Filtro «%s»: só aparece onde %s. Os dados não são apagados.",
+ "Grafico %s de %s por %s.": "Faço o gráfico de %s de %s por %s.",
+ "Lo cambio a %s.": "Mudo para %s.",
+ "Lo repito con %s clases.": "Repito com %s classes.",
+ "Lo repito con %s.": "Repito com %s.",
+ "Lo repito en %s.": "Repito em %s.",
+ "Mido en «%s» donde %s.": "Meço em «%s» onde %s.",
+ "Pinto «%s» con colores según la altitud.": "Pinto «%s» com cores segundo a altitude.",
+ "Pinto «%s» con un color por cada valor de %s.": "Pinto «%s» com uma cor para cada valor de %s.",
+ "Recorto «%s» con «%s» de «%s».": "Recorto «%s» com «%s» de «%s».",
+ "Reparo las geometrías de «%s» en una capa nueva.": "Reparo as geometrias de «%s» em uma camada nova.",
+ "Repito lo mismo con «%s».": "Repito o mesmo com «%s».",
+ "Selecciono en «%s» donde %s.": "Seleciono em «%s» onde %s."
+}

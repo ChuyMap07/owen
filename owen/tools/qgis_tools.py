@@ -40,6 +40,10 @@ def _is_vector(layer):
     return isinstance(layer, QgsVectorLayer)
 
 
+def _is_text(field):
+    return not field.isNumeric() and not field.isDateOrTime()
+
+
 def _layer_type(layer):
     if _is_vector(layer):
         try:
@@ -272,8 +276,68 @@ class QgisTools:
         raise ToolError("La capa '%s' no tiene el campo '%s'. Campos: %s"
                         % (layer.name(), name, ", ".join(names[:40])))
 
+    def _text_values(self, layer, field, limit=2000):
+        idx = layer.fields().indexOf(field)
+        if idx < 0 or not _is_text(layer.fields()[idx]):
+            return []
+        return [v for v in layer.uniqueValues(idx, limit) if isinstance(v, str)]
+
+    def _real_value(self, layer, field, value):
+        """«primaria» → «Primaria»: el valor como está escrito en los datos, si sólo cambian mayúsculas o acentos."""
+        if not isinstance(value, str):
+            return value
+        options = self._text_values(layer, field)
+        if value in options:
+            return value
+        same = [v for v in options if normalize(v) == normalize(value)]
+        return same[0] if len(same) == 1 else value
+
+    def repair_expression(self, layer, expression):
+        """La expresión con los campos y los valores como están en la capa («PH» → «ph», «primaria» → «Primaria»).
+        Avisa si compara un texto con «mayor que», que no falla pero no significa nada."""
+        text = str(expression)
+        probe = QgsExpression(text)
+        if probe.hasParserError():
+            return text
+        names = layer.fields().names()
+        used = [c for c in probe.referencedColumns() if c != QgsFeatureRequest.ALL_ATTRIBUTES]
+        for col in used:
+            if col in names:
+                continue
+            same = [f for f in names if normalize(f) == normalize(col)]
+            if len(same) != 1:
+                continue
+            # fuera de las comillas simples: ahí van los valores
+            parts = re.split(r"('(?:[^']|'')*')", text)
+            for i in range(0, len(parts), 2):
+                parts[i] = re.sub(r'"%s"|(?<![\w"])%s(?![\w"(])' % (re.escape(col), re.escape(col)),
+                                  lambda _m, name=same[0]: QgsExpression.quotedColumnRef(name), parts[i])
+            text = "".join(parts)
+        for m in reversed(list(re.finditer(r"""(?:"(?P<q>[^"]+)"|(?<![\w"])(?P<c>[A-Za-z_]\w*))\s*(?P<op><>|!=|>=|<=|=|>|<|\bNOT\s+IN\b|\bIN\b)"""
+                                           r"""\s*(?P<v>\((?:[^()']|'(?:[^']|'')*')*\)|'(?:[^']|'')*'|-?\d+(?:\.\d+)?\b)""", text, re.I))):
+            col = m.group("q") or m.group("c")
+            if col not in names:
+                continue
+            options = self._text_values(layer, col)
+            if not options:
+                continue
+            literals = [v.replace("''", "'") for v in re.findall(r"'((?:[^']|'')*)'", m.group("v"))]
+            words = not any(re.match(r"\s*-?[\d.,]+\s*$", v) for v in options)       # «120» guardado como texto sí se compara
+            if m.group("op") in (">", "<", ">=", "<=") and words and (
+                    not literals or any(normalize(v) in map(normalize, options) for v in literals)):
+                raise ToolError("El campo '%s' es texto (%s): se compara con =, no con %s. Revisa qué campo tiene el número."
+                                % (col, ", ".join(sorted(options)[:6]), m.group("op")))
+            fixed = m.group("v")
+            for v in literals:
+                real = self._real_value(layer, col, v)
+                if real != v:
+                    fixed = fixed.replace("'%s'" % v.replace("'", "''"), "'%s'" % real.replace("'", "''"))
+            text = text[:m.start("v")] + fixed + text[m.end("v"):]
+        return text
+
     def build_expression(self, layer, field=None, values=None, expression=None):
         if expression:
+            expression = self.repair_expression(layer, expression)
             expr = QgsExpression(expression)
             if expr.hasParserError():
                 raise ToolError("Expresión inválida: %s" % expr.parserErrorString())
@@ -285,6 +349,7 @@ class QgisTools:
         if not field or not values:
             raise ToolError("Indica 'expression' o bien 'field' y 'values'.")
         field = self._field(layer, field)
+        values = [self._real_value(layer, field, v) for v in values]
         col = QgsExpression.quotedColumnRef(field)
         vals = ", ".join(QgsExpression.quotedValue(v) for v in values)
         return "%s IN (%s)" % (col, vals) if len(values) > 1 else "%s = %s" % (col, vals)
@@ -424,6 +489,37 @@ class QgisTools:
                 lines.append(line)
         except Exception:  # noqa: BLE001
             pass
+        return "\n".join(lines)
+
+    def values_context(self, max_rows=20000, max_values=60):
+        """Líneas «VALORES [id] campo: a | b» con los valores de texto de las capas locales. Sólo las leen las reglas
+        (providers/value_rules.py): el modelo no las recibe, porque no caben en su ventana."""
+        import time
+        cache = self.__dict__.setdefault("_values_cache", {})
+        lines, start = [], time.time()
+        for layer in own_layers(self.project):
+            if not _is_vector(layer) or layer.providerType() not in ("ogr", "memory", "delimitedtext", "spatialite"):
+                continue
+            count = layer.featureCount()
+            if not 0 < count <= max_rows:
+                continue
+            key = (count, tuple(layer.fields().names()), layer.subsetString())
+            old = cache.get(layer.id())
+            if not old or old[0] != key or start - old[1] > 60:
+                if time.time() - start > 0.6:          # sin hacer esperar: las demás capas, en la siguiente petición
+                    break
+                found = []
+                for i, field in enumerate(layer.fields()):
+                    if not _is_text(field):
+                        continue
+                    values = layer.uniqueValues(i, max_values + 1)
+                    texts = [re.sub(r"[|\s]+", " ", str(v)).strip() for v in values if isinstance(v, str)]
+                    texts = sorted({t for t in texts if 0 < len(t) <= 60})
+                    codes = not any(re.search(r"[^\W\d_]{4,}", t) for t in texts) and any(re.search(r"\d", t) for t in texts)
+                    if texts and len(values) <= max_values and not codes:        # claves como «US01» no se dicen en una petición
+                        found.append((field.name(), texts))
+                old = cache[layer.id()] = (key, start, found)
+            lines += ["VALORES [%s] %s: %s" % (layer.id(), name, " | ".join(vals)) for name, vals in old[2]]
         return "\n".join(lines)
 
     # ---------------------------------------------------------- herramientas
@@ -642,7 +738,16 @@ class QgisTools:
             node = self.project.layerTreeRoot().findLayer(lyr.id())
             if node is None:
                 raise ToolError("La capa '%s' no está en el árbol de capas." % lyr.name())
+            before = node.itemVisibilityChecked()
             node.setItemVisibilityChecked(bool(visible))
+            lid = lyr.id()
+
+            def back():
+                again = self.project.layerTreeRoot().findLayer(lid)
+                if again is not None:
+                    again.setItemVisibilityChecked(before)
+            if before != bool(visible):
+                self._push_undo("visibilidad de '%s'" % lyr.name(), back)
             return {"message": "Capa '%s' %s." % (lyr.name(), "visible" if visible else "oculta")}
 
         @reg.tool("extract_to_new_layer",

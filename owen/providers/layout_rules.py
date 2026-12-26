@@ -36,7 +36,7 @@ _TITLE_RX = [
     re.compile(r"\b(?:con (?:el )?)?t[ií]tulo\s*:?\s+(?!de\b|del\b|y\b)(?P<t>[^,;]+?)\s*(?:[,;]|\.?$|\s+(?:a escala|escala|"
                r"tama[nñ]o|hoja|elaborad[oa]|hech[oa] por|autor)\b)", re.I),
     re.compile(r"\b(?:titulad[oa]|con (?:el )?titulo|que se llame|llamad[oa]|titled|called|named|com o titulo|"
-               r"intitulad[oa]|intitulee?|avec le titre|appelee?)\s+(?P<t>.+?)(?:\s*(?:,|;|\.|$)|\s+(?:en|de|con|"
+               r"intitulad[oa]|intitulee?|avec le titre|appelee?)\s+(?P<t>.+?)(?:\s*(?:,|;|\.|$)|\s+(?:en|de (?:las? capas?|tama[nñ]o|hoja)|con|"
                r"tamano|hoja|escala|elaborad[oa]|hech[oa] por|por|on|in|with|scale|em|com|sur|avec|echelle)\b)", re.I),
 ]
 _SCALE_RX = re.compile(r"\b(?:escala|scale|echelle)?\s*1\s*:\s*(\d{1,3}(?:[ .,]?\d{3})+|\d+)\b")
@@ -197,6 +197,20 @@ _NOT_DESIGN = re.compile(
 _MAP_FIRST = re.compile(r"^\W*(?:(?:un|una|el|la|a|an|the|um|uma|une|le|ahora|now) )*%s\b" % _MAP)
 
 
+# La hoja del mapa («mapa carta», «en hoja oficio»), no «las curvas de esa carta».
+_SHEET_RX = re.compile(r"\b(?:mapa|tamano|hoja|papel|formato)(?: de| tamano)* (?:doble carta|tabloide|carta|oficio|legal|a[0-5])\b")
+_PARTS_RX = re.compile(r"\b(titulo|leyenda|simbologia|escala|norte|rosa de los vientos|creditos)\b")
+
+
+def _own_topic(n, context):
+    """«un mapa carta con leyenda» o «un mapa de los predios con…»; no «un mapa de geología de Michoacán» (no está abierto)."""
+    m = re.search(r"\bmapa(?: \w+)? (?:de|del|sobre|con) (?!(?:el |la )?(?:titulo|leyenda|simbologia|escala|norte|rosa|creditos)\b)(.+)", n)
+    if not m or re.match(r"(?:tamano|hoja|carta|oficio)\b", m.group(1)):
+        return True
+    from ..core import gis_knowledge as gk
+    return bool(context) and bool(gk.mentioned_layers(m.group(1), gk.context_layers(context)))
+
+
 def _design_title(text, n):
     """«un mapa bonito de los ríos de Colima para redes» → «Ríos de Colima»."""
     m = re.search(r"\b(?:mapa|map|carte|l[aá]mina|layout)\b(?:\s+(?:muy\s+|m[aá]s\s+)?[\w-]+)??\s+(?:de|del|of|do|da|du|des)\s+"
@@ -222,7 +236,10 @@ def design_intent(text, n, context=None, palette=None):
     screen = re.search(r"\b%s\b" % _SCREEN, n)
     style = re.search(r"\b(?:%s)" % _STYLE, n)
     art = art_rules.options(text, n, context)
-    if not (improve or palette or (make or _MAP_FIRST.search(n)) and art or make and (pretty or screen or style)):
+    # «un mapa carta horizontal con leyenda, escala y norte»: con hoja o con dos elementos ya es un mapa para imprimir
+    sheet = (make or _MAP_FIRST.search(n)) and re.search(r"\bmapa\b", n) and "layout" not in n and not _SCALE_RX.search(n) and (
+        _SHEET_RX.search(n) or _ORIENT_RX.search(n) or len(set(_PARTS_RX.findall(n))) >= 2) and _own_topic(n, context)
+    if not (improve or palette or (make or _MAP_FIRST.search(n)) and art or make and (pretty or screen or style) or sheet):
         return None
     args = {"palette": palette} if palette else {}
     title = _title(text)

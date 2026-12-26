@@ -1,0 +1,21 @@
+{
+ "Busco en «%s» donde %s.": "I look in “%s” where %s.",
+ "Cruzo «%s» con «%s»: cada pedazo queda con los datos de las dos.": "I intersect “%s” with “%s”: each piece keeps the data of both.",
+ "Cuento en «%s» donde %s.": "I count in “%s” where %s.",
+ "Cuento «%s».": "I count “%s”.",
+ "Doy a «%s» un tamaño según %s.": "I size “%s” by %s.",
+ "El campo '%s' es texto (%s): se compara con =, no con %s. Revisa qué campo tiene el número.": "Field '%s' is text (%s): compare it with =, not with %s. Check which field holds the number.",
+ "Filtro «%s»: sólo se verá donde %s. Los datos no se borran.": "I filter “%s”: only features where %s will show. No data is deleted.",
+ "Grafico %s de %s por %s.": "I chart the %s of %s by %s.",
+ "Lo cambio a %s.": "I change it to %s.",
+ "Lo repito con %s clases.": "I repeat it with %s classes.",
+ "Lo repito con %s.": "I repeat it with %s.",
+ "Lo repito en %s.": "I repeat it in %s.",
+ "Mido en «%s» donde %s.": "I measure in “%s” where %s.",
+ "Pinto «%s» con colores según la altitud.": "I color “%s” by elevation.",
+ "Pinto «%s» con un color por cada valor de %s.": "I color “%s” with one color per value of %s.",
+ "Recorto «%s» con «%s» de «%s».": "I clip “%s” with “%s” from “%s”.",
+ "Reparo las geometrías de «%s» en una capa nueva.": "I repair the geometries of “%s” in a new layer.",
+ "Repito lo mismo con «%s».": "I repeat the same with “%s”.",
+ "Selecciono en «%s» donde %s.": "I select in “%s” where %s."
+}

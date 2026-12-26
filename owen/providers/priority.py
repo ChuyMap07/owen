@@ -16,6 +16,9 @@ Para agregar una regla: ponla en el nivel que le toca, en el lugar donde debe ga
 
 import importlib
 import inspect
+import re
+
+from ..core.text import normalize
 
 # (clave, «módulo:función» o «@nivel», qué atiende)
 LEVELS = {
@@ -30,6 +33,10 @@ LEVELS = {
                                                            "guardar la simbología para ArcGIS Pro"),
         ("cad_arcgis", "exchange_rules:exchange_intent", "archivos de CAD (DWG, DXF, DGN) y de ArcGIS (.gdb, .lyrx, .aprx, "
                                                           "paquetes): abrir, revisar, separar por capas, poner su estilo"),
+        ("valores", "value_rules:value_intent", "contar, medir, seleccionar o ver sólo lo que cumple un valor de las capas del "
+                                                  "proyecto («primarias con más de 300 alumnos», «carretera federal»)"),
+        ("operaciones", "ops_rules:ops_intent", "recortar con una entidad, cruzar dos capas, reparar geometrías, un color por valor, tamaño "
+                                                "según un campo, colores de altitud y gráficas por categoría"),
         ("servicios", "world_rules:service_intent", "una dirección web (WMS, WFS, ArcGIS, STAC, CKAN…), un portal de datos o «abre la 3»"),
         ("informes", "report_rules:report_intent", "informe técnico en Word y PDF, revisar sus cifras, bitácora y origen de una capa"),
         ("catalogo_plugins", "plugin_rules:plugin_intent", "complementos instalados y opciones por clave"),
@@ -243,6 +250,41 @@ OVERLAPS = {
 }
 
 
+# Reglas que traen datos de Internet: no se quedan con una petición que ya nombra una capa del proyecto.
+_SOURCES = {"raster_global", "datos_abiertos", "peligros"} | {k for k, _r, _w in LEVELS["fuentes"]}
+_FETCH = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alo|ala|en|es)|trae\w*|consig\w*|obten\w*|carga\w*|abre\w*|agrega\w*|anade\w*|import\w*|busca\w*|"
+                    r"download|get|load|fetch|baix\w*|telecharg\w*|find|internet|inegi|sgm|smn|conagua|conabio|ssn|sismologico|osm|openstreetmap|gbif|cenapred|rmgir|wdpa|emsc|usgs|overture|copernicus|"
+                    r"worldcover|sentinel|censo|censal|marco geoestadistico|continuo|serie [ivx\d]+|cartas?|hojas?|estaciones|catalogo|indice|"
+                    r"climograma|koppen|clima|pais|mexico|nacional|escala)\b|\b[a-i]\d{2}-?[a-d]\d{2}\b")
+
+
+def _names_own_layer(n, context):
+    """¿La petición nombra completa una capa del proyecto («recorta el uso de suelo…» con la capa Uso de suelo)?"""
+    from ..core import gis_knowledge as gk
+    from ..core.text import _stem
+    layers = gk.context_layers(context)
+    n = re.sub(r"\b(?:por|en|para)?\s*(?:cada|por) [a-z]+", " ", n)      # «por municipio» es cómo agrupar, no la capa
+    said = {_stem(w) for w in re.findall(r"[a-z0-9]+", n)}
+    for layer in gk.mentioned_layers(n, layers):
+        name = re.sub(r"\([^)]*\)", " ", normalize(layer["name"]))
+        tokens = [_stem(t) for t in re.findall(r"[a-z0-9]+", name) if len(t) > 2]
+        if tokens and all(t in said for t in tokens):
+            return True
+    return False
+
+
+def _mine(key, n, context, found):
+    """La petición es sobre las capas que ya están abiertas: no hay que descargar nada."""
+    if key not in _SOURCES or not context or _FETCH.search(n) or not _names_own_layer(n, context):
+        return False
+    kind, data = found
+    steps = data.get("steps") or []
+    if kind != "ask_info" and not any(re.match(r"download_|site_study$|make_population_map$", s.get("tool") or "") for s in steps):
+        return False
+    from ..core import countries, marco
+    return not marco.states_in(n) and not countries.country_in(n)
+
+
 def _resolve(ref):
     module, func = ref.split(":")
     fn = getattr(importlib.import_module("." + module, __package__), func)
@@ -282,7 +324,7 @@ def first(level, text, n, context=None):
             import sys
             print("Owen: la regla «%s» falló con «%s»: %s" % (key, text[:80], exc), file=sys.stderr)
             continue
-        if found:
+        if found and not _mine(key, n, context, found):
             return found
     return None
 
@@ -307,17 +349,24 @@ def matches(text, n, context=None, level="general"):
             r = fn(text, n, context)
         except Exception as e:  # noqa: BLE001 - una regla que truena también es un hallazgo de la prueba
             r = ("error", {"error": repr(e)})
-        if r:
+        if r and not _mine(key, n, context, r):
             found.append((key, parents, r))
     return found
 
 
 def translate(text, context=None):
     """en/pt/fr → frase de las reglas con el traductor de la primera fuente que la entiende (o None)."""
-    for _key, ref in TRANSLATORS:
+    n = normalize(text)
+    for key, ref in TRANSLATORS:
         out = _translator(ref)(text, context)
-        if out:
-            return out
+        if not out:
+            continue
+        if key in _SOURCES and context:       # el mismo cuidado que en español: no descargar lo que ya está abierto
+            rule = next((r for k, r, _w in LEVELS["fuentes"] if k == key and not r.startswith("@")), None)
+            found = _resolve(rule)(out, normalize(out), context) if rule else None
+            if found and _mine(key, n, context, found):
+                continue
+        return out
     return None
 
 
