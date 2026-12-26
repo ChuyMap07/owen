@@ -234,6 +234,7 @@ abre QGIS con ventana (Xvfb) y prueba las pestañas, los layouts incrustados, gu
 - `qgis_ventana/un_owen.py`: un solo panel de Owen con layouts en pestaña, sobre qué trabaja y qué pasa al sacarlos a su ventana.
 - `procedimientos_ml.py` y `qgis_local/procedimientos_v17_t.py`: procedimientos de la v17 (grabar, repetir con otras capas, archivos ajenos con código o rutas escondidas, frases, ventana).
 - `objetos_ml.py` y `qgis_local/objetos_v18_t.py`: objetos reconocidos de la v18 (polígonos y confianza con un modelo falso, aciertos contra una referencia, revisión uno por uno, frases).
+- `dia_a_dia_ml.py` y `qgis_local/dia_a_dia_t.py`: lo de todos los días sobre las capas del proyecto, de la 2.81.0 (valores de los datos, operaciones, cambiar un detalle de lo último, lo que cabe en el modelo; expresiones corregidas, rampa de altitud, deshacer). Con un proyecto y frases propias: NO usar las del examen.
 - `diagrama_ml.py` y `qgis_local/diagrama_t.py`: diagrama de pasos de la 2.70.0 (se dibuja con el chat, cambiar y repetir, sustituir resultados, conectar con el ratón, guardar y abrir procedimientos, imagen y Modelador de QGIS).
 - `cuencas_excel_ml.py` y `qgis_local/cuencas_excel_t.py`: geomorfología de cuencas en Excel de la 2.75.0 (fórmulas del libro, plantilla vacía, red de drenaje, frases en cuatro idiomas; cuencas simuladas de medidas conocidas y contorno en escalones).
 - `qgis_ventana/botones.py`: todos los botones de la escena 3D, uno por uno, mirando su efecto (`OWEN_SOLO` = sólo algunas partes).

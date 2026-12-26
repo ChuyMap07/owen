@@ -66,7 +66,7 @@ def _place(text, rest):
     raw = _CUT.sub("", m.group(1)).strip(" ,.")
     raw = re.sub(r"\s*\((.+?)\)\s*$", r", \1", raw)
     raw = re.sub(r"^(?:mi|my|minha|ma) (?:ciudad|municipio|colonia|zona|city|town|cidade|ville)$", "", raw)
-    if not raw or len(raw.split()) > 9 or re.match(r"(?:capa|layer|camada|couche|este|esta|this|mi|la vista|aqui)\b", raw):
+    if not raw or len(raw.split()) > 9 or re.match(r"(?:capa|layer|camada|couche|este|esta|this|mi|la vista|aqui|mas de|menos de|cerca|lejos|dentro|fuera|\d)\b", raw):
         return {}
     if "," in raw:
         name, state = (p.strip() for p in raw.split(",", 1))

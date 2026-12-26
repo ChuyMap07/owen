@@ -36,6 +36,12 @@ Las consultas se contestan de inmediato. Cuando algo cambia tu proyecto aparece 
 
 Contesta con pocas palabras: «la segunda», «Colima», «5 km». Owen completa la petición anterior.
 
+## Cambiar un detalle de lo último
+
+No hace falta repetir toda la petición. Después de un buffer escribe **ahora de 1 km**; después de pintar una capa, **mejor de verde**; después de calcular una pendiente, **la quiero en porcentaje**; después de contar primarias, **¿y secundarias?**
+
+Owen repite el último paso con ese cambio. Lo que ya había creado se queda: si no lo quieres, bórralo o pide **deshaz**.
+
 ## Corregir
 
 | Quiero | Escribe |

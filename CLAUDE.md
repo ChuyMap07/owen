@@ -553,9 +553,16 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **Modelo v11 PUBLICADO** (23-dic-2026; `owen-1.7b-v11-Q4_K_M.gguf`, SHA-256 `3cf54d20…eafe89e`, catálogo 11, `min_plugin` 2.46.0).
 - **Examen contra Opus** (26-dic, pedido de Chuy; no cambia el complemento): `examen/` = 100 peticiones por el chat real y se califica el RESULTADO; ver su
   LEEME. Owen 2.80.8 con v11: 33; Opus 5.6: 99 (es un techo: el mismo Claude escribió las preguntas). **NUNCA entrenar con esas frases, ni corregir a partir de
-  las pares (reservadas).** Repetirlo con cada modelo nuevo y anotar el total ahí. Causas vistas, sin corregir: la petición no cabe en los 8192 tokens del modelo y
-  el chat no contesta (`agent.budget_for` supone 3.2 letras por token); reglas que atrapan frases ajenas (uso de suelo, ríos, «cada
-  municipio»); `export_*` ignora la ruta pedida; `set_layer_style` con `stroke_color` en líneas dice que cambió y no cambia; el modelo confunde mayúsculas de campos y valores.
+  las pares (reservadas).** Repetirlo con cada modelo nuevo y anotar el total ahí.
+- **2.81.0 lo de todos los días, sin entrenar** (26-dic; examen con el mismo v11: 33 → 58; reservadas 14 → 20, que es la mejora de verdad): `value_rules.py`
+  (valores de los datos: «¿cuántas primarias hay?»; TODA palabra debe quedar explicada o cede al modelo), `ops_rules.py` (recortar con un elemento, cruzar, reparar,
+  color por valor, altitud, gráfica) y `amend_rules.py` («ahora de 1 km», «mejor de verde»: repite el último plan con un cambio; lo llama `hybrid.chat` antes que
+  todo). Los valores llegan a las reglas en líneas `VALORES [id] campo: a | b` (`qgis_tools.values_context`); el modelo NO las recibe. `priority._mine`: una regla de
+  «fuentes» no descarga ni pregunta si la frase nombra una capa abierta y no dice descargar, país, estado ni institución (`_FETCH`: palabra de una fuente nueva → ahí).
+  `agent.budget_for` cuenta TOKENS (`estimate_tokens`) y `_fit` conserva la petición anterior; `too_long` recorta más y repite si el motor dice que no cupo.
+  `provider.full_history` = la conversación sin recortar, sólo para las reglas. `repair_expression` corrige mayúsculas y acentos de campos y valores;
+  `text.path_in` = la ruta que escribió la persona. Falta (entrenar): encadenar pasos sigue en 0 de 12. Pruebas `pruebas/dia_a_dia_ml.py` y
+  `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

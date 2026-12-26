@@ -236,10 +236,8 @@ def register(qtools):
         agg = {"sum": "suma", "mean": "promedio", "avg": "promedio", "media": "promedio", "count": "conteo",
                "max": "maximo", "máximo": "maximo", "min": "minimo", "mínimo": "minimo"}.get(
             str(aggregate or "suma").lower(), str(aggregate or "suma").lower())
-        names = [f.name() for f in lyr.fields()]
-        for fld in (category_field, value_field):
-            if fld and fld not in names:
-                raise ToolError("'%s' no tiene el campo '%s'. Campos: %s" % (lyr.name(), fld, ", ".join(names)))
+        category_field = qtools._field(lyr, category_field) if category_field else None
+        value_field = qtools._field(lyr, value_field) if value_field else None
         feats = lyr.getSelectedFeatures() if only_selected else lyr.getFeatures()
         xs, ys, labels, values = [], [], [], []
         if kind == "histograma":

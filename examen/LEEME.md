@@ -43,9 +43,15 @@ Tres o cuatro peticiones de diferencia entre dos versiones pueden ser casualidad
 |---|---|---|---|---|
 | 26-dic-2026 | Opus 5.6 (referencia, techo) | 99 | 49 / 50 | 50 / 50 |
 | 26-dic-2026 | Owen 2.80.8 con el modelo v11 | 33 | 19 / 50 | 14 / 50 |
+| 26-dic-2026 | Owen 2.81.0 con el modelo v11 (mismo modelo, reglas y herramientas corregidas) | 58 | 38 / 50 | 20 / 50 |
 
 Owen v11 por grupo: consultas 3/12, selección y tablas 2/10, geoprocesos 7/14, ráster 5/10, simbología 2/10, mapas 4/10,
 varios pasos 0/12, dudas 3/8, pedir datos 7/8, seguir la conversación 0/6.
 
-En esta primera corrida se leyeron también los fallos de las reservadas, para comprobar que el revisor califica bien. No se
+Owen 2.81.0 por grupo: consultas 5/12, selección y tablas 6/10, geoprocesos 11/14, ráster 5/10, simbología 6/10, mapas 9/10,
+varios pasos 0/12, dudas 4/8, pedir datos 7/8, seguir la conversación 5/6. Sólo bajó la 041. Contestó 65 de las 100 en 5 segundos
+o menos (antes, 50). **La mitad abierta ya no sirve para comparar**: las correcciones salieron de sus fallos y subió 19 puntos,
+contra 6 de las reservadas. La cifra que dice cuánto mejoró Owen con peticiones nuevas es la de las reservadas: de 28 % a 40 %.
+
+En la primera corrida se leyeron también los fallos de las reservadas, para comprobar que el revisor califica bien. No se
 corrige nada a partir de ellas.

@@ -25,6 +25,8 @@ Todo parte de un **modelo digital de elevación** (MDE), una imagen donde cada c
 - `Calcula la orientación de las laderas del MDE`
 - `Clasifica las pendientes en 5 clases`
 
+Para que el modelo del terreno deje de verse gris: **ponle colores de altitud al MDE**.
+
 ## Perfiles y vistas
 
 - `Haz el perfil del terreno sobre los ríos`

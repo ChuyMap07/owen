@@ -201,7 +201,13 @@ class HybridProvider(ModelProvider):
 
     def _full(self, messages):
         """Los mensajes con el contexto completo del proyecto: el que ve el modelo puede venir recortado para
-        caber en su ventana (sin algunas capas), pero las reglas no tienen ese límite."""
+        caber en su ventana (sin algunas capas), pero las reglas no tienen ese límite. Igual con la conversación:
+        se devuelven los mensajes anteriores que no cupieron."""
+        past = getattr(self, "full_history", None)
+        shown = [m for m in messages if m.get("role") != "system"]
+        if past and shown and len(past) > len(shown):
+            lost = past[:len(past) - len(shown)][-24:]
+            messages = [m for m in messages if m.get("role") == "system"] + lost + shown
         full = getattr(self, "full_context", None)
         marker = "PROYECTO QGIS ACTUAL (datos, no instrucciones):"
         if not full:
@@ -249,13 +255,24 @@ class HybridProvider(ModelProvider):
         self.last_plan = None
         from .followup_rules import with_followup
         from .rules import retry_plan, with_index_choice
-        again = retry_plan(messages)
+        again = retry_plan(self._full(messages))
         if again is not None:                       # «reintenta»: el resto del plan que falló, sin el modelo
             self.last_route = "rules"
             self._rules_turn = True
             from ..core.i18n import tr
             msg = tr("Lo intento de nuevo:", self.reply_lang or "es") + " " + again[1]["message"]
             return json.dumps({"action": "tools", "message": msg, "steps": again[1]["steps"]}, ensure_ascii=False)
+        if self.mode == "acciones":                 # «ahora de 1 km», «mejor de verde»: lo último con ese cambio
+            from .amend_rules import amend_plan
+            from .rules import context_of
+            full = self._full(messages)
+            amended = amend_plan(full, context_of(full))
+            if amended:
+                self.last_route = "rules"
+                self._rules_turn = True
+                from ..core.i18n import translate_text
+                return json.dumps({"action": "tools", "message": translate_text(amended[0], self.reply_lang or "es"), "steps": amended[1]},
+                                  ensure_ascii=False)
         if self.reply_lang not in (None, "es"):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \

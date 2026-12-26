@@ -912,7 +912,7 @@ class ChatDock(QDockWidget):
         from ..core.agent import budget_for
         model = getattr(self.provider, "model", None)
         ctx = getattr(model, "ctx", None) or getattr(model, "num_ctx", None)
-        self.agent.budget_chars = budget_for(ctx, getattr(model, "max_tokens", 700)) if ctx else budget_for(8192)
+        self.agent.budget_tokens = budget_for(ctx or 8192, getattr(model, "max_tokens", None) or 700)
 
     def _prewarm(self):
         """Arranca el modelo en segundo plano al abrir QGIS, para que la primera pregunta no espere a que lea
@@ -1163,6 +1163,7 @@ class ChatDock(QDockWidget):
             p.fallback = fallback
             p.direct_help = direct
             p.set_reasoning(r["max_tokens"], r["plan_first"])
+            self._apply_budget()               # el largo de la respuesta también ocupa lugar en la ventana
 
     def _ask_model(self):
         self._configure_turn()
@@ -1197,7 +1198,12 @@ class ChatDock(QDockWidget):
                     full = self.tools.project_context(max_layers=1000) + context[len(base):]
         except Exception:  # noqa: BLE001
             full = context
-        self.provider.full_context = full
+        try:      # los valores de las capas («Primaria», «Federal») sólo para las reglas
+            values = self.tools.values_context()
+        except Exception as exc:  # noqa: BLE001
+            _log("No se pudieron leer los valores de las capas: %s" % exc)
+            values = ""
+        self.provider.full_context = full + "\n" + values if values else full
         self.agent.full_context = full           # las protecciones también conocen todas las capas
         examples = ""
         if settings.learning_enabled():
@@ -1205,6 +1211,7 @@ class ChatDock(QDockWidget):
             examples = format_examples(self._trusted_examples(context))
         self._last_context = context
         messages = self.agent.build_request(context, examples)
+        self.provider.full_history = list(self.agent.messages)      # las reglas recuerdan aunque al modelo no le quepa
         if self.agent.trimmed:
             _log("Prompt recortado para caber en la ventana del modelo: %s" % self.agent.trimmed)
         self._generation += 1
@@ -1229,6 +1236,11 @@ class ChatDock(QDockWidget):
         self._worker = None
         if self._remote_turn:
             self._remote_turn.failed()
+            return
+        size = re.search(r'"n_prompt_tokens":\s*(\d+).*?"n_ctx":\s*(\d+)', error or "", re.S)
+        if size and self.agent.too_long(int(size.group(1)), int(size.group(2))):
+            _log("El prompt no cupo en la ventana del modelo (%s de %s tokens): se recorta y se repite." % size.groups())
+            self._ask_model()
             return
         self._set_busy(False)
         _log("Error del modelo: %s" % error, "Warning")

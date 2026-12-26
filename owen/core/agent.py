@@ -67,11 +67,27 @@ def shrink_context(text, room):
     return out[:max(0, room)].rsplit("\n", 1)[0] + "\n... [contexto recortado: usa list_layers e inspect_layer]"
 
 
+_TOKEN_PARTS = re.compile(r"(?P<word>[^\W\d_]+)|(?P<digit>\d)|(?P<mark>[^\w\s]|_)|(?P<line>\n)")
+
+
+def estimate_tokens(text):
+    """Tokens aproximados de un texto (medido con el tokenizador del modelo: de 0.92 a 1.15 veces lo real, más 8 % de
+    margen). Contar letras no basta: los ids de las capas y los números gastan casi un token por carácter."""
+    n = 0.0
+    for m in _TOKEN_PARTS.finditer(text or ""):
+        kind = m.lastgroup
+        if kind == "word":
+            n += 1.25 * (1 + (len(m.group()) - 1) // 6)
+        else:
+            n += 1.0 if kind == "digit" else 0.65 if kind == "mark" else 0.3
+    return int(n * 1.08) + 1
+
+
 def budget_for(ctx_tokens, max_tokens=700):
-    """Caracteres de prompt que caben en una ventana de `ctx_tokens` (≈3.2 caracteres por token en español + JSON)."""
+    """Tokens de prompt que caben en una ventana de `ctx_tokens`, dejando lugar para la respuesta."""
     if not ctx_tokens:
         return None
-    return max(6000, int((int(ctx_tokens) - max_tokens - 256) * 3.2))
+    return max(1500, int(ctx_tokens) - int(max_tokens) - 100)
 
 
 class Decision:
@@ -83,7 +99,7 @@ class Decision:
 
 class Agent:
     def __init__(self, tool_names, risk_of, tools_description, auto_risks=("read", "view"),
-                 max_iterations=12, max_retries=2, history_limit=24, result_chars=6000, budget_chars=None):
+                 max_iterations=12, max_retries=2, history_limit=24, result_chars=6000, budget_tokens=None):
         self.tool_names = set(tool_names)
         self.risk_of = risk_of
         self.tools_description = tools_description
@@ -92,8 +108,9 @@ class Agent:
         self.max_retries = max_retries
         self.history_limit = history_limit
         self.result_chars = result_chars
-        # Tamaño máximo del prompt (caracteres) para no rebasar la ventana del modelo; None = sin límite.
-        self.budget_chars = budget_chars
+        # Tamaño máximo del prompt (tokens) para no rebasar la ventana del modelo; None = sin límite.
+        self.budget_tokens = budget_tokens
+        self._tight = 1.0     # se aprieta si el motor avisa que el prompt no cupo
         self.trimmed = None  # qué se recortó en la última petición (para el registro)
         self.mode_text = ""   # instrucciones del modo (Ayuda, Código, SQL, Errores)
         self.extra_text = ""  # documentación o pistas de errores para esta petición
@@ -112,6 +129,7 @@ class Agent:
         self.messages = []
         self._iterations = 0
         self._retries = 0
+        self._tight = 1.0
 
     def start_turn(self, user_text):
         self._iterations = 0
@@ -147,7 +165,7 @@ class Agent:
         while history and history[0]["role"] != "user":
             history = history[1:]
         self.trimmed = None
-        if self.budget_chars:
+        if self.budget_tokens:
             system, history = self._fit(system, history, tools, context_text, examples_text)
         if self.tool_api >= 2:     # guías, contexto y resultados nombran herramientas viejas: su forma general
             from .toolset import rewrite_text
@@ -159,35 +177,58 @@ class Agent:
         prompt = build_system_prompt(tools, context_text, examples_text, self.mode_text, self.extra_text)
         return prompt + ("\n\n" + self.lang_text if self.lang_text else "")
 
+    def too_long(self, needed, window):
+        """El motor avisó que el prompt mide `needed` tokens y su ventana es de `window`: el siguiente se recorta más.
+        Devuelve False si ya no queda nada que recortar (para no repetir sin fin)."""
+        if not self.budget_tokens or self._tight < 0.6:
+            return False
+        self._tight *= min(0.92, 0.97 * self.budget_tokens / max(1, needed))
+        return True
+
     def _fit(self, system, history, tools, context_text, examples_text):
         """Recorta lo menos importante hasta caber en la ventana del modelo: ejemplos de la memoria, turnos
-        antiguos de la conversación y, al final, la lista de campos del contexto. El turno actual nunca se toca."""
-        budget = self.budget_chars
+        antiguos de la conversación, resultados largos, la lista de campos del contexto y, sólo si aún no cabe, la
+        petición anterior (sin ella «ahora hazlo en la otra» no se entiende). La petición actual nunca se toca."""
+        budget = int(self.budget_tokens * self._tight)
 
         def size():
-            return len(system) + sum(len(m["content"]) for m in history)
+            return estimate_tokens(system) + sum(estimate_tokens(m["content"]) + 6 for m in history)
 
         cut = []
-        if size() > budget and examples_text:
+        if examples_text and size() > budget:
+            examples_text = ""
             system = self._system(tools, context_text, "")
             cut.append("ejemplos")
-        dropped = 0
-        while size() > budget:
-            current = max((i for i, m in enumerate(history)
-                           if m["role"] == "user" and not m["content"].startswith(_INTERNAL)), default=0)
-            if current <= 0:
+        def drop(keep):
+            """Quita turnos antiguos mientras no quepa y queden más de `keep` peticiones."""
+            nonlocal history
+            count = 0
+            while size() > budget:
+                asked = [i for i, m in enumerate(history) if m["role"] == "user" and not m["content"].startswith(_INTERNAL)]
+                if len(asked) <= keep:
+                    break
+                count += asked[1]
+                history = history[asked[1]:]
+            return count
+
+        dropped = drop(2)
+        results = [i for i, m in enumerate(history) if m["content"].startswith("RESULTADOS DE HERRAMIENTAS")]
+        for i, keep in [(i, 300) for i in results[:-1]] + [(i, 2400) for i in results[-1:]]:
+            if size() <= budget:
                 break
-            history = history[1:]
-            dropped += 1
-            while history and history[0]["role"] != "user" and len(history) > 1:
-                history = history[1:]
-                dropped += 1
-        if dropped:
-            cut.append("%d mensajes antiguos" % dropped)
-        if size() > budget and context_text:
-            room = max(1200, len(context_text) - (size() - budget))
-            system = self._system(tools, shrink_context(context_text, room), "")
-            cut.append("contexto")
+            text = history[i]["content"]
+            if len(text) > keep + 60:
+                history = history[:i] + [dict(history[i], content=text[:keep] + "... [recortado]")] + history[i + 1:]
+                cut.append("un resultado")
+        room = len(context_text or "")
+        while room > 1200 and size() > budget:
+            room = max(1200, int(room * 0.8))
+            system = self._system(tools, shrink_context(context_text, room), examples_text)
+            if "contexto" not in cut:
+                cut.append("contexto")
+        last = drop(1)
+        if dropped + last:
+            cut.append("%d mensajes antiguos" % (dropped + last))
         self.trimmed = ", ".join(cut) or None
         return system, history
 
@@ -241,6 +282,8 @@ class Agent:
             problem = check_steps(self.current_request(), resp.steps,
                                   getattr(self, "full_context", None) or getattr(self, "_context", None),
                                   "xx" if self.lang_text else "es")
+        if not problem:
+            problem = self._repeated(resp.steps)
         if problem:
             self._retries += 1
             if self._retries > self.max_retries:
@@ -254,6 +297,29 @@ class Agent:
                                    "Divide la tarea en partes más pequeñas." % self.max_iterations)
         needs_confirm = any(self.risk_of(s.tool) not in self.auto_risks for s in resp.steps)
         return Decision(CONFIRM if needs_confirm else AUTO, resp.message, resp.steps)
+
+    def _repeated(self, steps):
+        """Un plan que sólo vuelve a consultar lo que ya se consultó en este turno: el modelo se quedó dando vueltas."""
+        if not steps or any(self.risk_of(s.tool) != "read" for s in steps):
+            return None
+        done, seen_current = set(), False
+        for m in reversed(self.messages[:-1]):
+            if m["role"] == "user" and not m["content"].startswith(_INTERNAL):
+                seen_current = True
+                break
+            if m["role"] == "assistant":
+                try:
+                    data = json.loads(m["content"])
+                except ValueError:
+                    continue
+                for st in (data.get("steps") or []) if isinstance(data, dict) else []:
+                    done.add(json.dumps(st, sort_keys=True, ensure_ascii=False))
+        plan = self.messages[-1]["content"]
+        mine = [json.dumps(st, sort_keys=True, ensure_ascii=False) for st in json.loads(plan)["steps"]]
+        if not seen_current or not all(m in done for m in mine):
+            return None
+        return ("Ya hiciste esa consulta en esta petición y su resultado está arriba: no la repitas. Usa esos datos para dar el "
+                "siguiente paso de «%s» o contesta." % self.current_request())
 
     def _plugin_too_old(self):
         from . import plugin_update
@@ -318,7 +384,7 @@ class Agent:
             from .toolset import general_of
             results = [dict(r, tool=general_of(r.get("tool")) or r.get("tool")) for r in results]
         payload = json.dumps(results, ensure_ascii=False, default=str)
-        limit = min(self.result_chars, self.budget_chars // 4) if self.budget_chars else self.result_chars
+        limit = min(self.result_chars, self.budget_tokens // 4 * 3) if self.budget_tokens else self.result_chars
         if len(payload) > limit:
             payload = payload[:limit] + "... [recortado]"
         self.messages.append({"role": "user", "content":

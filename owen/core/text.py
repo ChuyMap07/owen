@@ -173,6 +173,17 @@ COLORS = {
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
 
+_OUT_PATH = re.compile(r"(?:(?<!\w)[A-Za-z]:[\\/](?!/)|\\\\|(?<![\w:/.])(?:~/|/))[^\n\"'«»<>|?*]*?\.(?P<ext>[A-Za-z0-9]{2,7})(?![\w.])")
+
+
+def path_in(text, extensions=None):
+    """La ruta de archivo que escribió la persona («guárdalo en D:/Mapas/ríos.gpkg») o None."""
+    for m in _OUT_PATH.finditer(text or ""):
+        if extensions is None or m.group("ext").lower() in extensions:
+            return m.group().strip()
+    return None
+
+
 def parse_color(value):
     """Convierte nombre de color o hex a '#rrggbb'. Devuelve None si no se reconoce."""
     if value is None:
@@ -183,5 +194,13 @@ def parse_color(value):
     key = normalize(raw)
     if key in COLORS:
         return COLORS[key]
+    m = re.match(r"^(.+?) (?:muy )?(fuerte|intenso|vivo|encendido|oscuro|bajito|claro|clarito|palido|suave)$", key)
+    if m and m.group(1) in COLORS:            # «azul fuerte», «verde clarito»
+        rgb = [int(COLORS[m.group(1)][i:i + 2], 16) for i in (1, 3, 5)]
+        if m.group(2) == "oscuro":
+            rgb = [int(c * 0.6) for c in rgb]
+        elif m.group(2) in ("bajito", "claro", "clarito", "palido", "suave"):
+            rgb = [int(c + (255 - c) * 0.5) for c in rgb]
+        return "#%02x%02x%02x" % tuple(rgb)
     match = difflib.get_close_matches(key, COLORS.keys(), n=1, cutoff=0.8)
     return COLORS[match[0]] if match else None

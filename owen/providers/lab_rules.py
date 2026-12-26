@@ -151,6 +151,13 @@ def field_in(phrase, fields, layer_name="", numeric=None):
         return None
     scored.sort(key=lambda s: (-s[0], -s[1]))
     best = scored[0]
+    # «pob_2010» y «pob_2020»: el año que dice la petición o, si no dice, el más reciente
+    ties = [s[2] for s in scored if s[:2] == best[:2]]
+    if best[0] >= 0.5 and len(ties) > 1 and len({re.sub(r"(?:19|20)\d\d", "#", normalize(t)) for t in ties}) == 1:
+        years = {re.search(r"(?:19|20)\d\d", t).group(): t for t in ties if re.search(r"(?:19|20)\d\d", t)}
+        said = [y for y in years if y in words]
+        if len(years) == len(ties) and len(said) <= 1:
+            return years[said[0] if said else max(years)]
     if best[0] < 0.5 or (len(scored) > 1 and scored[1][:2] == best[:2]):
         return None
     return best[2]
@@ -1119,7 +1126,8 @@ def graduated_density_intent(text, n, context):
 def scaled_layout_intent(text, n, context):
     """«haz un mapa de suelos a escala 1:1 000 000 horizontal con leyenda, escala, norte y fuente»."""
     if not (re.search(r"\b(?:mapa|layout|composicion|lamina|plano)\b", n) and lab.scales_in(n) and
-            re.search(r"\b(?:leyenda|norte|barra de escala|fuente|titulo|horizontal|vertical|layout|imprimir)\b", n)):
+            (re.search(r"\b(?:leyenda|norte|barra de escala|fuente|titulo|horizontal|vertical|layout|imprimir)\b", n) or
+             re.match(r"^(?:por favor )?(?:haz|hazme|crea|creame|arma|elabora|genera|prepara|disena)\w* un (?:mapa|plano)\b", n))):
         return None
     if re.search(r"\bnorma\b|\btipo inegi\b|\bvisib|\bse vea|\bpredefinid", n):
         return None
@@ -1143,6 +1151,15 @@ def scaled_layout_intent(text, n, context):
         return _plan("Hago el mapa «%s» a escala 1:%s (%s, %s) con sus elementos." % (
             title, format(sc, ",").replace(",", " "), size, orient), [{"tool": "design_map", "args": args}])
     steps = [{"tool": "create_layout", "args": {"name": title, "size": size, "orientation": orient}}]
+    if tm and not lyr:                       # «un mapa de Valle Verde»: un lugar que está en una de las capas
+        from .value_rules import context_values, find_values
+        words, places = re.findall(r"[^\W_]+", tm.group("t")[3:]), []
+        for l in (x for x in layers if x["kind"] == "polygon"):
+            hits = find_values(words, context_values(context).get(l["id"], {}))
+            if hits and len(hits) == 1 and hits[0][3] - hits[0][2] >= len(words) - 2:
+                places.append((l, hits[0]))
+        if len(places) == 1:
+            steps.insert(0, {"tool": "zoom_to_features", "args": {"layer": places[0][0]["id"], "field": places[0][1][0], "values": [places[0][1][1]]}})
     ma = {"layout": title, "scale": sc}
     if lyr:
         ma["extent_layer"] = lyr["id"]
