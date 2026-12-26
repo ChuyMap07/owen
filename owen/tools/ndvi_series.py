@@ -35,6 +35,10 @@ def calculate(paths, dates, path, progress, canceled):
         series = [gdal.Open(p, gdal.GA_ReadOnly) for p in paths]
         if any(not d or d.RasterCount != 1 or not d.GetProjection() for d in series):
             raise ToolError(GRID_ERROR)
+        from .reflectance import compatible
+        if any((d.GetMetadataItem("OWEN_INDEX") or "NDVI").upper() != "NDVI" for d in series):
+            raise ToolError("La tendencia requiere exclusivamente NDVI.")
+        compatible([d.GetMetadataItem("OWEN_METHOD") or "" for d in series])
         ref = series[0]
         w, h = ref.RasterXSize, ref.RasterYSize
         grid = ref.GetGeoTransform(can_return_null=True)

@@ -723,10 +723,11 @@ def register(qtools):
             progress(10, "Leyendo bandas")
             converted = False
             if method in ("ndwi", "mndwi"):
-                a, c = read(g), read(nir if method == "ndwi" else sw)
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    idx = (a - c) / (a + c)
-                idx[(a == 0) & (c == 0)] = np.nan
+                from . import reflectance
+                role, number = ("nir", nir) if method == "ndwi" else ("swir1", sw)
+                if g == number:
+                    raise ToolError("Indica dos bandas distintas para el índice de agua.")
+                idx, notes = reflectance.calculate(method, {"green": (ds, g), role: (ds, number)})
                 water_low = False
             else:
                 idx = read(b)
@@ -767,6 +768,8 @@ def register(qtools):
             out.SetProjection(ds.GetProjection())
             ob = out.GetRasterBand(1)
             ob.SetNoDataValue(0)
+            if method in ("ndwi", "mndwi"):
+                out.SetMetadataItem("OWEN_METHOD", method + " | " + " | ".join(notes))
             ob.WriteArray(res)
             out = None
             row_area = _row_areas(ds.GetGeoTransform(), ds.GetProjection(), H)

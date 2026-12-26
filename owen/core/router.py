@@ -228,7 +228,7 @@ KEYWORDS = {
               "multicriterio", "ponderad", "aptitud", "riesgo", "detecta", "detectar", "deteccion", "segmenta",
               "arboles", "copas", "autos", "carros", "aviones", "barcos", "edificios", "huellas", "techos",
               "caminos", "onnxruntime", "instala", "descarga el modelo", "sam ", "segment anything"],
-    "teledeteccion": ["satelite", "que cambio", "zonas dudosas", "exactitud", "landsat", "sentinel", "ndvi", "ndwi", "ndbi", "mndwi", "savi", "evi", "nbr", "banda",
+    "teledeteccion": ["satelite", "que cambio", "zonas dudosas", "exactitud", "landsat", "sentinel", "ndvi", "ndwi", "ndbi", "mndwi", "ndsi", "savi", "evi", "nbr", "banda",
                       "composicion", "falso color", "color natural", "rgb", "satelit", "imagen", "clasificacion",
                       "supervisad", "k-means", "kmeans", "deforest", "cobertura vegetal", "vegetacion", "espectral",
                       "reflectancia", "escena"],

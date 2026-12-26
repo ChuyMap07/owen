@@ -241,3 +241,7 @@ abre QGIS con ventana (Xvfb) y prueba las pestañas, los layouts incrustados, gu
 - `escena3d_ml.py`, `qgis_local/escena3d_t.py` y `qgis_ventana/escena.py`: escenas 3D de la 2.72.0 (frases en cuatro idiomas; GLB y STL completos, página web y versiones sin vista 3D; pestaña, paredes, terrazas, panel, guardar y reabrir con ventana real).
 - `simbologia_ml.py`, `simbologia/` (más de 900 con pytest; las corre `qgis_local/simbologia_panel_t.py`), `qgis_local/simbologia_t.py`, `qgis_local/simbolos_mapa_t.py` (los mismos símbolos dentro de los mapas y la galería de ArcGIS Pro con un estilo inventado) y `qgis_ventana/simbologia.py`: Simbología avanzada de la 2.80.0 (frases en cuatro idiomas; efectos, relieves y .lyrx con deshacer; el 3D compartido; el botón, el panel junto al chat, encender y apagar).
 - `trazo_ml.py` y `qgis_local/trazo_t.py`: carreteras y vías férreas de la 2.71.0 (valores contra las tablas del manual, trazos sobre terreno conocido medidos de nuevo, frases en cuatro idiomas; capas, DXF, memoria, sin red y deshacer).
+
+## Reflectancia
+
+Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 pruebas/qgis_local/reflectancia_t.py`. Genera escenas temporales para comprobar diez índices, la equivalencia entre bandas separadas y VRT, QA_PIXEL, SCL y la mezcla de niveles.

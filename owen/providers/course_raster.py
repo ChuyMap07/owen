@@ -34,7 +34,7 @@ def algebra_intent(text, n, context):
 
 # ============================================================================== percepción remota
 _IDX = {"ndvi": "ndvi", "ndwi": "ndwi", "mndwi": "mndwi", "ndbi": "ndbi", "savi": "savi", "evi": "evi", "nbr": "nbr",
-        "ndmi": "ndmi", "bsi": "bsi"}
+        "ndsi": "ndsi", "ndmi": "ndmi", "bsi": "bsi"}
 
 
 def rs_intent(text, n, context):
@@ -65,7 +65,7 @@ def rs_intent(text, n, context):
         return _plan("Hago la composición %s de «%s»." % (bands.replace(",", "-"), img["name"]),
                      [{"tool": "band_composite", "args": {"layer": img["id"], "bands": bands}}])
     # índices espectrales
-    idx = re.findall(r"\b(ndvi|ndwi|mndwi|ndbi|savi|evi|nbr|ndmi|bsi)\b", n)
+    idx = re.findall(r"\b(ndvi|ndwi|mndwi|ndsi|ndbi|savi|evi|nbr|ndmi|bsi)\b", n)
     if not idx:
         if re.search(r"\bindice (?:de )?(?:vegetacion|verdor)\b", n):
             idx = ["ndvi"]

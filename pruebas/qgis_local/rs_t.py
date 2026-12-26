@@ -77,6 +77,8 @@ def go():
         def wr(path,arrs,dt):
             d=gdal.GetDriverByName("GTiff").Create(path,nx,ny,len(arrs),dt); d.SetGeoTransform((x0,px,0,y1,0,-px)); d.SetProjection(s.ExportToWkt())
             for i,a in enumerate(arrs): d.GetRasterBand(i+1).WriteArray(a)
+            if len(arrs)==7:
+                for i in range(1,8): d.GetRasterBand(i).SetScale(0.0001)
             d=None
         for b in range(1,8):
             wr("/tmp/ls/LC08_L2SP_026046_20230115_02_T1/LC08_L2SP_026046_20230115_20230125_02_T1_SR_B%d.TIF"%b,[((refl(b,2023)+0.2)/0.0000275).astype("uint16")],gdal.GDT_UInt16)
