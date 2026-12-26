@@ -182,18 +182,98 @@ run('-c', 'import torch, unsloth, trl, peft, transformers; assert torch.cuda.is_
 Las preguntas del examen están escritas a mano y no aparecen en el entrenamiento.
 '''), ("code", '''
 datos = raiz/'training/data'
-run('training/preparar_mapas.py', '--version', VERSION, '--conversations', 5000, '--seed', 2030, '--out', datos)
-resumen = json.loads((datos/'resumen_mapas.json').read_text())
-for parte, cuentas in resumen.items():
-    print(parte, sum(cuentas.values()), 'filas ·', len(cuentas), 'temas')
-(SALIDA/'resumen_datos.json').write_text(json.dumps(resumen, indent=1))
-run('-u', 'training/translate_dataset.py', '--fraction', '0.30', '--cache', SALIDA/'traducciones.jsonl')
-run('training/preparar_mapas.py', '--version', VERSION, '--out', datos, '--verify')
-huellas = {n: hashlib.sha256((datos/(n + '.jsonl')).read_bytes()).hexdigest() for n in ('train', 'val', 'test')}
-marca = SALIDA/'datos.json'
-if marca.is_file() and json.loads(marca.read_text()) != huellas:
-    raise RuntimeError('Los ejemplos no salieron iguales que al empezar. No continúo para no mezclar entrenamientos: manda una captura a Claude.')
-marca.write_text(json.dumps(huellas))
+PARTES = ('train', 'val', 'test', 'reserva')
+marca, guardados = SALIDA/'datos.json', SALIDA/'datos.zip'
+
+# Hay ejemplos que llevan la fecha del día («los sismos hasta hoy»). Se preparan siempre con la del día en que empezó la ejecución:
+# si no, al continuar otro día saldrían distintos.
+(TRABAJO/'con_fecha.py').write_text("""
+import datetime, os, runpy, sys
+DIA, Fecha, Hora = datetime.date.fromisoformat(sys.argv[1]), datetime.date, datetime.datetime
+
+
+class EsFecha(type):
+    def __instancecheck__(cls, x):
+        return isinstance(x, Fecha)
+
+
+class EsHora(type):
+    def __instancecheck__(cls, x):
+        return isinstance(x, Hora)
+
+
+class date(Fecha, metaclass=EsFecha):
+    @classmethod
+    def today(cls):
+        return cls(DIA.year, DIA.month, DIA.day)
+
+
+class datetime_(Hora, metaclass=EsHora):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(DIA.year, DIA.month, DIA.day, 12, tzinfo=tz)
+
+    @classmethod
+    def today(cls):
+        return cls.now()
+
+
+datetime.date, datetime.datetime = date, datetime_
+sys.argv = sys.argv[2:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0])))
+runpy.run_path(sys.argv[0], run_name='__main__')
+""", encoding='utf8')
+
+
+def huellas():
+    return {n: hashlib.sha256((datos/(n + '.jsonl')).read_bytes()).hexdigest() for n in ('train', 'val', 'test')}
+
+
+def preparar(dia):
+    shutil.rmtree(datos, ignore_errors=True)
+    run(TRABAJO/'con_fecha.py', dia, 'training/preparar_mapas.py', '--version', VERSION, '--conversations', 5000, '--seed', 2030, '--out', datos)
+    resumen = json.loads((datos/'resumen_mapas.json').read_text())
+    for parte, cuentas in resumen.items():
+        print(parte, sum(cuentas.values()), 'filas ·', len(cuentas), 'temas')
+    (SALIDA/'resumen_datos.json').write_text(json.dumps(resumen, indent=1))
+    run('-u', 'training/translate_dataset.py', '--fraction', '0.30', '--cache', SALIDA/'traducciones.jsonl')
+    run('training/preparar_mapas.py', '--version', VERSION, '--out', datos, '--verify')
+    return huellas()
+
+
+def recuperar():
+    """Los ejemplos con los que empezó esta ejecución, si están guardados y completos."""
+    try:
+        with zipfile.ZipFile(guardados) as z:
+            datos.mkdir(parents=True, exist_ok=True)
+            for n in PARTES:
+                (datos/(n + '.jsonl')).write_bytes(z.read(n + '.jsonl'))
+        return huellas() == json.loads(marca.read_text())
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return False
+
+
+if recuperar():
+    print('Uso los mismos ejemplos con los que empezó esta ejecución.')
+else:
+    antes = json.loads(marca.read_text()) if marca.is_file() else None
+    dias = [datetime.datetime.strptime(SALIDA.name[:8], '%Y%m%d').date()]
+    if antes:           # si la preparación terminó otro día, también se prueba con ése
+        dias.append(datetime.datetime.fromtimestamp(marca.stat().st_mtime, datetime.timezone.utc).date())
+    for dia in dict.fromkeys(dias):
+        nuevas = preparar(dia)
+        if antes in (None, nuevas):
+            break
+    else:
+        raise RuntimeError('Los ejemplos no salieron iguales que al empezar (%s; días probados: %s). No continúo para no mezclar entrenamientos y '
+                           'tu avance sigue guardado: manda una captura a Claude.'
+                           % (', '.join(n for n in antes if antes[n] != nuevas[n]), ', '.join(map(str, dict.fromkeys(dias)))))
+    temporal = SALIDA/'datos.tmp'
+    with zipfile.ZipFile(temporal, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n in PARTES:
+            z.write(datos/(n + '.jsonl'), n + '.jsonl')
+    temporal.replace(guardados)
+    marca.write_text(json.dumps(nuevas))
 examen = sum(1 for _ in (datos/'reserva.jsonl').open(encoding='utf8'))
 print('Listo en %.0f minutos · examen de %d preguntas' % ((time.time() - INICIO) / 60, examen))
 '''), ("md", '''
@@ -272,7 +352,7 @@ Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.
 
 - Las órdenes desde el celular (QField y Telegram) no llevan cuaderno: usan las mismas herramientas, no hay nada que enseñarle al modelo.
 - Los mapas dibujados y la simbología avanzada pasaron de la v18 a la v19: así las dos quedan de un tamaño parecido.
-- Cada ejecución guarda en Drive el código exacto con el que empezó, así que actualizar esta carpeta no afecta a una que va a la mitad.
+- Cada ejecución guarda en Drive el código exacto y los ejemplos con los que empezó, así que actualizar esta carpeta no afecta a una que va a la mitad.
 - Los cuadernos los escribe `training/hacer_cuadernos.py`; lo que estrena cada versión y su refuerzo están en `training/versiones.json`.
 '''
 
