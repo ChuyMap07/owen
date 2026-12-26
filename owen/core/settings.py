@@ -10,6 +10,7 @@ from ..providers.hybrid import HybridProvider
 from ..providers.llamacpp import LlamaCppProvider
 from ..providers.ollama import DEFAULT_URL, OllamaProvider
 from ..providers.rules import RulesProvider
+from . import persona as personas
 from .feedback import FailureLog
 from .memory import ProjectMemory, project_key
 
@@ -208,10 +209,25 @@ SIMPLE_UI = True
 OFFICIAL_ONLY = True
 
 
+def persona(inst=None):
+    """Con quién se está hablando (core/persona.py). Owen, salvo que se haya elegido a otro asistente publicado y su
+    modelo ya esté en el equipo: mientras se descarga, o si se borró, se sigue con Owen."""
+    key = str(get("assistant", "") or "owen")
+    if key == "owen" or not OFFICIAL_ONLY:
+        return personas.OWEN
+    try:
+        inst = inst or installer()
+        if key in inst.official_ids() and inst.has_assistant(key):
+            return personas.KNOWN[key]
+    except Exception:  # noqa: BLE001 - sin catálogo: el de siempre
+        pass
+    return personas.OWEN
+
+
 def model_id(inst=None):
     inst = inst or installer()
     if OFFICIAL_ONLY:
-        return inst.official_id()
+        return inst.official_id(persona(inst).key)
     chosen = get("model_id", "")
     ids = [m["id"] for m in inst.models()]
     if chosen in ids:

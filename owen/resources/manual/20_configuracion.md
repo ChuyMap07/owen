@@ -24,6 +24,15 @@ herramientas: remember_note, list_notes, forget_note
 
 Pulsa **Guardar** al terminar. El idioma de los menús cambia al reiniciar QGIS.
 
+## Owen y María
+
+Cuando haya más de un modelo publicado, en **Modelo** eliges con quién trabajar:
+
+- **Owen**, el búho: ligero y rápido.
+- **María**: más capaz, pero más lenta. Pide una computadora con más memoria.
+
+Pulsa la tarjeta, instala su modelo y **Guardar**. Cambian el nombre y el dibujo del chat y de su pestaña; las herramientas, tus proyectos y tu configuración son los mismos. Mientras se descarga el modelo sigues con Owen, y puedes tener los dos instalados: actualizar uno no borra el otro.
+
 ## Notas que Owen siempre respeta
 
 - `Recuerda que trabajo en EPSG:6372`

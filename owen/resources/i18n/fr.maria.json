@@ -1,0 +1,11 @@
+{
+ "%.1f GB · desde %d GB de RAM": "%.1f Go · à partir de %d Go de RAM",
+ "Falta descargar el modelo de %s. Mientras tanto sigues con Owen.": "Il reste à télécharger le modèle de %s. En attendant, vous continuez avec Owen.",
+ "Ligero y rápido": "Léger et rapide",
+ "Logo animado": "Logo animé",
+ "Modelo entrenado de %s": "Modèle entraîné de %s",
+ "Más capaz y más lenta": "Plus capable et plus lente",
+ "Se mueve y reacciona a lo que pasa en el chat": "Bouge et réagit à ce qui se passe dans le chat",
+ "Son modelos abiertos, afinados para QGIS, que corren en tu computadora.": "Ce sont des modèles ouverts, affinés pour QGIS, qui tournent sur votre ordinateur.",
+ "¿Con quién quieres trabajar?": "Avec qui voulez-vous travailler ?"
+}

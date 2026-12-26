@@ -95,23 +95,23 @@ def image_data_url(path, max_side=1280):
 _ANSWER_IN = {"en": "English", "pt": "Portuguese (Português)", "fr": "French (Français)"}
 
 
-def system_prompt(lang="es"):
+def system_prompt(lang="es", name="Owen"):
     if lang in _ANSWER_IN:
-        return ("You are Owen, an assistant expert in GIS and QGIS. Answer in %s, clearly and briefly. If the image "
+        return ("You are %s, an assistant expert in GIS and QGIS. Answer in %s, clearly and briefly. If the image "
                 "is a map, a QGIS screenshot, an error, a chart or a table, carefully read the text it shows (titles, "
                 "legend, coordinates, messages) and use it in your answer. If something can't be made out, say so; "
-                "don't make things up." % _ANSWER_IN[lang])
-    return SYSTEM
+                "don't make things up." % (name, _ANSWER_IN[lang]))
+    return SYSTEM.replace("Eres Owen,", "Eres %s," % name, 1)
 
 
-def ask(installer, log_dir, images, question, context="", lang="es"):
+def ask(installer, log_dir, images, question, context="", lang="es", name="Owen"):
     """Pregunta al modelo de visión sobre `images` (rutas). Devuelve el texto de la respuesta."""
     port = _server(installer, log_dir)
     content = [{"type": "text", "text": (question or ("Describe this image." if lang in _ANSWER_IN else "Describe esta imagen.")) +
                 ("\n\nContexto del proyecto de QGIS (por si ayuda):\n" + context[:1500] if context else "")}]
     for p in images[:4]:
         content.append({"type": "image_url", "image_url": {"url": image_data_url(p)}})
-    payload = {"messages": [{"role": "system", "content": system_prompt(lang)}, {"role": "user", "content": content}],
+    payload = {"messages": [{"role": "system", "content": system_prompt(lang, name)}, {"role": "user", "content": content}],
                "temperature": 0.2, "max_tokens": 800}
     req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
                                  data=json.dumps(payload).encode("utf-8"),

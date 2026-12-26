@@ -21,7 +21,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from ..core import modes, settings
+from ..core import modes, persona, settings
 from ..core.agent import ANSWER, ASK, AUTO, CONFIRM, ERROR, RETRY, Agent, Decision
 from ..core.schema import RESPONSE_SCHEMA
 from ..tools.registry import ToolError
@@ -292,8 +292,10 @@ _HOWTO = re.compile(r"^\s*[¿¡]?\s*(?:c[oó]mo|d[oó]nde|qu[eé] es|qu[eé] sig
 
 
 class ChatDock(QDockWidget):
+    persona_changed = pyqtSignal(object)      # se eligió a otro asistente (core/persona.py)
+
     def __init__(self, iface, tools, open_settings, parent=None, layout=None):
-        super().__init__("Owen", parent)
+        super().__init__(settings.persona().name, parent)
         self.own_layout = layout     # QgsPrintLayout si el panel vive en la ventana de un diseñador
         self.layout_target = layout  # el layout sobre el que trabaja; el panel principal sigue la pestaña a la vista
         self.setObjectName("OwenChatDock")
@@ -312,10 +314,9 @@ class ChatDock(QDockWidget):
         self.agent = Agent(reg.names(), reg.risk_of, self._tools_text,
                            auto_risks=("read", "view", "code"))   # el código delicado pide confirmación aparte
         from ..core import toolset
-        self.agent.tool_api = settings.tool_api()
         from ..core import plugin_update
         self.agent.plugin_version = plugin_update.version()
-        self.agent.min_plugin = settings.min_plugin()
+        self._read_model()
         # Herramientas generales y recetas → los pasos de siempre, antes de revisar y confirmar el plan.
         self.agent.expand = lambda tool, args: toolset.expand(tool, args, reg)
         from ..core.plan_review import review
@@ -424,12 +425,10 @@ class ChatDock(QDockWidget):
         hl = QHBoxLayout(header)
         hl.setContentsMargins(12, 8, 8, 8)
         hl.setSpacing(4)
-        from .mascot import OwlMascot
-        self.owl = OwlMascot(26, lively=settings.mascot_enabled())
-        self.owl.setToolTip(tr("Owen"))
-        self.owl.poked.connect(lambda: self.input.setFocus())
+        self.owl = self._mascot()
+        self._header_row = hl
         hl.addWidget(self.owl)
-        title = QLabel(tr("<b>Owen</b>"))
+        title = self._title = QLabel("<b>%s</b>" % self.who.name)
         title.setStyleSheet("font-size: 14px;")
         self.status_dot = QLabel("●")
         hl.addSpacing(2)
@@ -459,7 +458,9 @@ class ChatDock(QDockWidget):
         menu_btn = self._icon_button("", tr("Configuración"), lambda: self.open_settings(),
                                      icons.gear_icon(ink, 20, hot))
         hl.addWidget(menu_btn)
-        hl.addWidget(self._icon_button("", tr("Ocultar Owen"), self.hide, icons.close_icon(ink, 20, hot)))
+        self._hide_btn = self._icon_button("", persona.voice(tr("Ocultar Owen"), self.who), self.hide,
+                                           icons.close_icon(ink, 20, hot))
+        hl.addWidget(self._hide_btn)
         self.setTitleBarWidget(header)
 
         self.chat = ChatView(suggestions=ChatView.LAYOUT_SUGGESTIONS if self.own_layout is not None else None)
@@ -948,11 +949,41 @@ class ChatDock(QDockWidget):
                 _log("Precalentado del modelo omitido: %s" % exc)
         threading.Thread(target=run, name="owen-prewarm", daemon=True).start()
 
+    def _read_model(self):
+        """Lo que cambia con el modelo elegido: con quién se habla y qué herramientas sabe usar."""
+        inst = settings.installer()
+        self.who = settings.persona(inst)
+        self.agent.name = self.who.name
+        self.agent.tool_api = settings.tool_api(inst)
+        self.agent.min_plugin = settings.min_plugin(inst)
+
+    def _mascot(self):
+        from .mascot import mascot
+        owl = mascot(self.who, 26, lively=settings.mascot_enabled())
+        owl.setToolTip(self.who.name)
+        owl.poked.connect(lambda: self.input.setFocus())
+        return owl
+
+    def _show_persona(self):
+        old, self.owl = self.owl, self._mascot()
+        self._header_row.replaceWidget(old, self.owl)
+        old.hide()
+        old.deleteLater()
+        self._title.setText("<b>%s</b>" % self.who.name)
+        self._hide_btn.setToolTip(persona.voice(tr("Ocultar Owen"), self.who))
+        self.setWindowTitle(self.who.name)
+        self.chat.set_persona(self.who)
+        self.persona_changed.emit(self.who)
+
     def reload_provider(self):
         try:
             self.provider.shutdown()
         except Exception:  # noqa: BLE001
             pass
+        before = self.who
+        self._read_model()
+        if self.who != before:
+            self._show_persona()
         self.provider = settings.make_provider()
         self._apply_budget()
         self.refresh_status()
@@ -1068,6 +1099,7 @@ class ChatDock(QDockWidget):
             del self._sent[:-50]
         self._set_reply_lang(text)
         self.chat.add_user(text)
+        text = persona.without_call(text, self.who)
         from ..core import manual
         if manual.wants(text) and not phone and not remote:
             from .manual_view import show_manual
@@ -2150,7 +2182,7 @@ class ChatDock(QDockWidget):
         log_dir = os.path.join(settings.data_dir(), "logs")
         from ..core import i18n
         lang = getattr(self, "_reply_lang", None) or i18n.lang()
-        worker = FuncWorker(lambda: vision.ask(inst, log_dir, images, text, context, lang), self)
+        worker = FuncWorker(lambda: vision.ask(inst, log_dir, images, text, context, lang, self.who.name), self)
         worker.done.connect(lambda out, g=gen: self._on_vision(g, text, images, out))
         worker.failed.connect(lambda err, g=gen: self._on_vision_failed(g, err))
         worker.finished.connect(worker.deleteLater)

@@ -20,6 +20,7 @@ import tarfile
 import urllib.request
 import zipfile
 
+from ..core import persona
 from .system import platform_key
 
 USER_AGENT = "Owen-QGIS-plugin"
@@ -274,13 +275,28 @@ class Installer:
         return self.catalog().get("default_model") or self.models()[0]["id"]
 
     # ------------------------------------------- modelo oficial (entrenado)
-    def official_id(self):
-        """El modelo entrenado que se publica en el catálogo («default_model»)."""
-        return self.default_model_id()
+    def official_ids(self):
+        """{asistente: id de su modelo publicado}: siempre Owen y, cuando exista, María (core/persona.py)."""
+        return dict(persona.offered(self.catalog()), owen=self.default_model_id())
+
+    def official_id(self, who="owen"):
+        """El modelo entrenado que se publica en el catálogo («default_model» es el de Owen)."""
+        ids = self.official_ids()
+        return ids.get(who) or ids["owen"]
+
+    def assistant_of(self, model_id):
+        return persona.owner(self.catalog(), self.model(model_id).get("file") or "")
+
+    def has_assistant(self, who):
+        """¿Está instalada alguna versión del modelo de este asistente? (aunque ya haya una más nueva)"""
+        return self.model_installed(self.official_id(who)) or bool(
+            [p for p in self.installed_others(self.official_id(who)) if p.endswith(".gguf")])
 
     def installed_others(self, keep_id=None):
-        """Archivos de modelo instalados en la carpeta de Owen que no son el modelo `keep_id`."""
+        """Otros archivos de modelo del mismo asistente que `keep_id` en la carpeta de Owen (sus versiones anteriores).
+        El modelo de otro asistente nunca cuenta: actualizar a Owen no debe borrar el de María, ni al revés."""
         keep_id = keep_id or self.official_id()
+        who = self.assistant_of(keep_id)
         keep_path = os.path.normcase(os.path.abspath(self.model_path(keep_id)))
         out = []
         for folder in self._model_folders():
@@ -291,7 +307,8 @@ class Installer:
             for n in names:
                 path = os.path.join(folder, n)
                 norm = os.path.normcase(os.path.abspath(path))
-                if (n.endswith(".gguf") or n.endswith(".gguf.part")) and norm not in (keep_path, keep_path + ".part"):
+                if (n.endswith(".gguf") or n.endswith(".gguf.part")) and norm not in (keep_path, keep_path + ".part") \
+                        and persona.owner(self.catalog(), n) == who:
                     out.append(path)
         return out
 
@@ -332,10 +349,9 @@ class Installer:
                 pass                       # abierto por el motor: se borra al volver a abrir QGIS
         return moved, freed
 
-    def update_pending(self):
+    def update_pending(self, who="owen"):
         """True si hay un modelo oficial nuevo sin instalar y el usuario ya tenía otro (una versión anterior)."""
-        return not self.model_installed(self.official_id()) and bool(
-            [p for p in self.installed_others() if p.endswith(".gguf")])
+        return not self.model_installed(self.official_id(who)) and self.has_assistant(who)
 
     def remove_others(self, keep_id=None):
         """Borra los modelos anteriores (sólo los de la carpeta de Owen) y olvida los «Desde archivo…»."""
@@ -442,7 +458,7 @@ class Installer:
             sha = self._expected_sha(entry)
             url = HF_FILE.format(repo=entry["repo"], file=entry["file"])
             path = download(url, dest, progress, should_cancel, sha, entry["name"])
-        if model_id == self.official_id():
+        if model_id in self.official_ids().values():
             # La versión nueva ya está completa y verificada: la anterior sobra, se instale desde donde se instale.
             # Si el motor aún la tiene abierta (Windows no deja borrarla) se borra al abrir QGIS otra vez.
             self.remove_others(model_id)
@@ -450,10 +466,11 @@ class Installer:
 
     def cleanup_old_models(self):
         """Al abrir QGIS: si el modelo oficial está instalado, borra versiones anteriores que hayan quedado."""
-        official = self.official_id()
-        if official and self.model_installed(official) and self.installed_others(official):
-            return self.remove_others(official)
-        return []
+        removed = []
+        for official in self.official_ids().values():
+            if official and self.model_installed(official) and self.installed_others(official):
+                removed += self.remove_others(official)
+        return removed
 
     def import_model(self, model_id, source, progress=None, force=False):
         """Copia un .gguf local (p. ej. descargado de Google Drive) como el modelo indicado.

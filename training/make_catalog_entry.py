@@ -32,11 +32,24 @@ def main():
                     help="2 si se entrenó con generate_dataset.py --tool-api 2 (herramientas generales, v8+)")
     ap.add_argument("--min-plugin", default=None,
                     help="versión mínima del complemento que necesita el modelo (por omisión, la de owen/metadata.txt)")
+    ap.add_argument("--assistant", default="owen",
+                    help="de quién es el modelo (owen/core/persona.py): «maria» lo ofrece junto al de Owen, sin sustituirlo")
+    ap.add_argument("--desc", default="Qwen3 1.7B entrenado con ejemplos de Owen: entiende mejor las herramientas de QGIS.")
     args = ap.parse_args()
+    import sys
+    sys.path.insert(0, ROOT)
+    from owen.core import persona
+    if args.assistant not in persona.KNOWN:
+        ap.error("No conozco a «%s»; agrégalo en owen/core/persona.py." % args.assistant)
+    if args.assistant != "owen" and not os.path.basename(args.url).lower().startswith(args.assistant + "-"):
+        ap.error("El archivo debe empezar con «%s-»: así se distingue del modelo de Owen al borrar versiones viejas."
+                 % args.assistant)
     entry = {"id": args.id, "name": args.name, "url": args.url, "file": os.path.basename(args.url.split("?")[0]),
              "sha256": sha256(args.gguf), "size_gb": round(os.path.getsize(args.gguf) / 1e9, 2),
              "ram_gb": args.ram, "ctx": 8192, "license": "Apache-2.0",
-             "desc": "Qwen3 1.7B entrenado con ejemplos de Owen: entiende mejor las herramientas de QGIS."}
+             "desc": args.desc}
+    if args.assistant != "owen":
+        entry["assistant"] = args.assistant
     import re
     with open(os.path.join(ROOT, "owen", "metadata.txt"), encoding="utf-8") as fh:
         current = re.search(r"^version=(.+)$", fh.read(), re.M).group(1).strip()
@@ -49,7 +62,11 @@ def main():
             cat = json.load(fh)
         cat["models"] = [m for m in cat["models"] if m["id"] != args.id]
         cat["models"].insert(0, entry)
-        cat["default_model"] = args.id
+        if args.assistant == "owen":
+            cat["default_model"] = args.id
+        else:
+            others = [a for a in cat.get("assistants", []) if a.get("key") != args.assistant]
+            cat["assistants"] = others + [{"key": args.assistant, "model": args.id}]
         cat["catalog_version"] = cat.get("catalog_version", 0) + 1
         with open(CATALOG, "w", encoding="utf-8") as fh:
             json.dump(cat, fh, ensure_ascii=False, indent=2)

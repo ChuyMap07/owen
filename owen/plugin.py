@@ -75,6 +75,7 @@ class _Surface:
             self.dock.setAllowedAreas(_right_area())
             self.add_dock(_right_area(), self.dock)
             self.dock.visibilityChanged.connect(self.tab.set_checked)
+            self.dock.persona_changed.connect(self.tab.set_persona)
             _WhenShown(self.dock, lambda: self.plugin.alternate(self.dock))
         return self.dock
 
@@ -472,7 +473,7 @@ class OwenPlugin:
             inst.cleanup_old_models()
         except Exception:  # noqa: BLE001
             pass
-        if inst.update_pending():          # ya se sabía de una versión nueva: avisar sin volver a consultar
+        if inst.update_pending(settings.persona(inst).key):          # ya se sabía de una versión nueva: avisar sin volver a consultar
             self._offer_model_update()
             return
         if time.time() - last < 20 * 3600:
@@ -483,7 +484,8 @@ class OwenPlugin:
         def done(_newer):
             settings.set_("last_model_check", str(time.time()))
             self._check_plugin_version()
-            if settings.installer().update_pending():
+            fresh = settings.installer()
+            if fresh.update_pending(settings.persona(fresh).key):
                 self._offer_model_update()
         self._update_worker.done.connect(done)
         self._update_worker.failed.connect(lambda _e: None)   # sin Internet: se intenta otro día
@@ -529,8 +531,10 @@ class OwenPlugin:
         from .ui.chat_view import model_version
         inst = settings.installer()
         bar = self.iface.messageBar()
-        item = bar.createMessage("Owen", tr("Hay un modelo nuevo de Owen (%s). Ábrelo en el chat para "
-                                            "descargarlo.") % model_version(inst.official_id()))
+        from .core import persona
+        who = settings.persona(inst)
+        item = bar.createMessage("Owen", persona.voice(tr("Hay un modelo nuevo de Owen (%s). Ábrelo en el chat para "
+                                                          "descargarlo."), who) % model_version(inst.official_id(who.key)))
         button = QPushButton(tr("Abrir el chat"))
 
         def go():
@@ -681,3 +685,5 @@ class OwenPlugin:
         for surface in [self.main] + list(self.designers.values()):
             if surface is not None and surface.dock is not None:
                 surface.dock.reload_provider()
+            elif surface is not None:
+                surface.tab.set_persona(settings.persona())
