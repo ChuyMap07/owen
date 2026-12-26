@@ -1,0 +1,51 @@
+# Examen de Owen: 100 peticiones de QGIS
+
+Mide qué tan cerca está Owen de un modelo grande (Opus) **dentro de QGIS**. No compara palabras ni nombres de
+herramientas: abre un proyecto inventado, manda la petición por el chat real de Owen, deja que ejecute y revisa si la
+capa, el color, la selección, el archivo o la cifra quedaron bien. Cualquier camino correcto vale.
+
+## Reglas
+
+1. **Estas frases nunca se usan para entrenar.** Lo comprueba `pruebas/examen_t.py`.
+2. **La mitad (número par) es reservada.** Sirve sólo para medir: no se corrige Owen a partir de esos fallos. Los fallos de
+   las abiertas sí se estudian. Si las abiertas suben y las reservadas no, Owen se está aprendiendo el examen.
+3. Se cambia una pregunta sólo si su calificación es injusta, y entonces se vuelve a correr a los dos.
+
+## Correrlo
+
+Hace falta QGIS (sin pantalla) con matplotlib, `llama-server` b12242 y el GGUF del modelo:
+
+```text
+export QT_QPA_PLATFORM=offscreen
+python examen/correr.py owen   --salida r_owen --modelo owen-1.7b-v11-Q4_K_M.gguf --motor llama-server
+python examen/correr.py reglas --salida r_reglas --procesos 4
+python examen/correr.py plan   --salida r_opus --respuestas examen/respuestas_opus.json --procesos 4
+python examen/informe.py r_owen r_opus
+```
+
+`--solo 013,014` corre algunas; `--faltan` continúa una corrida cortada. Con `modelo` en lugar de `owen` contesta el modelo
+sin las reglas. Con 3 hilos de CPU, Owen tarda entre 1 y 2 horas.
+
+## Lo que el examen no dice
+
+- El proyecto es inventado y las peticiones las escribió Claude. Faltan peticiones reales de Chuy.
+- Las respuestas de Opus las dio el mismo Claude que escribió las preguntas, así que su nota es un **techo**: prueba que la
+  petición se puede resolver con las herramientas de Owen, no cuánto sacaría Opus sin conocer el examen.
+- Las descargas (grupo «Pedir datos») sólo revisan qué se pidió bajar; no salen a Internet.
+- El plan se acepta solo: la persona que revisa la tarjeta y corrige no está representada.
+
+## Resultados
+
+El detalle por pregunta está en `examen/resultados/`. Una sola corrida de cada uno, en Linux con QGIS 4.4 y 3 hilos de CPU.
+Tres o cuatro peticiones de diferencia entre dos versiones pueden ser casualidad.
+
+| Fecha | Quién | Total | Abiertas | Reservadas |
+|---|---|---|---|---|
+| 26-dic-2026 | Opus 5.6 (referencia, techo) | 99 | 49 / 50 | 50 / 50 |
+| 26-dic-2026 | Owen 2.80.8 con el modelo v11 | 33 | 19 / 50 | 14 / 50 |
+
+Owen v11 por grupo: consultas 3/12, selección y tablas 2/10, geoprocesos 7/14, ráster 5/10, simbología 2/10, mapas 4/10,
+varios pasos 0/12, dudas 3/8, pedir datos 7/8, seguir la conversación 0/6.
+
+En esta primera corrida se leyeron también los fallos de las reservadas, para comprobar que el revisor califica bien. No se
+corrige nada a partir de ellas.

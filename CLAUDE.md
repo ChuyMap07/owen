@@ -550,6 +550,12 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **Continuar un entrenamiento otro día** (26-dic, falla real de Chuy en la v12 con checkpoints guardados): los ejemplos de `t_ssn` llevan «hasta hoy», así que
   al volver al día siguiente cambiaban 2 de 5,867 y el cuaderno se detenía. La celda 4 (en `hacer_cuadernos.py`) prepara siempre con la fecha en que empezó la
   ejecución (`con_fecha.py`) y guarda los ejemplos en `datos.zip` junto a los puntos de control; una ejecución vieja sin `datos.zip` se recupera sola.
+- **Modelo v11 PUBLICADO** (23-dic-2026; `owen-1.7b-v11-Q4_K_M.gguf`, SHA-256 `3cf54d20…eafe89e`, catálogo 11, `min_plugin` 2.46.0).
+- **Examen contra Opus** (26-dic, pedido de Chuy; no cambia el complemento): `examen/` = 100 peticiones por el chat real y se califica el RESULTADO; ver su
+  LEEME. Owen 2.80.8 con v11: 33; Opus 5.6: 99 (es un techo: el mismo Claude escribió las preguntas). **NUNCA entrenar con esas frases, ni corregir a partir de
+  las pares (reservadas).** Repetirlo con cada modelo nuevo y anotar el total ahí. Causas vistas, sin corregir: la petición no cabe en los 8192 tokens del modelo y
+  el chat no contesta (`agent.budget_for` supone 3.2 letras por token); reglas que atrapan frases ajenas (uso de suelo, ríos, «cada
+  municipio»); `export_*` ignora la ruta pedida; `set_layer_style` con `stroke_color` en líneas dice que cambió y no cambia; el modelo confunde mayúsculas de campos y valores.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
