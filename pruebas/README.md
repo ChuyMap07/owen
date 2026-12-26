@@ -2,6 +2,12 @@
 
 No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Todas se corren desde la raíz del repositorio.
 
+## Reflectancia
+
+Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 pruebas/qgis_local/reflectancia_t.py`. Genera escenas temporales para comprobar diez índices, la equivalencia entre bandas separadas y VRT, QA_PIXEL, SCL y la mezcla de niveles.
+
+## Cobertura de las pruebas
+
 La métrica de #27 se obtiene con `python pruebas/cobertura.py --csv rutas.csv`. Usa el proveedor híbrido
 en modo Acciones con un modelo testigo que sólo registra si fue necesario. Cuenta una vez cada
 combinación de idioma, frase y contexto de las tablas de casos, incluidas las negativas.

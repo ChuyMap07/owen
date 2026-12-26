@@ -651,6 +651,9 @@ nada
 name
 names
 native
+ndbi
+ndmi
+ndsi
 ndvi
 ndwi
 near

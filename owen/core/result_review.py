@@ -4,7 +4,8 @@ from .text import normalize
 
 VECTOR_LIMIT = 128
 GRID = 64
-OUTPUT_TOOLS = {"ndvi_trend", "buffer_layer", "centroids", "reproject_layer", "clip_layer", "dissolve_layer",
+OUTPUT_TOOLS = {"ndvi", "spectral_index", "ndvi_trend", "buffer_layer", "centroids",
+                "reproject_layer", "clip_layer", "dissolve_layer",
                 "near_features", "fix_topology", "zonal_statistics", "extract_by_location",
                 "intersect_layers", "difference_layers", "sample_raster_values", "slope", "aspect", "hillshade", "contours"}
 

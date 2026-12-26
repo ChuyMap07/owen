@@ -143,8 +143,21 @@ def register(qtools):
             raise ToolError("El NIR y el rojo son la misma banda (%s, banda %d). '%s' tiene %d banda(s): indica "
                             "nir_band y red_band (Sentinel-2: 8 y 4; Landsat 8/9: 5 y 4) o las dos capas."
                             % (nir_lyr.name(), nb, nir_lyr.name(), nir_lyr.bandCount()))
-        entries = [_entry("nir@1", nir_lyr, nb), _entry("red@1", red_lyr, rb)]
-        layer = _calculate('("nir@1" - "red@1") / ("nir@1" + "red@1")', entries, nir_lyr, output_name or "NDVI")
+        from . import reflectance, rkit
+        ds = rkit.open_ds(nir_lyr)
+        other = ds if nir_lyr.id() == red_lyr.id() else rkit.open_ds(red_lyr)
+        values, notes = reflectance.calculate("ndvi", {"nir": (ds, nb), "red": (other, rb)})
+        from qgis.core import QgsProcessingUtils
+        path = QgsProcessingUtils.generateTempFilename("owen_ndvi.tif")
+        rkit.write_like(ds, values, path)
+        reflectance.record(path, "ndvi", notes)
+        layer = QgsRasterLayer(path, output_name or "NDVI")
+        if not layer.isValid():
+            raise ToolError("No pude abrir el NDVI calculado.")
+        QgsProject.instance().addMapLayer(layer)
+        qtools.mark_result(layer)
+        lid = layer.id()
+        qtools._push_undo("capa '%s'" % layer.name(), lambda: QgsProject.instance().removeMapLayer(lid))
         try:
             reg.execute("set_raster_style", {"layer": layer.id(), "ramp": "RdYlGn"})
             qtools._undo.pop()  # el estilo forma parte de la misma operación
@@ -153,7 +166,7 @@ def register(qtools):
         stats = layer.dataProvider().bandStatistics(1)
         return {"message": "Creé '%s' (NIR: %s banda %d, rojo: %s banda %d). Valores de %.2f a %.2f, media %.2f."
                            % (layer.name(), nir_lyr.name(), nb, red_lyr.name(), rb, stats.minimumValue,
-                              stats.maximumValue, stats.mean), "layer_id": layer.id()}
+                              stats.maximumValue, stats.mean) + " " + " ".join(notes), "layer_id": lid}
 
     @reg.tool("zonal_statistics",
               "Estadísticas zonales: resume los valores de un ráster dentro de cada polígono (p. ej. altitud media "
