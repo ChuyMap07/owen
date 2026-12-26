@@ -211,8 +211,13 @@ def register(qtools):
                 if not m:
                     continue
                 pre, b = m.group(1), m.group(2).upper()
-                scenes.setdefault((root, pre), {})[b] = os.path.join(root, fn)
-            if root.count(os.sep) - path.count(os.sep) >= 3:
+                # En SAFE las bandas de una escena se reparten entre R10m, R20m y R60m.
+                parent = os.path.dirname(root) if os.path.basename(root) in ("R10m", "R20m", "R60m") else root
+                group = scenes.setdefault((parent, pre), {})
+                source = os.path.join(root, fn)
+                if b not in group or source < group[b]:
+                    group[b] = source
+            if root.count(os.sep) - path.count(os.sep) >= 5:
                 break
         if not scenes:
             raise ToolError("En '%s' no hay bandas con nombre …_B4.TIF / …_SR_B4.TIF / …_B04.jp2. Si la imagen ya "

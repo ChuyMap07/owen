@@ -35,6 +35,9 @@ def _file(ds, band):
 
 
 def _landsat(path, scene, number, level):
+    # Los coeficientes L1 incluidos en un MTL L2 no se aplican a SR.
+    if level == "L2":
+        return 0.0000275, -0.2, USGS
     fields = {}
     for ext in (".txt", ".TXT", ".xml", ".XML"):
         mtl = path.with_name(scene + "_MTL" + ext)
@@ -146,8 +149,6 @@ class Reader:
                          else "coastal blue green red nir swir1 swir2")
                 if dict(zip(roles.split(), range(1, 8))).get(role) != int(number):
                     raise ToolError("La banda B%s no corresponde a %s en esta escena." % (number, role))
-        if self.s2 and not match:
-            raise ToolError("Para Sentinel-2 usa bandas originales o una pila con fuentes identificables.")
         if self.s2 and match:
             if number not in dict(blue=["2"], green=["3"], red=["4"], nir=["8", "8A"],
                                   swir1=["11"], swir2=["12"]).get(role, []):
@@ -163,6 +164,8 @@ class Reader:
         elif level:
             self.scale, self.offset, source = _landsat(path, scene, number, level)
         elif self.s2:
+            if not match:
+                raise ToolError("Usa bandas Sentinel-2 originales o una pila con escala y desplazamiento GDAL.")
             self.scale, self.offset, self.product, source = _sentinel(path, number)
         else:
             self.scale, self.offset, source = 1, 0, "sin escala conocida; se usan valores originales"
@@ -196,7 +199,8 @@ def calculate(index, inputs):
     from . import rkit
     readers = {role: Reader(ds, n, role) for role, (ds, n) in inputs.items()}
     ref = next(iter(readers.values())).ds
-    if not ref.GetProjection() or not ref.GetGeoTransform(can_return_null=True):
+    grid = ref.GetGeoTransform(can_return_null=True)
+    if not ref.GetProjection() or not grid or not np.isfinite(grid).all() or grid[1]*grid[5] == grid[2]*grid[4]:
         raise ToolError("Falta el SRC o la georreferenciación de la imagen.")
     if any(not same_grid(ref, r.ds) for r in readers.values()):
         raise ToolError("Las bandas difieren en SRC, resolución o alineación. Alinéalas antes de calcular.")
@@ -208,6 +212,8 @@ def calculate(index, inputs):
     if len({r.scale == 1 and r.offset == 0 for r in readers.values()}) > 1 and any(
             "sin escala conocida" in n for n in notes):
         raise ToolError("Faltan factores de escala en algunas bandas.")
+    if any("sin escala conocida" in note for note in notes):
+        notes.append("Resultado provisional. Verifica que las bandas tengan escala común y desplazamiento cero.")
     result = np.empty((ref.RasterYSize, ref.RasterXSize), dtype="float32")
     for y in range(0, ref.RasterYSize, 256):
         win = (0, y, ref.RasterXSize, min(256, ref.RasterYSize - y))
@@ -238,6 +244,10 @@ def record(path, index, notes):
     from osgeo import gdal
     ds = gdal.Open(path, gdal.GA_Update)
     ds.SetMetadataItem("OWEN_INDEX", index.upper())
+    if index == "savi":
+        ds.SetMetadataItem("OWEN_CONSTANTS", "L=0.5")
+    elif index == "evi":
+        ds.SetMetadataItem("OWEN_CONSTANTS", "G=2.5 C1=6 C2=7.5 L=1")
     ds.SetMetadataItem("OWEN_METHOD", " | ".join(notes))
     ds.FlushCache()
 

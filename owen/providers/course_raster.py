@@ -77,6 +77,13 @@ def rs_intent(text, n, context):
         imgs = [l for l in _named(n, _images(context))] or ([_image(n, context)] if _image(n, context) else [])
         if not imgs:
             return _ask("¿De qué imagen calculo el %s? No veo imágenes multibanda cargadas." % idx[0].upper())
+        pair = re.search(r"\bbandas?\s+(\d{1,2})\s*(?:y|,|/|e)\s*(\d{1,2})\b", n)
+        if pair and idx == ["ndvi"]:
+            if len(imgs) != 1 or (len(_images(context)) > 1 and not _named(n, _images(context))):
+                return _ask("¿De qué imagen tomo las dos bandas del NDVI?")
+            a, b = map(int, pair.groups())
+            return _plan("Calculo NDVI con NIR %d y rojo %d." % (a, b), [
+                {"tool": "ndvi", "args": {"nir": imgs[0]["id"], "nir_band": a, "red_band": b}}])
         steps = [{"tool": "spectral_index", "args": {"layer": im["id"], "index": _IDX[i]}}
                  for im in imgs for i in dict.fromkeys(idx)]
         return _plan("Calculo %s de %s." % (", ".join(i.upper() for i in dict.fromkeys(idx)),
