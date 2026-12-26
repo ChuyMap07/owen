@@ -7,7 +7,7 @@ from .schema import ParseError, parse_response
 from .text import normalize, parse_color, similarity
 
 # Argumentos cuyo valor exacto importa; el resto (mensajes, nombres de salida) se ignora.
-IGNORED_ARGS = {"output_name", "item_id", "explanation"}
+IGNORED_ARGS = {"explanation"}
 
 
 def _norm(value, key=None):
@@ -29,7 +29,7 @@ def _norm(value, key=None):
 
 
 # Argumentos que la herramienta deduce sola si faltan (p. ej. el único layout del proyecto).
-INFERABLE_ARGS = {"layout"}
+INFERABLE_ARGS = set()
 LAYER_KEYS = {"layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "extent_layer"}
 FUZZY_KEYS = {"ramp"}
 # Peticiones de información que pueden responderse leyendo el contexto o consultando con una herramienta.
@@ -37,14 +37,8 @@ INFO_TOOLS = {"list_layers", "inspect_layer", "list_map_views", "list_layouts", 
 
 
 def _same_layer(gold, pred):
-    """Acepta el id exacto o el nombre de la capa (los ids empiezan por el nombre)."""
-    if not isinstance(gold, str) or not isinstance(pred, str):
-        return gold == pred
-    g, p = normalize(gold), normalize(pred)
-    if g == p:
-        return True
-    slug = "".join(c if c.isalnum() else "_" for c in p)
-    return len(slug) >= 3 and g.startswith(slug)
+    """Nunca aceptar un prefijo ambiguo como identificador."""
+    return gold == pred
 
 
 _ITEM_KINDS = {"mapa": ("mapa", "map", "marco"), "leyenda": ("leyenda", "legend", "simbologia"),
@@ -58,7 +52,11 @@ def _item_kind(value):
 
 
 def _value_match(key, gold, pred):
-    if key in LAYER_KEYS:
+    if isinstance(gold, bool) != isinstance(pred, bool):
+        return False
+    if key in ("expression", "sql", "path", "file", "field", "item_id"):
+        return gold == pred
+    if key in LAYER_KEYS or key in {"nir", "red", "raster", "mask", "other", "overlay", "polygons", "points", "dem", "join", "layout", "output_name"}:
         return _same_layer(gold, pred)
     if key == "item" and isinstance(gold, str) and isinstance(pred, str):
         return _item_kind(gold) == _item_kind(pred)  # «leyenda», «Leyenda 1», «la simbología»…
@@ -70,7 +68,9 @@ def _value_match(key, gold, pred):
 
 
 def args_match(gold, pred):
-    """Todos los argumentos esperados están presentes y equivalen (extras opcionales permitidos)."""
+    """Todos los argumentos esperados están presentes y equivalen (sin añadir parámetros operativos)."""
+    if set(pred) - set(gold) - {"explanation"}:
+        return False
     for key, value in gold.items():
         if key in IGNORED_ARGS:
             continue
@@ -93,11 +93,10 @@ def score(gold_text, pred_text):
     result["valid"] = True
     result["action"] = pred.action == gold["action"]
     gold_steps = gold.get("steps") or []
-    if gold["action"] == "answer" and pred.action == "tools" and pred.steps and \
-            all(s.tool in INFO_TOOLS for s in pred.steps):
-        return {"valid": True, "action": True, "tools": True, "args": True}  # consultar antes de responder
     if gold["action"] != "tools":
-        result["tools"] = result["args"] = result["action"]
+        # Medida conservadora de concordancia, no una evaluación de equivalencia semántica.
+        expected = " ".join(str(gold.get("message", "")).split())
+        result["tools"] = result["args"] = result["action"] and " ".join(pred.message.split()) == expected
         return result
     # Herramientas generales (download_data(source=inegi)…) y viejas (download_inegi_charts) cuentan igual.
     from .toolset import canonical

@@ -83,6 +83,7 @@ def _simple_buffer(step, request, tools, single, enabled):
 
 def review(request, steps, tools, enabled):
     """Normaliza alias y tipos, sin añadir argumentos opcionales vacíos al historial."""
+    from .procedures import TOKEN, refs
     checked = []
     notice = ""
     for i, raw in enumerate(steps, 1):
@@ -100,5 +101,22 @@ def review(request, steps, tools, enabled):
                 notice = tr(_FIXED)
         except ToolError as exc:
             raise ToolError(tr("Revisa el paso %d de %d. %s") % (i, len(steps), exc)) from exc
+        for key, ref in refs(step.args):
+            m = TOKEN.fullmatch(ref)
+            if m and (not 0 < int(m[1]) < i or (m[2] and int(m[2]) < 1)):
+                raise ToolError("El paso %d requiere una salida inexistente. Usa un paso anterior y numera desde 1." % i)
+        if step.tool == "ndvi" and not any(TOKEN.fullmatch(v) for _, v in refs(step.args)):
+            for key in ("nir", "red"):
+                source = step.args.get(key) or step.args.get("nir")
+                if not source or "@" in source:
+                    continue
+                try:
+                    layer = tools.resolve_layer(source)
+                except (ToolError, AttributeError):
+                    continue
+                band = step.args.get(key + "_band", 1)
+                if hasattr(layer, "bandCount") and not 1 <= band <= layer.bandCount():
+                    raise Clarification("La imagen tiene %d bandas y se pidió la %d. ¿Qué banda corresponde a %s?" %
+                                        (layer.bandCount(), band, key))
         checked.append(step)
     return checked, notice

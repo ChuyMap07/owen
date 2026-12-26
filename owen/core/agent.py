@@ -360,6 +360,10 @@ class Agent:
         low = text.lower()
         claims = re.match(r"^(?:listo[:,.!]?\s*)?(?:ya\s+)?(?:ejecut[eé]|hice|cre[eé]|recort[eé]|gener[eé]|"
                           r"calcul[eé]|agregu[eé]|cargu[eé]|guard[eé]|apliqu[eé]|convert[ií]|export[eé])\b", low)
+        if claims and results and not results[-1][0]:
+            msg = "No se completó %s. %s" % (results[-1][1], results[-1][2][:240])
+            self.messages[-1]["content"] = json.dumps({"action": "answer", "message": msg, "steps": []}, ensure_ascii=False)
+            return Decision(ANSWER, msg)
         if claims and not any(ok for ok, _t, _e in results):
             rejected = any(m["role"] == "user" and m.get("content", "").startswith("PLAN RECHAZADO")
                            for m in self.messages[-4:])
@@ -380,6 +384,11 @@ class Agent:
 
     def record_results(self, results):
         """results: lista de dicts {"tool", "ok", "result"|"error"}."""
+        if results and not results[-1].get("ok"):
+            from .errors import hints_text
+            hint = hints_text(str(results[-1].get("error", "")))
+            if hint:
+                results = list(results[:-1]) + [dict(results[-1], diagnostico=hint[:450])]
         if self.tool_api >= 2:
             from .toolset import general_of
             results = [dict(r, tool=general_of(r.get("tool")) or r.get("tool")) for r in results]

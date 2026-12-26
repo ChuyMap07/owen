@@ -63,3 +63,11 @@ Las peticiones comunes las resuelven reglas, en segundos. Las demás las piensa 
 Owen se puede equivocar. Revisa el plan, mira el mapa y comprueba las cifras antes de usarlas en un trabajo importante.
 
 - `Verifica el último resultado`
+
+## Cálculos encadenados
+
+Para comparar cambios porcentuales especifica la capa y los dos años. Owen busca un único par de columnas numéricas comparables, crea una copia, calcula el cambio y ordena las filas. Una base cero o nula queda fuera del cálculo. Comprueba los campos, la distancia y la unidad antes de confirmar.
+
+También puedes combinar una condición de población con una distancia a otra capa. Owen filtra una copia de los puntos, crea un área de influencia disuelta y extrae los puntos interiores o exteriores. La aproximación poligonal del buffer puede afectar puntos muy cercanos al límite. Para una media de elevación por zona indica la capa de polígonos y el modelo de elevación.
+
+En Acciones con la API 2, la primera consulta local prioriza un grupo pequeño de herramientas y busca referencias en la ayuda incluida. Tras un rechazo o una primera operación vuelve al catálogo amplio. La revisión del diseño avisa si se superponen los recuadros de textos, leyendas, escalas o flechas de norte. Comprueba esos avisos a la escala de salida.

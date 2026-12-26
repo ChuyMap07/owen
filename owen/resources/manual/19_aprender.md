@@ -32,3 +32,9 @@ En **Configuración › Aprender › Práctica personalizada** hay ejercicios de
 - `Arma una práctica de pendientes con la carta F14B24`
 
 Crea una hoja con objetivo, datos, actividades, preguntas y rúbrica, en HTML y PDF. Temas: pendientes, relieve, cuencas, lectura de cartas, geología y clima.
+
+## Procedencia de los resultados
+
+Si el aprendizaje está activo, Owen anota en las propiedades de las capas que crea el nombre de la herramienta, los identificadores de las capas de entrada, algunos parámetros y si la revisión emitió avisos. Estas propiedades se guardan con el proyecto. Al preguntar por el origen o por una operación anterior, Owen recupera hasta cuatro niveles de antecedentes de la capa nombrada o activa. Las fuentes retiradas se indican como ausentes. No se guardan expresiones ni rutas en este registro. Desactivar el aprendizaje detiene la escritura y la consulta de estas propiedades, pero no borra las anteriores.
+
+El autoexamen comprueba ahora las respuestas textuales por coincidencia después de normalizar espacios. Una respuesta correcta con otra redacción puede quedar como fallo. Verifica por separado el resultado en el proyecto.

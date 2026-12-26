@@ -353,6 +353,8 @@ def run_one(args, qid):
         env = dict(os.environ, QGIS_CUSTOM_CONFIG_PATH=os.path.join(tmp, "cfg"), HOME=tmp, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""))
         cmd = [sys.executable, str(Path(__file__).resolve()), args.quien, "--uno", qid, "--trabajo", tmp, "--salida", args.salida,
                "--modelo", args.modelo, "--motor", args.motor, "--respuestas", args.respuestas]
+        if args.variantes:
+            cmd.append("--variantes")
         log = open(Path(args.salida) / ("%s.log" % qid), "w")
         try:
             code = subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=WAIT * 3).returncode
@@ -377,9 +379,13 @@ def main():
     p.add_argument("--faltan", action="store_true", help="sólo las que no tienen resultado")
     p.add_argument("--procesos", type=int, default=1)
     p.add_argument("--hilos", type=int, default=os.cpu_count() or 4)
+    p.add_argument("--variantes", action="store_true", help="robustez en 1000 variantes, sin mezclar con el examen oficial")
     p.add_argument("--uno")
     p.add_argument("--trabajo")
     args = p.parse_args()
+    if args.variantes:
+        from examen.variantes import install
+        install()
     if args.uno:
         return child(args)
     from concurrent.futures import ThreadPoolExecutor
@@ -398,7 +404,14 @@ def main():
     finally:
         if engine:
             engine.terminate()
-    print(informe.resumen(args.salida))
+    if args.variantes:
+        data = informe.leer(args.salida)
+        for group, cases in preguntas.GRUPOS.items():
+            done = [data[q.id] for q in cases if q.id in data]
+            print(group, sum(r["ok"] for r in done), "/", len(done))
+        print("TOTAL", sum(r["ok"] for r in data.values()), "/", len(data), "ejecutadas de 1000")
+    else:
+        print(informe.resumen(args.salida))
 
 
 if __name__ == "__main__":

@@ -370,7 +370,9 @@ class ChatDock(QDockWidget):
         from ..core.router import tools_text
         wide = modes.REASONING[self.reasoning]["wide_tools"]
         return tools_text(self.tools.registry, request, settings.code_enabled(), context,
-                          available=self._available, wide=wide, api=self.agent.tool_api)
+                          available=self._available, wide=wide, api=self.agent.tool_api,
+                          compact=(self.mode == modes.ACCIONES and self.agent._retries == 0
+                                   and self.agent._iterations == 0 and not self._remote_turn))
 
     # ------------------------------------------------------------------ UI
     QUICK_PROMPTS = ["Descarga las cartas topográficas de INEGI que caen en la capa activa",
@@ -1155,6 +1157,9 @@ class ChatDock(QDockWidget):
                 extra = tr("PISTAS DE ERRORES CONOCIDOS:\n") + hints
             fallback = errors.answer(req) or (tr("No reconozco este error. Instala el modelo local en «Modelo…» "
                                               "para que pueda analizarlo a fondo."))
+        if mode == modes.ACCIONES and req and not self._remote_turn:
+            from ..core.assistant_context import reference
+            extra = reference(req)
         self.agent.extra_text = extra
         p = self.provider
         if hasattr(p, "set_reasoning"):
@@ -1169,6 +1174,9 @@ class ChatDock(QDockWidget):
         self._configure_turn()
         try:
             context = self.tools.project_context(request=self.agent.current_request())
+            if not self._remote_turn and settings.learning_enabled():
+                from ..core.assistant_context import source_context
+                context += source_context(self.tools, self.agent.current_request())
         except Exception as exc:  # noqa: BLE001
             context = tr("(no se pudo leer el proyecto: %s)") % exc
         target = self._work_layout() if self.layout_target is not None else None
@@ -1820,6 +1828,12 @@ class ChatDock(QDockWidget):
                 ex["warning"] = warn
                 if not (result.get("message") or "").endswith(warn):
                     result["message"] = ((result.get("message") or "") + "\n" + warn).strip()
+            if made and not self._remote_turn and settings.learning_enabled():
+                from ..core.assistant_context import remember
+                try:
+                    remember(self.tools.project, step, used, made, warn)
+                except (ValueError, TypeError, AttributeError, RuntimeError, OverflowError):
+                    _log("No se pudo anotar la procedencia de las capas.", "Warning")
             old = LIVE.done(box, step.args, used, made, extra, procedure_tools.kinds(self.tools, made),
                             background.flow_since(flow_mark), time.time() - t0, warn or "", known_box)
             if ex["replaced"] is not None and made:
