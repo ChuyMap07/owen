@@ -5,7 +5,7 @@
 Necesita Pillow y numpy; no va en el complemento. Las medidas están en pixeles del avatar original de 2048 × 2048: si se cambia
 el dibujo hay que volver a medir ojos y cejas (aquí y en `AvatarMascot`). Escribe en `owen/resources/maria/`:
 frente (todo el dibujo, con huecos en los ojos y sin cejas), blanco (lo que se ve detrás del iris), iris, piel (párpados),
-ceja_i, ceja_d, luces (los circuitos que brillan) e icono (retrato redondo para la pestaña y Configuración).
+ceja_i, ceja_d, luces (los circuitos que brillan) e icono (sólo la cabeza, para la pestaña y Configuración).
 """
 
 import os
@@ -115,13 +115,11 @@ def main(path):
     tint = np.where((near[0] >= near[1])[..., None], (90, 235, 255), (255, 176, 96))
     layer(tint, np.minimum(halo.clip(0, 255), alpha).astype(np.uint8)).save(os.path.join(OUT, "luces.png"), optimize=True)
 
-    cx, cy, r = 995, 810, 450
-    t = np.linspace(0, 1, SIZE)[None, :, None] * np.ones((SIZE, 1, 1))
-    back = Image.fromarray((np.array((94, 214, 220)) * (1 - t) + np.array((245, 158, 96)) * t).astype(np.uint8)).convert("RGBA")
-    back.alpha_composite(ImageEnhance.Contrast(ImageEnhance.Brightness(im).enhance(1.12)).enhance(1.05))
-    disc = Image.new("L", (SIZE, SIZE), 0)
-    ImageDraw.Draw(disc).ellipse([cx - r + 2, cy - r + 2, cx + r - 2, cy + r - 2], fill=255)
-    layer(np.asarray(back)[..., :3], disc, 192, (cx - r, cy - r, 2 * r)).save(os.path.join(OUT, "icono.png"), optimize=True)
+    cx, cy, r, neck = 1005, 760, 565, 1130       # sólo la cabeza, que acaba en una curva (como AvatarMascot en chico)
+    curve = [(cx + r * (1 - k / 32), neck + 200 * (1 - (1 - k / 32) ** 2)) for k in range(65)]
+    keep = shape([(0, 0), (SIZE, 0), (SIZE, neck)] + curve + [(0, neck)])
+    bright = ImageEnhance.Brightness(im.convert("RGB")).enhance(1.12)
+    layer(np.asarray(bright), np.minimum(alpha, np.asarray(keep)), 192, (cx - r, cy - r, 2 * r)).save(os.path.join(OUT, "icono.png"), optimize=True)
 
 
 if __name__ == "__main__":

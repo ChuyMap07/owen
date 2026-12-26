@@ -423,12 +423,12 @@ class AvatarMascot(OwlMascot):
     sigue el cursor con la mirada y la cabeza, parpadea, arquea los ojos al terminar, levanta las cejas al fallar, se marea y se
     duerme. Mientras piensa, los circuitos de su ropa brillan.
 
-    Se dibuja dentro de un círculo fijo; lo que se mueve es la persona. Las medidas de abajo están en pixeles del retrato
-    original (2048 × 2048), igual que en el script."""
+    Sólo se ve su figura, sin fondo. Las medidas de abajo están en pixeles del retrato original (2048 × 2048), igual que en
+    el script."""
 
     CROP, SIDE = QPointF(235, 205), 1640.0        # el cuadro que guardan las capas
-    VIEW, CLOSE = (1000, 830, 530.0), (995, 810, 450.0)      # lo que se ve en el círculo (x, y, radio); en chico, más de cerca
-    BACK = ("#5ed6dc", "#f59e60")
+    FULL, HEAD = (1055, 1025, 880.0), (1005, 775, 600.0)     # lo que cabe (x, y, medio lado): entera o, en chico, la cabeza
+    NECK = 1130                                   # la cabeza termina ahí, en una curva
     LASH, MARK = "#26141a", TEAL_TOP
     # por ojo: iris (x, y, radio), línea del párpado abierto y cerrado (curvas), feliz «^», pestañas
     EYES = (((857.5, 838, 34.5), ((778, 830), (815, 796), (880, 795), (915, 856)), ((782, 840), (805, 868), (880, 874), (917, 853)),
@@ -441,7 +441,8 @@ class AvatarMascot(OwlMascot):
     def __init__(self, folder, size=24, parent=None, lively=True):
         super().__init__(size, parent, lively)
         self._folder, self._layers, self._ratio = folder, {}, None
-        x, y, self.radius = self.VIEW if size >= 48 else self.CLOSE
+        self._head = size < 48
+        x, y, self.radius = self.HEAD if self._head else self.FULL
         self.center = QPointF(x, y)
 
     def _load(self, ratio):
@@ -456,7 +457,7 @@ class AvatarMascot(OwlMascot):
 
     def _scale(self):
         """Pixeles de pantalla por pixel del retrato."""
-        return 31.0 / 64.0 * min(self.width(), self.height()) / self.radius
+        return 0.5 * min(self.width(), self.height()) / self.radius
 
     def _layer(self, p, name, dx=0.0, dy=0.0):
         p.drawImage(QRectF(self.CROP.x() + dx, self.CROP.y() + dy, self.SIDE, self.SIDE), self._layers[name])
@@ -467,25 +468,17 @@ class AvatarMascot(OwlMascot):
         ratio = self.devicePixelRatioF()
         self._load(ratio)
         side = min(self.width(), self.height())
-        disc = QImage(round(side * ratio), round(side * ratio), QImage.Format.Format_ARGB32_Premultiplied)
-        disc.setDevicePixelRatio(ratio)
-        disc.fill(Qt.GlobalColor.transparent)
-        p = QPainter(disc)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.setPen(Qt.PenStyle.NoPen)
-        g = QLinearGradient(0, 0, side, 0)
-        g.setColorAt(0, QColor(self.BACK[0]))
-        g.setColorAt(1, QColor(self.BACK[1]))
-        p.setBrush(QBrush(g))
-        p.drawEllipse(QRectF(side / 64.0, side / 64.0, side * 62 / 64.0, side * 62 / 64.0))
-        p.save()
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)       # nada se sale del círculo
+        still = QImage(round(side * ratio), round(side * ratio), QImage.Format.Format_ARGB32_Premultiplied)
+        still.setDevicePixelRatio(ratio)
+        still.fill(Qt.GlobalColor.transparent)
+        p = QPainter(still)
         react, rt = self._pose(p, now, t)
         self._figure(p, now, t, react, rt)
-        p.restore()
+        if self._head:
+            self._cut(p)
         p.end()
         p = QPainter(self)
-        p.drawImage(0, 0, disc)
+        p.drawImage(0, 0, still)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p.scale(side / 64.0, side / 64.0)
         if self.state == "sleep":
@@ -503,7 +496,7 @@ class AvatarMascot(OwlMascot):
         sad = _ease(rt / 0.2) * _ease((1.6 - rt) / 0.3) if react == "error" else 0.0
         p.translate(32 + 0.9 * gx, 32 + 0.7 * gy + (1.6 + 0.5 * math.sin(t * 1.4) if asleep else 0.0))
         p.rotate(5.0 if asleep else 4.0 if self.state == "listen" else 1.2 * gx)
-        p.scale(31.0 / self.radius, 31.0 / self.radius)
+        p.scale(32.0 / self.radius, 32.0 / self.radius)
         p.translate(-self.center)
         thin = 0.6 / self._scale()          # en chico, los trazos no bajan de ahí para que se distingan
         lid = 0.0 if self.state == "think" and self._blink_t is None else self._lid(now)
@@ -543,6 +536,21 @@ class AvatarMascot(OwlMascot):
             p.setOpacity(glow)
             self._layer(p, "luces")
             p.setOpacity(1.0)
+
+    def _cut(self, p):
+        """Borra los hombros: la cabeza sola acaba en una curva."""
+        x, _y, r = self.HEAD
+        edge = QPainterPath(QPointF(x - 2 * r, self.NECK))
+        edge.lineTo(x - r, self.NECK)
+        edge.cubicTo(QPointF(x - 0.6 * r, self.NECK + 270), QPointF(x + 0.6 * r, self.NECK + 270), QPointF(x + r, self.NECK))
+        edge.lineTo(x + 2 * r, self.NECK)
+        edge.lineTo(x + 2 * r, self.NECK + 3 * r)
+        edge.lineTo(x - 2 * r, self.NECK + 3 * r)
+        edge.closeSubpath()
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(PUPIL))
+        p.drawPath(edge)
 
     def _lids(self, p, lid, happy, thin):
         """El párpado baja: piel por encima de su línea y las pestañas sobre ella."""
@@ -599,7 +607,7 @@ def logo_path(who):
 
 def welcome_size(who):
     """Lado del dibujo en la bienvenida: un retrato lleva más detalle que el búho y necesita más lugar."""
-    return 80 if who.key == "owen" else 128
+    return 80 if who.key == "owen" else 176
 
 
 def mascot(who, size=24, parent=None, lively=True):
