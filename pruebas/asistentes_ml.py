@@ -136,6 +136,10 @@ r = subprocess.run(make + ["--url", "https://x/otro.gguf"], capture_output=True,
 check("nombre de archivo que se confunde", r.returncode != 0, True)
 
 for who in P.KNOWN.values():
+    if who.key != "owen":       # las capas del retrato animado
+        folder = os.path.join(ROOT, "owen", "resources", os.path.dirname(who.logo))
+        check("capas de " + who.name, [n for n in ("frente", "blanco", "iris", "piel", "ceja_i", "ceja_d", "luces")
+                                       if not os.path.exists(os.path.join(folder, n + ".png"))], [])
     check("logo de " + who.name, os.path.exists(os.path.join(ROOT, "owen", "resources", who.logo)), True)
 print("%d / %d" % (ok, ok + bad))
 sys.exit(1 if bad else 0)

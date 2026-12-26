@@ -1013,8 +1013,8 @@ class ChatView(QScrollArea):
             label.setWordWrap(True)
             label.setAlignment(center)
         from ..core import settings as _settings
-        from .mascot import mascot
-        self.welcome_owl = mascot(self.who, 80, lively=_settings.mascot_enabled())
+        from .mascot import mascot, welcome_size
+        self.welcome_owl = mascot(self.who, welcome_size(self.who), lively=_settings.mascot_enabled())
         lay.addWidget(self.welcome_owl, 0, center)
         lay.addSpacing(8)
         lay.addWidget(title)
@@ -1055,8 +1055,8 @@ class ChatView(QScrollArea):
         old = getattr(self, "welcome_owl", None)
         if old is not None:
             from ..core import settings
-            from .mascot import mascot
-            self.welcome_owl = mascot(who, 80, lively=settings.mascot_enabled())
+            from .mascot import mascot, welcome_size
+            self.welcome_owl = mascot(who, welcome_size(who), lively=settings.mascot_enabled())
             old.parentWidget().layout().replaceWidget(old, self.welcome_owl)
             old.hide()
             old.deleteLater()

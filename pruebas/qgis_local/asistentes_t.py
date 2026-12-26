@@ -47,7 +47,8 @@ from owen.core import i18n; i18n._STATE["lang"]="es"
 from owen.core import settings
 from owen.providers.llamacpp import LlamaCppProvider
 from owen.ui import chat_view as CV, setup_dialog as SD
-from owen.ui.mascot import LogoMascot, OwlMascot
+from owen.ui.mascot import AvatarMascot, OwlMascot, logo_path
+from qgis.PyQt.QtTest import QTest
 import tempfile, time
 ok=bad=0
 def check(name,got,want=True):
@@ -82,9 +83,23 @@ def go():
         d.save(); check("elegida",settings.persona().key,"maria"); check("modelo en uso",settings.model_id(),"maria-v1")
         k.reload_provider(); pump()
         check("chat, pestaña y dibujo",(k.windowTitle(),k._title.text(),tab._text,type(k.owl),type(k.chat.welcome_owl)),
-              ("María","<b>María</b>","María",LogoMascot,LogoMascot))
+              ("María","<b>María</b>","María",AvatarMascot,AvatarMascot))
         check("herramientas de su modelo",(k.agent.name,k.agent.tool_api),("María",2))
         for state in ("think","listen","sleep","idle"): k.owl.set_state(state); check("dibuja "+state,k.owl.grab().isNull(),False)
+        # María animada: cada gesto se ve distinto, en grande y en el tamaño del encabezado
+        for size in (128,26):
+            m=AvatarMascot(os.path.dirname(logo_path(settings.persona())),size); m._timer.stop(); m._sync=lambda *a: None; m._next_blink=1e12
+            def frame(**put):
+                m.state,m._react,m._dizzy_until,m._blink_t="idle",None,0.0,None; m._gx.v=m._gy.v=0.0; m._t0,m._seed=time.perf_counter(),0
+                for key,v in put.items(): setattr(m,key,v)
+                return m.grab().toImage()
+            still=frame(); check("capas cargadas %d"%size,[n for n in m.LAYERS if m._layers[n].isNull()],[])
+            m._gx.v=1.7; look=m.grab().toImage(); check("sigue el cursor %d"%size,look!=still)
+            seen=[still,look,frame(state="think"),frame(state="listen"),frame(state="sleep"),frame(_blink_t=time.perf_counter()-0.1),
+                  frame(_react=("done",time.perf_counter()-0.3)),frame(_react=("error",time.perf_counter()-0.5)),frame(_dizzy_until=time.perf_counter()+9)]
+            check("gestos distintos %d"%size,all(a!=b for i,a in enumerate(seen) for b in seen[:i]))
+        for _ in range(4): QTest.mouseClick(k.owl,Qt.MouseButton.LeftButton)
+        check("se marea con varios clics",k.owl._dizzy_until>time.perf_counter())
         k.owl.react("error"); k.owl.grab(); k.owl.react("done"); k.owl.grab()
         k.chat.add_assistant("¡Listo! Owen ya terminó."); check("habla como María",k.chat.text(),"María: ¡Listo! María ya terminó.")
         sent=[]; k._ask_model=lambda *a: sent.append(k.agent.messages[-1]["content"])

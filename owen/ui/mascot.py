@@ -1,4 +1,4 @@
-"""El búho de Owen, animado (diseño propio: el mismo de resources/owen.svg), y el logo de los demás asistentes (`mascot`).
+"""El búho de Owen, animado (diseño propio: el mismo de resources/owen.svg), y el retrato de los demás asistentes (`mascot`).
 
 Se dibuja con QPainter sobre una caja de 64 × 64 unidades, así se ve nítido a cualquier tamaño. Tiene vida
 propia pero discreta: respira, parpadea, sigue el cursor con la mirada y reacciona a lo que hace Owen.
@@ -18,8 +18,7 @@ import re
 import time
 
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
-from qgis.PyQt.QtGui import QBrush, QColor, QCursor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
-from qgis.PyQt.QtSvg import QSvgRenderer
+from qgis.PyQt.QtGui import QBrush, QColor, QCursor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import QApplication, QWidget
 
 # Colores de owen.svg
@@ -82,6 +81,7 @@ class _Spring:
 class OwlMascot(QWidget):
     """Búho animado. `size` es el lado en píxeles. Emite `poked` al hacerle clic."""
 
+    MARK = TEAL_DARK        # color de las «z» y de los puntos de «pensando»
     poked = pyqtSignal()
 
     def __init__(self, size=24, parent=None, lively=True):
@@ -398,7 +398,7 @@ class OwlMascot(QWidget):
 
     def _zz(self, p, t):
         f = p.font()
-        p.setPen(QColor(TEAL_DARK))
+        p.setPen(QColor(self.MARK))
         for k in range(3):
             ph = (t * 0.45 + k / 3.0) % 1.0
             f.setPointSizeF(4 + 5 * ph)
@@ -413,41 +413,197 @@ class OwlMascot(QWidget):
         for k in range(3):
             a = 0.5 + 0.5 * math.sin(t * 5 - k * 0.9)
             p.setOpacity(0.35 + 0.65 * _ease(a))
-            p.setBrush(QColor(TEAL_DARK))
+            p.setBrush(QColor(self.MARK))
             p.drawEllipse(QPointF(52 + k * 4.2, 8 - 1.5 * a), 1.5, 1.5)
         p.setOpacity(1.0)
 
 
-class LogoMascot(OwlMascot):
-    """El logo (SVG de 64 × 64) de otro asistente, con los mismos movimientos y estados que el búho. Si junto a
-    «nombre.svg» hay un «nombre_cerrados.svg» (el mismo dibujo con los ojos cerrados), también parpadea y duerme."""
+class AvatarMascot(OwlMascot):
+    """Un retrato en capas (resources/<asistente>/, las hace scripts/capas_maria.py) con los mismos movimientos que el búho:
+    sigue el cursor con la mirada y la cabeza, parpadea, arquea los ojos al terminar, levanta las cejas al fallar, se marea y se
+    duerme. Mientras piensa, los circuitos de su ropa brillan.
 
-    def __init__(self, logo, size=24, parent=None, lively=True):
+    Se dibuja dentro de un círculo fijo; lo que se mueve es la persona. Las medidas de abajo están en pixeles del retrato
+    original (2048 × 2048), igual que en el script."""
+
+    CROP, SIDE = QPointF(235, 205), 1640.0        # el cuadro que guardan las capas
+    VIEW, CLOSE = (1000, 830, 530.0), (995, 810, 450.0)      # lo que se ve en el círculo (x, y, radio); en chico, más de cerca
+    BACK = ("#5ed6dc", "#f59e60")
+    LASH, MARK = "#26141a", TEAL_TOP
+    # por ojo: iris (x, y, radio), línea del párpado abierto y cerrado (curvas), feliz «^», pestañas
+    EYES = (((857.5, 838, 34.5), ((778, 830), (815, 796), (880, 795), (915, 856)), ((782, 840), (805, 868), (880, 874), (917, 853)),
+             ((790, 862), (815, 812), (880, 812), (912, 862)), ((-20, -10), (-14, 2), (-6, 9))),
+            ((1137, 838, 37), ((1221, 834), (1180, 800), (1110, 795), (1063, 858)), ((1209, 842), (1185, 870), (1105, 876), (1063, 854)),
+             ((1204, 864), (1176, 814), (1108, 814), (1072, 864)), ((20, -10), (14, 2), (6, 9))))
+    BROWS = (("ceja_i", (795, 738), -15), ("ceja_d", (1235, 768), 15))      # giran sobre su punta de afuera
+    LAYERS = ("frente", "blanco", "iris", "piel", "ceja_i", "ceja_d", "luces")
+
+    def __init__(self, folder, size=24, parent=None, lively=True):
         super().__init__(size, parent, lively)
-        self._svg = QSvgRenderer(logo, self)
-        shut = logo[:-4] + "_cerrados.svg"
-        self._shut = QSvgRenderer(shut, self) if os.path.exists(shut) else self._svg
+        self._folder, self._layers, self._ratio = folder, {}, None
+        x, y, self.radius = self.VIEW if size >= 48 else self.CLOSE
+        self.center = QPointF(x, y)
+
+    def _load(self, ratio):
+        """Las capas al tamaño justo de la pantalla: reducirlas en cada cuadro se vería dentado."""
+        if ratio == self._ratio:
+            return
+        self._ratio = ratio
+        side = max(1, round(self.SIDE * self._scale() * ratio))
+        for name in self.LAYERS:
+            full = QImage(os.path.join(self._folder, name + ".png")).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+            self._layers[name] = full.scaled(side, side, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+    def _scale(self):
+        """Pixeles de pantalla por pixel del retrato."""
+        return 31.0 / 64.0 * min(self.width(), self.height()) / self.radius
+
+    def _layer(self, p, name, dx=0.0, dy=0.0):
+        p.drawImage(QRectF(self.CROP.x() + dx, self.CROP.y() + dy, self.SIDE, self.SIDE), self._layers[name])
 
     def paintEvent(self, _event):  # noqa: N802
         now = time.perf_counter()
         t = now - self._t0 + self._seed
-        p = QPainter(self)
+        ratio = self.devicePixelRatioF()
+        self._load(ratio)
+        side = min(self.width(), self.height())
+        disc = QImage(round(side * ratio), round(side * ratio), QImage.Format.Format_ARGB32_Premultiplied)
+        disc.setDevicePixelRatio(ratio)
+        disc.fill(Qt.GlobalColor.transparent)
+        p = QPainter(disc)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(Qt.PenStyle.NoPen)
+        g = QLinearGradient(0, 0, side, 0)
+        g.setColorAt(0, QColor(self.BACK[0]))
+        g.setColorAt(1, QColor(self.BACK[1]))
+        p.setBrush(QBrush(g))
+        p.drawEllipse(QRectF(side / 64.0, side / 64.0, side * 62 / 64.0, side * 62 / 64.0))
+        p.save()
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)       # nada se sale del círculo
         react, rt = self._pose(p, now, t)
-        shut = self._lid(now) > 0.5 or (react == "done" and rt < 1.4)
-        (self._shut if shut else self._svg).render(p, QRectF(0, 0, 64, 64))
+        self._figure(p, now, t, react, rt)
+        p.restore()
+        p.end()
+        p = QPainter(self)
+        p.drawImage(0, 0, disc)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.scale(side / 64.0, side / 64.0)
         if self.state == "sleep":
             self._zz(p, t)
         elif self.state == "think" and self.width() >= 36:
             self._dots(p, t)
         p.end()
 
+    def _figure(self, p, now, t, react, rt):
+        """La persona, sobre la caja de 64 × 64 que deja `_pose`."""
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        gx, gy = self._gx.v, self._gy.v
+        asleep, dizzy = self.state == "sleep", now < self._dizzy_until
+        happy = react == "done" and rt < 1.4
+        sad = _ease(rt / 0.2) * _ease((1.6 - rt) / 0.3) if react == "error" else 0.0
+        p.translate(32 + 0.9 * gx, 32 + 0.7 * gy + (1.6 + 0.5 * math.sin(t * 1.4) if asleep else 0.0))
+        p.rotate(5.0 if asleep else 4.0 if self.state == "listen" else 1.2 * gx)
+        p.scale(31.0 / self.radius, 31.0 / self.radius)
+        p.translate(-self.center)
+        thin = 0.6 / self._scale()          # en chico, los trazos no bajan de ahí para que se distingan
+        lid = 0.0 if self.state == "think" and self._blink_t is None else self._lid(now)
+        self._layer(p, "blanco")
+        if dizzy:
+            for i, (iris, *_rest) in enumerate(self.EYES):
+                self._spiral(p, iris, t * (9 if i == 0 else -9), max(5.0, thin))
+        else:
+            dx, dy = 6.5 * gx, 5.0 * gy
+            self._layer(p, "iris", dx, dy)
+            if self.state == "listen":                  # pupilas grandes
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(PUPIL))
+                for (x, y, r), *_rest in self.EYES:
+                    p.drawEllipse(QPointF(x + dx, y + dy), r * 0.55, r * 0.55)
+                p.setBrush(QColor(WHITE))
+                for (x, y, r), *_rest in self.EYES:
+                    p.drawEllipse(QPointF(x + dx - r * 0.4, y + dy - r * 0.35), r * 0.2, r * 0.16)
+        self._layer(p, "frente")
+        for name, (x, y), turn in self.BROWS:
+            lift = -7.0 if happy or self.state == "listen" else -3.0 * max(0.0, -gy)
+            p.save()
+            p.translate(x, y + lift - 6.0 * sad)
+            p.rotate(turn * sad)
+            p.translate(-x, -y)
+            self._layer(p, name)
+            p.restore()
+        if happy or lid > 0.01:
+            self._lids(p, 1.0 if happy else lid, happy, thin)
+        # los circuitos: laten despacio, corren mientras piensa y destellan en cada paso
+        glow = 0.25 + 0.25 * math.sin(t * 1.6) if self.lively and not asleep else 0.0
+        if self.state == "think":
+            glow = 0.6 + 0.4 * math.sin(t * 6)
+        elif react in ("step", "done", "wake"):
+            glow = max(glow, 1 - rt / 1.2)
+        if glow > 0.01:
+            p.setOpacity(glow)
+            self._layer(p, "luces")
+            p.setOpacity(1.0)
+
+    def _lids(self, p, lid, happy, thin):
+        """El párpado baja: piel por encima de su línea y las pestañas sobre ella."""
+        for _iris, up, down, smile, lashes in self.EYES:
+            c = smile if happy else [(a[0] + (b[0] - a[0]) * lid, a[1] + (b[1] - a[1]) * lid) for a, b in zip(up, down)]
+            line = QPainterPath(QPointF(*c[0]))
+            line.cubicTo(QPointF(*c[1]), QPointF(*c[2]), QPointF(*c[3]))
+            p.save()
+            out = 45 if c[0][0] > c[3][0] else -45          # hacia la sien
+            box = QRectF(min(c[0][0], c[3][0]) - 45, 780, abs(c[0][0] - c[3][0]) + 90, 110)
+            if lid < 0.9:
+                above = QPainterPath(line)
+                above.lineTo(c[3][0] - out, c[3][1])
+                above.lineTo(c[3][0] - out, 780)
+                above.lineTo(c[0][0] + out, 780)
+                above.lineTo(c[0][0] + out, c[0][1])
+                above.closeSubpath()
+                p.setClipPath(above)
+            else:
+                p.setClipRect(box)
+            self._layer(p, "piel")
+            p.restore()
+            pen = QPen(QColor(self.LASH))
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setWidthF(max(11.0 if happy else 8.0, thin))
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(line)
+            pen.setWidthF(4.0)
+            p.setPen(pen)
+            if not happy:
+                for k, (x, y) in enumerate(lashes):
+                    at = line.pointAtPercent(0.02 + 0.09 * k)
+                    p.drawLine(at, at + QPointF(x, y))
+
+    @staticmethod
+    def _spiral(p, iris, turn, width):
+        x, y, r = iris
+        pen = QPen(QColor(PUPIL))
+        pen.setWidthF(width)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        path = QPainterPath()
+        for k in range(48):
+            a, d = turn + k * 0.36, r * (0.05 + k / 50.0)
+            pt = QPointF(x + d * math.cos(a), y + d * math.sin(a))
+            path.moveTo(pt) if k == 0 else path.lineTo(pt)
+        p.drawPath(path)
+
 
 def logo_path(who):
     return os.path.join(LOGOS, who.logo)
+
+
+def welcome_size(who):
+    """Lado del dibujo en la bienvenida: un retrato lleva más detalle que el búho y necesita más lugar."""
+    return 80 if who.key == "owen" else 128
 
 
 def mascot(who, size=24, parent=None, lively=True):
     """El dibujo animado del asistente `who` (core/persona.py)."""
     if who.key == "owen":
         return OwlMascot(size, parent, lively)
-    return LogoMascot(logo_path(who), size, parent, lively)
+    return AvatarMascot(os.path.dirname(logo_path(who)), size, parent, lively)

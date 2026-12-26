@@ -15,13 +15,13 @@ anteriores a ésta no leen esa lista y siguen con `default_model`, que es siempr
 import re
 from collections import namedtuple
 
-# logo: archivo de owen/resources. calls: cómo le habla la gente, sin acentos ni mayúsculas.
+# logo: archivo de owen/resources (el búho se dibuja solo; los demás llevan su carpeta con las capas del retrato). calls: cómo le habla la gente, sin acentos ni mayúsculas.
 Persona = namedtuple("Persona", "key name logo desc calls")
 
 OWEN = Persona("owen", "Owen", "owen.svg", "Ligero y rápido", ("owen",))
 KNOWN = {
     "owen": OWEN,
-    "maria": Persona("maria", "María", "maria.svg", "Más capaz y más lenta", ("maria",)),
+    "maria": Persona("maria", "María", "maria/icono.png", "Más capaz y más lenta", ("maria",)),
 }
 
 

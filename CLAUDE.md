@@ -564,8 +564,10 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   `text.path_in` = la ruta que escribió la persona. Falta (entrenar): encadenar pasos sigue en 0 de 12. Pruebas `pruebas/dia_a_dia_ml.py` y
   `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
 - **Owen y María (dos modelos con identidad propia)** (26-dic, pedido de Chuy; se queda en su rama, SIN unir y sin versión, hasta que exista el
-  modelo de María): `core/persona.py` (puro) dice con quién se habla. Cambiar el nombre o el logo de María = tocar `KNOWN` ahí y `resources/maria.svg` +
-  `maria_cerrados.svg` (ojos cerrados: parpadeo y sueño; las tres propuestas están en `branding/maria/`, dibujo propio). El complemento sigue
+  modelo de María): `core/persona.py` (puro) dice con quién se habla. Su dibujo es el avatar que hizo Chuy
+  (`branding/maria/avatar.png`; los SVG de esa carpeta son propuestas descartadas), animado por capas: `scripts/capas_maria.py` lo separa
+  en `resources/maria/*.png` y `mascot.AvatarMascot` lo mueve (mirada, párpados, cejas, circuitos que brillan al pensar; mismos estados
+  que el búho). Si cambia el dibujo: medir de nuevo ojos y cejas en los dos archivos. Nombre: `KNOWN` en persona.py. El complemento sigue
   llamándose Owen; cambian el chat, su pestaña, los mensajes (`persona.voice`: texto de chat que diga «Owen» → pasarlo por ahí) y las
   instrucciones del modelo («Eres María, …»: así hay que entrenarla). Se ofrece sólo si el catálogo trae `assistants` y la entrada del modelo
   `"assistant": "maria"` (`make_catalog_entry.py --assistant maria`; el archivo debe empezar con `maria-`; `default_model` es SIEMPRE el de Owen).
