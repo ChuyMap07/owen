@@ -29,7 +29,12 @@ _SPATIAL = r"(?:a (?:mas|menos) de \d|(?:dentro|fuera) (?:de|del) )"
 _FIRST = re.compile(r"\b" + _SPATIAL)
 _POSITION = r"(?:que )?(?:estan|esten|caen|caigan|quedan|queden|se encuentr[ae]n|se locali(?:zan|cen)|se ubican)"
 _NEXT = re.compile(r"(?:,? y |, )(?:" + _POSITION + r" )?(?=" + _SPATIAL + r")")
-_DISTANCE = re.compile(r"a (mas|menos) de (\d+(?:[.,]\d+)?)\s*(km|kilometros?|m|metros?) (?:de|del) (.+)")
+_MEASURE = r"(\d+(?:[.,]\d+)?)\s*(km|kilometros?|m|metros?)"
+_DISTANCE = re.compile(r"a (mas|menos) de " + _MEASURE + r" (?:de|del) (.+)")
+_BUFFER_FIRST = re.compile(
+    r"(?:(?:construye|crea|haz|genera|traza) )?(?:un |una )?(?:radio|buffer|zona de influencia) de "
+    + _MEASURE + r" (?:en|para|alrededor de|de) (.+?),? y (?:luego )?extrae (?:los )?puntos de (.+?) "
+    r"(?:que (?:caen|caigan|quedan|queden|estan|esten) )?(dentro|fuera)(?: del buffer| de (?:esa|la) zona)?")
 _ZONE = re.compile(r"(dentro|fuera) (?:de|del) (.+)")
 _ACTION = re.compile(r"^(cuenta|cuantos|cuantas|lista|cuales|que|extrae|filtra|busca|muestra|muestrame|dame|"
                      r"encuentra|identifica|obten|saca) (?:son |cuantas |cuantos )?")
@@ -137,6 +142,12 @@ def proximity(n, layers, fields, context=None):
     make_map = _MAP.search(n)
     if make_map:
         n = n[:make_map.start()]
+    # Un radio seguido de una extracción debe producir ambos pasos, incluso si se menciona primero el radio.
+    radius = _BUFFER_FIRST.fullmatch(n)
+    if radius:
+        distance, unit, reference, points, side = radius.groups()
+        bound = "menos" if side == "dentro" else "mas"
+        n = "extrae %s a %s de %s %s de %s" % (points, bound, distance, unit, reference)
     first = _FIRST.search(n)
     if not first:
         return None
@@ -145,7 +156,7 @@ def proximity(n, layers, fields, context=None):
     action = _ACTION.match(head)
     sources = _sources(head[action.end():] if action else head, layers)
     if not any(layer["kind"] == "point" for layer, _ in sources):
-        return None
+        return ask("Indica una sola capa de puntos por su nombre completo.") if radius else None
     tail = n[first.start():]
     parts = _NEXT.split(tail)
     if len(parts) == 1 and not any(condition for _, condition in sources) and not action and not make_map:

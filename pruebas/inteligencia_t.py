@@ -10,7 +10,10 @@ from owen.core.agent import Agent, estimate_tokens
 from owen.core.schema import Step
 from owen.core.scoring import score, args_match
 from owen.core.plan_review import review, ToolError
+from owen.providers.rules import context_of, parse_intent
 from training.specs import load_registry
+sys.path.insert(0, str(ROOT / "training"))
+from practica_sig import examples
 
 r = load_registry()
 count = 0
@@ -68,4 +71,17 @@ selected = ac.shortlist(r, "¿Cuántas escuelas hay dentro de Colima?", r.names(
 check(selected[:3] == ["extract_to_new_layer", "extract_by_location", "count_features"])
 check(len(selected) <= 10 and len(selected) == len(set(selected)))
 check(ac.shortlist(r, "¿Cuántas escuelas hay dentro de Colima?", {"count_features"}, 2, context=ctx) == ["count_features"])
+text = "Genera un radio de 425 metros en Escuelas y extrae los puntos de Parques que caen dentro."
+pair = ctx + "\n- Parques [id=p] vector/Point"
+check(ac.shortlist(r, text, r.names(), 2, context=pair)[:2] == ["buffer_layer", "extract_by_location"])
+check(ac.shortlist(r, text, {"buffer_layer"}, 2, context=pair) == ["buffer_layer"])
+# Cada bloque de práctica incluye seis familias. Verificar también las herramientas posteriores a la primera.
+for example in examples(20, 281):
+    messages = example["messages"]
+    target = json.loads(messages[-1]["content"])
+    for step in target["steps"]:
+        check(("- " + step["tool"] + "(") in messages[0]["content"])
+    if example["meta"]["template"] == "practica_cadena":
+        kind, data = parse_intent(messages[-2]["content"], context_of(messages[:-1]))
+        check(kind == "plan" and data["steps"] == target["steps"])
 print("OK %d BAD 0" % count)

@@ -91,6 +91,8 @@ Puedes nombrar una zona guardada en la tabla. Si Escuelas contiene puntos y Esta
 
 También puedes preguntar «¿Qué escuelas con más de 100 alumnos quedan a más de 100 m de cualquier acequia?». Si tienes una sola capa llamada Acequias, Owen la usa como referencia, crea una capa con las escuelas que cumplen ambas condiciones y muestra hasta 50 resultados. Si el nombre es ambiguo, te pide que indiques la capa.
 
+Puedes empezar por la distancia. Por ejemplo, pide «Crea un radio de 90 metros en Acequias y extrae los puntos de Escuelas que caen dentro». En el plan verás primero el área de influencia y después la extracción de puntos. Al unir las áreas superpuestas, cada escuela se cuenta una sola vez.
+
 Owen solo identifica valores que pudo leer en las capas locales. Si la tabla es grande o falta el dato, comprueba el campo y el nombre de la zona. También puedes usar una capa que contenga únicamente el polígono de interés.
 
 ### Preparar un mapa del resultado

@@ -189,6 +189,10 @@ def test(folder):
     assert sorted(mapped) == [1, 2], mapped
     far_rows = execute("¿Qué Escuelas con alumnos > 100 quedan a más de 100 m de cualquier acequia?")
     assert far_rows["matched"] == 1 and far_rows["rows"][0]["clave"] == 3, far_rows
+    inside = execute("Crea un radio de 90 metros en Acequias y extrae los puntos de Escuelas que caen dentro.")
+    assert sorted(inside) == [1, 2], inside
+    outside = execute("Haz un buffer de 0,09 km alrededor de Acequias y extrae los puntos de Escuelas que quedan fuera.")
+    assert outside == [3], outside
     assert schools.featureCount() == 3 and states.featureCount() == 2 and not states.subsetString()
     # Un SRC incompatible en cualquiera de las dos capas impide la consulta espacial.
     location = Step("extract_by_location", dict(layer=points.id(), other=lines.id()))
@@ -198,7 +202,7 @@ def test(folder):
         assert checks.pre_check(location, tools)
         source.setCrs(original)
     pause_in_chat(tools, points, lines, folder)
-    print("OK 22 BAD 0 · confirmación, pausa, distancias, zonas por atributo, filtros, conteo, mapa, deshacer y SRC")
+    print("OK 24 BAD 0 · confirmación, pausa, distancias, zonas por atributo, filtros, conteo, mapa, deshacer y SRC")
 
 
 with TemporaryDirectory() as folder:

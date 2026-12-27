@@ -65,6 +65,12 @@ En las 1,797 entradas distintas de `pruebas/cobertura.py` se compararon la ruta,
 
 En QGIS 4.0.2 se usaron polígonos inventados con nombres de estados. De tres escuelas, dos quedaron dentro de Colima y una fuera. Se comprobó además la creación y el deshacer de un mapa del resultado. El evaluador compartido con entrenamiento reconoce reformulaciones acotadas. Las respuestas libres fuera de esos patrones todavía pueden requerir revisión humana.
 
+### Práctica sintética
+
+Se generaron en memoria 1,000 ejemplos de `training/practica_sig.py` con semilla 281. Las seis plantillas produjeron 200 consultas rutinarias, 250 cadenas, 200 correcciones, 150 explicaciones de método, 100 seguimientos y 100 aclaraciones. En [e5f1153](https://github.com/ChuyMap07/owen/commit/e5f11532516a19e973aa025b6fc0eb4fefcf4786) las 250 cadenas omitían la firma de la segunda herramienta en el contexto del modelo. Al pedir primero el radio, la regla se detenía tras proponer el área de influencia.
+
+Con la corrección, las 250 cadenas dieron los dos pasos previstos, incluidos la distancia, las capas y la referencia al paso anterior. Todas las herramientas solicitadas en las respuestas de los 1,000 ejemplos tenían sus parámetros disponibles. La prueba en QGIS con tres puntos y dos líneas devolvió dos puntos interiores y uno exterior. El control automático en `pruebas/inteligencia_t.py` repite un bloque de 20 ejemplos. La revisión comprueba el material de práctica y el planificador. Las 1,000 variantes del examen son otro conjunto. No se entrenó ningún modelo.
+
 ## Siguiente evaluación
 
 El grupo de varios pasos sigue siendo la principal debilidad del examen. Conviene construir consultas independientes con proyectos nuevos y verificar las entidades, los cálculos y las capas resultantes. Las pruebas de cambio de distancia y reanudación cubren casos concretos. Queda medir la versión final de la rama y las 1,000 variantes completas, probar escenas reales Landsat y Sentinel-2 con sus metadatos y evaluar la v12 cuando estén disponibles sus pesos.

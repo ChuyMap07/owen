@@ -84,4 +84,20 @@ for noun, layer in (("hospital", "Hospitales"), ("vía", "Vías"), ("posta rural
     check(far[2]["args"]["predicate"] == "fuera" and far[-1]["args"]["layer"] == "{paso-1.1}")
     check(parse_intent(text, extra + "\n- %s [id=j] vector/Point" % noun)[0] == "ask_info")
     check(parse_intent(text, extra.replace(layer, layer + " nuevas"))[0] == "ask_info")
+for prefix, suffix, side in (("Construye un radio de 125 metros en Ríos", "que caen dentro", "dentro"),
+                             ("Haz un buffer de 0,12 km alrededor de Ríos", "que quedan fuera del buffer", "fuera"),
+                             ("Crea una zona de influencia de 125 m para Ríos", "dentro de esa zona", "dentro")):
+    text = prefix + " y extrae los puntos de Escuelas " + suffix
+    bound = "menos" if side == "dentro" else "más"
+    length = "0,12 km" if "km" in prefix else "125 m"
+    steps = plan(text)
+    check(steps == plan("Extrae Escuelas a %s de %s de Ríos" % (bound, length)))
+    check([s["tool"] for s in steps] == ["buffer_layer", "extract_by_location"])
+    check(steps[0]["args"]["layer"] == "r" and steps[0]["args"]["dissolve"])
+    check(steps[1]["args"] == dict(layer="e", other="{paso-1.1}", predicate=side))
+    check(parse_intent(text.replace("Escuelas", "Estados"), ctx)[0] == "ask_info")
+    check(parse_intent(text.replace("Ríos", "Arroyos"), ctx)[0] == "ask_info")
+    check(parse_intent(text, ctx + "\n- Escuelas [id=f] vector/Point")[0] == "ask_info")
+check(parse_intent("Haz un buffer de 125 m alrededor de Ríos", ctx)[0] == "buffer")
+check(parse_intent("Crea un radio de 1,000 m en Ríos y extrae los puntos de Escuelas dentro.", ctx)[0] == "ask_info")
 print("OK %d BAD 0" % checks)
