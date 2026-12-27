@@ -74,3 +74,7 @@ subió de 420 a 1500 segundos.
 El archivo es `Qwen3.5-4B-Q4_K_M.gguf` (Apache 2.0) de `ai/qwen3.5:4b-q4_K_M` en Docker Hub, SHA-256
 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`. Abre con `llama-server` b12242, que con esta arquitectura
 no admite `--cache-reuse`. Para que piense hay que cambiar en una copia `enable_thinking`, `--reasoning-budget` y `max_tokens`.
+
+**Pensando** (tope de 1,000 tokens de pensamiento por respuesta), sólo una muestra de 12 de las 37 que llegan al modelo, una de cada tres:
+7 bien, contra 4 de las mismas 12 sin pensar y 1 de v11. Gana 028, 041, 073. Mediana por petición: 209 s contra 149 s; las de varios pasos
+llegan a 16 minutos. Con 12 peticiones la diferencia puede ser casualidad.
