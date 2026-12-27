@@ -11,7 +11,7 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 | 5 | **v16** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v16_colab.ipynb) | v15 | Cambios entre fechas con imágenes de satélite |
 | 6 | **v17** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v17_colab.ipynb) | v16 | Guardar y repetir procedimientos |
 | 7 | **v18** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v18_colab.ipynb) | v17 | Reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM; trazar carreteras y vías férreas; geomorfología de cuencas en Excel; escenas 3D |
-| 8 | **v19** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v19_colab.ipynb) | v18 | Mapas dibujados como los de John Nelson; simbología avanzada, sus símbolos dentro de los mapas y la galería de ArcGIS Pro; el trabajo de todos los días en QGIS (campos, tablas, geoprocesos, relieve, imágenes, layouts), que el repaso casi no traía; seguir la conversación («ahora con Caminos», «no, la otra», «cárgala») |
+| 8 | **v19** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v19_colab.ipynb) | v18 | Mapas dibujados como los de John Nelson; simbología avanzada, sus símbolos dentro de los mapas y la galería de ArcGIS Pro; el trabajo de todos los días en QGIS (campos, tablas, geoprocesos, relieve, imágenes, layouts), que el repaso casi no traía; seguir la conversación («ahora con Caminos», «no, la otra», «cárgala»); carbono forestal de un inventario de campo |
 
 ## Cómo se usa
 
@@ -24,7 +24,7 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 
 ## El ZIP
 
-Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.com/ChuyMap07/owen/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen 2.80.8).
+Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.com/ChuyMap07/owen/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen 2.81.0).
 **No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.
 
 ## Lo que hay que saber

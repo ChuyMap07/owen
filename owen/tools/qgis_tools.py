@@ -102,6 +102,8 @@ class QgisTools:
         scene3d_tools.register(self)
         from . import basin_tools
         basin_tools.register(self)
+        from . import carbon_tools
+        carbon_tools.register(self)
         symbology_tools.register(self)
         from . import (analysis_tools, assist_tools, code_tool, data_tools, geo_tools, geoai_tools, layer_tools,
                        layout_tools, processing_tools, raster_tools, style_tools, symbol_tools, view_tools,

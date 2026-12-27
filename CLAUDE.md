@@ -573,6 +573,14 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **Consultas por zona y revisión del selector**. La API 2 prioriza las herramientas del plan y conserva las firmas clásicas. El evaluador reconoce paráfrasis acotadas. Las consultas por ubicación distinguen atributos, polígonos homónimos y conteos por zona, con mapa opcional de los puntos resultantes. Ver `docs/validacion/README.md`, `pruebas/zonas_t.py` y `pruebas/equivalencia_t.py`.
 
+- **Carbono forestal** (27-dic, pedido de Chuy a partir de la guía de la FAO «Datos que cuentan», 2026; sin subir versión): `core/forest_carbon.py` (puro: `Equation` lee la ecuación
+  que escribe la persona sin ejecutar código, `prepare` revisa y completa, `compute` por parcela y estrato con t de Student), `core/carbon_excel.py` (libro con fórmulas; suma por rangos
+  porque para SUMAR.SI «1» y «01» son iguales), `tools/carbon_tools.py` (`forest_carbon`; `<descargas>/Carbono_forestal`), reglas `providers/carbon_rules.py` (general «carbono», después de
+  «geomorfologia»; `answered_carbon` completa la petición). **Nunca supone** el tamaño de la parcela ni la ecuación: Chave 2014 sólo en selvas; los reservorios sin dato se dicen. `ZONES` =
+  IPCC 2019, cuadro 4.4, bosque natural de América. No trae densidades de madera ni ecuaciones mexicanas dentro (regla de no meter datos). Entrenamiento `training/familias_carbono.py` (v19).
+  Pruebas `pruebas/carbono_ml.py` y `pruebas/qgis_local/carbono_t.py` (3.28 y 4.0). `scripts/tr_curso_86.py`. No se pudo abrir el PDF completo de la FAO desde el contenedor; falta
+  probarlo con un inventario real y en Windows.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de

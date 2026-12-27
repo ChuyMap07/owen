@@ -150,7 +150,12 @@ class HybridProvider(ModelProvider):
                 name = understand.answered_choice(asked, messages[-1]["content"]) if asked and not area else None
                 from ..core.planner import complete_distance
                 prev = messages[users[-2]]["content"]
-                completed = complete_distance(prev, asked, messages[-1]["content"]) if not area else None
+                from .carbon_rules import answered_carbon
+                more = answered_carbon(asked, messages[-1]["content"]) if asked else None
+                if more:                                         # «me falta el tamaño de las parcelas» → «400 m², selva seca»
+                    completed = "%s, %s" % (prev.rstrip(" .!?"), more)
+                else:
+                    completed = complete_distance(prev, asked, messages[-1]["content"]) if not area else None
                 if asked and not completed:
                     from .linked_analysis import complete_zone
                     completed = complete_zone(prev, asked, messages[-1]["content"], ctx)
