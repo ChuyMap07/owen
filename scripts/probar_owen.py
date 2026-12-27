@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = [
     ("Planes y filtros", "proximidad_t.py"),
+    ("Cambios de distancia y pasos pendientes", "seguimiento_espacial_t.py"),
     ("Conceptos de cartografía", "v9_conceptos_ml.py"),
     ("Elección del índice y las bandas", "indices_t.py"),
     ("Puntos, distancias y deshacer en QGIS", "qgis_local/proximidad_t.py"),
@@ -33,7 +34,7 @@ def main():
     if failed:
         print("\nRevisa los mensajes de las pruebas que fallaron. " + ", ".join(failed))
         return 1
-    print("\nTodo correcto. Las cinco pruebas pasaron con esta copia de Owen.")
+    print(f"\nTodo correcto. Pasaron las {len(TESTS)} pruebas con esta copia de Owen.")
     print("Estas pruebas usan reglas y datos simulados. No evalúan el modelo de lenguaje.")
     return 0
 

@@ -1,4 +1,7 @@
 {
+ "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?": "Há várias distâncias. Para qual camada deseja alterar a distância?",
+ "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa.": "Não consigo associar essa camada a uma única distância. Informe a distância e o nome exato da camada.",
+ "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.": "Uma camada da análise mudou. Peça o plano novamente com as camadas atuais.",
  "Indica una sola capa de puntos por su nombre completo.": "Indique o nome completo de uma única camada de pontos.",
  "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indique uma distância positiva em metros ou quilômetros sem separador de milhares.",
  "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indique cada campo numérico e seu limite. Ligue as condições com «e».",

@@ -1,4 +1,7 @@
 {
+ "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?": "There are several distances. Which layer do you want to change the distance for?",
+ "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa.": "I can't match that layer to a single distance. Give the distance and the exact layer name.",
+ "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.": "A layer in the analysis has changed. Request a new plan with the current layers.",
  "Indica una sola capa de puntos por su nombre completo.": "Give the full name of one point layer.",
  "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Enter a positive distance in meters or kilometers without a thousands separator.",
  "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Specify each numeric field and its threshold. Join the conditions with “and”.",

@@ -1,12 +1,12 @@
 # Owen en Windows
 
-Esta carpeta contiene una copia de desarrollo de Owen. Puedes probarla sin cambiar el complemento instalado en QGIS.
+Esta carpeta contiene la copia de desarrollo de [mejoras/owen-planes en GitHub](https://github.com/ChuyMap07/owen/tree/mejoras/owen-planes). Puedes probarla sin cambiar el complemento instalado en QGIS.
 
 ## Cómo probar la copia
 
 1. En el Explorador de archivos, haz doble clic en **Probar_Owen.cmd**.
-2. Espera a que terminen las cinco pruebas. El programa usa el Python de QGIS y crea datos de ejemplo en carpetas temporales. Puedes dejar tu proyecto abierto.
-3. Si aparece **Todo correcto**, la copia pasó las cinco pruebas. Si falla alguna, conserva el nombre de la prueba y el mensaje. Presiona una tecla para cerrar la ventana.
+2. Espera a que terminen las seis pruebas. El programa usa el Python de QGIS y crea datos de ejemplo en carpetas temporales. Puedes dejar tu proyecto abierto.
+3. Si aparece **Todo correcto**, la copia pasó las seis pruebas. Si falla alguna, conserva el nombre de la prueba y el mensaje. Presiona una tecla para cerrar la ventana.
 
 El lanzador comprueba los planes, la definición de SRC, la elección de bandas, las consultas espaciales y los índices. No instala el complemento ni carga el modelo de lenguaje.
 
@@ -49,11 +49,13 @@ También puedes combinar una zona con varias distancias. En el proyecto simulado
 
 En QGIS 4.0.2 quedó el punto de clave 3, incluso al invertir el orden de las condiciones espaciales. En una prueba independiente, el agente híbrido con v11 cargada propuso un plan de seis pasos y pidió confirmación. Las reglas decidieron los pasos. Este resultado no mide la capacidad del modelo por sí solo.
 
-Para tus propios proyectos cambia los nombres por los de tus capas y usa las unidades de la tabla. Revisa el [manual de peticiones](owen/resources/manual/03_pedir.md). Estos cambios sólo están en la copia de desarrollo.
+En el turno siguiente puedes escribir «Ahora a 510 m de Acequias». El resultado incluye las claves 3 y 5. Si omites «de Acequias», Owen pregunta qué distancia quieres ajustar. Si detienes un plan entre pasos, revisa las capas y confirma los pasos pendientes en el mismo chat.
+
+Para tus propios proyectos cambia los nombres por los de tus capas y usa las unidades de la tabla. Revisa el [manual de peticiones](owen/resources/manual/03_pedir.md).
 
 ## Estado técnico del 26 de diciembre de 2026
 
-- La versión instalada era 2.80.8. La copia parte de [main 2.81.0](https://github.com/ChuyMap07/owen/commit/afb3ab091bceb044b8a3ef4b22fec1466c0e5ab2) y combina los borradores [184](https://github.com/ChuyMap07/owen/pull/184) y [186](https://github.com/ChuyMap07/owen/pull/186) en la rama local `local/owen-planes`. El commit de integración es `e126972`. No se cambió la versión ni se publicó nada.
+- La versión instalada era 2.80.8. La copia parte de [main 2.81.0](https://github.com/ChuyMap07/owen/commit/afb3ab091bceb044b8a3ef4b22fec1466c0e5ab2) y combina los borradores [184](https://github.com/ChuyMap07/owen/pull/184) y [186](https://github.com/ChuyMap07/owen/pull/186) en [e126972](https://github.com/ChuyMap07/owen/commit/e126972). La rama de desarrollo está en GitHub. La versión instalada, los cuadernos de entrenamiento y la rama principal siguen sin cambios.
 - Las verificaciones originales en GitHub Actions del [184](https://github.com/ChuyMap07/owen/actions/runs/52005919336) y [186](https://github.com/ChuyMap07/owen/actions/runs/52004493366) pasaron por separado. La combinación se verificó localmente.
 - En QGIS 4.0.2 de Windows, el NDVI de Landsat L2 simulado dio 0.594595 con bandas separadas y con una pila VRT. También pasaron los controles de calidad y series temporales. Faltan escenas reales.
 - La batería general pasó 108 de 112 pruebas en la corrida inicial. Se repitieron las cuatro pendientes y pasaron individualmente. Se agregaron las capas de ejemplo al proyecto de prueba del manual (1,070 de 1,070 controles), se aceptaron finales de línea de Windows en la prueba de QField, se repitió la prueba de Perú tras un tiempo de espera y se verificó el cierre de procesos fuera del entorno restringido (9 de 9).
@@ -61,7 +63,7 @@ Para tus propios proyectos cambia los nombres por los de tus capas y usa las uni
 
 ## Revisión de los planes con varias condiciones
 
-Pasaron 48 controles de planificación, 13 de proximidad en QGIS, 299 de prioridades, 44 de operaciones habituales, 27 de inteligencia, 23 de revisión de planes, 5 de integridad del examen y las dos baterías del manual. Estos son controles de desarrollo sobre casos de prueba. La corrida general de 112 baterías descrita arriba corresponde a la etapa anterior.
+Pasaron 48 controles de planificación, 33 de seguimiento, 15 de proximidad en QGIS, 299 de prioridades, 44 de operaciones habituales, 27 de inteligencia, 23 de revisión de planes, 5 de integridad del examen y las dos baterías del manual. Estos son controles de desarrollo sobre casos de prueba. La corrida general de 112 baterías descrita arriba corresponde a la etapa anterior.
 
 ## Siguiente comprobación
 

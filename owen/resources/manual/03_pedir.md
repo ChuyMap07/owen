@@ -89,6 +89,10 @@ Para delimitar una zona, usa «dentro de» o «fuera de» y una capa de polígon
 
 Al extraer, la última capa temporal contiene los puntos que cumplen todas las condiciones. Al contar o listar, la última capa intermedia muestra los puntos que cumplen los criterios espaciales y el chat aplica los filtros de la tabla. La lista muestra hasta 50 filas. Puedes deshacer las capas temporales una por una.
 
+Después de completar la extracción con Acequias y Veredas, puedes escribir «Ahora a 510 m de Acequias». Owen vuelve a proponer el análisis completo y mantiene el límite de 25 m de Veredas, la zona y los filtros. Si solo escribes «Ahora a 510 m», te preguntará de qué capa se trata. Responde «Acequias» y revisa el plan antes de confirmar. El resultado anterior se conserva.
+
+Si detienes el plan entre dos pasos, puedes revisar lo pendiente en el mismo chat. Owen reutiliza las capas temporales que ya creó. Comprueba las entradas y confirma para seguir. Si cambiaste el proyecto o falló una operación que pudo crear una capa, revisa el mapa y pide un plan nuevo.
+
 ### Herramientas del modelo
 
 En Acciones con la API 2, la primera consulta local prioriza un grupo pequeño de herramientas y busca referencias en la ayuda incluida. Tras un rechazo o una primera operación vuelve al catálogo amplio. La revisión del diseño avisa si se superponen los recuadros de textos, leyendas, escalas o flechas de norte. Comprueba esos avisos a la escala de salida.

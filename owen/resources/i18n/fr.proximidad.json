@@ -1,4 +1,7 @@
 {
+ "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?": "Il y a plusieurs distances. Pour quelle couche voulez-vous modifier la distance ?",
+ "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa.": "Je ne peux pas associer cette couche à une seule distance. Indiquez la distance et le nom exact de la couche.",
+ "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.": "Une couche de l’analyse a changé. Redemandez le plan avec les couches actuelles.",
  "Indica una sola capa de puntos por su nombre completo.": "Indiquez le nom complet d’une seule couche de points.",
  "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indiquez une distance positive en mètres ou en kilomètres sans séparateur de milliers.",
  "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indiquez chaque champ numérique et son seuil. Reliez les conditions par « et ».",

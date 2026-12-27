@@ -271,8 +271,9 @@ class HybridProvider(ModelProvider):
                 self.last_route = "rules"
                 self._rules_turn = True
                 from ..core.i18n import translate_text
-                return json.dumps({"action": "tools", "message": translate_text(amended[0], self.reply_lang or "es"), "steps": amended[1]},
-                                  ensure_ascii=False)
+                return json.dumps({"action": "tools" if amended[1] else "ask",
+                                   "message": translate_text(amended[0], self.reply_lang or "es"),
+                                   "steps": amended[1]}, ensure_ascii=False)
         if self.reply_lang not in (None, "es"):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \

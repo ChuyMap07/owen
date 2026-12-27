@@ -394,6 +394,18 @@ class Agent:
             results = [dict(r, tool=general_of(r.get("tool")) or r.get("tool")) for r in results]
         payload = json.dumps(results, ensure_ascii=False, default=str)
         limit = min(self.result_chars, self.budget_tokens // 4 * 3) if self.budget_tokens else self.result_chars
+        if len(payload) > limit and len(results) > 1 and any(r.get("tool") == "extract_by_location" for r in results):
+            # Conserva la secuencia y el estado de cada paso, incluso si sobran detalles de las capas intermedias.
+            compact = [dict(tool=r.get("tool"), ok=r.get("ok") is True) for r in results]
+            last = results[-1]
+            payload = json.dumps(compact[:-1] + [last], ensure_ascii=False, default=str)
+            if len(payload) > limit:
+                result = last.get("result")
+                if isinstance(result, dict):
+                    compact[-1]["result"] = {k: result[k] for k in ("message", "count", "matched") if k in result}
+                if last.get("error"):
+                    compact[-1]["error"] = last["error"]
+                payload = json.dumps(compact, ensure_ascii=False, default=str)
         if len(payload) > limit:
             payload = payload[:limit] + "... [recortado]"
         self.messages.append({"role": "user", "content":

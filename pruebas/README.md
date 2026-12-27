@@ -9,7 +9,8 @@ Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 prueba
 ## Proximidad y filtros
 
 - `pruebas/proximidad_t.py` revisa los planes de extracción, conteo y lista con varios campos y relaciones espaciales, las referencias entre pasos, la conversión a la API 2 y las aclaraciones ante capas o filtros ambiguos.
-- `pruebas/qgis_local/proximidad_t.py` usa Processing en un proyecto simulado en EPSG:32614. Verifica que el mismo conjunto de puntos resulte al invertir el orden de dos distancias y una zona. También cubre el borde de un polígono, áreas de influencia superpuestas, nulos, una consulta sin coincidencias, confirmación y deshacer.
+- `pruebas/seguimiento_espacial_t.py` comprueba cambios de distancia por capa y aclaraciones. Rechaza historiales incompletos, resultados fallidos y referencias ambiguas.
+- `pruebas/qgis_local/proximidad_t.py` usa Processing en un proyecto simulado en EPSG:32614. Verifica que el mismo conjunto de puntos resulte al invertir el orden de dos distancias y una zona. También cubre límites, nulos, áreas superpuestas, consultas vacías, cambios de distancia, confirmación y deshacer. Detiene un plan en el panel tras crear dos capas y comprueba que solo se ejecuten los dos pasos pendientes.
 - En Windows, abre `Probar_Owen.cmd` desde la raíz. Para elegir una instalación concreta, define `OWEN_PYTHON_QGIS` con la ruta de `python-qgis.bat`. La opción `--auto` evita la pausa al terminar. El lanzador usa perfiles temporales y no requiere pesos.
 
 ## Cobertura de las pruebas

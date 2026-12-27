@@ -1528,8 +1528,11 @@ class ChatDock(QDockWidget):
             try:
                 request = self.agent.current_request()
                 steps, _ = review(request, cp.remaining, self.tools, self._available)
-                problem = check_steps(request, steps, getattr(self.agent, "full_context", None),
-                                      "xx" if self.agent.lang_text else "es")
+                # El prefijo completado puede haber creado capas ausentes en la petición original.
+                from ..tools.qgis_tools import own_layers
+                context = "\n".join("- %s [id=%s]" % (layer.name(), layer.id())
+                                    for layer in own_layers(self.tools.project))
+                problem = check_steps(request, steps, context, "xx" if self.agent.lang_text else "es")
                 if not problem:
                     return steps
             except (ToolError, Clarification) as exc:
