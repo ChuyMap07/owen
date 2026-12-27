@@ -59,6 +59,8 @@ Se aplicó el mismo [medidor de herramientas](../../pruebas/cobertura_herramient
 
 El selector prioriza los pasos que reconocen las reglas y conserva las firmas del catálogo clásico. El aumento del tamaño de la lista permite ver los argumentos y el riesgo de las herramientas secundarias. La prueba mide disponibilidad de la primera herramienta, no aciertos del modelo, velocidad ni resultados de QGIS.
 
+En una segunda medición con `--autoexamen` se conservaron las 105 peticiones que requieren herramientas, incluidas las repeticiones. La herramienta prevista quedó entre las diez primeras en 71 casos frente a 63 antes del cambio. Estuvo disponible con sus parámetros en 95 casos frente a 70 antes del cambio. El catálogo clásico la ofrecía en 81 casos. Esta serie se mide por separado de las 266 peticiones de desarrollo.
+
 En las 1,797 entradas distintas de `pruebas/cobertura.py` se compararon la ruta, la acción y los nombres ordenados de las herramientas con el PR 186 y con la base de 2.81.0. Coincidieron en esas tablas. Los argumentos y las variantes de lenguaje adicionales se revisaron aparte en las pruebas específicas.
 
 En QGIS 4.0.2 se usaron polígonos inventados con nombres de estados. De tres escuelas, dos quedaron dentro de Colima y una fuera. Se comprobó además la creación y el deshacer de un mapa del resultado. El evaluador compartido con entrenamiento reconoce reformulaciones acotadas. Las respuestas libres fuera de esos patrones todavía pueden requerir revisión humana.

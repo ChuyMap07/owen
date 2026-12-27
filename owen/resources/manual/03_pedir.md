@@ -89,6 +89,8 @@ Para delimitar una zona, usa «dentro de» o «fuera de» y una capa de polígon
 
 Puedes nombrar una zona guardada en la tabla. Si Escuelas contiene puntos y Estados contiene un polígono cuyo nombre es Colima, pregunta «¿Cuántas escuelas hay dentro de Colima?». Owen crea una copia temporal de ese polígono, extrae los puntos interiores y los cuenta. Si el nombre también aparece en Municipios, añade «de la capa Estados» o responde «Estados» cuando Owen pregunte. Para contar por separado en todos los estados, pide «¿Cuántas escuelas hay dentro de cada estado?».
 
+También puedes preguntar «¿Qué escuelas con más de 100 alumnos quedan a más de 100 m de cualquier acequia?». Si tienes una sola capa llamada Acequias, Owen la usa como referencia, crea una capa con las escuelas que cumplen ambas condiciones y muestra hasta 50 resultados. Si el nombre es ambiguo, te pide que indiques la capa.
+
 Owen solo identifica valores que pudo leer en las capas locales. Si la tabla es grande o falta el dato, comprueba el campo y el nombre de la zona. También puedes usar una capa que contenga únicamente el polígono de interés.
 
 ### Preparar un mapa del resultado

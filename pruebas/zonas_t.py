@@ -74,4 +74,14 @@ check(not chain[-1]["args"]["replace"])
 for field in ("pendiente", "pendiente_grados", "pend_pct:Double, pendiente_pct"):
     check(parse_intent(request, ctx.replace("pendiente_pct", field))[0] == "ask_info")
 check(parse_intent(request.replace("Identifica", "Cuenta"), ctx)[0] == "ask_info")
+for noun, layer in (("hospital", "Hospitales"), ("vía", "Vías"), ("posta rural", "Postas rurales")):
+    extra = ctx + "\n- %s [id=h] vector/Point" % layer
+    text = "¿Qué Escuelas de más de 35 alumnos quedan a más de 650 m de cualquier %s?" % noun
+    far = plan(text, extra)
+    check([s["tool"] for s in far] == ["extract_to_new_layer", "buffer_layer", "extract_by_location", "query_features"])
+    check(far[0]["args"]["expression"] == '"alumnos" > 35')
+    check(far[1]["args"] == dict(layer="h", distance=650, unit="m", dissolve=True))
+    check(far[2]["args"]["predicate"] == "fuera" and far[-1]["args"]["layer"] == "{paso-1.1}")
+    check(parse_intent(text, extra + "\n- %s [id=j] vector/Point" % noun)[0] == "ask_info")
+    check(parse_intent(text, extra.replace(layer, layer + " nuevas"))[0] == "ask_info")
 print("OK %d BAD 0" % checks)

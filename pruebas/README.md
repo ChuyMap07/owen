@@ -19,6 +19,8 @@ Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 prueba
 
 `python pruebas/cobertura_herramientas.py` compara el catálogo clásico, las diez primeras opciones y las firmas disponibles en el modo compacto. Usa las tablas de desarrollo en español de curso, prioridades y dos lotes de usuario. Deduplica por frase, contexto y primera herramienta esperada, y excluye los ejemplos sin una herramienta concreta del registro. Los valores de tokens son medianas estimadas. Ver [resultados y límites](../docs/validacion/README.md).
 
+Con `python pruebas/cobertura_herramientas.py --autoexamen` se miden por separado las 105 peticiones del autoexamen que esperan herramientas. Conserva las repeticiones y usa las dos últimas intervenciones del usuario y el contexto del proyecto, sin pasar la respuesta esperada al selector.
+
 `pruebas/medir_modelo_t.py` comprueba que el medidor arma peticiones para ambas API, registra la memoria cuando está disponible y compara el plan espacial sin arrancar un modelo. La [prueba con pesos locales](../docs/RENDIMIENTO.md) se ejecuta por separado.
 
 La métrica de #27 se obtiene con `python pruebas/cobertura.py --csv rutas.csv`. Usa el proveedor híbrido

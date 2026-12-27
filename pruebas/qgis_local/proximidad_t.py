@@ -181,9 +181,14 @@ def test(folder):
     assert execute("¿Cuántas escuelas hay dentro de Colima?")["count"] == 2
     assert execute("Cuenta Escuelas con alumnos >= 100 dentro de Colima")["count"] == 1
     assert execute("¿Cuántas escuelas hay fuera de Colima?")["count"] == 1
-    assert execute("Extrae Escuelas con alumnos > 50 a menos de 400 m de Acequias y fuera de Jalisco") == [1, 2]
-    assert sorted(execute("Identifica las Escuelas con alumnos > 50 a menos de 400 m de Acequias, "
-                          "con pendiente inferior al 15 % y fuera de Jalisco y genera un mapa para imprimir")) == [1, 2]
+    # Processing puede cambiar el orden de las filas. Verificar las claves y su multiplicidad.
+    found = execute("Extrae Escuelas con alumnos > 50 a menos de 400 m de Acequias y fuera de Jalisco")
+    assert sorted(found) == [1, 2], found
+    mapped = execute("Identifica las Escuelas con alumnos > 50 a menos de 400 m de Acequias, "
+                     "con pendiente inferior al 15 % y fuera de Jalisco y genera un mapa para imprimir")
+    assert sorted(mapped) == [1, 2], mapped
+    far_rows = execute("¿Qué Escuelas con alumnos > 100 quedan a más de 100 m de cualquier acequia?")
+    assert far_rows["matched"] == 1 and far_rows["rows"][0]["clave"] == 3, far_rows
     assert schools.featureCount() == 3 and states.featureCount() == 2 and not states.subsetString()
     # Un SRC incompatible en cualquiera de las dos capas impide la consulta espacial.
     location = Step("extract_by_location", dict(layer=points.id(), other=lines.id()))
@@ -193,7 +198,7 @@ def test(folder):
         assert checks.pre_check(location, tools)
         source.setCrs(original)
     pause_in_chat(tools, points, lines, folder)
-    print("OK 21 BAD 0 · confirmación, pausa, distancias, zonas por atributo, filtros, conteo, mapa, deshacer y SRC")
+    print("OK 22 BAD 0 · confirmación, pausa, distancias, zonas por atributo, filtros, conteo, mapa, deshacer y SRC")
 
 
 with TemporaryDirectory() as folder:
