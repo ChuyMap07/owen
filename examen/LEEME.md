@@ -44,6 +44,7 @@ Tres o cuatro peticiones de diferencia entre dos versiones pueden ser casualidad
 | 26-dic-2026 | Opus 5.6 (referencia, techo) | 99 | 49 / 50 | 50 / 50 |
 | 26-dic-2026 | Owen 2.80.8 con el modelo v11 | 33 | 19 / 50 | 14 / 50 |
 | 26-dic-2026 | Owen 2.81.0 con el modelo v11 (mismo modelo, reglas y herramientas corregidas) | 58 | 38 / 50 | 20 / 50 |
+| 27-dic-2026 | Owen 2.81.0 con Qwen3.5-4B sin entrenar y sin pensar (candidato para María) | 68 | 40 / 50 | 28 / 50 |
 
 Owen v11 por grupo: consultas 3/12, selección y tablas 2/10, geoprocesos 7/14, ráster 5/10, simbología 2/10, mapas 4/10,
 varios pasos 0/12, dudas 3/8, pedir datos 7/8, seguir la conversación 0/6.
@@ -55,3 +56,21 @@ contra 6 de las reservadas. La cifra que dice cuánto mejoró Owen con peticione
 
 En la primera corrida se leyeron también los fallos de las reservadas, para comprobar que el revisor califica bien. No se
 corrige nada a partir de ellas.
+
+### Qwen3.5-4B, candidato para María (27-dic-2026)
+
+Por grupo: consultas y cifras 9/12, selección y tablas 6/10, geoprocesos 10/14, ráster y terreno 7/10, simbología 8/10, mapas para imprimir 9/10, varios pasos 0/12, dudas y trampas 6/8, pedir datos 7/8, seguir la conversación 6/6. Contra v11 acierta 12 que fallaba y falla 2 (018 y 027). Sólo se repitieron las 37 peticiones que llegan al
+modelo; las otras 63 las contestan las reglas y se tomaron de la corrida con v11 (llevan `"reglas": true`). El tope por turno se
+subió de 420 a 1500 segundos.
+
+| 4 núcleos de CPU, sin tarjeta gráfica | Owen v11 (1.7B) | Qwen3.5-4B |
+|---|---|---|
+| Leer las instrucciones (tokens/s) | 90 | 48 |
+| Escribir (tokens/s) | 6 | 7 |
+| Mediana por petición que contesta el modelo | 56 s | 148 s |
+| Memoria del motor | 2.8 GB | 4.7 GB |
+| Archivo | 1.1 GB | 2.7 GB |
+
+El archivo es `Qwen3.5-4B-Q4_K_M.gguf` (Apache 2.0) de `ai/qwen3.5:4b-q4_K_M` en Docker Hub, SHA-256
+`00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`. Abre con `llama-server` b12242, que con esta arquitectura
+no admite `--cache-reuse`. Para que piense hay que cambiar en una copia `enable_thinking`, `--reasoning-budget` y `max_tokens`.
