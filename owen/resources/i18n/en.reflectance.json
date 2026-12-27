@@ -1,0 +1,5 @@
+{
+ "Resultado provisional. Confirma que las bandas flotantes sin escala ya contienen reflectancia.": "Provisional result. Check that the unscaled floating-point bands already contain reflectance values.",
+ "La imagen parece contener DN flotantes. Especifica escala y offset en GDAL.": "The image appears to contain floating-point digital numbers. Specify the scale and offset in GDAL.",
+ "Faltan factores de escala en algunas bandas.": "Some bands are missing scale factors."
+}

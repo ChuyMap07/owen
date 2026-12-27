@@ -406,6 +406,21 @@ def _check_layout(qtools, lay, layers, fix, issues, checked, undo_from):
                                   "Selecciónalo y escribe el texto real (o dime «cambia el título a …»)."))
     _check_clipped(labels, fix, issues, undo_from)
     _check_empty_pages(lay, issues)
+    # Las leyendas y etiquetas sobre el mapa son normales. Compara sólo adornos entre sí.
+    visible = [(i, k, i.sceneBoundingRect()) for i, k in items
+               if k in ("label", "legend", "scalebar", "north") and i.isVisible()][:150]
+    collisions = []
+    for pos, (a, first, ra) in enumerate(visible):
+        for b, second, rb in visible[pos+1:]:
+            if a.page() != b.page() or not ra.intersects(rb):
+                continue
+            common = ra.intersected(rb)
+            size = min(ra.width()*ra.height(), rb.width()*rb.height())
+            if size > 0 and common.width()*common.height() / size >= .25:
+                collisions.append("%s / %s" % (a.id() or first, b.id() or second))
+    if collisions:
+        issues.append(R.issue("posición", "Posibles superposiciones en el diseño: " + ", ".join(collisions[:5]),
+                              "Comprueba los recuadros antes de exportar."))
     if page is not None:
         pw, ph = page.pageSize().width(), page.pageSize().height()
         for i, k in items:

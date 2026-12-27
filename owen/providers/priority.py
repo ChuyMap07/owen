@@ -24,6 +24,7 @@ from ..core.text import normalize
 LEVELS = {
     # parse_intent (rules.py): antes de los patrones generales (exportar, layout, pintar, zoom…)
     "general": [
+        ("analisis_enlazado", "linked_analysis:linked", "cambios porcentuales, filtros por campos, distancias y zonas, estadísticas por zona"),
         ("procedimientos", "procedure_rules:procedure_intent", "guardar, usar, explicar y compartir los procedimientos del usuario"),
         ("concepto", "gis_commands:_concept_rule", "preguntas de concepto curadas (¿qué es un DEM?)"),
         ("mapas", "map_tabs_rules:map_tabs_intent", "los mapas del proyecto (pestañas): crear, abrir, lado a lado, renombrar, pasar "

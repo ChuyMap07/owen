@@ -1,5 +1,17 @@
 # Prueba local del motor de Owen
 
+## Comparación espacial con v11
+
+La [medición en Windows](validacion/README.md) compara reglas, híbrido y modelo para una petición con dos distancias. Para repetirla desde la raíz usa un archivo de salida nuevo.
+
+```text
+python scripts/medir_modelo.py --motor RUTA_LLAMA_SERVER --modelo RUTA_OWEN_V11 --espacial --repeticiones 2 --salida comparacion_nueva.csv
+```
+
+El script no ejecuta las herramientas propuestas. Si Python tiene `psutil`, guarda la memoria residente del servidor tras cada turno y el pico acumulado cuando el sistema lo facilita. Para la prueba original puedes indicar `--api 2` si solo quieres medir la API de herramientas actual.
+
+## Medición anterior con v8
+
 Una petición fija pide las curvas de nivel y los ríos de F14B24. Se cronometró el proveedor local directo, sin pasar por las reglas ni ejecutar las herramientas. En el chat las reglas pueden resolver esa petición sin modelo. Se utilizó Windows, Radeon integrada de 4 GiB detectada por Vulkan, llama.cpp b12242 y contexto de 8192. Las cifras incluyen la generación de la respuesta completa y están en segundos.
 
 | Motor | Modelo y tarea | Inicio frío | Repetición 1 | Repetición 2 | Resultado |

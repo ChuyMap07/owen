@@ -84,7 +84,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(server.url("192.168.100.100")) <= qr.LIMIT and qr.matrix(url)
     assert get(base+"/0000000000000000/owen.zip") == 404
     z = zipfile.ZipFile(io.BytesIO(get(url)))
-    data = json.loads(re.search(r"var link: \((\{.*\})\)$", z.read("main.qml").decode(), re.M)[1])
+    # Git puede dejar el QML con finales de línea de Windows (CRLF).
+    match = re.search(r"var link: \((\{.*\})\)\r?$", z.read("main.qml").decode(), re.M)
+    assert match, "Falta el enlace en main.qml"
+    data = json.loads(match[1])
     assert data["kid"] == link.kid and unhex(data["secret"]) == link.secret and data["port"] == server.port
 
     def send(key, kid, value, raw=None):

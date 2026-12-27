@@ -51,7 +51,11 @@ LAYERS = [("municipios", "vector/MultiPolygon", "NOMGEO:String, POBTOT:Integer64
           ("ortofoto", "raster", ""), ("pozos", "table", "lat:String, lon:String"),
           ("curvas de nivel", "vector/LineString", "ELEV:Real"),
           ("Edificios de ortofoto", "vector/Polygon", "clase:String, confianza:Real, area_m2:Real, revision:String"),
-          ("Hospitales", "vector/Point", "id:Integer")]
+          ("Hospitales", "vector/Point", "id:Integer"),
+          ("Caseríos", "vector/Point", "POBTOT:Integer, altura:Double"),
+          ("Acequias", "vector/LineString", "id:Integer"),
+          ("Humedal", "vector/Polygon", "id:Integer"),
+          ("Veredas", "vector/LineString", "id:Integer")]
 CTX = ("SRC del mapa: EPSG:6372\nCapa activa: zona de estudio [id=l4]\n" + "\n".join(
     "- %s [id=l%d] %s, SRC EPSG:6372, visible, %s" % (
         n, i, g, "100 entidades, campos: " + f if f else "1 banda" if n == "MDE" else "4 bandas")

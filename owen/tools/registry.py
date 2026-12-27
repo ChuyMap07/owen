@@ -194,12 +194,15 @@ class Tool:
             clean[p.name] = value
         return clean
 
-    def describe(self):
+    def signature(self):
         parts = []
         for p in self.params:
             enum = "=" + "|".join(map(str, p.enum)) if p.enum else ""
             parts.append("%s%s:%s%s" % (p.name, "" if p.required else "?", p.type, enum))
-        return "- %s(%s) [%s]: %s" % (self.name, ", ".join(parts), self.risk, self.description)
+        return "- %s(%s) [%s]" % (self.name, ", ".join(parts), self.risk)
+
+    def describe(self):
+        return self.signature() + ": " + self.description
 
 
 class ToolRegistry:

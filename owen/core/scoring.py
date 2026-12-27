@@ -1,13 +1,14 @@
 """Compara la respuesta de un modelo con la respuesta esperada (puro, sin dependencias)."""
 
 import json
+import re
 from collections import defaultdict
 
 from .schema import ParseError, parse_response
 from .text import normalize, parse_color, similarity
 
 # Argumentos cuyo valor exacto importa; el resto (mensajes, nombres de salida) se ignora.
-IGNORED_ARGS = {"output_name", "item_id", "explanation"}
+IGNORED_ARGS = {"explanation"}
 
 
 def _norm(value, key=None):
@@ -29,7 +30,7 @@ def _norm(value, key=None):
 
 
 # Argumentos que la herramienta deduce sola si faltan (p. ej. el único layout del proyecto).
-INFERABLE_ARGS = {"layout"}
+INFERABLE_ARGS = set()
 LAYER_KEYS = {"layer", "INPUT", "OVERLAY", "POLYGONS", "POINTS", "extent_layer"}
 FUZZY_KEYS = {"ramp"}
 # Peticiones de información que pueden responderse leyendo el contexto o consultando con una herramienta.
@@ -37,14 +38,8 @@ INFO_TOOLS = {"list_layers", "inspect_layer", "list_map_views", "list_layouts", 
 
 
 def _same_layer(gold, pred):
-    """Acepta el id exacto o el nombre de la capa (los ids empiezan por el nombre)."""
-    if not isinstance(gold, str) or not isinstance(pred, str):
-        return gold == pred
-    g, p = normalize(gold), normalize(pred)
-    if g == p:
-        return True
-    slug = "".join(c if c.isalnum() else "_" for c in p)
-    return len(slug) >= 3 and g.startswith(slug)
+    """Nunca aceptar un prefijo ambiguo como identificador."""
+    return gold == pred
 
 
 _ITEM_KINDS = {"mapa": ("mapa", "map", "marco"), "leyenda": ("leyenda", "legend", "simbologia"),
@@ -58,7 +53,11 @@ def _item_kind(value):
 
 
 def _value_match(key, gold, pred):
-    if key in LAYER_KEYS:
+    if isinstance(gold, bool) != isinstance(pred, bool):
+        return False
+    if key in ("expression", "sql", "path", "file", "field", "item_id"):
+        return gold == pred
+    if key in LAYER_KEYS or key in {"nir", "red", "raster", "mask", "other", "overlay", "polygons", "points", "dem", "join", "layout", "output_name"}:
         return _same_layer(gold, pred)
     if key == "item" and isinstance(gold, str) and isinstance(pred, str):
         return _item_kind(gold) == _item_kind(pred)  # «leyenda», «Leyenda 1», «la simbología»…
@@ -70,7 +69,9 @@ def _value_match(key, gold, pred):
 
 
 def args_match(gold, pred):
-    """Todos los argumentos esperados están presentes y equivalen (extras opcionales permitidos)."""
+    """Todos los argumentos esperados están presentes y equivalen (sin añadir parámetros operativos)."""
+    if set(pred) - set(gold) - {"explanation"}:
+        return False
     for key, value in gold.items():
         if key in IGNORED_ARGS:
             continue
@@ -83,6 +84,43 @@ def args_match(gold, pred):
     return True
 
 
+_COUNT = re.compile(
+    r"(?:(?:en total )?(?:hay|son|se encontraron|se contabilizaron|se contaron|"
+    r"la capa (?:tiene|contiene|cuenta con)|el resultado es de|el total es de) )"
+    r"(?P<number>\d+) (?P<kind>[\wáéíóúüñ]+)(?P<scope> .+)?", re.I)
+_TOTAL = re.compile(r"(?:el )?(?:total|número) de (?P<kind>\w+)(?: es(?: de)?|:) (?P<number>\d+)", re.I)
+_GENERIC = {"entidad", "entidades", "registro", "registros", "elemento", "elementos"}
+_ASK = re.compile(
+    r"(?:(?:(?:con |en )?que|cual es|cuales son|indica|indicame|dime|especifica|necesito saber) )"
+    r"(?:(?:el )?nombre de )?(?:la |el |las |los )?"
+    r"(?P<data>capa|campo|distancia(?: y (?:la )?unidad(?: de medida)?)?|unidad|"
+    r"sistema de referencia de coordenadas|src|archivo|formato|banda)"
+    r"(?: (?:que )?(?:quieres|deseas|debo|deberia|vamos a|quieres que) (?:usar|utilizar|use|utilice|trabajar))?")
+
+
+def _message_key(text, action):
+    """Sólo equivalencias explícitas. Conservar cantidades, signos, nombres y el ámbito del resultado."""
+    text = " ".join(text.split()).rstrip(".!?").lstrip("¿¡").strip()
+    if action == "ask":
+        question = re.sub(r"^por favor,? |,? por favor$", "", normalize(text))
+        match = _ASK.fullmatch(question)
+        if match:
+            data = match["data"].replace(" y la unidad", " y unidad").removesuffix(" de medida")
+            return "dato", data.replace("sistema de referencia de coordenadas", "src")
+    elif action == "answer":
+        count = _COUNT.fullmatch(text) or _TOTAL.fullmatch(text)
+        if count:
+            kind = count["kind"]
+            if kind.lower() in _GENERIC:
+                kind = "entidades"
+            return "conteo", count["number"], kind, count.groupdict().get("scope")
+        crs = re.fullmatch(r"(?:el )?(?:src|sistema de referencia de coordenadas)(?: de la capa)?"
+                           r"(?: es|:) (EPSG:\d+)", text, re.I)
+        if crs:
+            return "src", crs[1].upper()
+    return "literal", text
+
+
 def score(gold_text, pred_text):
     gold = json.loads(gold_text)
     result = {"valid": False, "action": False, "tools": False, "args": False}
@@ -93,11 +131,9 @@ def score(gold_text, pred_text):
     result["valid"] = True
     result["action"] = pred.action == gold["action"]
     gold_steps = gold.get("steps") or []
-    if gold["action"] == "answer" and pred.action == "tools" and pred.steps and \
-            all(s.tool in INFO_TOOLS for s in pred.steps):
-        return {"valid": True, "action": True, "tools": True, "args": True}  # consultar antes de responder
     if gold["action"] != "tools":
-        result["tools"] = result["args"] = result["action"]
+        expected = _message_key(str(gold.get("message", "")), gold["action"])
+        result["tools"] = result["args"] = result["action"] and _message_key(pred.message, pred.action) == expected
         return result
     # Herramientas generales (download_data(source=inegi)…) y viejas (download_inegi_charts) cuentan igual.
     from .toolset import canonical

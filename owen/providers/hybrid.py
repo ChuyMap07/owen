@@ -151,6 +151,9 @@ class HybridProvider(ModelProvider):
                 from ..core.planner import complete_distance
                 prev = messages[users[-2]]["content"]
                 completed = complete_distance(prev, asked, messages[-1]["content"]) if not area else None
+                if asked and not completed:
+                    from .linked_analysis import complete_zone
+                    completed = complete_zone(prev, asked, messages[-1]["content"], ctx)
                 place = understand.answered_state(asked, messages[-1]["content"]) if asked else None
                 if place and not completed and not name:         # «¿De qué estado?» → «Colima»
                     completed = "%s de %s" % (prev.rstrip(" .!"), place)
@@ -271,8 +274,9 @@ class HybridProvider(ModelProvider):
                 self.last_route = "rules"
                 self._rules_turn = True
                 from ..core.i18n import translate_text
-                return json.dumps({"action": "tools", "message": translate_text(amended[0], self.reply_lang or "es"), "steps": amended[1]},
-                                  ensure_ascii=False)
+                return json.dumps({"action": "tools" if amended[1] else "ask",
+                                   "message": translate_text(amended[0], self.reply_lang or "es"),
+                                   "steps": amended[1]}, ensure_ascii=False)
         if self.reply_lang not in (None, "es"):
             # Las reglas solo entienden español: en otros idiomas todo va al modelo (que responde en ese idioma).
             first = bool(messages) and messages[-1].get("role") == "user" and \

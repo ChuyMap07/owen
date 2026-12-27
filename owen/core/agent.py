@@ -360,6 +360,10 @@ class Agent:
         low = text.lower()
         claims = re.match(r"^(?:listo[:,.!]?\s*)?(?:ya\s+)?(?:ejecut[eé]|hice|cre[eé]|recort[eé]|gener[eé]|"
                           r"calcul[eé]|agregu[eé]|cargu[eé]|guard[eé]|apliqu[eé]|convert[ií]|export[eé])\b", low)
+        if claims and results and not results[-1][0]:
+            msg = "No se completó %s. %s" % (results[-1][1], results[-1][2][:240])
+            self.messages[-1]["content"] = json.dumps({"action": "answer", "message": msg, "steps": []}, ensure_ascii=False)
+            return Decision(ANSWER, msg)
         if claims and not any(ok for ok, _t, _e in results):
             rejected = any(m["role"] == "user" and m.get("content", "").startswith("PLAN RECHAZADO")
                            for m in self.messages[-4:])
@@ -380,11 +384,28 @@ class Agent:
 
     def record_results(self, results):
         """results: lista de dicts {"tool", "ok", "result"|"error"}."""
+        if results and not results[-1].get("ok"):
+            from .errors import hints_text
+            hint = hints_text(str(results[-1].get("error", "")))
+            if hint:
+                results = list(results[:-1]) + [dict(results[-1], diagnostico=hint[:450])]
         if self.tool_api >= 2:
             from .toolset import general_of
             results = [dict(r, tool=general_of(r.get("tool")) or r.get("tool")) for r in results]
         payload = json.dumps(results, ensure_ascii=False, default=str)
         limit = min(self.result_chars, self.budget_tokens // 4 * 3) if self.budget_tokens else self.result_chars
+        if len(payload) > limit and len(results) > 1 and any(r.get("tool") == "extract_by_location" for r in results):
+            # Conserva la secuencia y el estado de cada paso, incluso si sobran detalles de las capas intermedias.
+            compact = [dict(tool=r.get("tool"), ok=r.get("ok") is True) for r in results]
+            last = results[-1]
+            payload = json.dumps(compact[:-1] + [last], ensure_ascii=False, default=str)
+            if len(payload) > limit:
+                result = last.get("result")
+                if isinstance(result, dict):
+                    compact[-1]["result"] = {k: result[k] for k in ("message", "count", "matched") if k in result}
+                if last.get("error"):
+                    compact[-1]["error"] = last["error"]
+                payload = json.dumps(compact, ensure_ascii=False, default=str)
         if len(payload) > limit:
             payload = payload[:limit] + "... [recortado]"
         self.messages.append({"role": "user", "content":

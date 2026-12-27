@@ -4,8 +4,10 @@ from .text import normalize
 
 VECTOR_LIMIT = 128
 GRID = 64
-OUTPUT_TOOLS = {"ndvi_trend", "buffer_layer", "centroids", "reproject_layer", "clip_layer", "dissolve_layer",
-                "near_features", "fix_topology", "slope", "aspect", "hillshade", "contours"}
+OUTPUT_TOOLS = {"ndvi", "spectral_index", "ndvi_trend", "buffer_layer", "centroids",
+                "reproject_layer", "clip_layer", "dissolve_layer",
+                "near_features", "fix_topology", "zonal_statistics", "extract_by_location",
+                "intersect_layers", "difference_layers", "sample_raster_values", "slope", "aspect", "hillshade", "contours"}
 
 
 def compare(facts, expected=None):
@@ -55,6 +57,8 @@ def compare(facts, expected=None):
         else:
             lo, hi = facts["min"], facts["max"]
             lines.append("Rango observado · %g a %g" % (lo, hi))
+            if expected.get("aspect") and (lo < -1 or hi > 360):
+                problems.append("Orientación fuera del intervalo esperado. Comprueba valores sin dirección.")
             if expected.get("slope") and (lo < 0 or (expected["slope"] == "degrees" and hi > 90)):
                 problems.append("Pendientes fuera de rango. Comprueba la unidad de salida y NoData.")
     return lines, problems
@@ -75,6 +79,15 @@ def _local(layer):
 
 def expectation(step, tools):
     """Captura antes de ejecutar. «Último resultado» puede referirse a otra capa después."""
+    if step.tool == "aspect":
+        return {"aspect": True}
+    if step.tool in ("sample_raster_values", "zonal_statistics"):
+        key = "points" if step.tool == "sample_raster_values" else "polygons"
+        try:
+            source = tools.resolve_layer(step.args[key])
+            return {"count": source.featureCount()} if _local(source) else {}
+        except (KeyError, RuntimeError, AttributeError, ValueError):
+            return {}
     if step.tool == "slope":
         unit = normalize(step.args.get("unit", "grados"))
         return {"slope": "percent" if unit.startswith(("porc", "perc", "%")) else "degrees"}

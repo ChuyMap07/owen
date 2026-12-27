@@ -8,6 +8,7 @@
 Se repite el plan anterior cambiando sólo ese dato. Lo que ya se creó no se borra."""
 
 import json
+import math
 import re
 
 from ..core import gis_knowledge as gk
@@ -18,9 +19,13 @@ _LEAD = re.compile(r"^(?:(?:no|y|e|o|pero|ahora|mejor|tambien|ok|bueno|entonces|
                    r"con?viertel[oa]s?|haz(?:me)?l[oa]s?|haz(?:me)? (?:uno|una|otro|otra)|uno|una|otro|otra|make it|i want it)\b\s*)?"
                    r"(?:(?:que sea|sea)\s+)?")
 _TAIL = re.compile(r"[\s,]*(?:por favor|gracias|please|tambien|mejor)?[\s.!?¿¡]*$")
-_DIST = re.compile(r"^(?:a |de |en |con |cada )*(?P<v>\d+(?:[.,]\d+)?)\s*(?P<u>km|kms|kilometros?|m|mts|metros?|kilometers?|meters?)$")
+_DIST = re.compile(r"^(?:a |de |en |con |cada )*(?P<v>\d+(?:[.,]\d+)?)\s*(?P<u>km|kms|kilometros?|m|mts|metros?|kilometers?|meters?)"
+                   r"(?: (?:de|del|para) (?P<ref>.+))?$")
 _CLASSES = re.compile(r"^(?:a |de |en |con )*(?P<v>\d{1,2})\s*(?:clases|rangos|intervalos|categorias|classes)$")
 _DISTANCE_KEYS = ("distance", "interval")
+_SPATIAL = {"buffer_layer", "extract_by_location", "extract_to_new_layer", "count_features", "query_features"}
+_WHICH = "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?"
+_UNKNOWN = "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa."
 
 
 def _last_plan(messages):
@@ -38,7 +43,7 @@ def _last_plan(messages):
             try:
                 results = json.loads(content.split("\n", 1)[1])
             except (IndexError, ValueError):
-                results = "[recortado]" in content[-20:] and '"ok": false' not in content or None
+                return None
             continue
         if results is None:
             continue
@@ -46,10 +51,15 @@ def _last_plan(messages):
             plan = json.loads(content)
         except (TypeError, ValueError):
             continue
-        if isinstance(plan, dict) and plan.get("steps"):
-            done = results is True or (isinstance(results, list) and results
-                                       and all(isinstance(r, dict) and r.get("ok") for r in results))
-            return [s for s in plan["steps"] if isinstance(s, dict)] if done else None
+        if isinstance(plan, dict) and plan.get("action") == "tools":
+            steps = plan.get("steps")
+            if not (isinstance(steps, list) and steps and isinstance(results, list) and len(results) == len(steps)):
+                return None
+            done = all(isinstance(s, dict) and isinstance(s.get("args", {}), dict)
+                       and isinstance(s.get("tool"), str) and s["tool"]
+                       and isinstance(r, dict) and r.get("ok") is True and r.get("tool") == s["tool"]
+                       for s, r in zip(steps, results))
+            return steps if done else None
     return None
 
 
@@ -107,24 +117,86 @@ def _layer_swap(rest, steps, context):
     return _swap(steps, change) if key else None
 
 
+def _short_request(text):
+    n = " ".join(normalize(text).replace("¿", " ").replace("¡", " ").split())
+    if len(n.split()) > 9:
+        return ""
+    return _TAIL.sub("", _LEAD.sub("", n, count=1)).strip()
+
+
+def _clarified_distance(messages, reply, context):
+    """Una respuesta con el nombre de la capa sólo completa nuestra pregunta inmediata."""
+    from ..core.i18n import LANGS, translate_text
+    if len(messages) < 5 or messages[-2].get("role") != "assistant" or messages[-3].get("role") != "user":
+        return None
+    try:
+        question = json.loads(messages[-2]["content"])
+    except (TypeError, ValueError, KeyError):
+        return None
+    if not isinstance(question, dict) or question.get("action") != "ask":
+        return None
+    if not any(question.get("message") == translate_text(_WHICH, lang) for lang in LANGS):
+        return None
+    previous = _short_request(messages[-3].get("content") or "")
+    amount = _DIST.match(previous)
+    if amount and not amount.group("ref") and _named_layers(reply, context):
+        return previous + " de " + reply
+
+
+def _named_layers(ref, context):
+    names = {ref, re.sub(r"^(?:el|la|las|los) ", "", ref)}
+    return [l for l in gk.context_layers(context) if normalize(l["name"]) in names]
+
+
 def amend_plan(messages, context):
-    """(mensaje, pasos) si la petición sólo cambia un dato de la anterior; si no, None."""
+    """(mensaje, pasos) para un cambio. Una lista vacía pide una aclaración sin ejecutar nada."""
+    rest = _short_request(messages[-1].get("content") or "") if messages else ""
+    if not rest:
+        return None
+    clarified = _clarified_distance(messages, rest, context)
+    if clarified:
+        messages = messages[:-3] + messages[-1:]
+        rest = clarified
     steps = _last_plan(messages)
     if not steps:
         return None
-    text = messages[-1].get("content") or ""
-    n = " ".join(normalize(text).replace("¿", " ").replace("¡", " ").split())
-    if len(n.split()) > 9:
-        return None
-    rest = _TAIL.sub("", _LEAD.sub("", n, count=1)).strip()
-    if not rest:
-        return None
+    tools = {s["tool"] for s in steps}
     m = _DIST.match(rest)
+    if "extract_by_location" in tools and (not m or not tools <= _SPATIAL):
+        return None
     if m:
+        buffers = [s["args"].get("layer") for s in steps
+                   if s["tool"] == "buffer_layer" and "distance" in s.get("args", {})]
+        ref = m.group("ref")
+        if ref and not buffers:
+            return None
+        if (ref or len(buffers) > 1) and not tools <= _SPATIAL:
+            return None
+        if not any(k in s.get("args", {}) for s in steps for k in _DISTANCE_KEYS):
+            return None
         value = float(m.group("v").replace(",", "."))
         km = m.group("u").startswith("k")
+        if not math.isfinite(value * 1000) or value <= 0 or re.search(r"[.,]\d{3}$", m.group("v")):
+            return "Escribe una distancia positiva en metros o kilómetros sin separador de miles.", []
+        target = None
+        if ref:
+            named = _named_layers(ref, context)
+            if len(named) != 1 or buffers.count(named[0]["id"]) != 1:
+                return _UNKNOWN, []
+            target = named[0]["id"]
+        elif len(buffers) > 1:
+            return _WHICH, []
+        if "extract_by_location" in tools:
+            present = {layer["id"] for layer in gk.context_layers(context)}
+            for step in steps:
+                for key in ("layer", "other"):
+                    layer = step.get("args", {}).get(key)
+                    if isinstance(layer, str) and not layer.startswith("{paso-") and layer not in present:
+                        return "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.", []
 
-        def change(_tool, args):
+        def change(tool, args):
+            if target is not None and (tool != "buffer_layer" or args.get("layer") != target):
+                return None
             key = next((k for k in _DISTANCE_KEYS if k in args), None)
             if not key:
                 return None

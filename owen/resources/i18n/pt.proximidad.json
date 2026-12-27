@@ -1,0 +1,20 @@
+{
+ "No encuentro «%s» entre las capas o sus valores. ¿Qué capa de polígonos delimita esa zona?": "Não encontrei “%s” nas camadas nem nos seus valores. Qual camada de polígonos delimita essa zona?",
+ "Hay varias coincidencias para «%s». Añade «de la capa» y el nombre de la capa de polígonos.": "Há várias correspondências para “%s”. Acrescente “de la capa” e o nome da camada de polígonos.",
+ "¿Quieres consultar los puntos o preparar un mapa para imprimir?": "Quer consultar os pontos ou preparar um mapa para impressão?",
+ "Indica una sola capa de referencia para la distancia a «%s».": "Indique uma única camada de referência para a distância até “%s”.",
+ "Extraigo los puntos que cumplen las condiciones y preparo un mapa para imprimir.": "Vou extrair os pontos que atendem às condições e preparar um mapa para impressão.",
+ "¿Qué campo numérico contiene la pendiente en porcentaje? Necesito distinguir entre porcentajes y grados.": "Qual campo numérico contém a declividade em porcentagem? Preciso distinguir porcentagem de graus.",
+ "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?": "Há várias distâncias. Para qual camada deseja alterar a distância?",
+ "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa.": "Não consigo associar essa camada a uma única distância. Informe a distância e o nome exato da camada.",
+ "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.": "Uma camada da análise mudou. Peça o plano novamente com as camadas atuais.",
+ "Indica una sola capa de puntos por su nombre completo.": "Indique o nome completo de uma única camada de pontos.",
+ "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indique uma distância positiva em metros ou quilômetros sem separador de milhares.",
+ "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indique cada campo numérico e seu limite. Ligue as condições com «e».",
+ "Une las condiciones espaciales con «y» e indica una capa por condición.": "Ligue as condições espaciais com «e» e indique uma camada por condição.",
+ "¿Qué capa de polígonos delimita la zona?": "Qual camada de polígonos delimita a área?",
+ "Listo hasta 50 puntos que cumplen todas las condiciones.": "Listo até 50 pontos que atendem a todas as condições.",
+ "Cuento los puntos que cumplen todas las condiciones.": "Conto os pontos que atendem a todas as condições.",
+ "Extraigo en una capa nueva los puntos que cumplen todas las condiciones.": "Extraio os pontos que atendem a todas as condições para uma nova camada.",
+ "El plan es demasiado largo. Divide la consulta en dos partes.": "O plano é muito longo. Divida a consulta em duas partes."
+}

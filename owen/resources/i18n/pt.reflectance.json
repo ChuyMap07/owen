@@ -1,0 +1,5 @@
+{
+ "Resultado provisional. Confirma que las bandas flotantes sin escala ya contienen reflectancia.": "Resultado provisório. Confirme se as bandas de ponto flutuante sem escala já contêm valores de reflectância.",
+ "La imagen parece contener DN flotantes. Especifica escala y offset en GDAL.": "A imagem parece conter números digitais de ponto flutuante. Especifique a escala e o deslocamento no GDAL.",
+ "Faltan factores de escala en algunas bandas.": "Faltam fatores de escala em algumas bandas."
+}

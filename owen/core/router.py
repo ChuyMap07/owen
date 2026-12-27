@@ -228,7 +228,7 @@ KEYWORDS = {
               "multicriterio", "ponderad", "aptitud", "riesgo", "detecta", "detectar", "deteccion", "segmenta",
               "arboles", "copas", "autos", "carros", "aviones", "barcos", "edificios", "huellas", "techos",
               "caminos", "onnxruntime", "instala", "descarga el modelo", "sam ", "segment anything"],
-    "teledeteccion": ["satelite", "que cambio", "zonas dudosas", "exactitud", "landsat", "sentinel", "ndvi", "ndwi", "ndbi", "mndwi", "savi", "evi", "nbr", "banda",
+    "teledeteccion": ["satelite", "que cambio", "zonas dudosas", "exactitud", "landsat", "sentinel", "ndvi", "ndwi", "ndbi", "mndwi", "ndsi", "savi", "evi", "nbr", "banda",
                       "composicion", "falso color", "color natural", "rgb", "satelit", "imagen", "clasificacion",
                       "supervisad", "k-means", "kmeans", "deforest", "cobertura vegetal", "vegetacion", "espectral",
                       "reflectancia", "escena"],
@@ -670,17 +670,31 @@ def select_tools(request, available, code_enabled=False, designer=False, wide=Fa
     return chosen, rest
 
 
-def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False, api=1):
+def tools_text(registry, request, code_enabled=False, context=None, available=None, wide=False, api=1, compact=False):
     """api 1 = herramientas de siempre (modelo v7, idéntico a antes); api 2 = generales (ver core/toolset.py)."""
     from .designer import in_designer
-    names = registry.names() if available is None else [n for n in registry.names() if n in set(available)]
+    allowed = None if available is None else set(available)
+    names = [n for n in registry.names() if (allowed is None or n in allowed) and (code_enabled or n != "run_pyqgis")]
     names = toolset.visible(names, api)
     if available is not None and len(names) <= 14:   # modos con pocas herramientas: todas en detalle
         return registry.describe_some(names)
     designer = in_designer(context)
+    tasks = task_tools(request, context) if api >= 2 else ()
     chosen, rest = select_tools(request, names, code_enabled, designer=designer, wide=wide, api=api,
-                                maps=map_tools(request, context) if api >= 2 else (),
-                                tasks=task_tools(request, context) if api >= 2 else ())
+                                maps=map_tools(request, context) if api >= 2 else (), tasks=tasks)
+    if compact and api >= 2 and not designer and rest:
+        from .assistant_context import shortlist
+        pool = set(chosen + rest)
+        picks = shortlist(registry, request, pool, api, chosen, 15 if wide else 10, context, tasks)
+        if picks:
+            # Para las categorías originales se conservan parámetros, tipos y riesgo.
+            # Solo se acortan las descripciones, nunca se pierde una firma por el límite de diez.
+            extra = [n for n in chosen if n not in picks]
+            text = "Herramientas candidatas. Si falta una, pide describe_tools o aclara la petición.\n"
+            text += registry.describe_some(picks)
+            if extra:
+                text += "\nOtras firmas disponibles\n" + "\n".join(registry.get(n).signature() for n in extra)
+            return text
     if not designer:              # en el diseñador las de layout van primero a propósito
         chosen = _canonical(chosen, api)
     if not rest:

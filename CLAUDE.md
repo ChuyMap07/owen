@@ -563,6 +563,15 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   `provider.full_history` = la conversación sin recortar, sólo para las reglas. `repair_expression` corrige mayúsculas y acentos de campos y valores;
   `text.path_in` = la ruta que escribió la persona. Falta (entrenar): encadenar pasos sigue en 0 de 12. Pruebas `pruebas/dia_a_dia_ml.py` y
   `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
+- **Copia local de revisión** (26-dic). Se combinaron #184 y #186 en `local/owen-planes` conservando ambas listas en `result_review.OUTPUT_TOOLS`. Se añadieron filtros numéricos de proximidad con confirmación, conteo, lista y comprobación de SRC, una definición de SRC en Acciones y `Probar_Owen.cmd`. Ver `EMPEZAR_AQUI.md`. Pruebas sintéticas en QGIS 4.0.2 de Windows. Sin publicar ni cambiar los pesos.
+
+- **Planes espaciales con varias condiciones**. En `providers/linked_analysis.py` se encadenan filtros numéricos, zonas y distancias sobre los puntos del paso anterior. Ver `pruebas/proximidad_t.py` y `pruebas/qgis_local/proximidad_t.py`. La v12 sigue su curso y se conservan los cuadernos v12 a v19. El criterio de distribución está en `EMPEZAR_AQUI.md`.
+
+- **Seguimiento y pausa de consultas espaciales**. En `providers/amend_rules.py` solo se cambia la distancia identificada tras comprobar todos los resultados. Una pausa conserva los pasos sin iniciar en el chat abierto. Ver `pruebas/seguimiento_espacial_t.py`, `pruebas/qgis_local/proximidad_t.py` y el capítulo 03 del manual.
+
+- **Validación en Windows**. Consultar `docs/validacion/README.md` para el examen de reglas y la comparación espacial con v11. Los índices marcan como provisional la reflectancia flotante supuesta y revisan la magnitud también en archivos renombrados. Ver `pruebas/qgis_local/reflectancia_t.py` y el capítulo 13.
+
+- **Consultas por zona y revisión del selector**. La API 2 prioriza las herramientas del plan y conserva las firmas clásicas. El evaluador reconoce paráfrasis acotadas. Las consultas por ubicación distinguen atributos, polígonos homónimos y conteos por zona, con mapa opcional de los puntos resultantes. Ver `docs/validacion/README.md`, `pruebas/zonas_t.py` y `pruebas/equivalencia_t.py`.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

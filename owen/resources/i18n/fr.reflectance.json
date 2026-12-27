@@ -1,0 +1,5 @@
+{
+ "Resultado provisional. Confirma que las bandas flotantes sin escala ya contienen reflectancia.": "Résultat provisoire. Vérifiez que les bandes à virgule flottante sans facteur d’échelle contiennent déjà des valeurs de réflectance.",
+ "La imagen parece contener DN flotantes. Especifica escala y offset en GDAL.": "L’image semble contenir des valeurs numériques brutes à virgule flottante. Indiquez le facteur d’échelle et le décalage dans GDAL.",
+ "Faltan factores de escala en algunas bandas.": "Le facteur d’échelle manque pour certaines bandes."
+}

@@ -78,6 +78,8 @@ def check_steps(request, steps, context=None, lang="es"):
         if step.tool == "undo_last_change" and not _UNDO.search(req):
             return ("El usuario no pidió deshacer nada. Responde a su petición actual: «%s»." % request)
         refs = [step.args.get(k) for k in _LAYER_KEYS if k in step.args]
+        if step.tool == "extract_by_location":
+            refs.append(step.args.get("other"))
         params = step.args.get("parameters")
         if isinstance(params, dict):
             refs += [params.get(k) for k in _LAYER_KEYS if k in params]

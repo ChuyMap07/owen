@@ -1,5 +1,5 @@
 """Percepción remota y análisis para las clases de cartografía: cargar Landsat/Sentinel, composiciones RGB,
-índices espectrales (NDVI, NDWI, MNDWI, NDBI, SAVI, EVI, NBR, NDMI, BSI), clasificación no supervisada (k-means),
+índices espectrales (NDVI, NDWI, MNDWI, NDSI, NDBI, SAVI, EVI, NBR, NDMI, BSI), clasificación no supervisada (k-means),
 cambio y cobertura de vegetación, deforestación, zonas inundables, proximidad, susceptibilidad a deslizamientos y
 cambio de uso de suelo. Todo con GDAL y numpy (vienen con QGIS)."""
 
@@ -10,13 +10,14 @@ import re
 from qgis.core import QgsProject, QgsRasterLayer, QgsVectorLayer
 
 from ..core.text import normalize
-from . import rkit
+from . import rkit, reflectance
 from .registry import RISK_EDIT, Param, ToolError
 
 INDEX_INFO = {
     "ndvi": ("NDVI", ("nir", "red"), "vegetación"),
     "ndwi": ("NDWI", ("green", "nir"), "agua (McFeeters)"),
     "mndwi": ("MNDWI", ("green", "swir1"), "agua (modificado)"),
+    "ndsi": ("NDSI", ("green", "swir1"), "nieve"),
     "ndbi": ("NDBI", ("swir1", "nir"), "zonas construidas"),
     "savi": ("SAVI", ("nir", "red"), "vegetación con suelo expuesto"),
     "evi": ("EVI", ("nir", "red", "blue"), "vegetación densa"),
@@ -124,6 +125,8 @@ def register(qtools):
                 label = rkit.SENSOR_NAMES[key]
                 if key == "sentinel2" and cnt >= 12:
                     roles.update({"nir": 8, "swir1": cnt - 1, "swir2": cnt})
+            if roles is None and override:
+                roles, label = {}, "bandas indicadas"
             if roles is None:
                 raise ToolError("No sé qué banda es cada una en '%s' (%d bandas). Dímelo, p. ej. bands "
                                 "'nir=5, red=4, green=3'." % (lyr.name(), cnt))
@@ -138,23 +141,6 @@ def register(qtools):
         roles = {k: v for k, v in roles.items() if 1 <= v <= cnt}
         return roles, label, assumed
 
-    def _scale(ds, arrs, label):
-        """Pasa números digitales a reflectancia cuando hace falta (Landsat Colección 2 / ×10000)."""
-        import numpy as np
-        dt = ds.GetRasterBand(1).DataType
-        from osgeo import gdal
-        if dt in (gdal.GDT_Float32, gdal.GDT_Float64):
-            return arrs, None
-        sample = np.concatenate([a[np.isfinite(a)][::97] for a in arrs.values()]) if arrs else np.array([])
-        if not sample.size:
-            return arrs, None
-        med = float(np.nanmedian(sample))
-        if "landsat" in (label or "").lower() and med > 5000:
-            return {k: a * 0.0000275 - 0.2 for k, a in arrs.items()}, "Landsat Colección 2 (×0.0000275 − 0.2)"
-        if float(np.nanmax(sample)) > 2:
-            return {k: a / 10000.0 for k, a in arrs.items()}, "÷ 10000"
-        return arrs, None
-
     def _index_array(lyr, index, bands=None, ref_ds=None):
         import numpy as np
         index = normalize(index or "ndvi").replace(" ", "")
@@ -164,8 +150,15 @@ def register(qtools):
         ds = rkit.open_ds(lyr)
         # ¿ya es un ráster del índice?
         if lyr.bandCount() == 1:
-            if normalize(lyr.name()).replace(" ", "").find(index) >= 0 or normalize(lyr.name()).startswith(index):
-                return rkit.band(ds, 1, ref_ds), ds, None, name, []
+            tag = ds.GetMetadataItem("OWEN_INDEX")
+            if (tag and tag.lower() == index) or (not tag and re.search(
+                    r"(?<![a-z])" + index + r"(?![a-z])", normalize(lyr.name()))):
+                from .ndvi_series import _read
+                data = _read(ds, (0, 0, ds.RasterXSize, ds.RasterYSize))
+                if not np.isfinite(data).any():
+                    raise ToolError("El índice no contiene datos válidos.")
+                return (reflectance.aligned(data, ds, ref_ds), ds, None, name,
+                        [ds.GetMetadataItem("OWEN_METHOD") or "Índice previo"])
             raise ToolError("'%s' tiene una sola banda: para el %s necesito la imagen con varias bandas (o capas "
                             "de banda separadas con raster_calculator)." % (lyr.name(), name))
         roles, label, assumed = _sensor(lyr, bands)
@@ -173,34 +166,18 @@ def register(qtools):
         if miss:
             raise ToolError("Para el %s necesito la banda %s y no sé cuál es en '%s'. Indícala, p. ej. bands "
                             "'%s=5'." % (name, "/".join(miss), lyr.name(), miss[0]))
-        arrs = {r: rkit.band(ds, roles[r], ref_ds) for r in needs}
-        arrs, scaled = _scale(ds, arrs, label)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            if index == "savi":
-                a = 1.5 * (arrs["nir"] - arrs["red"]) / (arrs["nir"] + arrs["red"] + 0.5)
-            elif index == "evi":
-                a = 2.5 * (arrs["nir"] - arrs["red"]) / (arrs["nir"] + 6 * arrs["red"] - 7.5 * arrs["blue"] + 1)
-            elif index == "bsi":
-                s1 = arrs["swir1"] + arrs["red"]
-                s2 = arrs["nir"] + arrs["blue"]
-                a = (s1 - s2) / (s1 + s2)
-            else:
-                x, y = arrs[needs[0]], arrs[needs[1]]
-                a = (x - y) / (x + y)
-        a[~np.isfinite(a)] = np.nan
-        if index in ("savi", "evi"):
-            a = np.clip(a, -1, 1)
+        if len(set(roles[r] for r in needs)) != len(needs):
+            raise ToolError("Cada componente del índice requiere una banda distinta.")
+        a, notes = reflectance.calculate(index, {r: (ds, roles[r]) for r in needs})
+        a = reflectance.aligned(a, ds, ref_ds)
         info = "bandas %s de %s" % (", ".join("%s=%d" % (r, roles[r]) for r in needs), label)
-        notes = []
         if assumed:
             notes.append("Supuse qué banda es cada una por el número de bandas (%d); si no es así, dímelo." %
                          lyr.bandCount())
-        if scaled:
-            notes.append("Pasé los valores a reflectancia: %s." % scaled)
         return a, ds, info, name, notes
 
     def _style_index(lyr, index):
-        if index in ("ndwi", "mndwi", "ndmi"):
+        if index in ("ndwi", "mndwi", "ndmi", "ndsi"):
             rkit.ramp(lyr, WATER_STOPS)
         elif index in ("ndbi", "bsi"):
             rkit.ramp(lyr, BUILT_STOPS)
@@ -234,8 +211,13 @@ def register(qtools):
                 if not m:
                     continue
                 pre, b = m.group(1), m.group(2).upper()
-                scenes.setdefault((root, pre), {})[b] = os.path.join(root, fn)
-            if root.count(os.sep) - path.count(os.sep) >= 3:
+                # En SAFE las bandas de una escena se reparten entre R10m, R20m y R60m.
+                parent = os.path.dirname(root) if os.path.basename(root) in ("R10m", "R20m", "R60m") else root
+                group = scenes.setdefault((parent, pre), {})
+                source = os.path.join(root, fn)
+                if b not in group or source < group[b]:
+                    group[b] = source
+            if root.count(os.sep) - path.count(os.sep) >= 5:
                 break
         if not scenes:
             raise ToolError("En '%s' no hay bandas con nombre …_B4.TIF / …_SR_B4.TIF / …_B04.jp2. Si la imagen ya "
@@ -390,13 +372,13 @@ def register(qtools):
     # ------------------------------------------------------------------ índices espectrales
     @reg.tool("spectral_index",
               "Índice espectral de una imagen multibanda: NDVI (vegetación), NDWI (agua, McFeeters: verde/NIR), "
-              "MNDWI (agua: verde/SWIR), NDBI (zonas construidas: SWIR/NIR), SAVI, EVI, NBR (quemas), NDMI "
+              "MNDWI (agua: verde/SWIR), NDSI (nieve), NDBI (zonas construidas: SWIR/NIR), SAVI, EVI, NBR (quemas), NDMI "
               "(humedad) o BSI (suelo desnudo). Reconoce las bandas de Landsat 4–9 y Sentinel-2 (o indícalas en "
               "bands, p. ej. 'nir=5, red=4') y convierte a reflectancia cuando hace falta. Ráster nuevo con colores "
               "e interpretación.",
               [Param("layer", "string", "imagen multibanda"),
                Param("index", "string", "índice", required=False, default="ndvi",
-                     enum=["ndvi", "ndwi", "mndwi", "ndbi", "savi", "evi", "nbr", "ndmi", "bsi"]),
+                     enum=["ndvi", "ndwi", "mndwi", "ndsi", "ndbi", "savi", "evi", "nbr", "ndmi", "bsi"]),
                Param("bands", "string", "bandas si no son las usuales, p. ej. 'nir=5, red=4'", required=False)],
               risk=RISK_EDIT, aliases={"image": "layer", "imagen": "layer", "raster": "layer", "indice": "index",
                                        "bandas": "bands"})
@@ -407,6 +389,7 @@ def register(qtools):
         a, ds, info, name, notes = _index_array(lyr, idx, bands)
         path = rkit.out_path("%s %s" % (name, lyr.name()))
         rkit.write_like(ds, a, path)
+        reflectance.record(path, idx, notes)
         out = QgsRasterLayer(path, "%s %s" % (name, lyr.name()))
         _style_index(out, idx)
         _add(out)
@@ -432,6 +415,7 @@ def register(qtools):
         summary = " ".join((lab % (100.0 * m.sum() / v.size, rkit.fmt_ha(m.sum() * px))) + "."
                            for lab, m in parts)
         formula = {"ndvi": "(NIR − Rojo)/(NIR + Rojo)", "ndwi": "(Verde − NIR)/(Verde + NIR)",
+                   "ndsi": "(Verde − SWIR1)/(Verde + SWIR1)",
                    "mndwi": "(Verde − SWIR1)/(Verde + SWIR1)", "ndbi": "(SWIR1 − NIR)/(SWIR1 + NIR)",
                    "savi": "1.5·(NIR − Rojo)/(NIR + Rojo + 0.5)",
                    "evi": "2.5·(NIR − Rojo)/(NIR + 6·Rojo − 7.5·Azul + 1)", "nbr": "(NIR − SWIR2)/(NIR + SWIR2)",
@@ -487,6 +471,11 @@ def register(qtools):
             roles = {}
         stack = np.stack([rkit.band(ds, b) for b in use], axis=-1)
         valid = np.all(np.isfinite(stack), axis=-1) & np.any(stack != 0, axis=-1)
+        nd = None
+        if "nir" in roles and "red" in roles and roles["nir"] in use and roles["red"] in use:
+            vegetation, _, _, _, _ = _index_array(lyr, "ndvi")
+            valid &= np.isfinite(vegetation)
+            nd = vegetation[valid]
         x = stack[valid]
         if len(x) < k * 10:
             raise ToolError("La imagen tiene muy pocos píxeles válidos para %d clases." % k)
@@ -501,11 +490,6 @@ def register(qtools):
         for i in range(0, len(xs), 200000):
             lab[i:i + 200000] = np.argmin(((xs[i:i + 200000, None, :] - cent[None, :, :]) ** 2).sum(-1), axis=1)
         # NDVI medio de cada clase (para ordenar y sugerir)
-        nd = None
-        if "nir" in roles and "red" in roles and roles["nir"] in use and roles["red"] in use:
-            ni, ri = use.index(roles["nir"]), use.index(roles["red"])
-            with np.errstate(divide="ignore", invalid="ignore"):
-                nd = (x[:, ni] - x[:, ri]) / (x[:, ni] + x[:, ri])
         order = list(range(k))
         means = {}
         if nd is not None:
@@ -575,7 +559,11 @@ def register(qtools):
         t = float(threshold or 0.15)
         nb, ds, info_b, _, notes_b = _index_array(b, "ndvi")
         na, _ds2, info_a, _, notes_a = _index_array(a, "ndvi", ref_ds=ds)
+        methods = [" ".join(notes) for notes in (notes_b, notes_a)]
+        reflectance.compatible(methods)
         d = na - nb
+        if not np.isfinite(d).any():
+            raise ToolError("No hay píxeles válidos comunes entre fechas.")
         cls = np.zeros(d.shape, dtype="uint8")
         ok = np.isfinite(d)
         defo = ok & (nb >= 0.45) & ((na < 0.3) | (d < -0.3))
@@ -985,7 +973,8 @@ def register(qtools):
             if isinstance(vl, QgsRasterLayer):
                 nd, _d, _i, _n, _nt = _index_array(vl, "ndvi", ref_ds=ds)
                 v = np.select([nd < 0.1, nd < 0.2, nd < 0.35, nd < 0.5], [5, 4, 3, 2], 1).astype("float64")
-                v[~np.isfinite(nd)] = 3
+                v[~np.isfinite(nd)] = np.nan
+                notes.extend(_nt)
                 used.append("Vegetación con el NDVI de '%s' con peso %.2f." % (vl.name(), w[2]))
             else:
                 sc, fld, unk = _text_scores(vl, vegetation_field, VEG_SCORES, 3)

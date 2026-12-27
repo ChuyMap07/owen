@@ -1,0 +1,10 @@
+﻿motor,modelo,api,caché,turno,caracteres,respuesta,segundos,plan,rss_motor_MiB,pico_motor_MiB,modo,ruta,plan_espacial_exacto
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,fría,0,11860,629,1.3325,"extract_to_new_layer,buffer_layer,extract_by_location,buffer_layer,extract_by_location",,,reglas,rules,1
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,caliente,1,11860,629,0.0034,"extract_to_new_layer,buffer_layer,extract_by_location,buffer_layer,extract_by_location",,,reglas,rules,1
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,caliente,2,11860,629,0.0022,"extract_to_new_layer,buffer_layer,extract_by_location,buffer_layer,extract_by_location",,,reglas,rules,1
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,fría,0,11860,629,0.0016,"extract_to_new_layer,buffer_layer,extract_by_location,buffer_layer,extract_by_location",,,híbrido,rules,1
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,caliente,1,11860,629,0.0021,"extract_to_new_layer,buffer_layer,extract_by_location,buffer_layer,extract_by_location",,,híbrido,rules,1
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,caliente,2,11860,629,0.0023,"extract_to_new_layer,buffer_layer,extract_by_location,buffer_layer,extract_by_location",,,híbrido,rules,1
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,fría,0,11860,247,83.5337,disjunto_espacial,1418.5,2008.5,modelo,model,0
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,caliente,1,11860,298,22.7963,dissolve_layers,1419.9,2008.5,modelo,model,0
+b12242,owen-1.7b-v11-Q4_K_M.gguf,2,caliente,2,11860,298,23.5582,dissolve_layers,1416.7,2008.5,modelo,model,0

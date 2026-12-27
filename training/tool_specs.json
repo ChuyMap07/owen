@@ -6667,7 +6667,7 @@
  },
  {
   "name": "spectral_index",
-  "description": "Índice espectral de una imagen multibanda: NDVI (vegetación), NDWI (agua, McFeeters: verde/NIR), MNDWI (agua: verde/SWIR), NDBI (zonas construidas: SWIR/NIR), SAVI, EVI, NBR (quemas), NDMI (humedad) o BSI (suelo desnudo). Reconoce las bandas de Landsat 4–9 y Sentinel-2 (o indícalas en bands, p. ej. 'nir=5, red=4') y convierte a reflectancia cuando hace falta. Ráster nuevo con colores e interpretación.",
+  "description": "Índice espectral de una imagen multibanda: NDVI (vegetación), NDWI (agua, McFeeters: verde/NIR), MNDWI (agua: verde/SWIR), NDSI (nieve), NDBI (zonas construidas: SWIR/NIR), SAVI, EVI, NBR (quemas), NDMI (humedad) o BSI (suelo desnudo). Reconoce las bandas de Landsat 4–9 y Sentinel-2 (o indícalas en bands, p. ej. 'nir=5, red=4') y convierte a reflectancia cuando hace falta. Ráster nuevo con colores e interpretación.",
   "risk": "edit",
   "params": [
    {
@@ -6688,6 +6688,7 @@
      "ndvi",
      "ndwi",
      "mndwi",
+     "ndsi",
      "ndbi",
      "savi",
      "evi",

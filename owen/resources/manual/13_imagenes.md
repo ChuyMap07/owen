@@ -20,6 +20,20 @@ Son gratis y sin cuenta. Cada celda mide 10 m. Si ya tienes imágenes Landsat: `
 - `Extrae el agua de la imagen`
 - `Clasificación no supervisada de la imagen en 5 clases`
 
+## Cómo comprobar los índices
+
+- `Calcula el NDSI de la imagen`
+
+Conserva los nombres originales y los archivos auxiliares. Para Landsat Collection 2 L2 usa las bandas SR. Owen aplica el factor 0.0000275 y resta 0.2. En L1 necesita el MTL de la misma escena (TXT o XML) para obtener reflectancia en el techo de la atmósfera. Eso no incluye corrección atmosférica. En Sentinel-2 conserva la estructura SAFE con el XML de producto. El cálculo usa los desplazamientos de cada banda y la cuantificación del XML.
+
+La escala y el desplazamiento explícitos de GDAL tienen prioridad. Si una banda flotante carece de calibración, Owen supone que ya contiene reflectancia y marca el resultado como provisional. Si detecta valores válidos de magnitud mayor que 2 en esa banda, detiene el cálculo y pide revisar la escala. Es una comprobación preventiva. Los valores pequeños por sí solos tampoco demuestran que la imagen esté calibrada.
+
+Si renombraste una imagen o la convertiste a Float32, comprueba la escala y el desplazamiento del producto original. Evita combinar números digitales sin calibrar con una banda corregida. Para índices con constantes, como EVI y SAVI, utiliza reflectancia. Owen conserva valores del índice fuera del intervalo de −1 a 1 con una advertencia. El denominador cero produce NoData.
+
+Las bandas separadas necesitan el mismo SRC, origen, resolución y tamaño. El NDVI usa B5 y B4 en Landsat 8/9, B4 y B3 en Landsat 4/5/7 y B8 y B4 en Sentinel-2. Para pilas personalizadas comprueba el orden de las bandas. NDSI y MNDWI comparten la fórmula verde y SWIR1, pero requieren interpretaciones distintas. El NDSI por sí solo no demuestra que haya nieve.
+
+Con QA_PIXEL se excluyen relleno, nubes dilatadas, cirros, nubes y sombras. Con SCL se excluyen las clases 0, 1, 3, 8, 9 y 10. Se conserva la nieve. Si faltan estas máscaras, Owen lo indica. Consulta OWEN_INDEX y OWEN_METHOD en los metadatos del GeoTIFF para revisar el índice, las bandas y el método. Para comparar fechas evita mezclar niveles de procesamiento. Si tienes NDVI anteriores de Landsat L2 calculados directamente con valores digitales, vuelve a crearlos a partir de las bandas originales.
+
 ## ¿Qué cambió entre dos años?
 
 - `¿Qué cambió en esta vista entre 2019 y 2024?`
