@@ -565,6 +565,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
 - **Copia local de revisión** (26-dic). Se combinaron #184 y #186 en `local/owen-planes` conservando ambas listas en `result_review.OUTPUT_TOOLS`. Se añadieron filtros numéricos de proximidad con confirmación, conteo, lista y comprobación de SRC, una definición de SRC en Acciones y `Probar_Owen.cmd`. Ver `EMPEZAR_AQUI.md`. Pruebas sintéticas en QGIS 4.0.2 de Windows. Sin publicar ni cambiar los pesos.
 
+- **Planes espaciales con varias condiciones**. En `providers/linked_analysis.py` se encadenan filtros numéricos, zonas y distancias sobre los puntos del paso anterior. Ver `pruebas/proximidad_t.py` y `pruebas/qgis_local/proximidad_t.py`. La v12 sigue su curso y se conservan los cuadernos v12 a v19. El criterio de distribución está en `EMPEZAR_AQUI.md`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de

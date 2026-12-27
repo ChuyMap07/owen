@@ -1,8 +1,11 @@
 {
- "Indica una sola capa de puntos y una capa de referencia distinta, con sus nombres completos.": "Indiquez les noms complets d’une couche de points et d’une autre couche de référence.",
+ "Indica una sola capa de puntos por su nombre completo.": "Indiquez le nom complet d’une seule couche de points.",
  "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indiquez une distance positive en mètres ou en kilomètres sans séparateur de milliers.",
  "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indiquez chaque champ numérique et son seuil. Reliez les conditions par « et ».",
- "Aplico la distancia y listo hasta 50 puntos que cumplen todos los filtros.": "J’applique le critère de distance et je liste jusqu’à 50 points qui satisfont à tous les filtres.",
- "Aplico la distancia y cuento los puntos que cumplen todos los filtros.": "J’applique le critère de distance et je compte les points qui satisfont à tous les filtres.",
- "Filtro una copia de los puntos y extraigo los que cumplen la distancia solicitada.": "Je filtre une copie des points et j’extrais ceux qui respectent le critère de distance."
+ "Une las condiciones espaciales con «y» e indica una capa por condición.": "Reliez les conditions spatiales par « et » et indiquez une couche par condition.",
+ "¿Qué capa de polígonos delimita la zona?": "Quelle couche de polygones délimite la zone ?",
+ "Listo hasta 50 puntos que cumplen todas las condiciones.": "Je liste jusqu’à 50 points qui remplissent toutes les conditions.",
+ "Cuento los puntos que cumplen todas las condiciones.": "Je compte les points qui remplissent toutes les conditions.",
+ "Extraigo en una capa nueva los puntos que cumplen todas las condiciones.": "J’extrais dans une nouvelle couche les points qui remplissent toutes les conditions.",
+ "El plan es demasiado largo. Divide la consulta en dos partes.": "Le plan est trop long. Divisez la demande en deux parties."
 }

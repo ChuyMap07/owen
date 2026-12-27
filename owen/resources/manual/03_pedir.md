@@ -71,17 +71,23 @@ Para comparar cambios porcentuales especifica la capa y los dos años. Owen busc
 
 Para una media de elevación por zona indica la capa de polígonos y el modelo de elevación.
 
-### Combinar filtros y distancia
+### Combinar filtros, distancias y zonas
 
-En **Acciones**, escribe el nombre completo de la capa de puntos, las condiciones numéricas unidas por «y» y la distancia a una sola capa de referencia. Por ejemplo, si tienes las capas Caseríos y Acequias, con campos POBTOT y altura en Caseríos, prueba estas peticiones.
+En **Acciones**, escribe el nombre completo de la capa de puntos y, si hace falta, añade los filtros numéricos. Después indica las distancias y las zonas. Une las condiciones con «y». Owen toma los puntos que quedan en cada paso y aplica el siguiente criterio a ese conjunto.
+
+Por ejemplo, Caseríos tiene campos POBTOT y altura, Acequias y Veredas son líneas y Humedal es una capa de polígonos.
 
 - `Extrae Caseríos con más de 150 habitantes y altura menor a 200 a menos de 500 m de Acequias`
 - `¿Cuántos Caseríos con POBTOT > 150 y altura <= 200 hay a más de 0.5 km de Acequias?`
 - `Lista Caseríos con altura menor a 200 a menos de 500 m de Acequias`
+- `Extrae Caseríos con POBTOT > 150 y altura <= 200 dentro de Humedal y a menos de 500 m de Acequias y a más de 25 m de Veredas`
+- `¿Cuántos Caseríos hay a menos de 500 m de Acequias y fuera de Humedal?`
 
 Revisa el SRC y las unidades de cada campo. «Altura menor a 200» usa las unidades de la tabla. Para la distancia, usa metros o kilómetros sin separador de miles. «Más de» y «menos de» excluyen el límite. El área de influencia es un polígono aproximado y puede afectar puntos muy próximos al borde.
 
-Al extraer, la última capa temporal contiene los puntos que cumplen todas las condiciones. Al contar o listar, la capa intermedia muestra los puntos que cumplen la distancia y el chat aplica los filtros de la tabla. La lista muestra hasta 50 filas. Puedes deshacer las capas temporales una por una.
+Para delimitar una zona, usa «dentro de» o «fuera de» y una capa de polígonos. Si un punto está justo sobre el borde de un polígono aislado, ambas condiciones lo excluyen. Esta regla combina condiciones con «y». Si quieres alternativas con «o», pide cada análisis por separado.
+
+Al extraer, la última capa temporal contiene los puntos que cumplen todas las condiciones. Al contar o listar, la última capa intermedia muestra los puntos que cumplen los criterios espaciales y el chat aplica los filtros de la tabla. La lista muestra hasta 50 filas. Puedes deshacer las capas temporales una por una.
 
 ### Herramientas del modelo
 

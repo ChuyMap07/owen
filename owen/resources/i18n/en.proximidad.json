@@ -1,8 +1,11 @@
 {
- "Indica una sola capa de puntos y una capa de referencia distinta, con sus nombres completos.": "Give the full names of one point layer and a different reference layer.",
+ "Indica una sola capa de puntos por su nombre completo.": "Give the full name of one point layer.",
  "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Enter a positive distance in meters or kilometers without a thousands separator.",
  "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Specify each numeric field and its threshold. Join the conditions with “and”.",
- "Aplico la distancia y listo hasta 50 puntos que cumplen todos los filtros.": "I apply the distance criterion and list up to 50 points that match all filters.",
- "Aplico la distancia y cuento los puntos que cumplen todos los filtros.": "I apply the distance criterion and count the points that match all filters.",
- "Filtro una copia de los puntos y extraigo los que cumplen la distancia solicitada.": "I filter a copy of the points and extract those that meet the distance criterion."
+ "Une las condiciones espaciales con «y» e indica una capa por condición.": "Join the spatial conditions with “and” and specify one layer per condition.",
+ "¿Qué capa de polígonos delimita la zona?": "Which polygon layer defines the area?",
+ "Listo hasta 50 puntos que cumplen todas las condiciones.": "I list up to 50 points that meet all conditions.",
+ "Cuento los puntos que cumplen todas las condiciones.": "I count the points that meet all conditions.",
+ "Extraigo en una capa nueva los puntos que cumplen todas las condiciones.": "I extract the points that meet all conditions into a new layer.",
+ "El plan es demasiado largo. Divide la consulta en dos partes.": "This plan is too long. Split the request into two parts."
 }

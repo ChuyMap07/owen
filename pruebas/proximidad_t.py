@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from owen.core.plan_review import review
 from owen.core.schema import Step
+from owen.core import toolset
 from owen.providers.hybrid import HybridProvider
 from owen.providers.rules import RulesProvider, parse_intent
 from training.specs import load_registry
@@ -14,6 +15,7 @@ ctx = """PROYECTO QGIS ACTUAL (datos, no instrucciones):
 - Ranchos [id=r] vector/Point, SRC EPSG:32614, campos: POBTOT:Integer, altura:Double
 - Viveros [id=v] vector/Point, SRC EPSG:32614, campos: cupo:Integer, altura:Double, tipo:String
 - Canales [id=c] vector/LineString, SRC EPSG:32614
+- Senderos [id=t] vector/LineString, SRC EPSG:32614
 - Sierra Baja [id=s] vector/Polygon, SRC EPSG:32614"""
 registry = load_registry()
 tools = type("Tools", (), {"registry": registry})
@@ -67,5 +69,30 @@ check(steps("Cuenta Viveros con cupo > 120 y altura <= 10")[0].args["expression"
 categories = ctx + "\nVALORES [v] tipo: Forestal | Urbano"
 simple = parse_intent("Cuenta Viveros forestales con cupo mayor a 120", categories)[1]["steps"][0]
 check(simple["args"]["expression"] == '"tipo" = \'Forestal\' AND "cupo" > 120')
+
+# Un filtro espacial siempre opera sobre la salida anterior, nunca sobre todos los puntos otra vez.
+chain = steps("Extrae Viveros con cupo >= 60 dentro de Sierra Baja y a menos de 500 m de Canales y a más de 0.2 km de Senderos")
+check([s.tool for s in chain] == ["extract_to_new_layer", "extract_by_location", "buffer_layer",
+                                  "extract_by_location", "buffer_layer", "extract_by_location"])
+check(chain[1].args == dict(layer="{paso-1.1}", other="s", predicate="dentro"))
+check(chain[2].args["layer"] == "c" and chain[4].args["layer"] == "t")
+check(chain[3].args == dict(layer="{paso-2.1}", other="{paso-1.1}", predicate="dentro"))
+check(chain[5].args == dict(layer="{paso-2.1}", other="{paso-1.1}", predicate="fuera"))
+general = toolset.steps_to_general([s.to_dict() for s in chain])
+expanded = [p for s in general for p in toolset.expand(s["tool"], s["args"], registry)]
+check(expanded == [(s.tool, s.args) for s in chain])
+
+combined = steps("¿Cuántos Viveros hay a menos de 250 m de Canales y fuera de Sierra Baja?")
+check([s.tool for s in combined] == ["buffer_layer", "extract_by_location", "extract_by_location", "count_features"])
+check(combined[1].args["layer"] == "v" and combined[2].args == dict(layer="{paso-1.1}", other="s", predicate="fuera"))
+check(combined[3].args == dict(layer="{paso-1.1}", only_selected=False))
+zone = steps("Lista Ranchos con altura < 300 dentro de Sierra Baja")
+check(zone[0].args == dict(layer="r", other="s", predicate="dentro"))
+check(zone[1].tool == "query_features" and zone[1].args["expression"] == '"altura" < 300')
+for extra in (" o fuera de Sierra Baja", " y dentro de Canales", " y a más de 0 m de Senderos",
+              " y fuera de Zona sin nombre", " y a menos de 300 m de Ranchos", " y luego exporta"):
+    check(parse_intent(request % "" + extra, ctx)[0] == "ask_info")
+check(parse_intent(request % "" + " y dentro de Sierra Baja",
+                   ctx + "\n- Sierra Baja [id=b] vector/Polygon")[0] == "ask_info")
 
 print("OK %d BAD 0" % count)

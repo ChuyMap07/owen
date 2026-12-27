@@ -22,6 +22,19 @@ Puedes conservar los originales en Descargas. No tienes que importarlos en QGIS.
 
 Los totales del CSV coinciden con la suma de sus familias. En el examen anterior, las reglas pasaron de 50 a 55 aciertos de 100. Las 1,000 variantes dieron 920 aciertos. La repetición con ambas propuestas abarcó únicamente los 80 casos de errores. Esos resultados no miden esta copia ni permiten asignarle una puntuación de 1,000 sobre 1,000.
 
+## Qué se distribuye y cuándo
+
+El complemento y el modelo se actualizan por separado. La nueva planificación se ejecuta en el complemento de QGIS. Para usarla hace falta instalar una versión que incluya esta rama. Cambiar sólo el archivo GGUF deja el código del complemento como estaba.
+
+| Etapa | Recomendación |
+|---|---|
+| v12 en entrenamiento | Deja que termine la ejecución actual. Conserva su carpeta de Drive y revisa el archivo `resultado.json` antes de arrancar la v13. |
+| Próxima actualización del complemento | Revisar e integrar las reglas y las pruebas. El planificador usa las mismas cinco herramientas que ya aparecen en el paquete de entrenamiento de la v12 a la v19. |
+| v13 a v19 | Mantener la [secuencia de cuadernos](entrenamiento/README.md). Cada entrenamiento parte del adaptador anterior. Decidir si una familia requiere refuerzo según los resultados de la versión previa. |
+| Posible v20 | Valorar ejemplos nuevos de planificación y recuperación de errores que todavía fallen con la v19. La v20 es una propuesta y aún no tiene cuaderno ni pesos. |
+
+Se revisaron los ocho cuadernos y la configuración de `training/versiones.json` dentro del paquete. El paquete compartido corresponde al código 2.80.8. El entrenamiento de la v12 se mantiene independiente de la rama local.
+
 ## Qué cambió en el análisis
 
 En el modo **Acciones** puedes combinar varios filtros numéricos con una distancia. En la prueba, Caseríos es una capa de puntos y Acequias es una capa de líneas. El campo POBTOT indica habitantes y altura se expresa en metros.
@@ -29,6 +42,12 @@ En el modo **Acciones** puedes combinar varios filtros numéricos con una distan
 > Extrae Caseríos con más de 150 habitantes y altura menor a 200 a menos de 500 m de Acequias.
 
 Antes se omitía la altura. Con la corrección queda un solo punto, el de clave 1. El situado a 500 m queda fuera de la consulta estricta. Un punto cercano a dos acequias se cuenta una sola vez. La prueba verifica la confirmación del plan y deshace las capas creadas.
+
+También puedes combinar una zona con varias distancias. En el proyecto simulado, Humedal delimita un polígono y Veredas contiene una línea.
+
+> Extrae Caseríos con POBTOT > 150 y altura <= 200 dentro de Humedal y a menos de 500 m de Acequias y a más de 25 m de Veredas.
+
+En QGIS 4.0.2 quedó el punto de clave 3, incluso al invertir el orden de las condiciones espaciales. En una prueba independiente, el agente híbrido con v11 cargada propuso un plan de seis pasos y pidió confirmación. Las reglas decidieron los pasos. Este resultado no mide la capacidad del modelo por sí solo.
 
 Para tus propios proyectos cambia los nombres por los de tus capas y usa las unidades de la tabla. Revisa el [manual de peticiones](owen/resources/manual/03_pedir.md). Estos cambios sólo están en la copia de desarrollo.
 
@@ -39,6 +58,10 @@ Para tus propios proyectos cambia los nombres por los de tus capas y usa las uni
 - En QGIS 4.0.2 de Windows, el NDVI de Landsat L2 simulado dio 0.594595 con bandas separadas y con una pila VRT. También pasaron los controles de calidad y series temporales. Faltan escenas reales.
 - La batería general pasó 108 de 112 pruebas en la corrida inicial. Se repitieron las cuatro pendientes y pasaron individualmente. Se agregaron las capas de ejemplo al proyecto de prueba del manual (1,070 de 1,070 controles), se aceptaron finales de línea de Windows en la prueba de QField, se repitió la prueba de Perú tras un tiempo de espera y se verificó el cierre de procesos fuera del entorno restringido (9 de 9).
 - El motor llama.cpp b12242 cargó el GGUF de Owen 1.7B v11 Q4_K_M desde Descargas. Se comprobó que su SHA-256 coincide con el [catálogo](https://github.com/ChuyMap07/owen-modelos/blob/main/catalog.json). El modelo solo confundió SRC con SRTM en una consulta breve. En Acciones, la regla local ahora responde «sistema de referencia de coordenadas». No se reentrenó el modelo ni se cambió su configuración en QGIS.
+
+## Revisión de los planes con varias condiciones
+
+Pasaron 48 controles de planificación, 13 de proximidad en QGIS, 299 de prioridades, 44 de operaciones habituales, 27 de inteligencia, 23 de revisión de planes, 5 de integridad del examen y las dos baterías del manual. Estos son controles de desarrollo sobre casos de prueba. La corrida general de 112 baterías descrita arriba corresponde a la etapa anterior.
 
 ## Siguiente comprobación
 

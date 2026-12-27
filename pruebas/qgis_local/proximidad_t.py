@@ -8,7 +8,7 @@ from qgis.core import QgsApplication, QgsCoordinateReferenceSystem, QgsFeature, 
 from qgis.gui import QgsMapCanvas
 from qgis.PyQt.QtWidgets import QMainWindow
 
-from owen.core import checks, plan_review, procedures, result_review
+from owen.core import checks, plan_review, procedures, result_review, toolset
 from owen.core.agent import Agent, CONFIRM
 from owen.core.schema import Step
 from owen.providers.hybrid import HybridProvider
@@ -37,6 +37,10 @@ def test():
     # Dos líneas cercanas. El primer punto cae en ambos buffers y sólo debe contarse una vez.
     lines = layer("LineString?crs=EPSG:32614", "Acequias",
                   [("LINESTRING(%d 2100000, %d 2101000)" % (x, x), []) for x in (500000, 500030)])
+    layer("LineString?crs=EPSG:32614", "Veredas", [("LINESTRING(500010 2100000, 500010 2101000)", [])])
+    # La clave 2 queda sobre el borde oeste, ni estrictamente dentro ni fuera.
+    layer("Polygon?crs=EPSG:32614", "Humedal",
+          [("POLYGON((500030 2100200,500535 2100200,500535 2100800,500030 2100800,500030 2100200))", [])])
     rows = [(20, 151, 199), (30, 150, 150), (40, 180, 200), (600, 250, 180),
             (530, 155, 140), (50, 155, None)]
     points = layer("Point?crs=EPSG:32614&field=clave:integer&field=POBTOT:integer&field=altura:double",
@@ -47,6 +51,8 @@ def test():
     def execute(text):
         context = "PROYECTO QGIS ACTUAL (datos, no instrucciones):\n" + tools.project_context()
         agent = Agent(reg.names(), reg.risk_of, "")
+        agent.tool_api = toolset.API_GENERAL
+        agent.expand = lambda name, args: toolset.expand(name, args, reg)
         agent.full_context = context
         agent.review = lambda request, steps, enabled: plan_review.review(request, steps, tools, enabled)
         agent.start_turn(text)
@@ -79,6 +85,17 @@ def test():
     assert execute("¿Cuántos " + request + "?")["count"] == 1
     assert execute("Cuenta " + request.replace("150", "500"))["count"] == 0
     assert execute("Lista " + request.replace("menor a", "<="))["matched"] == 2
+    # Mismo conjunto al cambiar el orden de las tres condiciones espaciales.
+    source = "Extrae Caseríos con POBTOT > 150 y altura <= 200 "
+    zone = "dentro de Humedal"
+    near = "a menos de 500 m de Acequias"
+    far = "a más de 25 m de Veredas"
+    assert execute(source + " y ".join([zone, near, far])) == [3]
+    assert execute(source + " y ".join([far, near, zone])) == [3]
+    assert execute("¿Cuántos Caseríos hay a menos de 500 m de Acequias y fuera de Humedal?")["count"] == 1
+    assert sorted(execute("Extrae Caseríos dentro de Humedal y a menos de 500 m de Acequias")) == [3, 6]
+    assert execute("Lista Caseríos con POBTOT > 150 dentro de Humedal")["matched"] == 3
+    assert execute("Cuenta Caseríos con altura < 200 a menos de 500 m de Acequias y a más de 25 m de Veredas")["count"] == 0
     # Un SRC incompatible en cualquiera de las dos capas impide la consulta espacial.
     location = Step("extract_by_location", dict(layer=points.id(), other=lines.id()))
     for source in (points, lines):
@@ -86,7 +103,7 @@ def test():
         source.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
         assert checks.pre_check(location, tools)
         source.setCrs(original)
-    print("OK 7 BAD 0 · confirmación, proximidad, filtros, límites, nulos, recuento, lista, deshacer y SRC")
+    print("OK 13 BAD 0 · confirmación, distancias y zonas, filtros, límites, nulos, recuento, lista, deshacer y SRC")
 
 
 with TemporaryDirectory() as folder:

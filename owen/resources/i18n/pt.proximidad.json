@@ -1,8 +1,11 @@
 {
- "Indica una sola capa de puntos y una capa de referencia distinta, con sus nombres completos.": "Informe os nomes completos de uma camada de pontos e de outra camada de referência.",
+ "Indica una sola capa de puntos por su nombre completo.": "Indique o nome completo de uma única camada de pontos.",
  "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indique uma distância positiva em metros ou quilômetros sem separador de milhares.",
  "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indique cada campo numérico e seu limite. Ligue as condições com «e».",
- "Aplico la distancia y listo hasta 50 puntos que cumplen todos los filtros.": "Aplico o critério de distância e listo até 50 pontos que atendem a todos os filtros.",
- "Aplico la distancia y cuento los puntos que cumplen todos los filtros.": "Aplico o critério de distância e conto os pontos que atendem a todos os filtros.",
- "Filtro una copia de los puntos y extraigo los que cumplen la distancia solicitada.": "Filtro uma cópia dos pontos e extraio os que atendem ao critério de distância."
+ "Une las condiciones espaciales con «y» e indica una capa por condición.": "Ligue as condições espaciais com «e» e indique uma camada por condição.",
+ "¿Qué capa de polígonos delimita la zona?": "Qual camada de polígonos delimita a área?",
+ "Listo hasta 50 puntos que cumplen todas las condiciones.": "Listo até 50 pontos que atendem a todas as condições.",
+ "Cuento los puntos que cumplen todas las condiciones.": "Conto os pontos que atendem a todas as condições.",
+ "Extraigo en una capa nueva los puntos que cumplen todas las condiciones.": "Extraio os pontos que atendem a todas as condições para uma nova camada.",
+ "El plan es demasiado largo. Divide la consulta en dos partes.": "O plano é muito longo. Divida a consulta em duas partes."
 }
