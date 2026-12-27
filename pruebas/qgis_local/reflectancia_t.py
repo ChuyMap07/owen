@@ -11,10 +11,11 @@ from owen.tools.reflectance import calculate, compatible
 from owen.tools.registry import ToolError
 
 
-def raster(path, values, kind=gdal.GDT_UInt16, start=500000, scale=None):
-    data = np.array(values, dtype="float64").reshape(-1, 1, 4)
-    ds = gdal.GetDriverByName("GTiff").Create(str(path), 4, 1, len(data), kind)
-    ds.SetGeoTransform((start, 30, 0, 2100000, 0, -30))
+def raster(path, values, kind=gdal.GDT_UInt16, start=500000, scale=None, grid=(4, 1, 30)):
+    width, height, size = grid
+    data = np.array(values, dtype="float64").reshape(-1, height, width)
+    ds = gdal.GetDriverByName("GTiff").Create(str(path), width, height, len(data), kind)
+    ds.SetGeoTransform((start, size, 0, 2100000, 0, -size))
     s = osr.SpatialReference()
     s.ImportFromEPSG(32614)
     ds.SetProjection(s.ExportToWkt())
@@ -75,6 +76,15 @@ def test(folder):
     assert np.isnan(calc(f)[1]) and np.isclose(calc(f)[0], v[0])
     u = raster(root/"escalado.tif", [[18000]*4, [10000]*4], scale=(0.0000275, -0.2))
     assert np.isclose(calc(u)[0], v[0])
+    # Guardar DN como Float32 y renombrar el archivo no convierte los valores en reflectancia.
+    raw = [[18000]*4, [10000]*4]
+    reject(calc, raster(root/"renombrado.tif", raw, gdal.GDT_Float32))
+    scaled = raster(root/"corregido.tif", raw, gdal.GDT_Float32, scale=(0.0000275, -0.2))
+    assert np.isclose(calc(scaled)[0], v[0])
+    notes = calculate("ndvi", {"nir": (f, 1), "red": (f, 2)})[1]
+    assert any("provisional" in note for note in notes) and any("sin máscara" in note for note in notes)
+    generic = raster(root/"digital.tif", raw)
+    reject(calculate, "ndvi", {"nir": (f, 1), "red": (generic, 2)})
     other = raster(root/"otra.tif", [1]*4, start=500001)
     reject(calculate, "ndvi", {"nir": (f, 1), "red": (other, 1)})
     reject(calc, raster(root/"vacio.tif", [0]*8))
@@ -96,7 +106,22 @@ def test(folder):
     raster(root/(prefix+"_SCL_20m.tif"), [4, 9, 3, 11])
     out = calculate("ndvi", inputs)[0][0]
     assert np.allclose(out, [2/3, np.nan, np.nan, 2/3], equal_nan=True), out
-    print("OK · 10 índices, Landsat L1/L2, Sentinel-2, QA_PIXEL, SCL, escalas y mallas")
+    # La máscara de 20 m tiene que cubrir bloques de 2 × 2 píxeles de 10 m en la estructura SAFE.
+    safe = root / "producto.SAFE"
+    data = safe / "GRANULE" / "tesela" / "IMG_DATA"
+    for resolution in ("R10m", "R20m"):
+        (data / resolution).mkdir(parents=True)
+    inputs = {k: (raster(data / "R10m" / (prefix + "_B0%d_10m.tif" % i), [x]*8, grid=(4, 2, 10)), 1)
+              for k, i, x in (("nir", 8, 6000), ("red", 4, 2000))}
+    reject(calculate, "ndvi", inputs)  # No tomar el XML de otro producto fuera de la carpeta SAFE.
+    (safe / "MTD_MSIL2A.xml").write_bytes((root / "MTD_MSIL2A.xml").read_bytes())
+    clear, notes = calculate("ndvi", inputs)
+    assert np.allclose(clear, 2/3) and all("sin máscara" in note for note in notes)
+    raster(data / "R20m" / (prefix + "_SCL_20m.tif"), [4, 9], grid=(2, 1, 20))
+    masked, notes = calculate("ndvi", inputs)
+    assert all("SCL" in note for note in notes)
+    assert np.allclose(masked[:, :2], 2/3) and np.isnan(masked[:, 2:]).all()
+    print("OK · 10 índices, Landsat L1/L2, Sentinel-2 SAFE, QA_PIXEL, SCL a 20 m, escalas y mallas")
 
 
 with TemporaryDirectory() as folder:

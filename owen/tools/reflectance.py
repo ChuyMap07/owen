@@ -48,9 +48,6 @@ def _landsat(path, scene, number, level):
         else:
             fields = dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*"?([^"\s]+)', mtl.read_text(errors="replace")))
         break
-    if level == "L2":
-        # El MTL de nivel 2 también contiene campos de nivel 1. No reutilizarlos.
-        return 0.0000275, -0.2, USGS
     try:
         sun = float(fields["SUN_ELEVATION"])
         if not 0 < sun <= 90:
@@ -156,10 +153,12 @@ class Reader:
         scale, offset = b.GetScale(), b.GetOffset()
         floating = b.DataType in (gdal.GDT_Float32, gdal.GDT_Float64)
         self.fill = bool(self.scene and not floating)
+        self.unknown_dn = self.assumed_reflectance = False
         if scale not in (None, 1) or offset not in (None, 0):
             self.scale, self.offset = (1 if scale is None else scale), offset or 0
             source = "escala GDAL"
         elif floating:
+            self.assumed_reflectance = True
             self.scale, self.offset, source = 1, 0, "flotante sin recalibrar"
         elif level:
             self.scale, self.offset, source = _landsat(path, scene, number, level)
@@ -168,6 +167,7 @@ class Reader:
                 raise ToolError("Usa bandas Sentinel-2 originales o una pila con escala y desplazamiento GDAL.")
             self.scale, self.offset, self.product, source = _sentinel(path, number)
         else:
+            self.unknown_dn = True
             self.scale, self.offset, source = 1, 0, "sin escala conocida; se usan valores originales"
         if not math.isfinite(self.scale) or self.scale <= 0 or not math.isfinite(self.offset):
             raise ToolError("Calibración inválida.")
@@ -189,7 +189,8 @@ class Reader:
             q = self.qa.GetRasterBand(1).ReadAsArray(*win)
             invalid = np.isin(q, [0, 1, 3, 8, 9, 10]) if self.s2 else (q & 31) != 0
             a[invalid] = np.nan
-        if self.scene and self.scale == 1 and self.offset == 0 and np.any(np.abs(a) > 2):
+        # Aplica el mismo control de magnitud aunque se haya perdido el nombre de la escena.
+        if (self.scene or self.assumed_reflectance) and self.scale == 1 and self.offset == 0 and np.any(np.abs(a) > 2):
             raise ToolError("La imagen parece contener DN flotantes. Especifica escala y offset en GDAL.")
         return a * self.scale + self.offset
 
@@ -209,11 +210,12 @@ def calculate(index, inputs):
     notes = [r.note for r in readers.values()]
     if len({r.product for r in readers.values()}) > 1:
         raise ToolError("Las bandas no comparten el mismo producto.")
-    if len({r.scale == 1 and r.offset == 0 for r in readers.values()}) > 1 and any(
-            "sin escala conocida" in n for n in notes):
+    if len({r.unknown_dn for r in readers.values()}) > 1:
         raise ToolError("Faltan factores de escala en algunas bandas.")
-    if any("sin escala conocida" in note for note in notes):
+    if any(r.unknown_dn for r in readers.values()):
         notes.append("Resultado provisional. Verifica que las bandas tengan escala común y desplazamiento cero.")
+    elif any(r.assumed_reflectance for r in readers.values()):
+        notes.append("Resultado provisional. Confirma que las bandas flotantes sin escala ya contienen reflectancia.")
     result = np.empty((ref.RasterYSize, ref.RasterXSize), dtype="float32")
     for y in range(0, ref.RasterYSize, 256):
         win = (0, y, ref.RasterXSize, min(256, ref.RasterYSize - y))

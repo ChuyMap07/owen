@@ -26,7 +26,9 @@ Son gratis y sin cuenta. Cada celda mide 10 m. Si ya tienes imágenes Landsat: `
 
 Conserva los nombres originales y los archivos auxiliares. Para Landsat Collection 2 L2 usa las bandas SR. Owen aplica el factor 0.0000275 y resta 0.2. En L1 necesita el MTL de la misma escena (TXT o XML) para obtener reflectancia en el techo de la atmósfera. Eso no incluye corrección atmosférica. En Sentinel-2 conserva la estructura SAFE con el XML de producto. El cálculo usa los desplazamientos de cada banda y la cuantificación del XML.
 
-La escala y el desplazamiento explícitos de GDAL tienen prioridad. Las bandas flotantes sin escala se consideran ya corregidas. En archivos genéricos sin calibración, revisa el aviso antes de interpretar el resultado. Para índices con constantes, como EVI y SAVI, utiliza reflectancia. Owen conserva valores fuera del intervalo de −1 a 1 con una advertencia. El denominador cero produce NoData.
+La escala y el desplazamiento explícitos de GDAL tienen prioridad. Si una banda flotante carece de calibración, Owen supone que ya contiene reflectancia y marca el resultado como provisional. Si detecta valores válidos de magnitud mayor que 2 en esa banda, detiene el cálculo y pide revisar la escala. Es una comprobación preventiva. Los valores pequeños por sí solos tampoco demuestran que la imagen esté calibrada.
+
+Si renombraste una imagen o la convertiste a Float32, comprueba la escala y el desplazamiento del producto original. Evita combinar números digitales sin calibrar con una banda corregida. Para índices con constantes, como EVI y SAVI, utiliza reflectancia. Owen conserva valores del índice fuera del intervalo de −1 a 1 con una advertencia. El denominador cero produce NoData.
 
 Las bandas separadas necesitan el mismo SRC, origen, resolución y tamaño. El NDVI usa B5 y B4 en Landsat 8/9, B4 y B3 en Landsat 4/5/7 y B8 y B4 en Sentinel-2. Para pilas personalizadas comprueba el orden de las bandas. NDSI y MNDWI comparten la fórmula verde y SWIR1, pero requieren interpretaciones distintas. El NDSI por sí solo no demuestra que haya nieve.
 

@@ -569,6 +569,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **Seguimiento y pausa de consultas espaciales**. En `providers/amend_rules.py` solo se cambia la distancia identificada tras comprobar todos los resultados. Una pausa conserva los pasos sin iniciar en el chat abierto. Ver `pruebas/seguimiento_espacial_t.py`, `pruebas/qgis_local/proximidad_t.py` y el capítulo 03 del manual.
 
+- **Validación en Windows**. Consultar `docs/validacion/README.md` para el examen de reglas y la comparación espacial con v11. Los índices marcan como provisional la reflectancia flotante supuesta y revisan la magnitud también en archivos renombrados. Ver `pruebas/qgis_local/reflectancia_t.py` y el capítulo 13.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de

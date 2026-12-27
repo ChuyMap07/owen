@@ -4,7 +4,7 @@ No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Tod
 
 ## Reflectancia
 
-Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 pruebas/qgis_local/reflectancia_t.py`. Genera escenas temporales para comprobar diez índices, la equivalencia entre bandas separadas y VRT, QA_PIXEL, SCL y la mezcla de niveles.
+Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 pruebas/qgis_local/reflectancia_t.py`. Genera escenas temporales para comprobar diez índices, la equivalencia entre bandas separadas y VRT, QA_PIXEL, SCL y la mezcla de niveles. Incluye archivos Float32 renombrados con y sin escala y una estructura SAFE simulada con bandas de 10 m y máscara SCL de 20 m. También verifica que el lector descarte metadatos situados fuera del producto.
 
 ## Proximidad y filtros
 
