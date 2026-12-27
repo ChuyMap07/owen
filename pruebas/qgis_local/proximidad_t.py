@@ -89,6 +89,7 @@ def test(folder):
     tools = QgisTools(SimpleNamespace(mainWindow=lambda: window, mapCanvas=lambda: canvas,
                                       mapCanvases=lambda: [canvas], activeLayer=lambda: None))
     project, reg = tools.project, tools.registry
+    project.setCrs(QgsCoordinateReferenceSystem("EPSG:32614"))
     # Dos líneas cercanas. El primer punto cae en ambos buffers y sólo debe contarse una vez.
     lines = layer("LineString?crs=EPSG:32614", "Acequias",
                   [("LINESTRING(%d 2100000, %d 2101000)" % (x, x), []) for x in (500000, 500030)])
@@ -101,6 +102,14 @@ def test(folder):
     points = layer("Point?crs=EPSG:32614&field=clave:integer&field=POBTOT:integer&field=altura:double",
                    "Caseríos", [("POINT(%d 2100500)" % (500000 + x), [i, pop, h])
                                 for i, (x, pop, h) in enumerate(rows, 1)])
+    # Geometrías inventadas. Hay tres escuelas en total, sólo dos dentro del primer polígono.
+    schools = layer("Point?crs=EPSG:32614&field=clave:integer&field=alumnos:integer&field=pendiente_pct:double",
+                    "Escuelas", [("POINT(500020 2100500)", [1, 80, 6]),
+                                 ("POINT(500040 2100600)", [2, 160, 10]),
+                                 ("POINT(500320 2100400)", [3, 140, 20])])
+    states = layer("Polygon?crs=EPSG:32614&field=NOMGEO:string", "Estados", [
+        ("POLYGON((500000 2100000,500200 2100000,500200 2101000,500000 2101000,500000 2100000))", ["Colima"]),
+        ("POLYGON((500200 2100000,500600 2100000,500600 2101000,500200 2101000,500200 2100000))", ["Jalisco"])])
     originals = set(project.mapLayers())
 
     def execute(text, history=None):
@@ -113,7 +122,9 @@ def test(folder):
         if history is not None:
             agent.messages = list(history)
         agent.start_turn(text)
-        proposal = HybridProvider(RulesProvider()).chat([dict(role="system", content=context)] + agent.messages)
+        provider = HybridProvider(RulesProvider())
+        provider.full_context = context + "\n" + tools.values_context()
+        proposal = provider.chat([dict(role="system", content=context)] + agent.messages)
         decision = agent.on_model_output(proposal)
         assert decision.kind == CONFIRM, (decision.kind, decision.message)
         steps = decision.steps
@@ -134,7 +145,13 @@ def test(folder):
             agent.record_results(results)
             agent.record_answer("Listo")
             history[:] = agent.messages
-        if made:
+        if step.tool == "design_map":
+            layout = project.layoutManager().layoutByName(result["layout"])
+            assert layout and step.args["layers"] == [step.args["layer"]]
+            result = [f["clave"] for f in project.mapLayer(step.args["layer"]).getFeatures()]
+            reg.execute("undo_last_change", {})
+            assert not project.layoutManager().layouts()
+        elif made:
             result = [f["clave"] for f in project.mapLayer(made[0][0]).getFeatures()]
         for _ in set(project.mapLayers()) - originals:
             reg.execute("undo_last_change", {})
@@ -161,6 +178,13 @@ def test(folder):
     assert sorted(execute("Extrae Caseríos dentro de Humedal y a menos de 500 m de Acequias")) == [3, 6]
     assert execute("Lista Caseríos con POBTOT > 150 dentro de Humedal")["matched"] == 3
     assert execute("Cuenta Caseríos con altura < 200 a menos de 500 m de Acequias y a más de 25 m de Veredas")["count"] == 0
+    assert execute("¿Cuántas escuelas hay dentro de Colima?")["count"] == 2
+    assert execute("Cuenta Escuelas con alumnos >= 100 dentro de Colima")["count"] == 1
+    assert execute("¿Cuántas escuelas hay fuera de Colima?")["count"] == 1
+    assert execute("Extrae Escuelas con alumnos > 50 a menos de 400 m de Acequias y fuera de Jalisco") == [1, 2]
+    assert sorted(execute("Identifica las Escuelas con alumnos > 50 a menos de 400 m de Acequias, "
+                          "con pendiente inferior al 15 % y fuera de Jalisco y genera un mapa para imprimir")) == [1, 2]
+    assert schools.featureCount() == 3 and states.featureCount() == 2 and not states.subsetString()
     # Un SRC incompatible en cualquiera de las dos capas impide la consulta espacial.
     location = Step("extract_by_location", dict(layer=points.id(), other=lines.id()))
     for source in (points, lines):
@@ -169,7 +193,7 @@ def test(folder):
         assert checks.pre_check(location, tools)
         source.setCrs(original)
     pause_in_chat(tools, points, lines, folder)
-    print("OK 15 BAD 0 · confirmación, pausa, cambio de distancia, zonas, filtros, límites, nulos, recuento, lista, deshacer y SRC")
+    print("OK 21 BAD 0 · confirmación, pausa, distancias, zonas por atributo, filtros, conteo, mapa, deshacer y SRC")
 
 
 with TemporaryDirectory() as folder:

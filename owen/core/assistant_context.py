@@ -53,13 +53,27 @@ def index(specs):
     return docs, vectors
 
 
-def shortlist(registry, query, available, api, preferred=(), limit=10):
+def _plan_tools(query, context, api):
+    """Consultar la intención sin ejecutar el plan ni leer respuestas de entrenamiento."""
+    from ..providers.rules import parse_intent
+    kind, data = parse_intent(query, context)
+    if kind not in ("plan", "designer", "superlative_action"):
+        return []
+    return toolset.map_category([s["tool"] for s in data.get("steps", ()) if s.get("tool")], api)
+
+
+def shortlist(registry, query, available, api, preferred=(), limit=10, context=None, tasks=()):
+    """El límite se aplica a descripciones completas. El enrutador conserva las demás firmas."""
+    available = set(available)
     names = toolset.visible([n for n in registry.names() if n in available], api)
+    if not names or limit <= 0:
+        return []
+    planned = _plan_tools(query, context, api)
     specs = tuple((n, registry.get(n).description) for n in names)
     docs, vectors = index(specs)
     hits = help_kb.search(query, docs, 40, min_rel="scores")
     q = vector(query)
-    if not hits and not any(q):
+    if not hits and not any(q) and not (planned or tasks):
         return []
     scores = {d["name"]: s / hits[0][0] for s, d in hits}
     boost = set()
@@ -69,8 +83,9 @@ def shortlist(registry, query, available, api, preferred=(), limit=10):
     ranked = sorted(zip(names, vectors), key=lambda nv: -(
         scores.get(nv[0], 0) + .48*cosine(q, nv[1]) + .34*(nv[0] in boost)
         + .08*(nv[0] in preferred) + 2*(nv[0] in query)))
-    return list(dict.fromkeys(n for n in ["describe_tools", "inspect_layer"] + [k for k, _ in ranked]
-                              if n in names))[:limit]
+    # No reservar dos plazas fijas a herramientas auxiliares antes que las del propio plan.
+    order = planned + ["describe_tools"] + list(tasks)[:3] + [k for k, _ in ranked]
+    return list(dict.fromkeys(n for n in order if n in names))[:limit]
 
 
 @lru_cache(maxsize=1)

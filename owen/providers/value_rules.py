@@ -119,11 +119,18 @@ def _operator(m):
 
 def _numeric_condition(text, fields):
     """Una comparación completa de un plan. No inferir el campo a partir de otra condición."""
+    slope = re.fullmatch(r"pendientes? (.+?)\s*(?:%|por ciento|porcentaje)", text)
+    if slope:
+        options = [f for f, t in fields if gk.is_numeric_type(t) and
+                   normalize(f) in ("pendiente_pct", "pendiente_porcentaje", "pend_pct")]
+        if len(options) != 1:
+            return None  # Sin unidad declarada, el campo podría estar en grados.
+        text = normalize(options[0]) + " " + slope[1].replace(" al ", " a ")
     m = _NUMERIC.fullmatch(text)
     if not m or bool(m["f1"]) == bool(m["f2"]):
         return None
     name = m["f1"] or m["f2"]
-    aliases = {"poblacion", "habitantes", "personas", "pobtot", "pob_total"} if name in (
+    aliases = {"poblacion", "habitantes", "personas", "pobtot", "pob_total", "pob"} if name in (
         "poblacion", "habitantes", "personas") else {name}
     matches = [f for f, t in fields if gk.is_numeric_type(t) and normalize(f) in aliases]
     op = _operator(m)

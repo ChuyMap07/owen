@@ -87,6 +87,16 @@ Revisa el SRC y las unidades de cada campo. «Altura menor a 200» usa las unida
 
 Para delimitar una zona, usa «dentro de» o «fuera de» y una capa de polígonos. Si un punto está justo sobre el borde de un polígono aislado, ambas condiciones lo excluyen. Esta regla combina condiciones con «y». Si quieres alternativas con «o», pide cada análisis por separado.
 
+Puedes nombrar una zona guardada en la tabla. Si Escuelas contiene puntos y Estados contiene un polígono cuyo nombre es Colima, pregunta «¿Cuántas escuelas hay dentro de Colima?». Owen crea una copia temporal de ese polígono, extrae los puntos interiores y los cuenta. Si el nombre también aparece en Municipios, añade «de la capa Estados» o responde «Estados» cuando Owen pregunte. Para contar por separado en todos los estados, pide «¿Cuántas escuelas hay dentro de cada estado?».
+
+Owen solo identifica valores que pudo leer en las capas locales. Si la tabla es grande o falta el dato, comprueba el campo y el nombre de la zona. También puedes usar una capa que contenga únicamente el polígono de interés.
+
+### Preparar un mapa del resultado
+
+Con Localidades de puntos, Ríos de líneas y Zonas inundables de polígonos, prueba «Identifica las localidades con más de 500 habitantes que estén a menos de 2 km de Ríos, tengan pendientes inferiores al 15 %, estén fuera de Zonas inundables y genera un mapa para imprimir».
+
+En este ejemplo, Localidades ya contiene POBTOT y pendiente_pct. La pendiente debe estar expresada en porcentaje. Owen reconoce los campos numéricos pendiente_pct, pendiente_porcentaje y pend_pct. Si falta esa información, comprueba las unidades antes de continuar. El plan crea un diseño con los puntos filtrados. Revisa la escala y el contenido del diseño antes de imprimir.
+
 Al extraer, la última capa temporal contiene los puntos que cumplen todas las condiciones. Al contar o listar, la última capa intermedia muestra los puntos que cumplen los criterios espaciales y el chat aplica los filtros de la tabla. La lista muestra hasta 50 filas. Puedes deshacer las capas temporales una por una.
 
 Después de completar la extracción con Acequias y Veredas, puedes escribir «Ahora a 510 m de Acequias». Owen vuelve a proponer el análisis completo y mantiene el límite de 25 m de Veredas, la zona y los filtros. Si solo escribes «Ahora a 510 m», te preguntará de qué capa se trata. Responde «Acequias» y revisa el plan antes de confirmar. El resultado anterior se conserva.

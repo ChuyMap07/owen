@@ -1,6 +1,7 @@
 """Compara la respuesta de un modelo con la respuesta esperada (puro, sin dependencias)."""
 
 import json
+import re
 from collections import defaultdict
 
 from .schema import ParseError, parse_response
@@ -83,6 +84,43 @@ def args_match(gold, pred):
     return True
 
 
+_COUNT = re.compile(
+    r"(?:(?:en total )?(?:hay|son|se encontraron|se contabilizaron|se contaron|"
+    r"la capa (?:tiene|contiene|cuenta con)|el resultado es de|el total es de) )"
+    r"(?P<number>\d+) (?P<kind>[\wáéíóúüñ]+)(?P<scope> .+)?", re.I)
+_TOTAL = re.compile(r"(?:el )?(?:total|número) de (?P<kind>\w+)(?: es(?: de)?|:) (?P<number>\d+)", re.I)
+_GENERIC = {"entidad", "entidades", "registro", "registros", "elemento", "elementos"}
+_ASK = re.compile(
+    r"(?:(?:(?:con |en )?que|cual es|cuales son|indica|indicame|dime|especifica|necesito saber) )"
+    r"(?:(?:el )?nombre de )?(?:la |el |las |los )?"
+    r"(?P<data>capa|campo|distancia(?: y (?:la )?unidad(?: de medida)?)?|unidad|"
+    r"sistema de referencia de coordenadas|src|archivo|formato|banda)"
+    r"(?: (?:que )?(?:quieres|deseas|debo|deberia|vamos a|quieres que) (?:usar|utilizar|use|utilice|trabajar))?")
+
+
+def _message_key(text, action):
+    """Sólo equivalencias explícitas. Conservar cantidades, signos, nombres y el ámbito del resultado."""
+    text = " ".join(text.split()).rstrip(".!?").lstrip("¿¡").strip()
+    if action == "ask":
+        question = re.sub(r"^por favor,? |,? por favor$", "", normalize(text))
+        match = _ASK.fullmatch(question)
+        if match:
+            data = match["data"].replace(" y la unidad", " y unidad").removesuffix(" de medida")
+            return "dato", data.replace("sistema de referencia de coordenadas", "src")
+    elif action == "answer":
+        count = _COUNT.fullmatch(text) or _TOTAL.fullmatch(text)
+        if count:
+            kind = count["kind"]
+            if kind.lower() in _GENERIC:
+                kind = "entidades"
+            return "conteo", count["number"], kind, count.groupdict().get("scope")
+        crs = re.fullmatch(r"(?:el )?(?:src|sistema de referencia de coordenadas)(?: de la capa)?"
+                           r"(?: es|:) (EPSG:\d+)", text, re.I)
+        if crs:
+            return "src", crs[1].upper()
+    return "literal", text
+
+
 def score(gold_text, pred_text):
     gold = json.loads(gold_text)
     result = {"valid": False, "action": False, "tools": False, "args": False}
@@ -94,9 +132,8 @@ def score(gold_text, pred_text):
     result["action"] = pred.action == gold["action"]
     gold_steps = gold.get("steps") or []
     if gold["action"] != "tools":
-        # Medida conservadora de concordancia, no una evaluación de equivalencia semántica.
-        expected = " ".join(str(gold.get("message", "")).split())
-        result["tools"] = result["args"] = result["action"] and " ".join(pred.message.split()) == expected
+        expected = _message_key(str(gold.get("message", "")), gold["action"])
+        result["tools"] = result["args"] = result["action"] and _message_key(pred.message, pred.action) == expected
         return result
     # Herramientas generales (download_data(source=inegi)…) y viejas (download_inegi_charts) cuentan igual.
     from .toolset import canonical

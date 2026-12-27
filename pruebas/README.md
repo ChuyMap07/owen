@@ -10,10 +10,14 @@ Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 prueba
 
 - `pruebas/proximidad_t.py` revisa los planes de extracción, conteo y lista con varios campos y relaciones espaciales, las referencias entre pasos, la conversión a la API 2 y las aclaraciones ante capas o filtros ambiguos.
 - `pruebas/seguimiento_espacial_t.py` comprueba cambios de distancia por capa y aclaraciones. Rechaza historiales incompletos, resultados fallidos y referencias ambiguas.
+- `pruebas/zonas_t.py` distingue una capa, una zona identificada mediante un atributo y el conteo por cada polígono. Revisa homónimos, unidades de pendiente y la conexión del mapa imprimible con la última salida.
+- `pruebas/equivalencia_t.py` verifica reformulaciones de texto en la evaluación de entrenamiento y en el autoexamen. Incluye respuestas incorrectas con cifras, unidades y lugares distintos.
 - `pruebas/qgis_local/proximidad_t.py` usa Processing en un proyecto simulado en EPSG:32614. Verifica que el mismo conjunto de puntos resulte al invertir el orden de dos distancias y una zona. También cubre límites, nulos, áreas superpuestas, consultas vacías, cambios de distancia, confirmación y deshacer. Detiene un plan en el panel tras crear dos capas y comprueba que solo se ejecuten los dos pasos pendientes.
 - En Windows, abre `Probar_Owen.cmd` desde la raíz. Para elegir una instalación concreta, define `OWEN_PYTHON_QGIS` con la ruta de `python-qgis.bat`. La opción `--auto` evita la pausa al terminar. El lanzador usa perfiles temporales y no requiere pesos.
 
 ## Cobertura de las pruebas
+
+`python pruebas/cobertura_herramientas.py` compara el catálogo clásico, las diez primeras opciones y las firmas disponibles en el modo compacto. Usa las tablas de desarrollo en español de curso, prioridades y dos lotes de usuario. Deduplica por frase, contexto y primera herramienta esperada, y excluye los ejemplos sin una herramienta concreta del registro. Los valores de tokens son medianas estimadas. Ver [resultados y límites](../docs/validacion/README.md).
 
 `pruebas/medir_modelo_t.py` comprueba que el medidor arma peticiones para ambas API, registra la memoria cuando está disponible y compara el plan espacial sin arrancar un modelo. La [prueba con pesos locales](../docs/RENDIMIENTO.md) se ejecuta por separado.
 

@@ -5,7 +5,7 @@ import re
 from ..core import gis_knowledge as gk
 from ..core.procedures import MAX_STEPS
 from ..core.text import normalize
-from .value_rules import numeric_filters
+from .value_rules import context_values, numeric_filters
 
 
 def plan(message, *steps):
@@ -27,12 +27,51 @@ def single(text, layers):
 
 _SPATIAL = r"(?:a (?:mas|menos) de \d|(?:dentro|fuera) (?:de|del) )"
 _FIRST = re.compile(r"\b" + _SPATIAL)
-_NEXT = re.compile(r" y (?=" + _SPATIAL + r")")
+_NEXT = re.compile(r"(?:,? y |, )(?:(?:que )?(?:esten|estan|queden|se encuentren) )?(?=" + _SPATIAL + r")")
 _DISTANCE = re.compile(r"a (mas|menos) de (\d+(?:[.,]\d+)?)\s*(km|kilometros?|m|metros?) (?:de|del) (.+)")
 _ZONE = re.compile(r"(dentro|fuera) (?:de|del) (.+)")
-_ACTION = re.compile(r"^(cuenta|cuantos|cuantas|lista|cuales|extrae|filtra|busca|muestrame|dame) ")
+_ACTION = re.compile(r"^(cuenta|cuantos|cuantas|lista|cuales|extrae|filtra|busca|muestra|muestrame|dame|"
+                     r"encuentra|identifica|obten|saca) (?:son |cuantas |cuantos )?")
 _ARTICLE = re.compile(r"^(?:(?:los|las|la|el) )?(?:capa (?:de )?)?")
 _FILTER = re.compile(r" (?:con|de|donde|que tienen|que tengan) (.+)")
+_MAP = re.compile(r"(?:,? y |, )(?:genera|crea|prepara|haz)(?:me)? (?:un |el )?mapa para imprimir$")
+_UNKNOWN_ZONE = "No encuentro «%s» entre las capas o sus valores. ¿Qué capa de polígonos delimita esa zona?"
+_MANY_ZONES = "Hay varias coincidencias para «%s». Añade «de la capa» y el nombre de la capa de polígonos."
+_EXTRA_FILTER = re.compile(r"(?:,? y |, )(?:con |(?:que )?tengan )")
+
+
+def _zone_value(name, layers, fields, values):
+    """Un nombre de lugar puede ser un valor, no la capa completa. Sólo coincidencias explícitas."""
+    place, _, qualifier = name.partition(" de la capa ")
+    matches = []
+    for layer in layers:
+        if layer["kind"] != "polygon" or qualifier and normalize(layer["name"]) != qualifier:
+            continue
+        lid = layer["id"]
+        for field, options in values.get(lid, {}).items():
+            if field not in {f for f, _ in fields.get(lid, ())}:
+                continue
+            for value in options:
+                if normalize(value) == place:
+                    matches.append(dict(layer=lid, field=field, values=[value]))
+    return matches
+
+
+def complete_zone(previous, asked, reply, context):
+    """Completar sólo nuestra aclaración de homónimos con una capa de polígonos actual."""
+    if not asked or not asked.startswith(_MANY_ZONES.split("%s")[0]):
+        return None
+    name = normalize(reply).strip(" .!?")
+    polygons = [l for l in gk.context_layers(context) if l["kind"] == "polygon"
+                and normalize(l["name"]) in (name, _ARTICLE.sub("", name))]
+    if len(polygons) != 1:
+        return None
+    place = asked.partition("«")[2].partition("»")[0]
+    if not place or asked != _MANY_ZONES % place:
+        return None
+    pattern = r"(\b(?:dentro|fuera) (?:de|del) " + re.escape(place) + r")(?=$|[,.?!]| y )"
+    updated, count = re.subn(pattern, lambda m: m[1] + " de la capa " + polygons[0]["name"], normalize(previous))
+    return updated if count == 1 else None
 
 
 def _sources(text, layers):
@@ -58,9 +97,9 @@ def _spatial_steps(source, clauses, relations, query):
     if expr and not query:
         steps.append(("extract_to_new_layer", dict(layer=source, expression=expr)))
         points_at = len(steps)
-    for ref, predicate, buffer in relations:
-        if buffer:
-            steps.append(("buffer_layer", buffer))
+    for ref, predicate, preparation in relations:
+        if preparation:
+            steps.append(preparation)
             ref = "{paso-1.1}"
         layer = source if points_at is None else "{paso-%d.1}" % (len(steps) + 1 - points_at)
         steps.append(("extract_by_location", dict(layer=layer, other=ref, predicate=predicate)))
@@ -76,25 +115,43 @@ def _spatial_steps(source, clauses, relations, query):
     return steps
 
 
-def proximity(n, layers, fields):
+def proximity(n, layers, fields, context=None):
     """Condiciones numéricas y espaciales unidas por «y». Validar todo antes de proponer."""
     n = n.strip("¿?¡!. ")
+    make_map = _MAP.search(n)
+    if make_map:
+        n = n[:make_map.start()]
     first = _FIRST.search(n)
     if not first:
         return None
-    head = re.sub(r" (?:que estan|que esten|hay|estan|esten|ubicad[ao]s?)$", "", n[:first.start()].strip())
+    head = re.sub(r" (?:que (?:se )?(?:encuentran|encuentren|estan|esten|caen|quedan)|hay|estan|esten|"
+                  r"ubicad[ao]s?)$", "", n[:first.start()].strip().rstrip(","))
+    head = re.sub(r"^(?:quiero (?:ver |saber )?|dime |necesito )", "", head)
     action = _ACTION.match(head)
     sources = _sources(head[action.end():] if action else head, layers)
     if not any(layer["kind"] == "point" for layer, _ in sources):
         return None
-    parts = _NEXT.split(n[first.start():])
-    if len(parts) == 1 and not any(condition for _, condition in sources) and not action:
+    tail = n[first.start():]
+    parts = _NEXT.split(tail)
+    if len(parts) == 1 and not any(condition for _, condition in sources) and not action and not make_map:
         return None  # Las reglas de ubicación siguen atendiendo las peticiones simples.
     if len(sources) != 1:
         return ask("Indica una sola capa de puntos por su nombre completo.")
     source, conditions = sources[0]
+    if re.match(r"dentro de cada ", tail) and len(parts) == 1 and not conditions and not make_map:
+        return None  # Conteo por polígono de gis_commands, no un único total de toda la capa.
+    if make_map and action and action[1] in ("cuenta", "cuantos", "cuantas", "lista", "cuales"):
+        return ask("¿Quieres consultar los puntos o preparar un mapa para imprimir?")
+    # También se admiten comparaciones introducidas por «con» o «tengan» tras una distancia.
+    for i, part in enumerate(parts):
+        main, *extra = _EXTRA_FILTER.split(part)
+        if extra:
+            conditions = " y ".join(([conditions] if conditions else []) + extra)
+            parts[i] = main
     clauses = numeric_filters(conditions, fields.get(source["id"], [])) if conditions else []
     if clauses is None:
+        if "pendiente" in conditions and ("%" in conditions or "por ciento" in conditions):
+            return ask("¿Qué campo numérico contiene la pendiente en porcentaje? Necesito distinguir entre porcentajes y grados.")
         return ask("Indica cada campo numérico y su límite. Une las condiciones con «y».")
     relations = []
     for part in parts:
@@ -105,20 +162,32 @@ def proximity(n, layers, fields):
         name = dist[4] if dist else zone[2]
         names = {name, _ARTICLE.sub("", name)}
         refs = [l for l in layers if normalize(l["name"]) in names]
-        if len(refs) != 1 or refs[0] == source or refs[0]["kind"] not in ("point", "line", "polygon"):
-            return ask("Une las condiciones espaciales con «y» e indica una capa por condición.")
-        ref = refs[0]
         if zone:
-            if ref["kind"] != "polygon":
+            options = _zone_value(name, layers, fields, context_values(context))
+            if len(refs) + len(options) > 1:
+                return ask(_MANY_ZONES % name)
+            if options:
+                relations.append((None, zone[1], ("extract_to_new_layer", options[0])))
+                continue
+            if not refs:
+                if zone[1] == "dentro" and len(parts) == 1 and not conditions and not make_map and action and action[1] in (
+                        "identifica", "extrae", "muestra", "busca") and re.fullmatch(
+                            r"(?:las )?(?:zonas|areas) (?:de )?(?:riesgo|peligro|inundables|inundacion|susceptibilidad|deslizamiento)", name):
+                    return None  # La regla de riesgo explica cómo obtener la capa que falta.
+                return ask(_UNKNOWN_ZONE % name)
+            if refs[0]["kind"] != "polygon":
                 return ask("¿Qué capa de polígonos delimita la zona?")
-            relations.append((ref["id"], zone[1], None))
+            relations.append((refs[0]["id"], zone[1], None))
         else:
+            if len(refs) != 1 or refs[0] == source or refs[0]["kind"] not in ("point", "line", "polygon"):
+                return ask("Indica una sola capa de referencia para la distancia a «%s»." % name)
+            ref = refs[0]
             distance = float(dist[2].replace(",", "."))
             if distance <= 0 or not math.isfinite(distance) or re.search(r"[.,]\d{3}$", dist[2]):
                 return ask("Escribe una distancia positiva en metros o kilómetros sin separador de miles.")
             unit = "km" if dist[3].startswith("k") else "m"
             buffer = dict(layer=ref["id"], distance=distance, unit=unit, dissolve=True)
-            relations.append((ref["id"], "fuera" if dist[1] == "mas" else "dentro", buffer))
+            relations.append((ref["id"], "fuera" if dist[1] == "mas" else "dentro", ("buffer_layer", buffer)))
     query = None
     if action and action[1] in ("lista", "cuales"):
         query = "query_features"
@@ -129,6 +198,10 @@ def proximity(n, layers, fields):
     else:
         message = "Extraigo en una capa nueva los puntos que cumplen todas las condiciones."
     steps = _spatial_steps(source["id"], clauses, relations, query)
+    if make_map:
+        message = "Extraigo los puntos que cumplen las condiciones y preparo un mapa para imprimir."
+        steps.append(("design_map", dict(title=source["name"], layer="{paso-1.1}", layers=["{paso-1.1}"],
+                                         inset=False, replace=False)))
     if len(steps) > MAX_STEPS:
         return ask("El plan es demasiado largo. Divide la consulta en dos partes.")
     return plan(message, *steps)
@@ -183,4 +256,4 @@ def linked(text, n, context=None):
                     ("add_calculated_field", dict(layer="{paso-1.1}", name="cambio_pct", expression=expr)),
                     ("query_features", dict(layer="{paso-2.1}", order_by="cambio_pct", expression='"cambio_pct" IS NOT NULL',
                                             descending="menos" not in n, limit=int(count[1]) if count else 50)))
-    return proximity(n, layers, fields)
+    return proximity(n, layers, fields, context)

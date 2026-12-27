@@ -1,4 +1,10 @@
 {
+ "No encuentro «%s» entre las capas o sus valores. ¿Qué capa de polígonos delimita esa zona?": "Je ne trouve pas « %s » parmi les couches ou leurs valeurs. Quelle couche de polygones délimite cette zone ?",
+ "Hay varias coincidencias para «%s». Añade «de la capa» y el nombre de la capa de polígonos.": "Plusieurs éléments correspondent à « %s ». Ajoutez « de la capa » puis le nom de la couche de polygones.",
+ "¿Quieres consultar los puntos o preparar un mapa para imprimir?": "Voulez-vous consulter les points ou préparer une carte à imprimer ?",
+ "Indica una sola capa de referencia para la distancia a «%s».": "Indiquez une seule couche de référence pour la distance à « %s ».",
+ "Extraigo los puntos que cumplen las condiciones y preparo un mapa para imprimir.": "Je vais extraire les points qui respectent les conditions et préparer une carte à imprimer.",
+ "¿Qué campo numérico contiene la pendiente en porcentaje? Necesito distinguir entre porcentajes y grados.": "Quel champ numérique contient la pente en pourcentage ? Je dois distinguer les pourcentages des degrés.",
  "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?": "Il y a plusieurs distances. Pour quelle couche voulez-vous modifier la distance ?",
  "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa.": "Je ne peux pas associer cette couche à une seule distance. Indiquez la distance et le nom exact de la couche.",
  "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.": "Une couche de l’analyse a changé. Redemandez le plan avec les couches actuelles.",

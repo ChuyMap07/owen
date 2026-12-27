@@ -1,4 +1,10 @@
 {
+ "No encuentro «%s» entre las capas o sus valores. ¿Qué capa de polígonos delimita esa zona?": "I can't find “%s” among the layers or their values. Which polygon layer defines that area?",
+ "Hay varias coincidencias para «%s». Añade «de la capa» y el nombre de la capa de polígonos.": "There are several matches for “%s”. Add “de la capa” followed by the polygon layer name.",
+ "¿Quieres consultar los puntos o preparar un mapa para imprimir?": "Do you want to query the points or prepare a map for printing?",
+ "Indica una sola capa de referencia para la distancia a «%s».": "Specify one reference layer for the distance to “%s”.",
+ "Extraigo los puntos que cumplen las condiciones y preparo un mapa para imprimir.": "I'll extract the points that meet the conditions and prepare a map for printing.",
+ "¿Qué campo numérico contiene la pendiente en porcentaje? Necesito distinguir entre porcentajes y grados.": "Which numeric field stores slope as a percentage? I need to distinguish percentages from degrees.",
  "Hay varias distancias. ¿De qué capa quieres cambiar la distancia?": "There are several distances. Which layer do you want to change the distance for?",
  "No puedo identificar una sola distancia para esa capa. Indica la distancia y el nombre exacto de la capa.": "I can't match that layer to a single distance. Give the distance and the exact layer name.",
  "Cambió una capa del análisis. Vuelve a pedir el plan con las capas actuales.": "A layer in the analysis has changed. Request a new plan with the current layers.",

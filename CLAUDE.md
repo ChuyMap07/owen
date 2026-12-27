@@ -571,6 +571,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **Validación en Windows**. Consultar `docs/validacion/README.md` para el examen de reglas y la comparación espacial con v11. Los índices marcan como provisional la reflectancia flotante supuesta y revisan la magnitud también en archivos renombrados. Ver `pruebas/qgis_local/reflectancia_t.py` y el capítulo 13.
 
+- **Consultas por zona y revisión del selector**. La API 2 prioriza las herramientas del plan y conserva las firmas clásicas. El evaluador reconoce paráfrasis acotadas. Las consultas por ubicación distinguen atributos, polígonos homónimos y conteos por zona, con mapa opcional de los puntos resultantes. Ver `docs/validacion/README.md`, `pruebas/zonas_t.py` y `pruebas/equivalencia_t.py`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de

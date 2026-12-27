@@ -45,6 +45,24 @@ La columna «fría» del CSV indica la primera llamada de cada modo. Se ejecutar
 
 Se usaron Owen 1.7B v11 Q4_K_M, llama.cpp b12242, contexto de 8192 tokens, API 2, temperatura 0 y un límite de 700 tokens de salida. El pico de memoria residente de llama-server fue de **2008,5 MiB**. La cifra corresponde al servidor y excluye QGIS y el proceso Python. Los campos de memoria quedan vacíos cuando el motor no se inicia o el sistema no facilita la medición.
 
+## Revisión del 27 de diciembre de 2026
+
+Se aplicó el mismo [medidor de herramientas](../../pruebas/cobertura_herramientas.py) a [0e2cb91](https://github.com/ChuyMap07/owen/commit/0e2cb91dd2f70d0a88fffd8f70341f83947bea6e) y a la revisión. Se usaron 266 peticiones de desarrollo con API 2. La lista original de 118 peticiones de la revisión externa no estaba disponible.
+
+| Medida | Antes | Después |
+|---|---:|---:|
+| Herramienta prevista entre las diez primeras | 224/266 | 263/266 |
+| Herramienta prevista con sus parámetros disponibles | 224/266 | 264/266 |
+| Firmas del catálogo clásico perdidas al compactar, sumadas en todas las consultas | 8,245 | 0 |
+| Mediana estimada de tokens de herramientas en modo compacto | 1,283.5 | 2,343 |
+| Mediana estimada de tokens de herramientas en modo clásico | 5,313 | 5,309 |
+
+El selector prioriza los pasos que reconocen las reglas y conserva las firmas del catálogo clásico. El aumento del tamaño de la lista permite ver los argumentos y el riesgo de las herramientas secundarias. La prueba mide disponibilidad de la primera herramienta, no aciertos del modelo, velocidad ni resultados de QGIS.
+
+En las 1,797 entradas distintas de `pruebas/cobertura.py` se compararon la ruta, la acción y los nombres ordenados de las herramientas con el PR 186 y con la base de 2.81.0. Coincidieron en esas tablas. Los argumentos y las variantes de lenguaje adicionales se revisaron aparte en las pruebas específicas.
+
+En QGIS 4.0.2 se usaron polígonos inventados con nombres de estados. De tres escuelas, dos quedaron dentro de Colima y una fuera. Se comprobó además la creación y el deshacer de un mapa del resultado. El evaluador compartido con entrenamiento reconoce reformulaciones acotadas. Las respuestas libres fuera de esos patrones todavía pueden requerir revisión humana.
+
 ## Siguiente evaluación
 
 El grupo de varios pasos sigue siendo la principal debilidad del examen. Conviene construir consultas independientes con proyectos nuevos y verificar las entidades, los cálculos y las capas resultantes. Las pruebas de cambio de distancia y reanudación cubren casos concretos. Queda medir la versión final de la rama y las 1,000 variantes completas, probar escenas reales Landsat y Sentinel-2 con sus metadatos y evaluar la v12 cuando estén disponibles sus pesos.

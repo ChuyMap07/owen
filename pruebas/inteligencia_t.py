@@ -52,4 +52,20 @@ for text, key in [("Calcula NDVI con Landsat 9", "ndvi"), ("Buffer de 30 m para 
     check("run_pyqgis" not in small)
     check(bool(ac.reference(text)))
 check("buffer_layer" not in ac.shortlist(r, "buffer", {"inspect_layer"}, 2))
+check(ac.shortlist(r, "buffer", set(), 2) == [])
+check("run_pyqgis" not in router.tools_text(r, "código", api=2, compact=True,
+                                          available=["inspect_layer", "run_pyqgis"]))
+for text in ("haz un mapa para imprimir", "¿cuántas escuelas hay dentro de un polígono?",
+             "exporta la capa a un archivo", "clasifica un ráster de uso del suelo"):
+    full = router.tools_text(r, text, api=2)
+    short = router.tools_text(r, text, api=2, compact=True)
+    for line in full.splitlines():
+        if line.startswith("- "):
+            check(line.partition("]: ")[0] + "]" in short)
+    check("run_pyqgis" not in short)
+ctx = "- Escuelas [id=e] vector/Point\n- Estados [id=z] vector/Polygon, campos: nombre:String\nVALORES [z] nombre: Colima"
+selected = ac.shortlist(r, "¿Cuántas escuelas hay dentro de Colima?", r.names(), 2, context=ctx)
+check(selected[:3] == ["extract_to_new_layer", "extract_by_location", "count_features"])
+check(len(selected) <= 10 and len(selected) == len(set(selected)))
+check(ac.shortlist(r, "¿Cuántas escuelas hay dentro de Colima?", {"count_features"}, 2, context=ctx) == ["count_features"])
 print("OK %d BAD 0" % count)

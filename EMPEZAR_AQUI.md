@@ -71,6 +71,10 @@ La [evaluación de 100 casos](docs/validacion/README.md) dio **57 aciertos con r
 
 En la corrida posterior de desarrollo pasaron 112 de 113 baterías. El entorno aislado bloqueó la consulta de procesos de Windows. Al repetir `motor_suelto_t.py` fuera de ese entorno pasaron sus nueve controles. También pasaron por separado la nueva prueba del medidor, las dos pruebas del manual y las seis del lanzador de Windows.
 
+## Correcciones del 27 de diciembre
+
+Owen ya distingue una zona como Colima en una tabla de polígonos y puede encadenar filtros de población, pendiente, distancia y exclusión con un mapa para imprimir. El [manual de peticiones](owen/resources/manual/03_pedir.md) incluye las capas y los campos del ejemplo. El [informe de validación](docs/validacion/README.md) contiene la comparación de herramientas en 266 peticiones. También se mejoró el evaluador de respuestas textuales. Los pesos y las ejecuciones de entrenamiento anteriores no cambian.
+
 ## Siguiente comprobación
 
 Ampliar la comparación de los tres modos a proyectos nuevos y verificar los resultados geográficos. Mantener separadas las preguntas reservadas y evaluar escenas reales con metadatos y máscaras antes de usar los índices en un informe.
