@@ -446,6 +446,18 @@ CONCEPTS = [
 ]
 
 
+# Definiciones breves del chat. Se mantienen aparte de CONCEPTS, que también se
+# usa para generar con la misma semilla los ejercicios de cursos anteriores.
+_GLOSSARY = [
+    {"keys": [r"^¿?(?:que (?:es|significan?)|explicame) (?:(?:el|un|las) )?(?:siglas? |termino )?"
+              r"(?:src|crs)(?: en qgis)?[?.! ]*(?:responde en una frase[.!]?)?$"],
+     "es": ["SRC significa **sistema de referencia de coordenadas** (CRS en inglés) y define cómo se ubican las coordenadas en la Tierra."],
+     "en": ["CRS stands for **coordinate reference system** and defines how coordinates locate positions on Earth."],
+     "pt": ["SRC significa **sistema de referência de coordenadas** e define como as coordenadas localizam posições na Terra."],
+     "fr": ["Un **système de coordonnées de référence** (SCR) définit comment les coordonnées situent un point sur la Terre."]},
+]
+
+
 def match(text):
     """Respuesta curada (en español) si la frase es una pregunta conceptual conocida; si no, None."""
     n = normalize(text or "")
@@ -454,7 +466,7 @@ def match(text):
     if re.search(r"\b(?:calcula|haz|hazme|genera|crea|dibuja|aplica|puedes|podrias|me ayudas a|can you|could you|"
                  r"voce pode|pode|peux tu|pouvez vous)\b", n):
         return None
-    for c in CONCEPTS:
+    for c in CONCEPTS + _GLOSSARY:
         if all(re.search(normalize(k), n) for k in c["keys"]):
             return "\n\n".join(c["es"])
     return None
@@ -463,7 +475,7 @@ def match(text):
 def translations(code):
     """{línea en español: traducción} para el catálogo de i18n."""
     out = {}
-    for c in CONCEPTS:
+    for c in CONCEPTS + _GLOSSARY:
         for es, tr in zip(c["es"], c.get(code, [])):
             out[es] = tr
     return out

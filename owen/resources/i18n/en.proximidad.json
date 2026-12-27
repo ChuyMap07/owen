@@ -1,0 +1,8 @@
+{
+ "Indica una sola capa de puntos y una capa de referencia distinta, con sus nombres completos.": "Give the full names of one point layer and a different reference layer.",
+ "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Enter a positive distance in meters or kilometers without a thousands separator.",
+ "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Specify each numeric field and its threshold. Join the conditions with “and”.",
+ "Aplico la distancia y listo hasta 50 puntos que cumplen todos los filtros.": "I apply the distance criterion and list up to 50 points that match all filters.",
+ "Aplico la distancia y cuento los puntos que cumplen todos los filtros.": "I apply the distance criterion and count the points that match all filters.",
+ "Filtro una copia de los puntos y extraigo los que cumplen la distancia solicitada.": "I filter a copy of the points and extract those that meet the distance criterion."
+}

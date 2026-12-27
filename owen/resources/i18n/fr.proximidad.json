@@ -1,0 +1,8 @@
+{
+ "Indica una sola capa de puntos y una capa de referencia distinta, con sus nombres completos.": "Indiquez les noms complets d’une couche de points et d’une autre couche de référence.",
+ "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indiquez une distance positive en mètres ou en kilomètres sans séparateur de milliers.",
+ "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indiquez chaque champ numérique et son seuil. Reliez les conditions par « et ».",
+ "Aplico la distancia y listo hasta 50 puntos que cumplen todos los filtros.": "J’applique le critère de distance et je liste jusqu’à 50 points qui satisfont à tous les filtres.",
+ "Aplico la distancia y cuento los puntos que cumplen todos los filtros.": "J’applique le critère de distance et je compte les points qui satisfont à tous les filtres.",
+ "Filtro una copia de los puntos y extraigo los que cumplen la distancia solicitada.": "Je filtre une copie des points et j’extrais ceux qui respectent le critère de distance."
+}

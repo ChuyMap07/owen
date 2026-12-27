@@ -54,8 +54,9 @@ def _wrong_degrees(layer):
 
 
 def pre_check(step, qtools):
-    if step.tool in ("slope", "aspect", "hillshade", "buffer_layer", "reproject_layer", "zonal_statistics"):
-        for key in ("raster", "dem", "layer", "polygons"):
+    if step.tool in ("slope", "aspect", "hillshade", "buffer_layer", "reproject_layer", "zonal_statistics",
+                     "extract_by_location"):
+        for key in ("raster", "dem", "layer", "polygons", "other"):
             layer = _layer(qtools, step.args.get(key))
             if layer is not None and (not layer.crs().isValid() or _wrong_degrees(layer)):
                 return "El SRC de '%s' es inválido o incompatible con su extensión. Verifica el origen antes de continuar." % layer.name()

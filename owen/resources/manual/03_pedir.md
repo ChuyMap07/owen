@@ -63,11 +63,26 @@ Las peticiones comunes las resuelven reglas, en segundos. Las demás las piensa 
 Owen se puede equivocar. Revisa el plan, mira el mapa y comprueba las cifras antes de usarlas en un trabajo importante.
 
 - `Verifica el último resultado`
+- `¿Qué significa SRC en QGIS?`
 
 ## Cálculos encadenados
 
 Para comparar cambios porcentuales especifica la capa y los dos años. Owen busca un único par de columnas numéricas comparables, crea una copia, calcula el cambio y ordena las filas. Una base cero o nula queda fuera del cálculo. Comprueba los campos, la distancia y la unidad antes de confirmar.
 
-También puedes combinar una condición de población con una distancia a otra capa. Owen filtra una copia de los puntos, crea un área de influencia disuelta y extrae los puntos interiores o exteriores. La aproximación poligonal del buffer puede afectar puntos muy cercanos al límite. Para una media de elevación por zona indica la capa de polígonos y el modelo de elevación.
+Para una media de elevación por zona indica la capa de polígonos y el modelo de elevación.
+
+### Combinar filtros y distancia
+
+En **Acciones**, escribe el nombre completo de la capa de puntos, las condiciones numéricas unidas por «y» y la distancia a una sola capa de referencia. Por ejemplo, si tienes las capas Caseríos y Acequias, con campos POBTOT y altura en Caseríos, prueba estas peticiones.
+
+- `Extrae Caseríos con más de 150 habitantes y altura menor a 200 a menos de 500 m de Acequias`
+- `¿Cuántos Caseríos con POBTOT > 150 y altura <= 200 hay a más de 0.5 km de Acequias?`
+- `Lista Caseríos con altura menor a 200 a menos de 500 m de Acequias`
+
+Revisa el SRC y las unidades de cada campo. «Altura menor a 200» usa las unidades de la tabla. Para la distancia, usa metros o kilómetros sin separador de miles. «Más de» y «menos de» excluyen el límite. El área de influencia es un polígono aproximado y puede afectar puntos muy próximos al borde.
+
+Al extraer, la última capa temporal contiene los puntos que cumplen todas las condiciones. Al contar o listar, la capa intermedia muestra los puntos que cumplen la distancia y el chat aplica los filtros de la tabla. La lista muestra hasta 50 filas. Puedes deshacer las capas temporales una por una.
+
+### Herramientas del modelo
 
 En Acciones con la API 2, la primera consulta local prioriza un grupo pequeño de herramientas y busca referencias en la ayuda incluida. Tras un rechazo o una primera operación vuelve al catálogo amplio. La revisión del diseño avisa si se superponen los recuadros de textos, leyendas, escalas o flechas de norte. Comprueba esos avisos a la escala de salida.

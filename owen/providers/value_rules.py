@@ -111,12 +111,43 @@ def _numeric_field(phrase, fields, layer):
     return exact or field_in(phrase, fields, layer["name"], True) or gk.concept_field(fields, re.sub(r"\b(?:19|20)\d\d\b", "", phrase))
 
 
+def _operator(m):
+    op = m["op"]
+    # Primero la coincidencia completa para no convertir <= en < ni >= en >.
+    return _OPS.get(op) or next((v for k, v in _OPS.items() if op.startswith(k)), None)
+
+
+def _numeric_condition(text, fields):
+    """Una comparación completa de un plan. No inferir el campo a partir de otra condición."""
+    m = _NUMERIC.fullmatch(text)
+    if not m or bool(m["f1"]) == bool(m["f2"]):
+        return None
+    name = m["f1"] or m["f2"]
+    aliases = {"poblacion", "habitantes", "personas", "pobtot", "pob_total"} if name in (
+        "poblacion", "habitantes", "personas") else {name}
+    matches = [f for f, t in fields if gk.is_numeric_type(t) and normalize(f) in aliases]
+    op = _operator(m)
+    if len(matches) != 1 or not op:
+        return None
+    try:
+        value = number(m["v"])
+    except (ValueError, OverflowError):
+        return None
+    return '"%s" %s %s' % (matches[0].replace('"', '""'), op, value)
+
+
+def numeric_filters(text, fields):
+    """Cada condición se interpreta por separado para no intercambiar campos y límites."""
+    clauses = [_numeric_condition(part, fields) for part in text.split(" y ")]
+    return clauses if all(clauses) else None
+
+
 def _numeric(rest, fields, layer):
     """(expresión, resto sin la condición) de «con más de 50 mil habitantes en 2020»; None si no se entiende."""
     m = _NUMERIC.search(rest)
     if not m:
         return None
-    op = next((v for k, v in _OPS.items() if m.group("op").startswith(k)), None)
+    op = _operator(m)
     field, end = None, m.end("v")
     if m.group("f2"):
         for tail in (m.group("f2"), re.split(r"\s+(?:y|que|cuy\w+|donde)\s+", m.group("f2"))[0]):
@@ -168,6 +199,14 @@ def parse(text, n, context):
         layer = owners[0]
     own_fields = fields.get(layer["id"], [])
     clauses = []
+    # Conservar los valores anteriores a «con» (por ejemplo, «viveros forestales»).
+    prefix, sep, tail = plain.partition(" con ")
+    if sep and _NUMERIC.search(tail):
+        conditions = numeric_filters(tail, own_fields)
+        if conditions:
+            clauses, plain = conditions, prefix
+        elif sum(bool(_NUMERIC.search(part)) for part in tail.split(" y ")) > 1:
+            return None
     while _NUMERIC.search(plain):
         got = _numeric(plain, own_fields, layer)
         if got is None:

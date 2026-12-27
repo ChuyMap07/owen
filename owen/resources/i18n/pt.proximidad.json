@@ -1,0 +1,8 @@
+{
+ "Indica una sola capa de puntos y una capa de referencia distinta, con sus nombres completos.": "Informe os nomes completos de uma camada de pontos e de outra camada de referência.",
+ "Escribe una distancia positiva en metros o kilómetros sin separador de miles.": "Indique uma distância positiva em metros ou quilômetros sem separador de milhares.",
+ "Indica cada campo numérico y su límite. Une las condiciones con «y».": "Indique cada campo numérico e seu limite. Ligue as condições com «e».",
+ "Aplico la distancia y listo hasta 50 puntos que cumplen todos los filtros.": "Aplico o critério de distância e listo até 50 pontos que atendem a todos os filtros.",
+ "Aplico la distancia y cuento los puntos que cumplen todos los filtros.": "Aplico o critério de distância e conto os pontos que atendem a todos os filtros.",
+ "Filtro una copia de los puntos y extraigo los que cumplen la distancia solicitada.": "Filtro uma cópia dos pontos e extraio os que atendem ao critério de distância."
+}
