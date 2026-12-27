@@ -1,14 +1,19 @@
-"""Ejemplos de prospección minera (2.82.0): mineral_targets.
+"""Ejemplos de prospección minera (2.82.0 y 2.83.0): mineral_targets y gold_targets.
 
 La idea que debe aprender: buscar dónde hay más interés minero es una sola herramienta que baja sus imágenes y la geología; siempre hace falta una
-zona (si no la dicen, se pregunta); las fallas, las rocas o las minas propias sólo se mandan si las nombran; nunca se promete que hay mineral.
+zona (si no la dicen, se pregunta); las fallas, las rocas o las minas propias sólo se mandan si las nombran; nunca se promete que hay mineral. Sólo si piden comparar
+con sitios, minas o yacimientos de oro ya conocidos va gold_targets; «¿dónde hay oro?» sigue siendo mineral_targets.
 """
 from ejemplos import cap, case, layer_id, project, step
 
 PREFIX = "prospeccion_"
 DESCRIBE = True          # «ahora con 25 puntos» no nombra el tema: el modelo debe pedir la descripción
-TOPICS = ("carta", "capa", "vista", "lugar", "puntos", "propias", "conocidas", "sin_zona", "cambio", "idioma")
-T = "mineral_targets"
+TOPICS = ("carta", "capa", "vista", "lugar", "puntos", "propias", "conocidas", "sin_zona", "cambio", "idioma", "parecido", "parecido_propias")
+T, GOLD = "mineral_targets", "gold_targets"
+SAME = ("Comparo la geología con la de los sitios donde ya se marcó oro y ordeno dónde revisar primero. No es una probabilidad.",
+        "Busco la roca que más se parece a la de los sitios con oro conocidos. No confirma que haya oro.")
+ALIKE = (("busca en {z} zonas parecidas a los sitios con oro conocidos", "¿qué partes de {z} se parecen a las minas de oro?", "aplica el modelo de oro en {z}"),
+         ("ordena {z} según los yacimientos de oro que ya se conocen",), ("¿en {z} hay rocas similares a las de otras vetas de oro?",))
 OK = ("Busco señales de alteración y las junto con las fallas y rocas. Ordena dónde mirar primero; no confirma que haya mineral.",
       "Comparo varias imágenes de satélite con la geología y propongo dónde muestrear. El campo tiene la última palabra.",
       "Marco las zonas donde coinciden alteración, fallas e intrusivos. Son lugares para revisar, no yacimientos comprobados.")
@@ -49,7 +54,10 @@ def reserved():
         case("conocidas", ctx, "Potencial minero del Título San Judas y dime si atina con los Socavones.", OK[1], step(T, area="tsj", known="soc")),
         case("sin_zona", ctx, "Quiero encontrar oro.", ASK),
         case("cambio", ctx, "Otra vez, con 60 puntos.", "Lo repito con 60 puntos.", step(T, area="tsj", points=60), history=_past(ctx, "Título San Judas", dict(area="tsj"))),
-        case("idioma", ctx, "Where should I sample for copper inside Título San Judas?", FOREIGN[0][2], step(T, area="tsj"), lang="en")]
+        case("idioma", ctx, "Where should I sample for copper inside Título San Judas?", FOREIGN[0][2], step(T, area="tsj"), lang="en"),
+        case("parecido", ctx, "Compara la G13-D25 con los lugares donde ya se halló oro y dime por dónde empezar.", SAME[0], step(GOLD, codes=["G13D25"])),
+        case("parecido_propias", ctx, "¿Qué hay en el Título San Judas que se parezca a depósitos de oro conocidos? Verifícalo con los Socavones.", SAME[1],
+             step(GOLD, area="tsj", known="soc"))]
 
 
 def examples(split, i, rng):
@@ -74,4 +82,6 @@ def examples(split, i, rng):
         case("conocidas", ctx, "%s; %s" % (ask(zone), rng.choice(w["known"]).format(k=mines)), rng.choice(OK), step(T, area=z, known=k)),
         case("sin_zona", ctx, cap(rng, rng.choice(w["none"]).format(m=metal)), ASK),
         case("cambio", ctx, cap(rng, rng.choice(w["again"]).format(n=n)), "Lo repito con %d puntos." % n, step(T, area=z, points=n), history=_past(ctx, zone, dict(area=z))),
-        case("idioma", ctx, foreign.format(z=zone), reply, step(T, area=z), lang=lang)]
+        case("idioma", ctx, foreign.format(z=zone), reply, step(T, area=z), lang=lang),
+        case("parecido", ctx, cap(rng, rng.choice(ALIKE[split]).format(z="la carta " + said if i % 2 else zone)), rng.choice(SAME), step(GOLD, **(dict(codes=[code]) if i % 2 else dict(area=z)))),
+        case("parecido_propias", ctx, "%s; %s" % (cap(rng, rng.choice(ALIKE[split]).format(z=zone)), rng.choice(w["known"]).format(k=mines)), rng.choice(SAME), step(GOLD, area=z, known=k))]

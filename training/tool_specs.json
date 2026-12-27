@@ -7230,6 +7230,61 @@
   ]
  },
  {
+  "name": "gold_targets",
+  "description": "Oro: ordena la roca de una zona según se parece a la de los sitios con oro que ya marca el SGM (cercanía a intrusivos y fallas, y dónde se juntan contactos entre rocas). Usa sólo la carta geológica 1:50 000, sin satélite; con una clave la baja si falta. Úsala cuando pidan comparar con sitios, minas o yacimientos conocidos de oro. No es una probabilidad ni confirma que haya oro.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos (respeta la selección), «vista» o un lugar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "una clave de carta 1:50 000, p. ej. [\"G14-C67\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "points",
+    "type": "integer",
+    "description": "cuántos puntos de muestreo proponer",
+    "required": false,
+    "default": 15,
+    "enum": null
+   },
+   {
+    "name": "faults",
+    "type": "string",
+    "description": "capa de líneas propia con fallas o fracturas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "geology",
+    "type": "string",
+    "description": "capa de polígonos propia con las rocas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "known",
+    "type": "string",
+    "description": "capa con minas o yacimientos conocidos, para comprobar el resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "travel_time_area",
   "description": "Corredores por intervalos desde un punto en una red vial conectada.",
   "risk": "edit",

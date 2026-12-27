@@ -573,6 +573,12 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   veces más celdas del 5 % mejor que al azar; un solo caso) y F13B28 (valle: dice que no se ve la roca). La geología sólo con una carta simulada: el
   contenedor no alcanza al SGM. Falta: modelo entrenado con yacimientos, geoquímica y magnetometría. Entrenamiento `familias_prospeccion.py` (v19). Pruebas
   `pruebas/prospeccion_ml.py` y `pruebas/qgis_local/prospeccion_t.py`. `scripts/tr_curso_86.py`.
+- **2.83.0 parecido a sitios con oro** (27-dic, idea de Chuy: aprender de los yacimientos conocidos; opción APARTE de `mineral_targets`, hay que pedirla: «parecidas a los sitios con oro», «según los
+  yacimientos de oro», «modelo de oro»): `core/gold_sites.py` (puro: `kind` = relleno/intrusivo/roca por clave y descripción, `features`, tres pesos en `WEIGHTS` y su prueba en `TESTED`), `tools/gold_tools.py`
+  (`gold_targets`; lo registra prospecting_tools y reusa `_zones`, `_burn`, `_distance`), sólo cartas 1:50 000 del SGM (Chuy: las 1:250 000 tienen muchos errores), sin satélite. Pesos ajustados con 1,297 sitios
+  «Au» de 56 cartas vectorizadas por Owen; dejando fuera las cartas a menos de 60 km: AUC 0.704, el 20 % mejor junta el 45 % de los sitios (35 % con cercanía a fallas e intrusivos con los pesos de criterio) y en 9 cartas
+  no pasa del azar. Un bosque aleatorio con diez medidas no mejoró. Ni los sitios ni las cartas van en el complemento; guion en `training/oro/`. Falla bajo aluvión y no mejora claro en minas grandes. Si cambia `kind` o
+  `features`, hay que volver a ajustar. Pruebas `pruebas/oro_ml.py` y `pruebas/qgis_local/oro_t.py`. `scripts/tr_curso_87.py`.
 - **Copia local de revisión** (26-dic). Se combinaron #184 y #186 en `local/owen-planes` conservando ambas listas en `result_review.OUTPUT_TOOLS`. Se añadieron filtros numéricos de proximidad con confirmación, conteo, lista y comprobación de SRC, una definición de SRC en Acciones y `Probar_Owen.cmd`. Ver `EMPEZAR_AQUI.md`. Pruebas sintéticas en QGIS 4.0.2 de Windows. Sin publicar ni cambiar los pesos.
 
 - **Planes espaciales con varias condiciones**. En `providers/linked_analysis.py` se encadenan filtros numéricos, zonas y distancias sobre los puntos del paso anterior. Ver `pruebas/proximidad_t.py` y `pruebas/qgis_local/proximidad_t.py`. La v12 sigue su curso y se conservan los cuadernos v12 a v19. El criterio de distribución está en `EMPEZAR_AQUI.md`.

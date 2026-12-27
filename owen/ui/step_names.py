@@ -35,6 +35,7 @@ MORE = {
     "compare_periods": "Comparar periodos",
     "satellite_change": "Buscar cambios con Sentinel-2",
     "mineral_targets": "Buscar zonas con interés minero",
+    "gold_targets": "Comparar con sitios de oro conocidos",
     "class_change": "Comparar dos mapas de clases",
     "change_check_points": "Crear puntos para revisar",
     "change_accuracy": "Calcular la exactitud",

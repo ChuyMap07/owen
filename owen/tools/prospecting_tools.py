@@ -20,6 +20,7 @@ MAX_CELLS = 12000000
 BANDS = ("blue", "green", "red", "nir", "swir", "swir2", "scl")
 MIN_AREA_HA = 1.0
 TOP_ZONES = 10                 # las que se recomienda visitar primero
+MEASURES = ("arcillas", "oxidos", "contactos")   # lo que una zona puede llevar de 0 a 1, según con qué se haya calculado
 MAX_ZONES = 40                 # más zonas ya no ordenan por dónde empezar
 
 
@@ -103,25 +104,28 @@ def _evidence(sources, epsg, box):
 
 # --------------------------------------------------------------------------- cálculo (en otro hilo)
 
-def _burn(wkbs, grid, epsg, border=False):
-    """Máscara de las geometrías sobre la rejilla (o sólo su contorno)."""
+def _burn(wkbs, grid, epsg, border=False, values=None):
+    """Máscara de las geometrías sobre la rejilla (o sólo su contorno). Con `values`, cada geometría lleva su número y sólo ocupa las celdas cuyo
+    centro cae dentro."""
     from osgeo import gdal, ogr, osr
     box, width, height = grid
     sr = osr.SpatialReference()
     sr.ImportFromEPSG(epsg)
-    ds = gdal.GetDriverByName("MEM").Create("", width, height, 1, gdal.GDT_Byte)
+    ds = gdal.GetDriverByName("MEM").Create("", width, height, 1, gdal.GDT_Byte if values is None else gdal.GDT_Int32)
     ds.SetGeoTransform((box[0], (box[2] - box[0]) / width, 0, box[3], 0, -(box[3] - box[1]) / height))
     ds.SetProjection(sr.ExportToWkt())
     mem = ogr.GetDriverByName("Memory").CreateDataSource("g")
     lyr = mem.CreateLayer("g", sr, ogr.wkbUnknown)
-    for wkb in wkbs:
+    lyr.CreateField(ogr.FieldDefn("n", ogr.OFTInteger))
+    for i, wkb in enumerate(wkbs):
         g = ogr.CreateGeometryFromWkb(wkb)
         if g is None:
             continue
         f = ogr.Feature(lyr.GetLayerDefn())
+        f.SetField(0, 1 if values is None else int(values[i]))
         f.SetGeometry(g.Boundary() if border else g)
         lyr.CreateFeature(f)
-    gdal.RasterizeLayer(ds, [1], lyr, burn_values=[1], options=["ALL_TOUCHED=TRUE"])
+    gdal.RasterizeLayer(ds, [1], lyr, options=["ATTRIBUTE=n"] + (["ALL_TOUCHED=TRUE"] if values is None else []))
     return ds
 
 
@@ -313,7 +317,7 @@ def _search(zone, geology, points, folder, step):
             "known_seen": len(known)}
 
 
-def _grid(bbox, epsg):
+def _grid(bbox, epsg, cell=20):                            # 20 m: la resolución real de B11 y B12
     import numpy as np
     from osgeo import osr
     src, dst = osr.SpatialReference(), osr.SpatialReference()
@@ -322,14 +326,13 @@ def _grid(bbox, epsg):
     for s in (src, dst):
         s.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
     x0, y0, x1, y1 = osr.CoordinateTransformation(src, dst).TransformBounds(*bbox, 21)
-    cell = 20                                            # la resolución real de B11 y B12
     if (x1 - x0) * (y1 - y0) / cell ** 2 > MAX_CELLS:
         raise pros.ProspectError("La zona es demasiado grande. Prueba con un municipio, una carta o una parte.")
     box = tuple(float(v) for v in (np.floor(x0 / cell) * cell, np.floor(y0 / cell) * cell, np.ceil(x1 / cell) * cell, np.ceil(y1 / cell) * cell))
     return box, max(1, int(round((box[2] - box[0]) / cell))), max(1, int(round((box[3] - box[1]) / cell)))
 
 
-def _zones(path, cls, points_map, parts, grid, epsg, count):
+def _zones(path, cls, points_map, parts, grid, epsg, count, least=MIN_AREA_HA, gap=200.0):
     """Zonas (polígonos con su porqué) y puntos de muestreo en un GeoPackage. Devuelve ([zonas], [puntos], cuántas zonas más se dejaron fuera)."""
     import numpy as np
     from osgeo import gdal, ogr, osr
@@ -352,7 +355,7 @@ def _zones(path, cls, points_map, parts, grid, epsg, count):
     lyr = mem.CreateLayer("m", sr, ogr.wkbPolygon)
     gdal.Polygonize(body.GetRasterBand(1), body.GetRasterBand(1), lyr, -1, ["8CONNECTED=8"])
     every = [f.GetGeometryRef().Clone() for f in lyr]
-    keep = [g for g in every if g.GetArea() >= MIN_AREA_HA * 1e4 * 0.999]
+    keep = [g for g in every if g.GetArea() >= least * 1e4 * 0.999]
     burn = ogr.GetDriverByName("Memory").CreateDataSource("b")
     bl = burn.CreateLayer("b", sr, ogr.wkbPolygon)
     bl.CreateField(ogr.FieldDefn("n", ogr.OFTInteger))
@@ -378,11 +381,11 @@ def _zones(path, cls, points_map, parts, grid, epsg, count):
         core = int((cls[r, c] == 3).sum())
         z = {"cells": (r, c, v), "geom": g, "area_ha": g.GetArea() / 1e4, "nivel": 3 if core * cell * cell >= 5000 else 2, "alta_ha": core * cell * cell / 1e4,
              "puntaje": float(np.sort(v)[-max(1, len(v) // 10):].mean()) * 100}
-        for k in ("arcillas", "oxidos"):
-            z[k] = float(np.median(parts[k][r, c]))
+        for k in MEASURES:
+            z[k] = None if parts.get(k) is None else float(np.median(parts[k][r, c]))
         for k in ("falla_m", "intrusivo_m"):
             z[k] = None if parts[k] is None else float(parts[k][r, c].min())
-        z["caliza"] = bool(parts["caliza"] is not None and parts["caliza"][r, c].mean() > 0.5)
+        z["caliza"] = bool(parts.get("caliza") is not None and parts["caliza"][r, c].mean() > 0.5)
         zones.append(z)
     # primero las altas; dentro de cada nivel, por puntaje y por el tamaño de su núcleo
     zones.sort(key=lambda z: (-z["nivel"], -(z["puntaje"] + 3 * np.log10(1 + z["alta_ha"]))))
@@ -394,7 +397,7 @@ def _zones(path, cls, points_map, parts, grid, epsg, count):
         r, c, v = z.pop("cells")
         best = np.argsort(-v)[:400]
         cells += [(i, float(v[k]), box[0] + (c[k] + 0.5) * cell, box[3] - (r[k] + 0.5) * cell) for k in best]
-    chosen = pros.choose(cells, count, 200.0)
+    chosen = pros.choose(cells, count, gap)
     wgs = osr.SpatialReference()
     wgs.ImportFromEPSG(4326)
     wgs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
@@ -402,8 +405,8 @@ def _zones(path, cls, points_map, parts, grid, epsg, count):
     to_wgs = osr.CoordinateTransformation(sr, wgs)
     out = ogr.GetDriverByName("GPKG").CreateDataSource(path)
     zl = out.CreateLayer("zonas", sr, ogr.wkbMultiPolygon)
-    for name, kind in (("prioridad", ogr.OFTInteger), ("nivel", ogr.OFTString), ("puntaje", ogr.OFTReal), ("area_ha", ogr.OFTReal), ("arcillas", ogr.OFTReal),
-                       ("oxidos", ogr.OFTReal), ("falla_m", ogr.OFTReal), ("intrusivo_m", ogr.OFTReal), ("por_que", ogr.OFTString), ("revision", ogr.OFTString),
+    for name, kind in (("prioridad", ogr.OFTInteger), ("nivel", ogr.OFTString), ("puntaje", ogr.OFTReal), ("area_ha", ogr.OFTReal),
+                       *((k, ogr.OFTReal) for k in MEASURES if parts.get(k) is not None), ("falla_m", ogr.OFTReal), ("intrusivo_m", ogr.OFTReal), ("por_que", ogr.OFTString), ("revision", ogr.OFTString),
                        ("nota", ogr.OFTString)):
         zl.CreateField(ogr.FieldDefn(name, kind))
     pl = out.CreateLayer("puntos_muestreo", sr, ogr.wkbPoint)
@@ -424,7 +427,7 @@ def _zones(path, cls, points_map, parts, grid, epsg, count):
         z["por_que"] = "; ".join(translate_text(s) for s in pros.reasons(z))
         put(zl, ogr.ForceToMultiPolygon(z.pop("geom")), {
             "prioridad": z["prioridad"], "nivel": tr(pros.LEVELS[z["nivel"]][0]), "puntaje": round(z["puntaje"], 1), "area_ha": round(z["area_ha"], 2),
-            "arcillas": round(z["arcillas"] * 100, 1), "oxidos": round(z["oxidos"] * 100, 1),
+            **{k: round(z[k] * 100, 1) for k in MEASURES if z[k] is not None},
             "falla_m": None if z["falla_m"] is None else round(z["falla_m"], 0), "intrusivo_m": None if z["intrusivo_m"] is None else round(z["intrusivo_m"], 0),
             "por_que": z["por_que"], "revision": tr("Por revisar")})
     points = []
@@ -445,9 +448,10 @@ def _zones(path, cls, points_map, parts, grid, epsg, count):
 def register(qtools):
     reg = qtools.registry
 
-    def sgm_sources(zone_box, epsg, codes):
-        """Capas de las cartas del SGM ya vectorizadas que tocan la zona; con una clave que falta, se baja la carta."""
-        from ..core import sgm
+    def sgm_sources(zone_box, epsg, codes, only_50k=False):
+        """Capas de las cartas del SGM ya vectorizadas que tocan la zona; con una clave que falta, se baja la carta. `only_50k` deja fuera las
+        1:250 000, que son mucho más burdas."""
+        from ..core import inegi, sgm
         from .source_tools import ask_download_dir
         root, notes, out, used = ask_download_dir(), [], [], []
         if codes:
@@ -460,7 +464,7 @@ def register(qtools):
                 except Exception as exc:  # noqa: BLE001 - sin la carta se sigue sólo con el satélite, y se dice
                     notes.append("No pude bajar la carta geológica %s, así que faltan sus fallas y rocas: %s" % (row["clave"], " ".join(str(exc).split())[:140]))
         for d in sgm.downloaded(root):
-            if not d["vector"]:
+            if not d["vector"] or (only_50k and not inegi.codes_in(str(d["clave"]).replace("-", ""))):
                 continue
             touched = False
             for name, kind in (("estructuras", "fallas"), ("unidades", "unidades"), ("datos_estructurales", "conocidos")):
@@ -486,7 +490,7 @@ def register(qtools):
             raise ToolError("«%s» no sirve como %s: debe ser una capa de %s." % (lyr.name(), what, {"LineString": "líneas", "Polygon": "polígonos", "Point": "puntos"}[kinds[0]]))
         return lyr
 
-    def add(layers):
+    def add(layers, name="mineral_targets"):
         ids = []
         for lyr in reversed(layers):
             if not lyr.isValid():
@@ -494,7 +498,7 @@ def register(qtools):
             QgsProject.instance().addMapLayer(lyr)
             ids.append(lyr.id())
         qtools.mark_result(layers[0])
-        qtools._push_undo("mineral_targets", lambda: [QgsProject.instance().removeMapLayer(i) for i in ids])
+        qtools._push_undo(name, lambda: [QgsProject.instance().removeMapLayer(i) for i in ids])
         return [lyr.name() for lyr in layers]
 
     def style_zones(path, name):
@@ -680,3 +684,6 @@ def register(qtools):
                 "- antes de muestrear revisa las concesiones y pide permiso al dueño del terreno.", ""] + ["- " + n for n in notes]) + "\n")
         return {"message": "\n".join(lines), "layers": names, "folder": folder, "zones": len(r["zones"]), "high": len(high), "points": len(r["points"]),
                 "known": r["known"], "days": [p["day"] for p in r["days"]]}
+
+    from . import gold_tools
+    gold_tools.register(qtools, sgm_sources, vector, add, style_zones, style_points)

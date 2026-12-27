@@ -18,6 +18,12 @@ _NOT = re.compile(r"\b(?:que es|que son|que significa|explica\w*|define|precio\w
                   r"color(?:es)?|cuant[oa]s|lista\w*|selecciona\w*|filtra\w*|etiqueta\w*|indice de cartas)\b")
 _FAULTS = re.compile(r"\b(?:fall|fractur|estructur|lineament)")
 _KNOWN = re.compile(r"\b(?:minas?\b|yacimiento|veta|deposito|manifestacion|prospecto)")
+# opción aparte: comparar con los sitios de oro que ya se conocen (`gold_targets`). Hay que pedirla; «¿dónde hay oro?» sigue siendo la general
+_SITES = r"(?:sitios?|minas?|yacimientos?|depositos?|vetas?|lugares|prospectos?)"
+_GOLD = re.compile(r"\bmodelo (?:de|del|para|de los sitios (?:de|con)) oro\b|"
+                   r"\b(?:parecid\w*|se parec\w*|similar\w*|semejantes?|segun|aprend\w*|con base en|basad\w* en|compara\w* con|a partir de)\b[^.?!]*\b%s\b[^.?!]{0,25}\b(?:oro|auriferos?)\b" % _SITES)
+_GOLD_CLAUSE = re.compile(r"(?i)\b(?:(?:que )?(?:m[aá]s )?se parec\w*|parecid\w*|similar\w*|semejantes?|seg[uú]n|aprend\w*|con base en|basad\w* en|compara\w* con|a partir de|(?:con |usa(?:ndo)? )?el modelo)\b"
+                          r"[^.?!]*?\b(?:oro|aur[ií]feros?)\b(?: (?:que )?(?:ya )?(?:se )?conocid?\w*)?")
 ASK = "¿De qué zona? Puede ser la clave de una carta 1:50 000 (G14-C67), una capa de polígonos, un lugar o «esta vista»."
 
 
@@ -46,9 +52,13 @@ def _where(text, n, context, skip=()):
 
 
 def prospecting_intent(text, n, context=None):
-    if not _WANT.search(n) or _NOT.search(n):
+    gold = bool(_GOLD.search(n))
+    if not (gold or _WANT.search(n)) or _NOT.search(n):
         return None
     args = {}
+    if gold:
+        text = _GOLD_CLAUSE.sub(" ", text)
+        n = normalize(text)
     m = re.search(r"\b(\d{1,3}) (?:puntos|sitios|muestras|lugares)\b", n)
     if m and 1 <= int(m[1]) <= 200:
         args["points"] = int(m[1])
@@ -64,6 +74,9 @@ def prospecting_intent(text, n, context=None):
     where = _where(text, n, context, {x["id"] for x in rocks})
     if not where:
         return _ask(ASK)
+    if gold:
+        return _plan("Comparo la geología de la zona con la de los sitios donde el SGM ya marcó oro y ordeno dónde revisar primero. No es una probabilidad ni confirma que "
+                     "haya oro.", [{"tool": "gold_targets", "args": dict(where, **args)}])
     return _plan("Busco señales de alteración en varias imágenes de satélite, las junto con las fallas y rocas de la carta geológica y propongo dónde muestrear. "
                  "Ordena dónde mirar primero; no confirma que haya mineral.", [{"tool": "mineral_targets", "args": dict(where, **args)}])
 
@@ -74,9 +87,13 @@ _FOREIGN = re.compile(r"\b(?:mineral (?:prospecti\w*|exploration|potential|targe
                       r"(?:ou|cherch\w*|trouv\w*)\b.*\b(?:de l or|l or|argent|cuivre|gisements?))\b")
 
 
+_FOREIGN_GOLD = re.compile(r"\b(?:similar|resembl\w*|looks? like|alike|based on|parecid\w*|semelhantes?|com base|semblables?|similaires?|ressembl\w*|d apres)\b.*\b(?:gold|ouro|or)\b|"
+                           r"\bgold model\b|\bmodelo de ouro\b|\bmodele d or\b")
+
+
 def to_spanish_phrase(text, context=None):
     n = normalize(text)
-    if not _FOREIGN.search(n) or re.search(r"\b(?:what is|what are|o que e|qu est ce|price|preco|prix|color\w*|cor\b|couleur)\b", n):
+    if not (_FOREIGN.search(n) or _FOREIGN_GOLD.search(n)) or re.search(r"\b(?:what is|what are|o que e|qu est ce|price|preco|prix|color\w*|cor\b|couleur)\b", n):
         return None
     codes, layers = _codes(text), _named(n, _layers(context, "polygon"))
     view = re.search(r"\b(?:this (?:view|area)|(?:map|current) view|on screen|here|esta (?:vista|area)|na tela|nesta (?:vista|area)|aqui|cette (?:vue|zone)|ici|a l ecran)\b", n)
@@ -85,4 +102,4 @@ def to_spanish_phrase(text, context=None):
         m = re.search(r"\b(?:in|near|around|em|perto de|a|pres de|dans)\s+([A-ZÁÉÍÓÚ][^\d?!.]{2,60})", text)
         where = m[1].strip(" ,") if m else None
     points = re.search(r"\b(\d{1,3}) (?:\w+ )?(?:points?|pontos?|samples?|amostras?|echantillons?)\b", n)
-    return "busca zonas con potencial minero%s%s" % (" en " + where if where else "", " y propon %s puntos" % points[1] if points else "")
+    return "busca zonas %s%s%s" % ("parecidas a los sitios con oro conocidos" if _FOREIGN_GOLD.search(n) else "con potencial minero", " en " + where if where else "", " y propon %s puntos" % points[1] if points else "")

@@ -84,7 +84,7 @@ CATEGORIES = {
               "list_smn_downloads", "make_climograph", "classify_climate", "make_climate_maps"],
     "sismos": ["download_ssn_quakes", "make_quake_map", "quake_summary", "list_ssn_downloads", "make_chart",
                "download_marco_geo"],
-    "geologia": ["mineral_targets", "download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
+    "geologia": ["mineral_targets", "gold_targets", "download_sgm_charts", "load_sgm_layers", "show_sgm_index", "sgm_charts_for_area", "list_sgm_downloads",
                  "import_map_pdf"],
     "archivos": ["inspect_file", "open_cad", "open_arcgis", "apply_arcgis_style", "install_dwg_reader", "add_layer_from_file"],
     "codigo": ["run_pyqgis"],
@@ -508,7 +508,7 @@ _TASKS = [
     (r"\binforme|\breporte|documento tecnico|\breport\b|relatorio|rapport", None, ("write_report", "check_report")),
     (r"satelit\w*|sentinel|desde el espacio|satellite", None, ("satellite_change",)),
     (r"\b(?:prospec\w*|minerales?|mineraliz\w*|yacimientos?|explora\w* miner\w*|potencial minero|oro|plata|cobre|gold|silver|copper|ouro|prata|cuivre|"
-     r"zinc|litio|alterac\w*|alterad\w*|hidrotermal\w*|muestre\w*|muestras|sampling|sample|blancos? de explorac\w*|mineral|minier\w*)\b", None, ("mineral_targets",)),
+     r"zinc|litio|alterac\w*|alterad\w*|hidrotermal\w*|muestre\w*|muestras|sampling|sample|blancos? de explorac\w*|mineral|minier\w*)\b", None, ("mineral_targets", "gold_targets")),
     (r"\b(?:cambi\w*|volvi\w*|gan\w* y perd\w*|matriz|transicion\w*|compar\w*|dudosas|pasa de)\b", r"\n\s*- [^\n]*\] raster[^\n]*\n\s*- [^\n]*\] raster",
      ("class_change", "compare_periods")),
     (r"\b(?:puntos?|sitios?|exactitud|acierta|acierto|comprobar|validar|como salio)\b", _CHANGES, ("change_check_points", "change_accuracy")),

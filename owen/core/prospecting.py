@@ -201,9 +201,11 @@ def reasons(zone):
         if v is not None and v >= 0.8:
             out.append("%s más fuerte que en el %d %% del área" % (name, min(99, int(v * 100))))
     if zone.get("falla_m") is not None and zone["falla_m"] <= REACH["fallas"]:
-        out.append("falla o fractura a %d m" % (round(zone["falla_m"] / 10.0) * 10))
+        out.append("la cruza una falla o fractura" if zone["falla_m"] < 5 else "falla o fractura a %d m" % (round(zone["falla_m"] / 10.0) * 10))
     if zone.get("intrusivo_m") is not None and zone["intrusivo_m"] <= REACH["intrusivos"]:
-        out.append("borde de un intrusivo a %d m" % (round(zone["intrusivo_m"] / 10.0) * 10))
+        out.append("toca el borde de un intrusivo" if zone["intrusivo_m"] < 5 else "borde de un intrusivo a %d m" % (round(zone["intrusivo_m"] / 10.0) * 10))
+    if (zone.get("contactos") or 0) >= 0.8:
+        out.append("se juntan más contactos entre rocas distintas que en el %d %% del área" % min(99, int(zone["contactos"] * 100)))
     if zone.get("caliza"):
         out.append("ojo: está sobre caliza, que imita la señal de arcillas")
     return out

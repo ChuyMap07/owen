@@ -391,6 +391,13 @@ TEACH = {
         ["Baja dos imágenes Sentinel-2 L2A de la misma época con pocas nubes.",
          "Ráster › Calculadora ráster: calcula el NDVI de cada fecha y réstalos.",
          "Marca como cambio lo que suba o baje más de 0.15 y comprueba las manchas en las imágenes a color."]),
+    "gold_targets": (
+        "Comparé la geología de la zona con la de los sitios donde el SGM ya marcó oro: suelen estar cerca de intrusivos y fallas, y donde se juntan varios "
+        "contactos entre rocas. Sirve para decidir dónde revisar primero; no confirma que haya oro.",
+        ["Abre la carta geológica 1:50 000 vectorizada y separa los intrusivos con Procesos › Caja de herramientas › Extraer por expresión.",
+         "Convierte los contactos en líneas con Vectorial › Herramientas de geometría › Polígonos a líneas.",
+         "Rasteriza intrusivos y fallas y usa Ráster › Análisis › Proximidad para la distancia.",
+         "Pasa cada capa a una escala de 0 a 100 y súmalas con pesos en la Calculadora ráster."]),
     "mineral_targets": (
         "Junté señales de alteración de la roca (arcillas y óxidos de hierro) con la cercanía a fallas e intrusivos. Donde coinciden conviene mirar "
         "primero, pero sólo el campo y el laboratorio dicen si hay mineral.",

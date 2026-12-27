@@ -3,7 +3,7 @@ titulo: Datos de México
 icono: globe
 grupo: Conseguir datos
 resumen: INEGI, censo, clima, geología, minería, sismos y áreas protegidas.
-herramientas: download_data, load_downloaded, show_data_index, list_downloads, data_for_area, download_inegi_charts, list_inegi_downloads, load_inegi_layers, show_inegi_index, inegi_charts_for_area, download_smn_stations, show_smn_stations, download_smn_data, smn_stations_for_area, list_smn_downloads, make_climograph, classify_climate, make_climate_maps, download_sgm_charts, show_sgm_index, sgm_charts_for_area, load_sgm_layers, mineral_targets, list_sgm_downloads, download_marco_geo, list_marco_downloads, download_cem, list_cem_downloads, download_census, list_census_downloads, make_population_map, download_land_use, list_land_use_downloads, landuse_change, municipal_atlas, download_mx_hazards, download_conabio, list_conabio_downloads, download_ssn_quakes, make_quake_map, quake_summary, list_ssn_downloads, prepare_offline_data
+herramientas: download_data, load_downloaded, show_data_index, list_downloads, data_for_area, download_inegi_charts, list_inegi_downloads, load_inegi_layers, show_inegi_index, inegi_charts_for_area, download_smn_stations, show_smn_stations, download_smn_data, smn_stations_for_area, list_smn_downloads, make_climograph, classify_climate, make_climate_maps, download_sgm_charts, show_sgm_index, sgm_charts_for_area, load_sgm_layers, mineral_targets, gold_targets, list_sgm_downloads, download_marco_geo, list_marco_downloads, download_cem, list_cem_downloads, download_census, list_census_downloads, make_population_map, download_land_use, list_land_use_downloads, landuse_change, municipal_atlas, download_mx_hazards, download_conabio, list_conabio_downloads, download_ssn_quakes, make_quake_map, quake_summary, list_ssn_downloads, prepare_offline_data
 ---
 ![La ventana Fuentes de datos](img/fuentes.png)
 
@@ -105,6 +105,20 @@ Puedes usar tus propias capas de fallas, de rocas o de minas: nómbralas en la p
 > **No confirma que haya mineral.** Ordena dónde mirar primero dentro de tu zona; siempre habrá un «mejor lugar», aunque no haya nada. Sentinel-2 no distingue minerales: las calizas, el pasto seco y el suelo rojo imitan estas señales. Tampoco ve lo que está enterrado. Hace falta ir al campo, analizar muestras en laboratorio y revisar concesiones y permisos.
 
 En selva, bosque o tierras de cultivo casi no se ve la roca. Ahí Owen te lo dice en vez de inventar zonas.
+
+## ¿Dónde se parece a los sitios con oro conocidos?
+
+- `Busca zonas parecidas a los sitios con oro conocidos en la carta G14-C67`
+- `¿Qué partes de la zona de estudio se parecen a los sitios con oro?`
+- `Usa el modelo de oro en la carta F14-C43 con 20 puntos`
+
+Es otra forma de buscar, aparte de la anterior, y hay que pedirla así. No usa satélite, sólo la **carta geológica 1:50 000 del SGM**, así que también sirve donde las plantas tapan la roca. Compara tres cosas con las de los sitios donde el SGM ya marcó oro: qué tan cerca hay **intrusivos**, qué tan cerca hay **fallas** y dónde se juntan más **contactos** entre rocas distintas. Te entrega zonas en orden, puntos de muestreo y el mapa **Parecido a sitios con oro**.
+
+**Qué tanto acierta.** Se probó en 56 cartas que no conocía. El 20 % mejor calificado de cada carta juntó, en promedio, el 45 % de los sitios con oro; al azar sería el 20 %. En 9 de las 56 no acertó más que el azar.
+
+> **No es una probabilidad ni confirma que haya oro.** Ordena dónde revisar primero dentro de tu zona. Donde el aluvión tapa la roca no califica nada, aunque haya mineral debajo. En las minas grandes, las que hoy son tajos, no se vio una mejora clara. Y el SGM dibuja con más detalle donde ya hay minas, así que parte del acierto puede venir de ahí.
+
+Las cartas 1:250 000 no se usan, aunque las tengas descargadas: son demasiado burdas para esto. Conviene hacer las dos búsquedas y empezar por donde coincidan.
 
 ## Sismos (SSN)
 
