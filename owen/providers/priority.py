@@ -45,6 +45,7 @@ LEVELS = {
         ("trazo", "route_rules:route_intent", "trazar una carretera o vía férrea nueva y qué pide la norma"),
         ("escena3d", "scene3d_rules:scene3d_intent", "ver una zona en 3D, cambiar la escena, darle volumen a una capa y guardar el modelo"),
         ("geomorfologia", "basin_rules:basin_intent", "parámetros geomorfológicos de cuencas en Excel y su plantilla en blanco"),
+        ("carbono", "carbon_rules:carbon_intent", "biomasa, carbono y CO₂e de un inventario forestal de campo"),
         ("terreno_local", "terrain_rules:terrain_intent", "perfil sobre línea, cuenca visual y escaneo con controles"),
         ("atlas", "atlas_rules:atlas_intent", "mapas en serie (un mapa por cada…), dividir en hojas, dashboards con gráficas y "
                                               "exportar el atlas, con cualquier capa"),
@@ -145,6 +146,7 @@ TRANSLATORS = [
     ("trazo", "route_rules:to_spanish_phrase"),
     ("escena3d", "scene3d_rules:to_spanish_phrase"),
     ("geomorfologia", "basin_rules:to_spanish_phrase"),
+    ("carbono", "carbon_rules:to_spanish_phrase"),
     ("atlas", "atlas_rules:to_spanish_phrase"),
     ("paletas", "palette_rules:to_spanish_phrase"),
     ("pastel", "pastel_rules:to_spanish_phrase"),

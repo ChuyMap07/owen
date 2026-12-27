@@ -60,7 +60,7 @@ CATEGORIES = {
               "weighted_overlay", "run_ai_model", "evaluate_objects", "review_objects", "finish_object_review", "download_ai_model", "install_ai_package", "vectorize_image", "import_map_pdf", "ndvi", "slope",
               "clip_layer", "raster_statistics"],
     "procesos": ["search_algorithms", "describe_algorithm", "run_processing", "extract_to_new_layer"],
-    "analisis": ["site_study", "open_site_planner", "design_route", "route_standards", "view_3d", "export_3d", "relief_3d", "style_3d", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
+    "analisis": ["forest_carbon", "site_study", "open_site_planner", "design_route", "route_standards", "view_3d", "export_3d", "relief_3d", "style_3d", "crs_report", "organize_layers", "drainage_density", "landuse_stats", "near_features",
                  "thematic_maps", "save_products", "run_processing", "search_algorithms"],
     "proyecto": ["analyze_project", "package_project", "save_project", "crs_report"],
     "calidad": ["verify_result", "check_data_quality", "fix_topology", "edit_fields", "run_processing", "inspect_layer"],
@@ -482,6 +482,9 @@ _TASKS = [
     (r"geomor(?:f|ph)|morfometr|morphometr|hipsometr|hypsometr|gravelius|\b(?:franjas?|rangos) de \d+ ?m|\botra vez, cada \d+ ?m|"
      r"(?=.*\b(?:cuencas?|subcuencas?|watersheds?|basins?|bacias?|bassins?)\b)(?=.*(?:excel|graficas?|forma|tabla|altitud|drenaje|medir|mide|compara))", None,
      ("basin_geomorphology", "basin_morphometry", "hypsometric_curve")),
+    (r"carbon[oe]? |carbon[oe]?$|biomas[as]|\bco2|(?=.*\b(?:arbol(?:es)?|trees?|arvores?|arbres?|inventario forestal)\b)(?=.*\b(?:dap|dbh|toneladas|por hectarea)\b)|"
+     r"(?=.*\b(?:parcelas?|sitios|plots?|placettes?)\b)(?=.*\d ?m[2²])", None,
+     ("forest_carbon",)),
     (r"\b3 ?-?d\b|tres dimensiones|tridimensional|three dimensions|trois dimensions|\b(?:escena|scene|cena|maqueta|blender|stl|extru\w+|volumen)\b|"
      r"\bimpr\w+ 3|\bterrazas\b|\b(?:levanta\w*|raise|eleva\w*)\b", None, ("view_3d", "export_3d", "relief_3d", "style_3d")),
     (r"simbologia avanzada|advanced symbology|symbologie avancee|\barc ?gis\b|\.?lyrx\b", None, ("open_symbology", "export_arcgis_style")),

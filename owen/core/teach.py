@@ -286,6 +286,14 @@ TEACH = {
          "En el mapa activa Bloquear capas y Bloquear estilos de capas para darle colores propios.",
          "Añadir leyenda, barra de escala, flecha de norte y etiquetas con el título y la fuente.",
          "Usa una sola letra, dos o tres tamaños y deja márgenes amplios."]),
+    "forest_carbon": (
+        "Un árbol guarda carbono en su madera: como la mitad de su peso seco. No se pesa el bosque; se miden árboles en parcelas, una ecuación pasa el diámetro a biomasa y el promedio "
+        "por hectárea se multiplica por la superficie. Lo que varía entre parcelas da el margen de error: con pocas parcelas, el total es poco confiable.",
+        ["Biomasa de cada árbol: calculadora de campos con la ecuación de su especie, por ejemplo 0.084 * (dap ^ 2.475).",
+         "A hectárea: multiplica los kilos por 10 y divídelos entre los metros cuadrados de la parcela. Súmalos con Caja de herramientas › Agregar, agrupando por parcela.",
+         "Raíces: multiplica la biomasa aérea por la relación del IPCC para ese tipo de bosque.",
+         "Carbono = biomasa × 0.47. CO₂e = carbono × 44/12.",
+         "Promedia las parcelas de cada estrato y multiplica por sus hectáreas. No promedies estratos distintos sin tomar en cuenta su superficie."]),
     "basin_geomorphology": (
         "La forma de una cuenca dice cómo responde a la lluvia: una compacta (Gravelius cerca de 1) junta el agua de todos lados casi al mismo tiempo y da "
         "crecidas más bruscas; una alargada la reparte. La curva hipsométrica y su integral dicen cuánto relieve falta por erosionar: arriba de 0.6 "

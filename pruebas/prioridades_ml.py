@@ -24,6 +24,7 @@ CTXS = {
     "mapas": BASE + DOWN + "\nMapas del proyecto (pestañas):\n- mapa 'Base' (activo)\n- mapa 'Geología': Fallas",
     "cad": BASE.replace("Capas:\n", "Capas:\n- lotes · líneas [id=lin1] vector/LineString, campos: capa:String\n") + DOWN,
     "cuenca": BASE.replace("Capas:\n", "Capas:\n- Cuenca El Pilón [id=pil] vector/Polygon, campos: nombre:String\n- MDE Pilón [id=mdp] raster, 1 banda\n") + DOWN,
+    "bosque": BASE.replace("Capas:\n", "Capas:\n- Inventario [id=inv] vector/Point, campos: parcela:String, dap:Real, altura:Real\n") + DOWN,
     "base": BASE + DOWN,                                                      # todo descargado
     "solo": BASE,                                                             # nada descargado
     "pe": BASE + DOWN + "\nCapa activa: Índice de hojas — Perú 1:100 000 [id=idx]",   # índice de Perú activo
@@ -52,6 +53,11 @@ CASES = [
     ("fr", "télécharge les stations climatologiques du SMN", "base", "smn", "download_smn_stations"),
     ("es", "descarga los datos de las estaciones que caen en la cuenca", "base", "smn", "download_smn_data"),
     ("es", "¿qué estaciones climatológicas caen en la cuenca?", "base", "smn", "smn_stations_for_area"),
+    # --- carbono forestal ---
+    ("es", "calcula el carbono forestal del inventario, parcelas de 400 m², selva seca", "bosque", "carbono", "forest_carbon"),
+    ("es", "estima la biomasa y el CO2e por hectárea, parcelas de 1000 m2, selva húmeda", "bosque", "carbono", "forest_carbon"),
+    ("en", "calculate forest carbon, plots of 400 m², tropical dry forest", "bosque", "carbono", "forest_carbon"),
+    ("pt", "calcule o carbono florestal, parcelas de 400 m², floresta tropical seca", "bosque", "carbono", "forest_carbon"),
     # --- geomorfología de cuencas en Excel ---
     ("es", "curva hipsométrica de la cuenca en Excel", "cuenca", "geomorfologia", "basin_geomorphology"),
     ("es", "calcula los parámetros geomorfológicos de la cuenca", "cuenca", "geomorfologia", "basin_geomorphology"),

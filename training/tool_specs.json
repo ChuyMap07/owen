@@ -1034,6 +1034,198 @@
   ]
  },
  {
+  "name": "forest_carbon",
+  "description": "CARBONO FORESTAL de un inventario de campo (árboles con diámetro, por parcelas): biomasa, carbono y CO₂e por parcela, por hectárea y total por estrato, con margen del 95 %, en EXCEL con fórmulas y en el mapa. Separa los cinco reservorios del IPCC y dice cuáles faltan. Sigue la guía de la FAO.",
+  "risk": "read",
+  "params": [
+   {
+    "name": "trees",
+    "type": "string",
+    "description": "capa o tabla de árboles",
+    "required": true,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "plot_area",
+    "type": "string",
+    "description": "tamaño de la parcela en m², o el campo que lo trae",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "zone",
+    "type": "string",
+    "description": "zona ecológica del IPCC, para las raíces",
+    "required": false,
+    "default": null,
+    "enum": [
+     "selva_humeda",
+     "selva_subhumeda",
+     "selva_seca",
+     "montana_tropical",
+     "subtropical_humedo",
+     "subtropical_seco",
+     "templado_coniferas",
+     "templado_latifoliadas"
+    ]
+   },
+   {
+    "name": "equation",
+    "type": "string",
+    "description": "biomasa en kg con D (cm), H (m) y R (g/cm³): «0.084*D^2.475» o «Pinus: …; Quercus: …; otras: …». Vacío = Chave 2014, sólo en selvas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "biomass",
+    "type": "string",
+    "description": "campo con la biomasa ya calculada (kg por árbol), en vez de ecuación",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "plot",
+    "type": "string",
+    "description": "campo con la clave de la parcela",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "dbh",
+    "type": "string",
+    "description": "campo del diámetro a 1.30 m, en cm",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "height",
+    "type": "string",
+    "description": "campo de la altura, en m",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "species",
+    "type": "string",
+    "description": "campo de la especie",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "density",
+    "type": "string",
+    "description": "campo de la densidad de la madera (g/cm³), o un valor promedio",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "status",
+    "type": "string",
+    "description": "campo que dice si el árbol está vivo o muerto",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "plots",
+    "type": "string",
+    "description": "capa de parcelas, con las que no tienen árboles y lo medido en ellas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "deadwood",
+    "type": "string",
+    "description": "campo de `plots`: madera caída, t C/ha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "litter",
+    "type": "string",
+    "description": "campo de `plots`: hojarasca, t C/ha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "soil",
+    "type": "string",
+    "description": "campo de `plots`: suelo, t C/ha",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "strata",
+    "type": "string",
+    "description": "capa de polígonos con los estratos o tipos de bosque; da la superficie",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "strata_field",
+    "type": "string",
+    "description": "campo con el nombre del estrato",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "area_ha",
+    "type": "number",
+    "description": "superficie del bosque en hectáreas, si no hay capa de estratos",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "root_ratio",
+    "type": "number",
+    "description": "relación raíces/parte aérea propia, en vez de la del IPCC",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "carbon_fraction",
+    "type": "number",
+    "description": "fracción de carbono; vacío = 0.47",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "título del libro",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "open",
+    "type": "boolean",
+    "description": "abrir el Excel al terminar",
+    "required": false,
+    "default": true,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "open_symbology",
   "description": "Abre el panel Simbología avanzada (al estilo de ArcGIS Pro) con una capa, para que la persona ajuste el estilo a mano.",
   "risk": "view",
