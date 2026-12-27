@@ -89,6 +89,7 @@ def child(args):
     from qgis.gui import QgsMapCanvas
     from qgis.PyQt.QtCore import Qt
     from qgis.PyQt.QtWidgets import QMainWindow
+    sys.path.append(str(Path(QgsApplication.pkgDataPath()) / "python" / "plugins"))
     from processing.core.Processing import Processing
     Processing.initialize()
     from examen import datos, preguntas
@@ -351,6 +352,8 @@ def serve(args):
 def run_one(args, qid):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         env = dict(os.environ, QGIS_CUSTOM_CONFIG_PATH=os.path.join(tmp, "cfg"), HOME=tmp, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""))
+        if os.name == "nt":
+            env.update(APPDATA=tmp, LOCALAPPDATA=tmp)
         cmd = [sys.executable, str(Path(__file__).resolve()), args.quien, "--uno", qid, "--trabajo", tmp, "--salida", args.salida,
                "--modelo", args.modelo, "--motor", args.motor, "--respuestas", args.respuestas]
         if args.variantes:

@@ -15,6 +15,8 @@ Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 prueba
 
 ## Cobertura de las pruebas
 
+`pruebas/medir_modelo_t.py` comprueba que el medidor arma peticiones para ambas API, registra la memoria cuando está disponible y compara el plan espacial sin arrancar un modelo. La [prueba con pesos locales](../docs/RENDIMIENTO.md) se ejecuta por separado.
+
 La métrica de #27 se obtiene con `python pruebas/cobertura.py --csv rutas.csv`. Usa el proveedor híbrido
 en modo Acciones con un modelo testigo que sólo registra si fue necesario. Cuenta una vez cada
 combinación de idioma, frase y contexto de las tablas de casos, incluidas las negativas.

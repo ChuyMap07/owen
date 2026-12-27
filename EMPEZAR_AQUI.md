@@ -20,7 +20,7 @@ Puedes conservar los originales en Descargas. No tienes que importarlos en QGIS.
 | Owen_Instrucciones.txt | Recoge preferencias y criterios para revisar futuros cambios. |
 | Owen_Resultados.csv | Guarda las mediciones anteriores. Puedes abrirlo en Excel como CSV con codificación UTF-8 y separador de coma. |
 
-Los totales del CSV coinciden con la suma de sus familias. En el examen anterior, las reglas pasaron de 50 a 55 aciertos de 100. Las 1,000 variantes dieron 920 aciertos. La repetición con ambas propuestas abarcó únicamente los 80 casos de errores. Esos resultados no miden esta copia ni permiten asignarle una puntuación de 1,000 sobre 1,000.
+El [CSV de la rama](docs/validacion/Owen_Resultados.csv) incluye las 34 filas anteriores y la nueva medición en Windows. En el examen anterior, las reglas pasaron de 50 a 55 aciertos de 100. Las 1,000 variantes dieron 920 aciertos. La repetición con ambas propuestas abarcó únicamente los 80 casos de errores.
 
 ## Qué se distribuye y cuándo
 
@@ -65,6 +65,12 @@ Para tus propios proyectos cambia los nombres por los de tus capas y usa las uni
 
 Pasaron 48 controles de planificación, 33 de seguimiento, 15 de proximidad en QGIS, 299 de prioridades, 44 de operaciones habituales, 27 de inteligencia, 23 de revisión de planes, 5 de integridad del examen y las dos baterías del manual. Estos son controles de desarrollo sobre casos de prueba. La corrida general de 112 baterías descrita arriba corresponde a la etapa anterior.
 
+## Resultados en Windows
+
+La [evaluación de 100 casos](docs/validacion/README.md) dio **57 aciertos con reglas** antes del último cambio de seguimiento y pausa. En el grupo de varios pasos quedaron 0 de 12. En una consulta de desarrollo independiente con dos distancias, las reglas y el híbrido propusieron los cinco pasos en los tres intentos. La v11 sola falló en los tres. Consulta los [tiempos y la memoria](docs/validacion/Comparacion_v11.csv).
+
+En la corrida posterior de desarrollo pasaron 112 de 113 baterías. El entorno aislado bloqueó la consulta de procesos de Windows. Al repetir `motor_suelto_t.py` fuera de ese entorno pasaron sus nueve controles. También pasaron por separado la nueva prueba del medidor, las dos pruebas del manual y las seis del lanzador de Windows.
+
 ## Siguiente comprobación
 
-Comparar las reglas, el modelo solo y el agente híbrido con los mismos proyectos nuevos, equipo y configuración. Medir aciertos geográficos, latencia y memoria. Mantener separadas las preguntas reservadas y evaluar escenas reales con metadatos y máscaras antes de usar los índices en un informe.
+Ampliar la comparación de los tres modos a proyectos nuevos y verificar los resultados geográficos. Mantener separadas las preguntas reservadas y evaluar escenas reales con metadatos y máscaras antes de usar los índices en un informe.

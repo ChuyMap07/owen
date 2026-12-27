@@ -211,6 +211,7 @@ LAYERS = [            # de abajo hacia arriba
 
 def load(folder, project=None):
     """Abre las capas; con `project` las agrega al proyecto. Devuelve {nombre: capa}."""
+    from pathlib import Path
     from qgis.core import QgsCoordinateReferenceSystem, QgsRasterLayer, QgsVectorLayer
     out = {}
     if project is not None:
@@ -220,7 +221,9 @@ def load(folder, project=None):
         if table is None:
             lay = QgsRasterLayer(path, name)
         elif table == "csv":
-            lay = QgsVectorLayer("file:///%s?type=csv&detectTypes=yes&geomType=none" % path, name, "delimitedtext")
+            # Codificar espacios, acentos y el carácter # de algunos temporales de Windows.
+            uri = Path(path).resolve().as_uri()
+            lay = QgsVectorLayer(uri + "?type=csv&detectTypes=yes&geomType=none", name, "delimitedtext")
         else:
             lay = QgsVectorLayer("%s|layername=%s" % (path, table), name, "ogr")
         if not lay.isValid():
