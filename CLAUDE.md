@@ -563,6 +563,7 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   `provider.full_history` = la conversación sin recortar, sólo para las reglas. `repair_expression` corrige mayúsculas y acentos de campos y valores;
   `text.path_in` = la ruta que escribió la persona. Falta (entrenar): encadenar pasos sigue en 0 de 12. Pruebas `pruebas/dia_a_dia_ml.py` y
   `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
+- **Copia local de revisión** (26-dic). Se combinaron #184 y #186 en `local/owen-planes` conservando ambas listas en `result_review.OUTPUT_TOOLS`. Se añadieron filtros numéricos de proximidad con confirmación, conteo, lista y comprobación de SRC, una definición de SRC en Acciones y `Probar_Owen.cmd`. Ver `EMPEZAR_AQUI.md`. Pruebas sintéticas en QGIS 4.0.2 de Windows. Sin publicar ni cambiar los pesos.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

@@ -6,6 +6,12 @@ No forman parte del complemento: `scripts/package.py` no las mete en el ZIP. Tod
 
 Con PyQGIS y GDAL ejecuta `PYTHONPATH=. QT_QPA_PLATFORM=offscreen python3 pruebas/qgis_local/reflectancia_t.py`. Genera escenas temporales para comprobar diez índices, la equivalencia entre bandas separadas y VRT, QA_PIXEL, SCL y la mezcla de niveles.
 
+## Proximidad y filtros
+
+- `pruebas/proximidad_t.py` revisa el plan de extracción, conteo o lista con varios campos, límites inclusivos, referencias ambiguas y nombres compuestos.
+- `pruebas/qgis_local/proximidad_t.py` usa Processing en un proyecto simulado en EPSG:32614. Verifica los identificadores de los puntos, dos áreas de influencia superpuestas, nulos, límites, una consulta sin coincidencias y deshacer.
+- En Windows, abre `Probar_Owen.cmd` desde la raíz. Para elegir una instalación concreta, define `OWEN_PYTHON_QGIS` con la ruta de `python-qgis.bat`. La opción `--auto` evita la pausa al terminar. El lanzador usa perfiles temporales y no requiere pesos.
+
 ## Cobertura de las pruebas
 
 La métrica de #27 se obtiene con `python pruebas/cobertura.py --csv rutas.csv`. Usa el proveedor híbrido

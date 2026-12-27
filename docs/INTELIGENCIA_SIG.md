@@ -1,6 +1,6 @@
 # Evaluación local del asistente de Owen
 
-Esta rama parte de 2.81.0. Revisa y fusiona por separado la corrección de reflectancia del PR 184.
+Los resultados de este documento corresponden al PR 186 sobre 2.81.0. La copia local de revisión incluye también la corrección de reflectancia del PR 184. Sus pruebas en Windows se describen en [Empezar aquí](../EMPEZAR_AQUI.md).
 
 ## Qué se midió
 
