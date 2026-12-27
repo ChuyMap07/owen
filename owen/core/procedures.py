@@ -354,7 +354,7 @@ def permissions(proc, risk_of=None):
     """Qué toca un procedimiento, para decirlo antes de aceptarlo."""
     tools = [s["tool"] for s in proc["pasos"]]
     out = []
-    if any(re.match(r"download_|load_basemap|add_basemap|geocode|search_zone|satellite_change|import_web|find_places", t) for t in tools):
+    if any(re.match(r"download_|load_basemap|add_basemap|geocode|search_zone|satellite_change|mineral_targets|import_web|find_places", t) for t in tools):
         out.append("se conecta a Internet para bajar datos públicos")
     if any(e["tipo"] == "archivo" for e in proc["entradas"]):
         out.append("lee archivos que tú elijas")

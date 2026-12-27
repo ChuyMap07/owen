@@ -7175,6 +7175,61 @@
   ]
  },
  {
+  "name": "mineral_targets",
+  "description": "Prospección minera: busca en una zona los lugares con más interés para explorar. Baja sola varias imágenes Sentinel-2 de temporada seca (sin cuenta), mide señales de arcillas y óxidos de hierro (alteración de la roca), les suma las fallas y los intrusivos de la carta geológica del SGM (con una clave la baja si falta) y entrega un mapa de favorabilidad, zonas ordenadas por prioridad con su porqué y puntos para muestrear. No confirma que haya mineral.",
+  "risk": "edit",
+  "params": [
+   {
+    "name": "area",
+    "type": "string",
+    "description": "capa de polígonos (respeta la selección), «vista» o un lugar",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "codes",
+    "type": "array",
+    "description": "una clave de carta 1:50 000, p. ej. [\"G14-C67\"]",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "points",
+    "type": "integer",
+    "description": "cuántos puntos de muestreo proponer",
+    "required": false,
+    "default": 15,
+    "enum": null
+   },
+   {
+    "name": "faults",
+    "type": "string",
+    "description": "capa de líneas propia con fallas o fracturas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "geology",
+    "type": "string",
+    "description": "capa de polígonos propia con las rocas",
+    "required": false,
+    "default": null,
+    "enum": null
+   },
+   {
+    "name": "known",
+    "type": "string",
+    "description": "capa con minas o yacimientos conocidos, para comprobar el resultado",
+    "required": false,
+    "default": null,
+    "enum": null
+   }
+  ]
+ },
+ {
   "name": "travel_time_area",
   "description": "Corredores por intervalos desde un punto en una red vial conectada.",
   "risk": "edit",

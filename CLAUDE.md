@@ -563,6 +563,16 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   `provider.full_history` = la conversación sin recortar, sólo para las reglas. `repair_expression` corrige mayúsculas y acentos de campos y valores;
   `text.path_in` = la ruta que escribió la persona. Falta (entrenar): encadenar pasos sigue en 0 de 12. Pruebas `pruebas/dia_a_dia_ml.py` y
   `pruebas/qgis_local/dia_a_dia_t.py`. `scripts/tr_curso_85.py`.
+- **2.82.0 prospección minera** (27-dic, pedido de Chuy: igualar a Geosatmin, primera versión para México): `core/prospecting.py` (puro: `signal` = logaritmo
+  del cociente sin lo que explica el NDVI, porque el pasto seco imita a las arcillas; `rank`, `score` con `WEIGHTS` (criterio, NO ajustados), `check_known`),
+  `tools/prospecting_tools.py` (`mineral_targets`, la registra rs_tools): hasta 3 pasadas Sentinel-2 de temporada seca con `change.scenes`, B11/B12 y B4/B2 a
+  20 m, fuera cultivos y construcciones (WorldCover) y pendientes <3° (Copernicus: sin eso marcaba parcelas y arroyos), fallas e intrusivos de los
+  GeoPackage del SGM que toquen la zona (con clave baja la carta), zonas con porqué y puntos en `<descargas>/Prospeccion/<zona>`. El puntaje es relativo a la
+  zona: NUNCA decir que hay mineral ni dar probabilidad; las vetas del informe del SGM no entran en el puntaje, lo comprueban. Reglas
+  `providers/prospecting_rules.py` (general «prospeccion», antes de «sitios»). Probado con imágenes reales en F14C43, H12B53 (en la mina de Cananea caen 2.6
+  veces más celdas del 5 % mejor que al azar; un solo caso) y F13B28 (valle: dice que no se ve la roca). La geología sólo con una carta simulada: el
+  contenedor no alcanza al SGM. Falta: modelo entrenado con yacimientos, geoquímica y magnetometría. Entrenamiento `familias_prospeccion.py` (v19). Pruebas
+  `pruebas/prospeccion_ml.py` y `pruebas/qgis_local/prospeccion_t.py`. `scripts/tr_curso_86.py`.
 - **Copia local de revisión** (26-dic). Se combinaron #184 y #186 en `local/owen-planes` conservando ambas listas en `result_review.OUTPUT_TOOLS`. Se añadieron filtros numéricos de proximidad con confirmación, conteo, lista y comprobación de SRC, una definición de SRC en Acciones y `Probar_Owen.cmd`. Ver `EMPEZAR_AQUI.md`. Pruebas sintéticas en QGIS 4.0.2 de Windows. Sin publicar ni cambiar los pesos.
 
 - **Planes espaciales con varias condiciones**. En `providers/linked_analysis.py` se encadenan filtros numéricos, zonas y distancias sobre los puntos del paso anterior. Ver `pruebas/proximidad_t.py` y `pruebas/qgis_local/proximidad_t.py`. La v12 sigue su curso y se conservan los cuadernos v12 a v19. El criterio de distribución está en `EMPEZAR_AQUI.md`.

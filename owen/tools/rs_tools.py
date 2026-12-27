@@ -1151,6 +1151,7 @@ def register(qtools):
                                rkit.fmt_ha(tot - same), lines or "ninguna", out.name(), tab.name()),
                 "layers": [out.name(), tab.name()]}
 
-    from . import change_tools
+    from . import change_tools, prospecting_tools
     change_tools.register(qtools)
+    prospecting_tools.register(qtools)
     return reg

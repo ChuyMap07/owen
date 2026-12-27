@@ -391,6 +391,13 @@ TEACH = {
         ["Baja dos imágenes Sentinel-2 L2A de la misma época con pocas nubes.",
          "Ráster › Calculadora ráster: calcula el NDVI de cada fecha y réstalos.",
          "Marca como cambio lo que suba o baje más de 0.15 y comprueba las manchas en las imágenes a color."]),
+    "mineral_targets": (
+        "Junté señales de alteración de la roca (arcillas y óxidos de hierro) con la cercanía a fallas e intrusivos. Donde coinciden conviene mirar "
+        "primero, pero sólo el campo y el laboratorio dicen si hay mineral.",
+        ["Baja una imagen Sentinel-2 L2A de temporada seca con las bandas B2, B4, B8, B11 y B12.",
+         "Ráster › Calculadora ráster: B11 / B12 para arcillas y B4 / B2 para óxidos de hierro. Quita lo que tenga NDVI mayor de 0.25.",
+         "Rasteriza las fallas y usa Ráster › Análisis › Proximidad para la distancia.",
+         "Pasa cada capa a una escala de 0 a 100 y súmalas con pesos en la Calculadora ráster."]),
     "class_change": (
         "Crucé los dos mapas de clases celda por celda y marqué los cambios que suelen ser errores.",
         ["Alinea los dos mapas: Ráster › Alinear rásters.",

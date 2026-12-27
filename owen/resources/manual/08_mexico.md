@@ -2,8 +2,8 @@
 titulo: Datos de México
 icono: globe
 grupo: Conseguir datos
-resumen: INEGI, censo, clima, geología, sismos, áreas protegidas y peligros.
-herramientas: download_data, load_downloaded, show_data_index, list_downloads, data_for_area, download_inegi_charts, list_inegi_downloads, load_inegi_layers, show_inegi_index, inegi_charts_for_area, download_smn_stations, show_smn_stations, download_smn_data, smn_stations_for_area, list_smn_downloads, make_climograph, classify_climate, make_climate_maps, download_sgm_charts, show_sgm_index, sgm_charts_for_area, load_sgm_layers, list_sgm_downloads, download_marco_geo, list_marco_downloads, download_cem, list_cem_downloads, download_census, list_census_downloads, make_population_map, download_land_use, list_land_use_downloads, landuse_change, municipal_atlas, download_mx_hazards, download_conabio, list_conabio_downloads, download_ssn_quakes, make_quake_map, quake_summary, list_ssn_downloads, prepare_offline_data
+resumen: INEGI, censo, clima, geología, minería, sismos y áreas protegidas.
+herramientas: download_data, load_downloaded, show_data_index, list_downloads, data_for_area, download_inegi_charts, list_inegi_downloads, load_inegi_layers, show_inegi_index, inegi_charts_for_area, download_smn_stations, show_smn_stations, download_smn_data, smn_stations_for_area, list_smn_downloads, make_climograph, classify_climate, make_climate_maps, download_sgm_charts, show_sgm_index, sgm_charts_for_area, load_sgm_layers, mineral_targets, list_sgm_downloads, download_marco_geo, list_marco_downloads, download_cem, list_cem_downloads, download_census, list_census_downloads, make_population_map, download_land_use, list_land_use_downloads, landuse_change, municipal_atlas, download_mx_hazards, download_conabio, list_conabio_downloads, download_ssn_quakes, make_quake_map, quake_summary, list_ssn_downloads, prepare_offline_data
 ---
 ![La ventana Fuentes de datos](img/fuentes.png)
 
@@ -86,6 +86,25 @@ Owen compara cada medición con el símbolo que dibuja la carta en ese punto. Si
 Si el informe no trae mediciones se usan los símbolos dibujados en el mapa, y el nombre de la capa lo dice.
 
 Los informes de los años noventa suelen estar **escaneados**. Owen los lee con un lector de texto y puede tardar varios minutos; si no lo tienes, dile a Owen **Instala el lector de texto**. Un número dudoso no se usa, y los puntos leídos así lo dicen en el campo «nota». Si faltaron páginas, pide la carta otra vez y sigue con ellas. Compara siempre con el PDF original.
+
+## ¿Dónde explorar? (prospección minera)
+
+- `Busca zonas con potencial minero en la carta G14-C67`
+- `Haz la prospección minera de la zona de estudio con 30 puntos`
+- `¿Dónde conviene muestrear oro en Taxco, Guerrero?`
+
+Owen compara hasta tres imágenes Sentinel-2 de temporada seca y busca roca alterada: arcillas y óxidos de hierro. Le suma la cercanía a **fallas** y a **intrusivos** de la carta geológica del SGM. Si pides una carta por su clave y no la tienes, la descarga; eso puede tardar varios minutos. Te entrega:
+
+- **Puntos de muestreo**, con coordenadas también en un archivo CSV para el GPS.
+- **Zonas prioritarias**: hasta 40, en orden. El campo **por_que** dice qué señales coinciden en cada una.
+- **Favorabilidad minera**: el puntaje de 0 a 100 de toda la zona.
+- **Imagen geológica**: la imagen en infrarrojo, para comparar a simple vista.
+
+Puedes usar tus propias capas de fallas, de rocas o de minas: nómbralas en la petición. Con cinco minas o vetas conocidas o más, Owen dice cuántas caen donde el mapa marca puntaje alto. Si son pocas, desconfía del mapa en esa zona.
+
+> **No confirma que haya mineral.** Ordena dónde mirar primero dentro de tu zona; siempre habrá un «mejor lugar», aunque no haya nada. Sentinel-2 no distingue minerales: las calizas, el pasto seco y el suelo rojo imitan estas señales. Tampoco ve lo que está enterrado. Hace falta ir al campo, analizar muestras en laboratorio y revisar concesiones y permisos.
+
+En selva, bosque o tierras de cultivo casi no se ve la roca. Ahí Owen te lo dice en vez de inventar zonas.
 
 ## Sismos (SSN)
 
