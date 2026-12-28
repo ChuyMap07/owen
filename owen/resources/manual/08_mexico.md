@@ -114,9 +114,9 @@ En selva, bosque o tierras de cultivo casi no se ve la roca. Ahí Owen te lo dic
 - `¿Qué partes de la zona de estudio se parecen a los sitios con oro?`
 - `Usa el modelo de oro en la carta F14-C43 con 20 puntos`
 
-Es otra forma de buscar, aparte de la anterior, y hay que pedirla así. No usa satélite, sólo la **carta geológica 1:50 000 del SGM**, así que también sirve donde las plantas tapan la roca. Compara tres cosas con las de los sitios donde el SGM ya marcó oro: qué tan cerca hay **intrusivos**, qué tan cerca hay **fallas** y dónde se juntan más **contactos** entre rocas distintas. Te entrega zonas en orden, puntos de muestreo y el mapa **Parecido a sitios con oro**.
+Es otra forma de buscar, aparte de la anterior, y hay que pedirla así. No usa satélite, sólo la **carta geológica 1:50 000 del SGM**, así que también sirve donde las plantas tapan la roca. Compara tres cosas con las de los sitios donde el SGM ya marcó oro: qué tan cerca hay **intrusivos**, qué tan cerca hay **fallas** (las líneas «fractura» no cuentan: muchas son el rumbo de una veta ya conocida) y dónde se juntan más **contactos** entre rocas distintas. Te entrega zonas en orden, puntos de muestreo y el mapa **Parecido a sitios con oro**.
 
-**Qué tanto acierta.** Se probó en 56 cartas que no conocía. El 20 % mejor calificado de cada carta juntó, en promedio, el 45 % de los sitios con oro; al azar sería el 20 %. En 9 de las 56 no acertó más que el azar.
+**Qué tanto acierta.** Se probó en 59 cartas que no conocía. El 20 % mejor calificado de cada carta juntó, en promedio, el 53 % de los sitios con oro; al azar sería el 20 %. En 8 de las 59 no acertó más que el azar. Las 15 visitas propuestas alcanzaron, en promedio, casi un sistema con oro por carta; 15 puntos al azar, uno cada tres cartas.
 
 > **No es una probabilidad ni confirma que haya oro.** Ordena dónde revisar primero dentro de tu zona. Donde el aluvión tapa la roca no califica nada, aunque haya mineral debajo. En las minas grandes, las que hoy son tajos, no se vio una mejora clara. Y el SGM dibuja con más detalle donde ya hay minas, así que parte del acierto puede venir de ahí.
 
