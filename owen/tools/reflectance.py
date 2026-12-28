@@ -10,15 +10,38 @@ USGS = "https://www.usgs.gov/faqs/how-do-i-use-a-scale-factor-landsat-level-2-sc
 TOA = "https://www.usgs.gov/landsat-missions/using-usgs-landsat-level-1-data-product/"
 ESA = "https://sentiwiki.copernicus.eu/web/s2-products"
 S2 = ("1", "2", "3", "4", "5", "6", "7", "8", "8A", "9", "10", "11", "12")
+_MAX_XML = 16000000
+
+
+def _parse_xml(raw):
+    """Leer por eventos con Qt, sin resolver recursos externos ni admitir DTD."""
+    from qgis.PyQt.QtCore import QByteArray, QXmlStreamReader
+    if len(raw) > _MAX_XML:
+        raise ToolError("XML de metadatos demasiado grande.")
+    reader = QXmlStreamReader(QByteArray(raw) if isinstance(raw, bytes) else raw)
+    tree = ET.TreeBuilder()
+    while not reader.atEnd():
+        reader.readNext()
+        if reader.isDTD() or reader.isEntityReference():
+            raise ToolError("El XML contiene una definición de documento no admitida.")
+        if reader.isStartElement():
+            tree.start(str(reader.name()), {str(a.name()): str(a.value()) for a in reader.attributes()})
+        elif reader.isEndElement():
+            tree.end(str(reader.name()))
+        elif reader.isCharacters() and not reader.isWhitespace():
+            tree.data(str(reader.text()))
+    if reader.hasError():
+        raise ToolError("No pude leer el XML del producto.")
+    return tree.close()
 
 
 def _xml(path):
     try:
-        if path.stat().st_size > 16000000:
-            raise ToolError("XML de metadatos demasiado grande.")
+        with path.open("rb") as source:
+            root = _parse_xml(source.read(_MAX_XML + 1))
         return [(e.tag.split("}")[-1], e.attrib, (e.text or "").strip())
-                for e in ET.parse(path).iter()]
-    except (OSError, ET.ParseError) as exc:
+                for e in root.iter()]
+    except OSError as exc:
         raise ToolError("No pude leer el XML del producto.") from exc
 
 
@@ -28,7 +51,7 @@ def _file(ds, band):
         # Las pilas de Owen tienen una fuente por banda. No elegir una escena de un mosaico.
         sources = list((band.GetMetadata("vrt_sources") or {}).values())
         if len(sources) == 1:
-            src = ET.fromstring(sources[0]).find("SourceFilename")
+            src = _parse_xml(sources[0]).find("SourceFilename")
             if src is not None and src.text:
                 path = path.parent / src.text if src.get("relativeToVRT") == "1" else Path(src.text)
     return path

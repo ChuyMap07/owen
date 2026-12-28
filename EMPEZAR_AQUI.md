@@ -1,6 +1,12 @@
 # Owen en Windows
 
-Esta carpeta contiene la copia de desarrollo de [mejoras/owen-planes en GitHub](https://github.com/ChuyMap07/owen/tree/mejoras/owen-planes). Puedes probarla sin cambiar el complemento instalado en QGIS.
+Esta carpeta contiene Owen 2.81.1. La propuesta [194](https://github.com/ChuyMap07/owen/pull/194) amplía los análisis espaciales y la revisión de índices del [PR 189](https://github.com/ChuyMap07/owen/pull/189). Puedes probarla sin cambiar el complemento instalado en QGIS.
+
+## Actualizar desde un ZIP
+
+En QGIS abre **Complementos → Administrar e instalar complementos → Instalar a partir de ZIP**. Elige **owen-2.81.1.zip**, instala y reinicia QGIS. El ZIP de entrenamiento corresponde a los cuadernos de Colab. Para seguir entrenando la v12 conserva la carpeta de Drive que ya está usando el cuaderno.
+
+Consulta el [informe de validación](docs/validacion/README.md) para distinguir las 1,000 variantes de los 12 problemas de varios pasos y repetir las pruebas con imágenes reales.
 
 ## Cómo probar la copia
 

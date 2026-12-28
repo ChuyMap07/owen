@@ -1,6 +1,18 @@
 # Validación de Owen en Windows
 
-## Owen 2.82.0
+## Owen 2.81.1
+
+Las [1,000 variantes](https://github.com/ChuyMap07/owen/actions/runs/52197265338) con reglas y QGIS 4.0 dieron 1,000 aciertos en diez grupos de cien. La ejecución corresponde a [99854b1](https://github.com/ChuyMap07/owen/commit/99854b135f488cbc7dc4bf310343aa19e5256e56), antes de cambiar el lector de XML y de ajustar el número de versión. Estas familias repiten estructuras con valores y capas distintos. Las 100 de varios pasos sólo cubren un patrón de población y distancia. Los 80 casos de errores comprueban que se rechacen bandas inexistentes.
+
+| Familia | Aciertos | Familia | Aciertos |
+|---|---:|---|---:|
+| Vectorial | 150/150 | Ráster | 150/150 |
+| Cartografía | 120/120 | Hidrografía | 100/100 |
+| Imagen | 100/100 | Tablas | 80/80 |
+| SRC | 80/80 | Errores | 80/80 |
+| Varios pasos | 100/100 | Seguimiento | 40/40 |
+
+En el grupo de **12 consultas complejas del examen original**, las reglas pasaron de 1 a 6 aciertos en QGIS 4.0.2 de Windows. Las abiertas pasaron de 1/6 a 6/6 y las reservadas se mantuvieron en 0/6. Los casos abiertos ayudaron a desarrollar las correcciones. No se ha demostrado una mejora en casos reservados y no se recalculó la nota del examen de 100. Estas pruebas se ejecutaron sin la v12.
 
 Se compararon los diez índices del complemento con un cálculo independiente en NumPy sobre dos ventanas reales. Se leyeron los coeficientes del MTL de nivel 2 y del XML de Sentinel, y se verificaron la máscara de validez y los valores de cada píxel. La tolerancia absoluta y relativa fue de 0.000001.
 
@@ -95,4 +107,4 @@ Con la corrección, las 250 cadenas dieron los dos pasos previstos, incluidos la
 
 ## Siguiente evaluación
 
-El grupo de varios pasos sigue siendo la principal debilidad del examen. Conviene construir consultas independientes con proyectos nuevos y verificar las entidades, los cálculos y las capas resultantes. Las pruebas de cambio de distancia y reanudación cubren casos concretos. Queda medir la versión final de la rama y las 1,000 variantes completas, probar escenas reales Landsat y Sentinel-2 con sus metadatos y evaluar la v12 cuando estén disponibles sus pesos.
+El grupo de varios pasos sigue siendo la principal debilidad del examen. Conviene construir consultas independientes con proyectos nuevos y verificar las entidades, los cálculos y las capas resultantes. Queda repetir el examen completo y evaluar la v12 cuando estén disponibles sus pesos.

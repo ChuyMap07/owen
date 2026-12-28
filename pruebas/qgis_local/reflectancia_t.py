@@ -7,7 +7,7 @@ import numpy as np
 from osgeo import gdal, osr
 from qgis.core import QgsApplication, QgsProject, QgsRasterLayer
 from owen.tools.qgis_tools import QgisTools
-from owen.tools.reflectance import calculate, compatible
+from owen.tools.reflectance import _parse_xml, calculate, compatible
 from owen.tools.registry import ToolError
 
 
@@ -39,6 +39,10 @@ def reject(func, *args):
 
 def test(folder):
     root = Path(folder)
+    for encoding in ("utf-8", "utf-16"):
+        reject(_parse_xml, (" " * 5000 + "<!DOCTYPE producto><producto/>").encode(encoding))
+    reject(_parse_xml, "<producto>")
+    assert _parse_xml("<producto><nombre>Datos</nombre></producto>").findtext("nombre") == "Datos"
     scene = "LC09_L2SP_027046_20250301_20250306_02_T1"
     tools = QgisTools(None)
     run = tools.registry.execute
