@@ -177,6 +177,7 @@ def _message(name, r, used, notes):
     if k:
         notes.append("Comprobación: de %d vetas o yacimientos conocidos a la vista, %d (%d %%) caen en el 20 %% de la zona con más puntaje; al azar serían %d %%." % (
             k["total"], k["hits"], k["percent"], k["chance"]))
+        notes.append("Esa comprobación cuenta vetas y cuerpos minerales de cualquier sustancia, no sólo de oro: no prueba que el mapa encuentre oro.")
         if k["percent"] < 40:
             notes.append("El mapa casi no reconoce lo que ya se conoce aquí: tómalo con mucha reserva.")
     if not r["bodies"] and not r["faults"]:

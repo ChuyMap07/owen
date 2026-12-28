@@ -122,6 +122,20 @@ try:
     at = lambda x, y: a[int((gt[3] - (Y0 + y * 1000)) / -gt[5]), int((X0 + x * 1000 - gt[0]) / gt[1])]  # noqa: E731
     check("el relleno no se califica", at(17, 10) == -1 and at(2, 18) >= 0, (at(17, 10), at(2, 18)))
     check("celdas de 100 m, de 0 a 100", abs(gt[1] - 100) < 1 and a.max() <= 100 and at(7.5, 10) > 95 > 50 > at(1, 18), (gt[1], a.max(), at(7.5, 10), at(1, 18)))
+    # el ajuste lee la misma carta con GDAL, sin QGIS: tiene que salir la misma medida en cada celda
+    from owen.core import gold_raster, gold_sites
+    src = ogr.Open(os.path.join(ROOT, "SGM_Cartas", "G14-C67", "contactos.gpkg"))
+    units = [(bytes(f.GetGeometryRef().ExportToWkb()), f["clave"], f["descripcion"]) for f in src.GetLayerByName("unidades")]
+    faults = [bytes(f.GetGeometryRef().ExportToWkb()) for f in src.GetLayerByName("estructuras") if f["tipo"].startswith("falla")]
+    ms = gdal.Open(os.path.join(r["folder"], "medidas.tif"))
+    mine = gold_raster.measure(units, faults, ((gt[0], gt[3] - 100 * ms.RasterYSize, gt[0] + 100 * ms.RasterXSize, gt[3]), ms.RasterXSize, ms.RasterYSize), 32614)
+    bands = ms.ReadAsArray()
+    seen = bands[0] >= 0
+    gap = max(float(abs(bands[i] - mine["parts"][k])[seen].max()) for i, k in enumerate(gold_sites.FEATURES))
+    check("el ajuste y QGIS miden lo mismo celda a celda", seen.sum() > 5000 and gap < 1e-5 and not (seen & ~mine["ok"]).any(), (seen.sum(), gap))
+    dike = [(ogr.CreateGeometryFromWkt(square(2.03, 2, 2.06, 8)).ExportToWkb(), "TeGd", "Granodiorita")]
+    thin = gold_raster.measure(units + dike, [], ((X0, Y0, X0 + 20000, Y0 + 20000), 200, 200), 32614)
+    check("un dique de 30 m no se pierde entre los centros de las celdas", thin["body"][150, 20] and thin["to_body"][150, 20] == 0)
     pts = list(lay["Puntos"].getFeatures())
     check("puntos separados", 1 <= len(pts) <= 6 and all(p.geometry().distance(q.geometry()) >= 499 for p in pts for q in pts if p.id() != q.id()), len(pts))
     with open(os.path.join(r["folder"], "puntos_muestreo.csv"), encoding="utf-8-sig") as fh:
@@ -132,8 +146,12 @@ try:
     run("undo_last_change", {})
     check("se deshace de una vez", len(P.mapLayers()) == before - 3, len(P.mapLayers()))
 
+    check("aclara que las vetas conocidas no son sólo de oro", "cualquier sustancia" in text, text)
+
+    chart("G14-C68", [(square(200, 0, 220, 20), ("KaCz", "Caliza"))], [], [])
+    zone("Pareja", 205, 5, 215, 15)
     had = folders()
-    for name, area, words in (("puro relleno", "Valle", "relleno"), ("sin carta encima", "Lejos", "carta geológica")):
+    for name, area, words in (("puro relleno", "Valle", "relleno"), ("todo igual", "Pareja", "No hay base"), ("sin carta encima", "Lejos", "carta geológica")):
         try:
             run("gold_targets", {"area": area})
             check(name, False)

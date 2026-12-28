@@ -79,6 +79,23 @@ check("gana junto al intrusivo y al contacto", abs(int(np.argmax(s[40, :80])) - 
 see = gold.visible(rock)
 check("el relleno no se califica", see[40, 20] and not see[40, 100])
 check("pesos completos y positivos", all(set(d) == set(gold.FEATURES) and min(d.values()) > 0 for d in (gold.WEIGHTS, gold.MEAN, gold.SPREAD)))
+# mapa constante, y puntos que no se repiten
+check("un mapa constante no da base para ordenar", not gold.contrast(np.full((9, 9), 0.3), np.ones((9, 9), bool)) and gold.contrast(a, a > 0)
+      and not gold.contrast(a, a > 99))
+high = np.zeros((60, 60), bool)
+high[10:14, 10:14] = high[30:50, 30:50] = True
+place = np.where(high, 1.0, 0.0)
+place[40, 40] = 1.001
+p = gold.visits(high, high, place, 15, 500, 700)
+check("los puntos caen en terreno alto y a 500 m o más", all(high[q] for q in p) and all(np.hypot(q[0] - r[0], q[1] - r[1]) >= 5 for q in p for r in p if q != r), p)
+check("cada punto añade menos que el anterior y nunca cero", 2 <= len(p) < 15 and any(q[0] < 20 for q in p), p)
+near = np.zeros(high.shape, bool)
+y, x_ = np.ogrid[:60, :60]
+for q in p:
+    near |= (y - q[0]) ** 2 + (x_ - q[1]) ** 2 <= 49
+check("entre todos cubren todo el terreno alto", near[high].all(), near[high].mean())
+check("se detiene al llegar a los cupos", len(gold.visits(high, high, place, 2, 500, 700)) == 2)
+check("sin terreno alto no propone nada", gold.visits(high & False, high & False, place, 5, 500, 700) == [])
 why = "; ".join(pros.reasons({"falla_m": 0, "intrusivo_m": 760, "contactos": 0.94}))
 check("los porqués", "la cruza una falla" in why and "intrusivo a 760 m" in why and "94 %" in why, why)
 
