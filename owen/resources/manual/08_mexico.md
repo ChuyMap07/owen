@@ -89,6 +89,17 @@ Si el informe no trae mediciones se usan los símbolos dibujados en el mapa, y e
 
 Los informes de los años noventa suelen estar **escaneados**. Owen los lee con un lector de texto y puede tardar varios minutos; si no lo tienes, dile a Owen **Instala el lector de texto**. Un número dudoso no se usa, y los puntos leídos así lo dicen en el campo «nota». Si faltaron páginas, pide la carta otra vez y sigue con ellas. Compara siempre con el PDF original.
 
+### Zonas de alteración de la carta
+
+- `Carga las zonas de alteración de G14-C67`
+- `Agrega las fallas y las zonas de alteración de G14-A61`
+
+Muchas cartas geológico-mineras traen encima un **rayado negro** con rótulos como ARGI, OXID o SILI: ahí el SGM vio roca alterada. Desde la versión 2.81.3 Owen lo convierte en la capa **Zonas de alteración**. Cada zona dice su tipo (argilización, oxidación, silicificación…) y su área. No usa satélite: es lo que dibujó el SGM.
+
+- La carta sólo trae rayas, no un contorno. El **borde es aproximado**, unos 100 m, y las zonas de menos de 0.3 km² no salen.
+- **Sin rótulo (revisar)** quiere decir que no había una abreviatura cerca. Puede ser alteración u otro rayado: compárala con la carta de fondo.
+- No todas las cartas las traen. Si bajaste la tuya con una versión anterior, **descárgala otra vez**.
+
 ## Sismos (SSN)
 
 - `Los sismos de hoy`

@@ -404,6 +404,26 @@ def style_structures(layer):
         pass
 
 
+# Un rayado por alteración dominante, sin relleno, para que se vea la unidad de abajo: (abreviaturas, color, ángulo)
+ALTERATION = ((("SILI",), "#c1121f", 45), (("ARGI", "CAOL"), "#1d6fb8", 135), (("FILI", "SERI"), "#7b2cbf", 0), (("POTA", "SKAR"), "#d63384", 90),
+              (("PROP", "CLOR", "EPID", "CARB"), "#2b8a3e", 45), (("OXID", "HEMA", "PIRI"), "#c2570c", 135))
+
+
+def style_alteration(layer):
+    """Una categoría por cada combinación de alteración que trae la carta."""
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsLinePatternFillSymbolLayer, QgsRendererCategory
+    kinds = {}
+    for f in layer.getFeatures():
+        kinds.setdefault(str(f["tipo"] or ""), str(f["rotulo"] or "").split("-"))
+    cats = []
+    for kind in sorted(kinds):
+        ink, angle = next(((c, a) for codes, c, a in ALTERATION if set(codes) & set(kinds[kind])), ("#4d4d4d", 45))
+        sym = QgsFillSymbol.createSimple({"style": "no", "outline_color": ink, "outline_width": "0.35", "outline_style": "dash"})
+        sym.appendSymbolLayer(QgsLinePatternFillSymbolLayer.create({"angle": str(angle), "distance": "1.6", "color": ink, "line_width": "0.2"}))
+        cats.append(QgsRendererCategory(kind, sym, kind[:1].upper() + kind[1:]))
+    layer.setRenderer(QgsCategorizedSymbolRenderer("tipo", cats))
+
+
 def save_default(layer, name):
     """Guarda la simbología dentro del GeoPackage como la predeterminada: al volver a abrir el archivo (en
     cualquier proyecto o computadora) la capa aparece ya simbolizada."""

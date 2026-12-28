@@ -482,7 +482,9 @@ TEACH = {
                                                                            "vectorial y elige el GPKG de la carta.",
                                                                             "Los rumbos y echados: capa "
                                                                             "datos_estructurales; en Simbología, "
-                                                                            "un marcador con Rotación = \"rumbo\"."]),
+                                                                            "un marcador con Rotación = \"rumbo\".",
+                                                                            "Las zonas de alteración: capa alteracion; su "
+                                                                            "borde es aproximado, compáralo con el fondo."]),
     "apply_color_palette": ("Apliqué una combinación de colores de Sanzo Wada: colores que combinan bien entre sí.",
                             []),
     "make_climograph": ("Hice el climograma: barras de precipitación y línea de temperatura de cada mes.", []),

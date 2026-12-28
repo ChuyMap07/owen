@@ -1,0 +1,12 @@
+{
+ "%d no tienen rótulo cerca: compáralas con el fondo.": "%d have no label nearby: compare them with the background chart.",
+ "%s se vectorizó antes de que Owen leyera las zonas de alteración: vuelve a descargar la carta geológica para tenerlas.": "%s was vectorized before Owen could read alteration zones: download the geological chart again to get them.",
+ "- Zonas de alteración: %d, sacadas del rayado de la carta (borde aproximado; %d sin rótulo, por revisar)": "- Alteration zones: %d, taken from the hatching of the chart (approximate edge; %d without a label, to check)",
+ "Buscando zonas de alteración": "Looking for alteration zones",
+ "La carta %s no trae zonas de alteración.": "Chart %s has no alteration zones.",
+ "Las zonas de alteración: capa alteracion; su borde es aproximado, compáralo con el fondo.": "Alteration zones: layer alteracion; their edge is approximate, compare it with the background chart.",
+ "No pude leer las zonas de alteración: %s": "I could not read the alteration zones: %s",
+ "Saqué %d zonas de alteración del rayado de la carta en '%s'; su borde es aproximado.": "I took %d alteration zones from the hatching of the chart into '%s'; their edge is approximate.",
+ "Zonas de alteración %s": "Alteration zones %s",
+ "zonas de alteración": "alteration zones"
+}

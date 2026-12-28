@@ -85,8 +85,8 @@ def is_sgm(text, n):
         return False
     if _GEO.search(n) and (_CHART.search(n) or sgm.codes_in(text)):
         return True
-    # «descarga los datos estructurales de G14-C67»: vienen con su carta geológica
-    return bool(_DOWN.search(n) and sgm.codes_in(text) and "datos" in sgm.parts_in(text))
+    # «descarga los datos estructurales (o las zonas de alteración) de G14-C67»: vienen con su carta geológica
+    return bool(_DOWN.search(n) and sgm.codes_in(text) and {"datos", "alteracion"} & set(sgm.parts_in(text)))
 
 
 _NODOWN = re.compile(r"\b(?:descarg\w*|baj(?:a|ar|ame|alas|ala)|vectoriz\w*|digitaliz\w*|download\w*|baix\w*|"
@@ -97,7 +97,7 @@ _LOADV = re.compile(r"\b(?:carga\w*|agrega\w*|anade\w*|pon|ponme|ponle|abre|mete
 _STRONG = re.compile(r"\b(?:contactos?|estructuras?|fallas?|pliegues?|fracturas?|contacts?|faults?|falhas?|"
                      r"contatos?|estruturas?|failles?|rumbos?|echados?|buzamientos?|strikes?|"
                      r"(?:datos|mediciones) estructurales|dados estruturais|structural (?:data|measurements?)|"
-                     r"donnees structurales|mergulhos?|pendages?)\b")
+                     r"donnees structurales|mergulhos?|pendages?|(?:zonas? de |areas? de |zones? d )?(?:alteraci\w+|alteracao|alteracoes)|alterations?)\b")
 
 
 def load_layers_intent(text, n, context=None):
@@ -129,8 +129,7 @@ def load_layers_intent(text, n, context=None):
         inegi_line = next((l for l in lines if "Cartas de INEGI descargadas" in l), "")
         if re.search(r"\binegi\b", n) or not all(c in sgm_line and c.replace("-", "") not in inegi_line for c in codes):
             return None
-    said = {"datos": "datos estructurales"}
-    args = {"what": ", ".join(said.get(p, p) for p in parts)}
+    args = {"what": ", ".join(sgm.SAID.get(p, p) for p in parts)}
     if codes:
         args["codes"] = codes
     elif _LATEST.search(n):
@@ -144,7 +143,7 @@ def load_layers_intent(text, n, context=None):
         if last:
             args["codes"] = [last]
     names = {"contactos": "contactos", "estructuras": "estructuras", "fondo": "carta de fondo",
-             "datos": "datos estructurales"}
+             "datos": "datos estructurales", "alteracion": "zonas de alteración"}
     what = ", ".join(names[p] for p in parts)
     where = ", ".join(args["codes"]) if args.get("codes") else ("todas las cartas" if args.get("all") else
                                                                 "la carta más reciente")

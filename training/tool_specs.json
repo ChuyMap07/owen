@@ -8697,7 +8697,7 @@
  },
  {
   "name": "download_sgm_charts",
-  "description": "Descarga del Servicio Geológico Mexicano (SGM) la carta geológico-minera en PDF por su clave (1:50 000 como G14-A61 o 1:250 000 como G14-8), o las que caen en un polígono, a «SGM_Cartas/<CLAVE>» en la carpeta de descargas con un LEEME (ligas a la página de la carta y a sus otros productos: geofísica, geoquímica, informe). Por omisión también la vectoriza como import_map_pdf: contactos (polígonos de las unidades con clave, descripción y edad), estructuras (fallas, fracturas, pliegues), datos estructurales (rumbos y echados de la carta y de sus informes, con su bibliografía) y la carta georreferenciada de fondo, en ITRF2008, en un grupo «SGM · <CLAVE>».",
+  "description": "Descarga del Servicio Geológico Mexicano (SGM) la carta geológico-minera en PDF por su clave (1:50 000 como G14-A61 o 1:250 000 como G14-8), o las que caen en un polígono, a «SGM_Cartas/<CLAVE>» en la carpeta de descargas con un LEEME (ligas a la página de la carta y a sus otros productos: geofísica, geoquímica, informe). Por omisión también la vectoriza como import_map_pdf: contactos (polígonos de las unidades con clave, descripción y edad), estructuras (fallas, fracturas, pliegues), datos estructurales (rumbos y echados de la carta y de sus informes, con su bibliografía), zonas de alteración y la carta georreferenciada de fondo, en ITRF2008, en un grupo «SGM · <CLAVE>».",
   "risk": "read",
   "params": [
    {
@@ -8806,15 +8806,15 @@
  },
  {
   "name": "load_sgm_layers",
-  "description": "Carga al mapa capas de cartas geológicas del SGM YA descargadas y vectorizadas, sin volver a vectorizar: contactos (unidades), estructuras (fallas, pliegues), datos estructurales (rumbos y echados) y/o la carta de fondo georreferenciada. Entran sueltas arriba de la lista. Sin claves: la carta más reciente.",
+  "description": "Carga al mapa capas de cartas geológicas del SGM YA descargadas y vectorizadas, sin volver a vectorizar: contactos (unidades), estructuras (fallas, pliegues), datos estructurales (rumbos y echados), alteración (zonas rayadas) y/o la carta de fondo georreferenciada. Entran sueltas arriba de la lista. Sin claves: la carta más reciente.",
   "risk": "edit",
   "params": [
    {
     "name": "what",
     "type": "string",
-    "description": "qué capas: contactos, estructuras, datos estructurales, fondo o todo (varias separadas por comas)",
+    "description": "qué capas: contactos, estructuras, datos estructurales, alteración, fondo o todo (varias separadas por comas)",
     "required": false,
-    "default": "contactos, estructuras, datos estructurales, fondo",
+    "default": "contactos, estructuras, datos estructurales, alteración, fondo",
     "enum": null
    },
    {
@@ -12735,7 +12735,7 @@
  },
  {
   "name": "load_downloaded",
-  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, datos estructurales, fondo o todo), país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
+  "description": "Carga al mapa capas de lo que ya se descargó, sin volver a bajarlo. source: inegi (what=temas como «curvas de nivel» o «ríos y caminos»), sgm (what=contactos, estructuras, datos estructurales, alteración, fondo o todo), país de la lista o paises (what=temas). Sin codes: la carta u hoja más reciente (INEGI: todas); all=true: todas.",
   "risk": "edit",
   "params": [
    {

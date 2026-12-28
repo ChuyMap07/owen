@@ -62,7 +62,7 @@ _CASES = [
     ("es", "carga los contactos y el fondo de la carta geológica que acabas de descargar",
      {"what": "contactos, fondo", "codes": ["G14-C67"]}),
     ("es", "carga todas las capas de la carta geológica G14-A61",
-     {"what": "contactos, estructuras, datos estructurales, fondo", "codes": ["G14-A61"]}),
+     {"what": "contactos, estructuras, datos estructurales, alteración, fondo", "codes": ["G14-A61"]}),
     ("es", "carga los datos estructurales de G14-C67", {"what": "datos estructurales", "codes": ["G14-C67"]}),
     ("es", "pon los rumbos y echados de la carta geológica", {"what": "datos estructurales", "codes": ["G14-C67"]}),
     ("es", "quiero los echados", {"what": "datos estructurales", "codes": ["G14-C67"]}),
