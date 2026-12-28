@@ -580,6 +580,7 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **2.81.3 zonas de alteración de las cartas del SGM** (28-dic; Chuy eligió dejarlas en Owen): `core/alteration.py` (puro + OGR) lee el rayado negro delgado (rectas sueltas con 4 o más paralelas a 1-16 pt, celdas de 100 m, 0.3 km² mínimo) y sus rótulos
   (ARGI, OXID, SILI…); `pdfmap.pdf_to_gis` lo guarda en la capa `alteracion` del GeoPackage de la carta (vacía = la carta no trae; sin capa = se vectorizó antes). Capa «Zonas de alteración <CLAVE>», `geo_style.style_alteration`,
   `load_sgm_layers what="alteración"`. Pruebas `pruebas/alteracion_ml.py` y `pruebas/qgis_local/alteracion_t.py`. `scripts/tr_curso_86.py`.
+- **2.85.0** (28-dic-2026). Entrega de cartografía del SGM con la corrección de datum y las zonas de alteración. Manual, capítulo 08.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

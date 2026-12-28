@@ -91,6 +91,8 @@ Los informes de los años noventa suelen estar **escaneados**. Owen los lee con 
 
 ### Zonas de alteración de la carta
 
+Si actualizas a Owen 2.85.0, conserva una copia de las capas que editaste a mano antes de volver a descargar la carta. Compara el resultado con la cuadrícula del PDF original.
+
 - `Carga las zonas de alteración de G14-C67`
 - `Agrega las fallas y las zonas de alteración de G14-A61`
 
