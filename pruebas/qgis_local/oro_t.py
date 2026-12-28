@@ -115,7 +115,7 @@ try:
     check("dice por qué", "la cruza una falla" in first["por_que"] and "contactos entre rocas" in first["por_que"] and "toca el borde de un intrusivo" in first["por_que"], first["por_que"])
     names = [f.name() for f in lay["Zonas"].fields()]
     check("sin campos de satélite", "contactos" in names and "arcillas" not in names, names)
-    check("los límites van en el mensaje", all(x in text for x in ("No es una probabilidad", "45 %", "En 9 de ellas", "tapado por aluvión")), text)
+    check("los límites van en el mensaje", all(x in text for x in ("No es una probabilidad", "53 %", "En 8 de ellas", "tapado por aluvión")), text)
     check("sólo usa la carta 1:50 000", "G14-C67" in text and "G14-2" not in text, text)
     check("las vetas lo comprueban", r["known"] and r["known"]["total"] == 6 and r["known"]["percent"] == 100, r["known"])
     ds = gdal.Open(os.path.join(r["folder"], "parecido_a_sitios_con_oro.tif"))

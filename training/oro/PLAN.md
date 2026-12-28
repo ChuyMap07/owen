@@ -1,6 +1,6 @@
 # Plan fijado antes de abrir la tercera muestra
 
-Escrito el 28 de diciembre de 2026, después del desarrollo en las dos series ya usadas (113 cartas, 47 distritos). **Tercera versión.** La primera
+Escrito el 28 de diciembre de 2026, después del desarrollo en las dos series ya usadas (115 cartas, 48 distritos). **Tercera versión.** La primera
 (commit 56b8735) comparaba sólo la selección de puntos; la segunda (4260e25), el mapa y la selección, con los sitios mal ubicados. Antes de calcular un solo puntaje, mapa o punto en las cartas nuevas aparecieron dos errores y se
 corrigió el plan; de esas cartas sólo se conoce cuántos rótulos «Au» trae cada PDF.
 
@@ -23,12 +23,12 @@ La forma del candidato no cambia; sólo se ajustaron otra vez sus pesos con las 
 
 - **Control**: los tres pesos publicados en la 2.83.1, sin contar «fracturas», y su selección de puntos (`prospecting.choose`).
 - **Candidato**: dos cambios juntos, que también se miden por separado.
-  - Mapa (`candidato.json`, ajustado con las 113 cartas y congelado): las mismas tres medidas promediadas en 500 m en vez de 900, más qué parte del
+  - Mapa (`candidato.json`, ajustado con las 115 cartas y congelado): las mismas tres medidas promediadas en 500 m en vez de 900, más qué parte del
     terreno es intrusivo, andesita, riolita, basalto, roca sedimentaria o metamórfica.
   - Selección (`gold_sites.visits`): en las zonas admisibles del mapa, cada punto es el que más terreno alto añade a 700 m a la redonda, sin contar
     el que ya cubren los elegidos; 15 cupos y 500 m o más entre puntos. No usa ningún sitio de oro.
 
-En desarrollo (113 cartas, distritos no vistos): control 121 sistemas; sólo selección 123; sólo mapa 130; los dos 143, +0.191 por carta
+En desarrollo (115 cartas, distritos no vistos): control 121 sistemas; sólo selección 123; sólo mapa 130; los dos 143, +0.191 por carta
 [−0.024, 0.420]. No es concluyente ahí y además es la mejor de unas 20 combinaciones, así que en cartas nuevas se espera menos.
 
 ## Muestra
@@ -46,7 +46,7 @@ En desarrollo (113 cartas, distritos no vistos): control 121 sistemas; sólo sel
 Sistemas auríferos distintos alcanzados por las primeras 15 propuestas de cada carta, media de la diferencia emparejada (candidato menos control).
 
 - Sitio: rótulo con «Au» escrito entre sus sustancias. Posición: el símbolo de mina que le toca (por su línea guía o a 560 m o menos del letrero) o, si no se reconoce, el rótulo.
-- Radio de cotejo: 500 m desde el símbolo y 750 m desde un rótulo sin símbolo. El rótulo queda a 547 m de su símbolo (mediana de 1,690 en 113 cartas).
+- Radio de cotejo: 500 m desde el símbolo y 750 m desde un rótulo sin símbolo. El rótulo queda a 547 m de su símbolo (mediana de 1,690 en 115 cartas).
 - Sistema: sitios a 1 km o menos, o a 3 km o menos con el mismo nombre sin su número. Un punto cuenta para un solo sistema y cada sistema, una vez.
 - Cupos vacíos cuentan como puntos que no alcanzan nada.
 
@@ -59,3 +59,9 @@ Sistemas auríferos distintos alcanzados por las primeras 15 propuestas de cada 
   propone únicamente el cambio de selección, que es más sencillo. En otro caso es **inconcluso** y se conserva el control.
 - Una sola corrida. Lo demás es descriptivo: 5 y 10 puntos, radios de 300 y 1,000 m, sólo símbolos, captura al 5, 10 y 20 %, azar y la 2.83.1 tal
   cual, con «fracturas».
+
+## Pausa (28 de diciembre de 2026, 03:22 UTC)
+
+Chuy pidió evaluar otras variables antes de usar esta muestra. Se habían leído 239 de las 267 cartas (28 las rechaza el lector por su cuadrícula) y 19
+de las 30 sin rótulos Au. Sólo se vio cuántas unidades, líneas, rótulos y símbolos trae cada una: ningún puntaje, mapa, punto ni captura. La prueba
+queda pendiente; si se agrega otro candidato, debe quedar escrito aquí antes de abrirla.

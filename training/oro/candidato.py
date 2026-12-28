@@ -1,4 +1,4 @@
-"""Congela el candidato del plan con las 113 cartas de desarrollo.
+"""Congela el candidato del plan con las 115 cartas de desarrollo.
 
     python training/oro/candidato.py <carpeta de .pkl de desarrollo> <carpeta de .gpkg> candidato.json
 

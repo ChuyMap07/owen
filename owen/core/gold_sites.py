@@ -22,8 +22,10 @@ FEATURES = ("intrusivo", "contactos", "falla")
 WEIGHTS = {"intrusivo": 0.397, "contactos": 0.374, "falla": 0.362}
 MEAN = {"intrusivo": 0.394, "contactos": 0.255, "falla": 0.499}
 SPREAD = {"intrusivo": 0.372, "contactos": 0.139, "falla": 0.280}
-# prueba en cartas no vistas: parte de los sitios que cae en el 20 % mejor calificado, y en cuántas cartas no pasó de lo que da el azar
-TESTED = {"charts": 56, "sites": 1297, "best20": 45, "failed": 9, "auc": 0.704}
+LEARNED = {"charts": 56, "sites": 1297}
+# prueba en otras cartas, a más de 60 km de ésas, con cada sitio en el símbolo de su mina y sin contar las «fracturas»: parte de los sitios que cae
+# en el 20 % mejor calificado (media por carta), y en cuántas cartas no pasó de lo que da el azar
+TESTED = {"charts": 59, "sites": 753, "best20": 53, "failed": 8, "auc": 0.747}
 
 NOTHING, COVER, INTRUSIVE, ROCK = 0, 1, 2, 3
 _WATER = re.compile(r"^(?:h2o|agua|cuerpo de agua|presa|laguna?|lago)\b")

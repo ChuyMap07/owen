@@ -593,6 +593,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **Consultas por zona y revisión del selector**. La API 2 prioriza las herramientas del plan y conserva las firmas clásicas. El evaluador reconoce paráfrasis acotadas. Las consultas por ubicación distinguen atributos, polígonos homónimos y conteos por zona, con mapa opcional de los puntos resultantes. Ver `docs/validacion/README.md`, `pruebas/zonas_t.py` y `pruebas/equivalencia_t.py`.
 
+- **Modelo de oro, revisión de las 15 visitas** (28-dic, pedido de Chuy; sin cambio de versión; informe en `training/oro/INFORME.md`): dos errores del estudio. Las líneas «fractura» son en buena parte el rumbo que el SGM dibuja sobre la veta de una mina conocida (15.1 % de las cortas a <60 m de un símbolo Au; al azar 0.4 %): `gold_sites.is_fault` ya no las cuenta en `gold_targets` (en `mineral_targets` siguen contando, pendiente). Los sitios se medían en el letrero, a ~550 m; `training/oro/sitios.py` los pone en el símbolo. `core/gold_raster.py` = la misma malla para entrenar y para QGIS: no volver a separarlas. Mapa sin contraste → aviso. Cifra honesta: 53 % en el 20 % mejor, falla 8 de 59 (`TESTED`). El candidato (tipo de roca, 500 m, `gold_sites.visits`) da +0.19 sistemas por carta [−0.02, +0.42] en desarrollo: NO concluyente, no está puesto. La muestra reservada (`PLAN.md`) está sin abrir por orden de Chuy: no calificarla sin su permiso.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de
