@@ -89,3 +89,33 @@ def visible(kinds):
 def score(parts):
     """Suma con pesos. Sólo sirve para ordenar celdas de una misma zona."""
     return sum(WEIGHTS[k] * (parts[k] - MEAN[k]) / SPREAD[k] for k in FEATURES)
+
+
+def contrast(scores, ok):
+    """¿El puntaje distingue unas celdas de otras? En un mapa constante no hay por dónde empezar."""
+    return bool(ok.any()) and float(scores[ok].max() - scores[ok].min()) > 1e-6
+
+
+def visits(value, allowed, place, count, gap, reach):
+    """Dónde ir: [(fila, columna)]. Cada punto es el que más terreno alto añade a `reach` metros o menos, sin contar el que ya cubren los elegidos.
+
+    value = cuánto vale cada celda de terreno alto (0 fuera de él), allowed = celdas donde se puede proponer, place = puntaje, que decide los empates.
+    Siempre a `gap` metros o más entre puntos. Se detiene cuando ya no hay nada que añadir."""
+    import numpy as np
+    n = int(reach // CELL)
+    disc = [(i, j) for i in range(-n, n + 1) for j in range(-n, n + 1) if (i * i + j * j) * CELL * CELL <= reach * reach]
+    left, free = np.pad(np.asarray(value, "float64"), n), np.array(allowed, bool)
+    h, w = free.shape
+    rows, cols = np.ogrid[:h, :w]
+    out = []
+    while len(out) < count and free.any():
+        gain = sum(left[n + i:n + i + h, n + j:n + j + w] for i, j in disc)
+        gain = np.where(free, gain + 1e-6 * place, -1)
+        r, c = np.unravel_index(int(np.argmax(gain)), gain.shape)
+        if gain[r, c] < 1e-3:
+            break
+        out.append((int(r), int(c)))
+        for i, j in disc:
+            left[n + r + i, n + c + j] = 0
+        free &= (rows - r) ** 2 + (cols - c) ** 2 >= (gap / CELL) ** 2
+    return out

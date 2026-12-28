@@ -74,11 +74,11 @@ def _text(feature, *names):
     return ""
 
 
-def _evidence(sources, epsg, box):
+def _evidence(sources, epsg, box, margin=2500):
     """Junta fallas, contornos de intrusivos, calizas y yacimientos conocidos de las capas que haya."""
     out = {"fallas": [], "intrusivos": [], "calizas": [], "conocidos": [], "unidades": 0}
     for kind, layer in sources:
-        for wkb, f in _read(layer, epsg, box, 0 if kind == "conocidos" else 2500):
+        for wkb, f in _read(layer, epsg, box, 0 if kind == "conocidos" else margin):
             if kind == "fallas":
                 name = normalize(_text(f, "tipo", "type"))
                 if name and layer.fields().indexOf("inferida") >= 0 and not pros.FAULT.match(name):

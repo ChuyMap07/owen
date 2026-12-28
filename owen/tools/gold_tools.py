@@ -11,68 +11,56 @@ from datetime import datetime
 
 from qgis.core import QgsRasterLayer
 
+from ..core import gold_raster as raster
 from ..core import gold_sites as gold
 from ..core import prospecting as pros
 from ..core.i18n import tr
 from . import background, rkit
 from .registry import RISK_EDIT, Param, ToolError
 
-MARGIN = 5000                  # metros alrededor de la zona: lo que hay justo afuera también cuenta
 MIN_ZONE_HA = 25.0             # el resultado está promediado en cuadros de 900 m: más detalle sería inventado
 GAP = 500.0
 MIN_ROCK = 0.03
 
 
 def _units(layers, epsg, box):
-    """([WKB], [clase de roca], [número de unidad]) de las cartas."""
+    """[(WKB, clave, descripción)] de las rocas de las cartas."""
     from .prospecting_tools import _read, _text
-    shapes, kinds, numbers, names = [], [], [], {}
+    out = []
     for layer in layers:
-        for wkb, f in _read(layer, epsg, box, MARGIN):
-            key = _text(f, "clave", "unidad", "code")
-            desc = _text(f, "descripcion", "litologia", "roca", "nombre", "description", "lithology", "name")
-            shapes.append(wkb)
-            kinds.append(gold.kind(key, desc))
-            numbers.append(names.setdefault(key or desc, len(names) + 1))
-    return shapes, kinds, numbers
+        for wkb, f in _read(layer, epsg, box, raster.MARGIN):
+            out.append((wkb, _text(f, "clave", "unidad", "code"),
+                        _text(f, "descripcion", "litologia", "roca", "nombre", "description", "lithology", "name")))
+    return out
 
 
-def _search(zone, shapes, geology, count, folder, step):
+def _search(zone, units, geology, count, folder, step):
     """El cálculo, en otro hilo."""
     import numpy as np
     from osgeo import gdal
-    from .change_tools import _inside_mask, _tif
-    from .prospecting_tools import _burn, _distance, _grid, _zones
+    from .change_tools import _tif
+    from .prospecting_tools import _distance, _grid, _zones
     _name, bbox, epsg, geojson, _size = zone
-    mask = os.path.join(folder, "zona.geojson")
-    with open(mask, "w", encoding="utf-8") as fh:
+    with open(os.path.join(folder, "zona.geojson"), "w", encoding="utf-8") as fh:
         json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": json.loads(geojson)}]}, fh)
     grid = _grid(bbox, epsg, gold.CELL)
-    box, width, height = grid
-    pad = int(MARGIN / gold.CELL)
-    wide = ((box[0] - MARGIN, box[1] - MARGIN, box[2] + MARGIN, box[3] + MARGIN), width + 2 * pad, height + 2 * pad)
-    core = np.s_[pad:pad + height, pad:pad + width]
-    step(tr("Leo las rocas y las fallas de la carta…"), 0.2)
-    wkbs, kinds, numbers = shapes
-    index = _burn(wkbs, wide, epsg, values=range(1, len(wkbs) + 1)).ReadAsArray()
-    rock = np.array([0] + kinds, "uint8")[index]
-    unit = np.array([0] + numbers, "int32")[index]
-    touch = gold.contacts(unit, rock)
+    box = grid[0]
     step(tr("Mido la distancia a intrusivos, contactos y fallas…"), 0.4)
-    bodies = [w for w, k in zip(wkbs, kinds) if k == gold.INTRUSIVE]
-    to_body, to_fault = _distance(bodies, wide, epsg), _distance(geology["fallas"], wide, epsg)
-    parts = {k: v[core] for k, v in gold.features(rock, touch, to_body, to_fault).items()}
-    inside = _inside_mask(grid, epsg, mask)
-    mapped = (rock[core] > gold.NOTHING) & inside
-    ok = gold.visible(rock)[core] & inside
+    m = raster.measure(units, geology["fallas"], grid, epsg)         # la misma cuenta con que se ajustaron los pesos
+    rock, parts, to_body, to_fault = m["rock"], m["parts"], m["to_body"], m["to_fault"]
+    bodies = [u[0] for u in units if gold.kind(u[1], u[2]) == gold.INTRUSIVE]
+    inside = raster.inside(geojson, grid, epsg)
+    mapped = (rock > gold.NOTHING) & inside
+    ok = m["ok"] & inside
     if not mapped.any():
         raise pros.ProspectError("Las cartas geológicas que tienes no cubren esta zona. Pide «descarga la carta geológica» con la clave 1:50 000 y repite.")
     if ok[inside].mean() < MIN_ROCK:
         raise pros.ProspectError("En esta zona la carta casi sólo marca relleno (aluvión y conglomerados). Este cálculo se basa en la roca, así que aquí no "
                                  "puede ordenar nada.")
     raw = gold.score(parts)
-    if to_body is None and to_fault is None and not touch.any():
-        raise pros.ProspectError("La carta de esta zona no tiene intrusivos, fallas ni contactos entre rocas. Sin eso no hay nada que comparar.")
+    if not gold.contrast(raw, ok):
+        raise pros.ProspectError("En esta zona todas las celdas de roca valen lo mismo: no hay intrusivos, fallas ni contactos que distingan un lugar de otro. "
+                                 "No hay base para decir por dónde empezar.")
     step(tr("Ordeno la zona y propongo los puntos…"), 0.7)
     place = pros.rank(raw, ok)
     cls = pros.levels(place, np.ones(ok.shape, "float32"), ok, ok)
@@ -82,9 +70,9 @@ def _search(zone, shapes, geology, count, folder, step):
     _tif(paths["parecido"], [np.where(ok, np.maximum(place * 100, 0.1), -1).astype("float32")], grid, epsg, gdal.GDT_Float32, nodata=-1, names=["Lugar 0-100"])
     _tif(paths["medidas"], [np.where(ok, parts[k], -1).astype("float32") for k in gold.FEATURES], grid, epsg, gdal.GDT_Float32, nodata=-1, names=list(gold.FEATURES))
     known = [(int((box[3] - y) // gold.CELL), int((x - box[0]) // gold.CELL)) for x, y in geology["conocidos"]]
-    zones, points, left = _zones(paths["zonas"], cls, place, {"contactos": pros.rank(parts["contactos"], ok), "falla_m": None if to_fault is None else to_fault[core],
+    zones, points, left = _zones(paths["zonas"], cls, place, {"contactos": pros.rank(parts["contactos"], ok), "falla_m": to_fault,
                                                               "intrusivo_m": edge}, grid, epsg, count, MIN_ZONE_HA, GAP)
-    covered = (rock[core] == gold.COVER) & inside
+    covered = (rock == gold.COVER) & inside
     return {"paths": paths, "zones": zones, "points": points, "left": left, "epsg": epsg, "known": pros.check_known(place, ok, known),
             "cover": float(covered.sum()) / max(1, int(mapped.sum())), "unmapped": 1 - float(mapped.sum()) / max(1, int(inside.sum())),
             "bodies": to_body is not None, "faults": to_fault is not None}
@@ -128,10 +116,10 @@ def register(qtools, sources, vector, add, style_zones, style_points):
             raise ToolError(str(exc))
         charts, used, notes = sources(box, zone[2], codes, only_50k=True)
         layers = list(own.items()) + [(k, lyr) for k, lyr in charts if k not in own]
-        shapes = _units([lyr for k, lyr in layers if k == "unidades"], zone[2], box)
-        if not shapes[0]:
+        units = _units([lyr for k, lyr in layers if k == "unidades"], zone[2], box)
+        if not units:
             raise ToolError("\n".join(["Para esto hace falta la carta geológica 1:50 000 del SGM. Pide «descarga la carta geológica» con su clave y repite."] + notes))
-        found = _evidence([(k, lyr) for k, lyr in layers if k != "unidades"], zone[2], box)
+        found = _evidence([(k, lyr) for k, lyr in layers if k != "unidades"], zone[2], box, raster.MARGIN)
         folder = _folder(zone[0] + "_oro")
         now = {"text": "", "pct": 3.0}
 
@@ -143,7 +131,7 @@ def register(qtools, sources, vector, add, style_zones, style_points):
                 last[0] = now["text"]
                 background._notify(now["pct"], now["text"])
         try:
-            r = _in_thread(lambda: _search(zone, shapes, found, points, folder, step), tick=tick)
+            r = _in_thread(lambda: _search(zone, units, found, points, folder, step), tick=tick)
         except (pros.ProspectError, RuntimeError, OSError, ValueError) as exc:
             shutil.rmtree(folder, ignore_errors=True)      # carpeta recién creada por esta misma llamada
             if isinstance(exc, pros.ProspectError):
