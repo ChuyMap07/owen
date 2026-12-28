@@ -9,8 +9,9 @@ import os
 import shutil
 from datetime import datetime
 
-from qgis.core import QgsRasterLayer
+from qgis.core import QgsRasterLayer, QgsVectorLayer
 
+from ..core import alteration
 from ..core import gold_sites as gold
 from ..core import prospecting as pros
 from ..core.i18n import tr
@@ -37,8 +38,21 @@ def _units(layers, epsg, box):
     return shapes, kinds, numbers
 
 
-def _search(zone, shapes, geology, count, folder, step):
-    """El cálculo, en otro hilo."""
+def _altered(layers, epsg, box):
+    """([WKB de las zonas de alteración], cuántas cartas se vectorizaron antes de que se leyeran). `layers`: las `unidades` de cada carta."""
+    from .prospecting_tools import _read
+    shapes, old = [], 0
+    for layer in layers:
+        lyr = QgsVectorLayer(layer.source().split("|")[0] + "|layername=alteracion", "alteracion", "ogr")
+        if lyr.isValid():
+            shapes += [wkb for wkb, _f in _read(lyr, epsg, box, MARGIN)]
+        else:
+            old += 1
+    return shapes, old
+
+
+def _search(zone, shapes, geology, count, folder, step, altered=None):
+    """El cálculo, en otro hilo. `altered`: zonas de alteración, sólo si se pidió usarlas."""
     import numpy as np
     from osgeo import gdal
     from .change_tools import _inside_mask, _tif
@@ -71,7 +85,11 @@ def _search(zone, shapes, geology, count, folder, step):
         raise pros.ProspectError("En esta zona la carta casi sólo marca relleno (aluvión y conglomerados). Este cálculo se basa en la roca, así que aquí no "
                                  "puede ordenar nada.")
     raw = gold.score(parts)
-    if to_body is None and to_fault is None and not touch.any():
+    to_altered = _distance(altered, wide, epsg)[core] if altered else None
+    if altered:
+        parts["alteracion"] = alteration.nearness(to_altered)
+        raw = raw + alteration.term(parts["alteracion"])
+    if to_body is None and to_fault is None and not touch.any() and not altered:
         raise pros.ProspectError("La carta de esta zona no tiene intrusivos, fallas ni contactos entre rocas. Sin eso no hay nada que comparar.")
     step(tr("Ordeno la zona y propongo los puntos…"), 0.7)
     place = pros.rank(raw, ok)
@@ -80,14 +98,14 @@ def _search(zone, shapes, geology, count, folder, step):
     paths = {"parecido": os.path.join(folder, "parecido_a_sitios_con_oro.tif"), "medidas": os.path.join(folder, "medidas.tif"),
              "zonas": os.path.join(folder, "zonas_y_puntos.gpkg")}
     _tif(paths["parecido"], [np.where(ok, np.maximum(place * 100, 0.1), -1).astype("float32")], grid, epsg, gdal.GDT_Float32, nodata=-1, names=["Lugar 0-100"])
-    _tif(paths["medidas"], [np.where(ok, parts[k], -1).astype("float32") for k in gold.FEATURES], grid, epsg, gdal.GDT_Float32, nodata=-1, names=list(gold.FEATURES))
+    _tif(paths["medidas"], [np.where(ok, parts[k], -1).astype("float32") for k in parts], grid, epsg, gdal.GDT_Float32, nodata=-1, names=list(parts))
     known = [(int((box[3] - y) // gold.CELL), int((x - box[0]) // gold.CELL)) for x, y in geology["conocidos"]]
     zones, points, left = _zones(paths["zonas"], cls, place, {"contactos": pros.rank(parts["contactos"], ok), "falla_m": None if to_fault is None else to_fault[core],
-                                                              "intrusivo_m": edge}, grid, epsg, count, MIN_ZONE_HA, GAP)
+                                                              "intrusivo_m": edge, "alteracion_m": to_altered}, grid, epsg, count, MIN_ZONE_HA, GAP)
     covered = (rock[core] == gold.COVER) & inside
     return {"paths": paths, "zones": zones, "points": points, "left": left, "epsg": epsg, "known": pros.check_known(place, ok, known),
             "cover": float(covered.sum()) / max(1, int(mapped.sum())), "unmapped": 1 - float(mapped.sum()) / max(1, int(inside.sum())),
-            "bodies": to_body is not None, "faults": to_fault is not None}
+            "altered": bool(altered), "bodies": to_body is not None, "faults": to_fault is not None}
 
 
 def register(qtools, sources, vector, add, style_zones, style_points):
@@ -101,10 +119,11 @@ def register(qtools, sources, vector, add, style_zones, style_points):
          Param("points", "integer", "cuántos puntos de muestreo proponer", required=False, default=15),
          Param("faults", "string", "capa de líneas propia con fallas o fracturas", required=False),
          Param("geology", "string", "capa de polígonos propia con las rocas", required=False),
-         Param("known", "string", "capa con minas o yacimientos conocidos, para comprobar el resultado", required=False)],
+         Param("known", "string", "capa con minas o yacimientos conocidos, para comprobar el resultado", required=False),
+         Param("alteration", "boolean", "sumar las zonas de alteración que dibuja la carta; sólo si lo piden", required=False, default=False)],
         risk=RISK_EDIT, aliases={"zona": "area", "zone": "area", "layer": "area", "puntos": "points", "fallas": "faults", "geologia": "geology",
-                                 "conocidos": "known", "minas": "known", "yacimientos": "known", "clave": "codes", "carta": "codes"})
-    def gold_targets(area=None, codes=None, points=15, faults=None, geology=None, known=None):
+                                 "conocidos": "known", "minas": "known", "yacimientos": "known", "clave": "codes", "carta": "codes", "alteracion": "alteration"})
+    def gold_targets(area=None, codes=None, points=15, faults=None, geology=None, known=None, alteration=False):
         from .change_tools import _zone
         from .prospecting_tools import _evidence, _folder, _grid
         from .source_tools import _in_thread
@@ -132,7 +151,14 @@ def register(qtools, sources, vector, add, style_zones, style_points):
         if not shapes[0]:
             raise ToolError("\n".join(["Para esto hace falta la carta geológica 1:50 000 del SGM. Pide «descarga la carta geológica» con su clave y repite."] + notes))
         found = _evidence([(k, lyr) for k, lyr in layers if k != "unidades"], zone[2], box)
-        folder = _folder(zone[0] + "_oro")
+        altered, use = None, str(alteration).lower() in ("true", "1", "si", "sí", "yes")
+        if use:
+            altered, old = _altered([lyr for k, lyr in charts if k == "unidades"], zone[2], box)
+            if old:
+                notes.append("%d carta(s) se vectorizaron antes de que Owen leyera las zonas de alteración: vuelve a descargarlas para que cuenten." % old)
+            if not altered:
+                notes.append("Pediste usar las zonas de alteración, pero no hay ninguna en las cartas de esta zona. El resultado es el mismo que sin ellas.")
+        folder = _folder(zone[0] + ("_oro_alteracion" if altered else "_oro"))
         now = {"text": "", "pct": 3.0}
 
         def step(text, frac):                            # lo llama el otro hilo: sólo anota; el aviso sale del hilo de QGIS
@@ -143,18 +169,19 @@ def register(qtools, sources, vector, add, style_zones, style_points):
                 last[0] = now["text"]
                 background._notify(now["pct"], now["text"])
         try:
-            r = _in_thread(lambda: _search(zone, shapes, found, points, folder, step), tick=tick)
+            r = _in_thread(lambda: _search(zone, shapes, found, points, folder, step, altered), tick=tick)
         except (pros.ProspectError, RuntimeError, OSError, ValueError) as exc:
             shutil.rmtree(folder, ignore_errors=True)      # carpeta recién creada por esta misma llamada
             if isinstance(exc, pros.ProspectError):
                 raise ToolError(str(exc))
             raise ToolError("No pude calcular el parecido con los sitios de oro. %s" % str(exc)[:160])
-        lyr = QgsRasterLayer(r["paths"]["parecido"], tr("Parecido a sitios con oro %s") % zone[0])
+        title = tr("%s con alteración") % zone[0] if altered else zone[0]
+        lyr = QgsRasterLayer(r["paths"]["parecido"], tr("Parecido a sitios con oro %s") % title)
         rkit.ramp(lyr, [(20, "#f7f7f7", "20"), (50, "#fff3c4", "50"), (80, "#f6c945", "80"), (95, "#b8780a", tr("95 o más"))])
         layers = [lyr]
         if r["zones"]:
-            layers = [style_points(r["paths"]["zonas"], tr("Puntos para revisar oro %s") % zone[0]),
-                      style_zones(r["paths"]["zonas"], tr("Zonas parecidas a sitios con oro %s") % zone[0])] + layers
+            layers = [style_points(r["paths"]["zonas"], tr("Puntos para revisar oro %s") % title),
+                      style_zones(r["paths"]["zonas"], tr("Zonas parecidas a sitios con oro %s") % title)] + layers
         names = add(layers, "gold_targets")
         lines = _message(zone[0], r, used if "unidades" not in own else [], notes)
         if r["points"]:
@@ -179,8 +206,15 @@ def _message(name, r, used, notes):
     else:
         lines.append("En «%s» no se forma ninguna zona de %d hectáreas o más. Dejé el mapa del parecido para que lo revises." % (name, MIN_ZONE_HA))
     lines.append("No es una probabilidad ni confirma que haya oro: sólo dice dónde revisar primero.")
-    lines.append("Qué tanto acierta: en %d cartas que no conocía, el 20 %% mejor calificado juntó en promedio el %d %% de los sitios con oro. En %d de ellas no acertó "
-                 "más que el azar." % (t["charts"], t["best20"], t["failed"]))
+    if r["altered"]:
+        a = alteration.TESTED
+        lines.append("Sumé las zonas de alteración que dibuja la carta. En %d cartas de prueba, el 20 %% mejor calificado juntó el %d %% de los sitios con oro; sin ellas, el %d %%." % (
+            a["charts"], a["with"], a["without"]))
+        lines.append("Cuidado: el SGM suele dibujar esas zonas alrededor de minas que ya conoce, así que parte del acierto es volver a encontrarlas. Contando sólo las zonas "
+                     "de 3 km² o más fue el %d %%." % a["big"])
+    else:
+        lines.append("Qué tanto acierta: en %d cartas que no conocía, el 20 %% mejor calificado juntó en promedio el %d %% de los sitios con oro. En %d de ellas no acertó "
+                     "más que el azar." % (t["charts"], t["best20"], t["failed"]))
     if r["cover"] >= 0.01:
         notes.append("El %d %% de la zona está tapado por aluvión u otro relleno y no lo califiqué. Ahí puede haber oro sin que este mapa lo vea." % max(1, round(100 * r["cover"])))
     if r["unmapped"] >= 0.03:
@@ -204,6 +238,18 @@ def _message(name, r, used, notes):
     return lines + notes
 
 
+def _altered_readme(r):
+    if not r["altered"]:
+        return []
+    a = alteration.TESTED
+    return ["- alteracion: cercanía a una zona de alteración dibujada en la carta; baja a la tercera parte a los %d m. Peso %.2f, el mayor de todos." % (
+                alteration.REACH, alteration.TERM["weight"]),
+            "  Probado en %d cartas a más de 60 km de las 22 que dieron ese peso: el 20 %% mejor juntó el %d %% de %d sitios con oro (sin alteración, el %d %%)." % (
+                a["charts"], a["with"], a["sites"], a["without"]),
+            "  Esas cartas ya se habían usado para probar otras ideas, así que falta comprobarlo en cartas nuevas. En las %d que no traen zonas no cambió nada." % a["empty"],
+            "  Contando sólo las zonas de 3 km² o más, la mejora baja al %d %%: las chicas suelen estar dibujadas alrededor de una mina ya conocida." % a["big"]]
+
+
 def _readme(r, used):
     t = gold.TESTED
     return ["Roca parecida a la de los sitios con oro conocidos, hecho con Owen el %s" % datetime.now().strftime("%Y-%m-%d %H:%M"), "",
@@ -214,6 +260,7 @@ def _readme(r, used):
             "- contactos: cuántos contactos entre rocas distintas hay en 3 km a la redonda;",
             "- falla: cercanía a una falla o fractura; baja a la tercera parte a 1 km.",
             "Pesos: " + ", ".join("%s %.2f" % (k, gold.WEIGHTS[k]) for k in gold.FEATURES) + ". Los tres cuentan casi igual.",
+            *_altered_readme(r),
             "Se ajustaron con %d sitios marcados «Au» en %d cartas 1:50 000 de México, comparados con el resto de la roca de su misma carta." % (t["sites"], t["charts"]), "",
             "Qué tanto acierta, probado siempre en cartas a más de 60 km de las que usó para aprender:",
             "- el 20 %% mejor calificado juntó en promedio el %d %% de los sitios con oro (al azar sería 20 %%);" % t["best20"],

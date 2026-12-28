@@ -2,18 +2,20 @@
 
 La idea que debe aprender: buscar dónde hay más interés minero es una sola herramienta que baja sus imágenes y la geología; siempre hace falta una
 zona (si no la dicen, se pregunta); las fallas, las rocas o las minas propias sólo se mandan si las nombran; nunca se promete que hay mineral. Sólo si piden comparar
-con sitios, minas o yacimientos de oro ya conocidos va gold_targets; «¿dónde hay oro?» sigue siendo mineral_targets.
+con sitios, minas o yacimientos de oro ya conocidos va gold_targets, y `alteration` sólo si nombran las zonas de alteración; «¿dónde hay oro?» sigue siendo mineral_targets.
 """
 from ejemplos import cap, case, layer_id, project, step
 
 PREFIX = "prospeccion_"
 DESCRIBE = True          # «ahora con 25 puntos» no nombra el tema: el modelo debe pedir la descripción
-TOPICS = ("carta", "capa", "vista", "lugar", "puntos", "propias", "conocidas", "sin_zona", "cambio", "idioma", "parecido", "parecido_propias")
+TOPICS = ("carta", "capa", "vista", "lugar", "puntos", "propias", "conocidas", "sin_zona", "cambio", "idioma", "parecido", "parecido_propias", "alteracion")
 T, GOLD = "mineral_targets", "gold_targets"
 SAME = ("Comparo la geología con la de los sitios donde ya se marcó oro y ordeno dónde revisar primero. No es una probabilidad.",
         "Busco la roca que más se parece a la de los sitios con oro conocidos. No confirma que haya oro.")
 ALIKE = (("busca en {z} zonas parecidas a los sitios con oro conocidos", "¿qué partes de {z} se parecen a las minas de oro?", "aplica el modelo de oro en {z}"),
          ("ordena {z} según los yacimientos de oro que ya se conocen",), ("¿en {z} hay rocas similares a las de otras vetas de oro?",))
+ALTERED = (("{a} con las zonas de alteración de la carta", "{a}, y toma en cuenta las zonas de alteración"), ("{a} sumando la alteración que dibuja el SGM",), ("{a} y usa también lo rayado como alteración",))
+ALTERED_OK = "Comparo la geología con la de los sitios con oro y sumo las zonas de alteración de la carta. Muchas rodean minas ya conocidas: parte del acierto viene de ahí."
 OK = ("Busco señales de alteración y las junto con las fallas y rocas. Ordena dónde mirar primero; no confirma que haya mineral.",
       "Comparo varias imágenes de satélite con la geología y propongo dónde muestrear. El campo tiene la última palabra.",
       "Marco las zonas donde coinciden alteración, fallas e intrusivos. Son lugares para revisar, no yacimientos comprobados.")
@@ -57,7 +59,8 @@ def reserved():
         case("idioma", ctx, "Where should I sample for copper inside Título San Judas?", FOREIGN[0][2], step(T, area="tsj"), lang="en"),
         case("parecido", ctx, "Compara la G13-D25 con los lugares donde ya se halló oro y dime por dónde empezar.", SAME[0], step(GOLD, codes=["G13D25"])),
         case("parecido_propias", ctx, "¿Qué hay en el Título San Judas que se parezca a depósitos de oro conocidos? Verifícalo con los Socavones.", SAME[1],
-             step(GOLD, area="tsj", known="soc"))]
+             step(GOLD, area="tsj", known="soc")),
+        case("alteracion", ctx, "Modelo de oro para la G13-D25, contando la alteración que trae la carta.", ALTERED_OK, step(GOLD, codes=["G13D25"], alteration=True))]
 
 
 def examples(split, i, rng):
@@ -84,4 +87,5 @@ def examples(split, i, rng):
         case("cambio", ctx, cap(rng, rng.choice(w["again"]).format(n=n)), "Lo repito con %d puntos." % n, step(T, area=z, points=n), history=_past(ctx, zone, dict(area=z))),
         case("idioma", ctx, foreign.format(z=zone), reply, step(T, area=z), lang=lang),
         case("parecido", ctx, cap(rng, rng.choice(ALIKE[split]).format(z="la carta " + said if i % 2 else zone)), rng.choice(SAME), step(GOLD, **(dict(codes=[code]) if i % 2 else dict(area=z)))),
-        case("parecido_propias", ctx, "%s; %s" % (cap(rng, rng.choice(ALIKE[split]).format(z=zone)), rng.choice(w["known"]).format(k=mines)), rng.choice(SAME), step(GOLD, area=z, known=k))]
+        case("parecido_propias", ctx, "%s; %s" % (cap(rng, rng.choice(ALIKE[split]).format(z=zone)), rng.choice(w["known"]).format(k=mines)), rng.choice(SAME), step(GOLD, area=z, known=k)),
+        case("alteracion", ctx, cap(rng, rng.choice(ALTERED[split]).format(a=rng.choice(ALIKE[split]).format(z="la carta " + said).strip("¿?"))), ALTERED_OK, step(GOLD, codes=[code], alteration=True))]

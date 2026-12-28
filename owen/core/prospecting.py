@@ -196,6 +196,8 @@ def check_known(points, ok, places):
 def reasons(zone):
     """Por qué se marcó una zona, con palabras. zone: arcillas y oxidos (0–1), falla_m, intrusivo_m, caliza."""
     out = []
+    if zone.get("alteracion_m") is not None and zone["alteracion_m"] <= 500:
+        out.append("toca una zona de alteración de la carta" if zone["alteracion_m"] < 5 else "zona de alteración de la carta a %d m" % (round(zone["alteracion_m"] / 10.0) * 10))
     for key, name in (("arcillas", "señal de arcillas o micas"), ("oxidos", "señal de óxidos de hierro")):
         v = zone.get(key)
         if v is not None and v >= 0.8:

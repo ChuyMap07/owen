@@ -89,6 +89,17 @@ Si el informe no trae mediciones se usan los símbolos dibujados en el mapa, y e
 
 Los informes de los años noventa suelen estar **escaneados**. Owen los lee con un lector de texto y puede tardar varios minutos; si no lo tienes, dile a Owen **Instala el lector de texto**. Un número dudoso no se usa, y los puntos leídos así lo dicen en el campo «nota». Si faltaron páginas, pide la carta otra vez y sigue con ellas. Compara siempre con el PDF original.
 
+### Zonas de alteración de la carta
+
+- `Carga las zonas de alteración de G14-C67`
+- `Agrega las fallas y las zonas de alteración de G14-A61`
+
+Muchas cartas geológico-mineras traen encima un **rayado negro** con rótulos como ARGI, OXID o SILI: ahí el SGM vio roca alterada. Desde la versión 2.84 Owen lo convierte en la capa **Zonas de alteración**. Cada zona dice su tipo (argilización, oxidación, silicificación…) y su área. No usa satélite: es lo que dibujó el SGM. Para buscar roca alterada con imágenes está la prospección minera, más abajo.
+
+- La carta sólo trae rayas, no un contorno. El **borde es aproximado**, unos 100 m, y las zonas de menos de 0.3 km² no salen.
+- **Sin rótulo (revisar)** quiere decir que no había una abreviatura cerca. Puede ser alteración u otro rayado: compárala con la carta de fondo.
+- No todas las cartas las traen. Si bajaste la tuya con una versión anterior, **descárgala otra vez**.
+
 ## ¿Dónde explorar? (prospección minera)
 
 - `Busca zonas con potencial minero en la carta G14-C67`
@@ -119,6 +130,14 @@ Es otra forma de buscar, aparte de la anterior, y hay que pedirla así. No usa s
 **Qué tanto acierta.** Se probó en 56 cartas que no conocía. El 20 % mejor calificado de cada carta juntó, en promedio, el 45 % de los sitios con oro; al azar sería el 20 %. En 9 de las 56 no acertó más que el azar.
 
 > **No es una probabilidad ni confirma que haya oro.** Ordena dónde revisar primero dentro de tu zona. Donde el aluvión tapa la roca no califica nada, aunque haya mineral debajo. En las minas grandes, las que hoy son tajos, no se vio una mejora clara. Y el SGM dibuja con más detalle donde ya hay minas, así que parte del acierto puede venir de ahí.
+
+**Con las zonas de alteración.** Es una opción aparte y viene apagada; pídela así:
+
+- `Usa el modelo de oro en la carta G14-C67 con las zonas de alteración`
+
+Suma la cercanía a las zonas de alteración que dibuja la carta, y pesa más que las otras tres cosas. En 64 cartas de prueba el 20 % mejor calificado juntó el 68 % de los sitios con oro, contra el 52 % sin ellas.
+
+> **Cuidado con esa mejora.** El SGM suele dibujar esas zonas alrededor de minas que ya conoce, así que parte del acierto es volver a encontrarlas. Contando sólo las zonas de 3 km² o más, baja al 57 %. Lo que más interesa son las zonas de alteración **sin** minas conocidas. En las cartas que no traen zonas el resultado no cambia, y todavía falta comprobarlo en cartas nuevas.
 
 Las cartas 1:250 000 no se usan, aunque las tengas descargadas: son demasiado burdas para esto. Conviene hacer las dos búsquedas y empezar por donde coincidan.
 

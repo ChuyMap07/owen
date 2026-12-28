@@ -360,18 +360,20 @@ PARTS = {
                     "estruturas", "falhas", "dobras", "failles", "plis"],
     "datos": ["rumbo", "rumbos", "echado", "echados", "buzamiento", "buzamientos", "strike", "strikes", "dip", "dips",
               "mergulho", "mergulhos", "pendage", "pendages", "medicion", "mediciones"],
+    "alteracion": ["alteracion", "alteraciones", "alteration", "alterations", "alteracao", "alteracoes"],
     "fondo": ["fondo", "raster", "imagen", "georreferenciada", "georeferenciada", "background", "image", "fundo",
               "imagem", "fond"],
 }
 
 
-ALL_PARTS = ["contactos", "estructuras", "datos", "fondo"]
+ALL_PARTS = ["contactos", "estructuras", "datos", "alteracion", "fondo"]
+SAID = {"datos": "datos estructurales", "alteracion": "alteración"}      # cómo se dice cada parte; las demás, igual
 _DATA = re.compile(r"\b(?:datos|medidas|mediciones) estructurales\b|\bstructural (?:data|measurements?)\b|"
                    r"\b(?:dados|medidas) estruturais\b|\b(?:donnees|mesures) structurales\b")
 
 
 def parts_in(text):
-    """Partes de la carta pedidas («contactos», «estructuras», «datos» = rumbos y echados, «fondo»), en ese orden."""
+    """Partes de la carta pedidas («contactos», «estructuras», «datos» = rumbos y echados, «alteracion», «fondo»), en ese orden."""
     import unicodedata
     t = unicodedata.normalize("NFKD", str(text or "").lower())
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
