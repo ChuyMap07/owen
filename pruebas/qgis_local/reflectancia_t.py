@@ -7,7 +7,7 @@ import numpy as np
 from osgeo import gdal, osr
 from qgis.core import QgsApplication, QgsProject, QgsRasterLayer
 from owen.tools.qgis_tools import QgisTools
-from owen.tools.reflectance import calculate, compatible
+from owen.tools.reflectance import _parse_xml, calculate, compatible
 from owen.tools.registry import ToolError
 
 
@@ -39,6 +39,10 @@ def reject(func, *args):
 
 def test(folder):
     root = Path(folder)
+    for encoding in ("utf-8", "utf-16"):
+        reject(_parse_xml, (" " * 5000 + "<!DOCTYPE producto><producto/>").encode(encoding))
+    reject(_parse_xml, "<producto>")
+    assert _parse_xml("<producto><nombre>Datos</nombre></producto>").findtext("nombre") == "Datos"
     scene = "LC09_L2SP_027046_20250301_20250306_02_T1"
     tools = QgisTools(None)
     run = tools.registry.execute
@@ -121,6 +125,15 @@ def test(folder):
     masked, notes = calculate("ndvi", inputs)
     assert all("SCL" in note for note in notes)
     assert np.allclose(masked[:, :2], 2/3) and np.isnan(masked[:, 2:]).all()
+    # Un píxel extremo calibrado no invalida una escena entera. Sin escala conserva la protección.
+    blue = raster(root / "azul.tif", [23000, 1000, 4000, 7000], scale=(0.0001, -0.1))
+    red = raster(root / "rojo.tif", [4000]*4, scale=(0.0001, -0.1))
+    nir = raster(root / "nir.tif", [6000]*4, scale=(0.0001, -0.1))
+    evi, notes = calculate("evi", {"nir": (nir, 1), "red": (red, 1), "blue": (blue, 1)})
+    assert np.isclose(evi[0, 0], 2.5*(.5-.3)/(.5+6*.3-7.5*2.2+1))
+    assert any("fuera de [-2, 2]" in n for n in notes)
+    unknown = raster(root / "sin_escala.tif", [23000]*4)
+    reject(calculate, "savi", {"nir": (unknown, 1), "red": (unknown, 1)})
     print("OK · 10 índices, Landsat L1/L2, Sentinel-2 SAFE, QA_PIXEL, SCL a 20 m, escalas y mallas")
 
 

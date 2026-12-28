@@ -246,6 +246,10 @@ def linked(text, n, context=None):
         return None
     layers = gk.context_layers(context)
     fields = gk.context_fields(context)
+    from .zone_plans import zones
+    analysis = zones(n, layers, fields, context)
+    if analysis:
+        return analysis
     polygons = [l for l in layers if l["kind"] == "polygon"]
     points = [l for l in layers if l["kind"] == "point"]
     if re.search(r"\b(mismo|distinto|diferente)\w* (src|sistema de coordenadas|sistema de referencia|proyeccion)", n) and (

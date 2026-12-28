@@ -1,0 +1,10 @@
+{
+ "Indica una sola capa por condición. Comprueba los nombres, los campos y los valores del proyecto.": "Indique uma camada por condição. Verifique os nomes, campos e valores do projeto.",
+ "Para este análisis necesito que ambas capas tengan el mismo SRC conocido.": "As duas camadas precisam ter o mesmo SRC conhecido para esta análise.",
+ "Calculo el porcentaje que ocupa «%s» en cada zona y ordeno los resultados.": "Calculo a porcentagem ocupada por “%s” em cada zona e ordeno os resultados.",
+ "Calculo la superficie de «%s» en hectáreas por zona y muestro hasta 50 filas.": "Calculo a área de “%s” em hectares por zona e mostro até 50 linhas.",
+ "Sumo «%s» por zona y coloreo la tasa por %s habitantes usando «%s».": "Somo “%s” por zona e mapeio a taxa por %s habitantes usando “%s”.",
+ "Comparo por «%s» y «%s». Omito nulos y claves sin una coincidencia única en la tabla.": "Comparo por “%s” e “%s”. Ignoro valores nulos e chaves sem uma correspondência única na tabela.",
+ "Delimito el área cercana, resto las exclusiones y dejo una capa de zonas candidatas sin límite administrativo.": "Delimito a área próxima e retiro as exclusões para obter zonas candidatas sem limite administrativo.",
+ "Hay %d valores de banda con reflectancia calibrada fuera de [-2, 2]. Revisa la calidad de esos píxeles.": "Há %d valores de reflectância calibrada fora de [-2, 2]. Verifique a qualidade desses pixels."
+}

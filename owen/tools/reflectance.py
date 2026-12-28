@@ -10,15 +10,38 @@ USGS = "https://www.usgs.gov/faqs/how-do-i-use-a-scale-factor-landsat-level-2-sc
 TOA = "https://www.usgs.gov/landsat-missions/using-usgs-landsat-level-1-data-product/"
 ESA = "https://sentiwiki.copernicus.eu/web/s2-products"
 S2 = ("1", "2", "3", "4", "5", "6", "7", "8", "8A", "9", "10", "11", "12")
+_MAX_XML = 16000000
+
+
+def _parse_xml(raw):
+    """Leer por eventos con Qt, sin resolver recursos externos ni admitir DTD."""
+    from qgis.PyQt.QtCore import QByteArray, QXmlStreamReader
+    if len(raw) > _MAX_XML:
+        raise ToolError("XML de metadatos demasiado grande.")
+    reader = QXmlStreamReader(QByteArray(raw) if isinstance(raw, bytes) else raw)
+    tree = ET.TreeBuilder()
+    while not reader.atEnd():
+        reader.readNext()
+        if reader.isDTD() or reader.isEntityReference():
+            raise ToolError("El XML contiene una definición de documento no admitida.")
+        if reader.isStartElement():
+            tree.start(str(reader.name()), {str(a.name()): str(a.value()) for a in reader.attributes()})
+        elif reader.isEndElement():
+            tree.end(str(reader.name()))
+        elif reader.isCharacters() and not reader.isWhitespace():
+            tree.data(str(reader.text()))
+    if reader.hasError():
+        raise ToolError("No pude leer el XML del producto.")
+    return tree.close()
 
 
 def _xml(path):
     try:
-        if path.stat().st_size > 16000000:
-            raise ToolError("XML de metadatos demasiado grande.")
+        with path.open("rb") as source:
+            root = _parse_xml(source.read(_MAX_XML + 1))
         return [(e.tag.split("}")[-1], e.attrib, (e.text or "").strip())
-                for e in ET.parse(path).iter()]
-    except (OSError, ET.ParseError) as exc:
+                for e in root.iter()]
+    except OSError as exc:
         raise ToolError("No pude leer el XML del producto.") from exc
 
 
@@ -28,7 +51,7 @@ def _file(ds, band):
         # Las pilas de Owen tienen una fuente por banda. No elegir una escena de un mosaico.
         sources = list((band.GetMetadata("vrt_sources") or {}).values())
         if len(sources) == 1:
-            src = ET.fromstring(sources[0]).find("SourceFilename")
+            src = _parse_xml(sources[0]).find("SourceFilename")
             if src is not None and src.text:
                 path = path.parent / src.text if src.get("relativeToVRT") == "1" else Path(src.text)
     return path
@@ -217,12 +240,17 @@ def calculate(index, inputs):
     elif any(r.assumed_reflectance for r in readers.values()):
         notes.append("Resultado provisional. Confirma que las bandas flotantes sin escala ya contienen reflectancia.")
     result = np.empty((ref.RasterYSize, ref.RasterXSize), dtype="float32")
+    extremes = 0
     for y in range(0, ref.RasterYSize, 256):
         win = (0, y, ref.RasterXSize, min(256, ref.RasterYSize - y))
         arrays = [r.read(win) for r in readers.values()]
         x, z = arrays[:2]
-        if index in ("evi", "savi") and any(np.any(np.abs(a) > 2) for a in arrays):
-            raise ToolError("EVI y SAVI requieren reflectancia. Falta una escala fiable.")
+        if index in ("evi", "savi"):
+            for reader, a in zip(readers.values(), arrays):
+                unusual = np.count_nonzero(np.abs(a) > 2)
+                if unusual and (reader.unknown_dn or reader.assumed_reflectance):
+                    raise ToolError("EVI y SAVI requieren reflectancia. Falta una escala fiable.")
+                extremes += unusual
         num, den = x - z, x + z
         if index == "savi":
             num, den = 1.5 * num, den + 0.5
@@ -237,6 +265,8 @@ def calculate(index, inputs):
     result[~np.isfinite(result)] = np.nan
     if not np.any(np.isfinite(result)):
         raise ToolError("El índice salió vacío. Revisa máscaras, bandas y denominadores.")
+    if extremes:
+        notes.append("Hay %d valores de banda con reflectancia calibrada fuera de [-2, 2]. Revisa la calidad de esos píxeles." % extremes)
     if np.nanmin(result) < -1 or np.nanmax(result) > 1:
         notes.append("Hay valores fuera de [-1, 1]. Revisa reflectancias y denominadores. Se conservan sin recorte.")
     return result, notes

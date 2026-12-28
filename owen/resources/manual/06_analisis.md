@@ -20,6 +20,16 @@ Para recortar con un solo elemento, di su nombre: **recorta los ríos con el mun
 
 El resultado siempre es una capa nueva. La original no cambia.
 
+## Comparar zonas
+
+Con una capa de polígonos llamada Distritos y otra de vegetación que contiene la clase Manglar, pide «¿Qué distrito tiene mayor proporción de manglar?» o «Calcula la superficie de manglar por distrito». Las dos capas deben tener el mismo SRC conocido. Owen calcula las áreas en una proyección equivalente (EPSG:6933) y cuenta una sola vez las superficies de la misma clase que se superponen. El campo virtual de la copia depende de la capa de vegetación. Conserva esa capa o exporta el resultado antes de retirarla.
+
+Para representar una tasa, prueba «Colorea las camas por mil habitantes por distrito». La capa de puntos debe tener un campo numérico camas y los distritos un campo de población. Owen suma las camas de los puntos interiores. Los puntos sobre el límite quedan fuera. Las zonas con población nula o no positiva quedan sin tasa. Si hay varios años de población y no especificas uno, Owen propone el más reciente. Comprueba el campo en el plan.
+
+Puedes pedir «Compara los empleados de Clínicas con personal de la tabla Nómina y dime dónde difieren». Usa una sola clave identificable por tabla, como clave o codigo. Owen compara los registros que coinciden por clave, omite valores nulos y claves repetidas en la tabla consultada y muestra hasta 50 diferencias.
+
+Para delimitar un área, pide «Busca zonas a menos de 600 m de Caminos y a más de 1,5 km de Clínicas y sin manglar». El resultado incluye la franja cercana a los caminos después de restar las dos exclusiones. Recorta la salida si necesitas limitarla a un municipio. Las distancias son en línea recta.
+
 ## Distancias y cercanía
 
 - `Escuelas a menos de 2 km de los ríos`

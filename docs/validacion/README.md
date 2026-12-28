@@ -1,5 +1,39 @@
 # Validación de Owen en Windows
 
+## Owen 2.81.1
+
+Las [1,000 variantes](https://github.com/ChuyMap07/owen/actions/runs/52197265338) con reglas y QGIS 4.0 dieron 1,000 aciertos en diez grupos de cien. La ejecución corresponde a [99854b1](https://github.com/ChuyMap07/owen/commit/99854b135f488cbc7dc4bf310343aa19e5256e56), antes de cambiar el lector de XML y de ajustar el número de versión. Estas familias repiten estructuras con valores y capas distintos. Las 100 de varios pasos sólo cubren un patrón de población y distancia. Los 80 casos de errores comprueban que se rechacen bandas inexistentes.
+
+| Familia | Aciertos | Familia | Aciertos |
+|---|---:|---|---:|
+| Vectorial | 150/150 | Ráster | 150/150 |
+| Cartografía | 120/120 | Hidrografía | 100/100 |
+| Imagen | 100/100 | Tablas | 80/80 |
+| SRC | 80/80 | Errores | 80/80 |
+| Varios pasos | 100/100 | Seguimiento | 40/40 |
+
+En el grupo de **12 consultas complejas del examen original**, las reglas pasaron de 1 a 6 aciertos en QGIS 4.0.2 de Windows. Las abiertas pasaron de 1/6 a 6/6 y las reservadas se mantuvieron en 0/6. Los casos abiertos ayudaron a desarrollar las correcciones. No se ha demostrado una mejora en casos reservados y no se recalculó la nota del examen de 100. Estas pruebas se ejecutaron sin la v12.
+
+Se compararon los diez índices del complemento con un cálculo independiente en NumPy sobre dos ventanas reales. Se leyeron los coeficientes del MTL de nivel 2 y del XML de Sentinel, y se verificaron la máscara de validez y los valores de cada píxel. La tolerancia absoluta y relativa fue de 0.000001.
+
+| Producto y ventana | NDVI válido | Mayor diferencia absoluta en los 10 índices |
+|---|---:|---:|
+| Landsat 9 LC09_L2SP_026047_20260108_20260109_02_T1, columnas y filas desde 3328, lado 1024 | 1,048,394 de 1,048,576 | 0.000000386 |
+| Sentinel-2A S2A_MSIL2A_20250324T172721_R012_T13QFB_20250324T213913, desde columna 2560 y fila 6144 de la malla de 10 m, lado 1024 | 624,568 de 1,048,576 | 0.000000306 |
+
+El producto Landsat local conservaba las bandas SR, QA_PIXEL y los parámetros de [USGS](https://www.usgs.gov/faqs/how-do-i-use-a-scale-factor-landsat-level-2-science-products). Para [Sentinel-2A](https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2A_MSIL2A_20250324T172721_R012_T13QFB_20250324T213913) se usaron datos Copernicus Sentinel modificados de 2025, con el XML MTD_MSIL2A y la máscara SCL de 20 m. Para índices que requieren SWIR se usó la malla de 20 m, B8A cuando se requiere infrarrojo cercano y el promedio de las bandas visibles en bloques de 2 por 2. La prueba verifica cálculo y calibración en esas ventanas. No evalúa la exactitud de las clases de cobertura ni de la detección de nubes.
+
+Para repetir desde la raíz, usa el Python de QGIS con GDAL y NumPy. Descomprime Landsat en una carpeta exclusiva. Para Sentinel guarda los recortes de las bandas B02, B03, B04, B08, B8A, B11 y B12 y SCL con los nombres originales, georreferenciación y resolución nativa, junto con el XML. El recorte de 20 m empieza en columna 1280 y fila 3072 y mide 512 píxeles por lado.
+
+```text
+python scripts/validar_indices_reales.py L9 carpeta_landsat --ventana 3328 3328 1024
+python scripts/validar_indices_reales.py S2 carpeta_recortes_sentinel
+```
+
+Para evaluar las 1,000 variantes se usa el flujo **Variantes de Owen en QGIS**. Cada grupo corre cien proyectos independientes con el mismo ejecutor del examen. El registro final de cada grupo distingue los fallos de ejecución de las respuestas incorrectas. Se puede repetir un grupo con `python examen/grupo.py 1` hasta `python examen/grupo.py 10` en el entorno de QGIS.
+
+## Historial
+
 Estos resultados corresponden a la rama [mejoras/owen-planes](https://github.com/ChuyMap07/owen/tree/mejoras/owen-planes). La guía [Empezar aquí](../../EMPEZAR_AQUI.md) explica cómo probar la copia en QGIS.
 
 ## Examen de 100 casos
@@ -73,4 +107,4 @@ Con la corrección, las 250 cadenas dieron los dos pasos previstos, incluidos la
 
 ## Siguiente evaluación
 
-El grupo de varios pasos sigue siendo la principal debilidad del examen. Conviene construir consultas independientes con proyectos nuevos y verificar las entidades, los cálculos y las capas resultantes. Las pruebas de cambio de distancia y reanudación cubren casos concretos. Queda medir la versión final de la rama y las 1,000 variantes completas, probar escenas reales Landsat y Sentinel-2 con sus metadatos y evaluar la v12 cuando estén disponibles sus pesos.
+El grupo de varios pasos sigue siendo la principal debilidad del examen. Conviene construir consultas independientes con proyectos nuevos y verificar las entidades, los cálculos y las capas resultantes. Queda repetir el examen completo y evaluar la v12 cuando estén disponibles sus pesos.
