@@ -89,6 +89,17 @@ Si el informe no trae mediciones se usan los símbolos dibujados en el mapa, y e
 
 Los informes de los años noventa suelen estar **escaneados**. Owen los lee con un lector de texto y puede tardar varios minutos; si no lo tienes, dile a Owen **Instala el lector de texto**. Un número dudoso no se usa, y los puntos leídos así lo dicen en el campo «nota». Si faltaron páginas, pide la carta otra vez y sigue con ellas. Compara siempre con el PDF original.
 
+### Zonas de alteración de la carta
+
+- `Carga las zonas de alteración de G14-C67`
+- `Agrega las fallas y las zonas de alteración de G14-A61`
+
+Muchas cartas geológico-mineras traen encima un **rayado negro** con rótulos como ARGI, OXID o SILI: ahí el SGM vio roca alterada. Desde la versión 2.84 Owen lo convierte en la capa **Zonas de alteración**. Cada zona dice su tipo (argilización, oxidación, silicificación…) y su área. No usa satélite: es lo que dibujó el SGM. Para buscar roca alterada con imágenes está la prospección minera, más abajo.
+
+- La carta sólo trae rayas, no un contorno. El **borde es aproximado**, unos 100 m, y las zonas de menos de 0.3 km² no salen.
+- **Sin rótulo (revisar)** quiere decir que no había una abreviatura cerca. Puede ser alteración u otro rayado: compárala con la carta de fondo.
+- No todas las cartas las traen. Si bajaste la tuya con una versión anterior, **descárgala otra vez**.
+
 ## ¿Dónde explorar? (prospección minera)
 
 - `Busca zonas con potencial minero en la carta G14-C67`
@@ -116,9 +127,20 @@ En selva, bosque o tierras de cultivo casi no se ve la roca. Ahí Owen te lo dic
 
 Es otra forma de buscar, aparte de la anterior, y hay que pedirla así. No usa satélite, sólo la **carta geológica 1:50 000 del SGM**, así que también sirve donde las plantas tapan la roca. Compara tres cosas con las de los sitios donde el SGM ya marcó oro: qué tan cerca hay **intrusivos**, qué tan cerca hay **fallas** (las líneas «fractura» no cuentan: muchas son el rumbo de una veta ya conocida) y dónde se juntan más **contactos** entre rocas distintas. Te entrega zonas en orden, puntos de muestreo y el mapa **Parecido a sitios con oro**.
 
-**Qué tanto acierta.** Se probó en 59 cartas que no conocía. El 20 % mejor calificado de cada carta juntó, en promedio, el 53 % de los sitios con oro; al azar sería el 20 %. En 8 de las 59 no acertó más que el azar. Las 15 visitas propuestas alcanzaron, en promedio, casi un sistema con oro por carta; 15 puntos al azar, uno cada tres cartas.
+**Qué tanto acierta.** Se probó en 212 cartas que nadie había usado. El 20 % mejor calificado de cada carta juntó, en promedio, el 48 % de los sitios con oro; al azar sería el 20 %. En 37 de las 212 no acertó más que el azar. Las 15 visitas propuestas alcanzaron, en promedio, tres sistemas con oro por cada cuatro cartas; 15 puntos al azar, uno por cada tres.
 
 > **No es una probabilidad ni confirma que haya oro.** Ordena dónde revisar primero dentro de tu zona. Donde el aluvión tapa la roca no califica nada, aunque haya mineral debajo. En las minas grandes, las que hoy son tajos, no se vio una mejora clara. Y el SGM dibuja con más detalle donde ya hay minas, así que parte del acierto puede venir de ahí.
+
+**Con las zonas de alteración.** Es una opción aparte y viene apagada; pídela así:
+
+- `Usa el modelo de oro en la carta G14-C67 con las zonas de alteración`
+- `Busca oro cerca de minas conocidas en la carta G14-C67`
+
+Sirve para **buscar cerca de minas ya conocidas**. Suma la cercanía a las zonas de alteración que dibuja la carta, que pesa más que las otras tres cosas, y separa los puntos 1 km o más. El mapa normal no cambia: los dos quedan en capas y carpetas distintas.
+
+Se probó una sola vez en 212 cartas nuevas. Las primeras 15 visitas de cada carta alcanzaron en total 312 sistemas con oro ya registrados, contra 157 sin las zonas. El 20 % mejor calificado juntó el 62 % de los sitios, contra el 48 %.
+
+> **Cuidado con esa mejora.** El SGM suele dibujar esas zonas alrededor de minas que ya conoce, así que parte del acierto es volver a encontrarlas: no prueba que halle un yacimiento nuevo. Contando sólo las zonas de 3 km² o más, el 62 % baja al 55 %. En 68 de las 212 cartas no alcanzó ningún sistema, y no distingue el oro de otros minerales. En las cartas que no traen zonas el mapa es el mismo y sólo cambia la separación de los puntos.
 
 Las cartas 1:250 000 no se usan, aunque las tengas descargadas: son demasiado burdas para esto. Conviene hacer las dos búsquedas y empezar por donde coincidan.
 

@@ -1,0 +1,19 @@
+{
+ "%d carta(s) se vectorizaron antes de que Owen leyera las zonas de alteración: vuelve a descargarlas para que cuenten.": "%d carte(s) ont été vectorisées avant qu'Owen ne lise les zones d'altération : téléchargez-les de nouveau pour qu'elles comptent.",
+ "%d no tienen rótulo cerca: compáralas con el fondo.": "%d n'ont pas d'étiquette à proximité : comparez-les avec le fond.",
+ "%s con alteración": "%s avec altération",
+ "%s se vectorizó antes de que Owen leyera las zonas de alteración: vuelve a descargar la carta geológica para tenerlas.": "%s a été vectorisée avant qu'Owen ne lise les zones d'altération : téléchargez de nouveau la carte géologique pour les avoir.",
+ "- Zonas de alteración: %d, sacadas del rayado de la carta (borde aproximado; %d sin rótulo, por revisar)": "- Zones d'altération : %d, tirées des hachures de la carte (bord approximatif ; %d sans étiquette, à vérifier)",
+ "Buscando zonas de alteración": "Recherche des zones d'altération",
+ "Cuidado: esto sirve para buscar cerca de minas conocidas. El SGM suele dibujar esas zonas alrededor de minas que ya conoce, así que parte del acierto es volver a encontrarlas. En %d de esas cartas no alcanzó ninguna, y no distingue el oro de otros minerales.": "Attention : ceci sert à chercher près de mines connues. Le SGM dessine souvent ces zones autour de mines déjà connues, donc une partie de la réussite consiste à les retrouver. Sur %d de ces cartes, aucune n'a été atteinte, et cela ne distingue pas l'or des autres minéraux.",
+ "La carta %s no trae zonas de alteración.": "La carte %s ne contient pas de zones d'altération.",
+ "Las zonas de alteración: capa alteracion; su borde es aproximado, compáralo con el fondo.": "Les zones d'altération : couche alteracion ; leur bord est approximatif, comparez-le avec le fond.",
+ "No pude leer las zonas de alteración: %s": "Je n'ai pas pu lire les zones d'altération : %s",
+ "Pediste usar las zonas de alteración, pero no hay ninguna en las cartas de esta zona. El mapa es el mismo que sin ellas; sólo separé más los puntos.": "Vous avez demandé d'utiliser les zones d'altération, mais les cartes de cette zone n'en ont aucune. La carte est la même que sans elles ; j'ai seulement espacé davantage les points.",
+ "Saqué %d zonas de alteración del rayado de la carta en '%s'; su borde es aproximado.": "J'ai extrait %d zones d'altération des hachures de la carte dans '%s' ; leur bord est approximatif.",
+ "Sumé las zonas de alteración que dibuja la carta y separé los puntos 1 km o más. En %d cartas que no conocía, las primeras 15 visitas de cada una alcanzaron en total %d sistemas con oro ya registrados; sin las zonas, %d.": "J'ai ajouté les zones d'altération dessinées sur la carte et espacé les points d'au moins 1 km. Sur %d cartes jamais vues, les 15 premières visites de chacune ont atteint au total %d systèmes aurifères déjà répertoriés ; sans les zones, %d.",
+ "Zonas de alteración %s": "Zones d'altération %s",
+ "toca una zona de alteración de la carta": "elle touche une zone d'altération de la carte",
+ "zona de alteración de la carta a %d m": "zone d'altération de la carte à %d m",
+ "zonas de alteración": "zones d'altération"
+}

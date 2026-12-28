@@ -15,7 +15,7 @@ from qgis.gui import QgsMapCanvas
 app = QgsApplication([], True)
 app.initQgis()
 gdal.UseExceptions()
-from owen.core import i18n, settings
+from owen.core import alteration, i18n, settings
 i18n._STATE["lang"] = "es"
 ROOT = "/tmp/owen_oro"
 shutil.rmtree(ROOT, ignore_errors=True)
@@ -53,7 +53,7 @@ def square(x0, y0, x1, y1):
     return "POLYGON((%f %f,%f %f,%f %f,%f %f,%f %f))" % (a[0], a[2], a[1], a[2], a[1], a[3], a[0], a[3], a[0], a[2])
 
 
-def chart(code, units, faults, veins):
+def chart(code, units, faults, veins, altered=None):
     folder = os.path.join(ROOT, "SGM_Cartas", code)
     os.makedirs(folder)
     with open(os.path.join(folder, "1_%s_GM.pdf" % code), "wb") as fh:
@@ -72,6 +72,8 @@ def chart(code, units, faults, veins):
             for k, v in zip(fields, values):
                 ft.SetField(k, v)
             lyr.CreateFeature(ft)
+    if altered is not None:
+        alteration.write(ds, sr, [(ogr.CreateGeometryFromWkt(wkt), codes) for wkt, codes in altered])
     ds = None
 
 
@@ -115,7 +117,7 @@ try:
     check("dice por qué", "la cruza una falla" in first["por_que"] and "contactos entre rocas" in first["por_que"] and "toca el borde de un intrusivo" in first["por_que"], first["por_que"])
     names = [f.name() for f in lay["Zonas"].fields()]
     check("sin campos de satélite", "contactos" in names and "arcillas" not in names, names)
-    check("los límites van en el mensaje", all(x in text for x in ("No es una probabilidad", "53 %", "En 8 de ellas", "tapado por aluvión")), text)
+    check("los límites van en el mensaje", all(x in text for x in ("No es una probabilidad", "48 %", "En 37 de ellas", "tapado por aluvión")), text)
     check("sólo usa la carta 1:50 000", "G14-C67" in text and "G14-2" not in text, text)
     check("las vetas lo comprueban", r["known"] and r["known"]["total"] == 6 and r["known"]["percent"] == 100, r["known"])
     ds = gdal.Open(os.path.join(r["folder"], "parecido_a_sitios_con_oro.tif"))
@@ -143,11 +145,40 @@ try:
         check("CSV", len(list(csv.DictReader(fh))) == len(pts))
     readme = open(os.path.join(r["folder"], "LEEME_Owen.txt"), encoding="utf-8").read()
     check("LEEME con pesos, prueba y límites", all(x in readme for x in ("56 cartas", "Peñasquito", "minas grandes", "No es una probabilidad", "concesiones")), readme)
+    check("sin pedirlas, las zonas de alteración no entran", "alteración" not in text and gdal.Open(os.path.join(r["folder"], "medidas.tif")).RasterCount == 3, text)
     before = len(P.mapLayers())
     run("undo_last_change", {})
     check("se deshace de una vez", len(P.mapLayers()) == before - 3, len(P.mapLayers()))
 
     check("aclara que las vetas conocidas no son sólo de oro", "cualquier sustancia" in text, text)
+
+    # opción aparte: zonas de alteración
+    r = run("gold_targets", {"area": "Concesión", "alteration": True})
+    check("carta vieja: lo dice y el resultado no cambia", "vuelve a descargarlas" in r["message"] and "no hay ninguna" in r["message"] and "Cuidado" not in r["message"], r["message"])
+    check("sin zonas queda igual", np.array_equal(gdal.Open(os.path.join(r["folder"], "parecido_a_sitios_con_oro.tif")).ReadAsArray(), a))
+    P.clear()
+    zone("Concesión", 0, 0, 20, 20)
+    zone("Valle", 14.5, 1, 19.5, 19)
+    zone("Lejos", 60, 60, 70, 70)
+    shutil.rmtree(os.path.join(ROOT, "SGM_Cartas", "G14-C67"))
+    chart("G14-C67", [(square(0, 0, 14, 20), ("KaCz", "Caliza")), (square(5, 9, 7, 11), ("TeGd", "Granodiorita")), (square(14, 0, 20, 20), ("QhoAl", "Aluvión"))], [], [],
+          [(square(1, 1, 3, 3), ["ARGI", "OXID"])])
+    r = run("gold_targets", {"area": "Concesión", "alteration": True})
+    print(r["message"])
+    b = gdal.Open(os.path.join(r["folder"], "parecido_a_sitios_con_oro.tif")).ReadAsArray()
+    was, now = a[int((gt[3] - (Y0 + 2000)) / -gt[5]), int((X0 + 2000 - gt[0]) / gt[1])], b[int((gt[3] - (Y0 + 2000)) / -gt[5]), int((X0 + 2000 - gt[0]) / gt[1])]
+    check("la zona de alteración sube", now > 90 > was, (was, now))
+    check("el cuidado va a la vista", all(x in r["message"] for x in ("212", "312", "157", "Cuidado", "minas que ya conoce", "68", "1 km")), r["message"])
+    zl = next(P.mapLayersByName(x)[0] for x in r["layers"] if x.startswith("Zonas"))
+    check("dice por qué con alteración", any("alteración" in f["por_que"] for f in zl.getFeatures()) and "alteracion_m" in zl.fields().names(), [f["por_que"] for f in zl.getFeatures()])
+    pl = next(P.mapLayersByName(x)[0] for x in r["layers"] if x.startswith("Puntos"))
+    at = [f.geometry().asPoint() for f in pl.getFeatures()]
+    check("con alteración los puntos van a 1 km o más", len(at) > 1 and min(p.distance(q) for i, p in enumerate(at) for q in at[:i]) >= 999, len(at))
+    check("nombre y carpeta aparte", "con alteración" in zl.name() and "alteracion" in os.path.basename(r["folder"]), (zl.name(), r["folder"]))
+    ds = gdal.Open(os.path.join(r["folder"], "medidas.tif"))
+    check("la medida se guarda", ds.RasterCount == 4 and ds.GetRasterBand(4).GetDescription() == "alteracion", ds.RasterCount)
+    ds = None
+    check("LEEME con el límite", all(x in open(os.path.join(r["folder"], "LEEME_Owen.txt"), encoding="utf-8").read() for x in ("cartas nuevas", "62 %", "0.74", "1000 m")))
 
     chart("G14-C68", [(square(200, 0, 220, 20), ("KaCz", "Caliza"))], [], [])
     zone("Pareja", 205, 5, 215, 15)

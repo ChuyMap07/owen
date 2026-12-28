@@ -1397,6 +1397,15 @@ def structure_lines(drawings, geo, page=None):
     return out
 
 
+def alteration_zones(drawings, geo, page, canceled=None):
+    """Zonas rayadas de alteración -> [(geometría OGR en el SRC de la carta, abreviaturas de su rótulo)]."""
+    try:
+        from . import alteration
+    except ImportError:  # usado como módulo suelto
+        import alteration
+    return alteration.extract(drawings, geo, page.get_text("words"), canceled)
+
+
 def measure_rows(drawings, geo, page, source=None):
     """Rumbos y echados dibujados en la carta -> renglones con x_original, y_original en el SRC de la carta."""
     try:
@@ -1670,6 +1679,15 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
             lines = structure_lines(drawings, geo, page)
         except Exception as e:  # noqa: BLE001 - las unidades se entregan aunque falle esto
             notes.append("No pude leer las estructuras (fallas y pliegues): %s" % e)
+    altered = None                                  # None = no se pudieron leer; [] = la carta no trae
+    if structures:
+        say(87, "Buscando zonas de alteración")
+        try:
+            altered = alteration_zones(drawings, geo, page, stop)
+        except Exception as e:  # noqa: BLE001
+            notes.append("No pude leer las zonas de alteración: %s" % e)
+    if stop():
+        return None
     chart_rows = []
     if structures:
         say(88, "Leyendo los rumbos y echados")
@@ -1741,6 +1759,12 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
+    if altered is not None:                         # la capa va aunque quede vacía: así se sabe que sí se buscaron
+        try:
+            from . import alteration
+        except ImportError:
+            import alteration
+        alteration.write(ds, out_sr, [(moved(g), codes) for g, codes in altered])
     measures, dropped, compared = [], 0, {}
     if chart_rows or report_rows:
         try:
@@ -1780,6 +1804,8 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "structures_by_label": sum(1 for _k, _i, _g, s in lines if s == "rotulo"),
         "fractures": sum(1 for k, _i, _g, _s in lines if k == "fractura"),
         "structures_layer": "estructuras" if lines else None, "raster": raster,
+        "alteration": len(altered or []), "alteration_no_label": sum(1 for _g, codes in altered or [] if not codes),
+        "alteration_layer": "alteracion" if altered else None,
         "measures": len(measures), "measures_report": sum(1 for m in measures if m["fuente"] == "informe"),
         "measures_no_dip": sum(1 for m in measures if m["echado"] is None), "measures_away": dropped,
         "measures_compared": compared,

@@ -17,12 +17,14 @@ SPACING = (1.0, 16.0)           # separación entre rayas de un mismo rayado
 ROWS = 4                        # rayas paralelas distintas que debe tener alrededor
 NEAR_LABEL = 500.0              # metros del rótulo a su zona
 
-# Uso opcional en `gold_targets`: un término que se suma al puntaje de `gold_sites` sin tocar sus pesos. Se ajustó con 22 cartas y se probó en 64 a más de
-# 60 km. No es una prueba limpia: esas 64 ya se habían usado para probar otras ideas. Con sólo las zonas de 3 km² o más la mejora casi desaparece
-# (`big`, contra `without`): las chicas suelen estar dibujadas alrededor de una mina, así que parte del acierto es reconocer minas ya conocidas.
+# Uso opcional en `gold_targets`: un término que se suma al puntaje de `gold_sites` sin tocar sus pesos, con los puntos separados `GAP`. Se ajustó con 22
+# cartas y se probó una sola vez en 212 que nadie había usado (`training/oro/INFORME.md`): esa muestra ya no sirve para confirmar otra receta. `big` cuenta sólo
+# las zonas de 3 km² o más: las chicas suelen estar dibujadas alrededor de una mina, así que parte del acierto es reconocer minas ya conocidas.
 REACH = 500.0                   # metros
+GAP = 1000.0                    # metros entre visitas
 TERM = {"weight": 0.744, "mean": 0.149, "spread": 0.314}
-TESTED = {"charts": 64, "sites": 975, "with": 68, "without": 52, "big": 57, "empty": 8}
+# with, without y big: % de los sitios en el 20 % mejor, media por carta. reached: sistemas alcanzados con 15 visitas; zero: cartas donde no alcanzó ninguno
+TESTED = {"charts": 212, "with": 62, "without": 48, "big": 55, "reached": 312, "reached_without": 157, "zero": 68}
 
 NO_LABEL = "sin rótulo (revisar)"
 TYPES = (("ARGI", "argilización"), ("OXID", "oxidación"), ("SILI", "silicificación"), ("FILI", "fílica"), ("SERI", "sericitización"),

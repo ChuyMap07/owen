@@ -520,7 +520,7 @@ _TASKS = [
      r"revis\w*|calific\w*|objetos?|incorrectos|buenos|limpia|marcaste|encontraste|review|correct|wrong)\b", _FOUND, ("review_objects", "finish_object_review")),
     (r"\b(?:compar\w*|mide|medir|evalua\w*|precision|aciertos?|atin\w*|detect\w*|encontro|creer|porcentaje|calcula)\b", _FOUND, ("evaluate_objects",)),
     (r"\b(?:edificios|casas|construcciones|arboles|autos|buildings|trees|cars|edificios|batiments)\b", r"\] raster", ("run_ai_model", "download_ai_model")),
-    (r"rumbos?|echados?|datos estructurales|structural data|strikes?|dados estruturais|donnees structurales|se inclinan|actitudes", _CHARTS,
+    (r"rumbos?|echados?|alterac\w*|alterad\w*|alteration|datos estructurales|structural data|strikes?|dados estruturais|donnees structurales|se inclinan|actitudes", _CHARTS,
      ("load_downloaded", "download_data")),
     (r"rumbos?|echados?|geologi\w*|estructurales", None, ("download_data",)),
 ]

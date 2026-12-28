@@ -24,6 +24,27 @@ _GOLD = re.compile(r"\bmodelo (?:de|del|para|de los sitios (?:de|con)) oro\b|"
                    r"\b(?:parecid\w*|se parec\w*|similar\w*|semejantes?|segun|aprend\w*|con base en|basad\w* en|compara\w* con|a partir de)\b[^.?!]*\b%s\b[^.?!]{0,25}\b(?:oro|auriferos?)\b" % _SITES)
 _GOLD_CLAUSE = re.compile(r"(?i)\b(?:(?:que )?(?:m[aá]s )?se parec\w*|parecid\w*|similar\w*|semejantes?|seg[uú]n|aprend\w*|con base en|basad\w* en|compara\w* con|a partir de|(?:con |usa(?:ndo)? )?el modelo)\b"
                           r"[^.?!]*?\b(?:oro|aur[ií]feros?)\b(?: (?:que )?(?:ya )?(?:se )?conocid?\w*)?")
+_ALTERED = re.compile(r"\balteraci\w+\b")
+# «busca oro cerca de minas conocidas»: es la búsqueda con las zonas de alteración, que sobre todo reencuentra lo conocido
+_NEAR = re.compile(r"\b(?:cerca|alrededor(?:es)?|junto|en torno) (?:de|a) (?:las |los |otr[ao]s )?%s (?:(?:de oro|auriferos?) )?(?:que )?(?:ya )?(?:se )?conoc\w+" % _SITES)
+_NEAR_CLAUSE = re.compile(r"(?i)\b(?:cerca|alrededor(?:es)?|junto|en torno) (?:de|a) [^.?!]*?\bconoc\w+")
+_NO_ALTERED = re.compile(r"\bsin (?:usar |contar |tomar en cuenta )?(?:(?:las|la) )?(?:zonas? de )?alteraci\w+")
+# las zonas que ya trae la carta del SGM no se buscan con satélite: se cargan o se bajan con ella (`sgm_rules`)
+_CHART_ALTERED = re.compile(r"^\W*(?:por favor )?(?:carga|agrega|anade|pon|abre|muestra|ensena|descarga|baja|dame|quiero|necesito)\w*\b.*\balteraci\w+")
+_NOT_CHART = re.compile(r"\b(?:satelit\w*|sentinel|imagen(?:es)?|potencial|prospec\w*|puntos|muestre\w*|muestras|busca\w*|encontrar|vista|pantalla)\b")
+
+
+def _from_chart(text, n, context):
+    """«Carga las zonas de alteración de G14-C67»: las dibujadas en la carta."""
+    m = _CHART_ALTERED.match(n)
+    if not m or _NOT_CHART.search(n):
+        return False
+    if _codes(text) or re.search(r"\bcartas? (?:geologic\w*|del sgm)\b", n):
+        return True
+    # sin decir de dónde: la carta que ya se bajó
+    return bool(re.search(r"\balteraci\w+(?: hidrotermal)?\W*$", n)) and "Cartas geológicas del SGM descargadas" in (context or "")
+
+
 ASK = "¿De qué zona? Puede ser la clave de una carta 1:50 000 (G14-C67), una capa de polígonos, un lugar o «esta vista»."
 
 
@@ -42,7 +63,7 @@ def _where(text, n, context, skip=()):
     if _VIEW.search(n):
         return {"area": "vista"}
     # «de oro en Taxco»: lo que se busca no es el lugar
-    rest = re.sub(r"(?i)\s+(?:con|usa|usando|y|propon\w*|dame|with|and)\s+(?:.*\b)?(?:puntos|fallas|geolog[ií]a|minas|yacimientos|sat[eé]lite|sentinel)\b.*$", "", text)
+    rest = re.sub(r"(?i)\s+(?:con|usa|usando|y|propon\w*|dame|with|and)\s+(?:.*\b)?(?:puntos|fallas|geolog[ií]a|alteraci[oó]n|minas|yacimientos|sat[eé]lite|sentinel)\b.*$", "", text)
     rest = re.sub(r"(?i)\b(?:de|para|con)\s+(?:(?:la|el|los|las)\s+)?(?:oro|plata|cobre|zinc|plomo|hierro|litio|minerales?|metales|exploraci[oó]n|alteraci[oó]n|inter[eé]s|potencial|roca|"
                   r"yacimientos?|muestreo)\b", " ", rest)
     place = _place(rest, normalize(rest))
@@ -52,12 +73,17 @@ def _where(text, n, context, skip=()):
 
 
 def prospecting_intent(text, n, context=None):
-    gold = bool(_GOLD.search(n))
+    near = bool(_NEAR.search(n)) and bool(re.search(r"\b(?:oro|auriferos?)\b", n))
+    gold = near or bool(_GOLD.search(n))
     if not (gold or _WANT.search(n)) or _NOT.search(n):
         return None
+    if not gold and _from_chart(text, n, context):
+        return None
     args = {}
+    if gold and (near or _ALTERED.search(n)) and not _NO_ALTERED.search(n):
+        args["alteration"] = True
     if gold:
-        text = _GOLD_CLAUSE.sub(" ", text)
+        text = _NEAR_CLAUSE.sub(" ", _GOLD_CLAUSE.sub(" ", text))
         n = normalize(text)
     m = re.search(r"\b(\d{1,3}) (?:puntos|sitios|muestras|lugares)\b", n)
     if m and 1 <= int(m[1]) <= 200:
@@ -101,5 +127,6 @@ def to_spanish_phrase(text, context=None):
     if not where:
         m = re.search(r"\b(?:in|near|around|em|perto de|a|pres de|dans)\s+([A-ZÁÉÍÓÚ][^\d?!.]{2,60})", text)
         where = m[1].strip(" ,") if m else None
+    altered = _FOREIGN_GOLD.search(n) and re.search(r"\b(?:alteration|alteracao|alteracoes)\b", n) and not re.search(r"\b(?:without|sem|sans)\b", n)
     points = re.search(r"\b(\d{1,3}) (?:\w+ )?(?:points?|pontos?|samples?|amostras?|echantillons?)\b", n)
-    return "busca zonas %s%s%s" % ("parecidas a los sitios con oro conocidos" if _FOREIGN_GOLD.search(n) else "con potencial minero", " en " + where if where else "", " y propon %s puntos" % points[1] if points else "")
+    return "busca zonas %s%s%s" % ("parecidas a los sitios con oro conocidos" if _FOREIGN_GOLD.search(n) else "con potencial minero", " en " + where if where else "", " y propon %s puntos" % points[1] if points else "") + (" usando las zonas de alteracion" if altered else "")

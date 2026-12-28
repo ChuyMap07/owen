@@ -3,7 +3,7 @@
 Sin QGIS: sólo Python y numpy. De dónde sale (27-dic-2026) y qué NO dice:
 - se compararon los sitios marcados «Au» en 56 cartas geológico-mineras 1:50 000 con el resto de la roca de su misma carta. Aquí sólo quedan los
   tres pesos (`WEIGHTS`); los sitios y las cartas no vienen en el complemento. Los guiones están en `training/oro/`;
-- se probó siempre en cartas a más de 60 km de las usadas para aprender (`TESTED`). Un bosque aleatorio con más datos no acertó más;
+- se probó en cartas que nadie había usado (`TESTED`). Un bosque aleatorio con más datos no acertó más;
 - ordena la roca DENTRO de una zona. No es una probabilidad, no sirve para comparar dos zonas y no confirma que haya oro;
 - en las minas grandes no se vio una mejora clara, y donde el relleno tapa la roca (Peñasquito) falla: por eso el relleno no se califica;
 - el SGM dibuja con más detalle donde ya hay minas, así que parte del acierto puede venir de ahí.
@@ -23,9 +23,10 @@ WEIGHTS = {"intrusivo": 0.397, "contactos": 0.374, "falla": 0.362}
 MEAN = {"intrusivo": 0.394, "contactos": 0.255, "falla": 0.499}
 SPREAD = {"intrusivo": 0.372, "contactos": 0.139, "falla": 0.280}
 LEARNED = {"charts": 56, "sites": 1297}
-# prueba en otras cartas, a más de 60 km de ésas, con cada sitio en el símbolo de su mina y sin contar las «fracturas»: parte de los sitios que cae
+# prueba en otras cartas, que nadie había usado, con cada sitio en el símbolo de su mina y sin contar las «fracturas»: parte de los sitios que cae
 # en el 20 % mejor calificado (media por carta), y en cuántas cartas no pasó de lo que da el azar
-TESTED = {"charts": 59, "sites": 753, "best20": 53, "failed": 8, "auc": 0.747}
+# es la prueba única del 28-dic-2026 (`training/oro/INFORME.md`); antes, en 59 cartas, había dado 53 % y 8
+TESTED = {"charts": 212, "sites": 2928, "best20": 48, "failed": 37, "auc": 0.712}
 
 NOTHING, COVER, INTRUSIVE, ROCK = 0, 1, 2, 3
 _WATER = re.compile(r"^(?:h2o|agua|cuerpo de agua|presa|laguna?|lago)\b")

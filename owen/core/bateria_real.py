@@ -174,6 +174,7 @@ CASES = [
     ("Cambios", "es", "compara con satélite los cambios de la carta {inegi} entre 2019 y 2024", "satellite_change", ""),
     ("Prospección", "es", "busca zonas con potencial minero en la carta {inegi}", "mineral_targets", ""),
     ("Prospección", "es", "busca zonas parecidas a los sitios con oro conocidos en la carta {sgm}", "gold_targets", ""),
+    ("Prospección", "es", "usa el modelo de oro en la carta {sgm} con las zonas de alteración", "gold_targets", ""),
     ("Cambios", "es", "crea puntos para revisar los cambios", "change_check_points", ""),
 ]
 

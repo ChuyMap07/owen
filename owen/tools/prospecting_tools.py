@@ -383,8 +383,8 @@ def _zones(path, cls, points_map, parts, grid, epsg, count, least=MIN_AREA_HA, g
              "puntaje": float(np.sort(v)[-max(1, len(v) // 10):].mean()) * 100}
         for k in MEASURES:
             z[k] = None if parts.get(k) is None else float(np.median(parts[k][r, c]))
-        for k in ("falla_m", "intrusivo_m"):
-            z[k] = None if parts[k] is None else float(parts[k][r, c].min())
+        for k in ("falla_m", "intrusivo_m", "alteracion_m"):
+            z[k] = None if parts.get(k) is None else float(parts[k][r, c].min())
         z["caliza"] = bool(parts.get("caliza") is not None and parts["caliza"][r, c].mean() > 0.5)
         zones.append(z)
     # primero las altas; dentro de cada nivel, por puntaje y por el tamaño de su núcleo
@@ -406,7 +406,8 @@ def _zones(path, cls, points_map, parts, grid, epsg, count, least=MIN_AREA_HA, g
     out = ogr.GetDriverByName("GPKG").CreateDataSource(path)
     zl = out.CreateLayer("zonas", sr, ogr.wkbMultiPolygon)
     for name, kind in (("prioridad", ogr.OFTInteger), ("nivel", ogr.OFTString), ("puntaje", ogr.OFTReal), ("area_ha", ogr.OFTReal),
-                       *((k, ogr.OFTReal) for k in MEASURES if parts.get(k) is not None), ("falla_m", ogr.OFTReal), ("intrusivo_m", ogr.OFTReal), ("por_que", ogr.OFTString), ("revision", ogr.OFTString),
+                       *((k, ogr.OFTReal) for k in MEASURES if parts.get(k) is not None), ("falla_m", ogr.OFTReal), ("intrusivo_m", ogr.OFTReal),
+                       *([("alteracion_m", ogr.OFTReal)] if parts.get("alteracion_m") is not None else []), ("por_que", ogr.OFTString), ("revision", ogr.OFTString),
                        ("nota", ogr.OFTString)):
         zl.CreateField(ogr.FieldDefn(name, kind))
     pl = out.CreateLayer("puntos_muestreo", sr, ogr.wkbPoint)
@@ -429,6 +430,7 @@ def _zones(path, cls, points_map, parts, grid, epsg, count, least=MIN_AREA_HA, g
             "prioridad": z["prioridad"], "nivel": tr(pros.LEVELS[z["nivel"]][0]), "puntaje": round(z["puntaje"], 1), "area_ha": round(z["area_ha"], 2),
             **{k: round(z[k] * 100, 1) for k in MEASURES if z[k] is not None},
             "falla_m": None if z["falla_m"] is None else round(z["falla_m"], 0), "intrusivo_m": None if z["intrusivo_m"] is None else round(z["intrusivo_m"], 0),
+            **({} if z["alteracion_m"] is None else {"alteracion_m": round(z["alteracion_m"], 0)}),
             "por_que": z["por_que"], "revision": tr("Por revisar")})
     points = []
     for i, (n, v, x, y) in enumerate(chosen, 1):
