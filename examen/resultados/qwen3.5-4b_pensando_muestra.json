@@ -1,0 +1,14 @@
+{"complemento": "2.81.0", "modelo": "Qwen3.5-4B-Q4_K_M (sin entrenar, pensando)", "fecha": "2026-12-27", "bien": 7, "muestra": 12, "preguntas": [
+{"id": "004", "ok": true, "segundos": 178, "herramientas": ["inspect_layer", "summarize_by_field"]},
+{"id": "008", "ok": true, "segundos": 202, "herramientas": ["inspect_layer", "summarize_by_field"]},
+{"id": "012", "ok": false, "segundos": 296, "herramientas": ["inspect_layer", "inspect_layer", "density_map", "query_features", "query_features", "query_features"]},
+{"id": "020", "ok": false, "segundos": 267, "herramientas": ["field_calculator"]},
+{"id": "028", "ok": true, "segundos": 199, "herramientas": ["reproject_layer"]},
+{"id": "041", "ok": true, "segundos": 216, "herramientas": ["inspect_layer", "inspect_layer", "zonal_statistics", "query_features"]},
+{"id": "046", "ok": false, "segundos": 786, "herramientas": ["inspect_layer", "slope", "reclassify_slope", "search_algorithms", "describe_algorithm", "search_algorithms", "search_algorithms", "describe_algorithm", "raster_statistics"]},
+{"id": "055", "ok": false, "segundos": 200, "herramientas": ["inspect_layer", "sample_distinct_values", "query_features"]},
+{"id": "069", "ok": false, "segundos": 985, "herramientas": ["inspect_layer", "inspect_layer", "sample_distinct_values", "polygon_areas", "inspect_layer", "describe_tools", "stats_by_polygon", "fix_topology", "stats_by_polygon", "polygon_areas", "query_features"]},
+{"id": "073", "ok": true, "segundos": 981, "herramientas": ["sample_distinct_values", "intersect_layers", "inspect_layer", "polygon_areas", "set_layer_filter", "summarize_by_field"]},
+{"id": "079", "ok": true, "segundos": 135, "herramientas": []},
+{"id": "085", "ok": true, "segundos": 156, "herramientas": []}
+]}
