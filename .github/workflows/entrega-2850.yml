@@ -1,0 +1,58 @@
+name: Publicar Owen 2.85.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/entrega-2850.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paquete:
+    if: github.repository == 'ChuyMap07/owen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Revisar la versión y comprobar el complemento
+        run: |
+          grep -Fx 'version=2.85.0' owen/metadata.txt
+          python -m pip install bandit==1.9.4 detect-secrets==1.5.0 flake8==7.5.0
+          python scripts/package.py
+          python scripts/revisar_publicacion.py | tee informe.txt
+          grep -Fx 'LISTO PARA SUBIR' informe.txt
+          if grep -F 'no se revisó' informe.txt; then exit 1; fi
+          cd dist
+          sha256sum owen-2.85.0.zip > owen-2.85.0.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complemento
+          path: |
+            dist/owen-2.85.0.zip
+            dist/owen-2.85.0.zip.sha256
+          if-no-files-found: error
+          retention-days: 2
+  publicar:
+    needs: paquete
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: complemento
+      - name: Publicar sólo el complemento experimental y su suma de verificación
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c owen-2.85.0.zip.sha256
+          gh release create v2.85.0 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+            --title "Owen 2.85.0 para QGIS" --prerelease \
+            --notes "Instala owen-2.85.0.zip desde el administrador de complementos de QGIS. Corrige desplazamientos en cartas del SGM y vectoriza las zonas de alteración. Guarda tus ediciones antes de volver a descargar las cartas anteriores. Reinicia QGIS al instalar. Esta entrega mantiene la clasificación experimental de Owen." \
+            owen-2.85.0.zip owen-2.85.0.zip.sha256
