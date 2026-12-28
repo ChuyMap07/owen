@@ -1,7 +1,8 @@
 """Mapas de las cartas donde más cambian los puntos: dos paneles por carta, con el mismo fondo.
 
-    python training/oro/mapas.py salida.png <carpeta de .pkl> CLAVE [CLAVE …]            control contra candidato
+    python training/oro/mapas.py salida.png <carpeta de .pkl> <carpeta de .gpkg> CLAVE [CLAVE …]   control contra candidato
     python training/oro/mapas.py salida.png <pkl antes> <pkl después> TITULO1 TITULO2    la misma carta con dos lectores"""
+import json
 import os
 import sys
 
@@ -14,15 +15,17 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import candidato as C
 import experimentos as E
+import tipos as T
 import visitas as V
 
 LEVELS = ListedColormap(["#ffffff", "#ece9e2", "#f3dfa6", "#e3a93c"])
 FOUND, POINT, MISS = "#0b6e4f", "#1f4e9e", "#8a8a8a"
 
 
-def panel(ax, d, title, pick):
-    s = E.published(d["x"])
+def panel(ax, d, title, pick, score):
+    s = score(d)
     place = V.pros.rank(s, d["ok"])
     level = np.where(d["ok"], 1 + (place >= 0.80) + (place >= 0.95), 0)
     h, w = level.shape
@@ -53,24 +56,30 @@ def panel(ax, d, title, pick):
 def main(out, *args):
     if args[0].endswith(".pkl"):
         a, b = E.read(args[0]), E.read(args[1])
-        jobs = [(a, args[2], V.current), (b, args[3], V.current)]
+        plain = lambda d: E.published(d["x"])
+        jobs = [(a, args[2], V.current, plain), (b, args[3], V.current, plain)]
     else:
-        candidate = lambda d, s: V.spread(d, s, reach=700.0)
-        jobs = [(d, "%s, %s" % (k, name), f) for k in args[1:] for d in [E.read(os.path.join(args[0], k + ".pkl"))] for name, f in (("control", V.current), ("candidato", candidate))]
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "candidato.json"), encoding="utf-8") as fh:
+            model = json.load(fh)
+        jobs = []
+        for k in args[2:]:
+            d = T.one((os.path.join(args[0], k + ".pkl"), args[1]), every=True)
+            jobs += [(d, k + ", control", V.current, lambda d: E.published(d["x"])),
+                     (d, k + ", candidato", lambda d, s: V.spread(d, s, reach=700.0), lambda d: C.score(d, model))]
     rows = (len(jobs) + 3) // 4 if len(jobs) > 2 else 1
     cols = min(4, len(jobs))
     fig, axes = plt.subplots(rows, cols, figsize=(4.4 * cols, 4.0 * rows + 0.7), squeeze=False, layout="constrained")
-    for ax, (d, title, pick) in zip(axes.flat, jobs):
-        panel(ax, d, title, pick)
+    for ax, (d, title, pick, score) in zip(axes.flat, jobs):
+        panel(ax, d, title, pick, score)
     for ax in axes.flat[len(jobs):]:
         ax.axis("off")
-    sites = any(d["sites"] for d, _t, _p in jobs)
+    sites = any(d["sites"] for d, _t, _p, _s in jobs)
     keys = [Patch(color="#e3a93c", label="5 % mejor puntuado"), Patch(color="#f3dfa6", label="20 % mejor"), Patch(color="#ece9e2", label="resto de la roca"),
-            Line2D([], [], color="#b9b2a6", lw=2, label="fallas y fracturas"), Line2D([], [], marker="o", ls="", ms=9, mfc="none", mec=POINT, mew=1.8, label="visita propuesta")]
+            Line2D([], [], color="#b9b2a6", lw=2, label="fallas"), Line2D([], [], marker="o", ls="", ms=9, mfc="none", mec=POINT, mew=1.8, label="visita propuesta")]
     if sites:
         keys += [Line2D([], [], marker="D", ls="", mfc=FOUND, mec=FOUND, label="sitio Au alcanzado"), Line2D([], [], marker="D", ls="", mfc="white", mec=MISS, label="sitio Au no alcanzado")]
     fig.legend(handles=keys, loc="outside lower center", ncol=4, fontsize=9, frameon=False)
-    fig.supxlabel("kilómetros", fontsize=9, color="#666666")
+    fig.text(0.01, 0.01, "Ejes en kilómetros", fontsize=9, color="#666666")
     fig.savefig(out, dpi=130)
 
 

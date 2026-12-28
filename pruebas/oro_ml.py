@@ -79,6 +79,8 @@ check("gana junto al intrusivo y al contacto", abs(int(np.argmax(s[40, :80])) - 
 see = gold.visible(rock)
 check("el relleno no se califica", see[40, 20] and not see[40, 100])
 check("pesos completos y positivos", all(set(d) == set(gold.FEATURES) and min(d.values()) > 0 for d in (gold.WEIGHTS, gold.MEAN, gold.SPREAD)))
+check("una «fractura» suelta no cuenta como falla: suele ser el rumbo de una veta conocida",
+      [gold.is_fault(t) for t in ("falla_normal", "Cabalgadura", "falla_fractura", "lineamiento", "fractura", "anticlinal", None)] == [True] * 4 + [False] * 3)
 # mapa constante, y puntos que no se repiten
 check("un mapa constante no da base para ordenar", not gold.contrast(np.full((9, 9), 0.3), np.ones((9, 9), bool)) and gold.contrast(a, a > 0)
       and not gold.contrast(a, a > 99))

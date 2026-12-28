@@ -119,7 +119,7 @@ def register(qtools, sources, vector, add, style_zones, style_points):
         units = _units([lyr for k, lyr in layers if k == "unidades"], zone[2], box)
         if not units:
             raise ToolError("\n".join(["Para esto hace falta la carta geológica 1:50 000 del SGM. Pide «descarga la carta geológica» con su clave y repite."] + notes))
-        found = _evidence([(k, lyr) for k, lyr in layers if k != "unidades"], zone[2], box, raster.MARGIN)
+        found = _evidence([(k, lyr) for k, lyr in layers if k != "unidades"], zone[2], box, raster.MARGIN, gold.is_fault)
         folder = _folder(zone[0] + "_oro")
         now = {"text": "", "pct": 3.0}
 

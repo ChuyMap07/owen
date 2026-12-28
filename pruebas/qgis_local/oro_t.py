@@ -100,7 +100,8 @@ try:
     chart("G14-C67", [(square(0, 0, 14, 20), ("KaCz", "Caliza")), (square(5, 9, 7, 11), ("TeGd", "Granodiorita")), (square(7, 9, 8, 11), ("TeR", "Riolita")),
                       (square(8, 9, 9, 11), ("TeA", "Andesita")), (square(14, 0, 20, 20), ("QhoAl", "Aluvión"))],
           [("LINESTRING(%f %f,%f %f)" % (X0 + 7500, Y0 + 7000, X0 + 7500, Y0 + 13000), ("falla_normal", "0")),
-           ("LINESTRING(%f %f,%f %f)" % (X0 + 1000, Y0 + 1000, X0 + 1000, Y0 + 5000), ("anticlinal", "0"))],
+           ("LINESTRING(%f %f,%f %f)" % (X0 + 1000, Y0 + 1000, X0 + 1000, Y0 + 5000), ("anticlinal", "0")),
+           ("LINESTRING(%f %f,%f %f)" % (X0 + 3000, Y0 + 3000, X0 + 3400, Y0 + 3200), ("fractura", "0"))],
           [("POINT(%f %f)" % (X0 + 7000 + 150 * i, Y0 + 9600 + 150 * i), ("veta", "60")) for i in range(6)])
     # la carta 1:250 000 dice «caliza» en todos lados; si se usara, taparía el granito
     r = run("gold_targets", {"area": "Concesión", "points": 6})

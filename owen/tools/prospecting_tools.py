@@ -74,14 +74,14 @@ def _text(feature, *names):
     return ""
 
 
-def _evidence(sources, epsg, box, margin=2500):
+def _evidence(sources, epsg, box, margin=2500, is_fault=pros.FAULT.match):
     """Junta fallas, contornos de intrusivos, calizas y yacimientos conocidos de las capas que haya."""
     out = {"fallas": [], "intrusivos": [], "calizas": [], "conocidos": [], "unidades": 0}
     for kind, layer in sources:
         for wkb, f in _read(layer, epsg, box, 0 if kind == "conocidos" else margin):
             if kind == "fallas":
                 name = normalize(_text(f, "tipo", "type"))
-                if name and layer.fields().indexOf("inferida") >= 0 and not pros.FAULT.match(name):
+                if name and layer.fields().indexOf("inferida") >= 0 and not is_fault(name):
                     continue                             # en una carta del SGM también vienen pliegues y diques
                 out["fallas"].append(wkb)
             elif kind == "unidades":
