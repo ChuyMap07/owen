@@ -82,3 +82,6 @@ difieran.
 - **Segunda pregunta**, aparte: captura al 20 % con alteración, +5 puntos o más.
 - Greenfield (control, 1 km y candidato) y brownfield (con alteración) se informan por separado. Con alteración se mide reencontrar sistemas
   conocidos: el SGM pudo dibujar la zona porque ya conocía la mina.
+- **Agregado descriptivo, antes de abrir** (sugerencia del hilo «Reunir datos nuevos para oro»): con los mapas ya congelados se podrá ver después si
+  califican distinto los lugares ricos (1 g/t o más) y los pobres (todas sus muestras bajo 0.1 g/t) según los ensayes de los informes. No entra en
+  ninguna regla de decisión y no cambia ningún mapa.
