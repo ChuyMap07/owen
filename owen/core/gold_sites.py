@@ -50,6 +50,13 @@ def kind(key, description):
     return ROCK if key or n else NOTHING
 
 
+def is_fault(name):
+    """¿La línea de la carta es una falla? Las «fracturas» no cuentan: Owen llama así a todo trazo recto y corto sin símbolo, y muchos son el rumbo que
+    el SGM dibuja encima de la veta de una mina ya conocida. Contarlas era darle al modelo parte de la respuesta."""
+    name = normalize(str(name or ""))
+    return bool(FAULT.match(name)) and name != "fractura"
+
+
 def contacts(units, kinds):
     """Celdas donde se tocan dos unidades de roca distintas. El borde con el relleno no cuenta: ahí la carta sólo dice dónde empieza a taparse."""
     import numpy as np

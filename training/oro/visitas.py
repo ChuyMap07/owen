@@ -67,13 +67,13 @@ def systems(sites):
     return of
 
 
-def load(key, gpkg, sites, index):
+def load(key, gpkg, sites, index, is_fault=gold.is_fault):
     """Una carta: medidas del modelo en la malla común y sus sitios Au."""
     ds = ogr.Open(gpkg)
     units, lines = ds.GetLayerByName("unidades"), ds.GetLayerByName("estructuras")
     epsg = int(units.GetSpatialRef().GetAuthorityCode(None))
     rows = [(bytes(f.GetGeometryRef().ExportToWkb()), f["clave"] or "", f["descripcion"] or "") for f in units]
-    faults = [bytes(f.GetGeometryRef().ExportToWkb()) for f in lines or [] if pros.FAULT.match(f["tipo"] or "")]
+    faults = [bytes(f.GetGeometryRef().ExportToWkb()) for f in lines or [] if is_fault(f["tipo"])]
     x0, y0, x1, y1 = index[key][4]
     sheet = {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
     geom = ogr.CreateGeometryFromJson(json.dumps(sheet))
