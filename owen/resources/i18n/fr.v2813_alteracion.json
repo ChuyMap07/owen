@@ -1,0 +1,12 @@
+{
+ "%d no tienen rótulo cerca: compáralas con el fondo.": "%d n'ont pas d'étiquette à proximité : comparez-les avec le fond.",
+ "%s se vectorizó antes de que Owen leyera las zonas de alteración: vuelve a descargar la carta geológica para tenerlas.": "%s a été vectorisée avant qu'Owen ne lise les zones d'altération : téléchargez de nouveau la carte géologique pour les avoir.",
+ "- Zonas de alteración: %d, sacadas del rayado de la carta (borde aproximado; %d sin rótulo, por revisar)": "- Zones d'altération : %d, tirées des hachures de la carte (bord approximatif ; %d sans étiquette, à vérifier)",
+ "Buscando zonas de alteración": "Recherche des zones d'altération",
+ "La carta %s no trae zonas de alteración.": "La carte %s ne contient pas de zones d'altération.",
+ "Las zonas de alteración: capa alteracion; su borde es aproximado, compáralo con el fondo.": "Les zones d'altération : couche alteracion ; leur bord est approximatif, comparez-le avec le fond.",
+ "No pude leer las zonas de alteración: %s": "Je n'ai pas pu lire les zones d'altération : %s",
+ "Saqué %d zonas de alteración del rayado de la carta en '%s'; su borde es aproximado.": "J'ai extrait %d zones d'altération des hachures de la carte dans '%s' ; leur bord est approximatif.",
+ "Zonas de alteración %s": "Zones d'altération %s",
+ "zonas de alteración": "zones d'altération"
+}

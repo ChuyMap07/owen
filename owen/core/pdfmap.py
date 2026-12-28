@@ -930,6 +930,7 @@ DATUM_EPSG = {   # datum -> (EPSG geográfico, EPSG base UTM norte, zona -> EPSG
     "ITRF2008": (6365, lambda z: {11: 6366, 12: 6367, 13: 6368, 14: 6369, 15: 6370, 16: 6371}[z]),
     "WGS84": (4326, lambda z: 32600 + z),
 }
+SHIFT_N, SHIFT_E = (150.0, 250.0), 120.0   # de NAD27 a ITRF92 en México: unos 200 m al norte y menos de 100 al este u oeste
 
 
 def utm_zone(lon):
@@ -956,26 +957,38 @@ def find_datum(page, frame, lang="spa"):
         text += " " + " ".join(t[0] for t in _ocr_lines(path, "page", lang))
         if re.search(r"NAD\s*-?\s*27|ITRF|WGS", text, re.I):
             break
+    return read_datum(text)
+
+
+def read_datum(text):
+    """Lo que dice la nota de datum de una carta. El SGM la escribe en los dos sentidos: «DE DATUM NAD27 A ITRF92» en las cartas en NAD27 y
+    «DE DATUM ITRF92 A NAD27» en las que ya vienen en ITRF92. En éstas el desplazamiento es el de regreso y no se devuelve: aplicarlo las corre
+    unos 200 m. El OCR a veces se come «ITRF92» («DE DATUM A NAD27») o un dígito («SUMAR 19 m» por 194)."""
     t = " ".join(text.split())
     up = t.upper()
+    nums = {}
+    for axis in "EN":
+        m = re.search(r"(RESTAR|SUMAR)\s*(\d+(?:[.,]\d+)?)\s*M\.?\s*EN\s*%s(?![A-Z])" % axis, up)
+        if m:
+            nums[axis] = float(m.group(2).replace(",", ".")) * (-1 if m.group(1) == "RESTAR" else 1)
+    dE, dN = nums.get("E"), nums.get("N")
     datum = None
+    back = re.search(r"DATUM\s*((?:ITRF|WGS)[\s-]*\d*)?\s*A\s*NAD\W{0,2}27", up)
     m = re.search(r"DATUM\s*(NAD\s*-?\s*27|ITRF\s*-?\s*92|ITRF\s*-?\s*2008|WGS\s*-?\s*84)", up)
-    if m:
+    if back:
+        name = re.sub(r"[\s-]", "", back.group(1) or "")
+        datum = name if name in DATUM_EPSG else "WGS84" if name.startswith("WGS") else "ITRF92"
+    elif m:
         datum = re.sub(r"[\s-]", "", m.group(1))
+    elif dE is not None and dN is not None and dE > 0 and dN < -SHIFT_N[0]:
+        datum = "ITRF92"                                    # la nota no se leyó, pero su desplazamiento es el de regreso a NAD27
     elif "NAD27" in up.replace(" ", ""):
         datum = "NAD27"
     shift = None
-    me = re.search(r"(RESTAR|SUMAR)\s*(\d+(?:[.,]\d+)?)\s*M\.?\s*EN\s*E(?![A-Z])", up)
-    mn = re.search(r"(RESTAR|SUMAR)\s*(\d+(?:[.,]\d+)?)\s*M\.?\s*EN\s*N(?![A-Z])", up)
-    if me and mn:
-        dE = float(me.group(2).replace(",", ".")) * (-1 if me.group(1) == "RESTAR" else 1)
-        dN = float(mn.group(2).replace(",", ".")) * (-1 if mn.group(1) == "RESTAR" else 1)
+    if datum in (None, "NAD27") and dE is not None and dN is not None and SHIFT_N[0] < dN < SHIFT_N[1] and abs(dE) < SHIFT_E:
         shift = (dE, dN)
-    frag = ""
     k = up.find("DATUM")
-    if k >= 0:
-        frag = t[max(0, k - 40):k + 160]
-    return {"datum": datum, "shift": shift, "text": frag}
+    return {"datum": datum, "shift": shift, "text": t[max(0, k - 40):k + 160] if k >= 0 else ""}
 
 
 def neatline_utm(geo_bounds, epsg_geo, epsg_utm, steps=40):
@@ -1384,6 +1397,15 @@ def structure_lines(drawings, geo, page=None):
     return out
 
 
+def alteration_zones(drawings, geo, page, canceled=None):
+    """Zonas rayadas de alteración -> [(geometría OGR en el SRC de la carta, abreviaturas de su rótulo)]."""
+    try:
+        from . import alteration
+    except ImportError:  # usado como módulo suelto
+        import alteration
+    return alteration.extract(drawings, geo, page.get_text("words"), canceled)
+
+
 def measure_rows(drawings, geo, page, source=None):
     """Rumbos y echados dibujados en la carta -> renglones con x_original, y_original en el SRC de la carta."""
     try:
@@ -1657,6 +1679,15 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
             lines = structure_lines(drawings, geo, page)
         except Exception as e:  # noqa: BLE001 - las unidades se entregan aunque falle esto
             notes.append("No pude leer las estructuras (fallas y pliegues): %s" % e)
+    altered = None                                  # None = no se pudieron leer; [] = la carta no trae
+    if structures:
+        say(87, "Buscando zonas de alteración")
+        try:
+            altered = alteration_zones(drawings, geo, page, stop)
+        except Exception as e:  # noqa: BLE001
+            notes.append("No pude leer las zonas de alteración: %s" % e)
+    if stop():
+        return None
     chart_rows = []
     if structures:
         say(88, "Leyendo los rumbos y echados")
@@ -1728,6 +1759,12 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
                                   "trazo": "trazo (revisar)"}.get(source, source))
             f.SetField("longitud_km", round(g.Length() / 1000.0, 3))
             sl.CreateFeature(f)
+    if altered is not None:                         # la capa va aunque quede vacía: así se sabe que sí se buscaron
+        try:
+            from . import alteration
+        except ImportError:
+            import alteration
+        alteration.write(ds, out_sr, [(moved(g), codes) for g, codes in altered])
     measures, dropped, compared = [], 0, {}
     if chart_rows or report_rows:
         try:
@@ -1767,6 +1804,8 @@ def pdf_to_gis(pdf_path, out_path, target="ITRF2008", datum=None, page_no=0, mer
         "structures_by_label": sum(1 for _k, _i, _g, s in lines if s == "rotulo"),
         "fractures": sum(1 for k, _i, _g, _s in lines if k == "fractura"),
         "structures_layer": "estructuras" if lines else None, "raster": raster,
+        "alteration": len(altered or []), "alteration_no_label": sum(1 for _g, codes in altered or [] if not codes),
+        "alteration_layer": "alteracion" if altered else None,
         "measures": len(measures), "measures_report": sum(1 for m in measures if m["fuente"] == "informe"),
         "measures_no_dip": sum(1 for m in measures if m["echado"] is None), "measures_away": dropped,
         "measures_compared": compared,

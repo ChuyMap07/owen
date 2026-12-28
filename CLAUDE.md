@@ -574,6 +574,13 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **Consultas por zona y revisión del selector**. La API 2 prioriza las herramientas del plan y conserva las firmas clásicas. El evaluador reconoce paráfrasis acotadas. Las consultas por ubicación distinguen atributos, polígonos homónimos y conteos por zona, con mapa opcional de los puntos resultantes. Ver `docs/validacion/README.md`, `pruebas/zonas_t.py` y `pruebas/equivalencia_t.py`.
 
 - **2.81.1**. Análisis por zona, tasas, contrastes por clave y exclusión de áreas en `providers/zone_plans.py`. Control de índices con dos escenas reales en `scripts/validar_indices_reales.py`. La evaluación de las 1,000 variantes se divide en diez grupos independientes con `examen/grupo.py`. Ver manual 06 y 13.
+- **2.81.2 cartas del SGM corridas 200 m** (28-dic): la nota de datum viene en los dos sentidos («NAD27 A ITRF92» o «ITRF92 A NAD27») y `find_datum` tomaba siempre NAD27 y aplicaba el desplazamiento de regreso (8 de 131
+  cartas: H12-A33, H12-A57, H12-D51, F13-B13, F14-A21, G12-B67, G12-B78; en H12-A89 el OCR leyó 19 m por 19x). Ahora `pdfmap.read_datum` (puro) decide el sentido y descarta un desplazamiento imposible para México (`SHIFT_N`,
+  `SHIFT_E`): en ese caso va la transformación estándar. Las cartas ya vectorizadas no se corrigen solas. Pruebas en `pruebas/geologia_estructural_t.py`.
+- **2.81.3 zonas de alteración de las cartas del SGM** (28-dic; Chuy eligió dejarlas en Owen): `core/alteration.py` (puro + OGR) lee el rayado negro delgado (rectas sueltas con 4 o más paralelas a 1-16 pt, celdas de 100 m, 0.3 km² mínimo) y sus rótulos
+  (ARGI, OXID, SILI…); `pdfmap.pdf_to_gis` lo guarda en la capa `alteracion` del GeoPackage de la carta (vacía = la carta no trae; sin capa = se vectorizó antes). Capa «Zonas de alteración <CLAVE>», `geo_style.style_alteration`,
+  `load_sgm_layers what="alteración"`. Pruebas `pruebas/alteracion_ml.py` y `pruebas/qgis_local/alteracion_t.py`. `scripts/tr_curso_86.py`.
+- **2.85.0** (28-dic-2026). Entrega de cartografía del SGM con la corrección de datum y las zonas de alteración. Manual, capítulo 08.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).

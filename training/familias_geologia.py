@@ -6,11 +6,12 @@ sólo si la persona los pide.
 from ejemplos import cap, case, project, step
 
 PREFIX = "geologia_"
-TOPICS = ("datos", "reciente", "varias_capas", "informes", "bajar_y_cargar", "sin_clave", "idioma")
+TOPICS = ("datos", "reciente", "varias_capas", "informes", "bajar_y_cargar", "sin_clave", "idioma", "alteracion")
 LOAD, GET = "load_sgm_layers", "download_sgm_charts"
 OK = ("Cargo lo que ya está descargado.", "Abro esas capas de la carta.", "Va, las pongo arriba de la lista.")
 ASK = "¿De qué carta? Dime su clave, por ejemplo G14-C67."
-DATA, FAULTS, UNITS = "datos estructurales", "estructuras", "contactos"
+DATA, FAULTS, UNITS, ALTERED = "datos estructurales", "estructuras", "contactos", "alteración"
+ZONES = (("las zonas de alteración", "la alteración"), ("las zonas alteradas",), ("lo que el SGM rayó como alteración",))
 
 WORDS = (
     dict(data=("los rumbos y echados", "los datos estructurales", "las mediciones de rumbo y echado"), load=("carga {x} de {c}", "pon en el mapa {x} de la carta {c}", "quiero ver {x} de {c}"),
@@ -46,7 +47,8 @@ def reserved():
         case("bajar_y_cargar", ctx, "No tengo la E14-B51 del SGM; bájala, me urgen sus rumbos y echados.", "Descargo la carta; al vectorizarla salen sus rumbos y echados.",
              step(GET, codes=["E14-B51"])),
         case("sin_clave", project(rng, [("Sondeos", "son", "Point", "")]), "Necesito los rumbos y echados del SGM.", ASK),
-        case("idioma", ctx, "Show me the strikes and dips of H13-A25", "I'll open the structural data of that chart.", step(LOAD, what=DATA, codes=["H13-A25"]), lang="en")]
+        case("idioma", ctx, "Show me the strikes and dips of H13-A25", "I'll open the structural data of that chart.", step(LOAD, what=DATA, codes=["H13-A25"]), lang="en"),
+        case("alteracion", ctx, "De la H13-A25 enséñame dónde marcó el SGM roca alterada.", OK[1], step(LOAD, what=ALTERED, codes=["H13-A25"]))]
 
 
 def examples(split, i, rng):
@@ -66,4 +68,5 @@ def examples(split, i, rng):
         case("bajar_y_cargar", ctx, say(rng.choice((("descarga {x} de la carta geológica {c}", "baja del SGM {x} de {c}"), ("consigue {x} de {c}, no la he bajado",), ("me falta la {c}: quiero {x} del SGM",))[split]),
                                         x=rng.choice(w["data"]), c=new), "Descargo la carta; al vectorizarla salen sus rumbos y echados.", step(GET, codes=[new])),
         case("sin_clave", empty, say(rng.choice(w["last"]), x=rng.choice(w["data"] + w["both"])), ASK),
-        case("idioma", ctx, text.format(c=code), reply, step(LOAD, what=DATA, codes=[code]), lang=lang)]
+        case("idioma", ctx, text.format(c=code), reply, step(LOAD, what=DATA, codes=[code]), lang=lang),
+        case("alteracion", ctx, say(rng.choice(w["load"]), x=rng.choice(ZONES[split]), c=code), rng.choice(OK), step(LOAD, what=ALTERED, codes=[code]))]

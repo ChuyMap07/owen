@@ -1831,12 +1831,13 @@ def register(qtools):
         res = _run(work, "Importando la carta '%s'" % base)
         if res is None:
             raise ToolError("Detenido por el usuario.")
-        if res.get("structures_layer") or res.get("measures_layer"):
+        if res.get("structures_layer") or res.get("measures_layer") or res.get("alteration_layer"):
             # Los estilos se escriben en el GeoPackage antes de abrir las capas finales: escribir mientras otra capa
             # tiene abierto el archivo la deja sin poder leerlo («unable to open database file»).
             from ..core import geo_style as _gs0
             for table, style in (("estructuras", _gs0.style_structures), ("datos_estructurales",
-                                                                          _gs0.style_measures)):
+                                                                          _gs0.style_measures),
+                                 ("alteracion", _gs0.style_alteration)):
                 tmp = QgsVectorLayer("%s|layername=%s" % (out, table), table, "ogr")
                 if tmp.isValid():
                     style(tmp)
@@ -1916,6 +1917,20 @@ def register(qtools):
                 if res["measures_away"]:
                     struct_msg += " Aparté %d mediciones de los informes que caen fuera de la hoja." % \
                         res["measures_away"]
+        if res.get("alteration_layer"):
+            aname = "Zonas de alteración %s" % base
+            al = QgsVectorLayer("%s|layername=alteracion" % out, aname, "ogr")
+            if al.isValid():
+                from ..core import geo_style
+                geo_style.style_alteration(al)
+                QgsProject.instance().addMapLayer(al)
+                qtools.mark_result(al)
+                aid = al.id()
+                qtools._push_undo("capa '%s'" % aname, lambda: QgsProject.instance().removeMapLayer(aid))
+                layers_out.append(aname)
+                struct_msg += " Saqué %d zonas de alteración del rayado de la carta en '%s'; su borde es aproximado." % (res["alteration"], aname)
+                if res["alteration_no_label"]:
+                    struct_msg += " %d no tienen rótulo cerca: compáralas con el fondo." % res["alteration_no_label"]
         crs_name = ("ITRF2008 / UTM" if 6366 <= res["epsg_out"] <= 6371 else "WGS84 / UTM" if 32600 < res["epsg_out"]
                     < 32661 else "EPSG:%d" % res["epsg_out"])
         b = res["bounds"]
@@ -1972,7 +1987,8 @@ def register(qtools):
                         "contactos: si algo no coincide, edita la capa con la herramienta de vértices." % bname)
         return {"message": msg, "layers": layers_out, "count": res["n"],
                 "measures": {"total": res["measures"], "report": res["measures_report"],
-                             "no_dip": res["measures_no_dip"], "compared": res["measures_compared"]}}
+                             "no_dip": res["measures_no_dip"], "compared": res["measures_compared"]},
+                "alteration": {"total": res["alteration"], "no_label": res["alteration_no_label"]}}
 
     def _dm(v, hemi="W"):
         d = abs(v)

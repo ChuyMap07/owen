@@ -394,5 +394,19 @@ if osr:
     check("el informe dice un datum y trae otro", {x["datum"] for x in new} == {"NAD27"} and len(notes) == 1, notes)
     new, notes = P.true_datum([dict(x) for x in P.place_rows(old, "ITRF92", 14, sr)[0]], old, "ITRF92", 14, sr)
     check("si ya coincide no lo toca", {x["datum"] for x in new} == {"ITRF92"} and not notes, notes)
+# La nota de datum, con el texto que leyó el OCR en cartas reales
+from owen.core.pdfmap import read_datum
+UTM, NOTA = " COORDENADAS U.T.M.: ", "PARA TRANSFORMAR COORDENADAS DE DATUM "
+for hoja, texto, datum, corre in (
+        ("F13-B59", NOTA + "NAD27 A ITRF9 (- - -)" + UTM + "SUMAR 198 m. EN N RESTAR 42 m. ENE", "NAD27", (-42.0, 198.0)),
+        ("H12-A44", NOTA + "ITRF92 A NAD27:" + UTM + "SUMAR 65m.ENE RESTAR 192 m. ENN", "ITRF92", None),
+        ("F14-A21, ITRF92 a medias", NOTA + "ITRF9 A NAD27: ESCALA 1:50 , 000" + UTM + "SUMAR 30m. ENE 0 1 2 RESTAR 203 m. ENN", "ITRF92", None),
+        ("H12-A33, sin ITRF92", NOTA + "A NAD27: E S C ALA" + UTM + "SUMAR 65m. ENE RESTAR 193m. ENN", "ITRF92", None),
+        ("G12-B67, sin la frase", UTM + "SUMAR 64m. ENE RESTAR 199m. ENN", "ITRF92", None),
+        ("H12-A89, número cortado", NOTA + "NAD27 A ITRF92" + UTM + "RESTAR 62m. ENE SUMAR 19m. ENN", "NAD27", None),
+        ("G14-C62, NAD?27", NOTA + "NAD?27 A ITRF92" + UTM + "RESTAR31m.ENE j SUMAR 205 m. EN N", None, (-31.0, 205.0)),
+        ("sin nota", "ESCALA 1:50,000", None, None)):
+    r = read_datum(texto)
+    check("datum de " + hoja, (r["datum"], r["shift"]) == (datum, corre), r)
 print("%d / %d" % (ok, ok + fail))
 sys.exit(bool(fail))

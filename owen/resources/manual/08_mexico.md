@@ -73,6 +73,8 @@ El Servicio Geológico Mexicano publica las cartas en PDF. Owen las convierte en
 
 Los pliegues salen como anticlinal o sinclinal, y aparte los **recumbentes**. Las cabalgaduras llevan los dientes del mismo lado que la carta. Si bajaste una carta con una versión anterior de Owen, descárgala otra vez para que se corrijan sus líneas.
 
+Algunas cartas quedaban corridas unos 200 m antes de la versión 2.81.2, por ejemplo la H12-A33 y la F14-A21. Las que ya habías bajado no se mueven solas: vuelve a descargarlas.
+
 En el panel Capas y en la leyenda sale **sólo lo que trae la carta**: si no hay cabalgaduras, no aparece su símbolo. Si editas la capa y dibujas una línea de otro tipo, su símbolo se agrega solo. Una carta que bajaste con una versión anterior se limpia al quitarla del mapa y volver a cargarla.
 
 Una falla dibujada en guiones queda como **inferida** y se ve en guiones; una con línea continua es cierta. El campo «fuente» de cada línea dice cómo se reconoció: por su símbolo, por su rótulo o como continuación de otra. Las que dicen «revisar» conviene verlas en el PDF.
@@ -86,6 +88,19 @@ Owen compara cada medición con el símbolo que dibuja la carta en ese punto. Si
 Si el informe no trae mediciones se usan los símbolos dibujados en el mapa, y el nombre de la capa lo dice.
 
 Los informes de los años noventa suelen estar **escaneados**. Owen los lee con un lector de texto y puede tardar varios minutos; si no lo tienes, dile a Owen **Instala el lector de texto**. Un número dudoso no se usa, y los puntos leídos así lo dicen en el campo «nota». Si faltaron páginas, pide la carta otra vez y sigue con ellas. Compara siempre con el PDF original.
+
+### Zonas de alteración de la carta
+
+Si actualizas a Owen 2.85.0, conserva una copia de las capas que editaste a mano antes de volver a descargar la carta. Compara el resultado con la cuadrícula del PDF original.
+
+- `Carga las zonas de alteración de G14-C67`
+- `Agrega las fallas y las zonas de alteración de G14-A61`
+
+Muchas cartas geológico-mineras traen encima un **rayado negro** con rótulos como ARGI, OXID o SILI: ahí el SGM vio roca alterada. Desde la versión 2.81.3 Owen lo convierte en la capa **Zonas de alteración**. Cada zona dice su tipo (argilización, oxidación, silicificación…) y su área. No usa satélite: es lo que dibujó el SGM.
+
+- La carta sólo trae rayas, no un contorno. El **borde es aproximado**, unos 100 m, y las zonas de menos de 0.3 km² no salen.
+- **Sin rótulo (revisar)** quiere decir que no había una abreviatura cerca. Puede ser alteración u otro rayado: compárala con la carta de fondo.
+- No todas las cartas las traen. Si bajaste la tuya con una versión anterior, **descárgala otra vez**.
 
 ## Sismos (SSN)
 
