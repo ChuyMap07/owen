@@ -7289,6 +7289,14 @@
     "required": false,
     "default": false,
     "enum": null
+   },
+   {
+    "name": "rocks",
+    "type": "boolean",
+    "description": "mapa por roca y fallas: cuenta también tipo y edad de la roca, clase de falla y tamaño del intrusivo; sólo si lo piden",
+    "required": false,
+    "default": false,
+    "enum": null
    }
   ]
  },

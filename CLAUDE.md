@@ -600,6 +600,11 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **Modelo de oro, revisión de las 15 visitas** (28-dic, pedido de Chuy; sin cambio de versión; informe en `training/oro/INFORME.md`): dos errores del estudio. Las líneas «fractura» son en buena parte el rumbo que el SGM dibuja sobre la veta de una mina conocida (15.1 % de las cortas a <60 m de un símbolo Au; al azar 0.4 %): `gold_sites.is_fault` ya no las cuenta en `gold_targets` (en `mineral_targets` siguen contando, pendiente). Los sitios se medían en el letrero, a ~550 m; `training/oro/sitios.py` los pone en el símbolo. `core/gold_raster.py` = la misma malla para entrenar y para QGIS: no volver a separarlas. Mapa sin contraste → aviso. Cifra honesta: 48 % en el 20 % mejor, falla 37 de 212 (`TESTED`). El candidato (tipo de roca, 500 m, `gold_sites.visits`) da +0.19 sistemas por carta [−0.02, +0.42] en desarrollo: no concluyente ahí. **Prueba única en 212 cartas reservadas (ya usadas: no sirven para confirmar otra receta)**, 15 visitas: control 157 sistemas, candidato 205 (gana por la selección de puntos, no por el mapa), con zonas de alteración del SGM 266 y 312 a 1 km (*brownfield*: reencuentra lo conocido). En Owen sólo está la de alteración, como opción aparte (2.84.0, sin unir); el candidato no.
 
+- **Mapa de oro «por roca y fallas»** (28-dic, sin cambio de versión; opción APARTE, apagada, por decidir si se queda): `gold_targets(rocks=True)`, `core/gold_rocks.py` (33 medidas: tipo y edad de roca, clase de falla, tamaño del
+  intrusivo; pesos `MODEL`, prueba `TESTED`) y `gold_raster.rocks`. Sale de ver qué comparten las minas de oro que el mapa normal no alcanza. En 90 cartas de distritos apartados: 52 → 57 % de 526 minas en el 20 % mejor (mejora de 1 a
+  9 puntos). Sumarlo a la alteración NO quedó demostrado: si piden los dos, van sólo las zonas. Esas 90 cartas ya no sirven para otra prueba. NO cambiar la receta sin cartas nuevas. Guion, plan y límites en `training/oro/roca_y_fallas/`.
+  Pruebas `pruebas/oro_roca_ml.py` y `pruebas/qgis_local/oro_t.py`. `scripts/tr_curso_89.py`.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de

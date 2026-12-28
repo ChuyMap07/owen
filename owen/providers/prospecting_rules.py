@@ -24,6 +24,10 @@ _GOLD = re.compile(r"\bmodelo (?:de|del|para|de los sitios (?:de|con)) oro\b|"
                    r"\b(?:parecid\w*|se parec\w*|similar\w*|semejantes?|segun|aprend\w*|con base en|basad\w* en|compara\w* con|a partir de)\b[^.?!]*\b%s\b[^.?!]{0,25}\b(?:oro|auriferos?)\b" % _SITES)
 _GOLD_CLAUSE = re.compile(r"(?i)\b(?:(?:que )?(?:m[aá]s )?se parec\w*|parecid\w*|similar\w*|semejantes?|seg[uú]n|aprend\w*|con base en|basad\w* en|compara\w* con|a partir de|(?:con |usa(?:ndo)? )?el modelo)\b"
                           r"[^.?!]*?\b(?:oro|aur[ií]feros?)\b(?: (?:que )?(?:ya )?(?:se )?conocid?\w*)?")
+# «por roca y fallas»: la opción que mira más cosas de la carta (`core/gold_rocks.py`)
+_ROCKS = re.compile(r"\b(?:por|segun|usando|con|contando) (?:(?:el |la |las )?(?:tipos? de )?)rocas? y (?:(?:por )?(?:el |la |las )?(?:(?:tipos?|clases?) de )?)fallas?\b(?! (?:de|del)\b)")
+_ROCKS_CLAUSE = re.compile(r"(?i),?\s*\b(?:por|seg[uú]n|usando|con|contando) (?:(?:el |la |las )?(?:tipos? de )?)rocas? y (?:(?:por )?(?:el |la |las )?(?:(?:tipos?|clases?) de )?)fallas?\b")
+_ROCKS_GOLD = re.compile(r"\b(?:mapa|modelo|parecido) (?:de|del|para) oro\b")
 _ALTERED = re.compile(r"\balteraci\w+\b")
 # «busca oro cerca de minas conocidas»: es la búsqueda con las zonas de alteración, que sobre todo reencuentra lo conocido
 _NEAR = re.compile(r"\b(?:cerca|alrededor(?:es)?|junto|en torno) (?:de|a) (?:las |los |otr[ao]s )?%s (?:(?:de oro|auriferos?) )?(?:que )?(?:ya )?(?:se )?conoc\w+" % _SITES)
@@ -74,7 +78,8 @@ def _where(text, n, context, skip=()):
 
 def prospecting_intent(text, n, context=None):
     near = bool(_NEAR.search(n)) and bool(re.search(r"\b(?:oro|auriferos?)\b", n))
-    gold = near or bool(_GOLD.search(n))
+    by_rock = bool(_ROCKS.search(n))
+    gold = near or bool(_GOLD.search(n)) or by_rock and bool(_ROCKS_GOLD.search(n))
     if not (gold or _WANT.search(n)) or _NOT.search(n):
         return None
     if not gold and _from_chart(text, n, context):
@@ -83,6 +88,9 @@ def prospecting_intent(text, n, context=None):
     if gold and (near or _ALTERED.search(n)) and not _NO_ALTERED.search(n):
         args["alteration"] = True
     if gold:
+        if by_rock:
+            args["rocks"] = True
+            text = _ROCKS_CLAUSE.sub(" ", text)
         text = _NEAR_CLAUSE.sub(" ", _GOLD_CLAUSE.sub(" ", text))
         n = normalize(text)
     m = re.search(r"\b(\d{1,3}) (?:puntos|sitios|muestras|lugares)\b", n)
@@ -128,5 +136,6 @@ def to_spanish_phrase(text, context=None):
         m = re.search(r"\b(?:in|near|around|em|perto de|a|pres de|dans)\s+([A-ZÁÉÍÓÚ][^\d?!.]{2,60})", text)
         where = m[1].strip(" ,") if m else None
     altered = _FOREIGN_GOLD.search(n) and re.search(r"\b(?:alteration|alteracao|alteracoes)\b", n) and not re.search(r"\b(?:without|sem|sans)\b", n)
+    rocks = _FOREIGN_GOLD.search(n) and re.search(r"\b(?:by|using) rocks?(?: types?)? and faults?\b|\bpor rochas? e falhas?\b|\bpar roches? et (?:par )?failles?\b", n)
     points = re.search(r"\b(\d{1,3}) (?:\w+ )?(?:points?|pontos?|samples?|amostras?|echantillons?)\b", n)
-    return "busca zonas %s%s%s" % ("parecidas a los sitios con oro conocidos" if _FOREIGN_GOLD.search(n) else "con potencial minero", " en " + where if where else "", " y propon %s puntos" % points[1] if points else "") + (" usando las zonas de alteracion" if altered else "")
+    return "busca zonas %s%s%s" % ("parecidas a los sitios con oro conocidos" if _FOREIGN_GOLD.search(n) else "con potencial minero", " en " + where if where else "", " y propon %s puntos" % points[1] if points else "") + (" usando las zonas de alteracion" if altered else "") + (" por roca y fallas" if rocks else "")

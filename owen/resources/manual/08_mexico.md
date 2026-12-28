@@ -142,6 +142,17 @@ Se probó una sola vez en 212 cartas nuevas. Las primeras 15 visitas de cada car
 
 > **Cuidado con esa mejora.** El SGM suele dibujar esas zonas alrededor de minas que ya conoce, así que parte del acierto es volver a encontrarlas: no prueba que halle un yacimiento nuevo. Contando sólo las zonas de 3 km² o más, el 62 % baja al 55 %. En 68 de las 212 cartas no alcanzó ningún sistema, y no distingue el oro de otros minerales. En las cartas que no traen zonas el mapa es el mismo y sólo cambia la separación de los puntos.
 
+**Por roca y fallas.** Es otra opción aparte; pídela así:
+
+- `Busca zonas parecidas a los sitios con oro conocidos en la carta G14-C67 por roca y fallas`
+- `Mapa de oro por roca y fallas en la zona de estudio`
+
+El mapa normal deja fuera muchas minas que están lejos de intrusivos y fallas dibujados, en rocas metamórficas o en riolita, o en cartas donde casi todo es granito. Éste cuenta además el **tipo y la edad de la roca**, la **clase de falla**, el **tamaño del intrusivo** y qué rocas hay al lado.
+
+Se probó en 90 cartas de distritos apartados: en el 20 % mejor calificado cayeron 57 de cada 100 minas de oro, contra 52 con el mapa normal. La mejora es de 5 puntos y podría ser de sólo 1 o llegar a 9.
+
+> **Lo que no se sabe.** Sumarlo a las zonas de alteración no demostró mejorar, así que Owen no los combina: si pides los dos, usa las zonas. No se probó con las 15 visitas de campo ni en las minas grandes, y tampoco distingue bien el oro de otros metales.
+
 Las cartas 1:250 000 no se usan, aunque las tengas descargadas: son demasiado burdas para esto. Conviene hacer las dos búsquedas y empezar por donde coincidan.
 
 ## Sismos (SSN)

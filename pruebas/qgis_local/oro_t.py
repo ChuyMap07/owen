@@ -152,6 +152,30 @@ try:
 
     check("aclara que las vetas conocidas no son sólo de oro", "cualquier sustancia" in text, text)
 
+    # opción aparte: por roca y fallas
+    r = run("gold_targets", {"area": "Concesión", "rocks": True})
+    print(r["message"])
+    check("por roca y fallas: prueba y límites a la vista", all(x in r["message"] for x in ("90 cartas", "57 de cada 100", "normal, 52", "1 punto", "a 9", "No es una probabilidad")), r["message"])
+    check("nombre y carpeta aparte", all("por roca y fallas" in x for x in r["layers"]) and r["folder"].rstrip("/").split("_oro_")[-1].startswith("roca_y_fallas"), (r["layers"], r["folder"]))
+    ds = gdal.Open(os.path.join(r["folder"], "medidas.tif"))
+    from owen.core import gold_rocks
+    names = [ds.GetRasterBand(i + 1).GetDescription() for i in range(ds.RasterCount)]
+    check("se guardan sus medidas", names == list(gold_rocks.MODEL), names)
+    bands = ds.ReadAsArray()
+    m = gold_raster.measure(units, faults, ((gt[0], gt[3] - 100 * ds.RasterYSize, gt[0] + 100 * ds.RasterXSize, gt[3]), ds.RasterXSize, ds.RasterYSize), 32614)
+    lines = [(bytes(f.GetGeometryRef().ExportToWkb()), f["tipo"], f.GetGeometryRef().Length()) for f in src.GetLayerByName("estructuras")]
+    mine = gold_raster.rocks(m, [u + ("",) for u in units], lines, 32614)
+    seen = bands[0] >= 0
+    gap = max(float(abs(bands[i] - mine[k])[seen].max()) for i, k in enumerate(names))
+    check("el ajuste y QGIS miden lo mismo también aquí", seen.sum() > 5000 and gap < 1e-4, (seen.sum(), gap))
+    b = gdal.Open(os.path.join(r["folder"], "parecido_a_sitios_con_oro.tif")).ReadAsArray()
+    check("califica las mismas celdas y las ordena distinto", np.array_equal(a < 0, b < 0) and not np.array_equal(a, b))
+    check("LEEME de la opción", all(x in open(os.path.join(r["folder"], "LEEME_Owen.txt"), encoding="utf-8").read() for x in ("1026 minas", "140 cartas", "526 minas", "de 1 a 9", "Peñasquito")))
+    r = run("gold_targets", {"area": "Concesión", "rocks": True, "alteration": True})
+    check("no combina las dos opciones y lo dice", "Usé sólo las zonas" in r["message"] and "57 de cada" not in r["message"], r["message"])
+    r = run("gold_targets", {"area": "Concesión"})
+    check("sin pedirla, el mapa normal queda igual", np.array_equal(gdal.Open(os.path.join(r["folder"], "parecido_a_sitios_con_oro.tif")).ReadAsArray(), a) and "roca y fallas" not in r["message"])
+
     # opción aparte: zonas de alteración
     r = run("gold_targets", {"area": "Concesión", "alteration": True})
     check("carta vieja: lo dice y el resultado no cambia", "vuelve a descargarlas" in r["message"] and "no hay ninguna" in r["message"] and "Cuidado" not in r["message"], r["message"])

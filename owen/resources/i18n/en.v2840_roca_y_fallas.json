@@ -1,0 +1,5 @@
+{
+ "%s por roca y fallas": "%s by rock and faults",
+ "Pediste el mapa por roca y fallas junto con las zonas de alteración. Usé sólo las zonas: sumar las dos cosas no demostró mejorar.": "You asked for the map by rock and faults together with the alteration zones. I used only the zones: adding both was not shown to improve it.",
+ "Usé el mapa por roca y fallas. En %d cartas apartadas, %d de cada 100 minas de oro cayeron en el 20 %% mejor calificado; con el mapa normal, %d. La mejora podría ser de sólo %d punto o llegar a %d, y tampoco distingue bien el oro de otros metales.": "I used the map by rock and faults. On %d charts set aside for testing, %d of every 100 gold mines fell in the best-rated 20 %%; with the normal map, %d. The gain could be as little as %d point or as much as %d, and it does not tell gold from other metals well either."
+}

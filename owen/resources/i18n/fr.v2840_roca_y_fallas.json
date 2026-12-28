@@ -1,0 +1,5 @@
+{
+ "%s por roca y fallas": "%s par roche et failles",
+ "Pediste el mapa por roca y fallas junto con las zonas de alteración. Usé sólo las zonas: sumar las dos cosas no demostró mejorar.": "Vous avez demandé la carte par roche et failles avec les zones d'altération. J'ai utilisé seulement les zones : rien ne montre que cumuler les deux améliore le résultat.",
+ "Usé el mapa por roca y fallas. En %d cartas apartadas, %d de cada 100 minas de oro cayeron en el 20 %% mejor calificado; con el mapa normal, %d. La mejora podría ser de sólo %d punto o llegar a %d, y tampoco distingue bien el oro de otros metales.": "J'ai utilisé la carte par roche et failles. Sur %d cartes mises de côté pour l'essai, %d mines d'or sur 100 tombent dans les 20 %% les mieux notés ; avec la carte normale, %d. Le gain peut n'être que de %d point ou atteindre %d, et elle ne distingue pas bien non plus l'or des autres métaux."
+}

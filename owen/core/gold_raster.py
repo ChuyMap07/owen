@@ -96,4 +96,31 @@ def measure(units, faults, g, epsg):
     to_body, to_fault = distance(bodies), distance(lines)
     parts = gold.features(rock, touch, to_body, to_fault)
     return {"rock": rock[core], "unit": unit[core], "parts": {k: v[core] for k, v in parts.items()}, "ok": gold.visible(rock)[core], "contact": touch[core],
-            "body": bodies[core], "to_body": None if to_body is None else to_body[core], "to_fault": None if to_fault is None else to_fault[core]}
+            "body": bodies[core], "to_body": None if to_body is None else to_body[core], "to_fault": None if to_fault is None else to_fault[core],
+            "wide": {"grid": wide, "margin": n, "index": index, "rock": rock, "touch": touch, "parts": parts}}
+
+
+def rocks(m, units, rows, epsg):
+    """Las medidas del mapa «por roca y fallas» (`gold_rocks`). m = lo que devolvió `measure`; units = [(WKB, clave, descripción, edad)] en el mismo
+    orden que allí; rows = [(WKB, tipo, metros)] de todas las líneas de la carta."""
+    import numpy as np
+    from osgeo import gdal
+    from . import gold_rocks as model
+    w = m["wide"]
+    g, n, kinds = w["grid"], w["margin"], w["rock"]
+    rock = np.array([0] + [model.rock(u[2], gold.kind(u[1], u[2])) for u in units], "uint8")[w["index"]]
+    age = np.array([0] + [model.age(u[3], u[1]) for u in units], "uint8")[w["index"]]
+    body = kinds == gold.INTRUSIVE
+    ds = gdal.GetDriverByName("MEM").Create("", g[1], g[2], 2, gdal.GDT_Byte)
+    ds.GetRasterBand(1).WriteArray(body.astype("uint8"))
+    gdal.SieveFilter(ds.GetRasterBand(1), None, ds.GetRasterBand(2), model.BIG, 4)      # borra los cuerpos chicos
+    big = (ds.GetRasterBand(2).ReadAsArray() > 0) & body
+    masks = {"intrusivo": body, "grande": big, "chico": body & ~big, "orilla": ~body, "roca_relleno": kinds == gold.COVER,
+             "roca_caliza": rock == model.LIME, "roca_metamorfica": rock == model.META, "roca_riolita": rock == model.RHYOLITE}
+    masks.update((k, burn(v, g, epsg, touched=True) > 0) for k, v in model.lines(rows).items())
+    far = {}
+    for k, mask in masks.items():
+        d = distance(mask)
+        far[k] = np.full(mask.shape, 1e5, "float32") if d is None else d
+    core = np.s_[n:n + m["rock"].shape[0], n:n + m["rock"].shape[1]]
+    return {k: v[core] for k, v in model.features(rock, age, kinds, w["touch"], w["parts"], far).items()}
