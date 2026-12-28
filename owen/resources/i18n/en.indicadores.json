@@ -1,0 +1,10 @@
+{
+ "Indica una sola capa por condición. Comprueba los nombres, los campos y los valores del proyecto.": "Specify one layer per condition. Check the project names, fields and values.",
+ "Para este análisis necesito que ambas capas tengan el mismo SRC conocido.": "Both layers need the same known CRS for this analysis.",
+ "Calculo el porcentaje que ocupa «%s» en cada zona y ordeno los resultados.": "I calculate the percentage covered by “%s” in each zone and sort the results.",
+ "Calculo la superficie de «%s» en hectáreas por zona y muestro hasta 50 filas.": "I calculate the area of “%s” in hectares per zone and show up to 50 rows.",
+ "Sumo «%s» por zona y coloreo la tasa por %s habitantes usando «%s».": "I sum “%s” by zone and map the rate per %s people using “%s”.",
+ "Comparo por «%s» y «%s». Omito nulos y claves sin una coincidencia única en la tabla.": "I compare “%s” and “%s”. I skip nulls and keys without a unique match in the table.",
+ "Delimito el área cercana, resto las exclusiones y dejo una capa de zonas candidatas sin límite administrativo.": "I outline the nearby area and subtract exclusions to create candidate zones without an administrative boundary.",
+ "Hay %d valores de banda con reflectancia calibrada fuera de [-2, 2]. Revisa la calidad de esos píxeles.": "%d calibrated band values fall outside [-2, 2]. Check the quality of those pixels."
+}

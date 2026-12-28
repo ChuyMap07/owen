@@ -217,12 +217,17 @@ def calculate(index, inputs):
     elif any(r.assumed_reflectance for r in readers.values()):
         notes.append("Resultado provisional. Confirma que las bandas flotantes sin escala ya contienen reflectancia.")
     result = np.empty((ref.RasterYSize, ref.RasterXSize), dtype="float32")
+    extremes = 0
     for y in range(0, ref.RasterYSize, 256):
         win = (0, y, ref.RasterXSize, min(256, ref.RasterYSize - y))
         arrays = [r.read(win) for r in readers.values()]
         x, z = arrays[:2]
-        if index in ("evi", "savi") and any(np.any(np.abs(a) > 2) for a in arrays):
-            raise ToolError("EVI y SAVI requieren reflectancia. Falta una escala fiable.")
+        if index in ("evi", "savi"):
+            for reader, a in zip(readers.values(), arrays):
+                unusual = np.count_nonzero(np.abs(a) > 2)
+                if unusual and (reader.unknown_dn or reader.assumed_reflectance):
+                    raise ToolError("EVI y SAVI requieren reflectancia. Falta una escala fiable.")
+                extremes += unusual
         num, den = x - z, x + z
         if index == "savi":
             num, den = 1.5 * num, den + 0.5
@@ -237,6 +242,8 @@ def calculate(index, inputs):
     result[~np.isfinite(result)] = np.nan
     if not np.any(np.isfinite(result)):
         raise ToolError("El índice salió vacío. Revisa máscaras, bandas y denominadores.")
+    if extremes:
+        notes.append("Hay %d valores de banda con reflectancia calibrada fuera de [-2, 2]. Revisa la calidad de esos píxeles." % extremes)
     if np.nanmin(result) < -1 or np.nanmax(result) > 1:
         notes.append("Hay valores fuera de [-1, 1]. Revisa reflectancias y denominadores. Se conservan sin recorte.")
     return result, notes

@@ -121,6 +121,15 @@ def test(folder):
     masked, notes = calculate("ndvi", inputs)
     assert all("SCL" in note for note in notes)
     assert np.allclose(masked[:, :2], 2/3) and np.isnan(masked[:, 2:]).all()
+    # Un píxel extremo calibrado no invalida una escena entera. Sin escala conserva la protección.
+    blue = raster(root / "azul.tif", [23000, 1000, 4000, 7000], scale=(0.0001, -0.1))
+    red = raster(root / "rojo.tif", [4000]*4, scale=(0.0001, -0.1))
+    nir = raster(root / "nir.tif", [6000]*4, scale=(0.0001, -0.1))
+    evi, notes = calculate("evi", {"nir": (nir, 1), "red": (red, 1), "blue": (blue, 1)})
+    assert np.isclose(evi[0, 0], 2.5*(.5-.3)/(.5+6*.3-7.5*2.2+1))
+    assert any("fuera de [-2, 2]" in n for n in notes)
+    unknown = raster(root / "sin_escala.tif", [23000]*4)
+    reject(calculate, "savi", {"nir": (unknown, 1), "red": (unknown, 1)})
     print("OK · 10 índices, Landsat L1/L2, Sentinel-2 SAFE, QA_PIXEL, SCL a 20 m, escalas y mallas")
 
 

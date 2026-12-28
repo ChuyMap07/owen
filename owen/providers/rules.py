@@ -666,6 +666,14 @@ class RulesProvider(ModelProvider):
                 return _dump("answer", "El layout '%s' está vacío." % data.get("layout", ""))
             return _dump("answer", "Elementos de '%s':\n%s" % (
                 data.get("layout", ""), "\n".join("- " + describe_item(i) for i in items)))
+        # En las comparaciones por zona la fórmula ya está en el plan y en el campo virtual.
+        # La respuesta del chat debe mostrar los datos, sin anteponer una expresión de varias líneas.
+        if ([r.get("tool") for r in results] in (["duplicate_layer", "add_calculated_field", "query_features"],
+                                                 ["duplicate_layer", "add_calculated_field", "set_graduated_style"])
+                and all(r.get("ok") for r in results)
+                and (results[1].get("result") or {}).get("field") in
+                ("cobertura_pct", "cobertura_ha", "valor_tabla", "tasa_100", "tasa_1000", "tasa_10000", "tasa_100000")):
+            results = [results[-1], results[0]]
         msgs = [r["result"].get("message") for r in results
                 if r.get("ok") and isinstance(r.get("result"), dict) and r["result"].get("message")]
         return _dump("answer", " ".join(msgs) or "Hecho.")
