@@ -1,0 +1,81 @@
+﻿mina,carta,parte_del_tajo_evaluable,variable,valor_en_el_tajo,promedio_de_la_carta,lugar_en_la_carta_0_100,aporte_al_puntaje_sola
+Ocampo,H12-D88,1.0,Owen intrusivo,0.0,0.126,18,-0.166
+Ocampo,H12-D88,1.0,Owen contactos,0.313,0.248,68,0.148
+Ocampo,H12-D88,1.0,Owen falla,0.296,0.406,42,-0.057
+Ocampo,H12-D88,1.0,alteracion,0.0,0.0,50,0.0
+Ocampo,H12-D88,1.0,halo 0-500 m,0.0,0.02,51,-0.012
+Ocampo,H12-D88,1.0,halo 500-1000 m,0.0,0.027,52,-0.002
+Ocampo,H12-D88,1.0,halo 1000-3000 m,0.0,0.135,48,-0.001
+Ocampo,H12-D88,1.0,halo 3000-5000 m,0.0,0.125,50,-0.021
+Ocampo,H12-D88,1.0,quiebres,0.0,0.028,10,-0.039
+Ocampo,H12-D88,1.0,cruces,0.0,0.016,29,0.001
+Ocampo,H12-D88,1.0,relleno,0.0,0.074,14,-0.018
+Ocampo,H12-D88,1.0,tpi300,0.663,0.5,76,0.03
+Ocampo,H12-D88,1.0,tpi1500,0.813,0.5,83,0.096
+Ocampo,H12-D88,1.0,tpi3000,0.878,0.5,89,0.151
+Ocampo,H12-D88,1.0,rug300,0.547,0.5,55,0.025
+Ocampo,H12-D88,1.0,rug1500,0.496,0.5,50,-0.001
+Ocampo,H12-D88,1.0,curvatura,0.667,0.5,76,0.03
+Ocampo,H12-D88,1.0,ruptura,0.519,0.5,53,0.011
+Ocampo,H12-D88,1.0,oxidos,0.685,0.5,97,-0.012
+Ocampo,H12-D88,1.0,arcillas,0.492,0.5,13,-0.0
+Los Filos,E14-C17,1.0,Owen intrusivo,0.904,0.281,96,0.467
+Los Filos,E14-C17,1.0,Owen contactos,0.211,0.184,52,0.071
+Los Filos,E14-C17,1.0,Owen falla,0.057,0.399,10,-0.222
+Los Filos,E14-C17,1.0,alteracion,0.0,0.019,16,-0.045
+Los Filos,E14-C17,1.0,halo 0-500 m,0.667,0.069,94,0.224
+Los Filos,E14-C17,1.0,halo 500-1000 m,-0.0,0.076,17,-0.012
+Los Filos,E14-C17,1.0,halo 1000-3000 m,-0.0,0.248,10,0.027
+Los Filos,E14-C17,1.0,halo 3000-5000 m,-0.0,0.203,17,-0.028
+Los Filos,E14-C17,1.0,quiebres,0.0,0.072,12,-0.078
+Los Filos,E14-C17,1.0,cruces,0.0,0.035,22,0.008
+Los Filos,E14-C17,1.0,relleno,0.041,0.013,95,0.003
+Los Filos,E14-C17,1.0,tpi300,0.577,0.5,63,-0.002
+Los Filos,E14-C17,1.0,tpi1500,0.693,0.5,71,0.01
+Los Filos,E14-C17,1.0,tpi3000,0.774,0.5,79,-0.008
+Los Filos,E14-C17,1.0,rug300,0.285,0.5,26,-0.098
+Los Filos,E14-C17,1.0,rug1500,0.231,0.5,23,-0.112
+Los Filos,E14-C17,1.0,curvatura,0.583,0.5,63,-0.003
+Los Filos,E14-C17,1.0,ruptura,0.428,0.5,42,-0.046
+Los Filos,E14-C17,1.0,oxidos,0.5,0.5,50,0.0
+Los Filos,E14-C17,1.0,arcillas,0.5,0.5,50,-0.0
+Palmarejo,G12-B38,1.0,Owen intrusivo,0.102,0.305,30,-0.195
+Palmarejo,G12-B38,1.0,Owen contactos,0.217,0.213,41,0.012
+Palmarejo,G12-B38,1.0,Owen falla,0.516,0.309,74,0.087
+Palmarejo,G12-B38,1.0,alteracion,0.0,0.0,50,0.0
+Palmarejo,G12-B38,1.0,halo 0-500 m,-0.0,0.052,22,-0.03
+Palmarejo,G12-B38,1.0,halo 500-1000 m,-0.0,0.062,24,-0.005
+Palmarejo,G12-B38,1.0,halo 1000-3000 m,-0.0,0.308,7,0.039
+Palmarejo,G12-B38,1.0,halo 3000-5000 m,1.0,0.274,88,0.044
+Palmarejo,G12-B38,1.0,quiebres,0.0,0.0,50,0.0
+Palmarejo,G12-B38,1.0,cruces,0.0,0.001,85,0.0
+Palmarejo,G12-B38,1.0,relleno,0.0,0.059,45,-0.003
+Palmarejo,G12-B38,1.0,tpi300,0.769,0.5,89,-0.013
+Palmarejo,G12-B38,1.0,tpi1500,0.908,0.5,93,0.04
+Palmarejo,G12-B38,1.0,tpi3000,0.808,0.5,82,0.026
+Palmarejo,G12-B38,1.0,rug300,0.523,0.5,52,0.012
+Palmarejo,G12-B38,1.0,rug1500,0.568,0.5,57,0.031
+Palmarejo,G12-B38,1.0,curvatura,0.78,0.5,89,-0.014
+Palmarejo,G12-B38,1.0,ruptura,0.655,0.5,69,0.111
+Palmarejo,G12-B38,1.0,oxidos,0.5,0.5,51,0.0
+Palmarejo,G12-B38,1.0,arcillas,0.5,0.5,49,-0.0
+San Francisco,H12-A79,0.29,Owen intrusivo,0.006,0.558,3,-0.594
+San Francisco,H12-A79,0.29,Owen contactos,0.152,0.2,33,-0.143
+San Francisco,H12-A79,0.29,Owen falla,0.486,0.7,14,-0.107
+San Francisco,H12-A79,0.29,alteracion,0.0,0.059,69,-0.142
+San Francisco,H12-A79,0.29,halo 0-500 m,0.0,0.102,45,-0.044
+San Francisco,H12-A79,0.29,halo 500-1000 m,0.0,0.08,47,-0.007
+San Francisco,H12-A79,0.29,halo 1000-3000 m,0.0,0.28,37,0.047
+San Francisco,H12-A79,0.29,halo 3000-5000 m,0.0,0.16,50,-0.03
+San Francisco,H12-A79,0.29,quiebres,0.14,0.122,70,0.018
+San Francisco,H12-A79,0.29,cruces,0.014,0.156,33,0.063
+San Francisco,H12-A79,0.29,relleno,0.718,0.344,90,0.008
+San Francisco,H12-A79,0.29,tpi300,0.503,0.501,50,0.0
+San Francisco,H12-A79,0.29,tpi1500,0.717,0.501,76,0.022
+San Francisco,H12-A79,0.29,tpi3000,0.716,0.501,74,0.012
+San Francisco,H12-A79,0.29,rug300,0.429,0.501,42,-0.038
+San Francisco,H12-A79,0.29,rug1500,0.834,0.5,84,0.139
+San Francisco,H12-A79,0.29,curvatura,0.5,0.501,50,-0.0
+San Francisco,H12-A79,0.29,ruptura,0.52,0.501,51,0.013
+San Francisco,H12-A79,0.29,oxidos,0.505,0.5,57,0.001
+San Francisco,H12-A79,0.29,arcillas,0.406,0.5,29,0.003

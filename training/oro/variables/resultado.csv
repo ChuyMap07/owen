@@ -1,0 +1,31 @@
+﻿modo,variable,sitios_20,de,pct,auc,p,p_holm,oro_vs_otras,otras_20_pct,visitas_500m,visitas_1km,Ocampo,Los Filos,Palmarejo,San Francisco,pasa
+greenfield,punto de partida,520,975,53.3,0.748,nan,nan,0.558,49.4,60,64,43,70,42,8,
+greenfield,halo de intrusivos,521,975,53.4,0.75,0.9095,1.0,0.55,50.7,68,71,39,81,47,5,False
+greenfield,quiebres de falla,523,975,53.6,0.744,0.1412,1.0,0.564,50.0,63,62,42,69,39,11,False
+greenfield,cruces de falla,513,975,52.6,0.743,0.0044,0.0526,0.569,48.3,60,63,43,70,43,9,False
+greenfield,junto al relleno,523,975,53.6,0.748,0.5428,1.0,0.562,49.3,60,67,42,69,42,9,False
+greenfield,posición 300 m,522,975,53.5,0.748,0.5165,1.0,0.559,49.4,59,61,46,70,41,8,False
+greenfield,posición 1.5 km,514,975,52.7,0.75,0.1767,1.0,0.561,49.3,57,67,53,70,45,9,False
+greenfield,posición 3 km,517,975,53.0,0.749,0.1412,1.0,0.564,48.3,58,64,60,69,44,9,False
+greenfield,rugosidad 300 m,521,975,53.4,0.751,0.3256,1.0,0.574,50.6,66,72,44,63,42,7,False
+greenfield,rugosidad 1.5 km,512,975,52.5,0.743,0.4784,1.0,0.574,48.7,67,73,39,60,43,13,False
+greenfield,curvatura,521,975,53.4,0.748,0.5122,1.0,0.558,49.4,60,62,46,70,41,8,False
+greenfield,ruptura de pendiente,528,975,54.2,0.75,0.7533,1.0,0.576,50.9,73,79,46,68,49,8,False
+greenfield,óxidos en suelo desnudo,521,975,53.4,0.748,0.3077,1.0,0.558,49.3,62,62,42,70,42,9,False
+greenfield,arcillas en suelo desnudo,521,975,53.4,0.747,0.0004,0.0056,0.556,49.3,60,66,43,70,42,8,False
+greenfield,las 13 juntas (descriptivo),518,975,53.1,0.743,nan,nan,0.57,49.6,76,82,54,65,55,24,
+brownfield,punto de partida,665,975,68.2,0.832,nan,nan,0.61,64.1,93,115,47,72,39,9,
+brownfield,halo de intrusivos,670,975,68.7,0.834,0.2185,1.0,0.6,65.2,110,114,42,69,38,5,False
+brownfield,quiebres de falla,675,975,69.2,0.829,0.0318,0.35,0.607,64.8,91,99,43,70,36,12,False
+brownfield,cruces de falla,665,975,68.2,0.832,0.7438,1.0,0.61,64.1,93,115,47,71,39,9,False
+brownfield,junto al relleno,666,975,68.3,0.831,0.5243,1.0,0.61,64.1,93,113,47,71,39,8,False
+brownfield,posición 300 m,664,975,68.1,0.832,0.883,1.0,0.607,64.3,105,114,54,73,43,9,False
+brownfield,posición 1.5 km,661,975,67.8,0.833,0.2794,1.0,0.606,65.6,106,121,63,75,49,11,False
+brownfield,posición 3 km,662,975,67.9,0.833,0.4458,1.0,0.611,65.9,98,116,68,75,48,10,False
+brownfield,rugosidad 300 m,668,975,68.5,0.835,0.023,0.2758,0.617,65.2,101,116,48,68,39,8,False
+brownfield,rugosidad 1.5 km,668,975,68.5,0.83,0.6932,1.0,0.622,64.8,99,107,42,64,41,10,False
+brownfield,curvatura,665,975,68.2,0.832,0.7891,1.0,0.607,64.3,105,111,54,73,43,10,False
+brownfield,ruptura de pendiente,671,975,68.8,0.834,0.1027,1.0,0.62,66.1,114,117,48,72,45,9,False
+brownfield,óxidos en suelo desnudo,666,975,68.3,0.833,0.6638,1.0,0.61,64.1,97,105,46,72,39,10,False
+brownfield,arcillas en suelo desnudo,657,975,67.4,0.826,0.0003,0.0044,0.598,63.5,98,110,49,70,39,9,False
+brownfield,las 13 juntas (descriptivo),673,975,69.0,0.83,nan,nan,0.6,64.4,100,113,59,59,48,15,
