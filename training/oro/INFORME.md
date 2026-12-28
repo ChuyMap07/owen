@@ -1,7 +1,51 @@
 # Mejorar las 15 visitas del modelo de oro: qué se midió
 
-28 de diciembre de 2026. Todo es en las 131 cartas 1:50 000 del SGM que ya se habían usado; 115 tienen tres o más celdas de roca con oro. **La muestra
-reservada no se abrió**: Chuy pidió evaluar antes otras variables. Por eso no hay todavía una mejora demostrada en cartas nuevas.
+## Prueba final en cartas reservadas (28 de diciembre de 2026)
+
+Chuy autorizó abrir la muestra una sola vez. El plan y las recetas quedaron en GitHub antes (`PLAN.md`, commits `54617a8` y `0c51d44`; código
+`5c1af44`) y no se cambió nada después. De 267 cartas con oro el lector pudo con 239; 212 tienen tres o más celdas con sitio y son las que cuentan:
+62 distritos, 1,965 sistemas. Las otras 28 se quedaron fuera por su cuadrícula, no por su resultado.
+
+| 212 cartas, sistemas distintos alcanzados | 5 visitas | 10 | **15** | Cupos vacíos de 3,180 | Captura al 20 %: por carta / total | No pasan del azar |
+|---|---|---|---|---|---|---|
+| Azar | 23 | 47 | **69** | | 20 % | |
+| Control (pesos publicados sin «fracturas», 500 m) | 70 | 123 | **157** | 9 | 48.1 / 48.7 % | 37 |
+| *Greenfield*: control a 1 km | 76 | 135 | **170** | 291 | igual al control | 37 |
+| *Greenfield*: candidato | 96 | 156 | **205** | 22 | 50.8 / 49.6 % | 31 |
+| *Brownfield*: control con alteración, 500 m | 135 | 215 | **266** | 11 | 61.9 / 62.8 % | 17 |
+| *Brownfield*: control con alteración, 1 km | 146 | 246 | **312** | 252 | igual al anterior | 17 |
+
+| Contra el control, 15 visitas | Por carta | Intervalo del 95 % por distritos | p con Holm | |
+|---|---|---|---|---|
+| Candidato | +0.226 | 0.072 a 0.413 | 0.011 | se confirma |
+| Control a 1 km | +0.061 | 0.000 a 0.110 | 0.112 | no se confirma |
+| Alteración | +0.514 | 0.404 a 0.635 | 0.0002 | se confirma |
+| Alteración a 1 km | +0.731 | 0.545 a 0.936 | 0.0002 | se confirma |
+| Captura al 20 % con alteración (segunda pregunta) | +13.8 puntos | 10.1 a 17.3 | <0.001 | se confirma |
+
+Cómo leerlo:
+
+- **El candidato gana 60 cartas, pierde 37 y empata 115, pero no pasa completo.** El plan pedía que además superara a «sólo selección» (el mapa
+  publicado con la nueva forma de escoger los puntos) y no la supera: −0.005 [−0.135, +0.162]. La ganancia viene de escoger mejor los puntos (206
+  sistemas), no del ajuste por tipo de roca (172 con la selección de antes). «Sólo selección» da +0.231 [0.093, 0.348], pero era descriptiva.
+- **La alteración es reencontrar.** 843 sitios caen dentro de las zonas dibujadas y al azar serían 114.5. El SGM pudo dibujar muchas porque ya
+  conocía la mina. Sirve para buscar cerca de sistemas conocidos; no demuestra que encuentre uno que nadie ha visto.
+- **El mapa reconoce terreno mineralizado, no oro.** Entre un sitio con oro y otra mina sin oro acierta 0.480 sin alteración y 0.523 con ella; tirar
+  una moneda da 0.5.
+- La mayoría de las visitas no llega a un sitio registrado: con alteración a 1 km son 312 sistemas en 2,928 puntos, y 68 de 212 cartas se quedan en
+  cero (112 con el control). Un punto sin registro puede no tener nada o no estar documentado: no se sabe.
+- 30 % de la hoja queda sin evaluar en promedio. En 20 cartas sin ningún rótulo de oro el mapa propuso puntos en todas: no sabe callar.
+- Combinar la nueva selección con la alteración no estaba en el plan y no se midió. La muestra ya se usó: otra receta necesita cartas nuevas.
+
+Datos por carta en `resultados/`; salidas y zonas en `/mnt/project-files/prospeccion/yacimientos/prueba_final/`. Repetir:
+`final.py <medidas> <cartas> resultados/final.csv` y `alteracion_final.py <medidas> <zonas> <sitios> resultados/final.csv resultados/resultado.csv`.
+
+---
+
+# Trabajo previo, en las cartas ya usadas
+
+28 de diciembre de 2026. Lo que sigue se escribió antes de abrir la muestra reservada. Todo es en las 131 cartas 1:50 000 del SGM que ya se habían usado; 115 tienen tres o más celdas de roca con oro. La prueba
+en cartas nuevas es la de arriba.
 
 ## Resultado
 
