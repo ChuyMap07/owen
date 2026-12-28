@@ -65,3 +65,20 @@ Sistemas auríferos distintos alcanzados por las primeras 15 propuestas de cada 
 Chuy pidió evaluar otras variables antes de usar esta muestra. Se habían leído 239 de las 267 cartas (28 las rechaza el lector por su cuadrícula) y 19
 de las 30 sin rótulos Au. Sólo se vio cuántas unidades, líneas, rótulos y símbolos trae cada una: ningún puntaje, mapa, punto ni captura. La prueba
 queda pendiente; si se agrega otro candidato, debe quedar escrito aquí antes de abrirla.
+
+## Plan común de la corrida única (28 de diciembre de 2026, antes de abrir)
+
+Chuy autorizó abrir la muestra una sola vez, con alteración y visitas a 1 km (03:48 UTC). La corre este hilo. Esto manda sobre lo de arriba donde
+difieran.
+
+- **Código congelado**: commit `5c1af444bb8bf30f73937e4b133795a77c409f56` (rama `claude/project-thread-vik31r`), que contiene `final.py`, `visitas.py` y
+  `candidato.json` de aquí sin cambios, y `PLAN_ALTERACION.md`, con la receta de alteración.
+- **Cartas**: las 239 que se pudieron leer de 267; cuentan las que tengan 3 celdas o más con sitio Au. Aparte, 20 de 30 sin rótulos Au.
+- **Cuatro comparaciones** contra el control (pesos publicados sin «fracturas», puntos a 500 m), en sistemas alcanzados con 15 visitas: candidato,
+  control a 1 km, control con alteración, y alteración a 1 km. Cada una se confirma sólo si gana 0.15 o más por carta, su intervalo del 95 % por
+  distritos queda arriba de cero y p < 0.05 con Holm entre las cuatro.
+- El candidato, para proponerse completo, debe además superar a «sólo selección», como ya decía este plan. «Sólo selección» y «sólo mapa» quedan como
+  descripción y ya no pueden proponerse por su cuenta, porque no entran en la corrección de Holm.
+- **Segunda pregunta**, aparte: captura al 20 % con alteración, +5 puntos o más.
+- Greenfield (control, 1 km y candidato) y brownfield (con alteración) se informan por separado. Con alteración se mide reencontrar sistemas
+  conocidos: el SGM pudo dibujar la zona porque ya conocía la mina.
