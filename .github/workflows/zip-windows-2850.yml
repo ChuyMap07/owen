@@ -1,0 +1,46 @@
+name: Comprobar ZIP 2.85.0 en Windows
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zip-windows-2850.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  instalar:
+    if: github.repository == 'ChuyMap07/owen'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: v2.85.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Descargar y verificar la entrega, instalar en un perfil temporal y probar la cartografía
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:RUNNER_TEMP "owen-2.85.0.zip"
+          Invoke-WebRequest -Uri 'https://github.com/ChuyMap07/owen/releases/download/v2.85.0/owen-2.85.0.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'e315d07e2f9277a94a362b0f188f8c7fe2ef662456199ad8c099d8fffb04d3f2') { throw 'ZIP inesperado' }
+          $plugins = Join-Path $env:RUNNER_TEMP "Perfil de prueba México/QGIS/QGIS4/profiles/default/python/plugins"
+          Expand-Archive -LiteralPath $zip -DestinationPath $plugins
+          $tests = Join-Path $plugins 'pruebas'
+          New-Item -ItemType Directory -Path $tests | Out-Null
+          Copy-Item 'pruebas/alteracion_ml.py','pruebas/geologia_estructural_t.py' -Destination $tests
+          Set-Location $plugins
+          python -m pip install numpy
+          if ($LASTEXITCODE) { throw 'No se pudo instalar numpy' }
+          python -c "import owen, pathlib; assert callable(owen.classFactory); assert 'version=2.85.0' in pathlib.Path('owen/metadata.txt').read_text(encoding='utf8').splitlines()"
+          if ($LASTEXITCODE) { throw 'No se pudo cargar el paquete' }
+          python -m compileall -q owen
+          if ($LASTEXITCODE) { throw 'Falló la compilación' }
+          python pruebas/alteracion_ml.py
+          if ($LASTEXITCODE) { throw 'Falló el rayado' }
+          python pruebas/geologia_estructural_t.py
+          if ($LASTEXITCODE) { throw 'Falló geología estructural' }
