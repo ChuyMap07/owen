@@ -33,6 +33,9 @@ jobs:
           $tests = Join-Path $plugins 'pruebas'
           New-Item -ItemType Directory -Path $tests | Out-Null
           Copy-Item 'pruebas/alteracion_ml.py','pruebas/geologia_estructural_t.py' -Destination $tests
+          $scripts = Join-Path $plugins 'scripts'
+          New-Item -ItemType Directory -Path $scripts | Out-Null
+          Copy-Item 'scripts/tr_curso_86.py' -Destination $scripts
           Set-Location $plugins
           python -m pip install numpy
           if ($LASTEXITCODE) { throw 'No se pudo instalar numpy' }
