@@ -24,7 +24,7 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 
 ## El ZIP
 
-La **v14** obtiene [el código fuente](https://codeload.github.com/ChuyMap07/owen/zip/main) de GitHub y conserva una copia en Drive.
+La **v14** obtiene [el código fuente verificado](https://codeload.github.com/ChuyMap07/owen/zip/e58345e6e02124ba5696ca58574660d08931358d) de GitHub y conserva una copia en Drive.
 Si falla la descarga automática, sube ese archivo como **owen-v14-fuentes.zip** a Mi unidad.
 
 Los demás cuadernos usan [`owen-entrenamiento.zip`](https://github.com/ChuyMap07/owen/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen 2.85.0).

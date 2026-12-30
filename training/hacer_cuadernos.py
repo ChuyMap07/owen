@@ -16,6 +16,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "entrenamiento"
 REPO = "ChuyMap07/owen"
+# Código probado de v14. Al cambiar sus datos o el entrenador, actualizar esta revisión y regenerar el cuaderno.
+REVISION_V14 = "e58345e6e02124ba5696ca58574660d08931358d"
 VERSIONS = json.loads((ROOT / "training/versiones.json").read_text(encoding="utf8"))
 WHAT = {
     "v12": "mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas",
@@ -341,9 +343,10 @@ else:
 ''')]
 
 
-def notebook(version, ref="main"):
+def notebook(version, ref=None):
     info = VERSIONS[version]
     revised = version == "v14"
+    ref = ref or (REVISION_V14 if revised else "main")
     values = {
         "@URL@": ("https://codeload.github.com/@REPO@/zip/@REF@" if revised else
                   "https://raw.githubusercontent.com/@REPO@/@REF@/entrenamiento/owen-entrenamiento.zip"),
@@ -378,7 +381,7 @@ def readme():
     meta.read(ROOT / "owen/metadata.txt", encoding="utf8")
     rows = "\n".join("| %d | **%s** | [Abrir en Colab](https://colab.research.google.com/github/%s/blob/main/entrenamiento/owen_%s_colab.ipynb) | %s | %s |" % (
         n, v, REPO, v, i["desde"], WHAT[v][0].upper() + WHAT[v][1:]) for n, (v, i) in enumerate(VERSIONS.items(), 1))
-    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO)
+    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, revision=REVISION_V14)
 
 
 README = '''# Entrenar a Owen en Google Colab
@@ -400,7 +403,7 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 
 ## El ZIP
 
-La **v14** obtiene [el código fuente](https://codeload.github.com/%(repo)s/zip/main) de GitHub y conserva una copia en Drive.
+La **v14** obtiene [el código fuente verificado](https://codeload.github.com/%(repo)s/zip/%(revision)s) de GitHub y conserva una copia en Drive.
 Si falla la descarga automática, sube ese archivo como **owen-v14-fuentes.zip** a Mi unidad.
 
 Los demás cuadernos usan [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).

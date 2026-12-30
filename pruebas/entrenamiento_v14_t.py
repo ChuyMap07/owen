@@ -96,6 +96,7 @@ for split in range(3):
 book = json.loads(books.notebook("v14"))
 code = "\n".join("".join(cell["source"]) for cell in book["cells"] if cell["cell_type"] == "code")
 assert "codeload.github.com" in code and "owen-entrenamiento.zip" not in code
+assert books.REVISION_V14 in code and books.REVISION_V14 in books.readme()
 assert "estrena.json" in code and "z.read(n)" in code and "z.write(datos/n, n)" in code
 assert "reserva_por_familia" in code and "--init-adapter" in code
 print("OK %d BAD 0" % cases)
