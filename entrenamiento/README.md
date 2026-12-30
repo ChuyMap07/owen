@@ -5,7 +5,7 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 | Orden | Versión | Cuaderno | Necesita | Qué aprende |
 |---|---|---|---|---|
 | 1 | **v12** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v12_colab.ipynb) | v11 | Mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas |
-| 2 | **v13** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v13_colab.ipynb) | v12 | Estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas |
+| 2 | **v13** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v13_colab.ipynb) | v12 | Trabajos de varios pasos en una sola petición («recorta, calcula las hectáreas y píntalo»), estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas; repasa más lo que falló en la v12: mapas y animaciones |
 | 3 | **v14** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v14_colab.ipynb) | v13 | Buscador mundial de datos y servicios de mapas |
 | 4 | **v15** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v15_colab.ipynb) | v14 | Informes que se pueden rastrear y bitácora |
 | 5 | **v16** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v16_colab.ipynb) | v15 | Cambios entre fechas con imágenes de satélite |

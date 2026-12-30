@@ -1,9 +1,11 @@
 """Escribe `entrenamiento/`: un cuaderno de Colab por versión (de la plantilla de este archivo), el ZIP con el código y el LEEME.
 
     python training/hacer_cuadernos.py
+    python training/hacer_cuadernos.py --version v13 --commit <SHA> --out <carpeta>     # uno para entregar antes de unir a main: baja el ZIP de ese commit
 
 Se vuelve a correr cuando cambia algo de `training/` o las herramientas de Owen; no se editan los cuadernos a mano. Lo que estrena cada
 versión está en `versiones.json`."""
+import argparse
 import configparser
 import json
 from pathlib import Path
@@ -16,7 +18,7 @@ REPO = "ChuyMap07/owen"
 VERSIONS = json.loads((ROOT / "training/versiones.json").read_text(encoding="utf8"))
 WHAT = {
     "v12": "mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas",
-    "v13": "estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas",
+    "v13": "trabajos de varios pasos en una sola petición («recorta, calcula las hectáreas y píntalo»), estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas; repasa más lo que falló en la v12: mapas y animaciones",
     "v14": "buscador mundial de datos y servicios de mapas",
     "v15": "informes que se pueden rastrear y bitácora",
     "v16": "cambios entre fechas con imágenes de satélite",
@@ -137,7 +139,7 @@ if propio.is_file():
     paquete, origen = propio.read_bytes(), 'esta misma ejecución'
 else:
     try:
-        paquete, origen = bajar('https://raw.githubusercontent.com/@REPO@/main/entrenamiento/owen-entrenamiento.zip'), 'GitHub'
+        paquete, origen = bajar('https://raw.githubusercontent.com/@REPO@/@REF@/entrenamiento/owen-entrenamiento.zip'), 'GitHub'
         zipfile.ZipFile(io.BytesIO(paquete)).testzip()
     except (OSError, zipfile.BadZipFile) as exc:
         local = DRIVE/'owen-entrenamiento.zip'
@@ -303,11 +305,11 @@ else:
 ''')]
 
 
-def notebook(version):
+def notebook(version, ref="main"):
     info = VERSIONS[version]
     cells = []
     for kind, text in CELLS:
-        for key, value in (("@V@", version), ("@ANTES@", info["desde"]), ("@QUE@", WHAT[version]), ("@REPO@", REPO)):
+        for key, value in (("@V@", version), ("@ANTES@", info["desde"]), ("@QUE@", WHAT[version]), ("@REPO@", REPO), ("@REF@", ref)):
             text = text.replace(key, value)
         cell = dict(cell_type="markdown" if kind == "md" else "code", metadata={}, source=text.strip("\n").splitlines(True))
         if kind == "code":
@@ -358,6 +360,17 @@ Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", choices=list(VERSIONS))
+    parser.add_argument("--commit")
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    if args.commit:
+        if not (args.version and args.out and re.fullmatch("[0-9a-f]{40}", args.commit)):
+            parser.error("--commit lleva el SHA completo, --version y --out")
+        path = args.out / ("owen_%s_colab.ipynb" % args.version)
+        path.write_text(notebook(args.version, args.commit), encoding="utf8")
+        return print("OK ·", path)
     OUT.mkdir(exist_ok=True)
     for v in VERSIONS:
         (OUT / ("owen_%s_colab.ipynb" % v)).write_text(notebook(v), encoding="utf8")

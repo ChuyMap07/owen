@@ -33,7 +33,10 @@ with TemporaryDirectory() as tmp:
                                       "print(date.today(), datetime.now().date())\n", encoding="utf8")
     said = subprocess.run([sys.executable, str(Path(tmp) / "con_fecha.py"), "2026-01-31", str(Path(tmp) / "ver.py")], capture_output=True, text=True)
     assert said.stdout.split() == ["2026-01-31"] * 2, said
-assert len(gen.families("v13")) == 6 and gen.families("v13")[0][1] == gen.REVIEW and gen.families("v13")[-1][1] == gen.ROUNDS
+assert len(gen.families("v13")) == 7 and gen.families("v13")[-1][1] == gen.ROUNDS
+# Lo que falló en la v12 se repasa más en la v13, y sólo ahí; los nombres de «refuerzo» que no son familias son temas que existen en el repaso.
+assert gen.families("v13")[0][1][0] == gen.REVIEW[0] * gen.boosted("v13")["mapas"] and gen.families("v14")[0][1] == gen.REVIEW
+assert gen.base_boost("v13") == {"imagen", "basemap_grid", "course_census", "designer", "geo_chart"} and not gen.base_boost("v14")
 
 with TemporaryDirectory() as tmp:
     out = Path(tmp) / "piloto"
@@ -49,6 +52,10 @@ with TemporaryDirectory() as tmp:
     for mod, _rounds in gen.families():
         for counts in summary.values():
             assert all(counts.get(mod.PREFIX + t) for t in mod.TOPICS)
+    # El modelo lee la lista corta de herramientas y la referencia, como en el chat; ningún ejemplo enseña una herramienta que no se le mostró.
+    first = [r for r in rows["train"] if r["meta"]["template"].startswith(own) and len(r["messages"]) == 3]
+    assert sum("Herramientas candidatas" in r["messages"][0]["content"] for r in first) > len(first) * 0.9
+    assert any("Referencia SIG local" in json.dumps(r["messages"], ensure_ascii=False) for r in first)
     assert any(t.startswith(("v9_", "v10_", "v11_")) for t in summary["train"]), "falta el repaso"
     try:
         gen.build(out, 60)

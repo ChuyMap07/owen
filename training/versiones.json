@@ -1,6 +1,7 @@
 {
  "v12": {"desde": "v11", "familias": ["mapas", "atlas", "animacion", "cad"], "refuerzo": []},
- "v13": {"desde": "v12", "familias": ["sitios", "varios_mapas"], "refuerzo": []},
+ "v13": {"desde": "v12", "familias": ["sitios", "varios_mapas", "cadenas"],
+  "refuerzo": {"mapas": 3, "animacion": 4, "atlas": 1.5, "cad": 2, "imagen": 2, "basemap_grid": 2, "course_census": 2, "designer": 2, "geo_chart": 2}},
  "v14": {"desde": "v13", "familias": ["mundo"], "refuerzo": []},
  "v15": {"desde": "v14", "familias": ["informes"], "refuerzo": []},
  "v16": {"desde": "v15", "familias": ["cambios"], "refuerzo": []},

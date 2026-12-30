@@ -17,6 +17,9 @@ import re
 import sys
 from collections import Counter
 
+# Cada ejemplo pasa por todas las reglas de Owen (miles de expresiones): sin esto Python las compila una y otra vez y tarda el triple.
+re._MAXCACHE = 50000
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
@@ -3132,6 +3135,19 @@ def _general_message(m):
     return m
 
 
+def _tools_seen(sample, request, context, api, first):
+    """Las herramientas como las lee el modelo. Si a la lista corta le falta la que se enseña, la completa: no se enseña a adivinar nombres."""
+    if first:
+        from owen.core.toolset import steps_to_general
+        text = tools_text(REGISTRY, request, True, context=context, api=api, compact=True)
+        if sample.get("as_seen"):       # preparar_mapas.py ya se ocupa de lo que falte: pide los parámetros con describe_tools
+            return text
+        steps = steps_to_general(json.loads(sample["target"]).get("steps") or [])
+        if all("\n" + s["tool"] + "(" in text or "\n- " + s["tool"] + "(" in text for s in steps):
+            return text
+    return tools_text(REGISTRY, request, True, context=context, api=api)
+
+
 def _to_messages(sample):
     from owen.core import modes, toolset
     api = toolset.DATASET_API
@@ -3143,13 +3159,18 @@ def _to_messages(sample):
         agent.mode_text = modes.prompt_for(mode)
         agent.extra_text = sample.get("extra") or ""
     else:
+        # Como el chat desde la 2.81.1: en la primera respuesta a una petición, la lista corta de herramientas; después, la completa.
+        first = api >= 2 and not sample["history"][-1]["content"].startswith("RESULTADOS DE HERRAMIENTAS")
         agent = Agent(REGISTRY.names(), REGISTRY.risk_of,
-                      lambda req, ctx=None: tools_text(REGISTRY, req, True, context=ctx, api=api))
+                      lambda req, ctx=None: _tools_seen(sample, req, ctx, api, first))
     if sample.get("lang") not in (None, "es"):
         from owen.core.i18n import reply_line
         agent.lang_text = reply_line(sample["lang"])
     agent.messages = [dict(m) for m in sample["history"]]
     target = {"role": "assistant", "content": sample["target"]}
+    if api >= 2 and mode in (None, "", modes.ACCIONES):
+        from owen.core.assistant_context import reference
+        agent.extra_text = sample.get("extra") or reference(agent.current_request())
     if api >= 2:      # v8+: el modelo ve y escribe las herramientas generales (core/toolset.py)
         agent.tool_api = api
         agent.messages = [_general_message(m) for m in agent.messages]

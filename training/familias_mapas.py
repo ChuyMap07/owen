@@ -21,13 +21,52 @@ def step(tool, **args):
     return {"tool": tool, "args": {k: v for k, v in args.items() if v is not None}}
 
 
+# Más formas de decir lo mismo, sólo para entrenar (v13): son los temas donde la v12 falló más. La clave es la primera frase de cada lista.
+MORE = {
+    "cambia el título a «%s»": ("ese título no va, el bueno es «%s»", "arriba tiene que decir «%s»", "de encabezado quiero «%s»", "sustituye el título por «%s»", "me equivoqué en el título, es «%s»", "el rótulo principal: «%s»"),
+    "agrega el subtítulo «%s»": ("le falta una línea chica bajo el título: «%s»", "segundo renglón del título: «%s»", "bajo el encabezado escribe «%s»", "mete «%s» como subtítulo", "el subtítulo cámbialo por «%s»"),
+    "pon que la fuente es %s": ("aclara en el layout que los datos vienen de %s", "da crédito a %s por los datos en el layout", "abajo anota que la información es de %s", "la procedencia de los datos es %s, inclúyela en el layout",
+                                "en el pie menciona a %s como fuente", "los datos me los pasó %s, que se note en el layout"),
+    "pon que lo elaboró %s": ("el layout lo dibujó %s, anótalo", "que aparezca %s como autor en el layout", "crédito de autoría para %s en el layout", "responsable del mapa: %s", "quien lo hizo fue %s, ponlo en el layout"),
+    "ponle la fecha": ("anota en el layout qué día es hoy", "que el layout diga de cuándo es", "agrega el día de hoy a la lámina", "fecha del día en el layout"),
+    "agrega una nota que diga «%s» %s": ("hace falta un letrero «%s» %s del layout", "quiero un texto chiquito «%s» %s", "ponle la leyenda de advertencia «%s» %s", "inserta el texto «%s» %s de la hoja"),
+    "titula la leyenda «%s»": ("el cuadro de símbolos se debe llamar «%s»", "cambia el nombre de la leyenda a «%s»", "encima de los símbolos escribe «%s»", "la leyenda encabézala con «%s»"),
+    "quita el título de la leyenda": ("a la leyenda le sobra el título", "la leyenda empieza directo con los símbolos, sin título", "elimina el rótulo de la leyenda"),
+    "quita %s de la leyenda": ("%s sobra en la leyenda", "elimina %s del cuadro de símbolos", "no menciones %s en la leyenda", "oculta %s en la simbología del layout"),
+    "en la leyenda deja sólo %s": ("de la leyenda conserva %s y quita lo demás", "en el cuadro de símbolos nada más %s", "la simbología que traiga %s y ya", "reduce la leyenda a %s"),
+    "en la leyenda cambia %s por «%s»": ("en vez de %s, que la leyenda ponga «%s»", "a %s llámale «%s» en la leyenda", "la simbología muestra %s; debería leerse «%s»", "corrige la leyenda: %s se llama «%s»",
+                                         "para la leyenda, %s es «%s»", "que en la leyenda se lea, en lugar de %s, «%s»"),
+    "que la leyenda sólo tenga lo que se ve en el mapa": ("borra de la leyenda las clases que no están en el mapa", "la leyenda sólo con lo que hay en pantalla", "no pongas en la leyenda lo que no se dibuja"),
+    "pásame el layout a algo %s": ("dale otro aire al layout: %s", "transforma el layout, que quede %s", "me gustaría ver el layout %s", "cámbiale el estilo al layout, %s", "haz el layout de nuevo, %s"),
+    "resalta %s en el layout": ("en el layout que se note %s", "haz que %s llame la atención en el layout", "atenúa todo salvo %s", "dale el foco a %s en el layout", "señala %s en la lámina"),
+    "ya no resaltes nada en el layout": ("quítale el foco a esa zona del layout", "que el layout se vea parejo, sin nada resaltado"),
+    "pon la hoja en %s": ("acomoda el layout en %s", "la hoja está al revés, va en %s", "gira la página, la quiero en %s", "necesito la lámina en %s"),
+    "cambia la hoja a %s": ("la impresora es de %s, ajusta el layout", "que el layout quepa en una hoja %s", "redimensiona la lámina a %s", "el papel es %s", "lo pidieron en %s, cambia el tamaño del layout"),
+    "adapta el layout %s": ("me pidieron el layout %s", "acomoda la lámina %s", "reacomoda el layout %s", "ese layout lo voy a usar %s", "prepara el mismo layout %s"),
+    "la hoja de color %s": ("tiñe la página de %s", "quiero el papel del layout %s", "que el fondo de la lámina sea %s", "atrás de todo en el layout, %s"),
+    "agrega al layout la lista de los más altos": ("en el layout falta la lista de los que van primero", "ponle al layout quiénes tienen más", "suma al layout una tabla corta con los mayores"),
+    "agrega el mapa de ubicación": ("que se vea en qué parte del país está, con un mapita en el layout", "ponle su mapa de localización a la lámina", "quiero un recuadro de ubicación en el layout"),
+    "agrega otra página al layout": ("el layout necesita dos páginas", "súmale una hoja al layout", "crea una página nueva en ese layout"),
+    "ponle al layout %s": ("los colores del layout van con %s", "pinta el layout con %s", "que la lámina lleve %s"),
+    "pinta %s en pastel": ("suaviza los colores de %s con pastel", "%s se ve muy fuerte, pásalo a pastel", "tonos pastel en %s", "a %s ponle colores pastel"),
+    "pinta %s por %s en colores pastel": ("%s: colores pastel según %s", "divide %s por %s y usa pastel", "de %s quiero ver %s, en tonos pastel", "haz %s temático por %s, paleta pastel", "muestra %s con %s en pastelitos", "%s, tonos pastel, por %s"),
+    " y hazme el mapa para imprimir": (", y enseguida el layout en pastel", " y ya con eso la lámina", ", además arma el mapa", " y termina con el layout", ", con su lámina"),
+    "mapa de México con %s": ("¿en qué partes de México hay más y menos? muéstrame %s", "pinta el país según %s", "quiero comparar en todo México %s", "ponme en un mapa del país %s", "distribución de %s en México", "un mapa nacional con %s",
+                              "¿cómo anda el país en %s? hazlo mapa", "un mapa de México completo, con %s"),
+    "pon %s en %s": ("%s se ve mejor con la letra %s", "tipo de letra de %s: %s", "ponle a %s la fuente %s"), "haz más grande %s": ("crece %s", "%s debe verse de lejos, agrándalo", "dale más tamaño a %s"),
+    "haz más chico %s": ("encoge %s", "%s se ve demasiado, redúcelo", "quítale tamaño a %s"), "mueve %s %s": ("%s va mejor %s", "recorre %s %s", "%s estorba, ponlo %s", "traslada %s %s", "cambia de lugar %s, va %s"),
+    "quita %s": ("%s está de más", "no hace falta %s, quítalo", "deshazte de %s", "retira %s"), "la leyenda en %s columnas": ("la leyenda está muy larga, repártela en %s columnas", "leyenda de %s columnas"),
+    "la barra de escala en %s": ("cambia las unidades de la barra de escala a %s", "que la escala gráfica marque %s"), "ponle marco %s a %s": ("dibuja un marco %s en %s", "ponle un contorno %s a %s"),
+}
+
+
 def part(split, items):
     """Reparto de palabras: 4 de cada 6 para entrenar, 1 para validar y 1 para la prueba."""
     items = list(items)
     if len(items) < 6:
         return items
     keep = [x for k, x in enumerate(items) if (k % 6 < 4, k % 6 == 4, k % 6 == 5)[split]]
-    return keep or items
+    return (keep or items) + (list(MORE.get(items[0], ())) if split == 0 and isinstance(items[0], str) else [])
 
 
 # ------------------------------------------------------------------------------------------------------ datos ficticios
@@ -428,7 +467,7 @@ def legend_change(split, rng, w):
 def page_change(split, rng):
     def words(*options):
         return rng.choice(part(split, options))
-    kind = rng.choice(("style", "style", "focus", "focus", "nofocus", "orientation", "size", "screen", "background", "ranking", "inset", "add", "wada"))
+    kind = rng.choice(("style", "style", "focus", "focus", "nofocus", "orientation", "size", "both", "screen", "background", "ranking", "inset", "add", "wada"))
     if kind == "style":
         s = rng.choice(list(STYLE))
         return words("pásame el layout a algo %s", "ese mismo layout pero %s", "cambia el layout, lo quiero %s", "rehaz el layout %s", "el layout mejor %s",
@@ -448,6 +487,10 @@ def page_change(split, rng):
         p = rng.choice(("a3", "a4", "oficio", "doble carta", "carta"))
         return words("cambia la hoja a %s", "pasa el layout a tamaño %s", "lo voy a imprimir en %s, ajusta la hoja", "hoja %s para el layout", "la página tamaño %s",
                      "el layout en %s") % p, step("edit_layout_page", size=p)
+    if kind == "both":
+        p, o = rng.choice(("a3", "a4", "oficio", "doble carta", "carta")), rng.choice(("vertical", "horizontal"))
+        return words("el layout en %s y %s", "cambia la hoja del layout a %s en %s", "página %s, %s, para el layout", "quiero la lámina en %s, orientación %s", "pon el layout tamaño %s, en %s",
+                     "deja la hoja del layout en %s %s") % (p, o), step("edit_layout_page", size=p, orientation=o)
     if kind == "screen":
         s = rng.choice(list(SCREEN))
         return words("adapta el layout %s", "quiero ese layout %s", "ajusta la lámina %s", "el layout, ahora %s", "convierte el layout %s", "deja el layout listo %s") % \

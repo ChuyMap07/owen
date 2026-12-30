@@ -26,11 +26,25 @@ VERSIONS = json.loads((HERE / "versiones.json").read_text(encoding="utf8"))
 ROUNDS = (32, 4, 8)
 REVIEW = (8, 1, 3)
 RESULTS = "RESULTADOS DE HERRAMIENTAS"
-BOOST = 2                   # las familias de «refuerzo» repasan esto por ocho vueltas: es lo que se ajusta con cada resultado
+# «refuerzo» de versiones.json = lo que se ajusta con el resultado de la versión anterior: {familia o tema: cuántas veces más repaso}. Una lista
+# vale por el doble. Los temas que no son de una familia (`imagen`, `basemap_grid`…) son plantillas del repaso de siempre.
+BOOST = 2
 
 
 def latest():
     return list(VERSIONS)[-1]
+
+
+def boosted(version):
+    """{familia o tema: factor} de lo que esa versión repasa más."""
+    extra = VERSIONS[version]["refuerzo"]
+    return dict(extra) if isinstance(extra, dict) else {f: BOOST for f in extra}
+
+
+def base_boost(version):
+    """Los temas del repaso de siempre que esa versión refuerza."""
+    own = {f for info in VERSIONS.values() for f in info["familias"]}
+    return set(boosted(version)) - own
 
 
 def families(version=None):
@@ -38,12 +52,12 @@ def families(version=None):
     version = version or latest()
     if version not in VERSIONS:
         raise ValueError("No conozco la versión %s. Hay: %s" % (version, ", ".join(VERSIONS)))
-    out = []
+    out, more = [], boosted(version)
     for name, info in VERSIONS.items():
         for f in info["familias"]:
             rounds = ROUNDS if name == version else REVIEW
-            if name != version and f in VERSIONS[version]["refuerzo"]:
-                rounds = (REVIEW[0] * BOOST,) + REVIEW[1:]
+            if name != version and f in more:
+                rounds = (REVIEW[0] * more[f],) + REVIEW[1:]
             out.append((importlib.import_module("familias_" + f), rounds))
         if name == version:
             return out
@@ -75,18 +89,18 @@ def asked(r):
 
 def rows_of(g, case, prefix, rng, number, describe=False):
     """Filas de un caso. Con `describe`, si el prompt no trae los parámetros de una herramienta son dos: pedirlos y, ya con ellos, el paso."""
-    direct = row(g, case, prefix, rng, number)
+    direct = row(g, case, prefix, rng, number, as_seen=describe)
     if not describe:
         return [direct]
-    shown = direct["messages"][0]["content"].split("DETALLADAS PARA ESTA PETICIÓN:")[-1]
+    shown = "\n" + direct["messages"][0]["content"].split("DETALLADAS PARA ESTA PETICIÓN:")[-1].replace("\n- ", "\n")
     steps = json.loads(direct["messages"][-1]["content"]).get("steps") or []
-    names = list(dict.fromkeys(s["tool"] for s in steps if "- %s(" % s["tool"] not in shown))
+    names = list(dict.fromkeys(s["tool"] for s in steps if "\n%s(" % s["tool"] not in shown))
     if not names:
         return [direct]
-    return [row(g, case, prefix, rng, number, names, k) for k in (0, 1)]
+    return [row(g, case, prefix, rng, number, names, k, True) for k in (0, 1)]
 
 
-def row(g, case, prefix, rng, number, missing=(), sample=-1):
+def row(g, case, prefix, rng, number, missing=(), sample=-1, as_seen=False):
     """Fila de entrenamiento con el mismo texto de sistema que verá el modelo dentro de QGIS."""
     before = case.context
     if case.history:
@@ -107,10 +121,11 @@ def row(g, case, prefix, rng, number, missing=(), sample=-1):
         conv.assistant("tools", "Reviso los parámetros de %s." % ", ".join(missing), [{"tool": "describe_tools", "args": {"names": list(missing)}}])
         conv.results(("describe_tools", True, {n: g.REGISTRY.get(n).describe() for n in missing}))
     conv.assistant("tools" if case.steps else "ask", case.reply, case.steps)
+    conv.samples[sample]["as_seen"] = as_seen
     messages = g.to_messages(conv.samples[sample])
     for s in json.loads(messages[-1]["content"]).get("steps") or []:
         g.REGISTRY.get(s["tool"]).validate(s["args"])
-        if s["tool"] not in messages[0]["content"]:
+        if not as_seen and s["tool"] not in messages[0]["content"]:
             raise LookupError("El enrutador no ofreció %s en: %s" % (s["tool"], case.request))
     return {"messages": messages, "meta": dict(template=prefix + case.topic, conversation=number, turn=len(messages) // 2 - 1,
                                                    lang=case.lang)}
@@ -128,6 +143,17 @@ def order(fresh, old, new):
     return interleave(first, interleave([r for r in fresh if not r["meta"]["template"].startswith(new)], old))
 
 
+def first_ones(rows, wanted, each=3):
+    """Adelanta unas cuantas de cada tema reforzado: con una sola pregunta por tema no se sabe si se olvidó."""
+    head, count = [], Counter()
+    for r in rows:
+        t = r["meta"]["template"]
+        if t in wanted and count[t] < each:
+            count[t] += 1
+            head.append(r)
+    return head + [r for r in rows if not any(r is h for h in head)]
+
+
 def is_exam(r):
     return r["meta"]["template"].startswith("examen")
 
@@ -142,7 +168,11 @@ def build(out, conversations=5000, seed=2030, version=None):
     new = tuple(m.PREFIX for m, rounds in known if rounds is ROUNDS)
     with TemporaryDirectory() as folder:
         previous = Path(folder) / "repaso"
-        base.build(previous, conversations, seed)
+        usual, v11.BOOST = v11.BOOST, v11.BOOST | base_boost(version)
+        try:
+            base.build(previous, conversations, seed)
+        finally:
+            v11.BOOST = usual
         base.verify(previous)
         import generate_dataset as g
         exam = [rows_of(g, case, "examen_" + m.PREFIX, random.Random(13), 990000 + k, describes(m))[-1]
@@ -179,13 +209,14 @@ def build(out, conversations=5000, seed=2030, version=None):
                             fresh.append(r)
             rng.shuffle(fresh)
             if split == 2:
-                rows = exam + order(fresh, old, new)
+                rows = exam + order(fresh, first_ones(old, base_boost(version)), new)
             else:
                 rows = old + fresh
                 rng.shuffle(rows)
             v11.write(out / (name + ".jsonl"), rows)
             summary[name] = dict(Counter(r["meta"]["template"] for r in rows))
         (out / "resumen_mapas.json").write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf8")
+        (out / "estrena.json").write_text(json.dumps([x + p for p in new for x in ("", "examen_")]), encoding="utf8")
         (out / ".incremental").write_text("mapas %s sobre %s\n" % (version, label), encoding="utf8")
     verify(out, version)
     return summary
@@ -212,7 +243,7 @@ def verify(out, version=None):
             raise ValueError("Hay preguntas reservadas en " + name)
         if name == "test":                  # la traducción pudo cambiarlas o moverlas: vuelven las originales
             new = [r for r in rows if r["meta"]["template"].startswith(prefixes)]
-            rows = exam + order(new, [r for r in rows if not is_exam(r) and not r["meta"]["template"].startswith(prefixes)], newest)
+            rows = exam + order(new, [r for r in first_ones(rows, base_boost(mark[1])) if not is_exam(r) and not r["meta"]["template"].startswith(prefixes)], newest)
         have = {r["meta"]["template"] for r in rows}
         missing = [m.PREFIX + t for m in mods for t in m.TOPICS if m.PREFIX + t not in have]
         if missing:
