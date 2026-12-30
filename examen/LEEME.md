@@ -36,6 +36,9 @@ sin las reglas. Con 3 hilos de CPU, Owen tarda entre 1 y 2 horas.
 
 ## Resultados
 
+**Todas las corridas juntas, por grupo y pregunta por pregunta, están en [RESULTADOS.md](RESULTADOS.md).** Lo escribe
+`python examen/tabla.py`: correrlo cada vez que se guarde una corrida nueva en `examen/resultados/`.
+
 El detalle por pregunta está en `examen/resultados/`. Una sola corrida de cada uno, en Linux con QGIS 4.4 y 3 hilos de CPU.
 Tres o cuatro peticiones de diferencia entre dos versiones pueden ser casualidad.
 
