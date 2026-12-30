@@ -1,6 +1,7 @@
 """Escribe `entrenamiento/`: un cuaderno de Colab por versión (de la plantilla de este archivo), el ZIP con el código y el LEEME.
 
     python training/hacer_cuadernos.py
+    python training/hacer_cuadernos.py --version v14                                 # sólo ese cuaderno y la guía
     python training/hacer_cuadernos.py --version v13 --commit <SHA> --out <carpeta>     # uno para entregar antes de unir a main: baja el ZIP de ese commit
 
 Se vuelve a correr cuando cambia algo de `training/` o las herramientas de Owen; no se editan los cuadernos a mano. Lo que estrena cada
@@ -15,11 +16,13 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "entrenamiento"
 REPO = "ChuyMap07/owen"
+# Código probado de v14. Al cambiar sus datos o el entrenador, actualizar esta revisión y regenerar el cuaderno.
+REVISION_V14 = "e58345e6e02124ba5696ca58574660d08931358d"
 VERSIONS = json.loads((ROOT / "training/versiones.json").read_text(encoding="utf8"))
 WHAT = {
     "v12": "mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas",
     "v13": "trabajos de varios pasos en una sola petición («recorta, calcula las hectáreas y píntalo»), estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas; repasa más lo que falló en la v12: mapas y animaciones",
-    "v14": "buscador mundial de datos y servicios de mapas",
+    "v14": "buscador mundial y servicios de mapas, consultas, selección y geoprocesos encadenados. Repasa sitios, mapas, animaciones y cómo seguir la conversación",
     "v15": "informes que se pueden rastrear y bitácora",
     "v16": "cambios entre fechas con imágenes de satélite",
     "v17": "guardar y repetir procedimientos",
@@ -40,6 +43,41 @@ def package(path):
                 z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), f.read_bytes(), zipfile.ZIP_DEFLATED, 9)
 
 
+# La v14 usa el código del repositorio. Así funciona con el generador revisado
+# aunque el paquete compartido por los demás cuadernos sea anterior.
+ANTERIOR_V14 = '''
+informe_previo = previo.parent/'resultado.json'
+if informe_previo.is_file():
+    identificador = json.loads(informe_previo.read_text(encoding='utf8'))['catalog_entry']['id']
+    if identificador != 'owen-1.7b-' + ANTES:
+        raise RuntimeError('El informe de la carpeta elegida es de %s. Revisa la carpeta de la %s.' % (identificador, ANTES))
+'''
+
+FUENTE_V14 = '''
+carpetas = [p for p in raiz.iterdir() if p.is_dir() and (p/'training/versiones.json').is_file()]
+if len(carpetas) == 1:
+    raiz = carpetas[0]
+config = raiz/'training/versiones.json'
+if not config.is_file() or not json.loads(config.read_text(encoding='utf8')).get(VERSION, {}).get('adelanto'):
+    raise RuntimeError('Este código es anterior a la revisión de v14. Conserva por separado cualquier ejecución anterior y usa el cuaderno actualizado.')
+huella = hashlib.sha256(paquete).hexdigest()
+if ficha.get('codigo_sha256', huella) != huella:
+    raise RuntimeError('El código cambió desde la última sesión. Recupera el codigo.zip de esa ejecución antes de continuar.')
+ficha['codigo_sha256'] = huella
+'''
+
+INFORME_V14 = '''
+    print('Comparación del LoRA en ejemplos sintéticos. El examen de QGIS se hace aparte con el GGUF.')
+    print('Familia                 antes   después   ganadas   perdidas   omitidas')
+    for tema, d in informe['reserva_por_familia'].items():
+        print('%-20s %3d/%-3d %3d/%-3d %8d %10d %10d' % (
+            tema, d['antes'], d['n'], d['despues'], d['n'], d['ganadas'], d['perdidas'], d['omitidas']))
+    print('Aciertos estrictos en toda la muestra, en porcentaje')
+    print('Antes  ', informe['base_estricta'])
+    print('Después', informe['tuned_estricta'])
+    print('Temas nuevos y repaso', informe['olvido'])
+'''
+
 CELLS = [("md", '''
 # Owen @V@ · Entrenamiento en Google Colab
 
@@ -53,7 +91,7 @@ Le enseña a Owen: **@QUE@**. Repasa todo lo anterior y no publica nada.
 
 **Si Colab se desconecta,** vuelve a hacer lo mismo: continúa donde se quedó, porque todo se guarda en tu Drive.
 
-**Al terminar,** manda a Claude el archivo `resultado.json` de `Mi unidad/owen-entrenamiento-@V@`. Entrena la versión siguiente después de revisarlo.
+**Al terminar,** @ENTREGA@ el archivo `resultado.json` de `Mi unidad/owen-entrenamiento-@V@`. Entrena la versión siguiente después de revisarlo.
 '''), ("md", '''
 ## 1. Conecta Drive y busca el modelo @ANTES@
 '''), ("code", '''
@@ -97,7 +135,7 @@ if not previos:
 if len(previos) > 1:
     raise RuntimeError('Hay varios modelos %s. Escribe arriba, en EJECUCION_ANTERIOR, la carpeta que quieres usar: %s'
                        % (ANTES, ', '.join(p.parent.name for p in previos)))
-previo = previos[0]
+previo = previos[0]@ANTERIOR@
 huella_previo = hashlib.sha256(next(previo.glob('adapter_model.*')).read_bytes()).hexdigest()
 print('Modelo de partida:', previo)
 
@@ -121,7 +159,7 @@ else:
 '''), ("md", '''
 ## 2. Trae el código
 
-Se baja solo de GitHub. Si no se puede, sube `owen-entrenamiento.zip` a `Mi unidad` y vuelve a ejecutar todo.
+Se baja solo de GitHub. Si no se puede, sube `@ARCHIVO@` a `Mi unidad` y vuelve a ejecutar todo.
 '''), ("code", '''
 def bajar(url):
     pedido = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -139,19 +177,19 @@ if propio.is_file():
     paquete, origen = propio.read_bytes(), 'esta misma ejecución'
 else:
     try:
-        paquete, origen = bajar('https://raw.githubusercontent.com/@REPO@/@REF@/entrenamiento/owen-entrenamiento.zip'), 'GitHub'
+        paquete, origen = bajar('@URL@'), 'GitHub'
         zipfile.ZipFile(io.BytesIO(paquete)).testzip()
     except (OSError, zipfile.BadZipFile) as exc:
-        local = DRIVE/'owen-entrenamiento.zip'
+        local = DRIVE/'@ARCHIVO@'
         if not local.is_file():
-            raise RuntimeError('No pude bajar el código de GitHub (%s). Sube owen-entrenamiento.zip a Mi unidad y vuelve a ejecutar todo.' % exc)
+            raise RuntimeError('No pude bajar el código de GitHub (%s). Sube @ARCHIVO@ a Mi unidad y vuelve a ejecutar todo.' % exc)
         paquete, origen = local.read_bytes(), 'tu Drive'
 raiz = (TRABAJO/'codigo').resolve()
 with zipfile.ZipFile(io.BytesIO(paquete)) as z:
     for name in z.namelist():
         if not (raiz/name).resolve().is_relative_to(raiz):
             raise ValueError('Ruta inválida en el ZIP.')
-    z.extractall(raiz)
+    z.extractall(raiz)@FUENTE@
 if VERSION not in json.loads((raiz/'training/versiones.json').read_text(encoding='utf8')):
     raise RuntimeError('Ese ZIP no conoce la %s. Usa el más reciente de GitHub.' % VERSION)
 SALIDA.mkdir(exist_ok=True)
@@ -185,7 +223,7 @@ Las preguntas del examen están escritas a mano y no aparecen en el entrenamient
 '''), ("code", '''
 datos = raiz/'training/data'
 PARTES = ('train', 'val', 'test', 'reserva')
-marca, guardados = SALIDA/'datos.json', SALIDA/'datos.zip'
+@EXTRAS@marca, guardados = SALIDA/'datos.json', SALIDA/'datos.zip'
 
 # Hay ejemplos que llevan la fecha del día («los sismos hasta hoy»). Se preparan siempre con la del día en que empezó la ejecución:
 # si no, al continuar otro día saldrían distintos.
@@ -228,7 +266,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
 
 
 def huellas():
-    return {n: hashlib.sha256((datos/(n + '.jsonl')).read_bytes()).hexdigest() for n in ('train', 'val', 'test')}
+    return {n: hashlib.sha256((datos/(n + '.jsonl')).read_bytes()).hexdigest() for n in ('train', 'val', 'test')}@HUELLAS@
 
 
 def preparar(dia):
@@ -249,7 +287,7 @@ def recuperar():
         with zipfile.ZipFile(guardados) as z:
             datos.mkdir(parents=True, exist_ok=True)
             for n in PARTES:
-                (datos/(n + '.jsonl')).write_bytes(z.read(n + '.jsonl'))
+                (datos/(n + '.jsonl')).write_bytes(z.read(n + '.jsonl'))@RECUPERAR@
         return huellas() == json.loads(marca.read_text())
     except (OSError, KeyError, ValueError, zipfile.BadZipFile):
         return False
@@ -268,12 +306,12 @@ else:
             break
     else:
         raise RuntimeError('Los ejemplos no salieron iguales que al empezar (%s; días probados: %s). No continúo para no mezclar entrenamientos y '
-                           'tu avance sigue guardado: manda una captura a Claude.'
+                           'tu avance sigue guardado: @AVISO@.'
                            % (', '.join(n for n in antes if antes[n] != nuevas[n]), ', '.join(map(str, dict.fromkeys(dias)))))
     temporal = SALIDA/'datos.tmp'
     with zipfile.ZipFile(temporal, 'w', zipfile.ZIP_DEFLATED) as z:
         for n in PARTES:
-            z.write(datos/(n + '.jsonl'), n + '.jsonl')
+            z.write(datos/(n + '.jsonl'), n + '.jsonl')@GUARDAR@
     temporal.replace(guardados)
     marca.write_text(json.dumps(nuevas))
 examen = sum(1 for _ in (datos/'reserva.jsonl').open(encoding='utf8'))
@@ -294,22 +332,40 @@ else:
     informe = json.loads((SALIDA/'resultado.json').read_text())
     print('Antes  ', informe['base'])
     print('Después', informe['tuned'])
-    print(informe.get('tuned_report') or '')
+    print(informe.get('tuned_report') or '')@INFORME@
     gguf = SALIDA/('owen-1.7b-%s-Q4_K_M.gguf' % VERSION)
     with gguf.open('rb') as stream:
         ficha['sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
     (SALIDA/'ejecucion.json').write_text(json.dumps(ficha, indent=1))
     shutil.rmtree(SALIDA/'checkpoints', ignore_errors=True)      # ya no hacen falta y ocupan tu Drive
-    print('=' * 90 + '\\nTERMINADO. Manda a Claude el archivo resultado.json de %s\\n' % SALIDA + '=' * 90)
+    print('=' * 90 + '\\nTERMINADO. @FINAL@ el archivo resultado.json de %s\\n' % SALIDA + '=' * 90)
     print(gguf.name, ficha['sha256'], '· para publicar: --tool-api 2 --min-plugin', ficha['complemento'])
 ''')]
 
 
-def notebook(version, ref="main"):
+def notebook(version, ref=None):
     info = VERSIONS[version]
+    revised = version == "v14"
+    ref = ref or (REVISION_V14 if revised else "main")
+    values = {
+        "@URL@": ("https://codeload.github.com/@REPO@/zip/@REF@" if revised else
+                  "https://raw.githubusercontent.com/@REPO@/@REF@/entrenamiento/owen-entrenamiento.zip"),
+        "@ARCHIVO@": "owen-v14-fuentes.zip" if revised else "owen-entrenamiento.zip",
+        "@FUENTE@": FUENTE_V14.rstrip() if revised else "",
+        "@ANTERIOR@": ANTERIOR_V14.rstrip() if revised else "",
+        "@HUELLAS@": " | {n: hashlib.sha256((datos/n).read_bytes()).hexdigest() for n in EXTRAS}" if revised else "",
+        "@INFORME@": INFORME_V14.rstrip() if revised else "",
+        "@EXTRAS@": "EXTRAS = ('estrena.json', '.incremental')\n" if revised else "",
+        "@RECUPERAR@": "\n            for n in EXTRAS:\n                (datos/n).write_bytes(z.read(n))" if revised else "",
+        "@GUARDAR@": "\n        for n in EXTRAS:\n            z.write(datos/n, n)" if revised else "",
+        "@ENTREGA@": "revisa" if revised else "manda a Claude",
+        "@AVISO@": "revisa la fecha y las huellas" if revised else "manda una captura a Claude",
+        "@FINAL@": "Revisa" if revised else "Manda a Claude",
+        "@V@": version, "@ANTES@": info["desde"], "@QUE@": WHAT[version], "@REPO@": REPO, "@REF@": ref,
+    }
     cells = []
     for kind, text in CELLS:
-        for key, value in (("@V@", version), ("@ANTES@", info["desde"]), ("@QUE@", WHAT[version]), ("@REPO@", REPO), ("@REF@", ref)):
+        for key, value in values.items():
             text = text.replace(key, value)
         cell = dict(cell_type="markdown" if kind == "md" else "code", metadata={}, source=text.strip("\n").splitlines(True))
         if kind == "code":
@@ -325,7 +381,7 @@ def readme():
     meta.read(ROOT / "owen/metadata.txt", encoding="utf8")
     rows = "\n".join("| %d | **%s** | [Abrir en Colab](https://colab.research.google.com/github/%s/blob/main/entrenamiento/owen_%s_colab.ipynb) | %s | %s |" % (
         n, v, REPO, v, i["desde"], WHAT[v][0].upper() + WHAT[v][1:]) for n, (v, i) in enumerate(VERSIONS.items(), 1))
-    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO)
+    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, revision=REVISION_V14)
 
 
 README = '''# Entrenar a Owen en Google Colab
@@ -342,12 +398,15 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 2. Menú **Entorno de ejecución › Cambiar tipo de entorno de ejecución › GPU T4** › Guardar.
 3. Menú **Entorno de ejecución › Ejecutar todas**. Acepta el permiso de Drive y deja la pestaña abierta.
 4. Si se desconecta, repite los pasos 2 y 3: continúa donde se quedó.
-5. Al terminar, manda a Claude el `resultado.json` de `Mi unidad/owen-entrenamiento-<versión>`. **Revisen el resultado antes de entrenar la siguiente**:
-   si algo bajó, se ajusta el repaso de la que sigue.
+5. Revisa el `resultado.json` de la carpeta de ejecución en `Mi unidad/owen-entrenamiento-<versión>` antes de continuar.
+   En v14 compara los aciertos por familia, las pérdidas y las omisiones. Consulta el [diagnóstico de v14](../docs/validacion/V14.md).
 
 ## El ZIP
 
-Es el mismo para todas las versiones: [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).
+La **v14** obtiene [el código fuente verificado](https://codeload.github.com/%(repo)s/zip/%(revision)s) de GitHub y conserva una copia en Drive.
+Si falla la descarga automática, sube ese archivo como **owen-v14-fuentes.zip** a Mi unidad.
+
+Los demás cuadernos usan [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).
 **No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.
 
 ## Lo que hay que saber
@@ -371,6 +430,12 @@ def main():
         path = args.out / ("owen_%s_colab.ipynb" % args.version)
         path.write_text(notebook(args.version, args.commit), encoding="utf8")
         return print("OK ·", path)
+    if args.version:
+        target = args.out or OUT
+        target.mkdir(exist_ok=True, parents=True)
+        (target / ("owen_%s_colab.ipynb" % args.version)).write_text(notebook(args.version), encoding="utf8")
+        (target / "README.md").write_text(readme(), encoding="utf8")
+        return print("OK · cuaderno", args.version)
     OUT.mkdir(exist_ok=True)
     for v in VERSIONS:
         (OUT / ("owen_%s_colab.ipynb" % v)).write_text(notebook(v), encoding="utf8")

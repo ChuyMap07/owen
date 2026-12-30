@@ -5,6 +5,8 @@ municipio basta (la herramienta consigue la población, los servicios que ya exi
 pesos o radio que la persona menciona; si falta el lugar, se pregunta; en otro país se usa la capa de población del proyecto.
 """
 
+from ejemplos import layer_id
+
 PREFIX = "sitios_"
 TOPICS = ("municipio", "capa_propia", "alternativas", "evitar", "pesos", "radio", "sin_lugar", "asistente")
 TOOL = "site_study"
@@ -70,7 +72,7 @@ def examples(split, i, rng):
     w = WORDS[split]
     zone, field = rng.choice(w["zones"])
     zone, site, avoid = "%s %d" % (zone, i), "%s %d" % (rng.choice(w["sites"]), i), "%s %d" % (rng.choice(w["avoid"]), i)
-    z, s, a, r = "z%d" % i, "s%d" % i, "a%d" % i, "r%d" % i
+    z, s, a, r = (layer_id(rng, name) for name in (zone, site, avoid, "Caminos %d" % i))
     lines = [_line(zone, z, "MultiPolygon", ("NOMBRE:String", field + ":Integer", "AREA:Real")),
              _line(site, s, "Point", ("clave:String", "precio:Real")), _line(avoid, a, "MultiPolygon", ("tipo:String",)),
              _line("Caminos %d" % i, r, "LineString", ("tipo:String",))]
@@ -95,15 +97,20 @@ def examples(split, i, rng):
     out = []
     q, args = say()
     out.append(("municipio", q, rng.choice(OK), [step(TOOL, **args)]))
-    q, args = own(" Usa la población de %s" % zone)
+    variar = split == 0 and i % 2 == 1
+    q, args = own(" Usa el campo %s de %s como población" % (field, zone) if variar else " Usa la población de %s" % zone)
     out.append(("capa_propia", q, rng.choice(OK), [step(TOOL, **args)]))
-    q, args = own(" Compara los puntos de %s con la población de %s" % (site, zone))
+    q, args = own(" Elige entre %s según %s en %s" % (site, field, zone) if variar
+                  else " Compara los puntos de %s con la población de %s" % (site, zone))
     out.append(("alternativas", q, rng.choice(OK), [step(TOOL, **args, sites=s)]))
     q, args = say(" Evita %s" % avoid)
     out.append(("evitar", q, rng.choice(OK), [step(TOOL, **args, exclude=a)]))
-    q, args = say(" Población %d %%, lejanía %d %% y vías %d %%" % (pop, far, 100 - pop - far))
+    weights = (pop, far, 100 - pop - far)
+    q, args = say(" Asigna %d a población, %d a distancia y %d al acceso por vías" % weights if variar
+                  else " Población %d %%, lejanía %d %% y vías %d %%" % weights)
     out.append(("pesos", q, rng.choice(OK), [step(TOOL, **args, weights=[pop, far, 100 - pop - far])]))
-    q, args = say(" Radio de %d m y dame %d zonas" % (radius, count))
+    q, args = say(" Quiero %d opciones en un radio de %d metros" % (count, radius) if variar
+                  else " Radio de %d m y dame %d zonas" % (radius, count))
     out.append(("radio", q, rng.choice(OK), [step(TOOL, **args, radius_m=radius, count=count)]))
     words, _key = rng.choice(w["services"])
     out.append(("sin_lugar", _case(rng.choice(w["ask"]).format(s=words, p=""), "", rng), ASK, []))

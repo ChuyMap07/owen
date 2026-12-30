@@ -1,5 +1,7 @@
 # Validación de Owen en Windows
 
+Consulta la [comparación de v11, v12 y v13 y los ajustes del cuaderno v14](V14.md) para distinguir el autoexamen de Colab de los resultados en QGIS.
+
 ## Owen 2.81.1
 
 Las [1,000 variantes](https://github.com/ChuyMap07/owen/actions/runs/52197265338) con reglas y QGIS 4.0 dieron 1,000 aciertos en diez grupos de cien. La ejecución corresponde a [99854b1](https://github.com/ChuyMap07/owen/commit/99854b135f488cbc7dc4bf310343aa19e5256e56), antes de cambiar el lector de XML y de ajustar el número de versión. Estas familias repiten estructuras con valores y capas distintos. Las 100 de varios pasos sólo cubren un patrón de población y distancia. Los 80 casos de errores comprueban que se rechacen bandas inexistentes.
