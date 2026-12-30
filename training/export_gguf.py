@@ -40,7 +40,7 @@ def export(model, tokenizer, out, name, quant):
 
 
 def write_result(out, name, final, base_summary, tuned_summary, forgetting=None):
-    from train import sha256
+    from train import compare_exam, sha256
     entry = {
         "id": name, "name": "Owen QGIS 1.7B (especializado)",
         "url": "PEGA_AQUI_LA_URL_DE_DESCARGA", "file": os.path.basename(final), "sha256": sha256(final),
@@ -55,6 +55,9 @@ def write_result(out, name, final, base_summary, tuned_summary, forgetting=None)
             report[key + "_estricta"], report[key + "_fallos"] = summary["estricta"], summary["fallos"]
     if forgetting:
         report["olvido"] = forgetting
+    if base_summary and tuned_summary:
+        report["reserva_por_familia"] = compare_exam(base_summary, tuned_summary)
+        report["omitidos_por_longitud"] = {k: s.get("omitidos", 0) for k, s in (("antes", base_summary), ("despues", tuned_summary))}
     with open(os.path.join(out, "resultado.json"), "w", encoding="utf-8") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=2)
     if base_summary and tuned_summary:

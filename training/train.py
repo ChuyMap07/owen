@@ -52,26 +52,79 @@ def to_dataset(rows, tokenizer, max_chars, max_tokens=None):
     return Dataset.from_dict(data)
 
 
+def check_plan(row, prediction, first=None):
+    """Exige que el modelo sepa pedir los parámetros o que produzca directamente el plan correcto."""
+    from scoring import score
+    gold = row["messages"][-1]["content"]
+    final = score(gold, prediction)["args"]
+    if "consulta" not in row:
+        return final
+    if first is None:
+        return None
+    return score(gold, first)["args"] or (score(row["consulta"][-1]["content"], first)["args"] and final)
+
+
+def compare_exam(before, after):
+    """Sólo casos de reserva idénticos. Una omisión por longitud no se cuenta como acierto ni como fallo."""
+    if not before or not after or not before.get("reserva") or not after.get("reserva"):
+        return {}
+    a, b = before["reserva"], after["reserva"]
+    if a.keys() != b.keys():
+        raise ValueError("La evaluación anterior y la final usan reservas distintas. Revisa evaluacion_base.json.")
+    report = {}
+    for key, old in a.items():
+        family = old["familia"]
+        data = report.setdefault(family, dict(n=0, antes=0, despues=0, ganadas=0, perdidas=0, omitidas=0))
+        x, y = old["ok"], b[key]["ok"]
+        if x is None or y is None:
+            data["omitidas"] += 1
+            continue
+        data["n"] += 1
+        data["antes"] += int(x)
+        data["despues"] += int(y)
+        data["ganadas"] += int(y and not x)
+        data["perdidas"] += int(x and not y)
+    return report
+
+
 def evaluate(model, tokenizer, rows, label, max_tokens=7680):
     import torch
     from scoring import score, score_v12, summarize
     results, hard, failed = [], [], []
+    exam = {}
     skipped = 0
     start = time.time()
-    for i, row in enumerate(rows, 1):
-        prompt = render_prompt(tokenizer, row["messages"][:-1])
+
+    def predict(messages):
+        prompt = render_prompt(tokenizer, messages[:-1])
         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
         # Prompt + respuesta no pueden pasar de la ventana del modelo (si no, Unsloth falla con «size of tensor a
         # (7680) must match…»). Los ejemplos demasiado largos se saltan igual para el modelo anterior y el nuevo.
         room = max_tokens - inputs["input_ids"].shape[1]
         if room < 200:
-            skipped += 1
-            continue
+            return None
         with torch.no_grad():
             out = model.generate(**inputs, max_new_tokens=min(500, room), do_sample=False,
                                  pad_token_id=tokenizer.eos_token_id)
-        pred = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+        return tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+    for i, row in enumerate(rows, 1):
         name, gold = row["meta"]["template"], row["messages"][-1]["content"]
+        pred = predict(row["messages"])
+        if name.startswith("examen"):
+            key = hashlib.sha256(json.dumps([row.get("consulta"), row["messages"]], sort_keys=True).encode()).hexdigest()
+            family = name.removeprefix("examen_").split("_")[0]
+            if name.startswith("examen_varios_mapas_"):
+                family = "varios_mapas"
+            first = predict(row["consulta"]) if "consulta" in row and pred is not None else None
+            ok = None if pred is None else check_plan(row, pred, first)
+            exam[key] = {"familia": family, "ok": ok}
+            if first is not None and not ok and not score(row["consulta"][-1]["content"], first)["args"]:
+                failed.append({"tema": name, "etapa": "primera respuesta", "peticion": row["consulta"][-2]["content"][:600],
+                               "esperado": row["consulta"][-1]["content"][:1500], "respuesta": first[:1500]})
+        if pred is None:
+            skipped += 1
+            continue
         got = score_v12(gold, pred)
         results.append((name, got))
         hard.append((name, score(gold, pred)))
@@ -83,6 +136,8 @@ def evaluate(model, tokenizer, rows, label, max_tokens=7680):
     if skipped:
         print("  [%s] %d ejemplo(s) de prueba saltados por largos" % (label, skipped), flush=True)
     summary = summarize(results)
+    summary["reserva"] = exam
+    summary["omitidos"] = skipped
     summary["estricta"] = summarize(hard)["overall"]
     summary["fallos"] = failed
     print("\n===== %s =====\n%s\n" % (label, summary["report"]))
@@ -136,8 +191,10 @@ def forgetting_report(before, after, min_n=3, drop=10.0, new=("course",)):
         ok = sum(src["by_template"][t]["n"] * src["by_template"][t]["args"] for t, _ in items
                  if t in src["by_template"])
         return round(ok / n, 1) if n else None
-    rep = {"lo_anterior": {"antes": avg(old, before), "despues": avg(old, after)},
-           "lo_nuevo": {"antes": avg(new, before), "despues": avg(new, after)}, "bajaron": rows}
+    def group(items):
+        return {"n": sum(d["n"] for _, d in items), "antes": avg(items, before), "despues": avg(items, after)}
+    rep = {"lo_anterior": group(old), "lo_nuevo": group(new), "bajaron": rows,
+           "plantillas_con_pocos_casos": sum(d["n"] < min_n for d in before["by_template"].values())}
     print("\n===== ¿OLVIDÓ ALGO? =====")
     print("Lo que ya sabía: %s%% → %s%%" % (rep["lo_anterior"]["antes"], rep["lo_anterior"]["despues"]))
     print("Lo que estrena: %s%% → %s%%" % (rep["lo_nuevo"]["antes"], rep["lo_nuevo"]["despues"]))
@@ -146,16 +203,24 @@ def forgetting_report(before, after, min_n=3, drop=10.0, new=("course",)):
         for r in rows:
             print("  %-24s n=%d  %.1f%% → %.1f%%" % (r["plantilla"], r["n"], r["antes"], r["despues"]))
     else:
-        print("Ninguna plantilla bajó 10 puntos o más.")
+        print("Sin caídas de %.1f puntos o más entre las plantillas con al menos %d casos." % (drop, min_n))
+    print("Plantillas con muestra insuficiente:", rep["plantillas_con_pocos_casos"])
     return rep
 
 
-def new_prefixes(data):
+def new_prefixes(data, name=""):
     """Cómo empiezan los temas que estrena esta versión (lo escribe preparar_mapas.py)."""
     try:
         with open(os.path.join(data, "estrena.json"), encoding="utf-8") as fh:
-            return tuple(json.load(fh))
-    except (OSError, ValueError):
+            prefixes = json.load(fh)
+        if not isinstance(prefixes, list) or not prefixes or not all(isinstance(x, str) and x for x in prefixes):
+            raise ValueError("Lista de familias inválida en estrena.json.")
+        return tuple(prefixes)
+    except FileNotFoundError:
+        version = name.rsplit("-", 1)[-1]
+        if version.startswith("v") and version[1:].isdigit() and int(version[1:]) >= 12:
+            from preparar_mapas import new_prefixes as expected
+            return tuple(expected(version))
         return ("course",)
 
 
@@ -296,7 +361,7 @@ def main():
     if test_rows:
         FastLanguageModel.for_inference(model)
         tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq)
-    forgetting = forgetting_report(base_summary, tuned_summary, new=new_prefixes(args.data)) if incremental else None
+    forgetting = forgetting_report(base_summary, tuned_summary, new=new_prefixes(args.data, args.name)) if incremental else None
     write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
 
 

@@ -24,6 +24,13 @@ herramientas: remember_note, list_notes, forget_note
 
 Pulsa **Guardar** al terminar. El idioma de los menús cambia al reiniciar QGIS.
 
+## Cómo comparar dos modelos
+
+Usa la misma versión de Owen, el mismo proyecto y una conversación nueva en cada prueba. Prueba también **Sólo reglas** para reconocer las tareas que Owen ya resuelve sin el modelo.
+Por ejemplo, repite el ejercicio del buffer de 500 m del capítulo de [análisis espacial](06_analisis.md) y revisa la distancia y la capa resultante.
+
+Si entrenas con el cuaderno v14, **resultado.json** compara las respuestas del adaptador antes y después de entrenar. La tabla por familia muestra aciertos ganados, perdidos y casos omitidos. Para comprobar el resultado en el mapa hace falta probar también el modelo exportado en QGIS.
+
 ## Notas que Owen siempre respeta
 
 - `Recuerda que trabajo en EPSG:6372`

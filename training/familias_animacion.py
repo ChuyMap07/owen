@@ -138,18 +138,22 @@ def examples(split, i, rng):
                                 ("brillo", "estilo brillo")))
     secs = rng.choice((6, 8, 10, 12, 20, 30))
     title = "%s de %s" % (rng.choice(("Historia", "Cambios", "Memoria")), place)
+    # Alternar series de columnas y capas con fecha para que el estilo no determine el origen de los datos.
+    by_field = split == 0 and i % 2 == 1
+    target = "%s de %s" % (what, names["z"]) if by_field else names["e"]
+    source = dict(layer=z, value=shown) if by_field else dict(layer=e)
     return context, [
         ("eventos", say("gif", names["e"], word), rng.choice(OK), [step(TOOL, layer=e, step=every)]),
         ("columnas", say("gif", rng.choice(w["columns"]).format(q=what, z=names["z"])), rng.choice(OK), [step(TOOL, layer=z, value=shown)]),
         ("capas", say("gif", rng.choice(w["series"]).format(r=ras, p=place, n=("dos", "tres", "cuatro", "cinco")[len(ids) - 2])), rng.choice(OK), [step(TOOL, layers=ids)]),
         ("tabla", say("gif", "%s de %s" % (col, names["t"])), rng.choice(OK), [step(TOOL, layer=t, value=col)]),
         ("video", say("video", names["e"], sized), rng.choice(OK), [step(TOOL, layer=e, format="mp4", size=size)]),
-        ("opciones", say("gif", names["e"], ', %s, de %d segundos y con el título "%s"' % (styled, secs, title)), rng.choice(OK),
-         [step(TOOL, layer=e, style=style, seconds=secs, title=title)]),
+        ("opciones", say("gif", target, ', %s, de %d segundos y con el título "%s"' % (styled, secs, title)), rng.choice(OK),
+         [step(TOOL, **source, style=style, seconds=secs, title=title)]),
         ("periodo", say("gif", names["e"], " de %d a %d, sin acumular" % (first, last)), rng.choice(OK),
          [step(TOOL, layer=e, start=str(first), end=str(last), mode="periodo")]),
-        ("zona", say("video", names["e"], ", sólo de la vista actual"), rng.choice(OK),
-         [step(TOOL, layer=e, format="mp4", extent="vista")]),
+        ("zona", say("video", target, ", sólo de la vista actual"), rng.choice(OK),
+         [step(TOOL, **source, format="mp4", extent="vista")]),
         ("consulta", rng.choice(w["ask"]), "Reviso qué capas tienen fechas.", [step("list_time_layers")]),
         ("sin_fechas", say("gif", names["p"]), "%s no tiene fechas ni años en sus campos. ¿Hay otro campo o capa que diga "
          "de cuándo es cada elemento?" % names["p"], [])]

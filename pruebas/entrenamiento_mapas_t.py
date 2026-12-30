@@ -34,8 +34,9 @@ with TemporaryDirectory() as tmp:
     said = subprocess.run([sys.executable, str(Path(tmp) / "con_fecha.py"), "2026-01-31", str(Path(tmp) / "ver.py")], capture_output=True, text=True)
     assert said.stdout.split() == ["2026-01-31"] * 2, said
 assert len(gen.families("v13")) == 7 and gen.families("v13")[-1][1] == gen.ROUNDS
-# Lo que falló en la v12 se repasa más en la v13, y sólo ahí; los nombres de «refuerzo» que no son familias son temas que existen en el repaso.
-assert gen.families("v13")[0][1][0] == gen.REVIEW[0] * gen.boosted("v13")["mapas"] and gen.families("v14")[0][1] == gen.REVIEW
+# La v14 conserva parte del refuerzo de mapas y añade práctica de tareas diarias.
+assert gen.families("v13")[0][1][0] == gen.REVIEW[0] * gen.boosted("v13")["mapas"]
+assert gen.REVIEW[0] < gen.families("v14")[0][1][0] < gen.families("v13")[0][1][0]
 assert gen.base_boost("v13") == {"imagen", "basemap_grid", "course_census", "designer", "geo_chart"} and not gen.base_boost("v14")
 
 with TemporaryDirectory() as tmp:

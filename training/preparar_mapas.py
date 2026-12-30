@@ -15,6 +15,7 @@ import importlib
 import json
 from pathlib import Path
 import random
+import re
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
@@ -53,10 +54,13 @@ def families(version=None):
     if version not in VERSIONS:
         raise ValueError("No conozco la versión %s. Hay: %s" % (version, ", ".join(VERSIONS)))
     out, more = [], boosted(version)
+    # Un adelanto usa parte de las vueltas de una familia futura. No cuenta como estreno
+    # del buscador y la familia conserva su entrenamiento completo en la versión prevista.
+    preview = VERSIONS[version].get("adelanto", [])
     for name, info in VERSIONS.items():
-        for f in info["familias"]:
-            rounds = ROUNDS if name == version else REVIEW
-            if name != version and f in more:
+        for f in info["familias"] + (preview if name == version else []):
+            rounds = ROUNDS if name == version and f not in preview else REVIEW
+            if rounds is REVIEW and f in more:
                 rounds = (REVIEW[0] * more[f],) + REVIEW[1:]
             out.append((importlib.import_module("familias_" + f), rounds))
         if name == version:
@@ -158,6 +162,33 @@ def is_exam(r):
     return r["meta"]["template"].startswith("examen")
 
 
+def reserved_row(g, case, mod, number, check_first):
+    """Conserva la primera petición sin pistas además del plan que se mide tras consultar parámetros."""
+    rows = rows_of(g, case, "examen_" + mod.PREFIX, random.Random(13), number, describes(mod))
+    final = rows[-1]
+    if check_first and len(rows) == 2:
+        final["consulta"] = rows[0]["messages"]
+    return final
+
+
+def new_prefixes(version):
+    return [x + m.PREFIX for m, r in families(version) if r is ROUNDS for x in ("", "examen_")]
+
+
+def exclude_exam(rows):
+    """Sólo para excluir coincidencias, incluso preguntas cortas y turnos del historial. No lee las notas."""
+    from examen.preguntas import PREGUNTAS
+    from owen.core.text import normalize
+
+    def normalized(text):
+        return " ".join(re.findall(r"\w+", normalize(text)))
+
+    blocked = {normalized(q.texto) for q in PREGUNTAS}
+    return [row for row in rows if not any(
+        normalized(m["content"]) in blocked for m in row["messages"]
+        if m["role"] == "user" and not m["content"].startswith(RESULTS))]
+
+
 def build(out, conversations=5000, seed=2030, version=None):
     if out.exists():
         raise FileExistsError("Elige una carpeta nueva.")
@@ -175,7 +206,7 @@ def build(out, conversations=5000, seed=2030, version=None):
             v11.BOOST = usual
         base.verify(previous)
         import generate_dataset as g
-        exam = [rows_of(g, case, "examen_" + m.PREFIX, random.Random(13), 990000 + k, describes(m))[-1]
+        exam = [reserved_row(g, case, m, 990000 + k, version == "v14")
                 for m in sorted(mods, key=lambda m: m.PREFIX not in new) for k, case in enumerate(cases(m.reserved()))]
         exam += v11.load(previous / "reserva.jsonl")
         seen = {v11.signature(r) for r in exam}
@@ -213,10 +244,12 @@ def build(out, conversations=5000, seed=2030, version=None):
             else:
                 rows = old + fresh
                 rng.shuffle(rows)
+                if version == "v14":
+                    rows = exclude_exam(rows)
             v11.write(out / (name + ".jsonl"), rows)
             summary[name] = dict(Counter(r["meta"]["template"] for r in rows))
         (out / "resumen_mapas.json").write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf8")
-        (out / "estrena.json").write_text(json.dumps([x + p for p in new for x in ("", "examen_")]), encoding="utf8")
+        (out / "estrena.json").write_text(json.dumps(new_prefixes(version)), encoding="utf8")
         (out / ".incremental").write_text("mapas %s sobre %s\n" % (version, label), encoding="utf8")
     verify(out, version)
     return summary
@@ -229,6 +262,8 @@ def verify(out, version=None):
         raise ValueError("Se requiere un directorio de preparar_mapas.py.")
     if version and version != mark[1]:
         raise ValueError("Esos datos son de la %s, no de la %s." % (mark[1], version))
+    if mark[1] == "v14" and json.loads((out / "estrena.json").read_text(encoding="utf8")) != new_prefixes(mark[1]):
+        raise ValueError("Las familias de evaluación no corresponden a v14.")
     known = families(mark[1])
     mods, newest = [m for m, _r in known], tuple(m.PREFIX for m, r in known if r is ROUNDS)
     prefixes = tuple(m.PREFIX for m in mods)
@@ -241,6 +276,8 @@ def verify(out, version=None):
         rows = v11.load(out / (name + ".jsonl"))
         if name != "test" and any(is_exam(r) for r in rows):
             raise ValueError("Hay preguntas reservadas en " + name)
+        if name != "test" and mark[1] == "v14" and len(exclude_exam(rows)) != len(rows):
+            raise ValueError("Hay frases del examen de QGIS en " + name)
         if name == "test":                  # la traducción pudo cambiarlas o moverlas: vuelven las originales
             new = [r for r in rows if r["meta"]["template"].startswith(prefixes)]
             rows = exam + order(new, [r for r in first_ones(rows, base_boost(mark[1])) if not is_exam(r) and not r["meta"]["template"].startswith(prefixes)], newest)
@@ -249,6 +286,8 @@ def verify(out, version=None):
         if missing:
             raise ValueError("Faltan en %s: %s" % (name, ", ".join(missing)))
         keys = {v11.signature(r) for r in rows}
+        if name == "test":
+            keys.update(v11.signature({"messages": r["consulta"]}) for r in exam if "consulta" in r)
         if keys & seen:
             raise ValueError("Hay entradas compartidas entre particiones.")
         seen |= keys

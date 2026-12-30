@@ -50,13 +50,16 @@ for mod in (diario, sigue):
     for split, context, steps in cases_of(mod):
         here = re.findall(r"\[id=([^\]]+)\]", context)
         ids |= set(here)
-        for s in steps:
+        for index, s in enumerate(steps):
             for p in specs[s["tool"]]["params"]:
                 v = s["args"].get(p["name"])
                 if v is not None and p["enum"]:
                     check("%s.%s" % (s["tool"], p["name"]), v in p["enum"], v)
             for key in ("layer", "polygons", "points", "dem", "raster", "image", "mask", "overlay", "other_layer", "reference", "join", "basin", "before", "after", "outlet"):
                 if key in s["args"]:
+                    if mod is sigue and key == "layer" and index == 1 and steps[0]["tool"] == "clip_layer":
+                        check("pintar el recorte", s["tool"] == "set_style" and s["args"][key] == "{paso-1.1}")
+                        continue
                     check("id de %s en %s" % (key, s["tool"]), s["args"][key] in here, s["args"][key])
     check("ids variados en %s" % mod.PREFIX, len(ids) > 100, len(ids))
 

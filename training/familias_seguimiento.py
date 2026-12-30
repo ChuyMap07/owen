@@ -68,7 +68,8 @@ def reserved():
         case("resultado", seen, "Esa franja la quiero en amarillo.", OK[2], step("set_layer_color", layer="buf", color="amarillo"), history=past),
         case("carta", down, "Y de esa misma carta quiero la geología del SGM.", OK[1], step("download_data", source="sgm", codes=["G14-C16"]), history=bought),
         case("cargar", geo, "Órale, échala al mapa.", OK[2], step("load_downloaded", source="sgm", codes=["H12-B34"]), history=mined),
-        case("cadena", seen, "Quédate con la parte que cae en la Concesión y ponla en verde.", OK[2], step("clip_layer", layer="buf", mask="con"), history=past),
+        case("cadena", seen, "Quédate con la parte que cae en la Concesión y ponla en verde.", OK[2],
+             step("clip_layer", layer="buf", mask="con"), step("set_style", layer="{paso-1.1}", kind="simple", color="verde"), history=past),
         case("no_se", ctx, "Déjalo como la vez pasada.", ASK),
         case("idioma", seen, "Same thing for Antenas, please.", FOREIGN[0][2], step("buffer_layer", layer="ant", distance=200, unit="m"), lang="en", history=past)]
 
@@ -110,6 +111,7 @@ def examples(split, i, rng):
         case("resultado", seen, after[0], OK[2], after[1], history=past),
         case("carta", down, cap(rng, asked), OK[1], step("download_data", source=source, codes=[wanted]), history=bought),
         case("cargar", there, say("load"), OK[2], step("load_downloaded", source=origin, codes=[mine]), history=got),
-        case("cadena", seen, say("chain"), "Primero la recorto; con lo que salga la pinto.", step("clip_layer", layer=buf, mask=ar), history=past),
+        case("cadena", seen, say("chain"), "Recorto la capa y pinto el resultado.",
+             step("clip_layer", layer=buf, mask=ar), step("set_style", layer="{paso-1.1}", kind="simple", color=color), history=past),
         case("no_se", ctx, say("vague"), ASK),
         case("idioma", seen, foreign.format(b=b), reply, step("buffer_layer", layer=bid, distance=m, unit="m"), lang=lang, history=past)]
