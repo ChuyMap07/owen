@@ -18,16 +18,17 @@ OUT = ROOT / "entrenamiento"
 REPO = "ChuyMap07/owen"
 # Código probado de v14. Al cambiar sus datos o el entrenador, actualizar esta revisión y regenerar el cuaderno.
 REVISION_V14 = "e58345e6e02124ba5696ca58574660d08931358d"
+REVISION_RUTA = "3b1fa2b1c60566b87f59d9dc1fd50367142499ce"
 VERSIONS = json.loads((ROOT / "training/versiones.json").read_text(encoding="utf8"))
 WHAT = {
     "v12": "mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas",
     "v13": "trabajos de varios pasos en una sola petición («recorta, calcula las hectáreas y píntalo»), estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas; repasa más lo que falló en la v12: mapas y animaciones",
     "v14": "buscador mundial y servicios de mapas, consultas, selección y geoprocesos encadenados. Repasa sitios, mapas, animaciones y cómo seguir la conversación",
-    "v15": "informes que se pueden rastrear y bitácora",
-    "v16": "cambios entre fechas con imágenes de satélite",
-    "v17": "guardar y repetir procedimientos",
-    "v18": "reconocer objetos en imágenes y revisarlos; rumbos, echados y fallas del SGM; trazar carreteras y vías férreas; geomorfología de cuencas en Excel; escenas 3D",
-    "v19": "mapas dibujados como los de John Nelson; simbología avanzada, sus símbolos dentro de los mapas y la galería de ArcGIS Pro; el trabajo de todos los días en QGIS (campos, tablas, geoprocesos, relieve, imágenes, layouts), que el repaso casi no traía; seguir la conversación («ahora con Caminos», «no, la otra», «cárgala»)",
+    "v15": "ordenar geoprocesos, usar la salida correcta y pedir datos faltantes. Informes y bitácora",
+    "v16": "verificar resultados y corregir errores de capa o campo. Cambios entre imágenes de satélite",
+    "v17": "practicar análisis de campo por zona y distancia con proyectos simulados. Guardar y repetir procedimientos",
+    "v18": "elegir pasos directos y repasar flujos SIG. Objetos en imágenes, geología, trazos, cuencas y escenas 3D",
+    "v19": "consolidar el trabajo diario, el seguimiento y los planes con verificación. Mapas dibujados y simbología avanzada",
 }
 # Lo que no hace falta para preparar ejemplos ni entrenar, y pesa.
 SKIP = re.compile(r"__pycache__|\.pyc$|^owen/resources/(?:indices/paises|fonts|sources|qfield|certs)/|^owen/resources/.*\.(?:gpkg|png|svg|ttf|otf)$"
@@ -53,13 +54,27 @@ if informe_previo.is_file():
         raise RuntimeError('El informe de la carpeta elegida es de %s. Revisa la carpeta de la %s.' % (identificador, ANTES))
 '''
 
-FUENTE_V14 = '''
+CONTINUIDAD = '''
+informe_previo = previo.parent/'resultado.json'
+if not informe_previo.is_file():
+    raise RuntimeError('Falta resultado.json de la %s. Espera a que termine y revisa su informe antes de continuar.' % ANTES)
+resumen_previo = json.loads(informe_previo.read_text(encoding='utf8'))
+identificador = resumen_previo.get('catalog_entry', {}).get('id')
+if identificador != 'owen-1.7b-' + ANTES:
+    raise RuntimeError('Revisa el informe de la carpeta elegida. Se esperaba Owen 1.7B %s y se encontró %s.' % (ANTES, identificador))
+huella_guardada = resumen_previo.get('adaptador_sha256')
+if huella_guardada and huella_previo != huella_guardada:
+    raise RuntimeError('El adaptador no coincide con el que produjo el resultado de la %s.' % ANTES)
+print('Una sola línea de 1.7B. Informe anterior', identificador, resumen_previo.get('tuned_estricta'))
+'''
+
+FUENTE = '''
 carpetas = [p for p in raiz.iterdir() if p.is_dir() and (p/'training/versiones.json').is_file()]
 if len(carpetas) == 1:
     raiz = carpetas[0]
 config = raiz/'training/versiones.json'
-if not config.is_file() or not json.loads(config.read_text(encoding='utf8')).get(VERSION, {}).get('adelanto'):
-    raise RuntimeError('Este código es anterior a la revisión de v14. Conserva por separado cualquier ejecución anterior y usa el cuaderno actualizado.')
+if not config.is_file() or not json.loads(config.read_text(encoding='utf8')).get(VERSION, {}).get('@CAMPO@'):
+    raise RuntimeError('Este código es anterior a la revisión de @V@. Conserva por separado cualquier ejecución anterior y usa el cuaderno actualizado.')
 huella = hashlib.sha256(paquete).hexdigest()
 if ficha.get('codigo_sha256', huella) != huella:
     raise RuntimeError('El código cambió desde la última sesión. Recupera el codigo.zip de esa ejecución antes de continuar.')
@@ -79,7 +94,7 @@ INFORME_V14 = '''
 '''
 
 CELLS = [("md", '''
-# Owen @V@ · Entrenamiento en Google Colab
+# Owen @V@ · Entrenamiento en Google Colab@LINEA@
 
 Le enseña a Owen: **@QUE@**. Repasa todo lo anterior y no publica nada.
 
@@ -91,7 +106,7 @@ Le enseña a Owen: **@QUE@**. Repasa todo lo anterior y no publica nada.
 
 **Si Colab se desconecta,** vuelve a hacer lo mismo: continúa donde se quedó, porque todo se guarda en tu Drive.
 
-**Al terminar,** @ENTREGA@ el archivo `resultado.json` de `Mi unidad/owen-entrenamiento-@V@`. Entrena la versión siguiente después de revisarlo.
+**Al terminar,** @ENTREGA@ el archivo `resultado.json` de `Mi unidad/owen-entrenamiento-@V@`. @SIGUIENTE@
 '''), ("md", '''
 ## 1. Conecta Drive y busca el modelo @ANTES@
 '''), ("code", '''
@@ -136,7 +151,7 @@ if len(previos) > 1:
     raise RuntimeError('Hay varios modelos %s. Escribe arriba, en EJECUCION_ANTERIOR, la carpeta que quieres usar: %s'
                        % (ANTES, ', '.join(p.parent.name for p in previos)))
 previo = previos[0]@ANTERIOR@
-huella_previo = hashlib.sha256(next(previo.glob('adapter_model.*')).read_bytes()).hexdigest()
+huella_previo = hashlib.sha256(@PESOS@.read_bytes()).hexdigest()@CONTINUIDAD@
 print('Modelo de partida:', previo)
 
 # Se continúa la ejecución sin terminar de esta versión; si no hay, se empieza una.
@@ -271,7 +286,7 @@ def huellas():
 
 def preparar(dia):
     shutil.rmtree(datos, ignore_errors=True)
-    run(TRABAJO/'con_fecha.py', dia, 'training/preparar_mapas.py', '--version', VERSION, '--conversations', 5000, '--seed', 2030, '--out', datos)
+    run(TRABAJO/'con_fecha.py', dia, 'training/preparar_mapas.py', '--version', VERSION, '--conversations', @BASE@, '--seed', 2030, '--out', datos)
     resumen = json.loads((datos/'resumen_mapas.json').read_text())
     for parte, cuentas in resumen.items():
         print(parte, sum(cuentas.values()), 'filas ·', len(cuentas), 'temas')
@@ -321,7 +336,7 @@ print('Listo en %.0f minutos · examen de %d preguntas' % ((time.time() - INICIO
 
 Es la parte larga. Guarda un punto de control cada 25 pasos.
 '''), ("code", '''
-run('-u', 'training/train.py', '--init-adapter', previo, '--lr', '1e-4', '--epochs', '1', '--eval', max(220, examen + 100), '--save-steps', '25',
+run('-u', 'training/train.py', '--init-adapter', previo, '--lr', '1e-4', '--epochs', '1', '--eval', @EVAL@, '--save-steps', '25',
     '--name', 'owen-1.7b-' + VERSION, '--out', SALIDA, '--max-hours', HORAS, '--started', INICIO)
 '''), ("md", '''
 ## 6. Cómo quedó
@@ -345,14 +360,24 @@ else:
 
 def notebook(version, ref=None):
     info = VERSIONS[version]
-    revised = version == "v14"
-    ref = ref or (REVISION_V14 if revised else "main")
+    route = "base" in info
+    revised = route or version == "v14"
+    ref = ref or (REVISION_RUTA if route else REVISION_V14 if revised else "main")
     values = {
         "@URL@": ("https://codeload.github.com/@REPO@/zip/@REF@" if revised else
                   "https://raw.githubusercontent.com/@REPO@/@REF@/entrenamiento/owen-entrenamiento.zip"),
-        "@ARCHIVO@": "owen-v14-fuentes.zip" if revised else "owen-entrenamiento.zip",
-        "@FUENTE@": FUENTE_V14.rstrip() if revised else "",
-        "@ANTERIOR@": ANTERIOR_V14.rstrip() if revised else "",
+        "@ARCHIVO@": "owen-v15-v19-fuentes.zip" if route else "owen-v14-fuentes.zip" if revised else "owen-entrenamiento.zip",
+        "@FUENTE@": FUENTE.rstrip() if revised else "",
+        "@CAMPO@": "base" if route else "adelanto",
+        "@LINEA@": " · 1.7B\n\nUn ajuste de una época con el LoRA anterior. Revisa sus resultados antes de empezar." if route else "",
+        "@SIGUIENTE@": ("Compara el GGUF con la versión anterior en QGIS. Este cuaderno termina aquí." if route else
+                         "Entrena la versión siguiente después de revisarlo."),
+        "@PESOS@": ("next(previo/f for f in ('adapter_model.safetensors', 'adapter_model.bin') if (previo/f).is_file())"
+                    if route else "next(previo.glob('adapter_model.*'))"),
+        "@CONTINUIDAD@": CONTINUIDAD.rstrip() if route else "",
+        "@BASE@": str(info.get("base", 5000)),
+        "@EVAL@": "examen + 60" if route else "max(220, examen + 100)",
+        "@ANTERIOR@": ANTERIOR_V14.rstrip() if version == "v14" else "",
         "@HUELLAS@": " | {n: hashlib.sha256((datos/n).read_bytes()).hexdigest() for n in EXTRAS}" if revised else "",
         "@INFORME@": INFORME_V14.rstrip() if revised else "",
         "@EXTRAS@": "EXTRAS = ('estrena.json', '.incremental')\n" if revised else "",
@@ -381,12 +406,13 @@ def readme():
     meta.read(ROOT / "owen/metadata.txt", encoding="utf8")
     rows = "\n".join("| %d | **%s** | [Abrir en Colab](https://colab.research.google.com/github/%s/blob/main/entrenamiento/owen_%s_colab.ipynb) | %s | %s |" % (
         n, v, REPO, v, i["desde"], WHAT[v][0].upper() + WHAT[v][1:]) for n, (v, i) in enumerate(VERSIONS.items(), 1))
-    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, revision=REVISION_V14)
+    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, revision=REVISION_V14, ruta=REVISION_RUTA)
 
 
 README = '''# Entrenar a Owen en Google Colab
 
 Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte del modelo que dejó la anterior.
+De v15 a v19 se mantiene una sola línea de **1.7B**. Si la v14 está en curso, déjala terminar. Conserva el adaptador LoRA y el informe en Drive.
 
 | Orden | Versión | Cuaderno | Necesita | Qué aprende |
 |---|---|---|---|---|
@@ -399,14 +425,16 @@ Un cuaderno por versión. **Se entrenan en este orden**, porque cada una parte d
 3. Menú **Entorno de ejecución › Ejecutar todas**. Acepta el permiso de Drive y deja la pestaña abierta.
 4. Si se desconecta, repite los pasos 2 y 3: continúa donde se quedó.
 5. Revisa el `resultado.json` de la carpeta de ejecución en `Mi unidad/owen-entrenamiento-<versión>` antes de continuar.
-   En v14 compara los aciertos por familia, las pérdidas y las omisiones. Consulta el [diagnóstico de v14](../docs/validacion/V14.md).
+   Desde la v14 compara los aciertos por familia, las pérdidas y las omisiones. Consulta el [diagnóstico de v14](../docs/validacion/V14.md) y la [guía de v15 a v19](../docs/validacion/V15_V19.md).
 
 ## El ZIP
 
 La **v14** obtiene [el código fuente verificado](https://codeload.github.com/%(repo)s/zip/%(revision)s) de GitHub y conserva una copia en Drive.
 Si falla la descarga automática, sube ese archivo como **owen-v14-fuentes.zip** a Mi unidad.
 
-Los demás cuadernos usan [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).
+De la **v15 a la v19** se usa [esta revisión](https://codeload.github.com/%(repo)s/zip/%(ruta)s). Si la descarga falla, guárdala en Mi unidad como **owen-v15-v19-fuentes.zip**.
+
+Las versiones **v12 y v13** usan [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).
 **No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.
 
 ## Lo que hay que saber

@@ -591,6 +591,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   (lo escribe `examen/tabla.py`). Para juzgar un modelo nuevo, correr también el anterior con el MISMO Owen.
 - **Cuaderno v14 revisado (#202)**. Desde el LoRA de v13, buscador mundial y refuerzo de cadenas, sitios, mapas y animación con un adelanto de diario y seguimiento. `python training/hacer_cuadernos.py --version v14` usa el código fuente de GitHub y conserva `estrena.json` al reanudar. Excluye las 100 peticiones de QGIS y compara los planes por familia. Ver `docs/validacion/V14.md`. Falta entrenar en Colab y medir el GGUF.
 
+- **Owen 1.7B de v15 a v19 (#204)**. Un ajuste por versión desde el LoRA anterior. Planes, revisión tras errores y práctica de campo, con repaso de tareas diarias. `training/hacer_cuadernos.py --version v15` y análogos usan `REVISION_RUTA`. La v14 conserva su revisión. Ver `docs/validacion/V15_V19.md`. Pendientes los entrenamientos en Colab y los exámenes de QGIS.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de
