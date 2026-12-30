@@ -44,6 +44,9 @@ Tres o cuatro peticiones de diferencia entre dos versiones pueden ser casualidad
 | 26-dic-2026 | Opus 5.6 (referencia, techo) | 99 | 49 / 50 | 50 / 50 |
 | 26-dic-2026 | Owen 2.80.8 con el modelo v11 | 33 | 19 / 50 | 14 / 50 |
 | 26-dic-2026 | Owen 2.81.0 con el modelo v11 (mismo modelo, reglas y herramientas corregidas) | 58 | 38 / 50 | 20 / 50 |
+| 30-dic-2026 | Owen 2.85.0 sólo con reglas, sin modelo | 63 | 46 / 50 | 17 / 50 |
+| 30-dic-2026 | Owen 2.85.0 con el modelo v11 | 72 | 47 / 50 | 25 / 50 |
+| 30-dic-2026 | Owen 2.85.0 con el modelo v12 | 68 | 47 / 50 | 21 / 50 |
 
 Owen v11 por grupo: consultas 3/12, selección y tablas 2/10, geoprocesos 7/14, ráster 5/10, simbología 2/10, mapas 4/10,
 varios pasos 0/12, dudas 3/8, pedir datos 7/8, seguir la conversación 0/6.
@@ -55,3 +58,9 @@ contra 6 de las reservadas. La cifra que dice cuánto mejoró Owen con peticione
 
 En la primera corrida se leyeron también los fallos de las reservadas, para comprobar que el revisor califica bien. No se
 corrige nada a partir de ellas.
+
+**v11 contra v12 (30-dic-2026).** Mismo Owen 2.85.0, mismo equipo, 4 hilos. La v12 falló cuatro que la v11 resolvió (008, 010, 018 y 084,
+todas reservadas) y no ganó ninguna. Es una sola corrida y la diferencia cabe en la casualidad, pero no muestra que la v12 mejore el trabajo
+diario. Sólo 27 preguntas llegan al modelo: la v11 resolvió 8 y la v12, 4. Con la lista larga de herramientas y sin la referencia SIG, que es
+como se entrenó la v12, resolvió 6 de esas 27. Como las reglas solas ya sacan 63, **para juzgar un modelo nuevo hay que correr también el
+anterior con el mismo Owen**; comparar con la nota de una versión vieja del complemento engaña.
