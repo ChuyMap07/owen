@@ -586,6 +586,9 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
   (ARGI, OXID, SILI…); `pdfmap.pdf_to_gis` lo guarda en la capa `alteracion` del GeoPackage de la carta (vacía = la carta no trae; sin capa = se vectorizó antes). Capa «Zonas de alteración <CLAVE>», `geo_style.style_alteration`,
   `load_sgm_layers what="alteración"`. Pruebas `pruebas/alteracion_ml.py` y `pruebas/qgis_local/alteracion_t.py`. `scripts/tr_curso_86.py`.
 - **2.85.0** (28-dic-2026). Entrega de cartografía del SGM con la corrección de datum y las zonas de alteración. Manual, capítulo 08.
+- **Modelo v13 PUBLICADO** (30-dic-2026, decisión de Chuy; `owen-1.7b-v13-Q4_K_M.gguf`, release `modelo-v13`, SHA-256 `6bcbfdd9…c911e5`, catálogo 12, `min_plugin` 2.85.0). La v12 se
+  entrenó y tiene release, pero no se activó. Examen de 100 con Owen 2.85.0: sólo reglas 63, v11 72, v12 68, v13 70, Qwen3.5-4B 71. Todas las corridas en `examen/RESULTADOS.md`
+  (lo escribe `examen/tabla.py`). Para juzgar un modelo nuevo, correr también el anterior con el MISMO Owen.
 
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
