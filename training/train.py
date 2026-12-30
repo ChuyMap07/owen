@@ -15,6 +15,7 @@ import glob
 import hashlib
 import json
 import os
+from pathlib import Path
 import sys
 import time
 
@@ -87,7 +88,42 @@ def compare_exam(before, after):
     return report
 
 
-def evaluate(model, tokenizer, rows, label, max_tokens=7680):
+def adapter_digest(folder):
+    for name in ("adapter_model.safetensors", "adapter_model.bin"):
+        path = Path(folder) / name
+        if path.is_file():
+            return sha256(path)
+    raise FileNotFoundError("No encuentro los pesos del adaptador en " + str(folder))
+
+
+def save_json(path, value):
+    path = Path(path)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf8")
+    temp.replace(path)
+
+
+def cached_predictions(predict, path, adapter, max_tokens):
+    """Conservar las respuestas de cada etapa al reanudar Colab, sin mezclar pesos ni entradas."""
+    path = Path(path)
+    identity = [adapter_digest(adapter), max_tokens]
+    cache = json.loads(path.read_text(encoding="utf8")) if path.is_file() else {}
+    if cache.get("modelo") != identity:
+        cache = {"modelo": identity, "respuestas": {}}
+    answers = cache["respuestas"]
+
+    def get(messages):
+        key = hashlib.sha256(json.dumps(messages[:-1], sort_keys=True).encode()).hexdigest()
+        if key not in answers:
+            answers[key] = predict(messages)
+            if len(answers) % 10 == 0:
+                save_json(path, cache)
+        return answers[key]
+
+    return get, lambda: save_json(path, cache)
+
+
+def evaluate(model, tokenizer, rows, label, max_tokens=7680, cache=None):
     import torch
     from scoring import score, score_v12, summarize
     results, hard, failed = [], [], []
@@ -108,6 +144,8 @@ def evaluate(model, tokenizer, rows, label, max_tokens=7680):
                                  pad_token_id=tokenizer.eos_token_id)
         return tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
 
+    if cache:
+        predict, flush = cached_predictions(predict, *cache, max_tokens)
     for i, row in enumerate(rows, 1):
         name, gold = row["meta"]["template"], row["messages"][-1]["content"]
         pred = predict(row["messages"])
@@ -133,6 +171,8 @@ def evaluate(model, tokenizer, rows, label, max_tokens=7680):
             failed.append({"tema": name, "peticion": asked[:600], "esperado": gold[:1500], "respuesta": pred[:1500]})
         if i % 25 == 0:
             print("  [%s] %d/%d (%.1fs/ejemplo)" % (label, i, len(rows), (time.time() - start) / i), flush=True)
+    if cache:
+        flush()
     if skipped:
         print("  [%s] %d ejemplo(s) de prueba saltados por largos" % (label, skipped), flush=True)
     summary = summarize(results)
@@ -333,12 +373,11 @@ def main():
         else:
             FastLanguageModel.for_inference(model)
             began = time.time()
-            base_summary = evaluate(model, tokenizer, test_rows, base_label, args.max_seq)
+            cache = (Path(args.out) / "respuestas_base.json", args.init_adapter) if incremental and clock.limit else None
+            base_summary = evaluate(model, tokenizer, test_rows, base_label, args.max_seq, cache)
             base_summary["seconds"] = round(time.time() - began)
             try:
-                text = json.dumps(base_summary, ensure_ascii=False)
-                with open(base_file, "w", encoding="utf-8") as fh:
-                    fh.write(text)
+                save_json(base_file, base_summary)
             except (TypeError, ValueError, OSError) as exc:
                 print("No pude guardar la evaluación base:", exc)
 
@@ -360,7 +399,8 @@ def main():
     tuned_summary = None
     if test_rows:
         FastLanguageModel.for_inference(model)
-        tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq)
+        cache = (Path(args.out) / "respuestas_final.json", lora_dir) if incremental and clock.limit else None
+        tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq, cache)
     forgetting = forgetting_report(base_summary, tuned_summary, new=new_prefixes(args.data, args.name)) if incremental else None
     write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
 

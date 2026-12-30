@@ -31,6 +31,8 @@ Por ejemplo, repite el ejercicio del buffer de 500 m del capítulo de [análisis
 
 Si entrenas con el cuaderno v14, **resultado.json** compara las respuestas del adaptador antes y después de entrenar. La tabla por familia muestra aciertos ganados, perdidos y casos omitidos. Para comprobar el resultado en el mapa hace falta probar también el modelo exportado en QGIS.
 
+De la v15 a la v19 se continúa con un solo modelo de 1.7B. Conserva en Drive el adaptador LoRA y el informe de la versión anterior. Ejecuta un cuaderno a la vez. Si el entrenamiento se interrumpe, abre el mismo cuaderno en la misma cuenta para recuperar el avance. Antes de pasar al siguiente, compara también los dos modelos en QGIS con las mismas capas y peticiones nuevas.
+
 ## Notas que Owen siempre respeta
 
 - `Recuerda que trabajo en EPSG:6372`

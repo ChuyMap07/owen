@@ -11,6 +11,7 @@ import sys
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 import subprocess
+import zlib
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -171,7 +172,13 @@ def build(out, conversations=5000, seed=2028):
             sig = signature(row)
             if sig not in seen:
                 seen.add(sig)
+                # Durante el muestreo sólo se consulta la plantilla. Guardar en memoria el texto
+                # comprimido evita retener miles de listas de herramientas que luego se descartan.
+                if j == 0:
+                    system = row["messages"][0]
+                    system["content"] = zlib.compress(system["content"].encode("utf8"), level=1)
                 replay.append(row)
+        del base
         for row in fresh:
             sig = signature(row)
             if sig in seen:
@@ -191,6 +198,12 @@ def build(out, conversations=5000, seed=2028):
             if j == 0 and "boost" in inspect.signature(make_incremental.mix).parameters:
                 extra = {"boost": BOOST, "factor": 2.0}
             rows, *_ = make_incremental.mix(fresh+replay, ("v11_",), 2.0, 12 if j == 0 else 2, rng, **extra)
+        del replay
+        if j == 0:
+            for row in rows:
+                system = row["messages"][0]
+                if isinstance(system["content"], bytes):
+                    system["content"] = zlib.decompress(system["content"]).decode("utf8")
         counts = Counter(r["meta"]["template"] for r in rows)
         if (any("v11_"+k not in counts for k in TOPICS)
                 or any(not any(k.startswith(p) for k in counts) for p in ("v9_", "v10_"))):

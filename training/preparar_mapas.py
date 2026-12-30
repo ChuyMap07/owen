@@ -107,6 +107,7 @@ def rows_of(g, case, prefix, rng, number, describe=False):
 def row(g, case, prefix, rng, number, missing=(), sample=-1, as_seen=False):
     """Fila de entrenamiento con el mismo texto de sistema que verá el modelo dentro de QGIS."""
     before = case.context
+    retry = getattr(case, "retry", None)
     if case.history:
         before = case.history[0]
     world = SimpleNamespace(context=lambda: before)
@@ -120,6 +121,12 @@ def row(g, case, prefix, rng, number, missing=(), sample=-1, as_seen=False):
         conv.assistant("answer", result["message"])
         world.context = lambda: case.context
     conv.user(case.request)
+    if retry:
+        # El plan fallido sólo forma parte del contexto. Nunca se optimiza su respuesta.
+        attempt, error = retry
+        conv.assistant("tools", "Compruebo la capa.", [attempt])
+        conv.results((attempt["tool"], False, error))
+        conv.samples.clear()
     if missing:
         conv.samples.clear()
         conv.assistant("tools", "Reviso los parámetros de %s." % ", ".join(missing), [{"tool": "describe_tools", "args": {"names": list(missing)}}])
@@ -175,6 +182,10 @@ def new_prefixes(version):
     return [x + m.PREFIX for m, r in families(version) if r is ROUNDS for x in ("", "examen_")]
 
 
+def revised(version):
+    return int(version[1:]) >= 14
+
+
 def exclude_exam(rows):
     """Sólo para excluir coincidencias, incluso preguntas cortas y turnos del historial. No lee las notas."""
     from examen.preguntas import PREGUNTAS
@@ -189,12 +200,14 @@ def exclude_exam(rows):
         if m["role"] == "user" and not m["content"].startswith(RESULTS))]
 
 
-def build(out, conversations=5000, seed=2030, version=None):
+def build(out, conversations=None, seed=2030, version=None):
     if out.exists():
         raise FileExistsError("Elige una carpeta nueva.")
     base, label = previous_version()
     version = version or latest()
     known = families(version)
+    if conversations is None:
+        conversations = VERSIONS[version].get("base", 5000)
     mods = [m for m, _r in known]
     new = tuple(m.PREFIX for m, rounds in known if rounds is ROUNDS)
     with TemporaryDirectory() as folder:
@@ -206,7 +219,7 @@ def build(out, conversations=5000, seed=2030, version=None):
             v11.BOOST = usual
         base.verify(previous)
         import generate_dataset as g
-        exam = [reserved_row(g, case, m, 990000 + k, version == "v14")
+        exam = [reserved_row(g, case, m, 990000 + k, revised(version))
                 for m in sorted(mods, key=lambda m: m.PREFIX not in new) for k, case in enumerate(cases(m.reserved()))]
         exam += v11.load(previous / "reserva.jsonl")
         seen = {v11.signature(r) for r in exam}
@@ -216,7 +229,9 @@ def build(out, conversations=5000, seed=2030, version=None):
         summary = {}
         for split in (2, 1, 0):             # primero la prueba: lo que esté ahí ya no entra a entrenamiento
             name = v11.SPLITS[split]
-            rng = random.Random(seed + split)
+            # Variar los proyectos que se practican sin cambiar la semilla de las pruebas.
+            offset = int(version[1:]) if split == 0 and "base" in VERSIONS[version] else 0
+            rng = random.Random(seed + split + offset)
             old = [r for r in v11.load(previous / (name + ".jsonl")) if not is_exam(r)]
             fresh = []
             rounds = {m.PREFIX: max(1 + (split != 1), round(r[split] * conversations / 5000)) for m, r in known}
@@ -244,7 +259,7 @@ def build(out, conversations=5000, seed=2030, version=None):
             else:
                 rows = old + fresh
                 rng.shuffle(rows)
-                if version == "v14":
+                if revised(version):
                     rows = exclude_exam(rows)
             v11.write(out / (name + ".jsonl"), rows)
             summary[name] = dict(Counter(r["meta"]["template"] for r in rows))
@@ -262,8 +277,8 @@ def verify(out, version=None):
         raise ValueError("Se requiere un directorio de preparar_mapas.py.")
     if version and version != mark[1]:
         raise ValueError("Esos datos son de la %s, no de la %s." % (mark[1], version))
-    if mark[1] == "v14" and json.loads((out / "estrena.json").read_text(encoding="utf8")) != new_prefixes(mark[1]):
-        raise ValueError("Las familias de evaluación no corresponden a v14.")
+    if revised(mark[1]) and json.loads((out / "estrena.json").read_text(encoding="utf8")) != new_prefixes(mark[1]):
+        raise ValueError("Las familias de evaluación no corresponden a " + mark[1])
     known = families(mark[1])
     mods, newest = [m for m, _r in known], tuple(m.PREFIX for m, r in known if r is ROUNDS)
     prefixes = tuple(m.PREFIX for m in mods)
@@ -276,7 +291,7 @@ def verify(out, version=None):
         rows = v11.load(out / (name + ".jsonl"))
         if name != "test" and any(is_exam(r) for r in rows):
             raise ValueError("Hay preguntas reservadas en " + name)
-        if name != "test" and mark[1] == "v14" and len(exclude_exam(rows)) != len(rows):
+        if name != "test" and revised(mark[1]) and len(exclude_exam(rows)) != len(rows):
             raise ValueError("Hay frases del examen de QGIS en " + name)
         if name == "test":                  # la traducción pudo cambiarlas o moverlas: vuelven las originales
             new = [r for r in rows if r["meta"]["template"].startswith(prefixes)]
@@ -301,7 +316,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=HERE / "data_mapas")
     parser.add_argument("--version", choices=list(VERSIONS), default=None, help="por omisión, la última")
-    parser.add_argument("--conversations", type=int, default=5000)
+    parser.add_argument("--conversations", type=int, help="por omisión usa la base de la versión")
     parser.add_argument("--seed", type=int, default=2030)
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
