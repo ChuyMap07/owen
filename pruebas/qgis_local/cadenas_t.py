@@ -130,6 +130,6 @@ missing = set(F.TOPICS) - set(seen) - {"falta"}
 if missing:
     bad += 1
     print("MAL sin probar:", sorted(missing))
-print("%d planes de varios pasos, %d con problemas" % (done, bad))
+print("%s %d planes de varios pasos, %d con problemas" % ("MAL" if bad else "OK", done, bad))
 sys.stdout.flush()
 os._exit(bool(bad))
