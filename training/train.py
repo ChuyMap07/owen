@@ -54,8 +54,8 @@ def to_dataset(rows, tokenizer, max_chars, max_tokens=None):
 
 def evaluate(model, tokenizer, rows, label, max_tokens=7680):
     import torch
-    from scoring import score, summarize
-    results = []
+    from scoring import score, score_v12, summarize
+    results, hard, failed = [], [], []
     skipped = 0
     start = time.time()
     for i, row in enumerate(rows, 1):
@@ -68,15 +68,23 @@ def evaluate(model, tokenizer, rows, label, max_tokens=7680):
             skipped += 1
             continue
         with torch.no_grad():
-            out = model.generate(**inputs, max_new_tokens=min(300, room), do_sample=False,
+            out = model.generate(**inputs, max_new_tokens=min(500, room), do_sample=False,
                                  pad_token_id=tokenizer.eos_token_id)
         pred = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
-        results.append((row["meta"]["template"], score(row["messages"][-1]["content"], pred)))
+        name, gold = row["meta"]["template"], row["messages"][-1]["content"]
+        got = score_v12(gold, pred)
+        results.append((name, got))
+        hard.append((name, score(gold, pred)))
+        if not got["args"]:         # con esto se ajusta la versión siguiente: qué se pidió, qué se esperaba y qué contestó
+            asked = next((m["content"] for m in reversed(row["messages"][:-1]) if m["role"] == "user" and not m["content"].startswith("RESULTADOS DE")), "")
+            failed.append({"tema": name, "peticion": asked[:600], "esperado": gold[:1500], "respuesta": pred[:1500]})
         if i % 25 == 0:
             print("  [%s] %d/%d (%.1fs/ejemplo)" % (label, i, len(rows), (time.time() - start) / i), flush=True)
     if skipped:
         print("  [%s] %d ejemplo(s) de prueba saltados por largos" % (label, skipped), flush=True)
     summary = summarize(results)
+    summary["estricta"] = summarize(hard)["overall"]
+    summary["fallos"] = failed
     print("\n===== %s =====\n%s\n" % (label, summary["report"]))
     return summary
 
@@ -111,7 +119,7 @@ def gpu_profile():
     return "CPU", 0.0
 
 
-def forgetting_report(before, after, min_n=3, drop=10.0):
+def forgetting_report(before, after, min_n=3, drop=10.0, new=("course",)):
     """Plantillas en las que el modelo nuevo acierta claramente menos que el anterior (posible olvido)."""
     if not (before and after and before.get("by_template") and after.get("by_template")):
         return None
@@ -120,8 +128,8 @@ def forgetting_report(before, after, min_n=3, drop=10.0):
         a = after["by_template"].get(t)
         if a and b["n"] >= min_n and b["args"] - a["args"] >= drop:
             rows.append({"plantilla": t, "n": b["n"], "antes": round(b["args"], 1), "despues": round(a["args"], 1)})
-    old = [(t, d) for t, d in after["by_template"].items() if not t.startswith("course")]
-    new = [(t, d) for t, d in after["by_template"].items() if t.startswith("course")]
+    old = [(t, d) for t, d in after["by_template"].items() if not t.startswith(new)]
+    new = [(t, d) for t, d in after["by_template"].items() if t.startswith(new)]
 
     def avg(items, src):
         n = sum(src["by_template"][t]["n"] for t, _ in items if t in src["by_template"])
@@ -132,7 +140,7 @@ def forgetting_report(before, after, min_n=3, drop=10.0):
            "lo_nuevo": {"antes": avg(new, before), "despues": avg(new, after)}, "bajaron": rows}
     print("\n===== ¿OLVIDÓ ALGO? =====")
     print("Lo que ya sabía: %s%% → %s%%" % (rep["lo_anterior"]["antes"], rep["lo_anterior"]["despues"]))
-    print("Lo nuevo (clases): %s%% → %s%%" % (rep["lo_nuevo"]["antes"], rep["lo_nuevo"]["despues"]))
+    print("Lo que estrena: %s%% → %s%%" % (rep["lo_nuevo"]["antes"], rep["lo_nuevo"]["despues"]))
     if rows:
         print("Plantillas que bajaron 10 puntos o más (revisarlas antes de publicar):")
         for r in rows:
@@ -140,6 +148,15 @@ def forgetting_report(before, after, min_n=3, drop=10.0):
     else:
         print("Ninguna plantilla bajó 10 puntos o más.")
     return rep
+
+
+def new_prefixes(data):
+    """Cómo empiezan los temas que estrena esta versión (lo escribe preparar_mapas.py)."""
+    try:
+        with open(os.path.join(data, "estrena.json"), encoding="utf-8") as fh:
+            return tuple(json.load(fh))
+    except (OSError, ValueError):
+        return ("course",)
 
 
 class Clock:
@@ -279,7 +296,7 @@ def main():
     if test_rows:
         FastLanguageModel.for_inference(model)
         tuned_summary = evaluate(model, tokenizer, test_rows, "MODELO ENTRENADO", args.max_seq)
-    forgetting = forgetting_report(base_summary, tuned_summary) if incremental else None
+    forgetting = forgetting_report(base_summary, tuned_summary, new=new_prefixes(args.data)) if incremental else None
     write_result(args.out, args.name, final, base_summary, tuned_summary, forgetting)
 
 

@@ -143,7 +143,12 @@ python training/hacer_cuadernos.py                                              
 - Familia nueva: `familias_<tema>.py` con `PREFIX`, `TOPICS`, `examples(split, i, rng)` y `reserved()` (piezas comunes en `ejemplos.py`), anotada en
   `versiones.json`. La prueba falla si se olvida anotarla, si el enrutador no ofrece la herramienta o si un ejemplo no es válido.
 - Con `DESCRIBE = True` en la familia, si el prompt no trae los parámetros de la herramienta salen dos filas: pedirlos con `describe_tools` y luego el paso.
-- Si una versión olvida algo, se pone esa familia en `refuerzo` de la siguiente: repasa el doble.
+- Si una versión olvida o falla algo, va en `refuerzo` de la siguiente: una lista repasa el doble; `{"mapas": 3, "imagen": 2}` dice cuánto. Vale el nombre de
+  una familia o el de un tema del repaso de siempre (`imagen`, `basemap_grid`…); de éstos la prueba lleva hasta tres preguntas por tema.
+- Los ejemplos llevan el mismo texto que lee el modelo en el chat: en la primera respuesta, la lista corta de herramientas y la referencia SIG.
+- `resultado.json` trae `base` y `tuned` con la calificación de siempre (se comparan entre versiones), `*_estricta` con la del autoexamen y `*_fallos`: petición,
+  respuesta esperada y lo que contestó. Con eso se ajusta la siguiente.
+- Para entregar un cuaderno antes de unir a `main`: `python training/hacer_cuadernos.py --version v13 --commit <SHA> --out <carpeta>`.
 - Tras cambiar herramientas de Owen: `python training/export_specs_mock.py` antes de `hacer_cuadernos.py`.
 
 ## Entrenar en Kaggle

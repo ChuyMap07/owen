@@ -550,6 +550,11 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 - **Continuar un entrenamiento otro día** (26-dic, falla real de Chuy en la v12 con checkpoints guardados): los ejemplos de `t_ssn` llevan «hasta hoy», así que
   al volver al día siguiente cambiaban 2 de 5,867 y el cuaderno se detenía. La celda 4 (en `hacer_cuadernos.py`) prepara siempre con la fecha en que empezó la
   ejecución (`con_fecha.py`) y guarda los ejemplos en `datos.zip` junto a los puntos de control; una ejecución vieja sin `datos.zip` se recupera sola.
+- **Entrenamiento v13 ajustado** (30-dic, pedido de Chuy, con el `resultado.json` de la v12: herramientas 56→88 %, argumentos 38→69 %; no olvidó nada claro, sólo `imagen` y
+  `basemap_grid` 1/1→0/1; flojos: mapas 12 de 32 y animación 5 de 15). `familias_cadenas.py` = varios pasos con `{paso-N.1}` (nunca se le habían enseñado; se ejecutan de verdad
+  en `pruebas/qgis_local/cadenas_t.py`); más frases y nombres en `familias_mapas.MORE` y `familias_animacion`; `refuerzo` con factor por tema. Desde la 2.81.1 el chat manda
+  la lista CORTA de herramientas y los ejemplos traían la larga: `generate_dataset._tools_seen` ya usa la misma (si cambia `router.tools_text`, revisar ahí). **La v12 se
+  entrenó con la larga.** Esa lista corta deja fuera los parámetros de alguna herramienta en cerca de la mitad de los trabajos de varios pasos: el modelo aprende a pedirlos.
 - **Modelo v11 PUBLICADO** (23-dic-2026; `owen-1.7b-v11-Q4_K_M.gguf`, SHA-256 `3cf54d20…eafe89e`, catálogo 11, `min_plugin` 2.46.0).
 - **Examen contra Opus** (26-dic, pedido de Chuy; no cambia el complemento): `examen/` = 100 peticiones por el chat real y se califica el RESULTADO; ver su
   LEEME. Owen 2.80.8 con v11: 33; Opus 5.6: 99 (es un techo: el mismo Claude escribió las preguntas). **NUNCA entrenar con esas frases, ni corregir a partir de

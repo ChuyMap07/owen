@@ -5,6 +5,7 @@ caso es (tema, petición, respuesta, pasos). Las palabras se reparten por split:
 La idea que debe aprender: mirar en el contexto QUÉ guarda el tiempo (un campo con fecha, una columna por año o una capa por
 fecha) y pasar sólo lo que la persona pidió; lo demás lo averigua la herramienta.
 """
+from ejemplos import layer_id
 
 PREFIX = "animacion_"
 TOPICS = ("eventos", "columnas", "capas", "tabla", "video", "opciones", "periodo", "zona", "consulta", "sin_fechas")
@@ -15,23 +16,36 @@ OK = ("Hago la animación con sus fechas.", "Preparo un cuadro por cada fecha.",
 WORDS = (
     dict(gif=("haz un GIF de {c}", "hazme un gif animado con {c}", "quiero ver cómo cambia {c} con los años",
               "anima {c}", "muéstrame la evolución de {c} en el tiempo", "crea un mapa animado de {c}",
-              "¿cómo ha cambiado {c} a lo largo del tiempo? hazme un mapa que se mueva"),
+              "¿cómo ha cambiado {c} a lo largo del tiempo? hazme un mapa que se mueva",
+              "quiero un mapa animado con {c}", "ponme {c} en una animación", "arma la animación de {c}", "un gif de {c}, por favor",
+              "enséñame cómo avanza {c} con el tiempo", "anímame {c} según su fecha", "saca un gif con el avance de {c}"),
          video=("haz un video de {c}", "quiero un video de {c} para WhatsApp", "saca un mp4 de {c}",
-                "hazme un timelapse de {c}"),
-         ask=("¿qué capas puedo animar?", "¿cuáles capas tienen fechas para un GIF?"),
+                "hazme un timelapse de {c}", "necesito {c} en video", "pásame {c} a video mp4", "un clip en mp4 de {c}"),
+         ask=("¿qué capas puedo animar?", "¿cuáles capas tienen fechas para un GIF?", "¿de qué capas puedes hacer una animación?", "revisa cuáles capas se pueden animar",
+              "¿hay algo en el proyecto que cambie con el tiempo para hacer un gif?", "dime qué se puede animar aquí"),
          events=(("Incendios", "fecha", "Point"), ("Accidentes", "fecha_hora", "Point"), ("Denuncias", "FECHA_REG", "Point"),
-                 ("Permisos de obra", "fecha_inicio", "Polygon"), ("Pozos perforados", "anio", "Point")),
-         stems=(("POB", "la población"), ("VIV", "las viviendas"), ("PROD", "la producción")),
-         zones=("Municipios", "Localidades", "Distritos"), rasters=("NDVI", "Lluvia", "Temperatura"),
-         tables=(("Casos por municipio", "casos"), ("Cosecha por ejido", "toneladas")),
-         plain=("Ríos", "Caminos", "Curvas de nivel"), places=("Sierra", "Bosque", "Valle", "Costa")),
+                 ("Permisos de obra", "fecha_inicio", "Polygon"), ("Pozos perforados", "anio", "Point"),
+                 ("Fugas de agua", "reportada", "Point"), ("Talas", "fecha_det", "Polygon"), ("Quemas", "FECHA", "Point"), ("Visitas de campo", "dia_visita", "Point"),
+                 ("Licencias", "expedida", "Polygon"), ("Árboles plantados", "plantado_en", "Point"), ("Derrumbes", "fecha_evento", "Point")),
+         stems=(("POB", "la población"), ("VIV", "las viviendas"), ("PROD", "la producción"), ("HAB", "los habitantes"), ("TON", "las toneladas"), ("SUP", "la superficie"),
+                ("MATR", "la matrícula"), ("CONS", "el consumo"), ("VENTAS", "las ventas"), ("NAC", "los nacimientos"), ("DEF", "las defunciones"), ("AUTOS", "los autos"),
+                ("GANADO", "el ganado"), ("DENS", "la densidad"), ("GASTO", "el gasto"), ("POZOS", "los pozos"), ("DELITOS", "los delitos"), ("TASA", "la tasa")),
+         zones=("Municipios", "Localidades", "Distritos", "Ejidos", "Sectores", "Provincias", "Cuencas", "Zonas escolares"),
+         rasters=("NDVI", "Lluvia", "Temperatura", "Bosque", "Mancha urbana", "Nivel del lago", "Humo", "Salinidad", "Costa", "Hielo", "Sequía", "Turbidez"),
+         tables=(("Casos por municipio", "casos"), ("Cosecha por ejido", "toneladas"), ("Ventas por sector", "monto"), ("Ocupación por hotel", "cuartos"),
+                 ("Lecturas por cuenca", "gasto_m3"), ("Afiliados por clínica", "afiliados")),
+         plain=("Ríos", "Caminos", "Curvas de nivel", "Límites", "Bardas", "Líneas de alta tensión", "Muelles"),
+         places=("Sierra", "Bosque", "Valle", "Costa", "Cuenca", "Llano", "Isla", "Ciudad"),
+         series=("{r} {p} con las {n} fechas", "{r} {p}", "las {n} capas de {r} {p}", "{r} {p} usando sus {n} fechas", "lo de {r} {p}, son {n} capas"),
+         columns=("{q} de {z}", "{q} en {z}", "{q} por año en {z}", "{z} según {q} de cada año", "{q}, con las columnas de {z}")),
     dict(gif=("arma un gif con {c}", "enséñame cómo fue creciendo {c} año con año", "pon en movimiento {c} por fecha con un gif"),
          video=("grábame un video corto de {c}", "exporta a video mp4 {c}"),
          ask=("¿con qué capas se puede hacer un video en el tiempo?",),
          events=(("Encharcamientos", "dia", "Point"), ("Robos", "FECHA", "Point")),
          stems=(("EMP", "el empleo"), ("ESC", "las escuelas")), zones=("Colonias", "Regiones"),
          rasters=("Humedad", "NDWI"), tables=(("Consumo de agua por colonia", "m3"),),
-         plain=("Manzanas", "Presas"), places=("Laguna", "Meseta")),
+         plain=("Manzanas", "Presas"), places=("Laguna", "Meseta"),
+         series=("{r} {p} con esas {n} capas",), columns=("{q} de los polígonos de {z}",)),
     dict(gif=("necesito un gif donde se vea {c}", "que se vea cómo avanzó {c} con el paso de los años",
               "un mapa temporal de {c}, por favor"),
          video=("me sirve un clip mp4 con {c}", "prepara un video animado de {c}"),
@@ -39,7 +53,8 @@ WORDS = (
          events=(("Deslaves", "ocurrio", "Point"), ("Brotes", "fec_sintomas", "Point"), ("Concesiones", "otorgada", "Polygon")),
          stems=(("ING", "el ingreso"), ("TUR", "los turistas")), zones=("AGEB", "Comarcas"),
          rasters=("Clorofila", "Nieve"), tables=(("Matrícula por zona", "alumnos"),),
-         plain=("Parcelas", "Vías férreas"), places=("Delta", "Altiplano")),
+         plain=("Parcelas", "Vías férreas"), places=("Delta", "Altiplano"),
+         series=("{r} {p} en sus {n} fechas",), columns=("{q} que hay en {z}",)),
 )
 
 
@@ -94,15 +109,19 @@ def examples(split, i, rng):
     y0 = rng.randint(1980, 2005)
     gap = rng.choice((1, 5, 10))
     years = [y0 + gap * k for k in range(rng.randint(3, 5))]
-    shots = sorted(rng.sample(range(2008, 2026), 3))
-    e, z, t, p = "e%d" % i, "z%d" % i, "t%d" % i, "p%d" % i
-    ids = ["r%d_%d" % (i, k) for k in range(3)]
+    shots = sorted(rng.sample(range(2008, 2026), rng.randint(2, 5)))
+    column = rng.choice(("%s_%d", "%s_%d", "%s%d", "%s %d"))
+    shown = rng.choice((stem, stem, stem.lower(), stem.capitalize()))
+    named = rng.choice(("{r} {p} {y}", "{r} {y} {p}", "{y} {r} {p}"))
     names = {k: "%s %s" % (v, place) for k, v in dict(e=ev, z=zone, t=table, p=plain).items()}
+    e, z, t, p = (layer_id(rng, names[k]) for k in "eztp")
+    rasters = [named.format(r=ras, p=place, y=y) for y in shots]
+    ids = [layer_id(rng, n) for n in rasters]
     lines = [_line(names["e"], e, geom, ("id:Integer", "%s:%s" % (date, "Integer" if date == "anio" else "DateTime"), "tipo:String")),
-             _line(names["z"], z, "Polygon", ["NOMBRE:String"] + ["%s_%d:Integer" % (stem, y) for y in years]),
+             _line(names["z"], z, "Polygon", ["NOMBRE:String"] + [(column + ":Integer") % (shown, y) for y in years]),
              _line(names["t"], t, "Polygon", ("clave:String", "anio:Integer", "%s:Real" % col)),
              _line(names["p"], p, "LineString", ("id:Integer", "nombre:String"))]
-    lines += ["- %s %s %d [id=%s] raster, visible, 1 banda" % (ras, place, y, k) for y, k in zip(shots, ids)]
+    lines += ["- %s [id=%s] raster, visible, 1 banda" % (n, k) for n, k in zip(rasters, ids)]
     rng.shuffle(lines)
     context = "SRC del mapa: EPSG:%d\nCapas:\n%s" % (rng.choice((32613, 32614, 6372, 4326)), "\n".join(lines))
 
@@ -121,8 +140,8 @@ def examples(split, i, rng):
     title = "%s de %s" % (rng.choice(("Historia", "Cambios", "Memoria")), place)
     return context, [
         ("eventos", say("gif", names["e"], word), rng.choice(OK), [step(TOOL, layer=e, step=every)]),
-        ("columnas", say("gif", "%s de %s" % (what, names["z"])), rng.choice(OK), [step(TOOL, layer=z, value=stem)]),
-        ("capas", say("gif", "%s %s con las tres fechas" % (ras, place)), rng.choice(OK), [step(TOOL, layers=ids)]),
+        ("columnas", say("gif", rng.choice(w["columns"]).format(q=what, z=names["z"])), rng.choice(OK), [step(TOOL, layer=z, value=shown)]),
+        ("capas", say("gif", rng.choice(w["series"]).format(r=ras, p=place, n=("dos", "tres", "cuatro", "cinco")[len(ids) - 2])), rng.choice(OK), [step(TOOL, layers=ids)]),
         ("tabla", say("gif", "%s de %s" % (col, names["t"])), rng.choice(OK), [step(TOOL, layer=t, value=col)]),
         ("video", say("video", names["e"], sized), rng.choice(OK), [step(TOOL, layer=e, format="mp4", size=size)]),
         ("opciones", say("gif", names["e"], ', %s, de %d segundos y con el título "%s"' % (styled, secs, title)), rng.choice(OK),

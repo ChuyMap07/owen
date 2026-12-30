@@ -67,7 +67,7 @@ create_virtual_layer db_tables describe_algorithm describe_tools download_biodiv
 find_features flood_zones georeference_image import_field_data import_map_pdf import_to_postgis inspect_layer list_app_actions list_color_ramps list_db_connections
 list_layers list_map_views list_plugins make_climograph manage_layout map_point_shifts map_version_changes measure_point_shifts municipal_atlas ndvi_trend
 open_plugin_tool prepare_field_project prepare_offline_data preview_db_sql preview_join preview_sql project_next_steps read_open_window remove_layer rename_layer
-rename_map_view review_field_project run_app_action run_postgis_sql run_processing run_pyqgis run_recipe search_algorithms search_zone set_labels show_data_index
+rename_map_view review_field_project run_app_action run_postgis_sql run_processing run_pyqgis run_recipe search_algorithms search_zone show_data_index
 species_richness stream_order terrain_profile travel_time_area verify_result viewshed write_pyqgis_script zoom_to_features zoom_to_layer
 """.split())
 taught = {toolset.general_of(s["tool"]) or s["tool"] for info in versions.values() for f in info["familias"]

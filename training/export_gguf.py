@@ -50,6 +50,9 @@ def write_result(out, name, final, base_summary, tuned_summary, forgetting=None)
     report = {"base": base_summary and base_summary["overall"], "tuned": tuned_summary and tuned_summary["overall"],
               "base_report": base_summary and base_summary["report"],
               "tuned_report": tuned_summary and tuned_summary["report"], "catalog_entry": entry}
+    for key, summary in (("base", base_summary), ("tuned", tuned_summary)):
+        if summary and "fallos" in summary:
+            report[key + "_estricta"], report[key + "_fallos"] = summary["estricta"], summary["fallos"]
     if forgetting:
         report["olvido"] = forgetting
     with open(os.path.join(out, "resultado.json"), "w", encoding="utf-8") as fh:
