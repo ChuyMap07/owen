@@ -50,6 +50,7 @@ Tres o cuatro peticiones de diferencia entre dos versiones pueden ser casualidad
 | 30-dic-2026 | Owen 2.85.0 sólo con reglas, sin modelo | 63 | 46 / 50 | 17 / 50 |
 | 30-dic-2026 | Owen 2.85.0 con el modelo v11 | 72 | 47 / 50 | 25 / 50 |
 | 30-dic-2026 | Owen 2.85.0 con el modelo v12 | 68 | 47 / 50 | 21 / 50 |
+| 30-dic-2026 | Owen 2.85.0 con el modelo v13 | 70 | 47 / 50 | 23 / 50 |
 
 Owen v11 por grupo: consultas 3/12, selección y tablas 2/10, geoprocesos 7/14, ráster 5/10, simbología 2/10, mapas 4/10,
 varios pasos 0/12, dudas 3/8, pedir datos 7/8, seguir la conversación 0/6.
@@ -67,3 +68,7 @@ todas reservadas) y no ganó ninguna. Es una sola corrida y la diferencia cabe e
 diario. Sólo 27 preguntas llegan al modelo: la v11 resolvió 8 y la v12, 4. Con la lista larga de herramientas y sin la referencia SIG, que es
 como se entrenó la v12, resolvió 6 de esas 27. Como las reglas solas ya sacan 63, **para juzgar un modelo nuevo hay que correr también el
 anterior con el mismo Owen**; comparar con la nota de una versión vieja del complemento engaña.
+
+**v13 (30-dic-2026).** Mismo Owen 2.85.0 y mismo equipo. Contra la v11 gana una (096) y pierde tres (004, 010 y 018), todas reservadas: con
+una sola corrida es un empate. De las 27 peticiones que llegan al modelo, la v11 resolvió 8, la v12, 4 y la v13, 7. En «varios pasos»
+no resolvió ninguna que no resuelvan ya las reglas.
