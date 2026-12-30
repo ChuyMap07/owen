@@ -5,9 +5,14 @@
  "v14": {"desde": "v13", "familias": ["mundo"],
   "adelanto": ["diario", "seguimiento"],
   "refuerzo": {"diario": 3, "seguimiento": 2, "cadenas": 3, "mapas": 2, "animacion": 2, "sitios": 2.5}},
- "v15": {"desde": "v14", "familias": ["informes"], "refuerzo": []},
- "v16": {"desde": "v15", "familias": ["cambios"], "refuerzo": []},
- "v17": {"desde": "v16", "familias": ["procedimientos"], "refuerzo": []},
- "v18": {"desde": "v17", "familias": ["objetos", "geologia", "trazos", "escenas3d", "cuencas"], "refuerzo": []},
- "v19": {"desde": "v18", "familias": ["arte", "simbologia", "diario", "seguimiento"], "refuerzo": []}
+ "v15": {"desde": "v14", "familias": ["planes", "informes"], "base": 4200,
+  "adelanto": ["diario", "seguimiento"], "refuerzo": {"cadenas": 3, "diario": 2, "seguimiento": 2, "sitios": 2}},
+ "v16": {"desde": "v15", "familias": ["revision", "cambios"], "base": 4200,
+  "adelanto": ["diario", "seguimiento"], "refuerzo": {"planes": 3, "cadenas": 2, "diario": 2, "seguimiento": 3}},
+ "v17": {"desde": "v16", "familias": ["procedimientos", "campo"], "base": 4100,
+  "adelanto": ["diario", "seguimiento"], "refuerzo": {"sitios": 3, "planes": 2, "revision": 2, "cadenas": 2, "diario": 2}},
+ "v18": {"desde": "v17", "familias": ["objetos", "geologia", "trazos", "escenas3d", "cuencas"], "base": 3700,
+  "adelanto": ["diario", "seguimiento"], "refuerzo": {"planes": 2, "revision": 2, "campo": 3, "diario": 2, "cadenas": 2}},
+ "v19": {"desde": "v18", "familias": ["arte", "simbologia", "diario", "seguimiento"], "base": 3600,
+  "refuerzo": {"planes": 2, "revision": 2, "campo": 2, "cadenas": 2, "sitios": 2}}
 }

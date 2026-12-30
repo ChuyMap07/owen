@@ -11,6 +11,7 @@ Escribe las conversaciones traducidas como filas nuevas (las originales en espa�
 """
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -218,8 +219,17 @@ def pick_lang(rng):
 def plan(path, fraction, rng):
     """Qué conversaciones se traducen y a qué idioma (fijo con la semilla, para poder retomar)."""
     rows = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
-    rows = [r for r in rows if (r.get("meta") or {}).get("lang") in (None, "es")]
-    return [(i, r, pick_lang(rng)) for i, r in enumerate(rows) if rng.random() < fraction]
+    # La reserva se repone en el idioma original al verificar los datos.
+    rows = [r for r in rows if (r.get("meta") or {}).get("lang") in (None, "es")
+            and not (r.get("meta") or {}).get("template", "").startswith("examen")]
+    selected = []
+    for row in rows:
+        if rng.random() < fraction:
+            lang = pick_lang(rng)
+            # Si cambia el orden o se omite una fila, un índice ya no identifica la traducción.
+            key = hashlib.sha256(json.dumps([lang, row], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            selected.append((key, row, lang))
+    return selected
 
 
 def load_cache(path):
