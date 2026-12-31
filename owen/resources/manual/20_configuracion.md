@@ -33,6 +33,8 @@ Si entrenas con el cuaderno v14, **resultado.json** compara las respuestas del a
 
 De la v15 a la v19 se continúa con un solo modelo de 1.7B. Conserva en Drive el adaptador LoRA y el informe de la versión anterior. Ejecuta un cuaderno a la vez. Si el entrenamiento se interrumpe, abre el mismo cuaderno en la misma cuenta para recuperar el avance. Antes de pasar al siguiente, compara también los dos modelos en QGIS con las mismas capas y peticiones nuevas.
 
+En la v15, la tabla **reserva_por_pasos** agrupa los ejemplos de prueba por el número de operaciones que pediste. Revisa si mejora en «varios pasos» y si conserva los aciertos en tareas sencillas. Si pediste recortar y luego colorear, comprueba en QGIS que el color se aplicó al recorte y que la capa original se mantuvo igual.
+
 ## Notas que Owen siempre respeta
 
 - `Recuerda que trabajo en EPSG:6372`

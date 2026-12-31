@@ -65,7 +65,7 @@ def check_plan(row, prediction, first=None):
     return score(gold, first)["args"] or (score(row["consulta"][-1]["content"], first)["args"] and final)
 
 
-def compare_exam(before, after):
+def compare_exam(before, after, by_steps=False):
     """Sólo casos de reserva idénticos. Una omisión por longitud no se cuenta como acierto ni como fallo."""
     if not before or not after or not before.get("reserva") or not after.get("reserva"):
         return {}
@@ -75,6 +75,10 @@ def compare_exam(before, after):
     report = {}
     for key, old in a.items():
         family = old["familia"]
+        if by_steps:
+            # Cuenta las operaciones pedidas. Un intento incompleto sigue en el grupo de varios pasos.
+            n = old.get("pasos", b[key].get("pasos"))
+            family = {None: "sin clasificar", 0: "sin pasos", 1: "un paso"}.get(n, "varios pasos")
         data = report.setdefault(family, dict(n=0, antes=0, despues=0, ganadas=0, perdidas=0, omitidas=0))
         x, y = old["ok"], b[key]["ok"]
         if x is None or y is None:
@@ -156,7 +160,7 @@ def evaluate(model, tokenizer, rows, label, max_tokens=7680, cache=None):
                 family = "varios_mapas"
             first = predict(row["consulta"]) if "consulta" in row and pred is not None else None
             ok = None if pred is None else check_plan(row, pred, first)
-            exam[key] = {"familia": family, "ok": ok}
+            exam[key] = {"familia": family, "ok": ok, "pasos": len(json.loads(gold).get("steps") or [])}
             if first is not None and not ok and not score(row["consulta"][-1]["content"], first)["args"]:
                 failed.append({"tema": name, "etapa": "primera respuesta", "peticion": row["consulta"][-2]["content"][:600],
                                "esperado": row["consulta"][-1]["content"][:1500], "respuesta": first[:1500]})
