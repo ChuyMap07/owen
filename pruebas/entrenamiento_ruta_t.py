@@ -50,12 +50,29 @@ for number in range(15, 20):
     cells = ["".join(c["source"]) for c in json.loads(books.notebook(version))["cells"] if c["cell_type"] == "code"]
     code = "\n".join(cells)
     assert not re.findall(r"@[A-Z_]+@", code)
-    assert re.fullmatch("[a-f0-9]{40}", books.REVISION_RUTA)
-    assert books.REVISION_RUTA in code and "owen-entrenamiento.zip" not in code
+    source = books.REVISION_V15 if number == 15 else books.REVISION_RUTA
+    assert re.fullmatch("[a-f0-9]{40}", source) and source in books.readme()
+    assert source in code and "owen-entrenamiento.zip" not in code
     assert f"'--conversations', {info['base']}" in code and "examen + 60" in code
     assert code.count("'training/train.py'") == 1 and "'--init-adapter', previo" in code
     assert "'--epochs', '1'" in code and "'--base'" not in code and "4b-" not in code.lower()
-    assert "get('base')" in code and "estrena.json" in code and "reserva_por_familia" in code
+    assert "estrena.json" in code and "reserva_por_familia" in code
+    assert ("reserva_por_pasos" in code) == (number == 15)
+    if number == 15:
+        assert books.REVISION_RUTA not in code and "owen-v15-fuentes.zip" in code
+        # Una copia anterior de codigo.zip también conoce la v15, pero tiene otra mezcla de datos.
+        guard = code[code.index("carpetas = [p for p in raiz"):code.index("if VERSION not in json.loads")]
+        with TemporaryDirectory() as folder:
+            config = Path(folder) / "training" / "versiones.json"
+            config.parent.mkdir()
+            env = dict(raiz=Path(folder), VERSION=version, json=json, hashlib=hashlib, paquete=b"datos", ficha={})
+            config.write_text(json.dumps({version: dict(info, familias=["planes", "informes"])}))
+            reject(lambda: exec(guard, env))
+            config.write_text(json.dumps(books.VERSIONS))
+            exec(guard, env)
+            assert env["ficha"]["codigo_sha256"] == hashlib.sha256(b"datos").hexdigest()
+    else:
+        assert "get('base')" in code
     with TemporaryDirectory() as folder:
         home = Path(folder)
         run = home / ("owen-entrenamiento-" + before) / "20261231-131415"
