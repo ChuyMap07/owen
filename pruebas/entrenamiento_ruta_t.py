@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(root / "training"), str(root)]
 import hacer_cuadernos as books
 import preparar_mapas as gen
+import familias_decisiones as decisiones
 import familias_planes as planes
 import familias_revision as revision
 import familias_campo as campo
@@ -49,12 +50,29 @@ for number in range(15, 20):
     cells = ["".join(c["source"]) for c in json.loads(books.notebook(version))["cells"] if c["cell_type"] == "code"]
     code = "\n".join(cells)
     assert not re.findall(r"@[A-Z_]+@", code)
-    assert re.fullmatch("[a-f0-9]{40}", books.REVISION_RUTA)
-    assert books.REVISION_RUTA in code and "owen-entrenamiento.zip" not in code
+    source = books.REVISION_V15 if number == 15 else books.REVISION_RUTA
+    assert re.fullmatch("[a-f0-9]{40}", source) and source in books.readme()
+    assert source in code and "owen-entrenamiento.zip" not in code
     assert f"'--conversations', {info['base']}" in code and "examen + 60" in code
     assert code.count("'training/train.py'") == 1 and "'--init-adapter', previo" in code
     assert "'--epochs', '1'" in code and "'--base'" not in code and "4b-" not in code.lower()
-    assert "get('base')" in code and "estrena.json" in code and "reserva_por_familia" in code
+    assert "estrena.json" in code and "reserva_por_familia" in code
+    assert ("reserva_por_pasos" in code) == (number == 15)
+    if number == 15:
+        assert books.REVISION_RUTA not in code and "owen-v15-fuentes.zip" in code
+        # Una copia anterior de codigo.zip también conoce la v15, pero tiene otra mezcla de datos.
+        guard = code[code.index("carpetas = [p for p in raiz"):code.index("if VERSION not in json.loads")]
+        with TemporaryDirectory() as folder:
+            config = Path(folder) / "training" / "versiones.json"
+            config.parent.mkdir()
+            env = dict(raiz=Path(folder), VERSION=version, json=json, hashlib=hashlib, paquete=b"datos", ficha={})
+            config.write_text(json.dumps({version: dict(info, familias=["planes", "informes"])}))
+            reject(lambda: exec(guard, env))
+            config.write_text(json.dumps(books.VERSIONS))
+            exec(guard, env)
+            assert env["ficha"]["codigo_sha256"] == hashlib.sha256(b"datos").hexdigest()
+    else:
+        assert "get('base')" in code
     with TemporaryDirectory() as folder:
         home = Path(folder)
         run = home / ("owen-entrenamiento-" + before) / "20261231-131415"
@@ -78,8 +96,36 @@ for number in range(15, 20):
             reject(lambda: connect(cells[0], home, version))
 
 
+def rounds_for(version, family):
+    rounds = next(r[0] for m, r in gen.families(version) if m.PREFIX == family + "_")
+    return round(rounds * books.VERSIONS[version].get("base", 5000) / 5000)
+
+
+def check_decisions(examples):
+    cases = {c.topic: c for c in examples}
+    assert set(cases) == set(decisiones.TOPICS)
+    assert len({c.context for c in cases.values()}) == 1
+    assert len({c.request for c in cases.values()}) == len(cases)
+    assert not cases["aclarar"].steps
+    for key, tool in (("contar", "count_features"), ("seleccionar", "select_features"), ("extraer", "extract_to_new_layer"),
+                      ("dentro", "clip_layer"), ("fuera", "difference_layers"), ("cruzar", "intersect_layers")):
+        assert cases[key].steps[0]["tool"] == tool
+    assert "value_field" not in cases["frecuencia"].steps[0]["args"]
+    assert cases["suma"].steps[0]["args"]["stat"] == "suma"
+    assert cases["suma"].steps[0]["args"]["value_field"] in cases["suma"].context
+    assert cases["cruzar"].steps[-1]["args"]["layer"] == "{paso-2.1}"
+    assert [s["args"]["layer"] for s in cases["filtrar"].steps[1:]] == ["{paso-1.1}"] * 2
+
+
 rng = random.Random(14)
+assert "decisiones_" not in {m.PREFIX for m, _ in gen.families("v14")}
+assert "decisiones_" in gen.new_prefixes("v15")
+for family in ("diario", "cadenas"):
+    assert rounds_for("v15", family) >= rounds_for("v14", family)
+assert rounds_for("v15", "mapas") >= rounds_for("v14", "mapas") - 1
+check_decisions(decisiones.reserved())
 for part in range(3):
+    check_decisions(decisiones.examples(part, 8, rng))
     plans = {x.topic: x for x in planes.examples(part, 8, rng)}
     assert [s["tool"] for s in plans["limite"].steps] == ["buffer_layer", "clip_layer"]
     assert [s["tool"] for s in plans["origen"].steps] == ["clip_layer", "buffer_layer"]
@@ -128,8 +174,21 @@ with TemporaryDirectory() as folder:
     weights.write_bytes(b"otro modelo")
     read, _ = train.cached_predictions(predict, cache, lora, 7680)
     assert read(["petición", "oro"]) == "4"
-    write_result(str(out), model, str(weights), None, None)
-    assert json.loads((out / "resultado.json").read_text())["adaptador_sha256"] == train.sha256(weights)
+
+    def evaluation(*scores):
+        steps = [0, 1, 2, 3, 4]
+        return dict(overall={"args": 40}, report="", reserva={
+            str(k): dict(familia="planes", pasos=n, ok=ok) for k, (n, ok) in enumerate(zip(steps, scores))})
+
+    before = evaluation(False, True, False, True, None)
+    after = evaluation(True, False, True, False, True)
+    write_result(str(out), model, str(weights), before, after)
+    result = json.loads((out / "resultado.json").read_text())
+    assert result["adaptador_sha256"] == train.sha256(weights)
+    groups = result["reserva_por_pasos"]
+    assert groups["varios pasos"] == dict(n=2, antes=1, despues=1, ganadas=1, perdidas=1, omitidas=1)
+    assert groups["un paso"]["perdidas"] == groups["sin pasos"]["ganadas"] == 1
+    assert sum(g["n"] for g in groups.values()) == result["reserva_por_familia"]["planes"]["n"] == 4
     sample = out / "muestra.jsonl"
     gen.v11.write(sample, [{"meta": {"template": "examen_planes_limite"}}, {"meta": {"template": "planes_limite"}}])
     initial = tr.plan(sample, 1, random.Random(1))

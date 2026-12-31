@@ -18,13 +18,14 @@ OUT = ROOT / "entrenamiento"
 REPO = "ChuyMap07/owen"
 # Código probado de v14. Al cambiar sus datos o el entrenador, actualizar esta revisión y regenerar el cuaderno.
 REVISION_V14 = "e58345e6e02124ba5696ca58574660d08931358d"
+REVISION_V15 = "5aefa0ce16273cf36b7d75dc3bcba4822cd64b61"
 REVISION_RUTA = "3b1fa2b1c60566b87f59d9dc1fd50367142499ce"
 VERSIONS = json.loads((ROOT / "training/versiones.json").read_text(encoding="utf8"))
 WHAT = {
     "v12": "mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas",
     "v13": "trabajos de varios pasos en una sola petición («recorta, calcula las hectáreas y píntalo»), estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas; repasa más lo que falló en la v12: mapas y animaciones",
     "v14": "buscador mundial y servicios de mapas, consultas, selección y geoprocesos encadenados. Repasa sitios, mapas, animaciones y cómo seguir la conversación",
-    "v15": "ordenar geoprocesos, usar la salida correcta y pedir datos faltantes. Informes y bitácora",
+    "v15": "distinguir conteos, selecciones y extracciones. Encadenar recortes, cálculos y estilos sobre la capa correcta. Pedir datos faltantes y preparar informes y bitácoras",
     "v16": "verificar resultados y corregir errores de capa o campo. Cambios entre imágenes de satélite",
     "v17": "practicar análisis de campo por zona y distancia con proyectos simulados. Guardar y repetir procedimientos",
     "v18": "elegir pasos directos y repasar flujos SIG. Objetos en imágenes, geología, trazos, cuencas y escenas 3D",
@@ -73,7 +74,7 @@ carpetas = [p for p in raiz.iterdir() if p.is_dir() and (p/'training/versiones.j
 if len(carpetas) == 1:
     raiz = carpetas[0]
 config = raiz/'training/versiones.json'
-if not config.is_file() or not json.loads(config.read_text(encoding='utf8')).get(VERSION, {}).get('@CAMPO@'):
+if not config.is_file() or @ANTIGUO@:
     raise RuntimeError('Este código es anterior a la revisión de @V@. Conserva por separado cualquier ejecución anterior y usa el cuaderno actualizado.')
 huella = hashlib.sha256(paquete).hexdigest()
 if ficha.get('codigo_sha256', huella) != huella:
@@ -91,6 +92,15 @@ INFORME_V14 = '''
     print('Antes  ', informe['base_estricta'])
     print('Después', informe['tuned_estricta'])
     print('Temas nuevos y repaso', informe['olvido'])
+'''
+
+PASOS_V15 = '''
+    print('Las mismas peticiones de reserva, agrupadas por el número de operaciones esperadas.')
+    print('Pasos                   antes   después   ganadas   perdidas   omitidas')
+    for tema, d in informe['reserva_por_pasos'].items():
+        print('%-20s %3d/%-3d %3d/%-3d %8d %10d %10d' % (
+            tema, d['antes'], d['n'], d['despues'], d['n'], d['ganadas'], d['perdidas'], d['omitidas']))
+    print('Revisa si gana más casos de varios pasos de los que pierde y si conserva los aciertos en tareas sencillas.')
 '''
 
 CELLS = [("md", '''
@@ -362,13 +372,18 @@ def notebook(version, ref=None):
     info = VERSIONS[version]
     route = "base" in info
     revised = route or version == "v14"
-    ref = ref or (REVISION_RUTA if route else REVISION_V14 if revised else "main")
+    ref = ref or {"v14": REVISION_V14, "v15": REVISION_V15}.get(version, REVISION_RUTA if route else "main")
+    archivo = "owen-v15-v19-fuentes.zip" if route else "owen-entrenamiento.zip"
+    config = "json.loads(config.read_text(encoding='utf8')).get(VERSION, {})"
+    antiguo = "not " + config + (".get('base')" if route else ".get('adelanto')")
+    if version == "v15":
+        antiguo = "'decisiones' not in " + config + ".get('familias', [])"
     values = {
         "@URL@": ("https://codeload.github.com/@REPO@/zip/@REF@" if revised else
                   "https://raw.githubusercontent.com/@REPO@/@REF@/entrenamiento/owen-entrenamiento.zip"),
-        "@ARCHIVO@": "owen-v15-v19-fuentes.zip" if route else "owen-v14-fuentes.zip" if revised else "owen-entrenamiento.zip",
+        "@ARCHIVO@": f"owen-{version}-fuentes.zip" if version in ("v14", "v15") else archivo,
         "@FUENTE@": FUENTE.rstrip() if revised else "",
-        "@CAMPO@": "base" if route else "adelanto",
+        "@ANTIGUO@": antiguo,
         "@LINEA@": " · 1.7B\n\nUn ajuste de una época con el LoRA anterior. Revisa sus resultados antes de empezar." if route else "",
         "@SIGUIENTE@": ("Compara el GGUF con la versión anterior en QGIS. Este cuaderno termina aquí." if route else
                          "Entrena la versión siguiente después de revisarlo."),
@@ -379,7 +394,7 @@ def notebook(version, ref=None):
         "@EVAL@": "examen + 60" if route else "max(220, examen + 100)",
         "@ANTERIOR@": ANTERIOR_V14.rstrip() if version == "v14" else "",
         "@HUELLAS@": " | {n: hashlib.sha256((datos/n).read_bytes()).hexdigest() for n in EXTRAS}" if revised else "",
-        "@INFORME@": INFORME_V14.rstrip() if revised else "",
+        "@INFORME@": INFORME_V14.rstrip() + (PASOS_V15.rstrip() if version == "v15" else "") if revised else "",
         "@EXTRAS@": "EXTRAS = ('estrena.json', '.incremental')\n" if revised else "",
         "@RECUPERAR@": "\n            for n in EXTRAS:\n                (datos/n).write_bytes(z.read(n))" if revised else "",
         "@GUARDAR@": "\n        for n in EXTRAS:\n            z.write(datos/n, n)" if revised else "",
@@ -406,7 +421,8 @@ def readme():
     meta.read(ROOT / "owen/metadata.txt", encoding="utf8")
     rows = "\n".join("| %d | **%s** | [Abrir en Colab](https://colab.research.google.com/github/%s/blob/main/entrenamiento/owen_%s_colab.ipynb) | %s | %s |" % (
         n, v, REPO, v, i["desde"], WHAT[v][0].upper() + WHAT[v][1:]) for n, (v, i) in enumerate(VERSIONS.items(), 1))
-    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, revision=REVISION_V14, ruta=REVISION_RUTA)
+    return README % dict(rows=rows, version=meta["general"]["version"], repo=REPO, revision=REVISION_V14,
+                         v15=REVISION_V15, ruta=REVISION_RUTA)
 
 
 README = '''# Entrenar a Owen en Google Colab
@@ -432,7 +448,9 @@ De v15 a v19 se mantiene una sola línea de **1.7B**. Si la v14 está en curso, 
 La **v14** obtiene [el código fuente verificado](https://codeload.github.com/%(repo)s/zip/%(revision)s) de GitHub y conserva una copia en Drive.
 Si falla la descarga automática, sube ese archivo como **owen-v14-fuentes.zip** a Mi unidad.
 
-De la **v15 a la v19** se usa [esta revisión](https://codeload.github.com/%(repo)s/zip/%(ruta)s). Si la descarga falla, guárdala en Mi unidad como **owen-v15-v19-fuentes.zip**.
+La **v15** usa [la revisión posterior a la prueba de v14](https://codeload.github.com/%(repo)s/zip/%(v15)s). Si la descarga falla, guárdala en Mi unidad como **owen-v15-fuentes.zip**. Si ya empezaste con el cuaderno anterior, conserva su carpeta y usa ese mismo cuaderno para reanudarlo.
+
+De la **v16 a la v19** se usa [esta revisión](https://codeload.github.com/%(repo)s/zip/%(ruta)s). Si la descarga falla, guárdala en Mi unidad como **owen-v15-v19-fuentes.zip**.
 
 Las versiones **v12 y v13** usan [`owen-entrenamiento.zip`](https://github.com/%(repo)s/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen %(version)s).
 **No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.

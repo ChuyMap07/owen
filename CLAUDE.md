@@ -593,6 +593,8 @@ sólo apuntan aquí. Si cambias el estado o las reglas del proyecto, cámbialos 
 
 - **Owen 1.7B de v15 a v19 (#204)**. Un ajuste por versión desde el LoRA anterior. Planes, revisión tras errores y práctica de campo, con repaso de tareas diarias. `training/hacer_cuadernos.py --version v15` y análogos usan `REVISION_RUTA`. La v14 conserva su revisión. Ver `docs/validacion/V15_V19.md`. Pendientes los entrenamientos en Colab y los exámenes de QGIS.
 
+- **Repaso de v15 tras la v14 (#206)**. `training/versiones.json` refuerza tareas diarias, cadenas y mapas. `familias_decisiones.py` contrasta consultas y operaciones sobre las mismas capas. El cuaderno v15 compara aciertos por número de pasos esperados en `reserva_por_pasos`. Continúa el LoRA 1.7B de v14 durante una época. Falta medir el GGUF v15 en QGIS.
+
 ## Al terminar un cambio
 0. Corre `python3 scripts/correr_pruebas.py` (las mismas pruebas corren solas en cada PR en GitHub Actions).
 0. **Actualiza el manual en la misma entrega** (regla de Chuy): lo nuevo o lo que cambió, en su capítulo de

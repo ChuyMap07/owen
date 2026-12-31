@@ -8,7 +8,7 @@ De v15 a v19 se mantiene una sola línea de **1.7B**. Si la v14 está en curso, 
 | 1 | **v12** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v12_colab.ipynb) | v11 | Mapas con diseño y edición de layouts, atlas y dashboards, animaciones en el tiempo, archivos de CAD y ArcGIS Pro, comparar versiones de capas |
 | 2 | **v13** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v13_colab.ipynb) | v12 | Trabajos de varios pasos en una sola petición («recorta, calcula las hectáreas y píntalo»), estudios de sitios («¿dónde conviene poner una clínica?») y varios mapas con pestañas; repasa más lo que falló en la v12: mapas y animaciones |
 | 3 | **v14** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v14_colab.ipynb) | v13 | Buscador mundial y servicios de mapas, consultas, selección y geoprocesos encadenados. Repasa sitios, mapas, animaciones y cómo seguir la conversación |
-| 4 | **v15** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v15_colab.ipynb) | v14 | Ordenar geoprocesos, usar la salida correcta y pedir datos faltantes. Informes y bitácora |
+| 4 | **v15** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v15_colab.ipynb) | v14 | Distinguir conteos, selecciones y extracciones. Encadenar recortes, cálculos y estilos sobre la capa correcta. Pedir datos faltantes y preparar informes y bitácoras |
 | 5 | **v16** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v16_colab.ipynb) | v15 | Verificar resultados y corregir errores de capa o campo. Cambios entre imágenes de satélite |
 | 6 | **v17** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v17_colab.ipynb) | v16 | Practicar análisis de campo por zona y distancia con proyectos simulados. Guardar y repetir procedimientos |
 | 7 | **v18** | [Abrir en Colab](https://colab.research.google.com/github/ChuyMap07/owen/blob/main/entrenamiento/owen_v18_colab.ipynb) | v17 | Elegir pasos directos y repasar flujos SIG. Objetos en imágenes, geología, trazos, cuencas y escenas 3D |
@@ -28,7 +28,9 @@ De v15 a v19 se mantiene una sola línea de **1.7B**. Si la v14 está en curso, 
 La **v14** obtiene [el código fuente verificado](https://codeload.github.com/ChuyMap07/owen/zip/e58345e6e02124ba5696ca58574660d08931358d) de GitHub y conserva una copia en Drive.
 Si falla la descarga automática, sube ese archivo como **owen-v14-fuentes.zip** a Mi unidad.
 
-De la **v15 a la v19** se usa [esta revisión](https://codeload.github.com/ChuyMap07/owen/zip/3b1fa2b1c60566b87f59d9dc1fd50367142499ce). Si la descarga falla, guárdala en Mi unidad como **owen-v15-v19-fuentes.zip**.
+La **v15** usa [la revisión posterior a la prueba de v14](https://codeload.github.com/ChuyMap07/owen/zip/5aefa0ce16273cf36b7d75dc3bcba4822cd64b61). Si la descarga falla, guárdala en Mi unidad como **owen-v15-fuentes.zip**. Si ya empezaste con el cuaderno anterior, conserva su carpeta y usa ese mismo cuaderno para reanudarlo.
+
+De la **v16 a la v19** se usa [esta revisión](https://codeload.github.com/ChuyMap07/owen/zip/3b1fa2b1c60566b87f59d9dc1fd50367142499ce). Si la descarga falla, guárdala en Mi unidad como **owen-v15-v19-fuentes.zip**.
 
 Las versiones **v12 y v13** usan [`owen-entrenamiento.zip`](https://github.com/ChuyMap07/owen/raw/main/entrenamiento/owen-entrenamiento.zip) (Owen 2.85.0).
 **No hace falta bajarlo**, los cuadernos lo toman solos de aquí. Si uno no pudiera, súbelo a `Mi unidad` y vuelve a ejecutar.

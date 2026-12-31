@@ -57,6 +57,7 @@ def write_result(out, name, final, base_summary, tuned_summary, forgetting=None)
         report["olvido"] = forgetting
     if base_summary and tuned_summary:
         report["reserva_por_familia"] = compare_exam(base_summary, tuned_summary)
+        report["reserva_por_pasos"] = compare_exam(base_summary, tuned_summary, by_steps=True)
         report["omitidos_por_longitud"] = {k: s.get("omitidos", 0) for k, s in (("antes", base_summary), ("despues", tuned_summary))}
     lora = os.path.join(out, name + "-lora")
     if os.path.isdir(lora):
