@@ -57,12 +57,14 @@ def families(version=None):
     # Un adelanto usa parte de las vueltas de una familia futura. No cuenta como estreno
     # del buscador y la familia conserva su entrenamiento completo en la versión prevista.
     preview = VERSIONS[version].get("adelanto", [])
+    # Cada cuaderno puede renovar la redacción de una familia sin modificar versiones previas.
+    generators = VERSIONS[version].get("generadores", {})
     for name, info in VERSIONS.items():
         for f in info["familias"] + (preview if name == version else []):
             rounds = ROUNDS if name == version and f not in preview else REVIEW
             if rounds is REVIEW and f in more:
                 rounds = (REVIEW[0] * more[f],) + REVIEW[1:]
-            out.append((importlib.import_module("familias_" + f), rounds))
+            out.append((importlib.import_module(generators.get(f, "familias_" + f)), rounds))
         if name == version:
             return out
 
