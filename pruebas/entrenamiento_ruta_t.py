@@ -1,11 +1,15 @@
 """Ruta 1.7B de v15 a v19. Sin red, GPU ni acceso al Drive del usuario."""
+import datetime
 import hashlib
 import json
 from pathlib import Path
 import random
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(root / "training"), str(root)]
@@ -36,6 +40,51 @@ def connect(code, drive, version, folder=""):
     return env["previo"]
 
 
+def check_v16(cells):
+    for t4, expected in ((False, "A100"), (True, "T4")):
+        path = root / "entrenamiento" / ("owen_v16_t4_colab.ipynb" if t4 else "owen_v16_colab.ipynb")
+        book = json.loads(path.read_text(encoding="utf8"))
+        assert book == json.loads(books.notebook("v16", t4=t4))
+        assert book["metadata"]["accelerator"] == "GPU" and book["metadata"]["colab"]["gpuType"] == expected
+        assert cells == ["".join(c["source"]) for c in book["cells"] if c["cell_type"] == "code"]
+    code = "\n".join(cells)
+    assert "'--colab-gpu', TARJETA" in code and "CUDA_VISIBLE_DEVICES'] = '0'" not in code
+    assert "shutil.rmtree(punto)" not in code and "for n in PARTES}" in code
+    block = cells[0][cells[0].index("import re\n"):cells[0].index("drive.mount(")]
+    t4 = "0, GPU-1, Tesla T4\n"
+    both = t4 + "1, GPU-2, NVIDIA A100-SXM4-40GB\n"
+
+    def choose(inventory, visible=None):
+        environ = {} if visible is None else {"CUDA_VISIBLE_DEVICES": visible}
+        env = dict(os=SimpleNamespace(environ=environ), subprocess=subprocess)
+        with patch.object(subprocess, "check_output", return_value=inventory,
+                          side_effect=FileNotFoundError if inventory is None else None):
+            exec(block, env)
+        return env["TARJETA"], environ["CUDA_VISIBLE_DEVICES"]
+
+    assert choose(both) == ("A100", "GPU-2")
+    assert choose(t4) == choose(both, "0") == choose(both, "GPU-1") == ("T4", "GPU-1")
+    for unavailable in (None, "", "0, GPU-1, NVIDIA T400", "0, GPU-1, L4"):
+        reject(lambda: choose(unavailable))
+    reject(lambda: choose(both, "-1"))
+    # Dos sesiones con distinta tarjeta deben encontrar una única carpeta abierta en Drive.
+    resume = cells[0][cells[0].index("# Se continúa la ejecución"):]
+    with TemporaryDirectory() as folder:
+        args = dict(DRIVE=Path(folder), VERSION="v16", ANTES="v15", previo="modelo", huella_previo="abc",
+                    json=json, datetime=datetime)
+        first = dict(args, nombre_gpu="A100")
+        exec(resume, first)
+        home = first["SALIDA"]
+        home.mkdir()
+        (home / "ejecucion.json").write_text(json.dumps(first["ficha"]))
+        second = dict(args, nombre_gpu="T4")
+        exec(resume, second)
+        assert second["SALIDA"] == home and second["ficha"]["sesiones_gpu"] == ["A100", "T4"]
+        reject(lambda: exec(resume, dict(second, huella_previo="otro")))
+        (home / "resultado.json").write_text("{}")
+        reject(lambda: exec(resume, second))
+
+
 for number in range(15, 20):
     version = f"v{number}"
     before = f"v{number - 1}"
@@ -50,23 +99,27 @@ for number in range(15, 20):
     cells = ["".join(c["source"]) for c in json.loads(books.notebook(version))["cells"] if c["cell_type"] == "code"]
     code = "\n".join(cells)
     assert not re.findall(r"@[A-Z_]+@", code)
-    source = books.REVISION_V15 if number == 15 else books.REVISION_RUTA
+    source = {15: books.REVISION_V15, 16: books.REVISION_V16}.get(number, books.REVISION_RUTA)
     assert re.fullmatch("[a-f0-9]{40}", source) and source in books.readme()
     assert source in code and "owen-entrenamiento.zip" not in code
     assert f"'--conversations', {info['base']}" in code and "examen + 60" in code
     assert code.count("'training/train.py'") == 1 and "'--init-adapter', previo" in code
     assert "'--epochs', '1'" in code and "'--base'" not in code and "4b-" not in code.lower()
     assert "estrena.json" in code and "reserva_por_familia" in code
-    assert ("reserva_por_pasos" in code) == (number == 15)
-    if number == 15:
-        assert books.REVISION_RUTA not in code and "owen-v15-fuentes.zip" in code
-        # Una copia anterior de codigo.zip también conoce la v15, pero tiene otra mezcla de datos.
+    assert ("reserva_por_pasos" in code) == (number in (15, 16))
+    if number == 16:
+        check_v16(cells)
+    if number in (15, 16):
+        assert books.REVISION_RUTA not in code and f"owen-{version}-fuentes.zip" in code
+        # Una copia anterior de codigo.zip puede conocer la versión con otra mezcla de datos.
         guard = code[code.index("carpetas = [p for p in raiz"):code.index("if VERSION not in json.loads")]
         with TemporaryDirectory() as folder:
             config = Path(folder) / "training" / "versiones.json"
             config.parent.mkdir()
             env = dict(raiz=Path(folder), VERSION=version, json=json, hashlib=hashlib, paquete=b"datos", ficha={})
-            config.write_text(json.dumps({version: dict(info, familias=["planes", "informes"])}))
+            old = dict(info, familias=["planes", "informes"])
+            old.pop("generadores", None)
+            config.write_text(json.dumps({version: old}))
             reject(lambda: exec(guard, env))
             config.write_text(json.dumps(books.VERSIONS))
             exec(guard, env)
@@ -87,6 +140,9 @@ for number in range(15, 20):
         report.write_text(json.dumps({"catalog_entry": {"id": model + "-otro"}}))
         reject(lambda: connect(cells[0], home, version))
         data = {"catalog_entry": {"id": model}}
+        if number == 16:
+            report.write_text(json.dumps(data))
+            reject(lambda: connect(cells[0], home, version))
         if number > 15:
             data["adaptador_sha256"] = train.adapter_digest(adapter)
         report.write_text(json.dumps(data))
