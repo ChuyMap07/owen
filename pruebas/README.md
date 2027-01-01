@@ -62,6 +62,7 @@ Estas baterías comprueban qué frases resuelven las reglas sin pasar por el mod
 | `python3 pruebas/aprende_mapas_ml.py` | Paletas de Wada en mapas y layouts por el camino completo del chat, contraste de las 348 combinaciones y que el modelo reciba siempre la herramienta de mapas que necesita, con capas y palabras nuevas. En QGIS: `qgis_local/wada_t.py`. | 2.53.0 |
 | `python3 pruebas/entrenamiento_mapas_t.py` | Preparación del entrenamiento de mapas sin GPU: cobertura, particiones sin preguntas repetidas y examen intacto. | 2.53.0 |
 | `python3 pruebas/entrenamiento_v14_t.py` | Comprueba el punto de partida, el repaso, las dos respuestas al consultar parámetros, el informe por familia y la recuperación de v14. | 2.85.0 |
+| `python3 pruebas/entrenamiento_v16_t.py` | Diversidad y separación de instrucciones, referencias entre pasos y recuperación simulada de una sesión A100 en T4. | 2.85.0 |
 | `python3 pruebas/entrenamiento_ruta_t.py` | Continuidad de un único LoRA 1.7B de v15 a v19, repaso, consultas parecidas, planes, correcciones, casos de campo y evaluación por número de pasos. | 2.85.0 |
 | `python3 pruebas/animacion_ml.py` | GIF y video en el tiempo (2.55.0): fechas, series, pasos, clases, frases en es/en/pt/fr y los ejemplos de entrenamiento. En QGIS: `qgis_local/animacion_t.py`. | 2.55.0 |
 | `python3 pruebas/atlas_ml.py` | Mapas en serie, dashboards y exportar el atlas, por el camino completo del chat en es/en/pt/fr; frases vecinas y ejemplos de entrenamiento. En QGIS: `qgis_local/atlas_t.py`. | 2.56.0 |

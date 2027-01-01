@@ -218,6 +218,35 @@ def gpu_profile():
     return "CPU", 0.0
 
 
+def colab_batch(card, device):
+    """El mismo paso de 16 ejemplos al cambiar de tarjeta entre sesiones."""
+    import re
+    if card not in ("A100", "T4") or not re.search(r"\b" + card + r"\b", device, re.I):
+        raise ValueError("Se esperaba una %s y PyTorch ve %s. Revisa el entorno de ejecución." % (card, device))
+    return (4, 4) if card == "A100" else (1, 16)
+
+
+def last_saved(folder):
+    """En Drive puede quedar una escritura interrumpida. Conservarla y buscar un paso completo."""
+    found = [(int(p.name.removeprefix("checkpoint-")), p) for p in Path(folder).glob("checkpoint-*")
+             if p.is_dir() and p.name.removeprefix("checkpoint-").isdigit()]
+    for step, point in sorted(found, reverse=True):
+        try:
+            state = json.loads((point / "trainer_state.json").read_text(encoding="utf8"))
+            if state["global_step"] != step:
+                continue
+            if not all((point / f).stat().st_size for f in ("optimizer.pt", "scheduler.pt", "adapter_config.json")):
+                continue
+            if any((point / f).is_file() and (point / f).stat().st_size
+                   for f in ("adapter_model.safetensors", "adapter_model.bin")):
+                return str(point)
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    if found:
+        raise RuntimeError("Sólo hay puntos de control incompletos. Revisa que Drive haya sincronizado la carpeta checkpoints.")
+    return None
+
+
 def forgetting_report(before, after, min_n=3, drop=10.0, new=("course",)):
     """Plantillas en las que el modelo nuevo acierta claramente menos que el anterior (posible olvido)."""
     if not (before and after and before.get("by_template") and after.get("by_template")):
@@ -316,6 +345,7 @@ def main():
     ap.add_argument("--grad-accum", type=int, default=None, help="por defecto 16 / batch (lote efectivo 16)")
     ap.add_argument("--precision", choices=("auto", "4bit", "16bit"), default="auto",
                     help="auto: 16 bits en GPU de 40 GB o más (A100/H100), 4 bits en las demás")
+    ap.add_argument("--colab-gpu", choices=("A100", "T4"), help="Ajuste incremental compatible entre sesiones A100 y T4")
     ap.add_argument("--eval", type=int, default=60, help="ejemplos de prueba a evaluar (0 = no evaluar)")
     ap.add_argument("--skip-base-eval", action="store_true")
     ap.add_argument("--quant", default="q4_k_m")
@@ -341,6 +371,12 @@ def main():
 
     os.makedirs(args.out, exist_ok=True)
     gpu, mem = gpu_profile()
+    if args.colab_gpu:
+        if not args.init_adapter:
+            raise ValueError("Para continuar en Colab hace falta el adaptador anterior.")
+        args.batch, args.grad_accum = colab_batch(args.colab_gpu, gpu)
+        args.precision = "4bit"
+        args.val_max = 200
     if args.batch is None:
         args.batch = 4 if mem >= 38 else 2 if mem >= 20 else 1
     if args.grad_accum is None:
@@ -356,6 +392,10 @@ def main():
         print(("El entrenamiento ya había terminado: uso %s" if trained else
                "Entrenamiento INCREMENTAL: parto del LoRA %s") % source, flush=True)
         kw = dict(max_seq_length=args.max_seq, load_in_4bit=four_bit, dtype=None)
+        if args.colab_gpu:
+            # Evitar cambiar la precisión del modelo al recuperar el optimizador en otra GPU.
+            import torch
+            kw["dtype"] = torch.float16
         try:
             model, tokenizer = FastLanguageModel.from_pretrained(source, use_gradient_checkpointing="unsloth",
                                                                  **kw)
@@ -441,7 +481,8 @@ def train(model, tokenizer, args, clock, mem, incremental, lora_dir):
         args.val_max = 0 if mem >= 38 else 200
     val_ds = to_dataset(load_rows(os.path.join(args.data, "val.jsonl"), args.val_max), tokenizer, max_chars,
                         args.max_seq)
-    eval_steps = 100 if mem >= 38 else 200   # en GPU pequeñas cada validación cuesta varios minutos
+    eval_steps = 100 if mem >= 38 and not args.colab_gpu else 200
+    precision = dict(fp16=True, bf16=False) if args.colab_gpu else {}
 
     config = sft_config(
         output_dir=os.path.join(args.out, "checkpoints"), per_device_train_batch_size=args.batch,
@@ -449,13 +490,17 @@ def train(model, tokenizer, args, clock, mem, incremental, lora_dir):
         warmup_ratio=0.03, lr_scheduler_type="cosine", logging_steps=10, optim="adamw_8bit", weight_decay=0.01,
         seed=3407, max_seq_length=args.max_seq, completion_only_loss=True, report_to="none",
         save_steps=args.save_steps, save_total_limit=2, eval_strategy="steps", eval_steps=eval_steps,
-        per_device_eval_batch_size=args.batch, dataset_num_proc=2)
+        per_device_eval_batch_size=args.batch, dataset_num_proc=2, **precision)
     trainer_kw = {"model": model, "train_dataset": train_ds, "eval_dataset": val_ds, "args": config}
     import inspect
     key = "processing_class" if "processing_class" in inspect.signature(SFTTrainer.__init__).parameters else "tokenizer"
     trainer_kw[key] = tokenizer
     trainer = SFTTrainer(**trainer_kw)
-    resume = bool(glob.glob(os.path.join(args.out, "checkpoints", "checkpoint-*")))
+    if args.colab_gpu:
+        resume = last_saved(Path(args.out) / "checkpoints")
+        print("Continúo desde " + resume if resume else "Inicio el ajuste del LoRA anterior.", flush=True)
+    else:
+        resume = bool(glob.glob(os.path.join(args.out, "checkpoints", "checkpoint-*")))
     if clock.limit:
         trainer.add_callback(pause_callback(clock))
     trainer.train(resume_from_checkpoint=resume or None)

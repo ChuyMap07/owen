@@ -35,6 +35,8 @@ De la v15 a la v19 se continúa con un solo modelo de 1.7B. Conserva en Drive el
 
 En la v15, la tabla **reserva_por_pasos** agrupa los ejemplos de prueba por el número de operaciones que pediste. Revisa si mejora en «varios pasos» y si conserva los aciertos en tareas sencillas. Si pediste recortar y luego colorear, comprueba en QGIS que el color se aplicó al recorte y que la capa original se mantuvo igual.
 
+En la v16 puedes abrir el cuaderno con A100 y usar T4 si Colab no tiene A100 disponible. Ambas opciones continúan el mismo LoRA de la v15. Ejecuta una sola a la vez y conserva la misma cuenta de Drive para recuperar el avance. Al terminar, revisa la tabla **reserva_por_pasos** y prueba una tarea de varias operaciones con una redacción nueva.
+
 ## Notas que Owen siempre respeta
 
 - `Recuerda que trabajo en EPSG:6372`
